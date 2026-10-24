@@ -27,7 +27,9 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
 
     const rail = dm.getByRole('navigation', { name: 'Tools' })
     const tool = (name: string) => rail.getByRole('button', { name, exact: true })
-    const markers = dm.locator('.list li', { hasText: /^(Sphere|Cone|Line|Cube) · / })
+    const sidebar = dm.locator('.sidebar')
+    const selected = sidebar.getByRole('region', { name: 'Selected Effect Marker' })
+    const size = selected.getByRole('spinbutton').nth(0)
     await tool('Cone').click()
 
     // Press near a Grid corner, drag 4 Squares down-right: a 20 ft cone at 45°.
@@ -38,21 +40,24 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     await dm.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 })
     await dm.mouse.move(to.x, to.y, { steps: 4 })
     await dm.mouse.up()
-    await expect(dm.locator('.list li.selected', { hasText: 'Cone · 20 ft' })).toBeVisible()
-    await expect(dm.locator('.subpanel input[type="number"]').nth(1)).toHaveValue('45')
+    await expect(selected.getByRole('heading', { name: 'Cone' })).toBeVisible()
+    await expect(size).toHaveValue('20')
+    await expect(selected.getByRole('spinbutton').nth(1)).toHaveValue('45')
 
     // The tool stays active; a click without a drag places the default size.
     await expect(tool('Cone')).toHaveAttribute('aria-pressed', 'true')
     const click = screen(420, 420)
     await dm.mouse.click(click.x, click.y)
-    await expect(dm.locator('.list li.selected', { hasText: 'Cone · 15 ft' })).toBeVisible()
-    await expect(markers).toHaveCount(2)
+    await expect(size).toHaveValue('15')
 
-    // Each creation is one undo step.
+    // Each creation is one undo step: the new marker goes, so the panel falls back to the Cone tool's options.
     await dm.getByRole('button', { name: 'Undo' }).click()
-    await expect(markers).toHaveCount(1)
+    await expect(sidebar.getByRole('region', { name: 'Cone options' })).toBeVisible()
 
-    // Esc returns to Select.
+    // Esc returns to Select, where the Effect Markers list shows the first marker only.
     await dm.keyboard.press('Escape')
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    const listed = sidebar.getByRole('region', { name: 'Effect Markers' }).getByRole('listitem')
+    await expect(listed).toHaveCount(1)
+    await expect(listed).toContainText('Cone · 20 ft')
   }))

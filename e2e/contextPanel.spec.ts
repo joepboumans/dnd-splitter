@@ -1,0 +1,81 @@
+import { expect, test } from '@playwright/test'
+import { withApp } from './electronApp'
+import { solidPng } from './pngFixture'
+
+test('the right panel shows the selection, else the tool options, else the Areas and Effect Markers lists', () =>
+  withApp(async (_app, dm) => {
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Context panel' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      await api.dispatch({ type: 'addArea', name: 'Entrance hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 280, y: 210 } }] })
+      await api.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 350, y: 350 }, to: { x: 630, y: 630 } }] })
+      await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 350, y: 70 }, sizeFt: 15, widthFt: 5 } })
+    }, png)
+    const sidebar = dm.locator('.sidebar')
+    const region = (name: string) => sidebar.getByRole('region', { name, exact: true })
+    const tool = (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true })
+
+    // Select tool, nothing selected: both lists, with reveal toggles and Unsent tags.
+    await expect(region('Areas')).toBeVisible()
+    await expect(region('Effect Markers')).toBeVisible()
+    await expect(region('Areas').getByRole('button', { name: 'Reveal Crypt' })).toBeVisible()
+    await expect(region('Areas').getByText('unsent')).toHaveCount(2)
+    await expect(region('Effect Markers').getByText('Cone · 15 ft')).toBeVisible()
+
+    // One Area selected: its name, Reveal/Hide, rename, delete and Shapes; the lists step aside.
+    await region('Areas').getByText('Crypt').click()
+    const area = region('Selected Area')
+    await expect(area.getByRole('heading', { name: 'Crypt' })).toBeVisible()
+    await expect(region('Areas')).toHaveCount(0)
+    await area.getByRole('button', { name: 'Reveal Crypt' }).click()
+    await expect(area.getByRole('button', { name: 'Hide Crypt' })).toBeVisible()
+    await expect(area.getByRole('button', { name: 'Delete Area' })).toBeVisible()
+    await expect(area.getByRole('list', { name: 'Shapes' }).getByRole('listitem')).toHaveCount(1)
+    await area.getByRole('button', { name: 'Rename' }).click()
+    await area.getByRole('textbox', { name: 'Area name' }).fill('Old crypt')
+    await dm.keyboard.press('Enter')
+    await expect(area.getByRole('heading', { name: 'Old crypt' })).toBeVisible()
+
+    // A drawing tool with an Area selected says where the next Shape goes.
+    await tool('Rectangle').click()
+    await expect(area.getByText('Adds a Shape to Old crypt.')).toBeVisible()
+
+    // Several Areas: bulk Reveal/Hide. Shift-click the Entrance hall on the Map, at map point (140, 105).
+    await tool('Select').click()
+    const hall = await dm.evaluate(() => {
+      const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
+      const zoom = Math.min(canvas.width / 700, canvas.height / 700) * 0.95
+      return { x: (canvas.width - 700 * zoom) / 2 + 140 * zoom, y: (canvas.height - 700 * zoom) / 2 + 105 * zoom }
+    })
+    await dm.locator('.map-host canvas').click({ position: hall, modifiers: ['Shift'] })
+    const areas = region('Selected Areas')
+    await expect(areas.getByRole('heading', { name: '2 Areas selected' })).toBeVisible()
+    await areas.getByRole('button', { name: 'Hide 2' }).click()
+    await areas.getByRole('button', { name: 'Clear selection' }).click()
+    await expect(region('Areas').getByRole('button', { name: 'Reveal Old crypt' })).toBeVisible()
+
+    // An Effect Marker: its options, delete and a short how-to.
+    await region('Effect Markers').getByText('Cone · 15 ft').click()
+    const marker = region('Selected Effect Marker')
+    await expect(marker.getByRole('spinbutton').first()).toHaveValue('15')
+    await expect(marker.getByText('Hidden from players')).toBeVisible()
+    await expect(marker.getByRole('button', { name: 'Delete Effect Marker' })).toBeVisible()
+    await expect(marker.getByText('R / Shift+R rotates')).toBeVisible()
+    await dm.keyboard.press('Escape')
+    await expect(region('Areas')).toBeVisible()
+
+    // Nothing selected in another tool: that tool's options and hint.
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await dm.keyboard.press('c')
+    await expect(region('Calibrate options').getByText('Pixels per Square')).toBeVisible()
+    await expect(region('Calibrate options').getByText('1. Click a Grid corner on the Map.')).toBeVisible()
+    await dm.keyboard.press('v')
+    await region('Player Viewport options').getByRole('button', { name: '90°' }).click()
+    await expect(region('Player Viewport options').getByRole('button', { name: '90°' })).toHaveClass(/active/)
+    await dm.keyboard.press('p')
+    await expect(region('Polygon options').getByText('Creates a new Area.')).toBeVisible()
+    await dm.keyboard.press('m')
+    await expect(region('Sphere options')).toBeVisible()
+  }))
