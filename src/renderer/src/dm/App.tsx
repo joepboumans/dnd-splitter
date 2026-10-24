@@ -107,6 +107,11 @@ export function App() {
     if (selectedMarkerId && !model.effectMarkers.some((m) => m.id === selectedMarkerId)) setSelectedMarkerId(null)
   }, [model, selectedMarkerId])
 
+  /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
+  const centreOnMyView = useCallback(() => {
+    if (viewRef.current && modelRef.current?.map) dispatch({ type: 'centrePlayerViewport', centre: viewRef.current.viewCentre() })
+  }, [dispatch])
+
   // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -141,6 +146,8 @@ export function App() {
       } else if (e.key.toLowerCase() === 'r' && selectedMarkerIdRef.current && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectedMarkerIdRef.current)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
+      } else if (e.key.toLowerCase() === 'f' && !ctrl && !e.altKey) {
+        centreOnMyView()
       } else if (!ctrl && !e.altKey) {
         const match = TOOLS.find((t) => t.key === e.key.toLowerCase())
         if (match) setTool(match.tool)
@@ -148,7 +155,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch])
+  }, [dispatch, centreOnMyView])
 
   useEffect(() => {
     if (!error) return
@@ -156,12 +163,9 @@ export function App() {
     return () => clearTimeout(t)
   }, [error])
 
-  const centreOnMyView = () => viewRef.current && dispatch({ type: 'centrePlayerViewport', centre: viewRef.current.viewCentre() })
-
   const showPlayerScreenOn = async (displayId: number | null) => {
     setPickingDisplay(false)
     await api.choosePlayerDisplay(displayId)
-    await centreOnMyView()
     await api.showPlayerScreen()
   }
 
@@ -198,11 +202,14 @@ export function App() {
           <button disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
             Redo
           </button>
+          <button disabled={!model?.map} onClick={centreOnMyView} title="Centre the Player Viewport on where you are looking. Players see it after your next Send. (F)">
+            Centre on my view
+          </button>
           {!status?.playerScreenShown && (
             <button
               disabled={!model?.map}
               onClick={() => setPickingDisplay(true)}
-              title="Open the Player Screen. It shows the last Send, or black until your first Send. The Player Viewport moves to where you are looking, ready for your next Send."
+              title="Open the Player Screen. It shows the last Send, or black until your first Send."
             >
               Show Player Screen
             </button>

@@ -12,8 +12,9 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B). Corners snap to the Grid. With one Area selected, new
    Shapes are added to it. New Areas start hidden.
 4. In play, click an Area to reveal/hide it (**Reveal** tool, S). Shift-click selects several for a bulk reveal.
-5. Move the Player Viewport with the **Player Viewport** tool (V) or arrow keys, or rotate it in the Player Screen
-   panel. Set the Player Display's diagonal there too (default 58 cm); it applies at once.
+5. Move the Player Viewport with the **Player Viewport** tool (V) or arrow keys, jump it to where you are looking
+   with **Centre on my view** (F), or rotate it in the Player Screen panel. Set the Player Display's diagonal there
+   too (default 58 cm); it applies at once.
 6. Place Effect Markers (M): sphere, cone, line or cube. Drag to move, R/Shift+R to rotate, Delete to remove.
 7. **Show Player Screen**, then press **Send** whenever players should see your changes. The Player Screen changes
    only on Send: it is black until the first one, and goes black again when you open a Project or import a Map.

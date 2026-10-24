@@ -358,14 +358,6 @@ describe('Player Viewport and Table Scale', () => {
     expect(Number.isInteger(playerSees(session).viewport.square.col)).toBe(true)
   })
 
-  it('centres the Player Viewport on where the DM is looking, on whole Squares', () => {
-    const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'centrePlayerViewport', centre: { x: 1000, y: 1000 } })
-
-    // 19.9 x 11.2 Squares centred on (10, 10) starts near Square (0.05, 4.4).
-    expect(playerSees(session).viewport.square).toEqual({ col: 0, row: 4 })
-  })
-
   it('recomputes Table Scale when the DM enters a different diagonal', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'setDisplay', diagonalCm: 81.28 }) // a 32" monitor
@@ -643,5 +635,40 @@ describe('Send', () => {
     expect(session.playerModel()?.display).toMatchObject({ diagonalCm: 80, widthPx: 3840, heightPx: 2160 })
     expect(session.playerModel()?.display.squarePx).toBeCloseTo(139.9, 1)
     expect(session.playerModel()?.viewport.squaresAcross).toBeCloseTo(27.45, 2)
+  })
+
+  it('leaves the Player Viewport where the DM put it', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 1200, y: 300 } })
+
+    session.dispatch({ type: 'send' })
+
+    expect(session.dmModel().viewport.square).toEqual({ col: 12, row: 3 })
+    expect(session.playerModel()?.viewport.square).toEqual({ col: 12, row: 3 })
+  })
+})
+
+describe('centring the Player Viewport', () => {
+  it('is an Unsent Change: players see the new position only after Send', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'centrePlayerViewport', centre: { x: 1500, y: 1200 } })
+
+    // 19.9 x 11.2 Squares centred on (15, 12) starts near Square (5.05, 6.4).
+    expect(session.dmModel().viewport.square).toEqual({ col: 5, row: 6 })
+    expect(session.playerModel()?.viewport.square).toEqual({ col: 0, row: 0 })
+    session.dispatch({ type: 'send' })
+    expect(session.playerModel()?.viewport.square).toEqual({ col: 5, row: 6 })
+  })
+
+  it('keeps the rotation and snaps to whole Squares', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
+
+    session.dispatch({ type: 'centrePlayerViewport', centre: { x: 1050, y: 1030 } })
+
+    // Rotated 90°, the viewport is ~11.2 Squares across and ~19.9 down, so centred on (10.5, 10.3) it starts near (4.9, 0.35).
+    expect(session.dmModel().viewport).toMatchObject({ rotation: 90, square: { col: 5, row: 0 } })
   })
 })
