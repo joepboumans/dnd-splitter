@@ -24,6 +24,10 @@ _Avoid_: Push, sync, update player view
 Edits on the DM Screen that players cannot see yet because the DM has not Sent them.
 _Avoid_: Pending, draft, dirty
 
+**Revert**:
+Discarding all Unsent Changes so the DM Screen matches what players see again.
+_Avoid_: Reset, discard, rollback
+
 **Player Display**:
 The physical monitor, laid flat on the table, that the Player Screen runs Fullscreen on. The DM picks it each time they show the Player Screen.
 _Avoid_: Second monitor, table screen
