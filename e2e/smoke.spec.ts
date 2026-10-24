@@ -2,18 +2,16 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, expect, test, type Page } from '@playwright/test'
+import { currentElectronDisplaySetup } from '../src/shared/electronDisplay.mjs'
 import { solidPng } from './pngFixture'
 
 test('a reveal on the DM Screen reaches the Player Screen only after Send', async () => {
   const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
+  // The same display backend as `npm start`: Wayland on WSL, XWayland on native Linux Wayland desktops.
+  const display = currentElectronDisplaySetup()
   const app = await electron.launch({
-    args: [
-      '.',
-      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
-      // WSLg's X11 path kills Electron's GPU process; Wayland works there and on regular Wayland desktops.
-      ...(process.env.WAYLAND_DISPLAY ? ['--ozone-platform=wayland'] : []),
-    ],
-    env: { ...process.env, DND_SPLITTER_USER_DATA: userData },
+    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args],
+    env: { ...process.env, ...display.env, DND_SPLITTER_USER_DATA: userData },
   })
   try {
     const windowFor = async (page: string): Promise<Page> => {

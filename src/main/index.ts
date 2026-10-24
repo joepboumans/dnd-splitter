@@ -3,10 +3,26 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, type Display, type WebContents } from 'electron'
 import { Session, type Command } from '../core'
 import { IPC, type AppStatus, type DispatchResponse } from '../shared/api'
+import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { decidePlayerDisplay } from './displays'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
+
+/**
+ * The packaged app has no launcher to pick Electron's display backend (ADR 0007), and by the time this code runs
+ * the backend is already chosen. So on a native Linux Wayland desktop it starts itself again through XWayland.
+ * An AppImage is relaunched through the AppImage file: its mount goes away when this process exits.
+ */
+function relaunchThroughXWayland(): boolean {
+  if (!app.isPackaged || app.commandLine.hasSwitch('ozone-platform')) return false
+  const { args } = currentElectronDisplaySetup()
+  if (args.length === 0) return false
+  app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), ...args] })
+  app.exit(0)
+  return true
+}
+const relaunching = relaunchThroughXWayland()
 
 const AUTOSAVE_DELAY_MS = 800
 
@@ -375,6 +391,7 @@ function openLastProject() {
 }
 
 app.whenReady().then(() => {
+  if (relaunching) return
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
   openLastProject()
