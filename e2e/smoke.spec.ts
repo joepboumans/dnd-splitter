@@ -19,7 +19,7 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
     expect(app.windows().some((w) => w.url().includes('player.html'))).toBe(false)
     await expect(send).toBeDisabled()
     await (await playerScreenSettings(dm)).getByRole('button', { name: 'Show Player Screen' }).click()
-    await dm.getByRole('button', { name: 'A normal window' }).click()
+    await dm.getByRole('button', { name: 'Windowed' }).click()
     const player = await windowFor(app, 'player.html')
 
     // Black until the first Send.

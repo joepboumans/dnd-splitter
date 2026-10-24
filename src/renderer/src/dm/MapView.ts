@@ -9,7 +9,7 @@ import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
 import { effectOutline, FEET_PER_SQUARE } from '../../../core/effectMarkers'
 import { markerDragLabel, markerFromDrag, rectangleDragLabel } from './dragSizing'
-import type { Selection } from './selectTool'
+import { emptySelection, type Selection } from './selectTool'
 
 export type Tool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | 'marker' | 'calibrate'
 
@@ -64,7 +64,7 @@ export class MapView {
   private fittedImageId: string | null = null
   private tool: Tool = 'select'
   private markerKind: EffectKind = 'sphere'
-  private selection: Selection = { areaIds: [], markerId: null }
+  private selection: Selection = emptySelection
   private gesture: Gesture | null = null
   private polygonDraft: Point[] = []
   private calibrationPoints: Point[] = []
@@ -131,7 +131,8 @@ export class MapView {
     this.redraw()
   }
 
-  setTool(tool: Tool, markerKind: EffectKind) {
+  /** `markerKind` is the Effect Marker kind the marker tool places; other tools keep the last one. */
+  setTool(tool: Tool, markerKind = this.markerKind) {
     if (tool !== this.tool) {
       this.polygonDraft = []
       this.calibrationPoints = []

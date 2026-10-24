@@ -1,5 +1,5 @@
 // The Send transition on the Player Screen: pure timing logic, no Pixi, so it can be unit-tested.
-import type { EffectMarkerView, Point } from '../../../core/types'
+import type { EffectMarkerView, PlayerScreenModel, Point } from '../../../core/types'
 
 /** Where the Player Viewport sits: its centre in Map pixels and the Map's rotation on the glass, in degrees. */
 export interface ViewportPose {
@@ -88,4 +88,24 @@ export class MarkerFades {
   shown(): { marker: EffectMarkerView; alpha: number }[] {
     return this.entries.map(({ marker, alpha }) => ({ marker, alpha }))
   }
+}
+
+/**
+ * Whether the Player Screen snaps rather than eases to a newly arrived model. It snaps when the screen was black, which
+ * is always the case on the first Send after opening a Project or importing a Map because the main process blacks the
+ * Player Screen out first, even if the new Project uses the same Map image. It also snaps when the Map or any Player
+ * Display setting changed, as those apply at once.
+ */
+export function snapsOnReceive(previous: PlayerScreenModel | null, next: PlayerScreenModel | null): boolean {
+  if (!previous || !next) return true
+  if (previous.map?.imageId !== next.map?.imageId) return true
+  const a = previous.display
+  const b = next.display
+  return (
+    a.diagonalCm !== b.diagonalCm ||
+    a.widthPx !== b.widthPx ||
+    a.heightPx !== b.heightPx ||
+    a.squarePx !== b.squarePx ||
+    a.scale !== b.scale
+  )
 }

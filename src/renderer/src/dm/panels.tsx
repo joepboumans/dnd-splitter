@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { AreaView, Command, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation } from '../../../core/types'
-import type { DispatchResponse } from '../../../shared/api'
+import { useState, type ReactNode } from 'react'
+import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation } from '../../../core/types'
+import type { Dispatch } from '../../../shared/api'
 import { drawTarget, panelView } from './contextPanel'
-import type { Selection } from './selectTool'
-import { railToolInfo, type RailTool } from './tools'
-
-type Dispatch = (command: Command) => Promise<DispatchResponse>
+import { ColourField, NumberField } from './fields'
+import { emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
+import { drawsShape, MARKER_NAMES, railToolInfo, type RailTool } from './tools'
 
 /** One section of the right panel. `onClose` adds a button that clears the selection. */
 function Panel({ title, label, onClose, children }: { title: ReactNode; label: string; onClose?: () => void; children: ReactNode }) {
@@ -24,48 +23,6 @@ function Panel({ title, label, onClose, children }: { title: ReactNode; label: s
   )
 }
 
-/** A number field that only commits on Enter or blur, so typing never fires half-finished values. */
-export function NumberField(props: { label: string; value: number; onCommit: (value: number) => void; step?: number; min?: number; suffix?: string }) {
-  const [text, setText] = useState(String(round(props.value)))
-  useEffect(() => setText(String(round(props.value))), [props.value])
-  const commit = () => {
-    const v = Number(text)
-    if (Number.isFinite(v) && v !== props.value) props.onCommit(v)
-    else setText(String(round(props.value)))
-  }
-  return (
-    <label className="field">
-      <span>{props.label}</span>
-      <input
-        type="number"
-        value={text}
-        step={props.step ?? 1}
-        min={props.min}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-      />
-      {props.suffix && <span className="suffix">{props.suffix}</span>}
-    </label>
-  )
-}
-
-/** A colour input that commits once the picker closes, so picking a colour is one undo step. */
-function ColourField({ value, onCommit }: { value: string; onCommit: (colour: string) => void }) {
-  const ref = useRef<HTMLInputElement>(null)
-  const commit = useRef(onCommit)
-  commit.current = onCommit
-  useEffect(() => {
-    const input = ref.current!
-    input.value = value
-    // React's onChange fires on every 'input' event; the native 'change' event fires once on close.
-    const onChange = () => input.value !== value && commit.current(input.value)
-    input.addEventListener('change', onChange)
-    return () => input.removeEventListener('change', onChange)
-  }, [value])
-  return <input ref={ref} type="color" defaultValue={value} />
-}
-
 /** Marks a sidebar item whose changes players will only see after the next Send. */
 function UnsentTag() {
   return (
@@ -73,10 +30,6 @@ function UnsentTag() {
       unsent
     </span>
   )
-}
-
-export function round(v: number) {
-  return Math.round(v * 100) / 100
 }
 
 export interface ContextPanelProps {
@@ -93,8 +46,8 @@ export interface ContextPanelProps {
 export function ContextPanel(props: ContextPanelProps) {
   const { model, dispatch, tool, selection, setSelection } = props
   const view = panelView(model, selection, tool)
-  const clear = () => setSelection({ areaIds: [], markerId: null })
-  const target = tool === 'polygon' || tool === 'rectangle' ? drawTarget(model.areas, selection.areaIds) : null
+  const clear = () => setSelection(emptySelection)
+  const target = drawsShape(tool) ? drawTarget(model.areas, selection.areaIds) : null
   switch (view.kind) {
     case 'area':
       return <AreaPanel key={view.area.id} model={model} area={view.area} dispatch={dispatch} drawTarget={target} onClose={clear} />
@@ -119,11 +72,16 @@ function ToolPanel({ model, dispatch, tool, calibrationPoints, onCalibrated, dra
   return (
     <Panel title={info.name} label={`${info.name} options`}>
       <p className="muted small">{info.hint}</p>
-      {drawTarget && <p className="small draw-target">{drawTarget}</p>}
+      <DrawTarget text={drawTarget} />
       {tool === 'viewport' && <ViewportRotation model={model} dispatch={dispatch} />}
       {tool === 'calibrate' && <CalibrationOptions model={model} dispatch={dispatch} points={calibrationPoints} onDone={onCalibrated} />}
     </Panel>
   )
+}
+
+/** Where a Shape drawn now goes, while Polygon or Rectangle is active. */
+function DrawTarget({ text }: { text: string | null }) {
+  return text ? <p className="small draw-target">{text}</p> : null
 }
 
 function ViewportRotation({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
@@ -208,7 +166,7 @@ function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmSc
         <span>{area.revealed ? 'Revealed' : 'Hidden'}</span>
         {model.unsent.areaIds.includes(area.id) && <UnsentTag />}
       </div>
-      {drawTarget && <p className="small draw-target">{drawTarget}</p>}
+      <DrawTarget text={drawTarget} />
       <div className="row wrap">
         <button onClick={() => setRenaming(true)}>Rename</button>
         <button className="danger" onClick={() => confirm(`Delete the Area “${area.name}”? (Undo with Ctrl+Z)`) && dispatch({ type: 'removeArea', areaId: area.id })}>
@@ -243,7 +201,7 @@ function AreasSelectionPanel({ areas, dispatch, drawTarget, onClose }: { areas: 
         </button>
         <button onClick={() => dispatch({ type: 'setRevealed', areaIds, revealed: false })}>Hide {areas.length}</button>
       </div>
-      {drawTarget && <p className="small draw-target">{drawTarget}</p>}
+      <DrawTarget text={drawTarget} />
     </Panel>
   )
 }
@@ -256,7 +214,7 @@ function AreasListPanel({ model, dispatch, setSelection }: { model: DmScreenMode
         {model.areas.map((area) => (
           <li key={area.id}>
             <RevealToggle area={area} dispatch={dispatch} />
-            <span className="name" onClick={() => setSelection({ areaIds: [area.id], markerId: null })} title="Click to select">
+            <span className="name" onClick={() => setSelection(selectAreas([area.id]))} title="Click to select">
               {area.name}
             </span>
             {model.unsent.areaIds.includes(area.id) && <UnsentTag />}
@@ -270,7 +228,6 @@ function AreasListPanel({ model, dispatch, setSelection }: { model: DmScreenMode
   )
 }
 
-const KIND_LABEL = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' } as const
 const SIZE_LABEL = { sphere: 'Radius', cone: 'Length', line: 'Length', cube: 'Side' } as const
 
 function EffectMarkersListPanel({ model, setSelection }: { model: DmScreenModel; setSelection: (selection: Selection) => void }) {
@@ -279,10 +236,10 @@ function EffectMarkersListPanel({ model, setSelection }: { model: DmScreenModel;
       {model.effectMarkers.length === 0 && <p className="muted small">Use the Sphere, Cone, Line or Cube tool (M) to place an Effect Marker.</p>}
       <ul className="list">
         {model.effectMarkers.map((m) => (
-          <li key={m.id} onClick={() => setSelection({ areaIds: [], markerId: m.id })}>
+          <li key={m.id} onClick={() => setSelection(selectMarker(m.id))}>
             <span className="swatch" style={{ background: m.colour }} />
             <span className="name">
-              {m.label || KIND_LABEL[m.kind]} · {m.sizeFt} ft
+              {m.label || MARKER_NAMES[m.kind]} · {m.sizeFt} ft
             </span>
             {model.unsent.effectMarkerIds.includes(m.id) && <UnsentTag />}
             {m.hiddenFromPlayers && <span className="muted small">hidden</span>}
@@ -296,9 +253,9 @@ function EffectMarkersListPanel({ model, setSelection }: { model: DmScreenModel;
 function EffectMarkerPanel({ model, marker, dispatch, onClose }: { model: DmScreenModel; marker: EffectMarkerView; dispatch: Dispatch; onClose: () => void }) {
   const update = (changes: EffectMarkerChanges) => dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes })
   return (
-    <Panel title={marker.label || KIND_LABEL[marker.kind]} label="Selected Effect Marker" onClose={onClose}>
+    <Panel title={marker.label || MARKER_NAMES[marker.kind]} label="Selected Effect Marker" onClose={onClose}>
       <p className="small row">
-        {KIND_LABEL[marker.kind]} · Origin at the {{ sphere: 'centre', cone: 'tip', line: 'start', cube: 'centre of one face' }[marker.kind]}
+        {MARKER_NAMES[marker.kind]} · Origin at the {{ sphere: 'centre', cone: 'tip', line: 'start', cube: 'centre of one face' }[marker.kind]}
         {model.unsent.effectMarkerIds.includes(marker.id) && <UnsentTag />}
       </p>
       <NumberField label={SIZE_LABEL[marker.kind]} suffix="ft" value={marker.sizeFt} step={5} min={5} onCommit={(sizeFt) => update({ sizeFt })} />

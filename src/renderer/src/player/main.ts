@@ -7,7 +7,7 @@ import { FogLayer } from '../render/fog'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
-import { MarkerFades, ViewportTransition } from './transition'
+import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
 
 declare global {
   interface Window {
@@ -50,7 +50,7 @@ async function start() {
   function layout() {
     if (!model) return
     const { display } = model
-    // Fullscreen on the Player Display this is 1; as a normal window the Player Viewport is letterboxed to fit.
+    // Fullscreen on the Player Display this is 1; Windowed, the Player Viewport is letterboxed to fit.
     const fit = Math.min(app.screen.width / display.widthPx, app.screen.height / display.heightPx)
     const pose = viewport.pose()
     world.pivot.set(pose.centre.x, pose.centre.y)
@@ -78,13 +78,9 @@ async function start() {
     fades.shown().forEach(({ alpha }, i) => (markers.children[i].alpha = alpha))
   }
 
-  /**
-   * A new Player Screen model arrived: start the Send transition. Snap instead if the screen was black (first Send after
-   * opening a Project or importing a Map), or if the Player Display settings changed, which apply at once.
-   */
+  /** A new Player Screen model arrived: start the Send transition, or snap (see snapsOnReceive). */
   function receive(next: PlayerScreenModel | null) {
-    const snap =
-      !model || !next || model.map?.imageId !== next.map?.imageId || JSON.stringify(model.display) !== JSON.stringify(next.display)
+    const snap = snapsOnReceive(model, next)
     model = next
     if (!next) return
     const r = next.viewport.mapRect
