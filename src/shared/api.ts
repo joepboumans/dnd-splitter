@@ -8,10 +8,14 @@ export interface MapImage {
 
 export interface DisplayChoice {
   id: number
-  label: string
+  /** The number Identify shows on this monitor; displays are listed in this order. */
+  number: number
+  /** Where the monitor sits, such as "Left" or "Top right" (see nameDisplays). */
+  name: string
   width: number
   height: number
-  primary: boolean
+  /** True for the monitor the DM Screen is on. */
+  dmScreen: boolean
 }
 
 export interface AppStatus {
@@ -25,7 +29,7 @@ export interface AppStatus {
   playerDisplayId: number | null
   /** Set when there are several extra displays and the DM has not picked one yet. */
   needsDisplayPick: boolean
-  /** False until the DM first shows the Player Screen; it stays closed while they prep. */
+  /** False while the Player Screen is Hidden: at startup, and after the DM hides or closes it. */
   playerScreenShown: boolean
 }
 
@@ -41,6 +45,10 @@ export interface DndSplitterApi {
   choosePlayerDisplay(displayId: number | null): Promise<void>
   /** Opens the Player Screen if it is not up yet. */
   showPlayerScreen(): Promise<void>
+  /** Closes the Player Screen (Hidden) if it is up. */
+  hidePlayerScreen(): Promise<void>
+  /** Briefly shows each monitor's number on that monitor. */
+  identifyDisplays(): Promise<void>
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
@@ -59,6 +67,8 @@ export const IPC = {
   saveProjectAs: 'dm:save-project-as',
   choosePlayerDisplay: 'dm:choose-player-display',
   showPlayerScreen: 'dm:show-player-screen',
+  hidePlayerScreen: 'dm:hide-player-screen',
+  identifyDisplays: 'dm:identify-displays',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',

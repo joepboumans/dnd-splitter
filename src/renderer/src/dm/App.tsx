@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Command, DmScreenModel, EffectKind, Point, Rotation, ShapeInput, UnsentChanges } from '../../../core/types'
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
+import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 import { MapView, type Tool } from './MapView'
 import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerScreenPanel, ProjectPanel } from './panels'
@@ -225,15 +226,6 @@ export function App() {
           <button disabled={!model?.map} onClick={centreOnMyView} title="Centre the Player Viewport on where you are looking. Players see it after your next Send. (F)">
             Centre on my view
           </button>
-          {!status?.playerScreenShown && (
-            <button
-              disabled={!model?.map}
-              onClick={() => setPickingDisplay(true)}
-              title="Open the Player Screen. It shows the last Send, or black until your first Send."
-            >
-              Show Player Screen
-            </button>
-          )}
           <button
             className="primary"
             disabled={!model?.map || !status?.playerScreenShown || model.unsent.count === 0}
@@ -272,6 +264,7 @@ export function App() {
                 status={status}
                 dispatch={dispatch}
                 onRotate={(rotation: Rotation) => dispatch({ type: 'rotatePlayerViewport', rotation })}
+                onShow={() => setPickingDisplay(true)}
               />
               <CalibrationPanel model={model} dispatch={dispatch} points={calibrationPoints} onUsePoints={() => setTool('calibrate')} onDone={() => { setCalibrationPoints([]); setTool('select') }} />
               <AreasPanel model={model} dispatch={dispatch} selectedIds={selectedAreaIds} setSelectedIds={setSelectedAreaIds} />
@@ -302,16 +295,18 @@ function DisplayPicker({ status, onPick, onCancel }: { status: AppStatus; onPick
     <div className="modal-backdrop">
       <div className="modal">
         <h2>Where should the Player Screen go?</h2>
-        <p>Pick the monitor lying on the table. It opens fullscreen there.</p>
+        <p>Pick the monitor lying on the table. It opens fullscreen there. Not sure which is which? Press Identify.</p>
         <div className="display-list">
           {status.displays.map((d) => (
             <button key={d.id} className={d.id === current ? 'primary' : ''} onClick={() => onPick(d.id)}>
-              {d.label} · {d.width}×{d.height}
-              {d.primary ? ' · this screen' : ''}
+              {displayLabel(d)}
             </button>
           ))}
           <button className={current === null ? 'primary' : ''} onClick={() => onPick(null)}>
             A normal window
+          </button>
+          <button onClick={() => api.identifyDisplays()} title="Briefly show each monitor's number on it, matching the numbers above.">
+            Identify
           </button>
           {onCancel && <button onClick={onCancel}>Cancel</button>}
         </div>

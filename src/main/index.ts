@@ -3,10 +3,28 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, type Display, type WebContents } from 'electron'
 import { Session, type Command } from '../core'
 import { IPC, type AppStatus, type DispatchResponse } from '../shared/api'
+import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
+import { nameDisplays } from '../shared/displayNames'
 import { decidePlayerDisplay } from './displays'
+import { identifyDisplays } from './identify'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
+
+/**
+ * The packaged app has no launcher to pick Electron's display backend (ADR 0007), and by the time this code runs
+ * the backend is already chosen. So on a native Linux Wayland desktop it starts itself again through XWayland.
+ * An AppImage is relaunched through the AppImage file: its mount goes away when this process exits.
+ */
+function relaunchThroughXWayland(): boolean {
+  if (!app.isPackaged || app.commandLine.hasSwitch('ozone-platform')) return false
+  const { args } = currentElectronDisplaySetup()
+  if (args.length === 0) return false
+  app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), ...args] })
+  app.exit(0)
+  return true
+}
+const relaunching = relaunchThroughXWayland()
 
 const AUTOSAVE_DELAY_MS = 800
 
@@ -20,7 +38,7 @@ let dmWindow: BrowserWindow | null = null
 let playerWindow: BrowserWindow | null = null
 let playerDisplayId: number | null = null
 let needsDisplayPick = false
-/** The Player Screen stays closed until the DM first shows it, so prep happens out of the players' sight. */
+/** False while the Player Screen is Hidden: at startup, so prep happens out of the players' sight, and after the DM hides it. */
 let playerScreenShown = false
 let quitting = false
 /** Which Map image each window has been sent, so the bytes go over IPC only when they change. */
@@ -82,18 +100,25 @@ function broadcast() {
   sendStatus()
 }
 
+/** Every monitor numbered and named by position (see nameDisplays), in number order. */
+function namedDisplays() {
+  const all = screen.getAllDisplays()
+  return nameDisplays(all).map((named) => ({ ...named, display: all.find((d) => d.id === named.id)! }))
+}
+
 function status(): AppStatus {
-  const primaryId = screen.getPrimaryDisplay().id
+  const dmDisplayId = dmWindow && !dmWindow.isDestroyed() ? screen.getDisplayMatching(dmWindow.getBounds()).id : null
   return {
     filePath,
     dirty: autosaver.pending,
     lastError,
-    displays: screen.getAllDisplays().map((d, i) => ({
-      id: d.id,
-      label: d.label || `Display ${i + 1}`,
-      width: d.bounds.width,
-      height: d.bounds.height,
-      primary: d.id === primaryId,
+    displays: namedDisplays().map(({ id, number, name, display }) => ({
+      id,
+      number,
+      name,
+      width: display.bounds.width,
+      height: display.bounds.height,
+      dmScreen: id === dmDisplayId,
     })),
     playerDisplayId,
     needsDisplayPick,
@@ -138,19 +163,34 @@ function createDmWindow() {
     backgroundColor: '#15171c',
     webPreferences: webPreferences(),
   })
+  // Keep the DM Screen mark in the picker on the right monitor while the DM drags the window around.
+  let moveTimer: ReturnType<typeof setTimeout> | null = null
+  dmWindow.on('move', () => {
+    if (moveTimer) clearTimeout(moveTimer)
+    moveTimer = setTimeout(sendStatus, 200)
+  })
   dmWindow.on('closed', () => {
+    if (moveTimer) clearTimeout(moveTimer)
     dmWindow = null
     app.quit()
   })
   loadPage(dmWindow, 'dm')
 }
 
+/** Closes the Player Screen window without treating it as the DM hiding it. */
+function destroyPlayerWindow() {
+  const win = playerWindow
+  playerWindow = null
+  if (win && !win.isDestroyed()) {
+    win.removeAllListeners('close')
+    win.removeAllListeners('closed')
+    win.destroy()
+  }
+}
+
 /** Opens the Player Screen fullscreen on `display`, or as a normal window when there is none. */
 function openPlayerWindow(display: Display | null) {
-  if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.removeAllListeners('close')
-    playerWindow.destroy()
-  }
+  destroyPlayerWindow()
   playerDisplayId = display?.id ?? null
   const bounds = display?.bounds ?? { width: 1280, height: 720 }
   const win = new BrowserWindow({
@@ -166,9 +206,17 @@ function openPlayerWindow(display: Display | null) {
     webPreferences: webPreferences(),
   })
   win.on('ready-to-show', () => (display ? win.showInactive() : win.show()))
-  // Players never close the Player Screen; it goes when the app quits.
-  win.on('close', (event) => {
-    if (!quitting) event.preventDefault()
+  if (display) {
+    // Fullscreen on the Player Display, players never close it; the DM hides it from the DM Screen.
+    win.on('close', (event) => {
+      if (!quitting) event.preventDefault()
+    })
+  }
+  // A Windowed Player Screen is a normal window: its X hides the Player Screen.
+  win.on('closed', () => {
+    if (playerWindow !== win) return
+    playerWindow = null
+    if (!quitting) markPlayerScreenHidden()
   })
   win.webContents.on('did-start-loading', () => imageSent.delete(win.webContents.id))
   playerWindow = win
@@ -212,6 +260,19 @@ function showPlayerScreen() {
   if (playerScreenShown) return
   playerScreenShown = true
   openPlayerWindow(screen.getAllDisplays().find((d) => d.id === playerDisplayId) ?? null)
+  broadcast()
+}
+
+/** Closes the Player Screen; showing it again goes through the Player Display picker. */
+function hidePlayerScreen() {
+  if (!playerScreenShown) return
+  destroyPlayerWindow()
+  markPlayerScreenHidden()
+}
+
+function markPlayerScreenHidden() {
+  playerScreenShown = false
+  needsDisplayPick = false
   broadcast()
 }
 
@@ -318,6 +379,9 @@ function registerIpc() {
   })
 
   ipcMain.handle(IPC.showPlayerScreen, () => showPlayerScreen())
+  ipcMain.handle(IPC.hidePlayerScreen, () => hidePlayerScreen())
+
+  ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
   ipcMain.on(IPC.ready, (event) => {
     imageSent.delete(event.sender.id)
@@ -345,6 +409,7 @@ function openLastProject() {
 }
 
 app.whenReady().then(() => {
+  if (relaunching) return
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
   openLastProject()

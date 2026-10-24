@@ -48,10 +48,23 @@ Code layout:
 - `src/preload/`: the `window.dndSplitter` bridge.
 - `src/renderer/`: the DM Screen (React + PixiJS) and the display-only Player Screen (PixiJS).
 
+### Display backend on Linux
+
+Electron picks Wayland or X11 before any app code runs, so the choice is made by whatever starts it. The rule lives in
+`src/shared/electronDisplay.mjs` and is used by `scripts/run-electron-vite.mjs` (behind `npm run dev` and
+`npm start`), the smoke test and the packaged AppImage:
+
+- **Native Linux on a Wayland desktop** (Ubuntu's default) runs through XWayland (`--ozone-platform=x11`). Under
+  Wayland an app can't choose its monitor, so the Player Screen couldn't go Fullscreen on the picked Player Display
+  (ADR 0007). The AppImage has no launcher, so it starts itself once more through XWayland. Pass
+  `--ozone-platform=wayland` to the AppImage to keep Wayland anyway.
+- **WSL** stays on Wayland; see below.
+- X11 desktops, Windows and macOS are left alone.
+
 ### Running on WSL
 
 Electron's X11 GPU path crashes on WSL ("X connection error received"). `npm run dev` and `npm start` go through
-`scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL only; the smoke test does the same. To run
+`scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL; the smoke test does the same. To run
 Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
 
 By default, Electron on WSL also can't find the GPU (there is no `/dev/dri`). It falls back to software rendering at a
