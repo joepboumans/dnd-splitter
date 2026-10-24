@@ -73,6 +73,8 @@ export type Command =
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
+  /** Discards every Unsent Change so the DM Screen matches the last Send again; undoable. */
+  | { type: 'revert' }
   | { type: 'undo' }
   | { type: 'redo' }
 

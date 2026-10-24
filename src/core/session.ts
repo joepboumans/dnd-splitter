@@ -77,6 +77,22 @@ interface PrepState {
   markers: EffectMarker[]
 }
 
+/**
+ * One undo step. Prep edits record only `prep`; a Revert also records the Reveal State, Player Viewport and
+ * Player Screen grid overlay it discarded, so undoing it brings those back too.
+ */
+interface HistoryStep {
+  prep: PrepState
+  live?: LiveState
+}
+
+/** DM Screen state outside PrepState that Revert discards. */
+interface LiveState {
+  revealedAreaIds: string[]
+  viewport: { col: number; row: number; rotation: Rotation }
+  gridOverlay: boolean
+}
+
 /** What the Player Screen shows: the DM Screen's state at the last Send (ADR 0006). */
 interface SentState {
   calibration: Calibration
@@ -112,13 +128,14 @@ export class Session {
   /** Null until the first Send, and again after a new Map is imported. */
   private sent: SentState | null = null
 
-  private undoStack: PrepState[] = []
-  private redoStack: PrepState[] = []
+  private undoStack: HistoryStep[] = []
+  private redoStack: HistoryStep[] = []
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
     if (command.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
     if (command.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
+    if (command.type === 'revert') return this.revert()
     if (!PREP_EDITS.has(command.type)) return this.apply(command)
 
     const before = structuredClone(this.prep)
@@ -129,10 +146,46 @@ export class Session {
       this.prep = before
       throw error
     }
-    this.undoStack.push(before)
+    this.pushUndo({ prep: before })
+    return result
+  }
+
+  private pushUndo(step: HistoryStep) {
+    this.undoStack.push(step)
     if (this.undoStack.length > MAX_UNDO_STEPS) this.undoStack.shift()
     this.redoStack = []
-    return result
+  }
+
+  /** Puts the DM Screen back to the last Send, as one undo step. Does nothing before the first Send or when nothing differs. */
+  private revert(): CommandResult {
+    const sent = this.sent
+    if (!sent) return {}
+    const current: HistoryStep = { prep: structuredClone(this.prep), live: this.liveState() }
+    const target: HistoryStep = {
+      prep: structuredClone({ calibration: sent.calibration, areas: sent.areas, markers: sent.markers }),
+      live: { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay },
+    }
+    if (sameJson(current, target)) return {}
+    this.restore(target)
+    this.pushUndo(current)
+    return {}
+  }
+
+  private liveState(): LiveState {
+    return {
+      revealedAreaIds: [...this.revealed],
+      viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+      gridOverlay: this.gridOverlay.player,
+    }
+  }
+
+  private restore(step: HistoryStep) {
+    this.prep = step.prep
+    if (!step.live) return
+    this.revealed = new Set(step.live.revealedAreaIds)
+    this.viewportSquare = { col: step.live.viewport.col, row: step.live.viewport.row }
+    this.viewportRotation = step.live.viewport.rotation
+    this.gridOverlay.player = step.live.gridOverlay
   }
 
   /** Serialises the Project to `.dndsplit` bytes. Undo history is not saved. */
@@ -169,11 +222,11 @@ export class Session {
     return this.map?.bytes ?? null
   }
 
-  private stepHistory(from: PrepState[], to: PrepState[]): CommandResult {
+  private stepHistory(from: HistoryStep[], to: HistoryStep[]): CommandResult {
     const target = from.pop()
     if (target) {
-      to.push(this.prep)
-      this.prep = target
+      to.push({ prep: this.prep, ...(target.live ? { live: this.liveState() } : {}) })
+      this.restore(target)
     }
     return {}
   }
