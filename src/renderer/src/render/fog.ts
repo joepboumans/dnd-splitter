@@ -2,7 +2,7 @@ import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.
 import type { Point } from '../../../core/types'
 import { MistFilter } from './mistFilter'
 
-export interface FogArea {
+export interface AreaFog {
   id: string
   fogged: boolean
   polygons: Point[][]
@@ -64,7 +64,7 @@ export class FogLayer {
   }
 
   /** Applies a new set of Areas. Newly revealed Areas fade open; hidden ones close at once. */
-  update(areas: FogArea[]) {
+  update(areas: AreaFog[]) {
     const seen = new Set<string>()
     for (const area of areas) {
       seen.add(area.id)

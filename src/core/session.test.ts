@@ -565,3 +565,10 @@ describe('saving and loading a .dndsplit Project', () => {
     expect(loaded.playerModel().map).toBeNull()
   })
 })
+
+describe('Reveal State validation', () => {
+  it('refuses to reveal an Area that does not exist', () => {
+    const session = sessionWith100pxGrid()
+    expect(() => session.dispatch({ type: 'setRevealed', areaIds: ['nope'], revealed: true })).toThrow(/Area/)
+  })
+})

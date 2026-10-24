@@ -279,14 +279,12 @@ export class Session {
         this.gridOverlay[command.screen] = command.visible
         return {}
       case 'setRevealed':
+        command.areaIds.forEach((id) => this.area(id))
         for (const id of command.areaIds) {
           if (command.revealed) this.revealed.add(id)
           else this.revealed.delete(id)
         }
         return {}
-      case 'undo':
-      case 'redo':
-        return this.dispatch(command)
       default:
         throw new Error(`Unknown command: ${(command as Command).type}`)
     }

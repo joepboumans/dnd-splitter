@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Command, DmScreenModel, EffectMarkerChanges, Point, Rotation } from '../../../core/types'
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
 import { api } from '../api'
@@ -40,6 +40,22 @@ function NumberField(props: { label: string; value: number; onCommit: (value: nu
   )
 }
 
+/** A colour input that commits once the picker closes, so picking a colour is one undo step. */
+function ColourField({ value, onCommit }: { value: string; onCommit: (colour: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const commit = useRef(onCommit)
+  commit.current = onCommit
+  useEffect(() => {
+    const input = ref.current!
+    input.value = value
+    // React's onChange fires on every 'input' event; the native 'change' event fires once on close.
+    const onChange = () => input.value !== value && commit.current(input.value)
+    input.addEventListener('change', onChange)
+    return () => input.removeEventListener('change', onChange)
+  }, [value])
+  return <input ref={ref} type="color" defaultValue={value} />
+}
+
 function round(v: number) {
   return Math.round(v * 100) / 100
 }
@@ -54,7 +70,7 @@ export function ProjectPanel({ model, status, report }: { model: DmScreenModel |
         <button onClick={() => api.saveProjectAs().then(report)}>Save as…</button>
       </div>
       <p className={`muted small ${status?.lastError ? 'error' : ''}`}>
-        {status?.filePath ? <span title={status.filePath}>{status.filePath}</span> : 'Not saved to a file yet: autosaving to the recovery file.'}
+        {status?.filePath ? <span title={status.filePath}>{status.filePath}</span> : 'Not saved to a file yet: autosaving to the app’s unsaved-Projects folder. Use Save as… to pick a place.'}
         <br />
         {saved}
       </p>
@@ -78,6 +94,9 @@ export function PlayerScreenPanel({ model, status, dispatch, onRotate }: { model
         </select>
       </label>
       <NumberField label="Diagonal" suffix="cm" value={display.diagonalCm} step={0.1} min={1} onCommit={(diagonalCm) => dispatch({ type: 'setDisplay', diagonalCm })} />
+      {status && status.playerDisplayId === null && (
+        <p className="muted small">The Player Screen is a normal window, so Table Scale is only a preview. Pick the table monitor above for true one-inch Squares.</p>
+      )}
       <p className="muted small">
         {display.widthPx}×{display.heightPx} px · {round(viewport.squaresAcross)} × {round(viewport.squaresDown)} Squares at one Square per inch
       </p>
@@ -256,7 +275,7 @@ export function EffectMarkersPanel({ model, dispatch, selectedId, setSelectedId 
           )}
           <label className="field">
             <span>Colour</span>
-            <input type="color" value={marker.colour} onChange={(e) => update({ colour: e.target.value })} />
+            <ColourField key={marker.id} value={marker.colour} onCommit={(colour) => update({ colour })} />
           </label>
           <label className="field">
             <span>Label</span>

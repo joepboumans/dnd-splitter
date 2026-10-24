@@ -45,13 +45,6 @@
       "out/**/*",
       "package.json"
     ],
-    "fileAssociations": [
-      {
-        "ext": "dndsplit",
-        "name": "DnD Splitter Project",
-        "role": "Editor"
-      }
-    ],
     "linux": {
       "target": [
         "AppImage"

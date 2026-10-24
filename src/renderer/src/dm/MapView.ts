@@ -32,7 +32,7 @@ const DEFAULT_SIZE_FT: Record<EffectKind, number> = { sphere: 20, cone: 15, line
 type Gesture =
   | { kind: 'pan'; startScreen: Point; startPos: Point; isClick: boolean; shift: boolean; mapPoint: Point }
   | { kind: 'viewport'; startMap: Point; startTopLeft: Point; lastSquare: string }
-  | { kind: 'marker'; markerId: string; startMap: Point; startOrigin: Point; lastOrigin: string }
+  | { kind: 'marker'; markerId: string; startMap: Point; startOrigin: Point; lastOrigin: string; origin: Point }
   | { kind: 'rectangle'; from: Point; to: Point }
   | { kind: 'corner'; areaId: string; shapeId: string; cornerIndex: number; to: Point }
 
@@ -256,6 +256,11 @@ export class MapView {
       const p = snapToGrid(this.gesture.to, calibration)
       d.circle(p.x, p.y, 8 * px).fill({ color: 0xffd34d, alpha: 0.6 })
     }
+    if (this.gesture?.kind === 'marker' && this.gesture.lastOrigin !== `${this.gesture.startOrigin.x},${this.gesture.startOrigin.y}`) {
+      const { startOrigin: from, origin: to } = this.gesture
+      d.moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({ color: 0xffffff, width: 1.5 * px, alpha: 0.7 })
+      d.circle(to.x, to.y, 9 * px).stroke({ color: 0xffffff, width: 2 * px })
+    }
     if ((this.tool === 'polygon' || this.tool === 'rectangle') && hover && !this.gesture) {
       d.circle(hover.x, hover.y, 4 * px).fill({ color: 0xffd34d, alpha: 0.7 })
     }
@@ -296,7 +301,7 @@ export class MapView {
         if (marker) {
           this.callbacks.onMarkerSelect(marker)
           const origin = this.model.effectMarkers.find((m) => m.id === marker)!.origin
-          this.gesture = { kind: 'marker', markerId: marker, startMap: p, startOrigin: origin, lastOrigin: `${origin.x},${origin.y}` }
+          this.gesture = { kind: 'marker', markerId: marker, startMap: p, startOrigin: origin, lastOrigin: `${origin.x},${origin.y}`, origin }
         } else this.startPan(e, true)
         return
       }
@@ -363,10 +368,9 @@ export class MapView {
     } else if (g?.kind === 'marker') {
       const origin = snapToGrid({ x: g.startOrigin.x + p.x - g.startMap.x, y: g.startOrigin.y + p.y - g.startMap.y }, this.model.calibration)
       const key = `${origin.x},${origin.y}`
-      if (key !== g.lastOrigin) {
-        g.lastOrigin = key
-        this.dispatch({ type: 'updateEffectMarker', markerId: g.markerId, changes: { origin } })
-      }
+      // Preview only; the move is committed once on release so a drag is one undo step.
+      g.lastOrigin = key
+      g.origin = origin
     } else if (g?.kind === 'rectangle' || g?.kind === 'corner') {
       g.to = p
     }
@@ -385,6 +389,10 @@ export class MapView {
       const a = snapToGrid(g.from, this.model.calibration)
       const b = snapToGrid(g.to, this.model.calibration)
       if (a.x !== b.x && a.y !== b.y) this.callbacks.onShapeDrawn({ kind: 'rectangle', from: g.from, to: g.to })
+    } else if (g.kind === 'marker') {
+      if (g.origin.x !== g.startOrigin.x || g.origin.y !== g.startOrigin.y) {
+        this.dispatch({ type: 'updateEffectMarker', markerId: g.markerId, changes: { origin: g.origin } })
+      }
     } else if (g.kind === 'corner') {
       this.dispatch({ type: 'moveShapeCorner', areaId: g.areaId, shapeId: g.shapeId, cornerIndex: g.cornerIndex, to: g.to })
     }

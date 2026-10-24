@@ -1,5 +1,5 @@
 import { join, basename, dirname, extname } from 'node:path'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, type Display, type WebContents } from 'electron'
 import { Session, type Command } from '../core'
 import { IPC, type AppStatus, type DispatchResponse } from '../shared/api'
@@ -12,6 +12,8 @@ const AUTOSAVE_DELAY_MS = 800
 
 let session = new Session()
 let filePath: string | null = null
+/** Where an unsaved Project autosaves. Each unsaved Project gets its own file, so none overwrites another. */
+let recoveryFile: string | null = null
 let lastError: string | null = null
 let settings: Settings
 let dmWindow: BrowserWindow | null = null
@@ -23,14 +25,26 @@ let quitting = false
 const imageSent = new Map<number, string | null>()
 
 const userDataFile = (name: string) => join(app.getPath('userData'), name)
-const recoveryPath = () => userDataFile('recovery.dndsplit')
+const unsavedDir = () => userDataFile('unsaved')
+const isRecoveryFile = (path: string) => dirname(path) === unsavedDir()
+
+function savePath(): string {
+  if (filePath) return filePath
+  if (!recoveryFile) {
+    mkdirSync(unsavedDir(), { recursive: true })
+    const name = session.dmModel().projectName.replace(/[^\w -]+/g, '_').slice(0, 60) || 'Untitled'
+    recoveryFile = join(unsavedDir(), `${name}-${Date.now()}.dndsplit`)
+    rememberProject(recoveryFile)
+  }
+  return recoveryFile
+}
 const settingsPath = () => userDataFile('settings.json')
 
 const autosaver = new Autosaver(() => saveNow(), AUTOSAVE_DELAY_MS)
 
 function saveNow() {
   try {
-    writeFileAtomic(filePath ?? recoveryPath(), session.save())
+    writeFileAtomic(savePath(), session.save())
     lastError = null
   } catch (error) {
     lastError = `Autosave failed: ${(error as Error).message}`
@@ -38,7 +52,7 @@ function saveNow() {
   sendStatus()
 }
 
-function rememberProject(path: string | null) {
+function rememberProject(path: string) {
   settings.lastProjectPath = path
   writeSettings(settingsPath(), settings)
 }
@@ -97,7 +111,8 @@ function replaceSession(next: Session, path: string | null) {
   autosaver.flush()
   session = next
   filePath = path
-  rememberProject(path)
+  recoveryFile = null
+  if (path) rememberProject(path)
   syncDisplayResolution()
   saveNow()
   broadcast()
@@ -289,19 +304,15 @@ function withExtension(path: string) {
 // ---------------------------------------------------------------- startup
 
 function openLastProject() {
-  const candidates: [string | null, string][] = []
-  if (settings.lastProjectPath) candidates.push([settings.lastProjectPath, settings.lastProjectPath])
-  candidates.push([null, recoveryPath()])
-  for (const [path, source] of candidates) {
-    const bytes = readFileIfExists(source)
-    if (!bytes) continue
-    try {
-      session = Session.load(bytes)
-      filePath = path
-      return
-    } catch (error) {
-      lastError = `Could not reopen ${source}: ${(error as Error).message}`
-    }
+  const path = settings.lastProjectPath
+  const bytes = path ? readFileIfExists(path) : null
+  if (!path || !bytes) return
+  try {
+    session = Session.load(bytes)
+    if (isRecoveryFile(path)) recoveryFile = path
+    else filePath = path
+  } catch (error) {
+    lastError = `Could not reopen ${path}: ${(error as Error).message}`
   }
 }
 
