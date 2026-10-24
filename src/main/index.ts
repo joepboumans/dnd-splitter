@@ -203,8 +203,18 @@ function openPlayerWindow(display: Display | null) {
     show: false,
     webPreferences: webPreferences(),
   })
-  // Fullscreen appears without taking the keyboard from the DM Screen; the DM clicks it to press Escape on it.
-  win.on('ready-to-show', () => (display ? win.showInactive() : win.show()))
+  // Wayland never paints a window that is not on screen, so there `ready-to-show` never fires (#27); the page
+  // having loaded is the fallback. The black background covers the moment before the first frame.
+  let shown = false
+  const showOnce = () => {
+    if (shown || win.isDestroyed()) return
+    shown = true
+    // Fullscreen appears without taking the keyboard from the DM Screen; the DM clicks it to press Escape on it.
+    if (display) win.showInactive()
+    else win.show()
+  }
+  win.once('ready-to-show', showOnce)
+  win.webContents.once('did-finish-load', showOnce)
   if (display) {
     // Fullscreen on the Player Display, players never close it; the DM hides it from the DM Screen.
     win.on('close', (event) => {
@@ -351,7 +361,10 @@ function registerIpc() {
       })
       if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
       const path = picked.filePaths[0]
-      replaceSession(Session.load(new Uint8Array(readFileSync(path))), path)
+      const opened = Session.load(new Uint8Array(readFileSync(path)))
+      // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
+      opened.dispatch({ type: 'blackOutPlayerScreen' })
+      replaceSession(opened, path)
       return { ok: true, result: {} }
     }),
   )

@@ -5,6 +5,9 @@ import { _electron as electron, expect, test, type ElectronApplication } from '@
 import { solidPng } from './pngFixture'
 
 const hasPlayerScreen = (app: ElectronApplication) => app.windows().some((w) => !w.isClosed() && w.url().includes('player.html'))
+// On screen, not just created: on Wayland a window that is never shown still loads its page (#27).
+const playerScreenVisible = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().includes('player.html') && w.isVisible()))
 
 test('the DM can show and hide the Player Screen, and its X hides it in Windowed', async () => {
   const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
@@ -33,6 +36,7 @@ test('the DM can show and hide the Player Screen, and its X hides it in Windowed
     await show.click()
     await dm.getByRole('button', { name: 'A normal window' }).click()
     await expect.poll(() => hasPlayerScreen(app), { timeout: 20_000 }).toBe(true)
+    await expect.poll(() => playerScreenVisible(app), { timeout: 10_000 }).toBe(true)
     await expect(send).toBeEnabled()
     await hide.click()
     await expect.poll(() => hasPlayerScreen(app)).toBe(false)
