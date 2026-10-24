@@ -5,10 +5,11 @@ import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 import { MapView, type Tool } from './MapView'
 import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { clickArea, doubleClickArea, type Selection } from './selectTool'
 import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerViewportPanel } from './panels'
 
 const TOOLS: { tool: Tool; label: string; key: string; hint: string }[] = [
-  { tool: 'select', label: 'Reveal', key: 's', hint: 'Click an Area to reveal/hide it. Shift-click to select several. Drag to pan; drag an Effect Marker to move it.' },
+  { tool: 'select', label: 'Select', key: 's', hint: 'Click an Area or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag an Effect Marker to move it.' },
   { tool: 'viewport', label: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; it snaps to whole Squares. Arrow keys nudge it one Square.' },
   { tool: 'polygon', label: 'Polygon', key: 'p', hint: 'Click Grid corners; click the first corner, double-click or press Enter to finish. Esc cancels.' },
   { tool: 'rectangle', label: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner.' },
@@ -56,6 +57,14 @@ export function App() {
   selectedRef.current = selectedAreaIds
   const selectedMarkerIdRef = useRef(selectedMarkerId)
   selectedMarkerIdRef.current = selectedMarkerId
+  const selectionRef = useRef<Selection>({ areaIds: selectedAreaIds, markerId: selectedMarkerId })
+  selectionRef.current = { areaIds: selectedAreaIds, markerId: selectedMarkerId }
+  const setSelection = useCallback((selection: Selection) => {
+    // Keep the ref current too: the two clicks of a double-click arrive before React re-renders.
+    selectionRef.current = selection
+    setSelectedAreaIds(selection.areaIds)
+    setSelectedMarkerId(selection.markerId)
+  }, [])
 
   const report = useCallback((response: DispatchResponse) => {
     if (!response.ok) setError(response.error)
@@ -67,14 +76,14 @@ export function App() {
   useEffect(() => {
     const view = new MapView(hostRef.current!, {
       onAreaClick(areaId, shift) {
-        if (shift) {
-          setSelectedAreaIds((ids) => (ids.includes(areaId) ? ids.filter((id) => id !== areaId) : [...ids, areaId]))
-          return
-        }
+        setSelection(clickArea(selectionRef.current, areaId, shift))
+      },
+      onAreaDoubleClick(areaId) {
         const area = modelRef.current?.areas.find((a) => a.id === areaId)
-        setSelectedAreaIds([areaId])
-        setSelectedMarkerId(null)
-        if (area) dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: !area.revealed })
+        if (!area) return
+        const { selection, command } = doubleClickArea(selectionRef.current, area)
+        setSelection(selection)
+        dispatch(command)
       },
       onEmptyClick(shift) {
         if (!shift) {
@@ -117,7 +126,7 @@ export function App() {
       unsubscribers.forEach((u) => u())
       view.destroy()
     }
-  }, [dispatch])
+  }, [dispatch, setSelection])
 
   useEffect(() => viewRef.current?.setTool(tool, markerKind), [tool, markerKind])
   useEffect(() => viewRef.current?.setSelection({ areaIds: selectedAreaIds, markerId: selectedMarkerId }), [selectedAreaIds, selectedMarkerId])

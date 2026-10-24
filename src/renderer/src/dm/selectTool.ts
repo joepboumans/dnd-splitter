@@ -1,0 +1,20 @@
+import type { Command } from '../../../core/types'
+
+export interface Selection {
+  areaIds: string[]
+  markerId: string | null
+}
+
+/** A single click on an Area in the Select tool. Never changes Reveal State. Shift adds/removes it from the selection. */
+export function clickArea(selection: Selection, areaId: string, shift: boolean): Selection {
+  if (!shift) return { areaIds: [areaId], markerId: null }
+  const { areaIds } = selection
+  return { ...selection, areaIds: areaIds.includes(areaId) ? areaIds.filter((id) => id !== areaId) : [...areaIds, areaId] }
+}
+
+/** A double-click on an Area in the Select tool: toggles that one Area's Reveal State and leaves it selected. */
+export function doubleClickArea(selection: Selection, area: { id: string; revealed: boolean }): { selection: Selection; command: Command } {
+  const command: Command = { type: 'setRevealed', areaIds: [area.id], revealed: !area.revealed }
+  if (selection.areaIds.includes(area.id)) return { selection, command }
+  return { selection: { areaIds: [area.id], markerId: null }, command }
+}

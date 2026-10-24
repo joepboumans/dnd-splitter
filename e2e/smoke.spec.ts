@@ -33,9 +33,23 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
     await expect.poll(playerArea).toBe(true)
     await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
 
+    // In the Select tool a single click on an Area only selects it; a double-click reveals it.
+    // Map point (140, 105) is inside the Entrance hall; the Map is fitted to the view at 95%.
+    const hall = await dm.evaluate(() => {
+      const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
+      const zoom = Math.min(canvas.width / 700, canvas.height / 700) * 0.95
+      return { x: (canvas.width - 700 * zoom) / 2 + 140 * zoom, y: (canvas.height - 700 * zoom) / 2 + 105 * zoom }
+    })
+    const canvas = dm.locator('.map-host canvas')
+    await canvas.click({ position: hall })
+    await expect(dm.locator('.list li.selected', { hasText: 'Entrance hall' })).toBeVisible()
+    await expect(dm.getByRole('button', { name: 'Reveal Entrance hall' })).toBeVisible()
+    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+
     // A reveal is an Unsent Change: players see it only after Send.
-    await dm.getByRole('button', { name: 'Reveal Entrance hall' }).click()
+    await canvas.dblclick({ position: hall })
     await expect(dm.getByRole('button', { name: 'Hide Entrance hall' })).toBeVisible()
+    await expect(dm.locator('.list li.selected', { hasText: 'Entrance hall' })).toBeVisible()
     await expect(send).toHaveText('Send 1 change')
     await expect(dm.locator('.list li', { hasText: 'Entrance hall' }).getByText('unsent')).toBeVisible()
     // Give a would-be live update time to arrive before checking it did not.
