@@ -212,7 +212,7 @@ export class Session {
   }
 
   static load(bytes: Uint8Array): Session {
-    const { formatVersion, state, mapImage } = readProjectFile<SavedState>(bytes)
+    const { state, mapImage } = readProjectFile<SavedState>(bytes)
     const session = new Session()
     if (mapImage) session.map = { ...readImageInfo(mapImage), imageId: imageId(mapImage), bytes: mapImage }
     session.projectName = state.projectName
@@ -223,8 +223,7 @@ export class Session {
     session.viewportRotation = state.viewport.rotation
     session.gridOverlay = state.gridOverlay
     session.idCounter = state.idCounter
-    // Format 1 did not save the last Send: treat what the Project held as what players had seen.
-    session.sent = formatVersion < 2 ? (session.map ? session.currentState() : null) : state.sent
+    session.sent = state.sent
     return session
   }
 

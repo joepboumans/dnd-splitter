@@ -584,24 +584,56 @@ describe('saving and loading a .dndsplit Project', () => {
     expect(loaded.dmModel().unsent.nothingSent).toBe(true)
   })
 
-  it('opens a format 1 Project with its current state treated as Sent', () => {
-    const { session } = preppedSession()
-    const files = unzipSync(session.save())
-    const { sent: _sent, ...v1State } = JSON.parse(strFromU8(files['project.json'])).state
-    files['project.json'] = strToU8(JSON.stringify({ formatVersion: 1, mapFile: 'map.png', state: v1State }))
+  /** A `.dndsplit` file as format 1 wrote it (ADR 0005): no last Send in the state. */
+  function formatV1File(state: object, map: Uint8Array | null): Uint8Array {
+    const files: Record<string, Uint8Array> = {
+      'project.json': strToU8(JSON.stringify({ formatVersion: 1, mapFile: map ? 'map.png' : null, state })),
+    }
+    if (map) files['map.png'] = map
+    return zipSync(files)
+  }
 
-    const loaded = Session.load(zipSync(files))
+  const v1State = {
+    projectName: 'Old crypt',
+    prep: {
+      calibration: { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 },
+      areas: [
+        { id: 'area-1', name: 'Hall', shapes: [{ id: 'shape-2', kind: 'rectangle', points: [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 200 }, { x: 0, y: 200 }] }] },
+        { id: 'area-3', name: 'Vault', shapes: [{ id: 'shape-4', kind: 'polygon', points: [{ x: 300, y: 0 }, { x: 500, y: 0 }, { x: 400, y: 200 }] }] },
+      ],
+      markers: [
+        { id: 'marker-5', kind: 'sphere', origin: { x: 100, y: 100 }, sizeFt: 10, widthFt: 5, rotation: 0, colour: '#ff7a1a', label: 'Fire', hiddenFromPlayers: false },
+        { id: 'marker-6', kind: 'cube', origin: { x: 300, y: 300 }, sizeFt: 10, widthFt: 5, rotation: 0, colour: '#ff7a1a', label: 'Trap', hiddenFromPlayers: true },
+      ],
+    },
+    revealedAreaIds: ['area-1'],
+    display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080 },
+    viewport: { col: 2, row: 1, rotation: 90 },
+    gridOverlay: { dm: true, player: true },
+    idCounter: 6,
+  }
+
+  it('opens a format 1 Project with what it held treated as Sent', () => {
+    const loaded = Session.load(formatV1File(v1State, fakePng(1400, 1400)))
 
     expect(loaded.dmModel().unsent.count).toBe(0)
-    expect(loaded.playerModel()).toEqual(playerSees(session))
+    const player = loaded.playerModel()!
+    expect(player.map).toMatchObject({ width: 1400, height: 1400 })
+    expect(player.calibration).toEqual({ pixelsPerSquare: 100, offsetX: 0, offsetY: 0 })
+    expect(player.areas.map((a) => [a.id, a.fogged])).toEqual([
+      ['area-1', false],
+      ['area-3', true],
+    ])
+    expect(player.effectMarkers.map((m) => m.label)).toEqual(['Fire'])
+    expect(player.viewport).toMatchObject({ rotation: 90, square: { col: 2, row: 1 } })
+    expect(player.gridOverlay).toBe(true)
+    expect(loaded.dmModel().projectName).toBe('Old crypt')
   })
 
   it('opens a format 1 Project with no Map with the Player Screen black', () => {
-    const files = unzipSync(new Session().save())
-    const { sent: _sent, ...v1State } = JSON.parse(strFromU8(files['project.json'])).state
-    files['project.json'] = strToU8(JSON.stringify({ formatVersion: 1, mapFile: null, state: v1State }))
+    const empty = { ...v1State, prep: { ...v1State.prep, areas: [], markers: [] }, revealedAreaIds: [] }
 
-    expect(Session.load(zipSync(files)).playerModel()).toBeNull()
+    expect(Session.load(formatV1File(empty, null)).playerModel()).toBeNull()
   })
 
   it('saves a Project with no Map yet', () => {
