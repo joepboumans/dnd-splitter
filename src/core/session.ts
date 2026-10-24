@@ -182,7 +182,7 @@ export class Session {
   private liveState(): LiveState {
     return {
       revealedAreaIds: [...this.revealed],
-      viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+      viewport: this.viewportPosition(),
       gridOverlay: this.gridOverlay.player,
     }
   }
@@ -203,7 +203,7 @@ export class Session {
       prep: this.prep,
       revealedAreaIds: [...this.revealed].filter((id) => this.prep.areas.some((a) => a.id === id)),
       display: this.display,
-      viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+      viewport: this.viewportPosition(),
       gridOverlay: this.gridOverlay,
       idCounter: this.idCounter,
       sent: this.sent,
@@ -355,7 +355,7 @@ export class Session {
         this.gridOverlay[command.screen] = command.visible
         return {}
       case 'send':
-        this.sent = this.currentState()
+        this.sent = this.snapshotForSend()
         return {}
       case 'blackOutPlayerScreen':
         this.sent = null
@@ -373,15 +373,20 @@ export class Session {
   }
 
   /** The DM Screen's state as players would see it if Sent now. */
-  private currentState(): SentState {
+  private snapshotForSend(): SentState {
     return structuredClone({
       calibration: this.prep.calibration,
       areas: this.prep.areas,
       markers: this.prep.markers,
       revealedAreaIds: [...this.revealed],
-      viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+      viewport: this.viewportPosition(),
       gridOverlay: this.gridOverlay.player,
     })
+  }
+
+  /** Where the DM Screen's Player Viewport is, in the shape a Send and the Project file store it. */
+  private viewportPosition(): { col: number; row: number; rotation: Rotation } {
+    return { ...this.viewportSquare, rotation: this.viewportRotation }
   }
 
   /** What the Player Screen shows: the last Send, or null (black) before the first one. */
@@ -463,7 +468,7 @@ export class Session {
     const removedMarkers = [...sentMarkers.keys()].filter((id) => !liveMarkerIds.has(id)).length
 
     const calibration = !sameJson(sent.calibration, this.prep.calibration)
-    const playerViewport = !sameJson(sent.viewport, { ...this.viewportSquare, rotation: this.viewportRotation })
+    const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
     const gridOverlay = sent.gridOverlay !== this.gridOverlay.player
     const removed = removedAreas + removedMarkers
     const flags = [calibration, playerViewport, gridOverlay].filter(Boolean).length
