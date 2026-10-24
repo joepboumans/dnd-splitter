@@ -4,7 +4,8 @@ import type { AppStatus, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 import { MapView, type Tool } from './MapView'
-import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerScreenPanel, ProjectPanel } from './panels'
+import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerViewportPanel } from './panels'
 
 const TOOLS: { tool: Tool; label: string; key: string; hint: string }[] = [
   { tool: 'select', label: 'Reveal', key: 's', hint: 'Click an Area to reveal/hide it. Shift-click to select several. Drag to pan; drag an Effect Marker to move it.' },
@@ -48,6 +49,7 @@ export function App() {
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
   const [pickingDisplay, setPickingDisplay] = useState(false)
+  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
   const modelRef = useRef(model)
   modelRef.current = model
   const selectedRef = useRef(selectedAreaIds)
@@ -224,6 +226,15 @@ export function App() {
           )}
         </div>
         <div className="tools">
+          <button aria-label="File" onClick={() => setOpenDialog('file')} title="Project file: Import Map, Open, Save as">
+            📁 File
+          </button>
+          <button aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title="Player Screen settings: show/hide, Player Display, grid overlays">
+            🖥 Player Screen
+          </button>
+          <span className={`save-status muted small ${status?.lastError ? 'error' : ''}`} title={status?.filePath ?? undefined}>
+            {saveStatusText(status)}
+          </span>
           <button disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
             Undo
           </button>
@@ -270,16 +281,9 @@ export function App() {
           )}
         </div>
         <aside className="sidebar">
-          <ProjectPanel model={model} status={status} report={report} />
           {model && (
             <>
-              <PlayerScreenPanel
-                model={model}
-                status={status}
-                dispatch={dispatch}
-                onRotate={(rotation: Rotation) => dispatch({ type: 'rotatePlayerViewport', rotation })}
-                onShow={() => setPickingDisplay(true)}
-              />
+              <PlayerViewportPanel model={model} onRotate={(rotation: Rotation) => dispatch({ type: 'rotatePlayerViewport', rotation })} />
               <CalibrationPanel model={model} dispatch={dispatch} points={calibrationPoints} onUsePoints={() => setTool('calibrate')} onDone={() => { setCalibrationPoints([]); setTool('select') }} />
               <AreasPanel model={model} dispatch={dispatch} selectedIds={selectedAreaIds} setSelectedIds={setSelectedAreaIds} />
               <EffectMarkersPanel model={model} dispatch={dispatch} selectedId={selectedMarkerId} setSelectedId={setSelectedMarkerId} />
@@ -287,6 +291,19 @@ export function App() {
           )}
         </aside>
       </main>
+      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'playerScreen' && model && (
+        <PlayerScreenDialog
+          model={model}
+          status={status}
+          dispatch={dispatch}
+          onShow={() => {
+            setOpenDialog(null)
+            setPickingDisplay(true)
+          }}
+          onClose={() => setOpenDialog(null)}
+        />
+      )}
       {status && (pickingDisplay || status.needsDisplayPick) && (
         <DisplayPicker
           status={status}
