@@ -25,6 +25,7 @@
     "electron": "^39.8.10",
     "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
+    "lucide-react": "^1.61.0",
     "pixi.js": "^8.22.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

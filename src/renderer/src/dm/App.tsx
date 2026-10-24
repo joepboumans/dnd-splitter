@@ -1,21 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Command, DmScreenModel, EffectKind, Point, Rotation, ShapeInput, UnsentChanges } from '../../../core/types'
+import type { Command, DmScreenModel, Point, Rotation, ShapeInput, UnsentChanges } from '../../../core/types'
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
-import { MapView, type Tool } from './MapView'
+import { Locate, Redo2, RotateCcw, Undo2 } from 'lucide-react'
+import { MapView } from './MapView'
+import { ToolRail } from './ToolRail'
+import { mapViewTool, toolForKey, type RailTool } from './tools'
 import { clickArea, doubleClickArea, type Selection } from './selectTool'
 import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerScreenPanel, ProjectPanel } from './panels'
-
-const TOOLS: { tool: Tool; label: string; key: string; hint: string }[] = [
-  { tool: 'select', label: 'Select', key: 's', hint: 'Click an Area or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag an Effect Marker to move it.' },
-  { tool: 'viewport', label: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; it snaps to whole Squares. Arrow keys nudge it one Square.' },
-  { tool: 'polygon', label: 'Polygon', key: 'p', hint: 'Click Grid corners; click the first corner, double-click or press Enter to finish. Esc cancels.' },
-  { tool: 'rectangle', label: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner.' },
-  { tool: 'corners', label: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid.' },
-  { tool: 'marker', label: 'Effect Marker', key: 'm', hint: 'Click to place an Effect Marker at a Grid intersection.' },
-  { tool: 'calibrate', label: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' },
-]
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -42,8 +35,7 @@ export function App() {
   const viewRef = useRef<MapView | null>(null)
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
-  const [tool, setTool] = useState<Tool>('select')
-  const [markerKind, setMarkerKind] = useState<EffectKind>('sphere')
+  const [tool, setTool] = useState<RailTool>('select')
   const [selectedAreaIds, setSelectedAreaIds] = useState<string[]>([])
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
@@ -53,6 +45,8 @@ export function App() {
   modelRef.current = model
   const selectedRef = useRef(selectedAreaIds)
   selectedRef.current = selectedAreaIds
+  const toolRef = useRef(tool)
+  toolRef.current = tool
   const selectedMarkerIdRef = useRef(selectedMarkerId)
   selectedMarkerIdRef.current = selectedMarkerId
   const selectionRef = useRef<Selection>({ areaIds: selectedAreaIds, markerId: selectedMarkerId })
@@ -126,7 +120,10 @@ export function App() {
     }
   }, [dispatch, setSelection])
 
-  useEffect(() => viewRef.current?.setTool(tool, markerKind), [tool, markerKind])
+  useEffect(() => {
+    const { tool: viewTool, markerKind } = mapViewTool(tool)
+    viewRef.current?.setTool(viewTool, markerKind ?? 'sphere')
+  }, [tool])
   useEffect(() => viewRef.current?.setSelection({ areaIds: selectedAreaIds, markerId: selectedMarkerId }), [selectedAreaIds, selectedMarkerId])
 
   // Drop selections that no longer exist (after undo, delete or opening another Project).
@@ -186,8 +183,8 @@ export function App() {
       } else if (e.key.toLowerCase() === 'f' && !ctrl && !e.altKey) {
         centreOnMyView()
       } else if (!ctrl && !e.altKey) {
-        const match = TOOLS.find((t) => t.key === e.key.toLowerCase())
-        if (match) setTool(match.tool)
+        const next = toolForKey(e.key, toolRef.current)
+        if (next) setTool(next)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -206,48 +203,33 @@ export function App() {
     await api.showPlayerScreen()
   }
 
-  const activeTool = TOOLS.find((t) => t.tool === tool)!
-  const drawTarget =
-    (tool === 'polygon' || tool === 'rectangle') && model
-      ? selectedAreaIds.length === 1
-        ? `Adds a Shape to “${model.areas.find((a) => a.id === selectedAreaIds[0])?.name}”.`
-        : 'Creates a new Area (select one Area first to add a Shape to it).'
-      : ''
-
   return (
     <div className="app">
       <header className="toolbar">
         <div className="tools">
-          {TOOLS.map((t) => (
-            <button key={t.tool} className={t.tool === tool ? 'active' : ''} onClick={() => setTool(t.tool)} title={`${t.hint} (${t.key.toUpperCase()})`}>
-              {t.label}
-            </button>
-          ))}
-          {tool === 'marker' && (
-            <select value={markerKind} onChange={(e) => setMarkerKind(e.target.value as EffectKind)} aria-label="Effect Marker kind">
-              <option value="sphere">Sphere</option>
-              <option value="cone">Cone</option>
-              <option value="line">Line</option>
-              <option value="cube">Cube</option>
-            </select>
-          )}
-        </div>
-        <div className="tools">
-          <button disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
-            Undo
+          <button className="icon" aria-label="Undo" disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
+            <Undo2 size={18} />
           </button>
-          <button disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
-            Redo
-          </button>
-          <button disabled={!model?.map} onClick={centreOnMyView} title="Centre the Player Viewport on where you are looking. Players see it after your next Send. (F)">
-            Centre on my view
+          <button className="icon" aria-label="Redo" disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
+            <Redo2 size={18} />
           </button>
           <button
+            className="icon"
+            aria-label="Revert"
             disabled={!model?.map || model.unsent.nothingSent || model.unsent.count === 0}
             onClick={revertToPlayers}
-            title="Discard your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)"
+            title="Revert\nDiscard your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)"
           >
-            Revert
+            <RotateCcw size={18} />
+          </button>
+          <button
+            className="icon"
+            aria-label="Centre on my view"
+            disabled={!model?.map}
+            onClick={centreOnMyView}
+            title="Centre on my view (F)\nCentre the Player Viewport on where you are looking. Players see it after your next Send."
+          >
+            <Locate size={18} />
           </button>
           <button
             className="primary"
@@ -263,10 +245,8 @@ export function App() {
           </button>
         </div>
       </header>
-      <div className="hint">
-        {activeTool.hint} {drawTarget}
-      </div>
       <main className="workspace">
+        <ToolRail tool={tool} onPick={setTool} />
         <div className="map-host" ref={hostRef}>
           {!model?.map && (
             <div className="empty">
