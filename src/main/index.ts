@@ -200,8 +200,6 @@ function openPlayerWindow(display: Display | null) {
     frame: !display,
     fullscreen: !!display,
     autoHideMenuBar: true,
-    // Keeps the DM's keyboard focus on the DM Screen.
-    focusable: !display,
     show: false,
     webPreferences: webPreferences(),
   })
@@ -211,6 +209,7 @@ function openPlayerWindow(display: Display | null) {
   const showOnce = () => {
     if (shown || win.isDestroyed()) return
     shown = true
+    // Fullscreen appears without taking the keyboard from the DM Screen; the DM clicks it to press Escape on it.
     if (display) win.showInactive()
     else win.show()
   }
@@ -220,6 +219,15 @@ function openPlayerWindow(display: Display | null) {
     // Fullscreen on the Player Display, players never close it; the DM hides it from the DM Screen.
     win.on('close', (event) => {
       if (!quitting) event.preventDefault()
+    })
+    // Escape on a Fullscreen Player Screen drops it to Windowed; the Player Display dropdown puts it back.
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown' || input.key !== 'Escape') return
+      event.preventDefault()
+      setImmediate(() => {
+        if (playerWindow === win) openPlayerWindow(null)
+        broadcast()
+      })
     })
   }
   // A Windowed Player Screen is a normal window: its X hides the Player Screen.
@@ -432,7 +440,9 @@ app.whenReady().then(() => {
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(event as 'display-added', () => {
       const stillThere = screen.getAllDisplays().some((d) => d.id === playerDisplayId)
-      if (playerDisplayId === null || !stillThere || needsDisplayPick) placePlayerScreen()
+      // A Windowed Player Screen stays where the DM put it; only the DM makes it Fullscreen.
+      const windowed = playerScreenShown && playerDisplayId === null
+      if (needsDisplayPick || (!windowed && (playerDisplayId === null || !stillThere))) placePlayerScreen()
       else {
         syncDisplayResolution()
         broadcast()
