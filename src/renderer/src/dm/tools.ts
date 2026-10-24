@@ -1,0 +1,63 @@
+import type { EffectKind } from '../../../core/types'
+import type { Tool } from './MapView'
+
+/** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
+export type RailTool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'calibrate'
+
+export interface RailToolInfo {
+  tool: RailTool
+  name: string
+  /** Lower-case shortcut key. The Effect Marker tools share `m`, which cycles through them. */
+  key: string
+  hint: string
+}
+
+const MARKER_HINT = 'Click to place an Effect Marker at a Grid intersection.'
+
+/** The rail top to bottom, in groups. Calibrate is the last group and sits apart at the bottom. */
+export const RAIL_GROUPS: RailToolInfo[][] = [
+  [
+    { tool: 'select', name: 'Select', key: 's', hint: 'Click to select; Shift-click to select several. Drag to pan; drag an Effect Marker to move it.' },
+    { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; it snaps to whole Squares. Arrow keys nudge it one Square.' },
+  ],
+  [
+    { tool: 'polygon', name: 'Polygon', key: 'p', hint: 'Click Grid corners; click the first corner, double-click or press Enter to finish. Esc cancels.' },
+    { tool: 'rectangle', name: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner.' },
+    { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid.' },
+  ],
+  [
+    { tool: 'sphere', name: 'Sphere', key: 'm', hint: MARKER_HINT },
+    { tool: 'cone', name: 'Cone', key: 'm', hint: MARKER_HINT },
+    { tool: 'line', name: 'Line', key: 'm', hint: MARKER_HINT },
+    { tool: 'cube', name: 'Cube', key: 'm', hint: MARKER_HINT },
+  ],
+  [{ tool: 'calibrate', name: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' }],
+]
+
+const ALL_TOOLS = RAIL_GROUPS.flat()
+const MARKER_CYCLE: EffectKind[] = ['sphere', 'cone', 'line', 'cube']
+
+export function railToolInfo(tool: RailTool): RailToolInfo {
+  return ALL_TOOLS.find((t) => t.tool === tool)!
+}
+
+/** Tooltip text, e.g. "Rectangle (B)". */
+export function tooltip(info: RailToolInfo): string {
+  return `${info.name} (${info.key.toUpperCase()})`
+}
+
+/** The tool a shortcut key switches to, or null if the key is not a tool shortcut. */
+export function toolForKey(key: string, current: RailTool): RailTool | null {
+  const k = key.toLowerCase()
+  if (k === 'm') {
+    const i = MARKER_CYCLE.indexOf(current as EffectKind)
+    return i === -1 ? 'sphere' : MARKER_CYCLE[(i + 1) % MARKER_CYCLE.length]
+  }
+  return ALL_TOOLS.find((t) => t.key === k)?.tool ?? null
+}
+
+/** What the map view should do for a rail tool. */
+export function mapViewTool(tool: RailTool): { tool: Tool; markerKind?: EffectKind } {
+  if ((MARKER_CYCLE as string[]).includes(tool)) return { tool: 'marker', markerKind: tool as EffectKind }
+  return { tool: tool as Tool }
+}
