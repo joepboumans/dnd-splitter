@@ -163,6 +163,8 @@ function createDmWindow() {
     backgroundColor: '#15171c',
     webPreferences: webPreferences(),
   })
+  // WSLg's window decorations have no maximize button, so start big; un-maximizing gives the size above.
+  dmWindow.maximize()
   // Keep the DM Screen mark in the picker on the right monitor while the DM drags the window around.
   let moveTimer: ReturnType<typeof setTimeout> | null = null
   dmWindow.on('move', () => {
