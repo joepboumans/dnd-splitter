@@ -8,10 +8,14 @@ export interface MapImage {
 
 export interface DisplayChoice {
   id: number
-  label: string
+  /** The number Identify shows on this monitor; displays are listed in this order. */
+  number: number
+  /** Where the monitor sits, such as "Left" or "Top right" (see nameDisplays). */
+  name: string
   width: number
   height: number
-  primary: boolean
+  /** True for the monitor the DM Screen is on. */
+  dmScreen: boolean
 }
 
 export interface AppStatus {
@@ -43,6 +47,8 @@ export interface DndSplitterApi {
   showPlayerScreen(): Promise<void>
   /** Closes the Player Screen (Hidden) if it is up. */
   hidePlayerScreen(): Promise<void>
+  /** Briefly shows each monitor's number on that monitor. */
+  identifyDisplays(): Promise<void>
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
@@ -62,6 +68,7 @@ export const IPC = {
   choosePlayerDisplay: 'dm:choose-player-display',
   showPlayerScreen: 'dm:show-player-screen',
   hidePlayerScreen: 'dm:hide-player-screen',
+  identifyDisplays: 'dm:identify-displays',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',

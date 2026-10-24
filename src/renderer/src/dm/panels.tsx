@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Command, DmScreenModel, EffectMarkerChanges, Point, Rotation } from '../../../core/types'
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
+import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 
 type Dispatch = (command: Command) => Promise<DispatchResponse>
@@ -110,10 +111,13 @@ export function PlayerScreenPanel({
           <option value="">Normal window</option>
           {status?.displays.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.label} ({d.width}×{d.height}){d.primary ? ' · this screen' : ''}
+              {displayLabel(d)}
             </option>
           ))}
         </select>
+        <button onClick={() => api.identifyDisplays()} title="Briefly show each monitor's number on it, matching the numbers here.">
+          Identify
+        </button>
       </label>
       <NumberField label="Diagonal" suffix="cm" value={display.diagonalCm} step={0.1} min={1} onCommit={(diagonalCm) => dispatch({ type: 'setDisplay', diagonalCm })} />
       {status && status.playerDisplayId === null && (
