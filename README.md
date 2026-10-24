@@ -11,7 +11,8 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 2. Fit the Grid in **Grid Calibration**: type pixels per Square and offset, or **Click two corners…**.
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B). Corners snap to the Grid. With one Area selected, new
    Shapes are added to it. New Areas start hidden.
-4. In play, click an Area to reveal/hide it (**Reveal** tool, S). Shift-click selects several for a bulk reveal.
+4. In play, double-click an Area to reveal/hide it (**Select** tool, S, the default). A single click only selects;
+   Shift-click selects several for a bulk reveal. Drag empty space to pan.
 5. Move the Player Viewport with the **Player Viewport** tool (V) or arrow keys, jump it to where you are looking
    with **Centre on my view** (F), or rotate it in the Player Screen panel. Set the Player Display's diagonal there
    too (default 58 cm); it applies at once.
