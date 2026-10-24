@@ -78,10 +78,32 @@ export function ProjectPanel({ model, status, report }: { model: DmScreenModel |
   )
 }
 
-export function PlayerScreenPanel({ model, status, dispatch, onRotate }: { model: DmScreenModel; status: AppStatus | null; dispatch: Dispatch; onRotate: (r: Rotation) => void }) {
+export function PlayerScreenPanel({
+  model,
+  status,
+  dispatch,
+  onRotate,
+  onShow,
+}: {
+  model: DmScreenModel
+  status: AppStatus | null
+  dispatch: Dispatch
+  onRotate: (r: Rotation) => void
+  /** Starts showing the Player Screen, which first asks where it should go. */
+  onShow: () => void
+}) {
   const { display, viewport, gridOverlay } = model
   return (
     <Panel title="Player Screen">
+      {status?.playerScreenShown ? (
+        <button onClick={() => api.hidePlayerScreen()} title="Close the Player Screen. Showing it again asks where it should go.">
+          Hide Player Screen
+        </button>
+      ) : (
+        <button disabled={!model.map} onClick={onShow} title="Open the Player Screen. It shows the last Send, or black until your first Send.">
+          Show Player Screen
+        </button>
+      )}
       <label className="field">
         <span>Player Display</span>
         <select value={status?.playerDisplayId ?? ''} onChange={(e) => api.choosePlayerDisplay(e.target.value === '' ? null : Number(e.target.value))}>

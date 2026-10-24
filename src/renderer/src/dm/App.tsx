@@ -205,15 +205,6 @@ export function App() {
           <button disabled={!model?.map} onClick={centreOnMyView} title="Centre the Player Viewport on where you are looking. Players see it after your next Send. (F)">
             Centre on my view
           </button>
-          {!status?.playerScreenShown && (
-            <button
-              disabled={!model?.map}
-              onClick={() => setPickingDisplay(true)}
-              title="Open the Player Screen. It shows the last Send, or black until your first Send."
-            >
-              Show Player Screen
-            </button>
-          )}
           <button
             className="primary"
             disabled={!model?.map || !status?.playerScreenShown}
@@ -221,7 +212,7 @@ export function App() {
             title={
               status?.playerScreenShown
                 ? 'Show players what is on your screen now. Nothing reaches the Player Screen until you Send.'
-                : 'Show the Player Screen first.'
+                : 'Show the Player Screen first, from the Player Screen panel.'
             }
           >
             Send
@@ -252,6 +243,7 @@ export function App() {
                 status={status}
                 dispatch={dispatch}
                 onRotate={(rotation: Rotation) => dispatch({ type: 'rotatePlayerViewport', rotation })}
+                onShow={() => setPickingDisplay(true)}
               />
               <CalibrationPanel model={model} dispatch={dispatch} points={calibrationPoints} onUsePoints={() => setTool('calibrate')} onDone={() => { setCalibrationPoints([]); setTool('select') }} />
               <AreasPanel model={model} dispatch={dispatch} selectedIds={selectedAreaIds} setSelectedIds={setSelectedAreaIds} />
