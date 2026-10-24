@@ -205,7 +205,17 @@ function openPlayerWindow(display: Display | null) {
     show: false,
     webPreferences: webPreferences(),
   })
-  win.on('ready-to-show', () => (display ? win.showInactive() : win.show()))
+  // Wayland never paints a window that is not on screen, so there `ready-to-show` never fires (#27); the page
+  // having loaded is the fallback. The black background covers the moment before the first frame.
+  let shown = false
+  const showOnce = () => {
+    if (shown || win.isDestroyed()) return
+    shown = true
+    if (display) win.showInactive()
+    else win.show()
+  }
+  win.once('ready-to-show', showOnce)
+  win.webContents.once('did-finish-load', showOnce)
   if (display) {
     // Fullscreen on the Player Display, players never close it; the DM hides it from the DM Screen.
     win.on('close', (event) => {
