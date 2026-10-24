@@ -12,7 +12,7 @@ export interface RailToolInfo {
   hint: string
 }
 
-const MARKER_HINT = 'Click to place an Effect Marker at a Grid intersection.'
+const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation (Shift: free rotation). Click for the default size. Esc returns to Select.'
 
 /** The rail top to bottom, in groups. Calibrate is the last group and sits apart at the bottom. */
 export const RAIL_GROUPS: RailToolInfo[][] = [
@@ -22,7 +22,7 @@ export const RAIL_GROUPS: RailToolInfo[][] = [
   ],
   [
     { tool: 'polygon', name: 'Polygon', key: 'p', hint: 'Click Grid corners; click the first corner, double-click or press Enter to finish. Esc cancels.' },
-    { tool: 'rectangle', name: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner.' },
+    { tool: 'rectangle', name: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner; the label shows Squares across × down.' },
     { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid.' },
   ],
   [
