@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { windowFor, withApp } from './electronApp'
+import { playerScreenSettings, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('a reveal on the DM Screen reaches the Player Screen only after Send', () =>
@@ -18,7 +18,7 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
     const send = dm.getByRole('button', { name: /^Send/ })
     expect(app.windows().some((w) => w.url().includes('player.html'))).toBe(false)
     await expect(send).toBeDisabled()
-    await dm.getByRole('button', { name: 'Show Player Screen' }).click()
+    await (await playerScreenSettings(dm)).getByRole('button', { name: 'Show Player Screen' }).click()
     await dm.getByRole('button', { name: 'A normal window' }).click()
     const player = await windowFor(app, 'player.html')
 

@@ -3,12 +3,13 @@ import type { Command, DmScreenModel, Point, Rotation, ShapeInput, UnsentChanges
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
-import { Locate, Redo2, RotateCcw, Undo2 } from 'lucide-react'
+import { Folder, Locate, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { mapViewTool, toolForKey, type RailTool } from './tools'
+import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { clickArea, doubleClickArea, type Selection } from './selectTool'
-import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerScreenPanel, ProjectPanel } from './panels'
+import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerViewportPanel } from './panels'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -41,6 +42,7 @@ export function App() {
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
   const [pickingDisplay, setPickingDisplay] = useState(false)
+  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
   const modelRef = useRef(model)
   modelRef.current = model
   const selectedRef = useRef(selectedAreaIds)
@@ -207,6 +209,15 @@ export function App() {
     <div className="app">
       <header className="toolbar">
         <div className="tools">
+          <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as`}>
+            <Folder size={18} />
+          </button>
+          <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
+            <Monitor size={18} />
+          </button>
+          <span className={`save-status muted small ${status?.lastError ? 'error' : ''}`} title={status?.filePath ?? undefined}>
+            {saveStatusText(status)}
+          </span>
           <button className="icon" aria-label="Undo" disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
             <Undo2 size={18} />
           </button>
@@ -218,7 +229,7 @@ export function App() {
             aria-label="Revert"
             disabled={!model?.map || model.unsent.nothingSent || model.unsent.count === 0}
             onClick={revertToPlayers}
-            title="Revert\nDiscard your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)"
+            title={`Revert\nDiscard your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
           >
             <RotateCcw size={18} />
           </button>
@@ -227,7 +238,7 @@ export function App() {
             aria-label="Centre on my view"
             disabled={!model?.map}
             onClick={centreOnMyView}
-            title="Centre on my view (F)\nCentre the Player Viewport on where you are looking. Players see it after your next Send."
+            title={`Centre on my view (F)\nCentre the Player Viewport on where you are looking. Players see it after your next Send.`}
           >
             <Locate size={18} />
           </button>
@@ -259,16 +270,9 @@ export function App() {
           )}
         </div>
         <aside className="sidebar">
-          <ProjectPanel model={model} status={status} report={report} />
           {model && (
             <>
-              <PlayerScreenPanel
-                model={model}
-                status={status}
-                dispatch={dispatch}
-                onRotate={(rotation: Rotation) => dispatch({ type: 'rotatePlayerViewport', rotation })}
-                onShow={() => setPickingDisplay(true)}
-              />
+              <PlayerViewportPanel model={model} onRotate={(rotation: Rotation) => dispatch({ type: 'rotatePlayerViewport', rotation })} />
               <CalibrationPanel model={model} dispatch={dispatch} points={calibrationPoints} onUsePoints={() => setTool('calibrate')} onDone={() => { setCalibrationPoints([]); setTool('select') }} />
               <AreasPanel model={model} dispatch={dispatch} selectedIds={selectedAreaIds} setSelectedIds={setSelectedAreaIds} />
               <EffectMarkersPanel model={model} dispatch={dispatch} selectedId={selectedMarkerId} setSelectedId={setSelectedMarkerId} />
@@ -276,6 +280,19 @@ export function App() {
           )}
         </aside>
       </main>
+      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'playerScreen' && model && (
+        <PlayerScreenDialog
+          model={model}
+          status={status}
+          dispatch={dispatch}
+          onShow={() => {
+            setOpenDialog(null)
+            setPickingDisplay(true)
+          }}
+          onClose={() => setOpenDialog(null)}
+        />
+      )}
       {status && (pickingDisplay || status.needsDisplayPick) && (
         <DisplayPicker
           status={status}

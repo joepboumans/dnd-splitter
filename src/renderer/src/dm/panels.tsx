@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Command, DmScreenModel, EffectMarkerChanges, Point, Rotation } from '../../../core/types'
-import type { AppStatus, DispatchResponse } from '../../../shared/api'
-import { displayLabel } from '../../../shared/displayNames'
-import { api } from '../api'
+import type { DispatchResponse } from '../../../shared/api'
 
 type Dispatch = (command: Command) => Promise<DispatchResponse>
 
@@ -16,7 +14,7 @@ function Panel({ title, children, defaultOpen = true }: { title: string; childre
 }
 
 /** A number field that only commits on Enter or blur, so typing never fires half-finished values. */
-function NumberField(props: { label: string; value: number; onCommit: (value: number) => void; step?: number; min?: number; suffix?: string }) {
+export function NumberField(props: { label: string; value: number; onCommit: (value: number) => void; step?: number; min?: number; suffix?: string }) {
   const [text, setText] = useState(String(round(props.value)))
   useEffect(() => setText(String(round(props.value))), [props.value])
   const commit = () => {
@@ -66,93 +64,24 @@ function UnsentTag() {
   )
 }
 
-function round(v: number) {
+export function round(v: number) {
   return Math.round(v * 100) / 100
 }
 
-export function ProjectPanel({ model, status, report }: { model: DmScreenModel | null; status: AppStatus | null; report: (r: DispatchResponse) => DispatchResponse }) {
-  const saved = status?.lastError ? status.lastError : status?.dirty ? 'Saving…' : 'All changes saved'
+/** The Player Viewport's rotation; moves to the Player Viewport tool's options with the context panel. */
+export function PlayerViewportPanel({ model, onRotate }: { model: DmScreenModel; onRotate: (r: Rotation) => void }) {
   return (
-    <Panel title={model?.map ? `Project: ${model.projectName}` : 'Project'}>
-      <div className="row wrap">
-        <button onClick={() => api.importMap().then(report)}>Import Map…</button>
-        <button onClick={() => api.openProject().then(report)}>Open…</button>
-        <button onClick={() => api.saveProjectAs().then(report)}>Save as…</button>
-      </div>
-      <p className={`muted small ${status?.lastError ? 'error' : ''}`}>
-        {status?.filePath ? <span title={status.filePath}>{status.filePath}</span> : 'Not saved to a file yet: autosaving to the app’s unsaved-Projects folder. Use Save as… to pick a place.'}
-        <br />
-        {saved}
-      </p>
-    </Panel>
-  )
-}
-
-export function PlayerScreenPanel({
-  model,
-  status,
-  dispatch,
-  onRotate,
-  onShow,
-}: {
-  model: DmScreenModel
-  status: AppStatus | null
-  dispatch: Dispatch
-  onRotate: (r: Rotation) => void
-  /** Starts showing the Player Screen, which first asks where it should go. */
-  onShow: () => void
-}) {
-  const { display, viewport, gridOverlay } = model
-  return (
-    <Panel title="Player Screen">
-      {status?.playerScreenShown ? (
-        <button onClick={() => api.hidePlayerScreen()} title="Close the Player Screen. Showing it again asks where it should go.">
-          Hide Player Screen
-        </button>
-      ) : (
-        <button disabled={!model.map} onClick={onShow} title="Open the Player Screen. It shows the last Send, or black until your first Send.">
-          Show Player Screen
-        </button>
-      )}
-      <label className="field">
-        <span>Player Display</span>
-        <select value={status?.playerDisplayId ?? ''} onChange={(e) => api.choosePlayerDisplay(e.target.value === '' ? null : Number(e.target.value))}>
-          <option value="">Normal window</option>
-          {status?.displays.map((d) => (
-            <option key={d.id} value={d.id}>
-              {displayLabel(d)}
-            </option>
-          ))}
-        </select>
-        <button onClick={() => api.identifyDisplays()} title="Briefly show each monitor's number on it, matching the numbers here.">
-          Identify
-        </button>
-      </label>
-      <NumberField label="Diagonal" suffix="cm" value={display.diagonalCm} step={0.1} min={1} onCommit={(diagonalCm) => dispatch({ type: 'setDisplay', diagonalCm })} />
-      {status && status.playerDisplayId === null && (
-        <p className="muted small">The Player Screen is a normal window, so Table Scale is only a preview. Pick the table monitor above for true one-inch Squares.</p>
-      )}
-      <p className="muted small">
-        {display.widthPx}×{display.heightPx} px · {round(viewport.squaresAcross)} × {round(viewport.squaresDown)} Squares at one Square per inch
-      </p>
+    <Panel title="Player Viewport">
       <div className="field">
         <span>Rotation</span>
         <div className="segmented">
           {([0, 90, 180, 270] as Rotation[]).map((r) => (
-            <button key={r} className={viewport.rotation === r ? 'active' : ''} onClick={() => onRotate(r)}>
+            <button key={r} className={model.viewport.rotation === r ? 'active' : ''} onClick={() => onRotate(r)}>
               {r}°
             </button>
           ))}
         </div>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />
-        Grid on DM Screen
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={gridOverlay.player} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'player', visible: e.target.checked })} />
-        Grid on Player Screen
-      </label>
     </Panel>
   )
 }

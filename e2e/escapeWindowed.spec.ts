@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
-import { browserWindowShowing, playerBrowserWindow, withApp } from './electronApp'
+import { browserWindowShowing, playerBrowserWindow, playerScreenSettings, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** The Player Screen Mode as the window manager sees it, or null while it is Hidden. */
@@ -22,10 +22,11 @@ test('Escape on a Fullscreen Player Screen drops it to Windowed, and the Player 
     await expect.poll(() => focusedPage(app), { timeout: 10_000 }).toContain('dm.html')
 
     // Show it Fullscreen on the first monitor; the DM Screen keeps the keyboard.
-    const options = dm.getByLabel('Player Display').locator('option')
+    const settings = await playerScreenSettings(dm)
+    const options = settings.getByLabel('Player Display').locator('option')
     await expect.poll(async () => (await options.allTextContents()).length, { timeout: 10_000 }).toBeGreaterThan(1)
     const firstMonitor = (await options.allTextContents()).find((o) => o !== 'Normal window')!
-    await dm.getByRole('button', { name: 'Show Player Screen' }).click()
+    await settings.getByRole('button', { name: 'Show Player Screen' }).click()
     await dm.getByRole('button', { name: firstMonitor, exact: true }).click()
     await expect.poll(() => playerMode(app), { timeout: 20_000 }).toBe('Fullscreen')
     // WSLg's compositor focuses a window going fullscreen whatever the app asks; WSL is a testing setup only (ADR 0007).
@@ -39,10 +40,11 @@ test('Escape on a Fullscreen Player Screen drops it to Windowed, and the Player 
     // Escape on the Player Screen drops it to Windowed.
     await pressEscapeOn(app, 'player.html')
     await expect.poll(() => playerMode(app), { timeout: 20_000 }).toBe('Windowed')
-    await expect(dm.getByLabel('Player Display')).toHaveValue('')
-    await expect(dm.getByRole('button', { name: 'Hide Player Screen' })).toBeVisible()
+    await playerScreenSettings(dm)
+    await expect(settings.getByLabel('Player Display')).toHaveValue('')
+    await expect(settings.getByRole('button', { name: 'Hide Player Screen' })).toBeVisible()
 
     // Picking a monitor in the Player Display dropdown makes it Fullscreen there again.
-    await dm.getByLabel('Player Display').selectOption({ label: firstMonitor })
+    await settings.getByLabel('Player Display').selectOption({ label: firstMonitor })
     await expect.poll(() => playerMode(app), { timeout: 20_000 }).toBe('Fullscreen')
   }))
