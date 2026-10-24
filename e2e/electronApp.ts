@@ -1,0 +1,47 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Page } from '@playwright/test'
+import type { BrowserWindow } from 'electron'
+import { currentElectronDisplaySetup } from '../src/shared/electronDisplay.mjs'
+
+/**
+ * Launches the built app with a throwaway user-data folder, runs `body` once the DM Screen is up, then closes the
+ * app and deletes the folder.
+ */
+export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>): Promise<void> {
+  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
+  // The same display backend as `npm start` (ADR 0007): Wayland on WSL, XWayland on native Linux Wayland desktops.
+  const display = currentElectronDisplaySetup()
+  const app = await electron.launch({
+    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args],
+    env: { ...process.env, ...display.env, DND_SPLITTER_USER_DATA: userData },
+  })
+  try {
+    await body(app, await windowFor(app, 'dm.html'))
+  } finally {
+    await app.close()
+    rmSync(userData, { recursive: true, force: true })
+  }
+}
+
+/** Waits for the window showing `page` (e.g. `player.html`) and returns it. */
+export async function windowFor(app: ElectronApplication, page: string): Promise<Page> {
+  const find = () => app.windows().find((w) => !w.isClosed() && w.url().includes(page))
+  await expect.poll(() => !!find(), { timeout: 20_000 }).toBe(true)
+  return find()!
+}
+
+/**
+ * The main-process window showing `page`, or a handle to null while there is none. Looked up in the main process,
+ * so a window being destroyed (the Player Screen switching Mode) never leaves a stale handle.
+ */
+export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
+  return app.evaluateHandle(
+    ({ BrowserWindow }, page) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().includes(page)) ?? null,
+    page,
+  )
+}
+
+/** The Player Screen's window, or a handle to null while it is Hidden. */
+export const playerBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
