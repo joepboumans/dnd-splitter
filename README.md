@@ -44,5 +44,6 @@ Code layout:
 - `src/preload/`: the `window.dndSplitter` bridge.
 - `src/renderer/`: the DM Screen (React + PixiJS) and the display-only Player Screen (PixiJS).
 
-On WSL, Electron's X11 GPU path can crash; run with `--ozone-platform=wayland` (the smoke test does this
-automatically when `WAYLAND_DISPLAY` is set).
+On WSL, Electron's X11 GPU path crashes ("X connection error received"). `npm run dev` and `npm start` go through
+`scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL only; the smoke test does the same. To run
+Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
