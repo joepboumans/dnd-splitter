@@ -921,6 +921,77 @@ describe('Revert to what players see', () => {
     expect(session.dmModel().canUndo).toBe(false)
   })
 
+  it('keeps DM-only prep that players cannot see: Area names and Effect Markers hidden from players', () => {
+    const session = sessionWith100pxGrid()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
+    const trap = session.dispatch({
+      type: 'addEffectMarker',
+      marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true },
+    }).createdId!
+    session.dispatch({ type: 'send' })
+
+    // DM-only prep: none of it is an Unsent Change.
+    session.dispatch({ type: 'renameArea', areaId: hall, name: 'Great hall' })
+    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { sizeFt: 30, label: 'Pit trap' } })
+    const ambush = session.dispatch({
+      type: 'addEffectMarker',
+      marker: { kind: 'cube', origin: { x: 500, y: 500 }, sizeFt: 10, hiddenFromPlayers: true },
+    }).createdId!
+    // One Unsent Change, so there is something to revert.
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    expect(session.dmModel().unsent.count).toBe(1)
+
+    session.dispatch({ type: 'revert' })
+
+    const dm = session.dmModel()
+    expect(dm.unsent.count).toBe(0)
+    expect(dm.areas).toEqual([expect.objectContaining({ id: hall, name: 'Great hall', revealed: false })])
+    expect(dm.effectMarkers.map((m) => ({ id: m.id, sizeFt: m.sizeFt, label: m.label }))).toEqual([
+      { id: trap, sizeFt: 30, label: 'Pit trap' },
+      { id: ambush, sizeFt: 10, label: '' },
+    ])
+  })
+
+  it('discards showing a hidden Effect Marker but keeps the prep done on it while hidden', () => {
+    const session = sessionWith100pxGrid()
+    const trap = session.dispatch({
+      type: 'addEffectMarker',
+      marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true },
+    }).createdId!
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { sizeFt: 30, hiddenFromPlayers: false } })
+    expect(session.dmModel().unsent.count).toBe(1)
+
+    session.dispatch({ type: 'revert' })
+
+    const [marker] = session.dmModel().effectMarkers
+    expect(marker).toMatchObject({ id: trap, sizeFt: 30, hiddenFromPlayers: true })
+    expect(session.dmModel().unsent.count).toBe(0)
+  })
+
+  it('brings back an Effect Marker deleted since the Send, and the Area names it had', () => {
+    const session = sessionWith100pxGrid()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
+    const crypt = session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [hallRect] }).createdId!
+    const fire = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
+    const smoke = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 600, y: 600 }, sizeFt: 20 } }).createdId!
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'removeArea', areaId: hall })
+    session.dispatch({ type: 'renameArea', areaId: crypt, name: 'Old crypt' })
+    session.dispatch({ type: 'removeEffectMarker', markerId: fire })
+    expect(session.dmModel().unsent.count).toBe(2)
+
+    session.dispatch({ type: 'revert' })
+
+    const dm = session.dmModel()
+    expect(dm.unsent.count).toBe(0)
+    expect(dm.areas.map((a) => [a.id, a.name])).toEqual([
+      [hall, 'Hall'],
+      [crypt, 'Old crypt'],
+    ])
+    expect(dm.effectMarkers.map((m) => m.id)).toEqual([fire, smoke])
+  })
+
   it('does nothing before the first Send', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] })

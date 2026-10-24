@@ -158,18 +158,24 @@ export class Session {
     this.redoStack = []
   }
 
-  /** Puts the DM Screen back to the last Send, as one undo step. Does nothing before the first Send or when nothing differs. */
+  /**
+   * Discards exactly the Unsent Changes, as one undo step, so the DM Screen shows players' view again. DM-only prep
+   * that players cannot see (Area names, Effect Markers hidden from players) stays as it is. Does nothing before
+   * the first Send or when nothing is unsent.
+   */
   private revert(): CommandResult {
     const sent = this.sent
-    if (!sent) return {}
-    const current: HistoryStep = { prep: structuredClone(this.prep), live: this.liveState() }
-    const target: HistoryStep = {
-      prep: structuredClone({ calibration: sent.calibration, areas: sent.areas, markers: sent.markers }),
+    if (!sent || this.unsentChanges().count === 0) return {}
+    const before: HistoryStep = { prep: structuredClone(this.prep), live: this.liveState() }
+    this.restore({
+      prep: structuredClone({
+        calibration: sent.calibration,
+        areas: revertedAreas(this.prep.areas, sent.areas),
+        markers: revertedMarkers(this.prep.markers, sent.markers),
+      }),
       live: { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay },
-    }
-    if (sameJson(current, target)) return {}
-    this.restore(target)
-    this.pushUndo(current)
+    })
+    this.pushUndo(before)
     return {}
   }
 
@@ -583,6 +589,40 @@ export class Session {
     return viewportView(this.prep.calibration, this.viewportSquare, this.viewportRotation, this.display)
   }
 
+}
+
+/** The Areas players were Sent, under the names the DM has given them since: names never reach players. */
+function revertedAreas(live: Area[], sent: Area[]): Area[] {
+  const names = new Map(live.map((a) => [a.id, a.name]))
+  return sent.map((a) => ({ ...a, name: names.get(a.id) ?? a.name }))
+}
+
+/**
+ * Effect Markers with every change players would see undone: visible ones go back to how they were Sent (or away,
+ * if new), ones deleted while visible come back, and ones shown since the Send are hidden again. Markers players
+ * cannot see either way keep the DM's prep.
+ */
+function revertedMarkers(live: EffectMarker[], sent: EffectMarker[]): EffectMarker[] {
+  const sentById = new Map(sent.map((m) => [m.id, m]))
+  const result: EffectMarker[] = []
+  for (const m of live) {
+    const was = sentById.get(m.id)
+    if (m.hiddenFromPlayers) {
+      // Hidden now: only hiding a marker players saw is a change, and undoing it brings the Sent marker back.
+      result.push(was && !was.hiddenFromPlayers ? was : m)
+    } else if (was && !was.hiddenFromPlayers) result.push(was)
+    // Shown since the Send: hide it again, keeping what the DM prepped on it.
+    else if (was) result.push({ ...m, hiddenFromPlayers: true })
+    // New and visible: not on the Player Screen, so it goes.
+  }
+  // Markers players saw that the DM has deleted since come back, after the marker they followed when Sent.
+  const liveIds = new Set(live.map((m) => m.id))
+  sent.forEach((m, i) => {
+    if (liveIds.has(m.id) || m.hiddenFromPlayers) return
+    const previous = sent.slice(0, i).reverse().find((p) => result.some((r) => r.id === p.id))
+    result.splice(previous ? result.findIndex((r) => r.id === previous.id) + 1 : 0, 0, m)
+  })
+  return result
 }
 
 /** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
