@@ -35,6 +35,9 @@ export interface AppStatus {
 
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
 
+/** Sends one command to the Session. */
+export type Dispatch = (command: Command) => Promise<DispatchResponse>
+
 /** What the preload script exposes as `window.dndSplitter`. */
 export interface DndSplitterApi {
   // DM Screen

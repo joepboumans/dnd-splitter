@@ -1,11 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import type { Command, DmScreenModel } from '../../../core/types'
-import type { AppStatus, DispatchResponse } from '../../../shared/api'
+import type { DmScreenModel } from '../../../core/types'
+import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
-import { NumberField, round } from './panels'
-
-type Dispatch = (command: Command) => Promise<DispatchResponse>
+import { NumberField, round } from './fields'
 
 /** "All changes saved", "Saving…" or the last save error. */
 export function saveStatusText(status: AppStatus | null): string {
