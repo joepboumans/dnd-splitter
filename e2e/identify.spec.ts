@@ -9,7 +9,7 @@ test('the Player Display picker names monitors by position and Identify numbers 
 
     // The Player Display dropdown and the picker use the same "number · name · resolution" labels.
     const settings = await playerScreenSettings(dm)
-    const monitorOptions = async () => (await settings.getByLabel('Player Display').locator('option').allTextContents()).filter((o) => o !== 'Normal window')
+    const monitorOptions = async () => (await settings.getByLabel('Player Display').locator('option').allTextContents()).filter((o) => o !== 'Windowed')
     await expect.poll(async () => (await monitorOptions()).length, { timeout: 10_000 }).toBeGreaterThan(0)
     const labels = await monitorOptions()
     expect(labels[0]).toMatch(/^1 · \S.* · \d+×\d+/)

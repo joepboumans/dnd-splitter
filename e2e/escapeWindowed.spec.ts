@@ -25,7 +25,7 @@ test('Escape on a Fullscreen Player Screen drops it to Windowed, and the Player 
     const settings = await playerScreenSettings(dm)
     const options = settings.getByLabel('Player Display').locator('option')
     await expect.poll(async () => (await options.allTextContents()).length, { timeout: 10_000 }).toBeGreaterThan(1)
-    const firstMonitor = (await options.allTextContents()).find((o) => o !== 'Normal window')!
+    const firstMonitor = (await options.allTextContents()).find((o) => o !== 'Windowed')!
     await settings.getByRole('button', { name: 'Show Player Screen' }).click()
     await dm.getByRole('button', { name: firstMonitor, exact: true }).click()
     await expect.poll(() => playerMode(app), { timeout: 20_000 }).toBe('Fullscreen')

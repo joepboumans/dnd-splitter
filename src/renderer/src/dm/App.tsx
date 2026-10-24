@@ -147,7 +147,7 @@ export function App() {
     const unsent = modelRef.current?.unsent
     if (!unsent || unsent.count === 0) return
     const changes = `${unsent.count} Unsent Change${unsent.count === 1 ? '' : 's'}`
-    if (confirm(`Discard ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
+    if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
   }, [dispatch])
 
   // Keyboard shortcuts.
@@ -232,7 +232,7 @@ export function App() {
             aria-label="Revert"
             disabled={!model?.map || model.unsent.nothingSent || model.unsent.count === 0}
             onClick={revertToPlayers}
-            title={`Revert\nDiscard your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
+            title={`Revert\nRevert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
           >
             <RotateCcw size={18} />
           </button>
@@ -334,7 +334,7 @@ function DisplayPicker({ status, onPick, onCancel }: { status: AppStatus; onPick
             </button>
           ))}
           <button className={current === null ? 'primary' : ''} onClick={() => onPick(null)}>
-            A normal window
+            Windowed
           </button>
           <button onClick={() => api.identifyDisplays()} title="Briefly show each monitor's number on it, matching the numbers above.">
             Identify

@@ -50,7 +50,7 @@ async function start() {
   function layout() {
     if (!model) return
     const { display } = model
-    // Fullscreen on the Player Display this is 1; as a normal window the Player Viewport is letterboxed to fit.
+    // Fullscreen on the Player Display this is 1; Windowed, the Player Viewport is letterboxed to fit.
     const fit = Math.min(app.screen.width / display.widthPx, app.screen.height / display.heightPx)
     const pose = viewport.pose()
     world.pivot.set(pose.centre.x, pose.centre.y)

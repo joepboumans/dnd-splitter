@@ -97,7 +97,7 @@ export function PlayerScreenDialog({
       <label className="field">
         <span>Player Display</span>
         <select value={status?.playerDisplayId ?? ''} onChange={(e) => api.choosePlayerDisplay(e.target.value === '' ? null : Number(e.target.value))}>
-          <option value="">Normal window</option>
+          <option value="">Windowed</option>
           {status?.displays.map((d) => (
             <option key={d.id} value={d.id}>
               {displayLabel(d)}
@@ -110,7 +110,7 @@ export function PlayerScreenDialog({
       </label>
       <NumberField label="Diagonal" suffix="cm" value={display.diagonalCm} step={0.1} min={1} onCommit={(diagonalCm) => dispatch({ type: 'setDisplay', diagonalCm })} />
       {status && status.playerDisplayId === null && (
-        <p className="muted small">The Player Screen is a normal window, so Table Scale is only a preview. Pick the table monitor above for true one-inch Squares.</p>
+        <p className="muted small">The Player Screen is Windowed, so Table Scale is only a preview. Pick the Player Display above for true one-inch Squares.</p>
       )}
       <p className="muted small">
         {display.widthPx}×{display.heightPx} px · {round(viewport.squaresAcross)} × {round(viewport.squaresDown)} Squares at one Square per inch
