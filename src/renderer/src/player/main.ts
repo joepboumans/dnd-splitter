@@ -7,6 +7,7 @@ import { FogLayer } from '../render/fog'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
+import { MarkerFades, ViewportTransition } from './transition'
 
 declare global {
   interface Window {
@@ -42,21 +43,53 @@ async function start() {
   let texture: Texture | null = null
   let imageId: string | null = null
   let loadedSize = ''
+  // After a Send the Player Viewport eases to its new place and Effect Markers fade (ADR-0006: only on Send).
+  const viewport = new ViewportTransition()
+  const fades = new MarkerFades()
 
   function layout() {
     if (!model) return
-    const { viewport, display } = model
+    const { display } = model
     // Fullscreen on the Player Display this is 1; as a normal window the Player Viewport is letterboxed to fit.
     const fit = Math.min(app.screen.width / display.widthPx, app.screen.height / display.heightPx)
-    const r = viewport.mapRect
-    world.pivot.set(r.x + r.width / 2, r.y + r.height / 2)
+    const pose = viewport.pose()
+    world.pivot.set(pose.centre.x, pose.centre.y)
     world.position.set(app.screen.width / 2, app.screen.height / 2)
-    world.rotation = (viewport.rotation * Math.PI) / 180
+    world.rotation = (pose.rotation * Math.PI) / 180
     world.scale.set(display.scale * fit)
     clip.clear()
     const w = display.widthPx * fit
     const h = display.heightPx * fit
     clip.rect((app.screen.width - w) / 2, (app.screen.height - h) / 2, w, h).fill(0xffffff)
+  }
+
+  /** Rebuilds the Effect Markers, one child per marker so each can fade on its own. */
+  function drawFadingMarkers() {
+    for (const child of markers.removeChildren()) child.destroy({ children: true })
+    for (const { marker } of fades.shown()) {
+      const layer = new Container()
+      drawMarkers(layer, [marker], model?.calibration.pixelsPerSquare ?? 0)
+      markers.addChild(layer)
+    }
+    setMarkerAlphas()
+  }
+
+  function setMarkerAlphas() {
+    fades.shown().forEach(({ alpha }, i) => (markers.children[i].alpha = alpha))
+  }
+
+  /**
+   * A new Player Screen model arrived: start the Send transition. Snap instead if the screen was black (first Send after
+   * opening a Project or importing a Map), or if the Player Display settings changed, which apply at once.
+   */
+  function receive(next: PlayerScreenModel | null) {
+    const snap =
+      !model || !next || model.map?.imageId !== next.map?.imageId || JSON.stringify(model.display) !== JSON.stringify(next.display)
+    model = next
+    if (!next) return
+    const r = next.viewport.mapRect
+    viewport.send({ centre: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, rotation: next.viewport.rotation }, { snap })
+    fades.send(next.effectMarkers, { snap })
   }
 
   function render() {
@@ -78,7 +111,7 @@ async function start() {
       if (model.gridOverlay) drawGrid(grid, model.calibration, map.width, map.height, 0xffffff, 0.35)
     }
     fog.view.visible = !!map
-    drawMarkers(markers, model.effectMarkers, model.calibration.pixelsPerSquare)
+    drawFadingMarkers()
     layout()
   }
 
@@ -91,10 +124,23 @@ async function start() {
     render()
   })
   api.onPlayerModel((next) => {
-    model = next
+    receive(next)
     render()
   })
-  app.ticker.add((ticker) => fog.tick(ticker.deltaMS))
+  app.ticker.add((ticker) => {
+    fog.tick(ticker.deltaMS)
+    if (viewport.running) {
+      viewport.tick(ticker.deltaMS)
+      layout()
+    }
+    if (fades.running) {
+      const count = fades.shown().length
+      fades.tick(ticker.deltaMS)
+      // A marker finished fading out: drop it, else just update opacities.
+      if (fades.shown().length !== count) drawFadingMarkers()
+      else setMarkerAlphas()
+    }
+  })
   window.addEventListener('resize', () => layout())
   api.ready()
 }
