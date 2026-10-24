@@ -20,7 +20,7 @@ let dmWindow: BrowserWindow | null = null
 let playerWindow: BrowserWindow | null = null
 let playerDisplayId: number | null = null
 let needsDisplayPick = false
-/** The Player Screen stays closed until the DM first shows it, so prep happens out of the players' sight. */
+/** False while the Player Screen is Hidden: at startup, so prep happens out of the players' sight, and after the DM hides it. */
 let playerScreenShown = false
 let quitting = false
 /** Which Map image each window has been sent, so the bytes go over IPC only when they change. */
@@ -145,12 +145,20 @@ function createDmWindow() {
   loadPage(dmWindow, 'dm')
 }
 
+/** Closes the Player Screen window without treating it as the DM hiding it. */
+function destroyPlayerWindow() {
+  const win = playerWindow
+  playerWindow = null
+  if (win && !win.isDestroyed()) {
+    win.removeAllListeners('close')
+    win.removeAllListeners('closed')
+    win.destroy()
+  }
+}
+
 /** Opens the Player Screen fullscreen on `display`, or as a normal window when there is none. */
 function openPlayerWindow(display: Display | null) {
-  if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.removeAllListeners('close')
-    playerWindow.destroy()
-  }
+  destroyPlayerWindow()
   playerDisplayId = display?.id ?? null
   const bounds = display?.bounds ?? { width: 1280, height: 720 }
   const win = new BrowserWindow({
@@ -166,9 +174,17 @@ function openPlayerWindow(display: Display | null) {
     webPreferences: webPreferences(),
   })
   win.on('ready-to-show', () => (display ? win.showInactive() : win.show()))
-  // Players never close the Player Screen; it goes when the app quits.
-  win.on('close', (event) => {
-    if (!quitting) event.preventDefault()
+  if (display) {
+    // Fullscreen on the Player Display, players never close it; the DM hides it from the DM Screen.
+    win.on('close', (event) => {
+      if (!quitting) event.preventDefault()
+    })
+  }
+  // A Windowed Player Screen is a normal window: its X hides the Player Screen.
+  win.on('closed', () => {
+    if (playerWindow !== win) return
+    playerWindow = null
+    if (!quitting) markPlayerScreenHidden()
   })
   win.webContents.on('did-start-loading', () => imageSent.delete(win.webContents.id))
   playerWindow = win
@@ -212,6 +228,19 @@ function showPlayerScreen() {
   if (playerScreenShown) return
   playerScreenShown = true
   openPlayerWindow(screen.getAllDisplays().find((d) => d.id === playerDisplayId) ?? null)
+  broadcast()
+}
+
+/** Closes the Player Screen; showing it again goes through the Player Display picker. */
+function hidePlayerScreen() {
+  if (!playerScreenShown) return
+  destroyPlayerWindow()
+  markPlayerScreenHidden()
+}
+
+function markPlayerScreenHidden() {
+  playerScreenShown = false
+  needsDisplayPick = false
   broadcast()
 }
 
@@ -318,6 +347,7 @@ function registerIpc() {
   })
 
   ipcMain.handle(IPC.showPlayerScreen, () => showPlayerScreen())
+  ipcMain.handle(IPC.hidePlayerScreen, () => hidePlayerScreen())
 
   ipcMain.on(IPC.ready, (event) => {
     imageSent.delete(event.sender.id)

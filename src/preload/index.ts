@@ -14,6 +14,7 @@ const api: DndSplitterApi = {
   saveProjectAs: () => ipcRenderer.invoke(IPC.saveProjectAs),
   choosePlayerDisplay: (displayId) => ipcRenderer.invoke(IPC.choosePlayerDisplay, displayId),
   showPlayerScreen: () => ipcRenderer.invoke(IPC.showPlayerScreen),
+  hidePlayerScreen: () => ipcRenderer.invoke(IPC.hidePlayerScreen),
   onDmModel: (listener) => subscribe(IPC.dmModel, listener),
   onStatus: (listener) => subscribe(IPC.status, listener),
   onMapImage: (listener) => subscribe(IPC.mapImage, listener),
