@@ -1,24 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { _electron as electron, expect, test, type Page } from '@playwright/test'
-import { currentElectronDisplaySetup } from '../src/shared/electronDisplay.mjs'
+import { expect, test } from '@playwright/test'
+import { windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('a reveal on the DM Screen reaches the Player Screen only after Send', async () => {
-  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
-  // The same display backend as `npm start`: Wayland on WSL, XWayland on native Linux Wayland desktops.
-  const display = currentElectronDisplaySetup()
-  const app = await electron.launch({
-    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args],
-    env: { ...process.env, ...display.env, DND_SPLITTER_USER_DATA: userData },
-  })
-  try {
-    const windowFor = async (page: string): Promise<Page> => {
-      await expect.poll(() => app.windows().map((w) => w.url()).some((u) => u.includes(page)), { timeout: 20_000 }).toBe(true)
-      return app.windows().find((w) => w.url().includes(page))!
-    }
-    const dm = await windowFor('dm.html')
+test('a reveal on the DM Screen reaches the Player Screen only after Send', () =>
+  withApp(async (app, dm) => {
 
     // Set up a Project through the DM Screen's command channel (the file dialogs can't be driven here).
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -35,7 +20,7 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', asyn
     await expect(send).toBeDisabled()
     await dm.getByRole('button', { name: 'Show Player Screen' }).click()
     await dm.getByRole('button', { name: 'A normal window' }).click()
-    const player = await windowFor('player.html')
+    const player = await windowFor(app, 'player.html')
 
     // Black until the first Send.
     const playerModel = () => player.evaluate(() => window.__playerModel)
@@ -60,8 +45,20 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', asyn
     await send.click()
     await expect.poll(playerArea).toBe(false)
     await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
-  } finally {
-    await app.close()
-    rmSync(userData, { recursive: true, force: true })
-  }
-})
+
+    // Revert asks first, then puts the DM Screen back to what players see; Undo brings the change back.
+    const revert = dm.getByRole('button', { name: 'Revert' })
+    await expect(revert).toBeDisabled()
+    await dm.getByRole('button', { name: 'Hide Entrance hall' }).click()
+    await expect(send).toHaveText('Send 1 change')
+    dm.once('dialog', (d) => d.dismiss())
+    await revert.click()
+    await expect(send).toHaveText('Send 1 change')
+    dm.once('dialog', (d) => d.accept())
+    await revert.click()
+    await expect(dm.getByRole('button', { name: 'Hide Entrance hall' })).toBeVisible()
+    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+    await dm.getByRole('button', { name: 'Undo' }).click()
+    await expect(dm.getByRole('button', { name: 'Reveal Entrance hall' })).toBeVisible()
+    await expect(send).toHaveText('Send 1 change')
+  }))

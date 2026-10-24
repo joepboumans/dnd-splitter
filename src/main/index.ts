@@ -200,17 +200,27 @@ function openPlayerWindow(display: Display | null) {
     frame: !display,
     fullscreen: !!display,
     autoHideMenuBar: true,
-    // Keeps the DM's keyboard focus on the DM Screen.
-    focusable: !display,
     show: false,
     webPreferences: webPreferences(),
   })
-  win.on('ready-to-show', () => (display ? win.showInactive() : win.show()))
+  // Wayland never paints a window that is not on screen, so there `ready-to-show` never fires (#27); the page
+  // having loaded is the fallback. The black background covers the moment before the first frame.
+  let shown = false
+  const showOnce = () => {
+    if (shown || win.isDestroyed()) return
+    shown = true
+    // Fullscreen appears without taking the keyboard from the DM Screen; the DM clicks it to press Escape on it.
+    if (display) win.showInactive()
+    else win.show()
+  }
+  win.once('ready-to-show', showOnce)
+  win.webContents.once('did-finish-load', showOnce)
   if (display) {
     // Fullscreen on the Player Display, players never close it; the DM hides it from the DM Screen.
     win.on('close', (event) => {
       if (!quitting) event.preventDefault()
     })
+    dropToWindowedOnEscape(win)
   }
   // A Windowed Player Screen is a normal window: its X hides the Player Screen.
   win.on('closed', () => {
@@ -222,6 +232,19 @@ function openPlayerWindow(display: Display | null) {
   playerWindow = win
   loadPage(win, 'player')
   syncDisplayResolution()
+}
+
+/** Escape on a Fullscreen Player Screen drops it to Windowed; the Player Display dropdown puts it back. */
+function dropToWindowedOnEscape(win: BrowserWindow) {
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.key !== 'Escape') return
+    event.preventDefault()
+    // Reopening destroys this window, so wait until its input event has finished.
+    setImmediate(() => {
+      if (playerWindow === win) openPlayerWindow(null)
+      broadcast()
+    })
+  })
 }
 
 /** Table Scale depends on the real Player Display's resolution, so keep the Session in step with it. */
@@ -343,7 +366,10 @@ function registerIpc() {
       })
       if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
       const path = picked.filePaths[0]
-      replaceSession(Session.load(new Uint8Array(readFileSync(path))), path)
+      const opened = Session.load(new Uint8Array(readFileSync(path)))
+      // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
+      opened.dispatch({ type: 'blackOutPlayerScreen' })
+      replaceSession(opened, path)
       return { ok: true, result: {} }
     }),
   )
@@ -419,7 +445,9 @@ app.whenReady().then(() => {
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(event as 'display-added', () => {
       const stillThere = screen.getAllDisplays().some((d) => d.id === playerDisplayId)
-      if (playerDisplayId === null || !stillThere || needsDisplayPick) placePlayerScreen()
+      // A Windowed Player Screen stays where the DM put it; only the DM makes it Fullscreen.
+      const windowed = playerScreenShown && playerDisplayId === null
+      if (needsDisplayPick || (!windowed && (playerDisplayId === null || !stillThere))) placePlayerScreen()
       else {
         syncDisplayResolution()
         broadcast()

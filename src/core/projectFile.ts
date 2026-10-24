@@ -1,12 +1,46 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
-/** Current `.dndsplit` format version. Bump it and add a migration when the JSON shape changes. */
-export const FORMAT_VERSION = 1
+/** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
+export const FORMAT_VERSION = 2
+
+/** The Project JSON as stored in a file, before it is read into a Session. */
+type StoredState = Record<string, unknown>
+
+/**
+ * `MIGRATIONS[n]` turns format `n` state into format `n + 1`. Reading a file runs every step from its version up
+ * to FORMAT_VERSION, so callers only ever see current-format state.
+ */
+const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => StoredState> = {
+  // Format 2 saves the last Send (ADR 0006). Format 1 did not, so treat what the Project held as what players had
+  // seen; with no Map there was nothing to see.
+  1: (state, hasMap) => {
+    const prep = state.prep as { calibration: unknown; areas: unknown; markers: unknown }
+    const gridOverlay = state.gridOverlay as { player: boolean }
+    const sent = hasMap
+      ? {
+          calibration: prep.calibration,
+          areas: prep.areas,
+          markers: prep.markers,
+          revealedAreaIds: state.revealedAreaIds,
+          viewport: state.viewport,
+          gridOverlay: gridOverlay.player,
+        }
+      : null
+    return structuredClone({ ...state, sent })
+  },
+}
+
+function migrate(state: StoredState, fromVersion: number, hasMap: boolean): StoredState {
+  let migrated = state
+  for (let version = fromVersion; version < FORMAT_VERSION; version++) migrated = MIGRATIONS[version](migrated, hasMap)
+  return migrated
+}
 
 const PROJECT_JSON = 'project.json'
 const EXTENSION_BY_MIME: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 export interface ProjectFile<State> {
+  /** Already migrated to FORMAT_VERSION. */
   state: State
   mapImage: Uint8Array | null
 }
@@ -28,7 +62,7 @@ export function writeProjectFile<State>(state: State, mapImage: { bytes: Uint8Ar
 
 export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   let files: Record<string, Uint8Array>
-  let json: { formatVersion?: unknown; mapFile?: unknown; state?: State }
+  let json: { formatVersion?: unknown; mapFile?: unknown; state?: StoredState }
   try {
     files = unzipSync(bytes)
     json = JSON.parse(strFromU8(files[PROJECT_JSON]))
@@ -41,5 +75,5 @@ export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   }
   const mapImage = typeof json.mapFile === 'string' ? files[json.mapFile] : null
   if (typeof json.mapFile === 'string' && !mapImage) throw new Error('Project file is missing its Map image')
-  return { state: json.state, mapImage }
+  return { state: migrate(json.state, json.formatVersion, !!mapImage) as State, mapImage }
 }
