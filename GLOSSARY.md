@@ -1,0 +1,88 @@
+# DnD Splitter
+
+A two-screen battlemap for in-person D&D: the DM controls the map on one screen while a second, flat-laid monitor shows the players only what has been revealed.
+
+## Screens
+
+**DM Screen**:
+The window the DM works in; shows the whole Map, hidden Areas included, and holds every control.
+_Avoid_: Admin view, GM view, main window
+
+**Player Screen**:
+The display-only window on the Player Display, showing the Map through the Player Viewport with Fog over hidden Areas. Players never interact with it.
+_Avoid_: Player view, second screen, TV view
+
+**Player Display**:
+The physical monitor, laid flat on the table, that the Player Screen runs fullscreen on.
+_Avoid_: Second monitor, table screen
+
+**Player Viewport**:
+The rectangle of the Map currently shown on the Player Screen, sized by Table Scale and positioned by the DM.
+_Avoid_: Camera, player window
+
+**Table Scale**:
+The fixed rule that one Square measures one inch on the Player Display's glass, derived from the display's diagonal and resolution.
+_Avoid_: Zoom, real scale
+
+## Map
+
+**Project**:
+One saved Map together with its Grid, Areas, Reveal State and Effect Markers.
+_Avoid_: Scene, encounter, save, campaign
+
+**Map**:
+The imported battlemap image a Project is built on.
+_Avoid_: Battlemap, background, level
+
+**Grid**:
+The 5 ft Squares laid over the Map.
+
+**Square**:
+One 5 ft by 5 ft cell of the Grid.
+_Avoid_: Tile, cell, hex
+
+**Calibration**:
+The fit of the Grid to the Map image: pixels per Square plus offset, either read from a `.dd2vtt` file or set by the DM.
+_Avoid_: Alignment, grid setup
+
+## Visibility
+
+**Area**:
+A named part of the Map that is revealed or hidden as one unit; made of one or more Shapes.
+_Avoid_: Room, region, zone, fog area
+
+**Shape**:
+A Grid-snapped polygon or rectangle that forms part of an Area.
+_Avoid_: Polygon (when the Area is meant)
+
+**Reveal State**:
+Whether an Area is revealed or hidden; there is no third state.
+_Avoid_: Explored, dimmed, visibility level
+
+**Fog**:
+The animated dark mist covering hidden Areas on the Player Screen; opaque to players, a translucent tint on the DM Screen.
+_Avoid_: Fog of war, mask, black-out
+
+## Effects
+
+**Effect Marker**:
+A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players.
+_Avoid_: Area marker, template, AoE (to keep it distinct from Area)
+
+**Origin**:
+The point an Effect Marker is measured from: the centre of a sphere, the tip of a cone, the start of a line, the face-centre of a cube.
+_Avoid_: Anchor, pivot
+
+## Combat (backlog)
+
+**Combatant**:
+A monster or character in the combat tracker's turn order.
+_Avoid_: Creature, entity, unit
+
+**Health Description**:
+The coarse wording players see for an enemy's HP: Healthy, Hurt, Bloodied, Defeated.
+_Avoid_: HP bar, health status
+
+**Turn Order Strip**:
+The strip along one edge of the Player Screen that shows turn order and Health Descriptions while combat is active.
+_Avoid_: Initiative bar, sidebar
