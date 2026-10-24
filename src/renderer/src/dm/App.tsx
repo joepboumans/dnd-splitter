@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Command, DmScreenModel, EffectKind, Point, Rotation, ShapeInput } from '../../../core/types'
+import type { Command, DmScreenModel, EffectKind, Point, Rotation, ShapeInput, UnsentChanges } from '../../../core/types'
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
@@ -15,6 +15,26 @@ const TOOLS: { tool: Tool; label: string; key: string; hint: string }[] = [
   { tool: 'marker', label: 'Effect Marker', key: 'm', hint: 'Click to place an Effect Marker at a Grid intersection.' },
   { tool: 'calibrate', label: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' },
 ]
+
+function sendLabel(count: number): string {
+  if (count === 0) return 'Nothing to send'
+  return `Send ${count} change${count === 1 ? '' : 's'}`
+}
+
+function describeUnsent(u: UnsentChanges): string {
+  if (u.count === 0) return 'Players already see everything on your screen.'
+  if (u.nothingSent) return 'Nothing has been Sent yet: the Player Screen is black.'
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+  const parts = [
+    u.areaIds.length > 0 && plural(u.areaIds.length, 'Area'),
+    u.effectMarkerIds.length > 0 && plural(u.effectMarkerIds.length, 'Effect Marker'),
+    u.removed > 0 && `${u.removed} deleted`,
+    u.playerViewport && 'Player Viewport',
+    u.gridOverlay && 'grid overlay',
+    u.calibration && 'Calibration',
+  ].filter(Boolean)
+  return `Unsent: ${parts.join(', ')}.`
+}
 
 export function App() {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -208,15 +228,15 @@ export function App() {
           </button>
           <button
             className="primary"
-            disabled={!model?.map || !status?.playerScreenShown}
+            disabled={!model?.map || !status?.playerScreenShown || model.unsent.count === 0}
             onClick={() => dispatch({ type: 'send' })}
             title={
               status?.playerScreenShown
-                ? 'Show players what is on your screen now. Nothing reaches the Player Screen until you Send.'
-                : 'Show the Player Screen first, from the Player Screen panel.'
+                ? `Show players what is on your screen now. Nothing reaches the Player Screen until you Send.${model ? `\n${describeUnsent(model.unsent)}` : ''}`
+                : 'Show the Player Screen first.'
             }
           >
-            Send
+            {sendLabel(model?.unsent.count ?? 0)}
           </button>
         </div>
       </header>

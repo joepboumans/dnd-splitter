@@ -157,4 +157,23 @@ export interface DmScreenModel {
   gridOverlay: { dm: boolean; player: boolean }
   canUndo: boolean
   canRedo: boolean
+  unsent: UnsentChanges
+}
+
+/** What the DM Screen shows that players cannot see yet, compared with the last Send. */
+export interface UnsentChanges {
+  /** How many Unsent Changes there are; what the Send button reads. */
+  count: number
+  /** True when there is a Map but nothing has been Sent yet, so the Player Screen is black. Counts as one change. */
+  nothingSent: boolean
+  /** Areas whose Shapes or Reveal State differ from the last Send, or that are new. Area names never reach players, so renames do not count. */
+  areaIds: string[]
+  /** Effect Markers that players would see differently after Send: new, moved, restyled, or shown/hidden. */
+  effectMarkerIds: string[]
+  /** Areas and Effect Markers deleted since the last Send; counted but not listed, since they are gone from the sidebar. */
+  removed: number
+  calibration: boolean
+  /** Position or rotation; one change, since rotating re-centres the Player Viewport. */
+  playerViewport: boolean
+  gridOverlay: boolean
 }
