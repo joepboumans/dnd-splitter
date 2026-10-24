@@ -88,9 +88,10 @@ export function App() {
       onMarkerSelect(markerId) {
         setSelectedMarkerId(markerId)
       },
+      /** The new marker is selected and the tool stays active so more can be placed. */
       onMarkerPlaced(markerId) {
+        setSelectedAreaIds([])
         setSelectedMarkerId(markerId)
-        setTool('select')
       },
       onShapeDrawn(shape: ShapeInput) {
         const selected = selectedRef.current
@@ -163,6 +164,7 @@ export function App() {
         dispatch({ type: 'redo' })
       } else if (e.key === 'Escape') {
         viewRef.current?.cancelDraft()
+        if (mapViewTool(toolRef.current).tool === 'marker') setTool('select')
         setCalibrationPoints([])
         setSelectedAreaIds([])
         setSelectedMarkerId(null)

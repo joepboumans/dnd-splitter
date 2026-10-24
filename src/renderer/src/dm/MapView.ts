@@ -7,6 +7,8 @@ import { markerContains, pointInPolygon, snapToGrid } from '../render/geometry'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
+import { effectOutline, FEET_PER_SQUARE } from '../../../core/effectMarkers'
+import { markerDragLabel, markerFromDrag, rectangleDragLabel } from './dragSizing'
 import type { Selection } from './selectTool'
 
 export type Tool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | 'marker' | 'calibrate'
@@ -33,6 +35,8 @@ type Gesture =
   | { kind: 'pan'; startScreen: Point; startPos: Point; isClick: boolean; shift: boolean; mapPoint: Point }
   | { kind: 'viewport'; startMap: Point; startTopLeft: Point; lastSquare: string }
   | { kind: 'marker'; markerId: string; startMap: Point; startOrigin: Point; lastOrigin: string; origin: Point }
+  /** Dragging out a new Effect Marker from its Origin (snapped to a Grid corner). */
+  | { kind: 'create'; markerKind: EffectKind; origin: Point; startScreen: Point; isClick: boolean; cursor: Point; shift: boolean }
   | { kind: 'rectangle'; from: Point; to: Point }
   | { kind: 'corner'; areaId: string; shapeId: string; cornerIndex: number; to: Point }
 
@@ -47,6 +51,11 @@ export class MapView {
   private viewportG = new Graphics()
   private viewportLabel = new Text({ text: 'Player Viewport', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
   private draft = new Graphics()
+  /** Size label next to the cursor while dragging out an Effect Marker or a Rectangle. */
+  private dragLabel = new Text({
+    text: '',
+    style: { fill: 0xffffff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600', stroke: { color: 0x000000, width: 3 } },
+  })
 
   private model: DmScreenModel | null = null
   private texture: Texture | null = null
@@ -84,7 +93,7 @@ export class MapView {
     this.host.appendChild(this.app.canvas)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
-    this.world.addChild(this.mapSprite, this.grid, this.fog.view, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft)
+    this.world.addChild(this.mapSprite, this.grid, this.fog.view, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -143,7 +152,7 @@ export class MapView {
   cancelDraft() {
     this.polygonDraft = []
     this.calibrationPoints = []
-    if (this.gesture?.kind === 'rectangle') this.gesture = null
+    if (this.gesture?.kind === 'rectangle' || this.gesture?.kind === 'create') this.gesture = null
     this.drawOverlays()
   }
 
@@ -247,10 +256,29 @@ export class MapView {
       for (const p of this.polygonDraft) d.circle(p.x, p.y, 4 * px).fill(0xffd34d)
       d.circle(this.polygonDraft[0].x, this.polygonDraft[0].y, 8 * px).stroke({ color: 0xffd34d, width: 1.5 * px })
     }
+    let label: { text: string; at: Point } | null = null
     if (this.gesture?.kind === 'rectangle') {
       const a = snapToGrid(this.gesture.from, calibration)
       const b = snapToGrid(this.gesture.to, calibration)
       d.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)).stroke({ color: 0xffd34d, width: 2 * px })
+      if (a.x !== b.x || a.y !== b.y) label = { text: rectangleDragLabel(this.gesture.from, this.gesture.to, calibration), at: this.gesture.to }
+    }
+    if (this.gesture?.kind === 'create' && !this.gesture.isClick) {
+      const { markerKind, origin, cursor, shift } = this.gesture
+      const pps = calibration.pixelsPerSquare
+      const dragged = markerFromDrag(markerKind, origin, cursor, pps, shift)
+      const sizePx = (dragged.sizeFt / FEET_PER_SQUARE) * pps
+      if (markerKind === 'sphere') d.circle(origin.x, origin.y, sizePx)
+      else d.poly(effectOutline(markerKind, origin, sizePx, pps, dragged.rotation).flatMap((p) => [p.x, p.y]))
+      d.fill({ color: 0xffd34d, alpha: 0.2 }).stroke({ color: 0xffd34d, width: 2 * px })
+      d.circle(origin.x, origin.y, 4 * px).fill(0xffd34d)
+      label = { text: markerDragLabel(markerKind, dragged), at: cursor }
+    }
+    this.dragLabel.visible = !!label
+    if (label) {
+      this.dragLabel.text = label.text
+      this.dragLabel.scale.set(px)
+      this.dragLabel.position.set(label.at.x + 14 * px, label.at.y + 14 * px)
     }
     if (this.gesture?.kind === 'corner') {
       const p = snapToGrid(this.gesture.to, calibration)
@@ -331,13 +359,17 @@ export class MapView {
         else this.startPan(e, false)
         return
       }
-      case 'marker': {
-        const kind = this.markerKind
-        this.dispatch({ type: 'addEffectMarker', marker: { kind, origin: p, sizeFt: DEFAULT_SIZE_FT[kind], widthFt: 5 } }).then((id) => {
-          if (id) this.callbacks.onMarkerPlaced(id)
-        })
+      case 'marker':
+        this.gesture = {
+          kind: 'create',
+          markerKind: this.markerKind,
+          origin: snapToGrid(p, calibration),
+          startScreen: { x: e.global.x, y: e.global.y },
+          isClick: true,
+          cursor: p,
+          shift: e.shiftKey,
+        }
         return
-      }
       case 'calibrate': {
         this.calibrationPoints = [...this.calibrationPoints, p].slice(-2)
         this.callbacks.onCalibrationPoints(this.calibrationPoints)
@@ -371,6 +403,10 @@ export class MapView {
       // Preview only; the move is committed once on release so a drag is one undo step.
       g.lastOrigin = key
       g.origin = origin
+    } else if (g?.kind === 'create') {
+      if (Math.hypot(e.global.x - g.startScreen.x, e.global.y - g.startScreen.y) > DRAG_THRESHOLD_PX) g.isClick = false
+      g.cursor = p
+      g.shift = e.shiftKey
     } else if (g?.kind === 'rectangle' || g?.kind === 'corner') {
       g.to = p
     }
@@ -393,6 +429,15 @@ export class MapView {
       if (g.origin.x !== g.startOrigin.x || g.origin.y !== g.startOrigin.y) {
         this.dispatch({ type: 'updateEffectMarker', markerId: g.markerId, changes: { origin: g.origin } })
       }
+    } else if (g.kind === 'create') {
+      // A click places the kind's default size; a drag sets size and rotation. Either way one command, one undo step.
+      const { markerKind: kind, origin } = g
+      const sized = g.isClick
+        ? { sizeFt: DEFAULT_SIZE_FT[kind], rotation: 0 }
+        : markerFromDrag(kind, origin, g.cursor, this.model.calibration.pixelsPerSquare, g.shift || e.shiftKey)
+      this.dispatch({ type: 'addEffectMarker', marker: { kind, origin, ...sized, widthFt: 5 } }).then((id) => {
+        if (id) this.callbacks.onMarkerPlaced(id)
+      })
     } else if (g.kind === 'corner') {
       this.dispatch({ type: 'moveShapeCorner', areaId: g.areaId, shapeId: g.shapeId, cornerIndex: g.cornerIndex, to: g.to })
     }
