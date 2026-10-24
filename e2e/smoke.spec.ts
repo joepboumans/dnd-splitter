@@ -21,7 +21,6 @@ test('a reveal on the DM Screen reaches the Player Screen', async () => {
       return app.windows().find((w) => w.url().includes(page))!
     }
     const dm = await windowFor('dm.html')
-    const player = await windowFor('player.html')
 
     // Set up a Project through the DM Screen's command channel (the file dialogs can't be driven here).
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -31,6 +30,13 @@ test('a reveal on the DM Screen reaches the Player Screen', async () => {
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
       await api.dispatch({ type: 'addArea', name: 'Entrance hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 280, y: 210 } }] })
     }, png)
+
+    // The Player Screen stays closed while the DM preps, until they show it.
+    expect(app.windows().some((w) => w.url().includes('player.html'))).toBe(false)
+    await dm.getByRole('button', { name: 'Show Player Screen' }).click()
+    await dm.getByRole('button', { name: 'A normal window' }).click()
+    const player = await windowFor('player.html')
+    await expect(dm.getByRole('button', { name: 'Send my view to players' })).toBeVisible()
 
     const playerArea = () => player.evaluate(() => window.__playerModel?.areas[0]?.fogged ?? null)
     await expect.poll(playerArea).toBe(true)

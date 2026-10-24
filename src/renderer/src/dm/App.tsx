@@ -26,6 +26,7 @@ export function App() {
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [pickingDisplay, setPickingDisplay] = useState(false)
   const modelRef = useRef(model)
   modelRef.current = model
   const selectedRef = useRef(selectedAreaIds)
@@ -155,6 +156,15 @@ export function App() {
     return () => clearTimeout(t)
   }, [error])
 
+  const sendView = () => viewRef.current && dispatch({ type: 'sendViewToPlayers', centre: viewRef.current.viewCentre() })
+
+  const showPlayerScreenOn = async (displayId: number | null) => {
+    setPickingDisplay(false)
+    await api.choosePlayerDisplay(displayId)
+    await sendView()
+    await api.showPlayerScreen()
+  }
+
   const activeTool = TOOLS.find((t) => t.tool === tool)!
   const drawTarget =
     (tool === 'polygon' || tool === 'rectangle') && model
@@ -191,10 +201,17 @@ export function App() {
           <button
             className="primary"
             disabled={!model?.map}
-            onClick={() => viewRef.current && dispatch({ type: 'sendViewToPlayers', centre: viewRef.current.viewCentre() })}
-            title="Centre the Player Viewport on where you are looking"
+            onClick={() => {
+              if (status?.playerScreenShown) sendView()
+              else setPickingDisplay(true)
+            }}
+            title={
+              status?.playerScreenShown
+                ? 'Centre the Player Viewport on where you are looking'
+                : 'Open the Player Screen, centred on where you are looking. It stays closed until then so you can prep in private.'
+            }
           >
-            Send my view to players
+            {status?.playerScreenShown ? 'Send my view to players' : 'Show Player Screen'}
           </button>
         </div>
       </header>
@@ -230,7 +247,13 @@ export function App() {
           )}
         </aside>
       </main>
-      {status?.needsDisplayPick && <DisplayPicker status={status} />}
+      {status && (pickingDisplay || status.needsDisplayPick) && (
+        <DisplayPicker
+          status={status}
+          onPick={(id) => (status.playerScreenShown ? api.choosePlayerDisplay(id) : showPlayerScreenOn(id))}
+          onCancel={status.playerScreenShown ? undefined : () => setPickingDisplay(false)}
+        />
+      )}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}
@@ -240,21 +263,24 @@ export function App() {
   )
 }
 
-function DisplayPicker({ status }: { status: AppStatus }) {
+function DisplayPicker({ status, onPick, onCancel }: { status: AppStatus; onPick: (displayId: number | null) => void; onCancel?: () => void }) {
+  const current = status.playerDisplayId
   return (
     <div className="modal-backdrop">
       <div className="modal">
-        <h2>Which display is the Player Display?</h2>
-        <p>More than one extra display is connected. Pick the monitor lying on the table.</p>
+        <h2>Where should the Player Screen go?</h2>
+        <p>Pick the monitor lying on the table. It opens fullscreen there.</p>
         <div className="display-list">
-          {status.displays
-            .filter((d) => !d.primary)
-            .map((d) => (
-              <button key={d.id} className="primary" onClick={() => api.choosePlayerDisplay(d.id)}>
-                {d.label} · {d.width}×{d.height}
-              </button>
-            ))}
-          <button onClick={() => api.choosePlayerDisplay(null)}>Use a normal window for now</button>
+          {status.displays.map((d) => (
+            <button key={d.id} className={d.id === current ? 'primary' : ''} onClick={() => onPick(d.id)}>
+              {d.label} · {d.width}×{d.height}
+              {d.primary ? ' · this screen' : ''}
+            </button>
+          ))}
+          <button className={current === null ? 'primary' : ''} onClick={() => onPick(null)}>
+            A normal window
+          </button>
+          {onCancel && <button onClick={onCancel}>Cancel</button>}
         </div>
       </div>
     </div>

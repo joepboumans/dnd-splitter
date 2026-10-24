@@ -25,6 +25,8 @@ export interface AppStatus {
   playerDisplayId: number | null
   /** Set when there are several extra displays and the DM has not picked one yet. */
   needsDisplayPick: boolean
+  /** False until the DM first shows the Player Screen; it stays closed while they prep. */
+  playerScreenShown: boolean
 }
 
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
@@ -37,6 +39,8 @@ export interface DndSplitterApi {
   openProject(): Promise<DispatchResponse>
   saveProjectAs(): Promise<DispatchResponse>
   choosePlayerDisplay(displayId: number | null): Promise<void>
+  /** Opens the Player Screen if it is not up yet. */
+  showPlayerScreen(): Promise<void>
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
@@ -53,6 +57,7 @@ export const IPC = {
   openProject: 'dm:open-project',
   saveProjectAs: 'dm:save-project-as',
   choosePlayerDisplay: 'dm:choose-player-display',
+  showPlayerScreen: 'dm:show-player-screen',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',
