@@ -7,6 +7,7 @@ import { Locate, Redo2, RotateCcw, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { mapViewTool, toolForKey, type RailTool } from './tools'
+import { clickArea, doubleClickArea, type Selection } from './selectTool'
 import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerScreenPanel, ProjectPanel } from './panels'
 
 function sendLabel(count: number): string {
@@ -48,6 +49,14 @@ export function App() {
   toolRef.current = tool
   const selectedMarkerIdRef = useRef(selectedMarkerId)
   selectedMarkerIdRef.current = selectedMarkerId
+  const selectionRef = useRef<Selection>({ areaIds: selectedAreaIds, markerId: selectedMarkerId })
+  selectionRef.current = { areaIds: selectedAreaIds, markerId: selectedMarkerId }
+  const setSelection = useCallback((selection: Selection) => {
+    // Keep the ref current too: the two clicks of a double-click arrive before React re-renders.
+    selectionRef.current = selection
+    setSelectedAreaIds(selection.areaIds)
+    setSelectedMarkerId(selection.markerId)
+  }, [])
 
   const report = useCallback((response: DispatchResponse) => {
     if (!response.ok) setError(response.error)
@@ -59,14 +68,14 @@ export function App() {
   useEffect(() => {
     const view = new MapView(hostRef.current!, {
       onAreaClick(areaId, shift) {
-        if (shift) {
-          setSelectedAreaIds((ids) => (ids.includes(areaId) ? ids.filter((id) => id !== areaId) : [...ids, areaId]))
-          return
-        }
+        setSelection(clickArea(selectionRef.current, areaId, shift))
+      },
+      onAreaDoubleClick(areaId) {
         const area = modelRef.current?.areas.find((a) => a.id === areaId)
-        setSelectedAreaIds([areaId])
-        setSelectedMarkerId(null)
-        if (area) dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: !area.revealed })
+        if (!area) return
+        const { selection, command } = doubleClickArea(selectionRef.current, area)
+        setSelection(selection)
+        dispatch(command)
       },
       onEmptyClick(shift) {
         if (!shift) {
@@ -109,7 +118,7 @@ export function App() {
       unsubscribers.forEach((u) => u())
       view.destroy()
     }
-  }, [dispatch])
+  }, [dispatch, setSelection])
 
   useEffect(() => {
     const { tool: viewTool, markerKind } = mapViewTool(tool)

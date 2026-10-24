@@ -17,7 +17,7 @@ const MARKER_HINT = 'Click to place an Effect Marker at a Grid intersection.'
 /** The rail top to bottom, in groups. Calibrate is the last group and sits apart at the bottom. */
 export const RAIL_GROUPS: RailToolInfo[][] = [
   [
-    { tool: 'select', name: 'Select', key: 's', hint: 'Click to select; Shift-click to select several. Drag to pan; drag an Effect Marker to move it.' },
+    { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag an Effect Marker to move it.' },
     { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; it snaps to whole Squares. Arrow keys nudge it one Square.' },
   ],
   [

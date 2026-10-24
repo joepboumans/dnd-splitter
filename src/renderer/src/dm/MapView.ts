@@ -7,17 +7,17 @@ import { markerContains, pointInPolygon, snapToGrid } from '../render/geometry'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
+import type { Selection } from './selectTool'
 
 export type Tool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | 'marker' | 'calibrate'
 
-export interface Selection {
-  areaIds: string[]
-  markerId: string | null
-}
+export type { Selection }
 
 export interface MapViewCallbacks {
-  /** A plain click on an Area (no drag). `shift` means add/remove it from the selection instead of toggling it. */
+  /** A plain click on an Area (no drag) in the Select tool. `shift` means add/remove it from the selection. */
   onAreaClick(areaId: string, shift: boolean): void
+  /** A double-click on an Area in the Select tool. */
+  onAreaDoubleClick(areaId: string): void
   onEmptyClick(shift: boolean): void
   onMarkerSelect(markerId: string): void
   onShapeDrawn(shape: ShapeInput): void
@@ -94,7 +94,7 @@ export class MapView {
     this.app.stage.on('pointerupoutside', (e) => this.onPointerUp(e))
     this.app.canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
     this.app.canvas.addEventListener('contextmenu', (e) => e.preventDefault())
-    this.app.canvas.addEventListener('dblclick', () => this.finishPolygon())
+    this.app.canvas.addEventListener('dblclick', (e) => this.onDoubleClick(e))
     this.app.ticker.add((t) => this.fog.tick(t.deltaMS))
     this.ready = true
     this.setTool(this.tool, this.markerKind)
@@ -397,6 +397,17 @@ export class MapView {
       this.dispatch({ type: 'moveShapeCorner', areaId: g.areaId, shapeId: g.shapeId, cornerIndex: g.cornerIndex, to: g.to })
     }
     this.drawOverlays()
+  }
+
+  /** Polygon uses double-click to finish its Shape; only the Select tool reveals on double-click. */
+  private onDoubleClick(e: MouseEvent) {
+    if (this.tool === 'polygon') return this.finishPolygon()
+    if (this.tool !== 'select' || !this.model?.map || e.button !== 0) return
+    const rect = this.app.canvas.getBoundingClientRect()
+    const p = this.world.toLocal({ x: e.clientX - rect.left, y: e.clientY - rect.top })
+    if (this.markerAt(p)) return
+    const area = this.areaAt(p)
+    if (area) this.callbacks.onAreaDoubleClick(area)
   }
 
   private onWheel(e: WheelEvent) {

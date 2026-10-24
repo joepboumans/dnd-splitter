@@ -7,6 +7,7 @@ test('the tool rail shows each tool with a tooltip, and M cycles the Effect Mark
     const tool = (name: string) => rail.getByRole('button', { name, exact: true })
 
     const order = ['Select', 'Player Viewport', 'Polygon', 'Rectangle', 'Edit corners', 'Sphere', 'Cone', 'Line', 'Cube', 'Calibrate']
+    await expect(rail.getByRole('button')).toHaveCount(order.length)
     expect(await rail.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')))).toEqual(order)
     await expect(tool('Rectangle')).toHaveAttribute('title', /^Rectangle \(B\)/)
 
