@@ -230,6 +230,7 @@ function respond(run: () => DispatchResponse | Promise<DispatchResponse>) {
 function registerIpc() {
   ipcMain.handle(IPC.dispatch, (_event, command: Command): DispatchResponse => {
     try {
+      if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Player Screen before Sending')
       const result = session.dispatch(command)
       changed()
       return { ok: true, result }

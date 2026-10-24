@@ -46,7 +46,8 @@ export interface DndSplitterApi {
   // Both screens
   onMapImage(listener: (image: MapImage) => void): () => void
   // Player Screen
-  onPlayerModel(listener: (model: PlayerScreenModel) => void): () => void
+  /** Null means black: nothing has been Sent yet. */
+  onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
   /** Asks the main process to send the current models and Map image again. */
   ready(): void
 }

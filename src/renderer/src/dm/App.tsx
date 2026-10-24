@@ -156,12 +156,12 @@ export function App() {
     return () => clearTimeout(t)
   }, [error])
 
-  const sendView = () => viewRef.current && dispatch({ type: 'sendViewToPlayers', centre: viewRef.current.viewCentre() })
+  const centreOnMyView = () => viewRef.current && dispatch({ type: 'centrePlayerViewport', centre: viewRef.current.viewCentre() })
 
   const showPlayerScreenOn = async (displayId: number | null) => {
     setPickingDisplay(false)
     await api.choosePlayerDisplay(displayId)
-    await sendView()
+    await centreOnMyView()
     await api.showPlayerScreen()
   }
 
@@ -198,20 +198,26 @@ export function App() {
           <button disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
             Redo
           </button>
+          {!status?.playerScreenShown && (
+            <button
+              disabled={!model?.map}
+              onClick={() => setPickingDisplay(true)}
+              title="Open the Player Screen. It shows the last Send, or black until your first Send. The Player Viewport moves to where you are looking, ready for your next Send."
+            >
+              Show Player Screen
+            </button>
+          )}
           <button
             className="primary"
-            disabled={!model?.map}
-            onClick={() => {
-              if (status?.playerScreenShown) sendView()
-              else setPickingDisplay(true)
-            }}
+            disabled={!model?.map || !status?.playerScreenShown}
+            onClick={() => dispatch({ type: 'send' })}
             title={
               status?.playerScreenShown
-                ? 'Centre the Player Viewport on where you are looking'
-                : 'Open the Player Screen, centred on where you are looking. It stays closed until then so you can prep in private.'
+                ? 'Show players what is on your screen now. Nothing reaches the Player Screen until you Send.'
+                : 'Show the Player Screen first.'
             }
           >
-            {status?.playerScreenShown ? 'Send my view to players' : 'Show Player Screen'}
+            Send
           </button>
         </div>
       </header>

@@ -10,8 +10,8 @@ import { drawMarkers } from '../render/markers'
 
 declare global {
   interface Window {
-    /** Latest Player Screen model, read by the end-to-end smoke test. */
-    __playerModel?: PlayerScreenModel
+    /** Latest Player Screen model (null = black), read by the end-to-end smoke test. */
+    __playerModel?: PlayerScreenModel | null
   }
 }
 
@@ -60,8 +60,10 @@ async function start() {
   }
 
   function render() {
-    if (!model) return
     window.__playerModel = model
+    // Nothing Sent yet: the Player Screen stays black.
+    world.visible = !!model
+    if (!model) return
     const map = model.map
     mapSprite.visible = !!(map && texture && imageId === map.imageId)
     if (map) {
