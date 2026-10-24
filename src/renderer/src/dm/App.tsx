@@ -133,6 +133,13 @@ export function App() {
     if (viewRef.current && modelRef.current?.map) dispatch({ type: 'centrePlayerViewport', centre: viewRef.current.viewCentre() })
   }, [dispatch])
 
+  const revertToPlayers = useCallback(() => {
+    const unsent = modelRef.current?.unsent
+    if (!unsent || unsent.count === 0) return
+    const changes = `${unsent.count} Unsent Change${unsent.count === 1 ? '' : 's'}`
+    if (confirm(`Discard ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
+  }, [dispatch])
+
   // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -225,6 +232,13 @@ export function App() {
           </button>
           <button disabled={!model?.map} onClick={centreOnMyView} title="Centre the Player Viewport on where you are looking. Players see it after your next Send. (F)">
             Centre on my view
+          </button>
+          <button
+            disabled={!model?.map || model.unsent.nothingSent || model.unsent.count === 0}
+            onClick={revertToPlayers}
+            title="Discard your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)"
+          >
+            Revert
           </button>
           <button
             className="primary"
