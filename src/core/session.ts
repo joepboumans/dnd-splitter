@@ -158,25 +158,31 @@ export class Session {
     this.redoStack = []
   }
 
-  /** Puts the DM Screen back to the last Send, as one undo step. Does nothing before the first Send or when nothing differs. */
+  /**
+   * Discards exactly the Unsent Changes, as one undo step, so the DM Screen shows players' view again. DM-only prep
+   * that players cannot see (Area names, Effect Markers hidden from players) stays as it is. Does nothing before
+   * the first Send or when nothing is unsent.
+   */
   private revert(): CommandResult {
     const sent = this.sent
-    if (!sent) return {}
-    const current: HistoryStep = { prep: structuredClone(this.prep), live: this.liveState() }
-    const target: HistoryStep = {
-      prep: structuredClone({ calibration: sent.calibration, areas: sent.areas, markers: sent.markers }),
+    if (!sent || this.unsentChanges().count === 0) return {}
+    const before: HistoryStep = { prep: structuredClone(this.prep), live: this.liveState() }
+    this.restore({
+      prep: structuredClone({
+        calibration: sent.calibration,
+        areas: revertedAreas(this.prep.areas, sent.areas),
+        markers: revertedMarkers(this.prep.markers, sent.markers),
+      }),
       live: { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay },
-    }
-    if (sameJson(current, target)) return {}
-    this.restore(target)
-    this.pushUndo(current)
+    })
+    this.pushUndo(before)
     return {}
   }
 
   private liveState(): LiveState {
     return {
       revealedAreaIds: [...this.revealed],
-      viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+      viewport: this.viewportPosition(),
       gridOverlay: this.gridOverlay.player,
     }
   }
@@ -197,7 +203,7 @@ export class Session {
       prep: this.prep,
       revealedAreaIds: [...this.revealed].filter((id) => this.prep.areas.some((a) => a.id === id)),
       display: this.display,
-      viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+      viewport: this.viewportPosition(),
       gridOverlay: this.gridOverlay,
       idCounter: this.idCounter,
       sent: this.sent,
@@ -206,7 +212,7 @@ export class Session {
   }
 
   static load(bytes: Uint8Array): Session {
-    const { formatVersion, state, mapImage } = readProjectFile<SavedState>(bytes)
+    const { state, mapImage } = readProjectFile<SavedState>(bytes)
     const session = new Session()
     if (mapImage) session.map = { ...readImageInfo(mapImage), imageId: imageId(mapImage), bytes: mapImage }
     session.projectName = state.projectName
@@ -217,8 +223,7 @@ export class Session {
     session.viewportRotation = state.viewport.rotation
     session.gridOverlay = state.gridOverlay
     session.idCounter = state.idCounter
-    // Format 1 did not save the last Send: treat what the Project held as what players had seen.
-    session.sent = formatVersion < 2 ? (session.map ? session.currentState() : null) : state.sent
+    session.sent = state.sent
     return session
   }
 
@@ -350,7 +355,7 @@ export class Session {
         this.gridOverlay[command.screen] = command.visible
         return {}
       case 'send':
-        this.sent = this.currentState()
+        this.sent = this.snapshotForSend()
         return {}
       case 'blackOutPlayerScreen':
         this.sent = null
@@ -368,15 +373,20 @@ export class Session {
   }
 
   /** The DM Screen's state as players would see it if Sent now. */
-  private currentState(): SentState {
+  private snapshotForSend(): SentState {
     return structuredClone({
       calibration: this.prep.calibration,
       areas: this.prep.areas,
       markers: this.prep.markers,
       revealedAreaIds: [...this.revealed],
-      viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+      viewport: this.viewportPosition(),
       gridOverlay: this.gridOverlay.player,
     })
+  }
+
+  /** Where the DM Screen's Player Viewport is, in the shape a Send and the Project file store it. */
+  private viewportPosition(): { col: number; row: number; rotation: Rotation } {
+    return { ...this.viewportSquare, rotation: this.viewportRotation }
   }
 
   /** What the Player Screen shows: the last Send, or null (black) before the first one. */
@@ -458,7 +468,7 @@ export class Session {
     const removedMarkers = [...sentMarkers.keys()].filter((id) => !liveMarkerIds.has(id)).length
 
     const calibration = !sameJson(sent.calibration, this.prep.calibration)
-    const playerViewport = !sameJson(sent.viewport, { ...this.viewportSquare, rotation: this.viewportRotation })
+    const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
     const gridOverlay = sent.gridOverlay !== this.gridOverlay.player
     const removed = removedAreas + removedMarkers
     const flags = [calibration, playerViewport, gridOverlay].filter(Boolean).length
@@ -583,6 +593,40 @@ export class Session {
     return viewportView(this.prep.calibration, this.viewportSquare, this.viewportRotation, this.display)
   }
 
+}
+
+/** The Areas players were Sent, under the names the DM has given them since: names never reach players. */
+function revertedAreas(live: Area[], sent: Area[]): Area[] {
+  const names = new Map(live.map((a) => [a.id, a.name]))
+  return sent.map((a) => ({ ...a, name: names.get(a.id) ?? a.name }))
+}
+
+/**
+ * Effect Markers with every change players would see undone: visible ones go back to how they were Sent (or away,
+ * if new), ones deleted while visible come back, and ones shown since the Send are hidden again. Markers players
+ * cannot see either way keep the DM's prep.
+ */
+function revertedMarkers(live: EffectMarker[], sent: EffectMarker[]): EffectMarker[] {
+  const sentById = new Map(sent.map((m) => [m.id, m]))
+  const result: EffectMarker[] = []
+  for (const m of live) {
+    const was = sentById.get(m.id)
+    if (m.hiddenFromPlayers) {
+      // Hidden now: only hiding a marker players saw is a change, and undoing it brings the Sent marker back.
+      result.push(was && !was.hiddenFromPlayers ? was : m)
+    } else if (was && !was.hiddenFromPlayers) result.push(was)
+    // Shown since the Send: hide it again, keeping what the DM prepped on it.
+    else if (was) result.push({ ...m, hiddenFromPlayers: true })
+    // New and visible: not on the Player Screen, so it goes.
+  }
+  // Markers players saw that the DM has deleted since come back, after the marker they followed when Sent.
+  const liveIds = new Set(live.map((m) => m.id))
+  sent.forEach((m, i) => {
+    if (liveIds.has(m.id) || m.hiddenFromPlayers) return
+    const previous = sent.slice(0, i).reverse().find((p) => result.some((r) => r.id === p.id))
+    result.splice(previous ? result.findIndex((r) => r.id === previous.id) + 1 : 0, 0, m)
+  })
+  return result
 }
 
 /** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */

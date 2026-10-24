@@ -220,15 +220,7 @@ function openPlayerWindow(display: Display | null) {
     win.on('close', (event) => {
       if (!quitting) event.preventDefault()
     })
-    // Escape on a Fullscreen Player Screen drops it to Windowed; the Player Display dropdown puts it back.
-    win.webContents.on('before-input-event', (event, input) => {
-      if (input.type !== 'keyDown' || input.key !== 'Escape') return
-      event.preventDefault()
-      setImmediate(() => {
-        if (playerWindow === win) openPlayerWindow(null)
-        broadcast()
-      })
-    })
+    dropToWindowedOnEscape(win)
   }
   // A Windowed Player Screen is a normal window: its X hides the Player Screen.
   win.on('closed', () => {
@@ -240,6 +232,19 @@ function openPlayerWindow(display: Display | null) {
   playerWindow = win
   loadPage(win, 'player')
   syncDisplayResolution()
+}
+
+/** Escape on a Fullscreen Player Screen drops it to Windowed; the Player Display dropdown puts it back. */
+function dropToWindowedOnEscape(win: BrowserWindow) {
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.key !== 'Escape') return
+    event.preventDefault()
+    // Reopening destroys this window, so wait until its input event has finished.
+    setImmediate(() => {
+      if (playerWindow === win) openPlayerWindow(null)
+      broadcast()
+    })
+  })
 }
 
 /** Table Scale depends on the real Player Display's resolution, so keep the Session in step with it. */

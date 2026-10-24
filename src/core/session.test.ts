@@ -584,24 +584,56 @@ describe('saving and loading a .dndsplit Project', () => {
     expect(loaded.dmModel().unsent.nothingSent).toBe(true)
   })
 
-  it('opens a format 1 Project with its current state treated as Sent', () => {
-    const { session } = preppedSession()
-    const files = unzipSync(session.save())
-    const { sent: _sent, ...v1State } = JSON.parse(strFromU8(files['project.json'])).state
-    files['project.json'] = strToU8(JSON.stringify({ formatVersion: 1, mapFile: 'map.png', state: v1State }))
+  /** A `.dndsplit` file as format 1 wrote it (ADR 0005): no last Send in the state. */
+  function formatV1File(state: object, map: Uint8Array | null): Uint8Array {
+    const files: Record<string, Uint8Array> = {
+      'project.json': strToU8(JSON.stringify({ formatVersion: 1, mapFile: map ? 'map.png' : null, state })),
+    }
+    if (map) files['map.png'] = map
+    return zipSync(files)
+  }
 
-    const loaded = Session.load(zipSync(files))
+  const v1State = {
+    projectName: 'Old crypt',
+    prep: {
+      calibration: { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 },
+      areas: [
+        { id: 'area-1', name: 'Hall', shapes: [{ id: 'shape-2', kind: 'rectangle', points: [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 200 }, { x: 0, y: 200 }] }] },
+        { id: 'area-3', name: 'Vault', shapes: [{ id: 'shape-4', kind: 'polygon', points: [{ x: 300, y: 0 }, { x: 500, y: 0 }, { x: 400, y: 200 }] }] },
+      ],
+      markers: [
+        { id: 'marker-5', kind: 'sphere', origin: { x: 100, y: 100 }, sizeFt: 10, widthFt: 5, rotation: 0, colour: '#ff7a1a', label: 'Fire', hiddenFromPlayers: false },
+        { id: 'marker-6', kind: 'cube', origin: { x: 300, y: 300 }, sizeFt: 10, widthFt: 5, rotation: 0, colour: '#ff7a1a', label: 'Trap', hiddenFromPlayers: true },
+      ],
+    },
+    revealedAreaIds: ['area-1'],
+    display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080 },
+    viewport: { col: 2, row: 1, rotation: 90 },
+    gridOverlay: { dm: true, player: true },
+    idCounter: 6,
+  }
+
+  it('opens a format 1 Project with what it held treated as Sent', () => {
+    const loaded = Session.load(formatV1File(v1State, fakePng(1400, 1400)))
 
     expect(loaded.dmModel().unsent.count).toBe(0)
-    expect(loaded.playerModel()).toEqual(playerSees(session))
+    const player = loaded.playerModel()!
+    expect(player.map).toMatchObject({ width: 1400, height: 1400 })
+    expect(player.calibration).toEqual({ pixelsPerSquare: 100, offsetX: 0, offsetY: 0 })
+    expect(player.areas.map((a) => [a.id, a.fogged])).toEqual([
+      ['area-1', false],
+      ['area-3', true],
+    ])
+    expect(player.effectMarkers.map((m) => m.label)).toEqual(['Fire'])
+    expect(player.viewport).toMatchObject({ rotation: 90, square: { col: 2, row: 1 } })
+    expect(player.gridOverlay).toBe(true)
+    expect(loaded.dmModel().projectName).toBe('Old crypt')
   })
 
   it('opens a format 1 Project with no Map with the Player Screen black', () => {
-    const files = unzipSync(new Session().save())
-    const { sent: _sent, ...v1State } = JSON.parse(strFromU8(files['project.json'])).state
-    files['project.json'] = strToU8(JSON.stringify({ formatVersion: 1, mapFile: null, state: v1State }))
+    const empty = { ...v1State, prep: { ...v1State.prep, areas: [], markers: [] }, revealedAreaIds: [] }
 
-    expect(Session.load(zipSync(files)).playerModel()).toBeNull()
+    expect(Session.load(formatV1File(empty, null)).playerModel()).toBeNull()
   })
 
   it('saves a Project with no Map yet', () => {
@@ -919,6 +951,77 @@ describe('Revert to what players see', () => {
 
     expect(session.dmModel().calibration.pixelsPerSquare).toBe(70)
     expect(session.dmModel().canUndo).toBe(false)
+  })
+
+  it('keeps DM-only prep that players cannot see: Area names and Effect Markers hidden from players', () => {
+    const session = sessionWith100pxGrid()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
+    const trap = session.dispatch({
+      type: 'addEffectMarker',
+      marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true },
+    }).createdId!
+    session.dispatch({ type: 'send' })
+
+    // DM-only prep: none of it is an Unsent Change.
+    session.dispatch({ type: 'renameArea', areaId: hall, name: 'Great hall' })
+    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { sizeFt: 30, label: 'Pit trap' } })
+    const ambush = session.dispatch({
+      type: 'addEffectMarker',
+      marker: { kind: 'cube', origin: { x: 500, y: 500 }, sizeFt: 10, hiddenFromPlayers: true },
+    }).createdId!
+    // One Unsent Change, so there is something to revert.
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    expect(session.dmModel().unsent.count).toBe(1)
+
+    session.dispatch({ type: 'revert' })
+
+    const dm = session.dmModel()
+    expect(dm.unsent.count).toBe(0)
+    expect(dm.areas).toEqual([expect.objectContaining({ id: hall, name: 'Great hall', revealed: false })])
+    expect(dm.effectMarkers.map((m) => ({ id: m.id, sizeFt: m.sizeFt, label: m.label }))).toEqual([
+      { id: trap, sizeFt: 30, label: 'Pit trap' },
+      { id: ambush, sizeFt: 10, label: '' },
+    ])
+  })
+
+  it('discards showing a hidden Effect Marker but keeps the prep done on it while hidden', () => {
+    const session = sessionWith100pxGrid()
+    const trap = session.dispatch({
+      type: 'addEffectMarker',
+      marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true },
+    }).createdId!
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { sizeFt: 30, hiddenFromPlayers: false } })
+    expect(session.dmModel().unsent.count).toBe(1)
+
+    session.dispatch({ type: 'revert' })
+
+    const [marker] = session.dmModel().effectMarkers
+    expect(marker).toMatchObject({ id: trap, sizeFt: 30, hiddenFromPlayers: true })
+    expect(session.dmModel().unsent.count).toBe(0)
+  })
+
+  it('brings back an Effect Marker deleted since the Send, and the Area names it had', () => {
+    const session = sessionWith100pxGrid()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
+    const crypt = session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [hallRect] }).createdId!
+    const fire = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
+    const smoke = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 600, y: 600 }, sizeFt: 20 } }).createdId!
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'removeArea', areaId: hall })
+    session.dispatch({ type: 'renameArea', areaId: crypt, name: 'Old crypt' })
+    session.dispatch({ type: 'removeEffectMarker', markerId: fire })
+    expect(session.dmModel().unsent.count).toBe(2)
+
+    session.dispatch({ type: 'revert' })
+
+    const dm = session.dmModel()
+    expect(dm.unsent.count).toBe(0)
+    expect(dm.areas.map((a) => [a.id, a.name])).toEqual([
+      [hall, 'Hall'],
+      [crypt, 'Old crypt'],
+    ])
+    expect(dm.effectMarkers.map((m) => m.id)).toEqual([fire, smoke])
   })
 
   it('does nothing before the first Send', () => {
