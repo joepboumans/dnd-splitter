@@ -4,7 +4,9 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, screen, type Display, type W
 import { Session, type Command } from '../core'
 import { IPC, type AppStatus, type DispatchResponse } from '../shared/api'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
+import { nameDisplays } from '../shared/displayNames'
 import { decidePlayerDisplay } from './displays'
+import { identifyDisplays } from './identify'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
@@ -98,18 +100,25 @@ function broadcast() {
   sendStatus()
 }
 
+/** Every monitor numbered and named by position (see nameDisplays), in number order. */
+function namedDisplays() {
+  const all = screen.getAllDisplays()
+  return nameDisplays(all).map((named) => ({ ...named, display: all.find((d) => d.id === named.id)! }))
+}
+
 function status(): AppStatus {
-  const primaryId = screen.getPrimaryDisplay().id
+  const dmDisplayId = dmWindow && !dmWindow.isDestroyed() ? screen.getDisplayMatching(dmWindow.getBounds()).id : null
   return {
     filePath,
     dirty: autosaver.pending,
     lastError,
-    displays: screen.getAllDisplays().map((d, i) => ({
-      id: d.id,
-      label: d.label || `Display ${i + 1}`,
-      width: d.bounds.width,
-      height: d.bounds.height,
-      primary: d.id === primaryId,
+    displays: namedDisplays().map(({ id, number, name, display }) => ({
+      id,
+      number,
+      name,
+      width: display.bounds.width,
+      height: display.bounds.height,
+      dmScreen: id === dmDisplayId,
     })),
     playerDisplayId,
     needsDisplayPick,
@@ -154,7 +163,14 @@ function createDmWindow() {
     backgroundColor: '#15171c',
     webPreferences: webPreferences(),
   })
+  // Keep the DM Screen mark in the picker on the right monitor while the DM drags the window around.
+  let moveTimer: ReturnType<typeof setTimeout> | null = null
+  dmWindow.on('move', () => {
+    if (moveTimer) clearTimeout(moveTimer)
+    moveTimer = setTimeout(sendStatus, 200)
+  })
   dmWindow.on('closed', () => {
+    if (moveTimer) clearTimeout(moveTimer)
     dmWindow = null
     app.quit()
   })
@@ -364,6 +380,8 @@ function registerIpc() {
 
   ipcMain.handle(IPC.showPlayerScreen, () => showPlayerScreen())
   ipcMain.handle(IPC.hidePlayerScreen, () => hidePlayerScreen())
+
+  ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
   ipcMain.on(IPC.ready, (event) => {
     imageSent.delete(event.sender.id)
