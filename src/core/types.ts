@@ -73,6 +73,8 @@ export type Command =
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
+  /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
+  | { type: 'blackOutPlayerScreen' }
   | { type: 'undo' }
   | { type: 'redo' }
 

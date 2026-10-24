@@ -533,7 +533,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(1)
+    expect(json.formatVersion).toBe(2)
     expect(Object.keys(files)).toContain('map.png')
   })
 
@@ -557,6 +557,51 @@ describe('saving and loading a .dndsplit Project', () => {
 
   it('refuses a file that is not a Project', () => {
     expect(() => Session.load(new TextEncoder().encode('not a zip'))).toThrow(/Project/)
+  })
+
+  it('reopens a Project showing players the last Send, with the Unsent Changes still pending', () => {
+    const { session, hall } = preppedSession()
+    session.dispatch({ type: 'send' })
+    const sent = session.playerModel()
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: false })
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 768, y: 768 }, sizeFt: 20 } })
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 0, y: 0 } })
+    session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: false })
+
+    const loaded = Session.load(session.save())
+
+    expect(loaded.playerModel()).toEqual(sent)
+    expect(loaded.dmModel().unsent).toEqual(session.dmModel().unsent)
+    expect(loaded.dmModel().unsent).toMatchObject({ count: 4, areaIds: [hall], playerViewport: true, gridOverlay: true })
+  })
+
+  it('reopens a Project that was never Sent with the Player Screen black', () => {
+    const { session } = preppedSession()
+
+    const loaded = Session.load(session.save())
+
+    expect(loaded.playerModel()).toBeNull()
+    expect(loaded.dmModel().unsent.nothingSent).toBe(true)
+  })
+
+  it('opens a format 1 Project with its current state treated as Sent', () => {
+    const { session } = preppedSession()
+    const files = unzipSync(session.save())
+    const { sent: _sent, ...v1State } = JSON.parse(strFromU8(files['project.json'])).state
+    files['project.json'] = strToU8(JSON.stringify({ formatVersion: 1, mapFile: 'map.png', state: v1State }))
+
+    const loaded = Session.load(zipSync(files))
+
+    expect(loaded.dmModel().unsent.count).toBe(0)
+    expect(loaded.playerModel()).toEqual(playerSees(session))
+  })
+
+  it('opens a format 1 Project with no Map with the Player Screen black', () => {
+    const files = unzipSync(new Session().save())
+    const { sent: _sent, ...v1State } = JSON.parse(strFromU8(files['project.json'])).state
+    files['project.json'] = strToU8(JSON.stringify({ formatVersion: 1, mapFile: null, state: v1State }))
+
+    expect(Session.load(zipSync(files)).playerModel()).toBeNull()
   })
 
   it('saves a Project with no Map yet', () => {
@@ -618,11 +663,19 @@ describe('Send', () => {
     expect(session.playerModel()).toBeNull()
   })
 
-  it('starts an opened Project black: the last Send is not saved yet', () => {
-    const session = sessionWithMap()
-    session.dispatch({ type: 'send' })
 
-    expect(Session.load(session.save()).playerModel()).toBeNull()
+  it('blacks out the Player Screen of an opened Project when told to, leaving everything unsent and nothing to undo', () => {
+    const session = sessionWithMap()
+    session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 140, y: 140 } }] })
+    session.dispatch({ type: 'send' })
+    const loaded = Session.load(session.save())
+
+    loaded.dispatch({ type: 'blackOutPlayerScreen' })
+
+    expect(loaded.playerModel()).toBeNull()
+    expect(loaded.dmModel().unsent).toMatchObject({ nothingSent: true, count: 2 })
+    expect(loaded.dmModel().canUndo).toBe(false)
+    expect(Session.load(loaded.save()).playerModel()).toBeNull()
   })
 
   it('applies the display diagonal and resolution at once, without a Send', () => {

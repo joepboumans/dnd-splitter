@@ -353,7 +353,10 @@ function registerIpc() {
       })
       if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
       const path = picked.filePaths[0]
-      replaceSession(Session.load(new Uint8Array(readFileSync(path))), path)
+      const opened = Session.load(new Uint8Array(readFileSync(path)))
+      // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
+      opened.dispatch({ type: 'blackOutPlayerScreen' })
+      replaceSession(opened, path)
       return { ok: true, result: {} }
     }),
   )

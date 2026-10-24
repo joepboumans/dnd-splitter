@@ -1,12 +1,14 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /** Current `.dndsplit` format version. Bump it and add a migration when the JSON shape changes. */
-export const FORMAT_VERSION = 1
+export const FORMAT_VERSION = 2
 
 const PROJECT_JSON = 'project.json'
 const EXTENSION_BY_MIME: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 export interface ProjectFile<State> {
+  /** The version the file was written in, so callers can migrate older state. */
+  formatVersion: number
   state: State
   mapImage: Uint8Array | null
 }
@@ -41,5 +43,5 @@ export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   }
   const mapImage = typeof json.mapFile === 'string' ? files[json.mapFile] : null
   if (typeof json.mapFile === 'string' && !mapImage) throw new Error('Project file is missing its Map image')
-  return { state: json.state, mapImage }
+  return { formatVersion: json.formatVersion, state: json.state, mapImage }
 }
