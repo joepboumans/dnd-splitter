@@ -18,6 +18,7 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 6. Place Effect Markers (M): sphere, cone, line or cube. Drag to move, R/Shift+R to rotate, Delete to remove.
 7. **Show Player Screen**, then press **Send** whenever players should see your changes. The Player Screen changes
    only on Send: it is black until the first one, and goes black again when you open a Project or import a Map.
+   The button reads **Send N changes**, and Areas and Effect Markers players can't see yet are tagged *unsent*.
 
 Ctrl+Z / Ctrl+Shift+Z undo and redo prep edits. Reveals are never undone.
 

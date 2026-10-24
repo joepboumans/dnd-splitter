@@ -56,6 +56,15 @@ function ColourField({ value, onCommit }: { value: string; onCommit: (colour: st
   return <input ref={ref} type="color" defaultValue={value} />
 }
 
+/** Marks a sidebar item whose changes players will only see after the next Send. */
+function UnsentTag() {
+  return (
+    <span className="unsent-tag" title="Players see this after your next Send">
+      unsent
+    </span>
+  )
+}
+
 function round(v: number) {
   return Math.round(v * 100) / 100
 }
@@ -201,6 +210,7 @@ export function AreasPanel({ model, dispatch, selectedIds, setSelectedIds }: { m
                 {area.name}
               </span>
             )}
+            {model.unsent.areaIds.includes(area.id) && <UnsentTag />}
             <span className="muted small">{area.shapes.length} shape{area.shapes.length === 1 ? '' : 's'}</span>
           </li>
         ))}
@@ -252,6 +262,7 @@ export function EffectMarkersPanel({ model, dispatch, selectedId, setSelectedId 
             <span className="name">
               {m.label || KIND_LABEL[m.kind]} · {m.sizeFt} ft
             </span>
+            {model.unsent.effectMarkerIds.includes(m.id) && <UnsentTag />}
             {m.hiddenFromPlayers && <span className="muted small">hidden</span>}
           </li>
         ))}

@@ -672,3 +672,130 @@ describe('centring the Player Viewport', () => {
     expect(session.dmModel().viewport).toMatchObject({ rotation: 90, square: { col: 5, row: 0 } })
   })
 })
+
+describe('Unsent Changes', () => {
+  const unsent = (session: Session) => session.dmModel().unsent
+  const hallRect = { kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 200, y: 200 } } as const
+
+  it('has none without a Map', () => {
+    expect(new Session().dmModel().unsent).toMatchObject({ count: 0, nothingSent: false })
+  })
+
+  it('counts the Map plus every Area and visible Effect Marker before the first Send', () => {
+    const session = sessionWith100pxGrid()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
+    const fireball = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cube', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true } })
+
+    expect(unsent(session)).toMatchObject({ count: 3, nothingSent: true, areaIds: [hall], effectMarkerIds: [fireball] })
+  })
+
+  it('has none right after a Send', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] })
+    session.dispatch({ type: 'send' })
+
+    expect(unsent(session)).toEqual({
+      count: 0,
+      nothingSent: false,
+      areaIds: [],
+      effectMarkerIds: [],
+      removed: 0,
+      calibration: false,
+      playerViewport: false,
+      gridOverlay: false,
+    })
+  })
+
+  it('tags Areas that are new, revealed, hidden or reshaped since the last Send, but not renamed ones', () => {
+    const session = sessionWith100pxGrid()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
+    const crypt = session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [hallRect] }).createdId!
+    const vault = session.dispatch({ type: 'addArea', name: 'Vault', shapes: [hallRect] }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [vault], revealed: true })
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    const cryptShape = session.dmModel().areas[1].shapes[0].id
+    session.dispatch({ type: 'moveShapeCorner', areaId: crypt, shapeId: cryptShape, cornerIndex: 2, to: { x: 300, y: 300 } })
+    session.dispatch({ type: 'renameArea', areaId: vault, name: 'Treasury' })
+    const tower = session.dispatch({ type: 'addArea', name: 'Tower', shapes: [] }).createdId!
+    expect(unsent(session)).toMatchObject({ count: 3, areaIds: [hall, crypt, tower] })
+
+    session.dispatch({ type: 'setRevealed', areaIds: [vault], revealed: false })
+    expect(unsent(session)).toMatchObject({ count: 4, areaIds: [hall, crypt, vault, tower] })
+  })
+
+  it('stops counting a change that is undone back to what players see', () => {
+    const session = sessionWith100pxGrid()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    expect(unsent(session).count).toBe(1)
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: false })
+    expect(unsent(session).count).toBe(0)
+
+    session.dispatch({ type: 'addShape', areaId: hall, shape: hallRect })
+    expect(unsent(session).count).toBe(1)
+    session.dispatch({ type: 'undo' })
+    expect(unsent(session).count).toBe(0)
+  })
+
+  it('counts deleted Areas and Effect Markers without tagging them', () => {
+    const session = sessionWith100pxGrid()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
+    const fireball = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'removeArea', areaId: hall })
+    session.dispatch({ type: 'removeEffectMarker', markerId: fireball })
+
+    expect(unsent(session)).toMatchObject({ count: 2, removed: 2, areaIds: [], effectMarkerIds: [] })
+  })
+
+  it('tags Effect Markers players would see change, and ignores edits to ones hidden from players', () => {
+    const session = sessionWith100pxGrid()
+    const fireball = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
+    const trap = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cube', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true } }).createdId!
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { sizeFt: 20, label: 'Pit' } })
+    expect(unsent(session).count).toBe(0)
+
+    session.dispatch({ type: 'updateEffectMarker', markerId: fireball, changes: { origin: { x: 500, y: 500 } } })
+    expect(unsent(session)).toMatchObject({ count: 1, effectMarkerIds: [fireball] })
+
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'updateEffectMarker', markerId: fireball, changes: { hiddenFromPlayers: true } })
+    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { hiddenFromPlayers: false } })
+    expect(unsent(session)).toMatchObject({ count: 2, effectMarkerIds: [fireball, trap], removed: 0 })
+  })
+
+  it('counts Player Viewport moves, rotation, the Player Screen grid overlay and Calibration', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 300 } })
+    expect(unsent(session)).toMatchObject({ count: 1, playerViewport: true })
+
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
+    // Rotating also re-centres the Player Viewport; together they are one change.
+    expect(unsent(session)).toMatchObject({ count: 1, playerViewport: true })
+
+    session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
+    expect(unsent(session)).toMatchObject({ count: 3, playerViewport: true, gridOverlay: true, calibration: true })
+  })
+
+  it('does not count the DM Screen grid overlay or the display settings', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'setGridOverlay', screen: 'dm', visible: false })
+    session.dispatch({ type: 'setDisplay', diagonalCm: 80 })
+
+    expect(unsent(session).count).toBe(0)
+  })
+})

@@ -18,6 +18,7 @@ import type {
   Point,
   Rotation,
   ShapeInput,
+  UnsentChanges,
 } from './types'
 
 const CM_PER_INCH = 2.54
@@ -346,6 +347,64 @@ export class Session {
       gridOverlay: { ...this.gridOverlay },
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
+      unsent: this.unsentChanges(),
+    }
+  }
+
+  /** Compares the DM Screen's state with the last Send, counting only what players would see change. */
+  private unsentChanges(): UnsentChanges {
+    const none: UnsentChanges = {
+      count: 0,
+      nothingSent: false,
+      areaIds: [],
+      effectMarkerIds: [],
+      removed: 0,
+      calibration: false,
+      playerViewport: false,
+      gridOverlay: false,
+    }
+    if (!this.map) return none
+    const sent = this.sent
+    const visibleMarkers = this.prep.markers.filter((m) => !m.hiddenFromPlayers)
+    if (!sent) {
+      // The Player Screen is black, so the Map itself is unsent, plus every Area and visible Effect Marker on it.
+      const areaIds = this.prep.areas.map((a) => a.id)
+      const effectMarkerIds = visibleMarkers.map((m) => m.id)
+      return { ...none, nothingSent: true, areaIds, effectMarkerIds, count: 1 + areaIds.length + effectMarkerIds.length }
+    }
+
+    const sentRevealed = new Set(sent.revealedAreaIds)
+    const sentAreas = new Map(sent.areas.map((a) => [a.id, a]))
+    const areaIds = this.prep.areas
+      .filter((a) => {
+        const was = sentAreas.get(a.id)
+        return !was || sentRevealed.has(a.id) !== this.revealed.has(a.id) || !sameJson(was.shapes, a.shapes)
+      })
+      .map((a) => a.id)
+    const liveAreaIds = new Set(this.prep.areas.map((a) => a.id))
+    const removedAreas = sent.areas.filter((a) => !liveAreaIds.has(a.id)).length
+
+    // Effect Markers hidden from players are absent from the Player Screen, so changes to them do not count.
+    const sentMarkers = new Map(sent.markers.filter((m) => !m.hiddenFromPlayers).map((m) => [m.id, m]))
+    const playersSee = (m: EffectMarker) => (m.hiddenFromPlayers ? undefined : m)
+    const effectMarkerIds = this.prep.markers.filter((m) => !sameJson(sentMarkers.get(m.id), playersSee(m))).map((m) => m.id)
+    const liveMarkerIds = new Set(this.prep.markers.map((m) => m.id))
+    const removedMarkers = [...sentMarkers.keys()].filter((id) => !liveMarkerIds.has(id)).length
+
+    const calibration = !sameJson(sent.calibration, this.prep.calibration)
+    const playerViewport = !sameJson(sent.viewport, { ...this.viewportSquare, rotation: this.viewportRotation })
+    const gridOverlay = sent.gridOverlay !== this.gridOverlay.player
+    const removed = removedAreas + removedMarkers
+    const flags = [calibration, playerViewport, gridOverlay].filter(Boolean).length
+    return {
+      count: areaIds.length + effectMarkerIds.length + removed + flags,
+      nothingSent: false,
+      areaIds,
+      effectMarkerIds,
+      removed,
+      calibration,
+      playerViewport,
+      gridOverlay,
     }
   }
 
@@ -458,6 +517,11 @@ export class Session {
     return viewportView(this.prep.calibration, this.viewportSquare, this.viewportRotation, this.display)
   }
 
+}
+
+/** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
+function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 /** Display pixels per inch, which is one Square at Table Scale. */

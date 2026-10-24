@@ -42,6 +42,8 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', asyn
     // Black until the first Send.
     const playerModel = () => player.evaluate(() => window.__playerModel)
     await expect.poll(playerModel).toBeNull()
+    // Before the first Send the Map and its one Area are unsent.
+    await expect(send).toHaveText('Send 2 changes')
     await expect(send).toBeEnabled()
     await send.click()
     const playerArea = () => player.evaluate(() => window.__playerModel?.areas[0]?.fogged ?? null)
@@ -51,12 +53,15 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', asyn
     // A reveal is an Unsent Change: players see it only after Send.
     await dm.getByRole('button', { name: 'Reveal Entrance hall' }).click()
     await expect(dm.getByRole('button', { name: 'Hide Entrance hall' })).toBeVisible()
+    await expect(send).toHaveText('Send 1 change')
+    await expect(dm.locator('.list li', { hasText: 'Entrance hall' }).getByText('unsent')).toBeVisible()
     // Give a would-be live update time to arrive before checking it did not.
     await player.waitForTimeout(500)
     expect(await playerArea()).toBe(true)
 
     await send.click()
     await expect.poll(playerArea).toBe(false)
+    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })
