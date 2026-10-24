@@ -12,9 +12,12 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B). Corners snap to the Grid. With one Area selected, new
    Shapes are added to it. New Areas start hidden.
 4. In play, click an Area to reveal/hide it (**Reveal** tool, S). Shift-click selects several for a bulk reveal.
-5. Move the Player Viewport with the **Player Viewport** tool (V) or arrow keys, rotate it in the Player Screen
-   panel, or press **Send my view to players**. Set the Player Display's diagonal there too (default 58 cm).
+5. Move the Player Viewport with the **Player Viewport** tool (V) or arrow keys, jump it to where you are looking
+   with **Centre on my view** (F), or rotate it in the Player Screen panel. Set the Player Display's diagonal there
+   too (default 58 cm); it applies at once.
 6. Place Effect Markers (M): sphere, cone, line or cube. Drag to move, R/Shift+R to rotate, Delete to remove.
+7. **Show Player Screen**, then press **Send** whenever players should see your changes. The Player Screen changes
+   only on Send: it is black until the first one, and goes black again when you open a Project or import a Map.
 
 Ctrl+Z / Ctrl+Shift+Z undo and redo prep edits. Reveals are never undone.
 
@@ -44,6 +47,21 @@ Code layout:
 - `src/preload/`: the `window.dndSplitter` bridge.
 - `src/renderer/`: the DM Screen (React + PixiJS) and the display-only Player Screen (PixiJS).
 
-On WSL, Electron's X11 GPU path crashes ("X connection error received"). `npm run dev` and `npm start` go through
+### Running on WSL
+
+Electron's X11 GPU path crashes on WSL ("X connection error received"). `npm run dev` and `npm start` go through
 `scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL only; the smoke test does the same. To run
 Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
+
+By default, Electron on WSL also can't find the GPU (there is no `/dev/dri`). It falls back to software rendering at a
+few frames per second. To render on the real GPU through WSL's D3D12 driver, run:
+
+```sh
+# bash / zsh
+GALLIUM_DRIVER=d3d12 LD_LIBRARY_PATH=/usr/lib/wsl/lib npm run dev -- -- --ignore-gpu-blocklist
+
+# fish
+env GALLIUM_DRIVER=d3d12 LD_LIBRARY_PATH=/usr/lib/wsl/lib npm run dev -- -- --ignore-gpu-blocklist
+```
+
+With more than one GPU, add `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA` (or part of your GPU's name) to pick one.

@@ -9,12 +9,32 @@ The window the DM works in; shows the whole Map, hidden Areas included, and hold
 _Avoid_: Admin view, GM view, main window
 
 **Player Screen**:
-The display-only window on the Player Display, showing the Map through the Player Viewport with Fog over hidden Areas. Players never interact with it.
+The display-only window that shows players the Map through the Player Viewport with Fog over hidden Areas. Players never interact with it.
 _Avoid_: Player view, second screen, TV view
 
+**Player Screen Mode**:
+Whether the Player Screen is Hidden (not open, as at startup), Windowed (a normal window the DM can move, resize, minimise, maximise or close, next to the DM Screen) or Fullscreen (filling the Player Display).
+_Avoid_: Open/closed, visible
+
+**Send**:
+Making the Player Screen show the DM Screen's current state; the Player Screen changes at no other time.
+_Avoid_: Push, sync, update player view
+
+**Unsent Changes**:
+Edits on the DM Screen that players cannot see yet because the DM has not Sent them.
+_Avoid_: Pending, draft, dirty
+
+**Revert**:
+Discarding all Unsent Changes so the DM Screen matches what players see again.
+_Avoid_: Reset, discard, rollback
+
 **Player Display**:
-The physical monitor, laid flat on the table, that the Player Screen runs fullscreen on.
+The physical monitor, laid flat on the table, that the Player Screen runs Fullscreen on. The DM picks it each time they show the Player Screen.
 _Avoid_: Second monitor, table screen
+
+**Identify**:
+Briefly showing a large number on every connected monitor so the DM can tell which one is which when picking the Player Display.
+_Avoid_: Highlight, test pattern
 
 **Player Viewport**:
 The rectangle of the Map currently shown on the Player Screen, sized by Table Scale and positioned by the DM.

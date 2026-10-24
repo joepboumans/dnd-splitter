@@ -68,9 +68,11 @@ export type Command =
   | { type: 'movePlayerViewport'; topLeft: Point }
   | { type: 'rotatePlayerViewport'; rotation: Rotation }
   /** Centres the Player Viewport on where the DM is looking (Map pixels). */
-  | { type: 'sendViewToPlayers'; centre: Point }
+  | { type: 'centrePlayerViewport'; centre: Point }
   | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
+  /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
+  | { type: 'send' }
   | { type: 'undo' }
   | { type: 'redo' }
 

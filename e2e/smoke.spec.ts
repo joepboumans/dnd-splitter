@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { _electron as electron, expect, test, type Page } from '@playwright/test'
 import { solidPng } from './pngFixture'
 
-test('a reveal on the DM Screen reaches the Player Screen', async () => {
+test('a reveal on the DM Screen reaches the Player Screen only after Send', async () => {
   const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
   const app = await electron.launch({
     args: [
@@ -21,7 +21,6 @@ test('a reveal on the DM Screen reaches the Player Screen', async () => {
       return app.windows().find((w) => w.url().includes(page))!
     }
     const dm = await windowFor('dm.html')
-    const player = await windowFor('player.html')
 
     // Set up a Project through the DM Screen's command channel (the file dialogs can't be driven here).
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -32,13 +31,32 @@ test('a reveal on the DM Screen reaches the Player Screen', async () => {
       await api.dispatch({ type: 'addArea', name: 'Entrance hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 280, y: 210 } }] })
     }, png)
 
+    // The Player Screen stays closed while the DM preps, until they show it; Send needs it shown.
+    const send = dm.getByRole('button', { name: /^Send/ })
+    expect(app.windows().some((w) => w.url().includes('player.html'))).toBe(false)
+    await expect(send).toBeDisabled()
+    await dm.getByRole('button', { name: 'Show Player Screen' }).click()
+    await dm.getByRole('button', { name: 'A normal window' }).click()
+    const player = await windowFor('player.html')
+
+    // Black until the first Send.
+    const playerModel = () => player.evaluate(() => window.__playerModel)
+    await expect.poll(playerModel).toBeNull()
+    await expect(send).toBeEnabled()
+    await send.click()
     const playerArea = () => player.evaluate(() => window.__playerModel?.areas[0]?.fogged ?? null)
     await expect.poll(playerArea).toBe(true)
-
-    await dm.getByRole('button', { name: 'Reveal Entrance hall' }).click()
-
-    await expect.poll(playerArea).toBe(false)
     await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
+
+    // A reveal is an Unsent Change: players see it only after Send.
+    await dm.getByRole('button', { name: 'Reveal Entrance hall' }).click()
+    await expect(dm.getByRole('button', { name: 'Hide Entrance hall' })).toBeVisible()
+    // Give a would-be live update time to arrive before checking it did not.
+    await player.waitForTimeout(500)
+    expect(await playerArea()).toBe(true)
+
+    await send.click()
+    await expect.poll(playerArea).toBe(false)
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })

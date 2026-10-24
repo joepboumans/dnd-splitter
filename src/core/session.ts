@@ -76,6 +76,16 @@ interface PrepState {
   markers: EffectMarker[]
 }
 
+/** What the Player Screen shows: the DM Screen's state at the last Send (ADR 0006). */
+interface SentState {
+  calibration: Calibration
+  areas: Area[]
+  markers: EffectMarker[]
+  revealedAreaIds: string[]
+  viewport: { col: number; row: number; rotation: Rotation }
+  gridOverlay: boolean
+}
+
 /** The JSON part of a `.dndsplit` file. */
 interface SavedState {
   projectName: string
@@ -98,6 +108,8 @@ export class Session {
   private viewportRotation: Rotation = 0
   private gridOverlay = { dm: true, player: false }
   private idCounter = 0
+  /** Null until the first Send, and again after a new Map is imported. */
+  private sent: SentState | null = null
 
   private undoStack: PrepState[] = []
   private redoStack: PrepState[] = []
@@ -256,12 +268,12 @@ export class Session {
         return {}
       }
       case 'rotatePlayerViewport': {
-        const r = this.viewportView().mapRect
+        const r = this.liveViewportView().mapRect
         this.viewportRotation = command.rotation
         this.centreViewportOn({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
         return {}
       }
-      case 'sendViewToPlayers':
+      case 'centrePlayerViewport':
         this.centreViewportOn(command.centre)
         return {}
       case 'setDisplay': {
@@ -278,6 +290,16 @@ export class Session {
       case 'setGridOverlay':
         this.gridOverlay[command.screen] = command.visible
         return {}
+      case 'send':
+        this.sent = structuredClone({
+          calibration: this.prep.calibration,
+          areas: this.prep.areas,
+          markers: this.prep.markers,
+          revealedAreaIds: [...this.revealed],
+          viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+          gridOverlay: this.gridOverlay.player,
+        })
+        return {}
       case 'setRevealed':
         command.areaIds.forEach((id) => this.area(id))
         for (const id of command.areaIds) {
@@ -290,20 +312,25 @@ export class Session {
     }
   }
 
-  playerModel(): PlayerScreenModel {
-    const squarePx = this.squarePx()
+  /** What the Player Screen shows: the last Send, or null (black) before the first one. */
+  playerModel(): PlayerScreenModel | null {
+    const sent = this.sent
+    if (!sent) return null
+    // The display describes the physical Player Display, so it applies at once rather than on Send.
+    const squarePx = squarePxFor(this.display)
+    const revealed = new Set(sent.revealedAreaIds)
     return {
       map: this.mapInfo(),
-      calibration: { ...this.prep.calibration },
-      viewport: this.viewportView(),
-      display: { ...this.display, squarePx, scale: squarePx / this.prep.calibration.pixelsPerSquare },
-      areas: this.prep.areas.map((a) => ({
+      calibration: { ...sent.calibration },
+      viewport: viewportView(sent.calibration, sent.viewport, sent.viewport.rotation, this.display),
+      display: { ...this.display, squarePx, scale: squarePx / sent.calibration.pixelsPerSquare },
+      areas: sent.areas.map((a) => ({
         id: a.id,
-        fogged: !this.revealed.has(a.id),
+        fogged: !revealed.has(a.id),
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
-      effectMarkers: this.prep.markers.filter((m) => !m.hiddenFromPlayers).map((m) => this.markerView(m)),
-      gridOverlay: this.gridOverlay.player,
+      effectMarkers: sent.markers.filter((m) => !m.hiddenFromPlayers).map((m) => this.markerView(m, sent.calibration)),
+      gridOverlay: sent.gridOverlay,
     }
   }
 
@@ -313,8 +340,8 @@ export class Session {
       map: this.mapInfo(),
       calibration: { ...this.prep.calibration },
       areas: this.prep.areas.map((a) => this.areaView(a)),
-      effectMarkers: this.prep.markers.map((m) => this.markerView(m)),
-      viewport: this.viewportView(),
+      effectMarkers: this.prep.markers.map((m) => this.markerView(m, this.prep.calibration)),
+      viewport: this.liveViewportView(),
       display: { ...this.display },
       gridOverlay: { ...this.gridOverlay },
       canUndo: this.undoStack.length > 0,
@@ -328,6 +355,7 @@ export class Session {
     this.projectName = name ?? 'Untitled'
     this.prep = { calibration, areas: [], markers: [] }
     this.revealed = new Set()
+    this.sent = null
     this.undoStack = []
     this.redoStack = []
     this.viewportSquare = { col: 0, row: 0 }
@@ -366,8 +394,8 @@ export class Session {
     if (changes.hiddenFromPlayers !== undefined) marker.hiddenFromPlayers = changes.hiddenFromPlayers
   }
 
-  private markerView(m: EffectMarker): EffectMarkerView {
-    const pxPerFoot = this.prep.calibration.pixelsPerSquare / FEET_PER_SQUARE
+  private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
+    const pxPerFoot = calibration.pixelsPerSquare / FEET_PER_SQUARE
     const sizePx = m.sizeFt * pxPerFoot
     return {
       ...m,
@@ -417,35 +445,45 @@ export class Session {
     return info
   }
 
-  /** Display pixels per inch, which is one Square at Table Scale. */
-  private squarePx(): number {
-    const { widthPx, heightPx, diagonalCm } = this.display
-    return Math.hypot(widthPx, heightPx) / (diagonalCm / CM_PER_INCH)
-  }
-
   private centreViewportOn(centre: Point) {
     const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
-    const { squaresAcross, squaresDown } = this.viewportView()
+    const { squaresAcross, squaresDown } = this.liveViewportView()
     this.viewportSquare = {
       col: Math.round((centre.x - offsetX) / pps - squaresAcross / 2),
       row: Math.round((centre.y - offsetY) / pps - squaresDown / 2),
     }
   }
 
-  private viewportView(): PlayerViewportView {
-    const squarePx = this.squarePx()
-    const sideways = this.viewportRotation === 90 || this.viewportRotation === 270
-    const squaresAcross = (sideways ? this.display.heightPx : this.display.widthPx) / squarePx
-    const squaresDown = (sideways ? this.display.widthPx : this.display.heightPx) / squarePx
-    const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
-    const { col, row } = this.viewportSquare
-    return {
-      rotation: this.viewportRotation,
-      square: { col, row },
-      squaresAcross,
-      squaresDown,
-      mapRect: { x: offsetX + col * pps, y: offsetY + row * pps, width: squaresAcross * pps, height: squaresDown * pps },
-    }
+  private liveViewportView(): PlayerViewportView {
+    return viewportView(this.prep.calibration, this.viewportSquare, this.viewportRotation, this.display)
+  }
+
+}
+
+/** Display pixels per inch, which is one Square at Table Scale. */
+function squarePxFor({ widthPx, heightPx, diagonalCm }: DisplaySettings): number {
+  return Math.hypot(widthPx, heightPx) / (diagonalCm / CM_PER_INCH)
+}
+
+/** The Player Viewport for a given Calibration and position; every input is explicit so live and Sent state never mix. */
+function viewportView(
+  calibration: Calibration,
+  square: { col: number; row: number },
+  rotation: Rotation,
+  display: DisplaySettings,
+): PlayerViewportView {
+  const squarePx = squarePxFor(display)
+  const sideways = rotation === 90 || rotation === 270
+  const squaresAcross = (sideways ? display.heightPx : display.widthPx) / squarePx
+  const squaresDown = (sideways ? display.widthPx : display.heightPx) / squarePx
+  const { pixelsPerSquare: pps, offsetX, offsetY } = calibration
+  const { col, row } = square
+  return {
+    rotation,
+    square: { col, row },
+    squaresAcross,
+    squaresDown,
+    mapRect: { x: offsetX + col * pps, y: offsetY + row * pps, width: squaresAcross * pps, height: squaresDown * pps },
   }
 }
 

@@ -26,6 +26,7 @@ export function App() {
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [pickingDisplay, setPickingDisplay] = useState(false)
   const modelRef = useRef(model)
   modelRef.current = model
   const selectedRef = useRef(selectedAreaIds)
@@ -106,6 +107,11 @@ export function App() {
     if (selectedMarkerId && !model.effectMarkers.some((m) => m.id === selectedMarkerId)) setSelectedMarkerId(null)
   }, [model, selectedMarkerId])
 
+  /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
+  const centreOnMyView = useCallback(() => {
+    if (viewRef.current && modelRef.current?.map) dispatch({ type: 'centrePlayerViewport', centre: viewRef.current.viewCentre() })
+  }, [dispatch])
+
   // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -140,6 +146,8 @@ export function App() {
       } else if (e.key.toLowerCase() === 'r' && selectedMarkerIdRef.current && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectedMarkerIdRef.current)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
+      } else if (e.key.toLowerCase() === 'f' && !ctrl && !e.altKey) {
+        centreOnMyView()
       } else if (!ctrl && !e.altKey) {
         const match = TOOLS.find((t) => t.key === e.key.toLowerCase())
         if (match) setTool(match.tool)
@@ -147,13 +155,19 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch])
+  }, [dispatch, centreOnMyView])
 
   useEffect(() => {
     if (!error) return
     const t = setTimeout(() => setError(null), 6000)
     return () => clearTimeout(t)
   }, [error])
+
+  const showPlayerScreenOn = async (displayId: number | null) => {
+    setPickingDisplay(false)
+    await api.choosePlayerDisplay(displayId)
+    await api.showPlayerScreen()
+  }
 
   const activeTool = TOOLS.find((t) => t.tool === tool)!
   const drawTarget =
@@ -188,13 +202,29 @@ export function App() {
           <button disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
             Redo
           </button>
+          <button disabled={!model?.map} onClick={centreOnMyView} title="Centre the Player Viewport on where you are looking. Players see it after your next Send. (F)">
+            Centre on my view
+          </button>
+          {!status?.playerScreenShown && (
+            <button
+              disabled={!model?.map}
+              onClick={() => setPickingDisplay(true)}
+              title="Open the Player Screen. It shows the last Send, or black until your first Send."
+            >
+              Show Player Screen
+            </button>
+          )}
           <button
             className="primary"
-            disabled={!model?.map}
-            onClick={() => viewRef.current && dispatch({ type: 'sendViewToPlayers', centre: viewRef.current.viewCentre() })}
-            title="Centre the Player Viewport on where you are looking"
+            disabled={!model?.map || !status?.playerScreenShown}
+            onClick={() => dispatch({ type: 'send' })}
+            title={
+              status?.playerScreenShown
+                ? 'Show players what is on your screen now. Nothing reaches the Player Screen until you Send.'
+                : 'Show the Player Screen first.'
+            }
           >
-            Send my view to players
+            Send
           </button>
         </div>
       </header>
@@ -230,7 +260,13 @@ export function App() {
           )}
         </aside>
       </main>
-      {status?.needsDisplayPick && <DisplayPicker status={status} />}
+      {status && (pickingDisplay || status.needsDisplayPick) && (
+        <DisplayPicker
+          status={status}
+          onPick={(id) => (status.playerScreenShown ? api.choosePlayerDisplay(id) : showPlayerScreenOn(id))}
+          onCancel={status.playerScreenShown ? undefined : () => setPickingDisplay(false)}
+        />
+      )}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}
@@ -240,21 +276,24 @@ export function App() {
   )
 }
 
-function DisplayPicker({ status }: { status: AppStatus }) {
+function DisplayPicker({ status, onPick, onCancel }: { status: AppStatus; onPick: (displayId: number | null) => void; onCancel?: () => void }) {
+  const current = status.playerDisplayId
   return (
     <div className="modal-backdrop">
       <div className="modal">
-        <h2>Which display is the Player Display?</h2>
-        <p>More than one extra display is connected. Pick the monitor lying on the table.</p>
+        <h2>Where should the Player Screen go?</h2>
+        <p>Pick the monitor lying on the table. It opens fullscreen there.</p>
         <div className="display-list">
-          {status.displays
-            .filter((d) => !d.primary)
-            .map((d) => (
-              <button key={d.id} className="primary" onClick={() => api.choosePlayerDisplay(d.id)}>
-                {d.label} · {d.width}×{d.height}
-              </button>
-            ))}
-          <button onClick={() => api.choosePlayerDisplay(null)}>Use a normal window for now</button>
+          {status.displays.map((d) => (
+            <button key={d.id} className={d.id === current ? 'primary' : ''} onClick={() => onPick(d.id)}>
+              {d.label} · {d.width}×{d.height}
+              {d.primary ? ' · this screen' : ''}
+            </button>
+          ))}
+          <button className={current === null ? 'primary' : ''} onClick={() => onPick(null)}>
+            A normal window
+          </button>
+          {onCancel && <button onClick={onCancel}>Cancel</button>}
         </div>
       </div>
     </div>

@@ -20,6 +20,8 @@ let dmWindow: BrowserWindow | null = null
 let playerWindow: BrowserWindow | null = null
 let playerDisplayId: number | null = null
 let needsDisplayPick = false
+/** The Player Screen stays closed until the DM first shows it, so prep happens out of the players' sight. */
+let playerScreenShown = false
 let quitting = false
 /** Which Map image each window has been sent, so the bytes go over IPC only when they change. */
 const imageSent = new Map<number, string | null>()
@@ -95,6 +97,7 @@ function status(): AppStatus {
     })),
     playerDisplayId,
     needsDisplayPick,
+    playerScreenShown,
   }
 }
 
@@ -185,13 +188,30 @@ function syncDisplayResolution() {
   }
 }
 
+/** Works out which display the Player Screen belongs on, and moves it there once the DM has shown it. */
 function placePlayerScreen() {
-  const displays = screen.getAllDisplays()
-  const decision = decidePlayerDisplay(displays, screen.getPrimaryDisplay().id, settings.playerDisplayId)
-  needsDisplayPick = decision.kind === 'ask'
-  const target = decision.kind === 'use' ? decision.display : null
-  const alreadyThere = playerWindow && !playerWindow.isDestroyed() && playerDisplayId === (target?.id ?? null)
-  if (!alreadyThere) openPlayerWindow(target)
+  const decision = decidePlayerDisplay(screen.getAllDisplays(), screen.getPrimaryDisplay().id, settings.playerDisplayId)
+  if (decision.kind === 'ask') {
+    // Only interrupt the DM with the picker once they want the Player Screen up.
+    needsDisplayPick = playerScreenShown
+  } else {
+    needsDisplayPick = false
+    const target = decision.kind === 'use' ? decision.display : null
+    const alreadyThere = playerWindow && !playerWindow.isDestroyed() && playerDisplayId === (target?.id ?? null)
+    if (playerScreenShown && !alreadyThere) openPlayerWindow(target)
+    else if (!playerScreenShown) {
+      playerDisplayId = target?.id ?? null
+      syncDisplayResolution()
+    }
+  }
+  broadcast()
+}
+
+/** Opens the Player Screen on the display the DM picked (see choosePlayerDisplay). */
+function showPlayerScreen() {
+  if (playerScreenShown) return
+  playerScreenShown = true
+  openPlayerWindow(screen.getAllDisplays().find((d) => d.id === playerDisplayId) ?? null)
   broadcast()
 }
 
@@ -210,6 +230,7 @@ function respond(run: () => DispatchResponse | Promise<DispatchResponse>) {
 function registerIpc() {
   ipcMain.handle(IPC.dispatch, (_event, command: Command): DispatchResponse => {
     try {
+      if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Player Screen before Sending')
       const result = session.dispatch(command)
       changed()
       return { ok: true, result }
@@ -287,9 +308,16 @@ function registerIpc() {
     settings.playerDisplayId = displayId
     writeSettings(settingsPath(), settings)
     needsDisplayPick = false
-    openPlayerWindow(screen.getAllDisplays().find((d) => d.id === displayId) ?? null)
+    const display = screen.getAllDisplays().find((d) => d.id === displayId) ?? null
+    if (playerScreenShown) openPlayerWindow(display)
+    else {
+      playerDisplayId = display?.id ?? null
+      syncDisplayResolution()
+    }
     broadcast()
   })
+
+  ipcMain.handle(IPC.showPlayerScreen, () => showPlayerScreen())
 
   ipcMain.on(IPC.ready, (event) => {
     imageSent.delete(event.sender.id)
@@ -326,7 +354,7 @@ app.whenReady().then(() => {
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(event as 'display-added', () => {
       const stillThere = screen.getAllDisplays().some((d) => d.id === playerDisplayId)
-      if (playerDisplayId === null || !stillThere) placePlayerScreen()
+      if (playerDisplayId === null || !stillThere || needsDisplayPick) placePlayerScreen()
       else {
         syncDisplayResolution()
         broadcast()
