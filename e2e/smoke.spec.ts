@@ -41,17 +41,18 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
       return { x: (canvas.width - 700 * zoom) / 2 + 140 * zoom, y: (canvas.height - 700 * zoom) / 2 + 105 * zoom }
     })
     const canvas = dm.locator('.map-host canvas')
+    const selectedArea = dm.getByRole('region', { name: 'Selected Area' })
     await canvas.click({ position: hall })
-    await expect(dm.locator('.list li.selected', { hasText: 'Entrance hall' })).toBeVisible()
+    await expect(selectedArea.getByRole('heading', { name: 'Entrance hall' })).toBeVisible()
     await expect(dm.getByRole('button', { name: 'Reveal Entrance hall' })).toBeVisible()
     await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
 
     // A reveal is an Unsent Change: players see it only after Send.
     await canvas.dblclick({ position: hall })
     await expect(dm.getByRole('button', { name: 'Hide Entrance hall' })).toBeVisible()
-    await expect(dm.locator('.list li.selected', { hasText: 'Entrance hall' })).toBeVisible()
+    await expect(selectedArea.getByRole('heading', { name: 'Entrance hall' })).toBeVisible()
     await expect(send).toHaveText('Send 1 change')
-    await expect(dm.locator('.list li', { hasText: 'Entrance hall' }).getByText('unsent')).toBeVisible()
+    await expect(selectedArea.getByText('unsent')).toBeVisible()
     // Give a would-be live update time to arrive before checking it did not.
     await player.waitForTimeout(500)
     expect(await playerArea()).toBe(true)

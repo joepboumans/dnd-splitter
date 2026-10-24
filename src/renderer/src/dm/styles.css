@@ -44,7 +44,10 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
 .sidebar { width: 330px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
 .panel { border-bottom: 1px solid var(--line); }
-.panel summary { padding: 9px 12px; font-weight: 600; cursor: pointer; user-select: none; }
+.panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; }
+.panel-title h2 { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-title h2 input { width: 100%; }
+.draw-target { color: var(--gold); }
 .panel-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 .subpanel { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
 .row { display: flex; gap: 6px; align-items: center; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Command, DmScreenModel, Point, Rotation, ShapeInput, UnsentChanges } from '../../../core/types'
+import type { Command, DmScreenModel, Point, ShapeInput, UnsentChanges } from '../../../core/types'
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
@@ -9,7 +9,7 @@ import { ToolRail } from './ToolRail'
 import { mapViewTool, toolForKey, type RailTool } from './tools'
 import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { clickArea, doubleClickArea, type Selection } from './selectTool'
-import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerViewportPanel } from './panels'
+import { ContextPanel } from './panels'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -86,10 +86,10 @@ export function App() {
         }
       },
       onMarkerSelect(markerId) {
-        setSelectedMarkerId(markerId)
+        setSelection({ areaIds: [], markerId })
       },
       onMarkerPlaced(markerId) {
-        setSelectedMarkerId(markerId)
+        setSelection({ areaIds: [], markerId })
         setTool('select')
       },
       onShapeDrawn(shape: ShapeInput) {
@@ -125,6 +125,8 @@ export function App() {
   useEffect(() => {
     const { tool: viewTool, markerKind } = mapViewTool(tool)
     viewRef.current?.setTool(viewTool, markerKind ?? 'sphere')
+    // The map view drops its calibration corners on a tool change; keep the panel's two-corner flow in step.
+    setCalibrationPoints([])
   }, [tool])
   useEffect(() => viewRef.current?.setSelection({ areaIds: selectedAreaIds, markerId: selectedMarkerId }), [selectedAreaIds, selectedMarkerId])
 
@@ -272,10 +274,18 @@ export function App() {
         <aside className="sidebar">
           {model && (
             <>
-              <PlayerViewportPanel model={model} onRotate={(rotation: Rotation) => dispatch({ type: 'rotatePlayerViewport', rotation })} />
-              <CalibrationPanel model={model} dispatch={dispatch} points={calibrationPoints} onUsePoints={() => setTool('calibrate')} onDone={() => { setCalibrationPoints([]); setTool('select') }} />
-              <AreasPanel model={model} dispatch={dispatch} selectedIds={selectedAreaIds} setSelectedIds={setSelectedAreaIds} />
-              <EffectMarkersPanel model={model} dispatch={dispatch} selectedId={selectedMarkerId} setSelectedId={setSelectedMarkerId} />
+              <ContextPanel
+                model={model}
+                dispatch={dispatch}
+                tool={tool}
+                selection={{ areaIds: selectedAreaIds, markerId: selectedMarkerId }}
+                setSelection={setSelection}
+                calibrationPoints={calibrationPoints}
+                onCalibrated={() => {
+                  setCalibrationPoints([])
+                  setTool('select')
+                }}
+              />
             </>
           )}
         </aside>
