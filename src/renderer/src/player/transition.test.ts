@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { EffectMarkerView } from '../../../core/types'
-import { MarkerFades, ViewportTransition } from './transition'
+import type { EffectMarkerView, PlayerScreenModel } from '../../../core/types'
+import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
 
 function marker(id: string, label = ''): EffectMarkerView {
   return { id, kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20, widthFt: 5, rotation: 0, colour: '#ff0000', label, hiddenFromPlayers: false, radiusPx: 100, outline: [] }
@@ -122,5 +122,45 @@ describe('Effect Markers after a Send', () => {
     expect(f.shown()[0].alpha).toBeCloseTo(0.75)
     f.tick(150)
     expect(f.shown()[0].alpha).toBe(1)
+  })
+})
+
+function model(imageId: string, display: Partial<PlayerScreenModel['display']> = {}): PlayerScreenModel {
+  return {
+    map: { imageId, width: 1000, height: 800, mime: 'image/png' },
+    calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 },
+    viewport: { mapRect: { x: 0, y: 0, width: 500, height: 300 }, rotation: 0, square: { col: 0, row: 0 }, squaresAcross: 10, squaresDown: 6 },
+    display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080, squarePx: 40, scale: 0.5, ...display },
+    areas: [],
+    effectMarkers: [],
+    gridOverlay: false,
+  }
+}
+
+describe('snap or ease when a Player Screen model arrives', () => {
+  it('eases a later Send of the same Map with the same Player Display', () => {
+    expect(snapsOnReceive(model('a'), model('a'))).toBe(false)
+  })
+
+  it('snaps on the first Send after the screen was black', () => {
+    expect(snapsOnReceive(null, model('a'))).toBe(true)
+  })
+
+  it('snaps on the first Send after opening a Project that uses the same Map image', () => {
+    // Opening a Project blacks the Player Screen out first, so the next Send arrives on a black screen.
+    const beforeOpen = model('a')
+    const blackedOut = null
+    expect(snapsOnReceive(beforeOpen, blackedOut)).toBe(true)
+    expect(snapsOnReceive(blackedOut, model('a'))).toBe(true)
+  })
+
+  it('snaps when the Map changes', () => {
+    expect(snapsOnReceive(model('a'), model('b'))).toBe(true)
+  })
+
+  it('snaps when any Player Display setting changes, as those apply at once', () => {
+    for (const change of [{ diagonalCm: 60 }, { widthPx: 2560 }, { heightPx: 1440 }, { squarePx: 41 }, { scale: 0.6 }]) {
+      expect(snapsOnReceive(model('a'), model('a', change))).toBe(true)
+    }
   })
 })
