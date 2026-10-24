@@ -60,6 +60,22 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', asyn
     await send.click()
     await expect.poll(playerArea).toBe(false)
     await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+
+    // Revert asks first, then puts the DM Screen back to what players see; Undo brings the change back.
+    const revert = dm.getByRole('button', { name: 'Revert' })
+    await expect(revert).toBeDisabled()
+    await dm.getByRole('button', { name: 'Hide Entrance hall' }).click()
+    await expect(send).toHaveText('Send 1 change')
+    dm.once('dialog', (d) => d.dismiss())
+    await revert.click()
+    await expect(send).toHaveText('Send 1 change')
+    dm.once('dialog', (d) => d.accept())
+    await revert.click()
+    await expect(dm.getByRole('button', { name: 'Hide Entrance hall' })).toBeVisible()
+    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+    await dm.getByRole('button', { name: 'Undo' }).click()
+    await expect(dm.getByRole('button', { name: 'Reveal Entrance hall' })).toBeVisible()
+    await expect(send).toHaveText('Send 1 change')
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })
