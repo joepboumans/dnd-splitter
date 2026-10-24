@@ -96,6 +96,8 @@ interface SavedState {
   viewport: { col: number; row: number; rotation: Rotation }
   gridOverlay: { dm: boolean; player: boolean }
   idCounter: number
+  /** The last Send, so reopening restores what players had seen; null if nothing was Sent. */
+  sent: SentState | null
 }
 
 export class Session {
@@ -145,12 +147,13 @@ export class Session {
       viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
       gridOverlay: this.gridOverlay,
       idCounter: this.idCounter,
+      sent: this.sent,
     }
     return writeProjectFile(state, this.map && { bytes: this.map.bytes, mime: this.map.mime })
   }
 
   static load(bytes: Uint8Array): Session {
-    const { state, mapImage } = readProjectFile<SavedState>(bytes)
+    const { formatVersion, state, mapImage } = readProjectFile<SavedState>(bytes)
     const session = new Session()
     if (mapImage) session.map = { ...readImageInfo(mapImage), imageId: imageId(mapImage), bytes: mapImage }
     session.projectName = state.projectName
@@ -161,6 +164,8 @@ export class Session {
     session.viewportRotation = state.viewport.rotation
     session.gridOverlay = state.gridOverlay
     session.idCounter = state.idCounter
+    // Format 1 did not save the last Send: treat what the Project held as what players had seen.
+    session.sent = formatVersion < 2 ? (session.map ? session.currentState() : null) : state.sent
     return session
   }
 
@@ -292,14 +297,10 @@ export class Session {
         this.gridOverlay[command.screen] = command.visible
         return {}
       case 'send':
-        this.sent = structuredClone({
-          calibration: this.prep.calibration,
-          areas: this.prep.areas,
-          markers: this.prep.markers,
-          revealedAreaIds: [...this.revealed],
-          viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
-          gridOverlay: this.gridOverlay.player,
-        })
+        this.sent = this.currentState()
+        return {}
+      case 'blackOutPlayerScreen':
+        this.sent = null
         return {}
       case 'setRevealed':
         command.areaIds.forEach((id) => this.area(id))
@@ -311,6 +312,18 @@ export class Session {
       default:
         throw new Error(`Unknown command: ${(command as Command).type}`)
     }
+  }
+
+  /** The DM Screen's state as players would see it if Sent now. */
+  private currentState(): SentState {
+    return structuredClone({
+      calibration: this.prep.calibration,
+      areas: this.prep.areas,
+      markers: this.prep.markers,
+      revealedAreaIds: [...this.revealed],
+      viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+      gridOverlay: this.gridOverlay.player,
+    })
   }
 
   /** What the Player Screen shows: the last Send, or null (black) before the first one. */
