@@ -12,6 +12,11 @@ export interface RailToolInfo {
   hint: string
 }
 
+/** The Effect Marker tools, in rail order, which is also the order M cycles through them. */
+export const MARKER_TOOLS: readonly EffectKind[] = ['sphere', 'cone', 'line', 'cube']
+
+export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' }
+
 const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation (Shift: free rotation). Click for the default size. Esc returns to Select.'
 
 /** The rail top to bottom, in groups. Calibrate is the last group and sits apart at the bottom. */
@@ -25,39 +30,48 @@ export const RAIL_GROUPS: RailToolInfo[][] = [
     { tool: 'rectangle', name: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner; the label shows Squares across × down.' },
     { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid.' },
   ],
-  [
-    { tool: 'sphere', name: 'Sphere', key: 'm', hint: MARKER_HINT },
-    { tool: 'cone', name: 'Cone', key: 'm', hint: MARKER_HINT },
-    { tool: 'line', name: 'Line', key: 'm', hint: MARKER_HINT },
-    { tool: 'cube', name: 'Cube', key: 'm', hint: MARKER_HINT },
-  ],
+  MARKER_TOOLS.map((kind) => ({ tool: kind, name: MARKER_NAMES[kind], key: 'm', hint: MARKER_HINT })),
   [{ tool: 'calibrate', name: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' }],
 ]
 
 const ALL_TOOLS = RAIL_GROUPS.flat()
-const MARKER_CYCLE: EffectKind[] = ['sphere', 'cone', 'line', 'cube']
 
 export function railToolInfo(tool: RailTool): RailToolInfo {
   return ALL_TOOLS.find((t) => t.tool === tool)!
 }
 
-/** Tooltip text, e.g. "Rectangle (B)". */
-export function tooltip(info: RailToolInfo): string {
+/** The tool's name with its shortcut key, e.g. "Rectangle (B)". */
+export function nameWithShortcut(info: RailToolInfo): string {
   return `${info.name} (${info.key.toUpperCase()})`
+}
+
+/** Whether the tool places Effect Markers; each such tool is named after its Effect Marker kind. */
+export function isMarkerTool(tool: RailTool): tool is EffectKind {
+  return (MARKER_TOOLS as readonly RailTool[]).includes(tool)
+}
+
+/** Whether the tool draws Shapes, which go into the one selected Area or a new one. */
+export function drawsShape(tool: RailTool): boolean {
+  return tool === 'polygon' || tool === 'rectangle'
+}
+
+/** Whether the right panel shows the tool's own options even with a selection, because the tool never acts on it. */
+export function keepsOwnPanel(tool: RailTool): boolean {
+  return tool === 'calibrate' || tool === 'viewport'
 }
 
 /** The tool a shortcut key switches to, or null if the key is not a tool shortcut. */
 export function toolForKey(key: string, current: RailTool): RailTool | null {
   const k = key.toLowerCase()
   if (k === 'm') {
-    const i = MARKER_CYCLE.indexOf(current as EffectKind)
-    return i === -1 ? 'sphere' : MARKER_CYCLE[(i + 1) % MARKER_CYCLE.length]
+    const i = isMarkerTool(current) ? MARKER_TOOLS.indexOf(current) : -1
+    return MARKER_TOOLS[(i + 1) % MARKER_TOOLS.length]
   }
   return ALL_TOOLS.find((t) => t.key === k)?.tool ?? null
 }
 
 /** What the map view should do for a rail tool. */
 export function mapViewTool(tool: RailTool): { tool: Tool; markerKind?: EffectKind } {
-  if ((MARKER_CYCLE as string[]).includes(tool)) return { tool: 'marker', markerKind: tool as EffectKind }
-  return { tool: tool as Tool }
+  if (isMarkerTool(tool)) return { tool: 'marker', markerKind: tool }
+  return { tool }
 }

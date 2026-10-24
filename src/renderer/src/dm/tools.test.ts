@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { railToolInfo, toolForKey, tooltip } from './tools'
+import { nameWithShortcut, railToolInfo, toolForKey } from './tools'
 
 describe('tool shortcuts', () => {
   it('M picks Sphere from any other tool', () => {
@@ -29,9 +29,9 @@ describe('tool shortcuts', () => {
   })
 })
 
-describe('tooltips', () => {
+describe('tool names with shortcut', () => {
   it('give the tool name and shortcut', () => {
-    expect(tooltip(railToolInfo('rectangle'))).toBe('Rectangle (B)')
-    expect(tooltip(railToolInfo('cube'))).toBe('Cube (M)')
+    expect(nameWithShortcut(railToolInfo('rectangle'))).toBe('Rectangle (B)')
+    expect(nameWithShortcut(railToolInfo('cube'))).toBe('Cube (M)')
   })
 })

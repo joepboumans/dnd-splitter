@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clickArea, doubleClickArea } from './selectTool'
-
-const nothing = { areaIds: [], markerId: null }
+import { clickArea, doubleClickArea, emptySelection as nothing } from './selectTool'
 
 describe('Select tool', () => {
   it('a click on an Area selects only that Area', () => {
