@@ -1,0 +1,23 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { IPC, type DndSplitterApi } from '../shared/api'
+
+function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
+  const handler = (_event: unknown, value: T) => listener(value)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
+const api: DndSplitterApi = {
+  dispatch: (command) => ipcRenderer.invoke(IPC.dispatch, command),
+  importMap: () => ipcRenderer.invoke(IPC.importMap),
+  openProject: () => ipcRenderer.invoke(IPC.openProject),
+  saveProjectAs: () => ipcRenderer.invoke(IPC.saveProjectAs),
+  choosePlayerDisplay: (displayId) => ipcRenderer.invoke(IPC.choosePlayerDisplay, displayId),
+  onDmModel: (listener) => subscribe(IPC.dmModel, listener),
+  onStatus: (listener) => subscribe(IPC.status, listener),
+  onMapImage: (listener) => subscribe(IPC.mapImage, listener),
+  onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
+  ready: () => ipcRenderer.send(IPC.ready),
+}
+
+contextBridge.exposeInMainWorld('dndSplitter', api)

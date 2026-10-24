@@ -1,0 +1,46 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { _electron as electron, expect, test, type Page } from '@playwright/test'
+import { solidPng } from './pngFixture'
+
+test('a reveal on the DM Screen reaches the Player Screen', async () => {
+  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
+  const app = await electron.launch({
+    args: [
+      '.',
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+      // WSLg's X11 path kills Electron's GPU process; Wayland works there and on regular Wayland desktops.
+      ...(process.env.WAYLAND_DISPLAY ? ['--ozone-platform=wayland'] : []),
+    ],
+    env: { ...process.env, DND_SPLITTER_USER_DATA: userData },
+  })
+  try {
+    const windowFor = async (page: string): Promise<Page> => {
+      await expect.poll(() => app.windows().map((w) => w.url()).some((u) => u.includes(page)), { timeout: 20_000 }).toBe(true)
+      return app.windows().find((w) => w.url().includes(page))!
+    }
+    const dm = await windowFor('dm.html')
+    const player = await windowFor('player.html')
+
+    // Set up a Project through the DM Screen's command channel (the file dialogs can't be driven here).
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Smoke test' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      await api.dispatch({ type: 'addArea', name: 'Entrance hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 280, y: 210 } }] })
+    }, png)
+
+    const playerArea = () => player.evaluate(() => window.__playerModel?.areas[0]?.fogged ?? null)
+    await expect.poll(playerArea).toBe(true)
+
+    await dm.getByRole('button', { name: 'Reveal Entrance hall' }).click()
+
+    await expect.poll(playerArea).toBe(false)
+    await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
+  } finally {
+    await app.close()
+    rmSync(userData, { recursive: true, force: true })
+  }
+})

@@ -1,0 +1,262 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Command, DmScreenModel, EffectKind, Point, Rotation, ShapeInput } from '../../../core/types'
+import type { AppStatus, DispatchResponse } from '../../../shared/api'
+import { api } from '../api'
+import { MapView, type Tool } from './MapView'
+import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerScreenPanel, ProjectPanel } from './panels'
+
+const TOOLS: { tool: Tool; label: string; key: string; hint: string }[] = [
+  { tool: 'select', label: 'Reveal', key: 's', hint: 'Click an Area to reveal/hide it. Shift-click to select several. Drag to pan; drag an Effect Marker to move it.' },
+  { tool: 'viewport', label: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; it snaps to whole Squares. Arrow keys nudge it one Square.' },
+  { tool: 'polygon', label: 'Polygon', key: 'p', hint: 'Click Grid corners; click the first corner, double-click or press Enter to finish. Esc cancels.' },
+  { tool: 'rectangle', label: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner.' },
+  { tool: 'corners', label: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid.' },
+  { tool: 'marker', label: 'Effect Marker', key: 'm', hint: 'Click to place an Effect Marker at a Grid intersection.' },
+  { tool: 'calibrate', label: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' },
+]
+
+export function App() {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<MapView | null>(null)
+  const [model, setModel] = useState<DmScreenModel | null>(null)
+  const [status, setStatus] = useState<AppStatus | null>(null)
+  const [tool, setTool] = useState<Tool>('select')
+  const [markerKind, setMarkerKind] = useState<EffectKind>('sphere')
+  const [selectedAreaIds, setSelectedAreaIds] = useState<string[]>([])
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null)
+  const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const modelRef = useRef(model)
+  modelRef.current = model
+  const selectedRef = useRef(selectedAreaIds)
+  selectedRef.current = selectedAreaIds
+  const selectedMarkerIdRef = useRef(selectedMarkerId)
+  selectedMarkerIdRef.current = selectedMarkerId
+
+  const report = useCallback((response: DispatchResponse) => {
+    if (!response.ok) setError(response.error)
+    return response
+  }, [])
+  const dispatch = useCallback((command: Command) => api.dispatch(command).then(report), [report])
+
+  // Map view lifecycle.
+  useEffect(() => {
+    const view = new MapView(hostRef.current!, {
+      onAreaClick(areaId, shift) {
+        if (shift) {
+          setSelectedAreaIds((ids) => (ids.includes(areaId) ? ids.filter((id) => id !== areaId) : [...ids, areaId]))
+          return
+        }
+        const area = modelRef.current?.areas.find((a) => a.id === areaId)
+        setSelectedAreaIds([areaId])
+        setSelectedMarkerId(null)
+        if (area) dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: !area.revealed })
+      },
+      onEmptyClick(shift) {
+        if (!shift) {
+          setSelectedAreaIds([])
+          setSelectedMarkerId(null)
+        }
+      },
+      onMarkerSelect(markerId) {
+        setSelectedMarkerId(markerId)
+      },
+      onMarkerPlaced(markerId) {
+        setSelectedMarkerId(markerId)
+        setTool('select')
+      },
+      onShapeDrawn(shape: ShapeInput) {
+        const selected = selectedRef.current
+        if (selected.length === 1) {
+          dispatch({ type: 'addShape', areaId: selected[0], shape })
+          return
+        }
+        const name = `Area ${(modelRef.current?.areas.length ?? 0) + 1}`
+        dispatch({ type: 'addArea', name, shapes: [shape] }).then((r) => {
+          if (r.ok && r.result.createdId) setSelectedAreaIds([r.result.createdId])
+        })
+      },
+      onCalibrationPoints: setCalibrationPoints,
+      onError: setError,
+    })
+    viewRef.current = view
+    const unsubscribers = [
+      api.onDmModel((m) => {
+        setModel(m)
+        view.setModel(m)
+      }),
+      api.onMapImage((image) => view.setMapImage(image)),
+      api.onStatus(setStatus),
+    ]
+    view.init().then(() => api.ready())
+    return () => {
+      unsubscribers.forEach((u) => u())
+      view.destroy()
+    }
+  }, [dispatch])
+
+  useEffect(() => viewRef.current?.setTool(tool, markerKind), [tool, markerKind])
+  useEffect(() => viewRef.current?.setSelection({ areaIds: selectedAreaIds, markerId: selectedMarkerId }), [selectedAreaIds, selectedMarkerId])
+
+  // Drop selections that no longer exist (after undo, delete or opening another Project).
+  useEffect(() => {
+    if (!model) return
+    const areaIds = new Set(model.areas.map((a) => a.id))
+    setSelectedAreaIds((ids) => (ids.every((id) => areaIds.has(id)) ? ids : ids.filter((id) => areaIds.has(id))))
+    if (selectedMarkerId && !model.effectMarkers.some((m) => m.id === selectedMarkerId)) setSelectedMarkerId(null)
+  }, [model, selectedMarkerId])
+
+  // Keyboard shortcuts.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement
+      if (target.closest('input, textarea, select')) return
+      const ctrl = e.ctrlKey || e.metaKey
+      const m = modelRef.current
+      if (ctrl && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
+      } else if (ctrl && e.key.toLowerCase() === 'y') {
+        e.preventDefault()
+        dispatch({ type: 'redo' })
+      } else if (e.key === 'Escape') {
+        viewRef.current?.cancelDraft()
+        setCalibrationPoints([])
+        setSelectedAreaIds([])
+        setSelectedMarkerId(null)
+      } else if (e.key === 'Enter') {
+        viewRef.current?.finishPolygon()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedMarkerIdRef.current) {
+        dispatch({ type: 'removeEffectMarker', markerId: selectedMarkerIdRef.current })
+      } else if (e.key.startsWith('Arrow') && m) {
+        e.preventDefault()
+        const { square } = m.viewport
+        const pps = m.calibration.pixelsPerSquare
+        const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] ?? [0, 0]
+        dispatch({
+          type: 'movePlayerViewport',
+          topLeft: { x: m.calibration.offsetX + (square.col + step[0]) * pps, y: m.calibration.offsetY + (square.row + step[1]) * pps },
+        })
+      } else if (e.key.toLowerCase() === 'r' && selectedMarkerIdRef.current && m) {
+        const marker = m.effectMarkers.find((x) => x.id === selectedMarkerIdRef.current)
+        if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
+      } else if (!ctrl && !e.altKey) {
+        const match = TOOLS.find((t) => t.key === e.key.toLowerCase())
+        if (match) setTool(match.tool)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [dispatch])
+
+  useEffect(() => {
+    if (!error) return
+    const t = setTimeout(() => setError(null), 6000)
+    return () => clearTimeout(t)
+  }, [error])
+
+  const activeTool = TOOLS.find((t) => t.tool === tool)!
+  const drawTarget =
+    (tool === 'polygon' || tool === 'rectangle') && model
+      ? selectedAreaIds.length === 1
+        ? `Adds a Shape to “${model.areas.find((a) => a.id === selectedAreaIds[0])?.name}”.`
+        : 'Creates a new Area (select one Area first to add a Shape to it).'
+      : ''
+
+  return (
+    <div className="app">
+      <header className="toolbar">
+        <div className="tools">
+          {TOOLS.map((t) => (
+            <button key={t.tool} className={t.tool === tool ? 'active' : ''} onClick={() => setTool(t.tool)} title={`${t.hint} (${t.key.toUpperCase()})`}>
+              {t.label}
+            </button>
+          ))}
+          {tool === 'marker' && (
+            <select value={markerKind} onChange={(e) => setMarkerKind(e.target.value as EffectKind)} aria-label="Effect Marker kind">
+              <option value="sphere">Sphere</option>
+              <option value="cone">Cone</option>
+              <option value="line">Line</option>
+              <option value="cube">Cube</option>
+            </select>
+          )}
+        </div>
+        <div className="tools">
+          <button disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
+            Undo
+          </button>
+          <button disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
+            Redo
+          </button>
+          <button
+            className="primary"
+            disabled={!model?.map}
+            onClick={() => viewRef.current && dispatch({ type: 'sendViewToPlayers', centre: viewRef.current.viewCentre() })}
+            title="Centre the Player Viewport on where you are looking"
+          >
+            Send my view to players
+          </button>
+        </div>
+      </header>
+      <div className="hint">
+        {activeTool.hint} {drawTarget}
+      </div>
+      <main className="workspace">
+        <div className="map-host" ref={hostRef}>
+          {!model?.map && (
+            <div className="empty">
+              <p>No Map yet.</p>
+              <button className="primary" onClick={() => api.importMap().then(report)}>
+                Import a Map (PNG, JPG or .dd2vtt)
+              </button>
+              <button onClick={() => api.openProject().then(report)}>Open a Project</button>
+            </div>
+          )}
+        </div>
+        <aside className="sidebar">
+          <ProjectPanel model={model} status={status} report={report} />
+          {model && (
+            <>
+              <PlayerScreenPanel
+                model={model}
+                status={status}
+                dispatch={dispatch}
+                onRotate={(rotation: Rotation) => dispatch({ type: 'rotatePlayerViewport', rotation })}
+              />
+              <CalibrationPanel model={model} dispatch={dispatch} points={calibrationPoints} onUsePoints={() => setTool('calibrate')} onDone={() => { setCalibrationPoints([]); setTool('select') }} />
+              <AreasPanel model={model} dispatch={dispatch} selectedIds={selectedAreaIds} setSelectedIds={setSelectedAreaIds} />
+              <EffectMarkersPanel model={model} dispatch={dispatch} selectedId={selectedMarkerId} setSelectedId={setSelectedMarkerId} />
+            </>
+          )}
+        </aside>
+      </main>
+      {status?.needsDisplayPick && <DisplayPicker status={status} />}
+      {error && (
+        <div className="toast" role="alert" onClick={() => setError(null)}>
+          {error}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DisplayPicker({ status }: { status: AppStatus }) {
+  return (
+    <div className="modal-backdrop">
+      <div className="modal">
+        <h2>Which display is the Player Display?</h2>
+        <p>More than one extra display is connected. Pick the monitor lying on the table.</p>
+        <div className="display-list">
+          {status.displays
+            .filter((d) => !d.primary)
+            .map((d) => (
+              <button key={d.id} className="primary" onClick={() => api.choosePlayerDisplay(d.id)}>
+                {d.label} · {d.width}×{d.height}
+              </button>
+            ))}
+          <button onClick={() => api.choosePlayerDisplay(null)}>Use a normal window for now</button>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,332 @@
+import { join, basename, dirname, extname } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, type Display, type WebContents } from 'electron'
+import { Session, type Command } from '../core'
+import { IPC, type AppStatus, type DispatchResponse } from '../shared/api'
+import { decidePlayerDisplay } from './displays'
+import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
+
+if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
+
+const AUTOSAVE_DELAY_MS = 800
+
+let session = new Session()
+let filePath: string | null = null
+let lastError: string | null = null
+let settings: Settings
+let dmWindow: BrowserWindow | null = null
+let playerWindow: BrowserWindow | null = null
+let playerDisplayId: number | null = null
+let needsDisplayPick = false
+let quitting = false
+/** Which Map image each window has been sent, so the bytes go over IPC only when they change. */
+const imageSent = new Map<number, string | null>()
+
+const userDataFile = (name: string) => join(app.getPath('userData'), name)
+const recoveryPath = () => userDataFile('recovery.dndsplit')
+const settingsPath = () => userDataFile('settings.json')
+
+const autosaver = new Autosaver(() => saveNow(), AUTOSAVE_DELAY_MS)
+
+function saveNow() {
+  try {
+    writeFileAtomic(filePath ?? recoveryPath(), session.save())
+    lastError = null
+  } catch (error) {
+    lastError = `Autosave failed: ${(error as Error).message}`
+  }
+  sendStatus()
+}
+
+function rememberProject(path: string | null) {
+  settings.lastProjectPath = path
+  writeSettings(settingsPath(), settings)
+}
+
+// ---------------------------------------------------------------- sync to windows
+
+function sendMapImage(contents: WebContents) {
+  const map = session.dmModel().map
+  const bytes = session.mapImageBytes()
+  const imageId = map?.imageId ?? null
+  if (imageSent.get(contents.id) === imageId) return
+  imageSent.set(contents.id, imageId)
+  if (map && bytes) contents.send(IPC.mapImage, { imageId: map.imageId, mime: map.mime, bytes })
+}
+
+function broadcast() {
+  if (dmWindow && !dmWindow.isDestroyed()) {
+    sendMapImage(dmWindow.webContents)
+    dmWindow.webContents.send(IPC.dmModel, session.dmModel())
+  }
+  if (playerWindow && !playerWindow.isDestroyed()) {
+    sendMapImage(playerWindow.webContents)
+    playerWindow.webContents.send(IPC.playerModel, session.playerModel())
+  }
+  sendStatus()
+}
+
+function status(): AppStatus {
+  const primaryId = screen.getPrimaryDisplay().id
+  return {
+    filePath,
+    dirty: autosaver.pending,
+    lastError,
+    displays: screen.getAllDisplays().map((d, i) => ({
+      id: d.id,
+      label: d.label || `Display ${i + 1}`,
+      width: d.bounds.width,
+      height: d.bounds.height,
+      primary: d.id === primaryId,
+    })),
+    playerDisplayId,
+    needsDisplayPick,
+  }
+}
+
+function sendStatus() {
+  if (dmWindow && !dmWindow.isDestroyed()) dmWindow.webContents.send(IPC.status, status())
+}
+
+function changed() {
+  autosaver.schedule()
+  broadcast()
+}
+
+function replaceSession(next: Session, path: string | null) {
+  autosaver.flush()
+  session = next
+  filePath = path
+  rememberProject(path)
+  syncDisplayResolution()
+  saveNow()
+  broadcast()
+}
+
+// ---------------------------------------------------------------- windows
+
+function loadPage(win: BrowserWindow, page: 'dm' | 'player') {
+  if (process.env.ELECTRON_RENDERER_URL) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${page}.html`)
+  else win.loadFile(join(__dirname, `../renderer/${page}.html`))
+}
+
+const webPreferences = () => ({ preload: join(__dirname, '../preload/index.js'), sandbox: true, contextIsolation: true })
+
+function createDmWindow() {
+  dmWindow = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    title: 'DnD Splitter',
+    backgroundColor: '#15171c',
+    webPreferences: webPreferences(),
+  })
+  dmWindow.on('closed', () => {
+    dmWindow = null
+    app.quit()
+  })
+  loadPage(dmWindow, 'dm')
+}
+
+/** Opens the Player Screen fullscreen on `display`, or as a normal window when there is none. */
+function openPlayerWindow(display: Display | null) {
+  if (playerWindow && !playerWindow.isDestroyed()) {
+    playerWindow.removeAllListeners('close')
+    playerWindow.destroy()
+  }
+  playerDisplayId = display?.id ?? null
+  const bounds = display?.bounds ?? { width: 1280, height: 720 }
+  const win = new BrowserWindow({
+    ...bounds,
+    title: 'DnD Splitter — Player Screen',
+    backgroundColor: '#000000',
+    frame: !display,
+    fullscreen: !!display,
+    autoHideMenuBar: true,
+    // Keeps the DM's keyboard focus on the DM Screen.
+    focusable: !display,
+    show: false,
+    webPreferences: webPreferences(),
+  })
+  win.on('ready-to-show', () => (display ? win.showInactive() : win.show()))
+  // Players never close the Player Screen; it goes when the app quits.
+  win.on('close', (event) => {
+    if (!quitting) event.preventDefault()
+  })
+  win.webContents.on('did-start-loading', () => imageSent.delete(win.webContents.id))
+  playerWindow = win
+  loadPage(win, 'player')
+  syncDisplayResolution()
+}
+
+/** Table Scale depends on the real Player Display's resolution, so keep the Session in step with it. */
+function syncDisplayResolution() {
+  const display = screen.getAllDisplays().find((d) => d.id === playerDisplayId)
+  if (!display) return
+  const { width, height } = display.bounds
+  const current = session.dmModel().display
+  if (current.widthPx !== width || current.heightPx !== height) {
+    session.dispatch({ type: 'setDisplay', widthPx: width, heightPx: height })
+    autosaver.schedule()
+  }
+}
+
+function placePlayerScreen() {
+  const displays = screen.getAllDisplays()
+  const decision = decidePlayerDisplay(displays, screen.getPrimaryDisplay().id, settings.playerDisplayId)
+  needsDisplayPick = decision.kind === 'ask'
+  const target = decision.kind === 'use' ? decision.display : null
+  const alreadyThere = playerWindow && !playerWindow.isDestroyed() && playerDisplayId === (target?.id ?? null)
+  if (!alreadyThere) openPlayerWindow(target)
+  broadcast()
+}
+
+// ---------------------------------------------------------------- IPC
+
+function respond(run: () => DispatchResponse | Promise<DispatchResponse>) {
+  return async (): Promise<DispatchResponse> => {
+    try {
+      return await run()
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  }
+}
+
+function registerIpc() {
+  ipcMain.handle(IPC.dispatch, (_event, command: Command): DispatchResponse => {
+    try {
+      const result = session.dispatch(command)
+      changed()
+      return { ok: true, result }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
+
+  ipcMain.handle(
+    IPC.importMap,
+    respond(async () => {
+      const picked = await dialog.showOpenDialog(dmWindow!, {
+        title: 'Import Map',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Maps', extensions: ['png', 'jpg', 'jpeg', 'webp', 'dd2vtt'] },
+          { name: 'All files', extensions: ['*'] },
+        ],
+      })
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      const source = picked.filePaths[0]
+      const bytes = new Uint8Array(readFileSync(source))
+      const name = basename(source, extname(source))
+      const next = new Session()
+      next.dispatch(
+        extname(source).toLowerCase() === '.dd2vtt' ? { type: 'importDd2vtt', bytes, name } : { type: 'importImageMap', bytes, name },
+      )
+      // Carry the Player Display settings over to the new Project.
+      const { diagonalCm, widthPx, heightPx } = session.dmModel().display
+      next.dispatch({ type: 'setDisplay', diagonalCm, widthPx, heightPx })
+
+      const target = await dialog.showSaveDialog(dmWindow!, {
+        title: 'Save new Project as',
+        defaultPath: join(dirname(source), `${name}.dndsplit`),
+        filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
+      })
+      replaceSession(next, target.canceled || !target.filePath ? null : withExtension(target.filePath))
+      return { ok: true, result: {} }
+    }),
+  )
+
+  ipcMain.handle(
+    IPC.openProject,
+    respond(async () => {
+      const picked = await dialog.showOpenDialog(dmWindow!, {
+        title: 'Open Project',
+        properties: ['openFile'],
+        filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
+      })
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      const path = picked.filePaths[0]
+      replaceSession(Session.load(new Uint8Array(readFileSync(path))), path)
+      return { ok: true, result: {} }
+    }),
+  )
+
+  ipcMain.handle(
+    IPC.saveProjectAs,
+    respond(async () => {
+      const target = await dialog.showSaveDialog(dmWindow!, {
+        title: 'Save Project as',
+        defaultPath: filePath ?? `${session.dmModel().projectName}.dndsplit`,
+        filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
+      })
+      if (target.canceled || !target.filePath) return { ok: true, result: {} }
+      autosaver.cancel()
+      filePath = withExtension(target.filePath)
+      rememberProject(filePath)
+      saveNow()
+      return { ok: true, result: {} }
+    }),
+  )
+
+  ipcMain.handle(IPC.choosePlayerDisplay, (_event, displayId: number | null) => {
+    settings.playerDisplayId = displayId
+    writeSettings(settingsPath(), settings)
+    needsDisplayPick = false
+    openPlayerWindow(screen.getAllDisplays().find((d) => d.id === displayId) ?? null)
+    broadcast()
+  })
+
+  ipcMain.on(IPC.ready, (event) => {
+    imageSent.delete(event.sender.id)
+    broadcast()
+  })
+}
+
+function withExtension(path: string) {
+  return extname(path).toLowerCase() === '.dndsplit' ? path : `${path}.dndsplit`
+}
+
+// ---------------------------------------------------------------- startup
+
+function openLastProject() {
+  const candidates: [string | null, string][] = []
+  if (settings.lastProjectPath) candidates.push([settings.lastProjectPath, settings.lastProjectPath])
+  candidates.push([null, recoveryPath()])
+  for (const [path, source] of candidates) {
+    const bytes = readFileIfExists(source)
+    if (!bytes) continue
+    try {
+      session = Session.load(bytes)
+      filePath = path
+      return
+    } catch (error) {
+      lastError = `Could not reopen ${source}: ${(error as Error).message}`
+    }
+  }
+}
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null)
+  settings = readSettings(settingsPath())
+  openLastProject()
+  registerIpc()
+  createDmWindow()
+  placePlayerScreen()
+  for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
+    screen.on(event as 'display-added', () => {
+      const stillThere = screen.getAllDisplays().some((d) => d.id === playerDisplayId)
+      if (playerDisplayId === null || !stillThere) placePlayerScreen()
+      else {
+        syncDisplayResolution()
+        broadcast()
+      }
+    })
+  }
+})
+
+app.on('before-quit', () => {
+  quitting = true
+  autosaver.flush()
+})
+
+app.on('window-all-closed', () => app.quit())

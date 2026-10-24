@@ -1,0 +1,567 @@
+import { strFromU8, unzipSync, zipSync, strToU8 } from 'fflate'
+import { describe, expect, it } from 'vitest'
+import { Session } from './session'
+import { fakeDd2vtt, fakeJpeg, fakePng } from './testing'
+
+function sessionWithMap(width = 1400, height = 1400) {
+  const session = new Session()
+  session.dispatch({ type: 'importImageMap', bytes: fakePng(width, height), name: 'Crypt' })
+  return session
+}
+
+describe('importing a Map', () => {
+  it('shows a PNG Map on the Player Screen at Table Scale for the default 58 cm 16:9 display', () => {
+    const player = sessionWithMap(1400, 1000).playerModel()
+
+    expect(player.map).toMatchObject({ mime: 'image/png', width: 1400, height: 1000 })
+    // 58 cm diagonal at 1920x1080 is ~96.5 px per inch, so ~19.9 x 11.2 Squares.
+    expect(player.display.squarePx).toBeCloseTo(96.47, 1)
+    expect(player.viewport.squaresAcross).toBeCloseTo(19.9, 1)
+    expect(player.viewport.squaresDown).toBeCloseTo(11.2, 1)
+  })
+
+  it('reads the size of a JPG Map', () => {
+    const session = new Session()
+    session.dispatch({ type: 'importImageMap', bytes: fakeJpeg(2048, 1536) })
+
+    expect(session.playerModel().map).toMatchObject({ mime: 'image/jpeg', width: 2048, height: 1536 })
+  })
+
+  it('rejects files that are not images', () => {
+    const session = new Session()
+    expect(() => session.dispatch({ type: 'importImageMap', bytes: new TextEncoder().encode('hello') })).toThrow(/Unsupported image/)
+  })
+})
+
+describe('Calibration', () => {
+  it('reads the Grid Calibration from a Dungeondraft .dd2vtt file', () => {
+    const session = new Session()
+    session.dispatch({ type: 'importDd2vtt', bytes: fakeDd2vtt({ width: 2560, height: 1792, pixelsPerGrid: 256 }) })
+
+    const player = session.playerModel()
+    expect(player.map).toMatchObject({ mime: 'image/png', width: 2560, height: 1792 })
+    expect(player.calibration).toEqual({ pixelsPerSquare: 256, offsetX: 0, offsetY: 0 })
+  })
+
+  it('lets the DM set pixels per Square and offset by hand, and lines the Player Viewport up with the Grid', () => {
+    const session = sessionWithMap()
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 30, offsetY: 40 } })
+
+    const player = session.playerModel()
+    expect(player.calibration).toEqual({ pixelsPerSquare: 100, offsetX: 30, offsetY: 40 })
+    expect(player.viewport.mapRect.x).toBe(30)
+    expect(player.viewport.mapRect.y).toBe(40)
+    expect(player.viewport.mapRect.width).toBeCloseTo(1990, -1)
+    // One Square (100 Map px) becomes one inch (~96.5 display px).
+    expect(player.display.scale).toBeCloseTo(0.9647, 3)
+  })
+
+  it('calibrates from two clicked Grid corners a known number of Squares apart', () => {
+    const session = sessionWithMap()
+    session.dispatch({ type: 'calibrateFromCorners', a: { x: 130, y: 245 }, b: { x: 430, y: 545 }, squares: 3 })
+
+    expect(session.playerModel().calibration).toEqual({ pixelsPerSquare: 100, offsetX: 30, offsetY: 45 })
+  })
+
+  it('works out the Grid offset from the map origin in a .dd2vtt file', () => {
+    const session = new Session()
+    session.dispatch({
+      type: 'importDd2vtt',
+      bytes: fakeDd2vtt({ width: 1000, height: 1000, pixelsPerGrid: 100, mapOrigin: { x: -0.5, y: 0.25 } }),
+    })
+
+    expect(session.playerModel().calibration).toEqual({ pixelsPerSquare: 100, offsetX: 50, offsetY: 75 })
+  })
+
+  it('rejects a calibration with no pixels per Square', () => {
+    const session = sessionWithMap()
+    expect(() =>
+      session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 0, offsetX: 0, offsetY: 0 } }),
+    ).toThrow()
+  })
+})
+
+function sessionWith100pxGrid() {
+  const session = sessionWithMap(2000, 2000)
+  session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 } })
+  return session
+}
+
+describe('Areas and Fog', () => {
+  it('snaps Shape corners to the nearest Grid intersection', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({
+      type: 'addArea',
+      name: 'Hall',
+      shapes: [{ kind: 'polygon', points: [{ x: 98, y: 3 }, { x: 310, y: 40 }, { x: 260, y: 190 }] }],
+    })
+
+    expect(session.playerModel().areas[0].polygons).toEqual([
+      [{ x: 100, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }],
+    ])
+  })
+
+  it('draws a rectangle Shape from two corners', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addArea', name: 'Cell', shapes: [{ kind: 'rectangle', from: { x: 410, y: 290 }, to: { x: 190, y: 105 } }] })
+
+    expect(session.playerModel().areas[0].polygons).toEqual([
+      [{ x: 200, y: 100 }, { x: 400, y: 100 }, { x: 400, y: 300 }, { x: 200, y: 300 }],
+    ])
+  })
+
+  it('keeps Grid snapping when the Grid has an offset', () => {
+    const session = sessionWithMap(2000, 2000)
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 10, offsetY: 20 } })
+    session.dispatch({ type: 'addArea', name: 'Nook', shapes: [{ kind: 'rectangle', from: { x: 14, y: 14 }, to: { x: 64, y: 72 } }] })
+
+    expect(session.playerModel().areas[0].polygons[0][0]).toEqual({ x: 10, y: 20 })
+    expect(session.playerModel().areas[0].polygons[0][2]).toEqual({ x: 60, y: 70 })
+  })
+
+  it('starts every new Area hidden under Fog', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 300, y: 300 } }] })
+
+    expect(session.playerModel().areas).toEqual([expect.objectContaining({ fogged: true })])
+    expect(session.dmModel().areas).toEqual([expect.objectContaining({ name: 'Crypt', revealed: false })])
+  })
+
+  it('lifts the Fog from a revealed Area and brings it back when hidden again', () => {
+    const session = sessionWith100pxGrid()
+    const { createdId } = session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 300, y: 300 } }] })
+
+    session.dispatch({ type: 'setRevealed', areaIds: [createdId!], revealed: true })
+    expect(session.playerModel().areas[0].fogged).toBe(false)
+
+    session.dispatch({ type: 'setRevealed', areaIds: [createdId!], revealed: false })
+    expect(session.playerModel().areas[0].fogged).toBe(true)
+  })
+
+  it('reveals several Areas at once without touching the others', () => {
+    const session = sessionWith100pxGrid()
+    const ids = ['North', 'East', 'South'].map(
+      (name, i) => session.dispatch({ type: 'addArea', name, shapes: [{ kind: 'rectangle', from: { x: i * 300, y: 0 }, to: { x: i * 300 + 200, y: 200 } }] }).createdId!,
+    )
+
+    session.dispatch({ type: 'setRevealed', areaIds: [ids[0], ids[2]], revealed: true })
+
+    expect(session.dmModel().areas.map((a) => [a.name, a.revealed])).toEqual([
+      ['North', true],
+      ['East', false],
+      ['South', true],
+    ])
+  })
+
+  it('combines several Shapes into one Area that reveals as one unit', () => {
+    const session = sessionWith100pxGrid()
+    const { createdId } = session.dispatch({
+      type: 'addArea',
+      name: 'L-shaped hall',
+      shapes: [
+        { kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 500, y: 100 } },
+        { kind: 'rectangle', from: { x: 400, y: 100 }, to: { x: 500, y: 600 } },
+      ],
+    })
+    session.dispatch({ type: 'setRevealed', areaIds: [createdId!], revealed: true })
+
+    const [area] = session.playerModel().areas
+    expect(area.fogged).toBe(false)
+    expect(area.polygons).toHaveLength(2)
+  })
+
+  it('does not leak Area names to the Player Screen', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addArea', name: 'Secret vault', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 100, y: 100 } }] })
+
+    expect(JSON.stringify(session.playerModel())).not.toContain('Secret vault')
+  })
+})
+
+describe('editing Areas', () => {
+  function sessionWithRoom() {
+    const session = sessionWith100pxGrid()
+    const areaId = session.dispatch({ type: 'addArea', name: 'Room', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 200, y: 200 } }] }).createdId!
+    const shapeId = session.dmModel().areas[0].shapes[0].id
+    return { session, areaId, shapeId }
+  }
+
+  it('renames an Area', () => {
+    const { session, areaId } = sessionWithRoom()
+    session.dispatch({ type: 'renameArea', areaId, name: 'Throne room' })
+    expect(session.dmModel().areas[0].name).toBe('Throne room')
+  })
+
+  it('deletes an Area from both screens', () => {
+    const { session, areaId } = sessionWithRoom()
+    session.dispatch({ type: 'removeArea', areaId })
+    expect(session.dmModel().areas).toEqual([])
+    expect(session.playerModel().areas).toEqual([])
+  })
+
+  it('adds and removes Shapes of an existing Area', () => {
+    const { session, areaId, shapeId } = sessionWithRoom()
+    const alcove = session.dispatch({ type: 'addShape', areaId, shape: { kind: 'rectangle', from: { x: 200, y: 50 }, to: { x: 300, y: 150 } } }).createdId!
+
+    expect(session.playerModel().areas[0].polygons).toHaveLength(2)
+
+    session.dispatch({ type: 'removeShape', areaId, shapeId })
+    expect(session.dmModel().areas[0].shapes.map((s) => s.id)).toEqual([alcove])
+    expect(session.playerModel().areas[0].polygons[0][0]).toEqual({ x: 200, y: 100 })
+  })
+
+  it('moves a Shape corner, snapping it to the Grid', () => {
+    const { session, areaId, shapeId } = sessionWithRoom()
+    session.dispatch({ type: 'moveShapeCorner', areaId, shapeId, cornerIndex: 2, to: { x: 389, y: 412 } })
+
+    expect(session.playerModel().areas[0].polygons[0]).toEqual([
+      { x: 0, y: 0 }, { x: 200, y: 0 }, { x: 400, y: 400 }, { x: 0, y: 200 },
+    ])
+  })
+
+  it('replaces a Shape, keeping its id', () => {
+    const { session, areaId, shapeId } = sessionWithRoom()
+    session.dispatch({ type: 'replaceShape', areaId, shapeId, shape: { kind: 'rectangle', from: { x: 500, y: 500 }, to: { x: 600, y: 600 } } })
+
+    expect(session.dmModel().areas[0].shapes[0]).toMatchObject({ id: shapeId, points: [{ x: 500, y: 500 }, { x: 600, y: 500 }, { x: 600, y: 600 }, { x: 500, y: 600 }] })
+  })
+
+  it('refuses edits to an Area that does not exist', () => {
+    const { session } = sessionWithRoom()
+    expect(() => session.dispatch({ type: 'renameArea', areaId: 'nope', name: 'x' })).toThrow(/Area/)
+  })
+})
+
+function expectOutline(actual: { x: number; y: number }[], expected: [number, number][]) {
+  expect(actual).toHaveLength(expected.length)
+  actual.forEach((p, i) => {
+    expect(p.x).toBeCloseTo(expected[i][0], 6)
+    expect(p.y).toBeCloseTo(expected[i][1], 6)
+  })
+}
+
+describe('Effect Markers', () => {
+  it('places a sphere centred on a Grid intersection with its radius in feet', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 205, y: 190 }, sizeFt: 20 } })
+
+    const [marker] = session.playerModel().effectMarkers
+    expect(marker).toMatchObject({ kind: 'sphere', origin: { x: 200, y: 200 }, radiusPx: 400 })
+  })
+
+  it('draws a cone from its tip, as wide at the far end as it is long', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 500, y: 500 }, sizeFt: 15 } })
+
+    const [marker] = session.playerModel().effectMarkers
+    expect(marker.origin).toEqual({ x: 500, y: 500 })
+    expectOutline(marker.outline, [[500, 500], [800, 350], [800, 650]])
+  })
+
+  it('draws a line from its start with a length and width in feet, rotated', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'line', origin: { x: 500, y: 500 }, sizeFt: 30, widthFt: 5, rotation: 90 } })
+
+    expectOutline(session.playerModel().effectMarkers[0].outline, [[550, 500], [550, 1100], [450, 1100], [450, 500]])
+  })
+
+  it('draws a cube out from the centre of one face', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cube', origin: { x: 500, y: 500 }, sizeFt: 10 } })
+
+    expectOutline(session.playerModel().effectMarkers[0].outline, [[500, 400], [700, 400], [700, 600], [500, 600]])
+  })
+
+  it('fills in a default colour, no label, 5 ft line width and visible to players', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'line', origin: { x: 0, y: 0 }, sizeFt: 60 } })
+
+    expect(session.dmModel().effectMarkers[0]).toMatchObject({ widthFt: 5, rotation: 0, label: '', hiddenFromPlayers: false })
+    expect(session.dmModel().effectMarkers[0].colour).toMatch(/^#[0-9a-f]{6}$/i)
+  })
+
+  it('keeps an Effect Marker hidden from players on the DM Screen only', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Trap', hiddenFromPlayers: true } })
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20, label: 'Fireball' } })
+
+    expect(session.dmModel().effectMarkers.map((m) => m.label)).toEqual(['Trap', 'Fireball'])
+    expect(session.playerModel().effectMarkers.map((m) => m.label)).toEqual(['Fireball'])
+  })
+
+  it('moves, rotates, resizes, recolours and relabels an Effect Marker', () => {
+    const session = sessionWith100pxGrid()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cube', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId!
+
+    session.dispatch({
+      type: 'updateEffectMarker',
+      markerId,
+      changes: { origin: { x: 310, y: 290 }, rotation: 180, sizeFt: 5, colour: '#00ff00', label: 'Wall', hiddenFromPlayers: true },
+    })
+
+    const [marker] = session.dmModel().effectMarkers
+    expect(marker).toMatchObject({ origin: { x: 300, y: 300 }, rotation: 180, sizeFt: 5, colour: '#00ff00', label: 'Wall', hiddenFromPlayers: true })
+    expectOutline(marker.outline, [[300, 350], [200, 350], [200, 250], [300, 250]])
+    expect(session.playerModel().effectMarkers).toEqual([])
+  })
+
+  it('deletes an Effect Marker', () => {
+    const session = sessionWith100pxGrid()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId!
+    session.dispatch({ type: 'removeEffectMarker', markerId })
+    expect(session.dmModel().effectMarkers).toEqual([])
+  })
+
+  it('rejects a size of zero feet', () => {
+    const session = sessionWith100pxGrid()
+    expect(() => session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 0 } })).toThrow()
+  })
+})
+
+describe('Player Viewport and Table Scale', () => {
+  it('snaps the Player Viewport to whole Squares when dragged', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 1040, y: 960 } })
+
+    const { viewport } = session.playerModel()
+    expect(viewport.square).toEqual({ col: 10, row: 10 })
+    expect(viewport.mapRect).toMatchObject({ x: 1000, y: 1000 })
+  })
+
+  it('swaps the Map extent shown when the Player Viewport is rotated by 90°', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
+
+    const { viewport } = session.playerModel()
+    expect(viewport.rotation).toBe(90)
+    expect(viewport.squaresAcross).toBeCloseTo(11.2, 1)
+    expect(viewport.squaresDown).toBeCloseTo(19.9, 1)
+    expect(viewport.mapRect.width).toBeCloseTo(1120, -1)
+  })
+
+  it('keeps the Player Viewport centred when rotated', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 1000, y: 1000 } })
+    const before = session.playerModel().viewport.mapRect
+    session.dispatch({ type: 'rotatePlayerViewport', rotation: 270 })
+    const after = session.playerModel().viewport.mapRect
+
+    expect(after.x + after.width / 2).toBeCloseTo(before.x + before.width / 2, -2)
+    expect(after.y + after.height / 2).toBeCloseTo(before.y + before.height / 2, -2)
+    expect(Number.isInteger(session.playerModel().viewport.square.col)).toBe(true)
+  })
+
+  it('sends the DM view to players by centring the Player Viewport there, on whole Squares', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'sendViewToPlayers', centre: { x: 1000, y: 1000 } })
+
+    // 19.9 x 11.2 Squares centred on (10, 10) starts near Square (0.05, 4.4).
+    expect(session.playerModel().viewport.square).toEqual({ col: 0, row: 4 })
+  })
+
+  it('recomputes Table Scale when the DM enters a different diagonal', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'setDisplay', diagonalCm: 81.28 }) // a 32" monitor
+
+    expect(session.playerModel().display.squarePx).toBeCloseTo(68.84, 1)
+    expect(session.playerModel().viewport.squaresAcross).toBeCloseTo(27.9, 1)
+  })
+
+  it('keeps one Square per inch on a higher-resolution Player Display', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'setDisplay', widthPx: 3840, heightPx: 2160 })
+
+    expect(session.playerModel().display.squarePx).toBeCloseTo(192.9, 1)
+    expect(session.playerModel().viewport.squaresAcross).toBeCloseTo(19.9, 1)
+  })
+
+  it('rejects a non-positive diagonal', () => {
+    const session = sessionWith100pxGrid()
+    expect(() => session.dispatch({ type: 'setDisplay', diagonalCm: 0 })).toThrow()
+  })
+})
+
+describe('Grid overlay', () => {
+  it('is on for the DM Screen and off for the Player Screen by default, and toggles separately', () => {
+    const session = sessionWith100pxGrid()
+    expect(session.dmModel().gridOverlay).toEqual({ dm: true, player: false })
+    expect(session.playerModel().gridOverlay).toBe(false)
+
+    session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
+    session.dispatch({ type: 'setGridOverlay', screen: 'dm', visible: false })
+
+    expect(session.dmModel().gridOverlay).toEqual({ dm: false, player: true })
+    expect(session.playerModel().gridOverlay).toBe(true)
+  })
+})
+
+describe('undo and redo', () => {
+  const room = (x: number) => ({ kind: 'rectangle' as const, from: { x, y: 0 }, to: { x: x + 200, y: 200 } })
+
+  it('undoes and redoes drawing an Area', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addArea', name: 'Room', shapes: [room(0)] })
+
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().areas).toEqual([])
+    expect(session.dmModel().canRedo).toBe(true)
+
+    session.dispatch({ type: 'redo' })
+    expect(session.dmModel().areas.map((a) => a.name)).toEqual(['Room'])
+  })
+
+  it('undoes Calibration, Shape edits and Effect Marker edits step by step', () => {
+    const session = sessionWith100pxGrid()
+    const areaId = session.dispatch({ type: 'addArea', name: 'Room', shapes: [room(0)] }).createdId!
+    session.dispatch({ type: 'renameArea', areaId, name: 'Kitchen' })
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20 } }).createdId!
+    session.dispatch({ type: 'updateEffectMarker', markerId, changes: { sizeFt: 40 } })
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
+
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().calibration.pixelsPerSquare).toBe(100)
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().effectMarkers[0].sizeFt).toBe(20)
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().effectMarkers).toEqual([])
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().areas[0].name).toBe('Room')
+  })
+
+  it('never undoes a reveal', () => {
+    const session = sessionWith100pxGrid()
+    const first = session.dispatch({ type: 'addArea', name: 'Entrance', shapes: [room(0)] }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [first], revealed: true })
+    session.dispatch({ type: 'addArea', name: 'Mistake', shapes: [room(300)] })
+
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().areas.map((a) => [a.name, a.revealed])).toEqual([['Entrance', true]])
+
+    // The reveal itself is not an undo step: the next undo removes the Area drawing.
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().areas).toEqual([])
+  })
+
+  it('brings a deleted Area back with the Reveal State players have already seen', () => {
+    const session = sessionWith100pxGrid()
+    const areaId = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [room(0)] }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: true })
+    session.dispatch({ type: 'removeArea', areaId })
+
+    session.dispatch({ type: 'undo' })
+    expect(session.playerModel().areas).toEqual([expect.objectContaining({ id: areaId, fogged: false })])
+  })
+
+  it('leaves the Player Viewport, display and Grid overlays out of undo', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addArea', name: 'Room', shapes: [room(0)] })
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 500, y: 500 } })
+    session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
+
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().areas).toEqual([])
+    expect(session.playerModel().viewport.square).toEqual({ col: 5, row: 5 })
+    expect(session.playerModel().gridOverlay).toBe(true)
+  })
+
+  it('drops the redo steps once a new edit is made', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addArea', name: 'A', shapes: [room(0)] })
+    session.dispatch({ type: 'undo' })
+    session.dispatch({ type: 'addArea', name: 'B', shapes: [room(0)] })
+
+    expect(session.dmModel().canRedo).toBe(false)
+    session.dispatch({ type: 'redo' })
+    expect(session.dmModel().areas.map((a) => a.name)).toEqual(['B'])
+  })
+
+  it('reports whether there is anything to undo', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'undo' }) // the Calibration
+    expect(session.dmModel().canUndo).toBe(false)
+    session.dispatch({ type: 'undo' }) // nothing left: no-op
+    expect(session.dmModel().calibration.pixelsPerSquare).toBe(70)
+  })
+
+  it('does not record a failed edit', () => {
+    const session = sessionWith100pxGrid()
+    const areaId = session.dispatch({ type: 'addArea', name: 'Room', shapes: [room(0)] }).createdId!
+    const shapeId = session.dmModel().areas[0].shapes[0].id
+    expect(() => session.dispatch({ type: 'moveShapeCorner', areaId, shapeId, cornerIndex: 9, to: { x: 0, y: 0 } })).toThrow()
+
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().areas).toEqual([])
+  })
+})
+
+describe('saving and loading a .dndsplit Project', () => {
+  function preppedSession() {
+    const session = new Session()
+    session.dispatch({ type: 'importDd2vtt', bytes: fakeDd2vtt({ width: 2560, height: 1792, pixelsPerGrid: 256 }), name: 'Sunken temple' })
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1024, y: 512 } }] }).createdId!
+    session.dispatch({ type: 'addArea', name: 'Vault', shapes: [{ kind: 'polygon', points: [{ x: 1024, y: 0 }, { x: 2048, y: 0 }, { x: 1536, y: 768 }] }] })
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 512, y: 256 }, sizeFt: 30, rotation: 45, colour: '#3366ff', label: 'Breath' } })
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 256, y: 256 }, sizeFt: 10, hiddenFromPlayers: true } })
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 512, y: 256 } })
+    session.dispatch({ type: 'rotatePlayerViewport', rotation: 180 })
+    session.dispatch({ type: 'setDisplay', diagonalCm: 70 })
+    session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
+    return { session, hall }
+  }
+
+  it('reopens a Project exactly as it was left, Reveal State included', () => {
+    const { session } = preppedSession()
+
+    const loaded = Session.load(session.save())
+
+    expect(loaded.playerModel()).toEqual(session.playerModel())
+    expect({ ...loaded.dmModel(), canUndo: false }).toEqual({ ...session.dmModel(), canUndo: false })
+    expect(loaded.dmModel().projectName).toBe('Sunken temple')
+  })
+
+  it('bundles the Map image inside the file', () => {
+    const { session } = preppedSession()
+
+    const loaded = Session.load(session.save())
+
+    expect(loaded.mapImageBytes()).toEqual(session.mapImageBytes())
+    expect(loaded.mapImageBytes()!.length).toBeGreaterThan(0)
+  })
+
+  it('writes a zip holding versioned Project JSON and the Map image', () => {
+    const { session } = preppedSession()
+
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    expect(json.formatVersion).toBe(1)
+    expect(Object.keys(files)).toContain('map.png')
+  })
+
+  it('gives new Areas fresh ids after loading', () => {
+    const { session, hall } = preppedSession()
+    const loaded = Session.load(session.save())
+
+    const id = loaded.dispatch({ type: 'addArea', name: 'New', shapes: [] }).createdId
+    expect(loaded.dmModel().areas.map((a) => a.id)).toEqual([hall, expect.any(String), id])
+    expect(new Set(loaded.dmModel().areas.map((a) => a.id)).size).toBe(3)
+  })
+
+  it('refuses a file from a newer version of the app', () => {
+    const { session } = preppedSession()
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 99 }))
+
+    expect(() => Session.load(zipSync(files))).toThrow(/newer/)
+  })
+
+  it('refuses a file that is not a Project', () => {
+    expect(() => Session.load(new TextEncoder().encode('not a zip'))).toThrow(/Project/)
+  })
+
+  it('saves a Project with no Map yet', () => {
+    const loaded = Session.load(new Session().save())
+    expect(loaded.playerModel().map).toBeNull()
+  })
+})

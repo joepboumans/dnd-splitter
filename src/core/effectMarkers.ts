@@ -1,0 +1,32 @@
+import type { EffectKind, Point } from './types'
+
+export const FEET_PER_SQUARE = 5
+
+/**
+ * Outline of an Effect Marker in Map pixels, following 5e rules: a cone is as wide at its far end as it is long,
+ * a line runs from its start, and a cube extends out from the centre of one face. Spheres have no outline.
+ */
+export function effectOutline(kind: EffectKind, origin: Point, sizePx: number, widthPx: number, rotationDeg: number): Point[] {
+  const rad = (rotationDeg * Math.PI) / 180
+  const d = { x: Math.cos(rad), y: Math.sin(rad) }
+  const n = { x: -d.y, y: d.x }
+  const at = (along: number, across: number): Point => ({
+    x: origin.x + d.x * along + n.x * across,
+    y: origin.y + d.y * along + n.y * across,
+  })
+  switch (kind) {
+    case 'sphere':
+      return []
+    case 'cone':
+      return [at(0, 0), at(sizePx, -sizePx / 2), at(sizePx, sizePx / 2)]
+    case 'line':
+      return [at(0, -widthPx / 2), at(sizePx, -widthPx / 2), at(sizePx, widthPx / 2), at(0, widthPx / 2)]
+    case 'cube':
+      return [at(0, -sizePx / 2), at(sizePx, -sizePx / 2), at(sizePx, sizePx / 2), at(0, sizePx / 2)]
+  }
+}
+
+export function normaliseRotation(deg: number): number {
+  const r = deg % 360
+  return r < 0 ? r + 360 : r
+}

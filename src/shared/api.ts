@@ -1,0 +1,61 @@
+import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
+
+export interface MapImage {
+  imageId: string
+  mime: string
+  bytes: Uint8Array
+}
+
+export interface DisplayChoice {
+  id: number
+  label: string
+  width: number
+  height: number
+  primary: boolean
+}
+
+export interface AppStatus {
+  /** Where the Project autosaves to, or null if it lives only in the app's recovery file. */
+  filePath: string | null
+  /** True while there are changes not yet written to disk. */
+  dirty: boolean
+  lastError: string | null
+  displays: DisplayChoice[]
+  /** The display the Player Screen is on, or null when it runs as a normal window. */
+  playerDisplayId: number | null
+  /** Set when there are several extra displays and the DM has not picked one yet. */
+  needsDisplayPick: boolean
+}
+
+export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
+
+/** What the preload script exposes as `window.dndSplitter`. */
+export interface DndSplitterApi {
+  // DM Screen
+  dispatch(command: Command): Promise<DispatchResponse>
+  importMap(): Promise<DispatchResponse>
+  openProject(): Promise<DispatchResponse>
+  saveProjectAs(): Promise<DispatchResponse>
+  choosePlayerDisplay(displayId: number | null): Promise<void>
+  onDmModel(listener: (model: DmScreenModel) => void): () => void
+  onStatus(listener: (status: AppStatus) => void): () => void
+  // Both screens
+  onMapImage(listener: (image: MapImage) => void): () => void
+  // Player Screen
+  onPlayerModel(listener: (model: PlayerScreenModel) => void): () => void
+  /** Asks the main process to send the current models and Map image again. */
+  ready(): void
+}
+
+export const IPC = {
+  dispatch: 'dm:dispatch',
+  importMap: 'dm:import-map',
+  openProject: 'dm:open-project',
+  saveProjectAs: 'dm:save-project-as',
+  choosePlayerDisplay: 'dm:choose-player-display',
+  dmModel: 'model:dm',
+  playerModel: 'model:player',
+  status: 'app:status',
+  mapImage: 'map:image',
+  ready: 'app:ready',
+} as const

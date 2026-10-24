@@ -1,0 +1,158 @@
+/** A point in Map pixels (the Map image's own pixel space). */
+export interface Point {
+  x: number
+  y: number
+}
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** The fit of the Grid to the Map image. */
+export interface Calibration {
+  pixelsPerSquare: number
+  /** Map-pixel position of one Grid intersection, in [0, pixelsPerSquare). */
+  offsetX: number
+  offsetY: number
+}
+
+export type Rotation = 0 | 90 | 180 | 270
+
+/** Shape input. Corners are given in Map pixels and snapped to Grid intersections. */
+export type ShapeInput =
+  | { kind: 'polygon'; points: Point[] }
+  | { kind: 'rectangle'; from: Point; to: Point }
+
+export type EffectKind = 'sphere' | 'cone' | 'line' | 'cube'
+
+export interface EffectMarkerInput {
+  kind: EffectKind
+  /** Map pixels; snapped to the nearest Grid intersection. */
+  origin: Point
+  /** Sphere radius, cone length, line length or cube side, in feet. */
+  sizeFt: number
+  /** Line width in feet (lines only). Defaults to 5. */
+  widthFt?: number
+  /** Degrees clockwise from pointing right (cone, line and cube only). */
+  rotation?: number
+  colour?: string
+  label?: string
+  hiddenFromPlayers?: boolean
+}
+
+export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind'>>
+
+export type GridScreen = 'dm' | 'player'
+
+export type Command =
+  | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
+  | { type: 'importDd2vtt'; bytes: Uint8Array; name?: string }
+  | { type: 'setCalibration'; calibration: Calibration }
+  /** Two clicked Grid corners that are `squares` Squares apart (horizontally, vertically or diagonally). */
+  | { type: 'calibrateFromCorners'; a: Point; b: Point; squares: number }
+  | { type: 'addArea'; name: string; shapes: ShapeInput[] }
+  | { type: 'renameArea'; areaId: string; name: string }
+  | { type: 'removeArea'; areaId: string }
+  | { type: 'addShape'; areaId: string; shape: ShapeInput }
+  | { type: 'replaceShape'; areaId: string; shapeId: string; shape: ShapeInput }
+  | { type: 'moveShapeCorner'; areaId: string; shapeId: string; cornerIndex: number; to: Point }
+  | { type: 'removeShape'; areaId: string; shapeId: string }
+  | { type: 'setRevealed'; areaIds: string[]; revealed: boolean }
+  | { type: 'addEffectMarker'; marker: EffectMarkerInput }
+  | { type: 'updateEffectMarker'; markerId: string; changes: EffectMarkerChanges }
+  | { type: 'removeEffectMarker'; markerId: string }
+  /** Moves the Player Viewport so its top-left corner is near `topLeft` (Map pixels), snapped to whole Squares. */
+  | { type: 'movePlayerViewport'; topLeft: Point }
+  | { type: 'rotatePlayerViewport'; rotation: Rotation }
+  /** Centres the Player Viewport on where the DM is looking (Map pixels). */
+  | { type: 'sendViewToPlayers'; centre: Point }
+  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number }
+  | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
+  | { type: 'undo' }
+  | { type: 'redo' }
+
+export interface CommandResult {
+  /** Id of the Area, Shape or Effect Marker the command created, if any. */
+  createdId?: string
+}
+
+export interface MapInfo {
+  /** Changes whenever a new Map image is imported. */
+  imageId: string
+  mime: string
+  width: number
+  height: number
+}
+
+export interface EffectMarkerView {
+  id: string
+  kind: EffectKind
+  origin: Point
+  sizeFt: number
+  widthFt: number
+  rotation: number
+  colour: string
+  label: string
+  hiddenFromPlayers: boolean
+  /** Sphere only: radius in Map pixels. */
+  radiusPx?: number
+  /** Outline in Map pixels (cone, line, cube; a sphere gets a circle via radiusPx). */
+  outline: Point[]
+}
+
+export interface PlayerViewportView {
+  /** Rotation of the Map on the glass. */
+  rotation: Rotation
+  /** Unrotated rectangle of the Map shown, in Map pixels. */
+  mapRect: Rect
+  /** Whole-Square position of the viewport's top-left corner on the Grid. */
+  square: { col: number; row: number }
+  /** Viewport size in Squares (along Map axes). */
+  squaresAcross: number
+  squaresDown: number
+}
+
+export interface DisplaySettings {
+  diagonalCm: number
+  widthPx: number
+  heightPx: number
+}
+
+export interface PlayerScreenModel {
+  map: MapInfo | null
+  calibration: Calibration
+  viewport: PlayerViewportView
+  display: DisplaySettings & {
+    /** Display pixels per Square at Table Scale (one Square per inch). */
+    squarePx: number
+    /** Display pixels per Map pixel. */
+    scale: number
+  }
+  /** Every Area, with whether Fog covers it. Anything outside a revealed Area is Fogged too. */
+  areas: { id: string; fogged: boolean; polygons: Point[][] }[]
+  effectMarkers: EffectMarkerView[]
+  gridOverlay: boolean
+}
+
+export interface AreaView {
+  id: string
+  name: string
+  revealed: boolean
+  shapes: { id: string; kind: ShapeInput['kind']; points: Point[] }[]
+}
+
+export interface DmScreenModel {
+  projectName: string
+  map: MapInfo | null
+  calibration: Calibration
+  areas: AreaView[]
+  effectMarkers: EffectMarkerView[]
+  viewport: PlayerViewportView
+  display: DisplaySettings
+  gridOverlay: { dm: boolean; player: boolean }
+  canUndo: boolean
+  canRedo: boolean
+}

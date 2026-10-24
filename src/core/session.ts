@@ -1,0 +1,471 @@
+import { parseDd2vtt, positiveMod } from './dd2vtt'
+import { effectOutline, FEET_PER_SQUARE, normaliseRotation } from './effectMarkers'
+import { readImageInfo } from './imageInfo'
+import { readProjectFile, writeProjectFile } from './projectFile'
+import type {
+  AreaView,
+  Calibration,
+  Command,
+  CommandResult,
+  DisplaySettings,
+  DmScreenModel,
+  EffectKind,
+  EffectMarkerChanges,
+  EffectMarkerView,
+  MapInfo,
+  PlayerScreenModel,
+  PlayerViewportView,
+  Point,
+  Rotation,
+  ShapeInput,
+} from './types'
+
+const CM_PER_INCH = 2.54
+export const DEFAULT_DISPLAY: DisplaySettings = { diagonalCm: 58, widthPx: 1920, heightPx: 1080 }
+export const DEFAULT_CALIBRATION: Calibration = { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 }
+
+interface Shape {
+  id: string
+  kind: ShapeInput['kind']
+  /** Corners in Map pixels, already snapped to the Grid. */
+  points: Point[]
+}
+
+interface Area {
+  id: string
+  name: string
+  shapes: Shape[]
+}
+
+interface EffectMarker {
+  id: string
+  kind: EffectKind
+  origin: Point
+  sizeFt: number
+  widthFt: number
+  rotation: number
+  colour: string
+  label: string
+  hiddenFromPlayers: boolean
+}
+
+const MAX_UNDO_STEPS = 500
+
+/** Commands that are prep edits and so go through undo/redo. */
+const PREP_EDITS = new Set<Command['type']>([
+  'setCalibration',
+  'calibrateFromCorners',
+  'addArea',
+  'renameArea',
+  'removeArea',
+  'addShape',
+  'replaceShape',
+  'moveShapeCorner',
+  'removeShape',
+  'addEffectMarker',
+  'updateEffectMarker',
+  'removeEffectMarker',
+])
+
+export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
+
+/** Everything undo/redo covers: prep edits only. */
+interface PrepState {
+  calibration: Calibration
+  areas: Area[]
+  markers: EffectMarker[]
+}
+
+/** The JSON part of a `.dndsplit` file. */
+interface SavedState {
+  projectName: string
+  prep: PrepState
+  revealedAreaIds: string[]
+  display: DisplaySettings
+  viewport: { col: number; row: number; rotation: Rotation }
+  gridOverlay: { dm: boolean; player: boolean }
+  idCounter: number
+}
+
+export class Session {
+  private projectName = 'Untitled'
+  private map: (MapInfo & { bytes: Uint8Array }) | null = null
+  private prep: PrepState = { calibration: { ...DEFAULT_CALIBRATION }, areas: [], markers: [] }
+  /** Ids of revealed Areas. Kept out of PrepState so undo never re-hides anything. */
+  private revealed = new Set<string>()
+  private display: DisplaySettings = { ...DEFAULT_DISPLAY }
+  private viewportSquare = { col: 0, row: 0 }
+  private viewportRotation: Rotation = 0
+  private gridOverlay = { dm: true, player: false }
+  private idCounter = 0
+
+  private undoStack: PrepState[] = []
+  private redoStack: PrepState[] = []
+
+  /** Applies one command. A command that throws leaves the Project unchanged. */
+  dispatch(command: Command): CommandResult {
+    if (command.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
+    if (command.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
+    if (!PREP_EDITS.has(command.type)) return this.apply(command)
+
+    const before = structuredClone(this.prep)
+    let result: CommandResult
+    try {
+      result = this.apply(command)
+    } catch (error) {
+      this.prep = before
+      throw error
+    }
+    this.undoStack.push(before)
+    if (this.undoStack.length > MAX_UNDO_STEPS) this.undoStack.shift()
+    this.redoStack = []
+    return result
+  }
+
+  /** Serialises the Project to `.dndsplit` bytes. Undo history is not saved. */
+  save(): Uint8Array {
+    const state: SavedState = {
+      projectName: this.projectName,
+      prep: this.prep,
+      revealedAreaIds: [...this.revealed].filter((id) => this.prep.areas.some((a) => a.id === id)),
+      display: this.display,
+      viewport: { ...this.viewportSquare, rotation: this.viewportRotation },
+      gridOverlay: this.gridOverlay,
+      idCounter: this.idCounter,
+    }
+    return writeProjectFile(state, this.map && { bytes: this.map.bytes, mime: this.map.mime })
+  }
+
+  static load(bytes: Uint8Array): Session {
+    const { state, mapImage } = readProjectFile<SavedState>(bytes)
+    const session = new Session()
+    if (mapImage) session.map = { ...readImageInfo(mapImage), imageId: imageId(mapImage), bytes: mapImage }
+    session.projectName = state.projectName
+    session.prep = state.prep
+    session.revealed = new Set(state.revealedAreaIds)
+    session.display = state.display
+    session.viewportSquare = { col: state.viewport.col, row: state.viewport.row }
+    session.viewportRotation = state.viewport.rotation
+    session.gridOverlay = state.gridOverlay
+    session.idCounter = state.idCounter
+    return session
+  }
+
+  /** The Map image as imported, for renderers to load. */
+  mapImageBytes(): Uint8Array | null {
+    return this.map?.bytes ?? null
+  }
+
+  private stepHistory(from: PrepState[], to: PrepState[]): CommandResult {
+    const target = from.pop()
+    if (target) {
+      to.push(this.prep)
+      this.prep = target
+    }
+    return {}
+  }
+
+  private apply(command: Command): CommandResult {
+    switch (command.type) {
+      case 'importImageMap':
+        this.newProject(command.bytes, { ...DEFAULT_CALIBRATION }, command.name)
+        return {}
+      case 'importDd2vtt': {
+        const parsed = parseDd2vtt(command.bytes)
+        this.newProject(parsed.image, parsed.calibration, command.name)
+        return {}
+      }
+      case 'setCalibration':
+        this.prep.calibration = normaliseCalibration(command.calibration)
+        return {}
+      case 'calibrateFromCorners': {
+        if (!(command.squares > 0)) throw new Error('Squares between corners must be positive')
+        const span = Math.max(Math.abs(command.b.x - command.a.x), Math.abs(command.b.y - command.a.y))
+        const pixelsPerSquare = span / command.squares
+        this.prep.calibration = normaliseCalibration({ pixelsPerSquare, offsetX: command.a.x, offsetY: command.a.y })
+        return {}
+      }
+      case 'addArea': {
+        const area: Area = { id: this.newId('area'), name: command.name, shapes: command.shapes.map((s) => this.makeShape(s)) }
+        this.prep.areas.push(area)
+        return { createdId: area.id }
+      }
+      case 'renameArea':
+        this.area(command.areaId).name = command.name
+        return {}
+      case 'removeArea':
+        this.area(command.areaId)
+        // Its Reveal State stays put, so undoing the delete restores what players had seen.
+        this.prep.areas = this.prep.areas.filter((a) => a.id !== command.areaId)
+        return {}
+      case 'addShape': {
+        const shape = this.makeShape(command.shape)
+        this.area(command.areaId).shapes.push(shape)
+        return { createdId: shape.id }
+      }
+      case 'replaceShape': {
+        const area = this.area(command.areaId)
+        const index = this.shapeIndex(area, command.shapeId)
+        area.shapes[index] = { ...this.makeShape(command.shape), id: command.shapeId }
+        return {}
+      }
+      case 'moveShapeCorner': {
+        const area = this.area(command.areaId)
+        const shape = area.shapes[this.shapeIndex(area, command.shapeId)]
+        if (!(command.cornerIndex >= 0 && command.cornerIndex < shape.points.length)) throw new Error('No such corner')
+        shape.points[command.cornerIndex] = this.snapToGrid(command.to)
+        // A rectangle with a moved corner is no longer a rectangle.
+        shape.kind = 'polygon'
+        return {}
+      }
+      case 'removeShape': {
+        const area = this.area(command.areaId)
+        area.shapes.splice(this.shapeIndex(area, command.shapeId), 1)
+        return {}
+      }
+      case 'addEffectMarker': {
+        const m = command.marker
+        const marker: EffectMarker = {
+          id: this.newId('marker'),
+          kind: m.kind,
+          origin: { x: 0, y: 0 },
+          sizeFt: 5,
+          widthFt: 5,
+          rotation: 0,
+          colour: DEFAULT_MARKER_COLOUR,
+          label: '',
+          hiddenFromPlayers: false,
+        }
+        this.applyMarkerChanges(marker, m)
+        this.prep.markers.push(marker)
+        return { createdId: marker.id }
+      }
+      case 'updateEffectMarker':
+        this.applyMarkerChanges(this.marker(command.markerId), command.changes)
+        return {}
+      case 'removeEffectMarker':
+        this.marker(command.markerId)
+        this.prep.markers = this.prep.markers.filter((m) => m.id !== command.markerId)
+        return {}
+      case 'movePlayerViewport': {
+        const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
+        this.viewportSquare = {
+          col: Math.round((command.topLeft.x - offsetX) / pps),
+          row: Math.round((command.topLeft.y - offsetY) / pps),
+        }
+        return {}
+      }
+      case 'rotatePlayerViewport': {
+        const r = this.viewportView().mapRect
+        this.viewportRotation = command.rotation
+        this.centreViewportOn({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
+        return {}
+      }
+      case 'sendViewToPlayers':
+        this.centreViewportOn(command.centre)
+        return {}
+      case 'setDisplay': {
+        const next = { ...this.display }
+        if (command.diagonalCm !== undefined) next.diagonalCm = command.diagonalCm
+        if (command.widthPx !== undefined) next.widthPx = command.widthPx
+        if (command.heightPx !== undefined) next.heightPx = command.heightPx
+        for (const v of [next.diagonalCm, next.widthPx, next.heightPx]) {
+          if (!(v > 0) || !Number.isFinite(v)) throw new Error('Display diagonal and resolution must be positive')
+        }
+        this.display = next
+        return {}
+      }
+      case 'setGridOverlay':
+        this.gridOverlay[command.screen] = command.visible
+        return {}
+      case 'setRevealed':
+        for (const id of command.areaIds) {
+          if (command.revealed) this.revealed.add(id)
+          else this.revealed.delete(id)
+        }
+        return {}
+      case 'undo':
+      case 'redo':
+        return this.dispatch(command)
+      default:
+        throw new Error(`Unknown command: ${(command as Command).type}`)
+    }
+  }
+
+  playerModel(): PlayerScreenModel {
+    const squarePx = this.squarePx()
+    return {
+      map: this.mapInfo(),
+      calibration: { ...this.prep.calibration },
+      viewport: this.viewportView(),
+      display: { ...this.display, squarePx, scale: squarePx / this.prep.calibration.pixelsPerSquare },
+      areas: this.prep.areas.map((a) => ({
+        id: a.id,
+        fogged: !this.revealed.has(a.id),
+        polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
+      })),
+      effectMarkers: this.prep.markers.filter((m) => !m.hiddenFromPlayers).map((m) => this.markerView(m)),
+      gridOverlay: this.gridOverlay.player,
+    }
+  }
+
+  dmModel(): DmScreenModel {
+    return {
+      projectName: this.projectName,
+      map: this.mapInfo(),
+      calibration: { ...this.prep.calibration },
+      areas: this.prep.areas.map((a) => this.areaView(a)),
+      effectMarkers: this.prep.markers.map((m) => this.markerView(m)),
+      viewport: this.viewportView(),
+      display: { ...this.display },
+      gridOverlay: { ...this.gridOverlay },
+      canUndo: this.undoStack.length > 0,
+      canRedo: this.redoStack.length > 0,
+    }
+  }
+
+  private newProject(imageBytes: Uint8Array, calibration: Calibration, name?: string) {
+    const info = readImageInfo(imageBytes)
+    this.map = { ...info, imageId: imageId(imageBytes), bytes: imageBytes }
+    this.projectName = name ?? 'Untitled'
+    this.prep = { calibration, areas: [], markers: [] }
+    this.revealed = new Set()
+    this.undoStack = []
+    this.redoStack = []
+    this.viewportSquare = { col: 0, row: 0 }
+    this.viewportRotation = 0
+  }
+
+  private area(id: string): Area {
+    const area = this.prep.areas.find((a) => a.id === id)
+    if (!area) throw new Error(`No Area with id ${id}`)
+    return area
+  }
+
+  private shapeIndex(area: Area, shapeId: string): number {
+    const index = area.shapes.findIndex((s) => s.id === shapeId)
+    if (index < 0) throw new Error(`No Shape with id ${shapeId} in Area ${area.name}`)
+    return index
+  }
+
+  private marker(id: string): EffectMarker {
+    const marker = this.prep.markers.find((m) => m.id === id)
+    if (!marker) throw new Error(`No Effect Marker with id ${id}`)
+    return marker
+  }
+
+  private applyMarkerChanges(marker: EffectMarker, changes: EffectMarkerChanges) {
+    const positive = (v: number, what: string) => {
+      if (!(v > 0) || !Number.isFinite(v)) throw new Error(`${what} must be a positive number of feet`)
+      return v
+    }
+    if (changes.origin) marker.origin = this.snapToGrid(changes.origin)
+    if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
+    if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
+    if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)
+    if (changes.colour !== undefined) marker.colour = changes.colour
+    if (changes.label !== undefined) marker.label = changes.label
+    if (changes.hiddenFromPlayers !== undefined) marker.hiddenFromPlayers = changes.hiddenFromPlayers
+  }
+
+  private markerView(m: EffectMarker): EffectMarkerView {
+    const pxPerFoot = this.prep.calibration.pixelsPerSquare / FEET_PER_SQUARE
+    const sizePx = m.sizeFt * pxPerFoot
+    return {
+      ...m,
+      origin: { ...m.origin },
+      ...(m.kind === 'sphere' ? { radiusPx: sizePx } : {}),
+      outline: effectOutline(m.kind, m.origin, sizePx, m.widthFt * pxPerFoot, m.rotation),
+    }
+  }
+
+  private newId(prefix: string): string {
+    return `${prefix}-${++this.idCounter}`
+  }
+
+  private makeShape(input: ShapeInput): Shape {
+    const id = this.newId('shape')
+    if (input.kind === 'rectangle') {
+      const a = this.snapToGrid(input.from)
+      const b = this.snapToGrid(input.to)
+      const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)]
+      const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)]
+      return { id, kind: 'rectangle', points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] }
+    }
+    return { id, kind: 'polygon', points: input.points.map((p) => this.snapToGrid(p)) }
+  }
+
+  /** Nearest Grid intersection, in Map pixels. */
+  private snapToGrid(p: Point): Point {
+    const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
+    return {
+      x: offsetX + Math.round((p.x - offsetX) / pps) * pps,
+      y: offsetY + Math.round((p.y - offsetY) / pps) * pps,
+    }
+  }
+
+  private areaView(a: Area): AreaView {
+    return {
+      id: a.id,
+      name: a.name,
+      revealed: this.revealed.has(a.id),
+      shapes: a.shapes.map((s) => ({ id: s.id, kind: s.kind, points: s.points.map((p) => ({ ...p })) })),
+    }
+  }
+
+  private mapInfo(): MapInfo | null {
+    if (!this.map) return null
+    const { bytes: _bytes, ...info } = this.map
+    return info
+  }
+
+  /** Display pixels per inch, which is one Square at Table Scale. */
+  private squarePx(): number {
+    const { widthPx, heightPx, diagonalCm } = this.display
+    return Math.hypot(widthPx, heightPx) / (diagonalCm / CM_PER_INCH)
+  }
+
+  private centreViewportOn(centre: Point) {
+    const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
+    const { squaresAcross, squaresDown } = this.viewportView()
+    this.viewportSquare = {
+      col: Math.round((centre.x - offsetX) / pps - squaresAcross / 2),
+      row: Math.round((centre.y - offsetY) / pps - squaresDown / 2),
+    }
+  }
+
+  private viewportView(): PlayerViewportView {
+    const squarePx = this.squarePx()
+    const sideways = this.viewportRotation === 90 || this.viewportRotation === 270
+    const squaresAcross = (sideways ? this.display.heightPx : this.display.widthPx) / squarePx
+    const squaresDown = (sideways ? this.display.widthPx : this.display.heightPx) / squarePx
+    const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
+    const { col, row } = this.viewportSquare
+    return {
+      rotation: this.viewportRotation,
+      square: { col, row },
+      squaresAcross,
+      squaresDown,
+      mapRect: { x: offsetX + col * pps, y: offsetY + row * pps, width: squaresAcross * pps, height: squaresDown * pps },
+    }
+  }
+}
+
+function normaliseCalibration(c: Calibration): Calibration {
+  if (!(c.pixelsPerSquare > 0) || !Number.isFinite(c.pixelsPerSquare)) throw new Error('Pixels per Square must be positive')
+  return {
+    pixelsPerSquare: c.pixelsPerSquare,
+    offsetX: positiveMod(c.offsetX, c.pixelsPerSquare),
+    offsetY: positiveMod(c.offsetY, c.pixelsPerSquare),
+  }
+}
+
+/** A content hash, so the same image always gets the same id and a different image a new one. */
+function imageId(bytes: Uint8Array): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < bytes.length; i++) {
+    h ^= bytes[i]
+    h = Math.imul(h, 0x01000193)
+  }
+  return `map-${(h >>> 0).toString(16)}-${bytes.length}`
+}
