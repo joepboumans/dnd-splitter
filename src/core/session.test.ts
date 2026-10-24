@@ -664,6 +664,20 @@ describe('Send', () => {
   })
 
 
+  it('blacks out the Player Screen of an opened Project when told to, leaving everything unsent and nothing to undo', () => {
+    const session = sessionWithMap()
+    session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 140, y: 140 } }] })
+    session.dispatch({ type: 'send' })
+    const loaded = Session.load(session.save())
+
+    loaded.dispatch({ type: 'blackOutPlayerScreen' })
+
+    expect(loaded.playerModel()).toBeNull()
+    expect(loaded.dmModel().unsent).toMatchObject({ nothingSent: true, count: 2 })
+    expect(loaded.dmModel().canUndo).toBe(false)
+    expect(Session.load(loaded.save()).playerModel()).toBeNull()
+  })
+
   it('applies the display diagonal and resolution at once, without a Send', () => {
     const session = sessionWithMap()
     session.dispatch({ type: 'send' })

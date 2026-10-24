@@ -299,6 +299,9 @@ export class Session {
       case 'send':
         this.sent = this.currentState()
         return {}
+      case 'blackOutPlayerScreen':
+        this.sent = null
+        return {}
       case 'setRevealed':
         command.areaIds.forEach((id) => this.area(id))
         for (const id of command.areaIds) {
