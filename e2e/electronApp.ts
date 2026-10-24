@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Page } from '@playwright/test'
+import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
 import { currentElectronDisplaySetup } from '../src/shared/electronDisplay.mjs'
 
@@ -45,3 +45,11 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
 
 /** The Player Screen's window, or a handle to null while it is Hidden. */
 export const playerBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
+
+/** Opens the Player Screen dialog from the top bar (unless it is open already) and returns it. */
+export async function playerScreenSettings(dm: Page): Promise<Locator> {
+  const dialog = dm.getByRole('dialog', { name: 'Player Screen' })
+  if (!(await dialog.isVisible())) await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
+  await expect(dialog).toBeVisible()
+  return dialog
+}

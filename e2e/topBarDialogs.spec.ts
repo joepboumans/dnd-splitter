@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test'
+import { withApp } from './electronApp'
+import { solidPng } from './pngFixture'
+
+test('the File button opens a Project dialog that Esc, a click outside or a finished action closes', () =>
+  withApp(async (app, dm) => {
+    const png = [...solidPng(140, 140, [60, 90, 60])]
+    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
+
+    // Project files live behind the File button, not in the sidebar; the save status stays in the top bar.
+    await expect(dm.locator('.sidebar').getByRole('button', { name: 'Save as…' })).toHaveCount(0)
+    await expect(dm.locator('.toolbar').getByText('All changes saved')).toBeVisible()
+
+    const file = dm.getByRole('dialog', { name: 'File' })
+    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await expect(file).toBeVisible()
+    await expect(file.getByText('Dialog test')).toBeVisible()
+    await expect(file.getByText(/Not saved to a file yet/)).toBeVisible()
+    await expect(file.getByText('All changes saved')).toBeVisible()
+    for (const action of ['Import Map…', 'Open…', 'Save as…']) await expect(file.getByRole('button', { name: action })).toBeVisible()
+
+    await dm.keyboard.press('Escape')
+    await expect(file).toBeHidden()
+
+    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await expect(file).toBeVisible()
+    await dm.mouse.click(5, 300)
+    await expect(file).toBeHidden()
+
+    // The native file picker can't be driven here, so cancel it straight away; the action still finishes.
+    await app.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = (async () => ({ canceled: true, filePaths: [] })) as typeof dialog.showOpenDialog
+    })
+    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await file.getByRole('button', { name: 'Open…' }).click()
+    await expect(file).toBeHidden()
+  }))
+
+test('the Player Screen button opens a dialog with the Player Screen settings', () =>
+  withApp(async (_app, dm) => {
+    const png = [...solidPng(140, 140, [60, 90, 60])]
+    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
+
+    await expect(dm.locator('.sidebar').getByRole('button', { name: 'Show Player Screen' })).toHaveCount(0)
+    await expect(dm.locator('.sidebar').getByText('Grid on Player Screen')).toHaveCount(0)
+
+    const settings = dm.getByRole('dialog', { name: 'Player Screen' })
+    await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
+    await expect(settings).toBeVisible()
+    await expect(settings.getByRole('button', { name: 'Show Player Screen' })).toBeVisible()
+    await expect(settings.getByLabel('Player Display')).toBeVisible()
+    await expect(settings.getByRole('button', { name: 'Identify' })).toBeVisible()
+    await expect(settings.getByLabel('Diagonal')).toBeVisible()
+    await expect(settings.getByText(/Squares at one Square per inch/)).toBeVisible()
+
+    // Settings apply straight from the dialog.
+    const playerGrid = settings.getByLabel('Grid on Player Screen')
+    const wasOn = await playerGrid.isChecked()
+    await playerGrid.click()
+    await expect(playerGrid).toBeChecked({ checked: !wasOn })
+    await expect(settings.getByLabel('Grid on DM Screen')).toBeVisible()
+
+    await dm.keyboard.press('Escape')
+    await expect(settings).toBeHidden()
+  }))
