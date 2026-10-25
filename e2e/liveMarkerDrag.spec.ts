@@ -30,7 +30,10 @@ async function liveDragSetup(app: ElectronApplication, dm: Page) {
       player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, origin: m.origin, sizeFt: m.sizeFt, rotation: m.rotation }))),
     moveTo: (x: number, y: number) => dm.mouse.move(fit.left + fit.x0 + x * fit.zoom, fit.top + fit.y0 + y * fit.zoom, { steps: 2 }),
     tool: (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true }),
-    addMarkers: (markers: { origin: { x: number; y: number }; label: string; hiddenFromPlayers?: boolean; kind?: 'sphere' | 'cone'; sizeFt?: number }[]) =>
+    playersSeeWidths: () => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => m.widthFt)),
+    addMarkers: (
+      markers: { origin: { x: number; y: number }; label: string; hiddenFromPlayers?: boolean; kind?: 'sphere' | 'cone' | 'line'; sizeFt?: number; widthFt?: number }[],
+    ) =>
       dm.evaluate(async (markers) => {
         for (const m of markers) await window.dndSplitter.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', sizeFt: 5, ...m } })
       }, markers),
@@ -148,6 +151,43 @@ test('dragging a selected Effect Marker\'s handle resizes and turns it live, abo
     expect(await playersSee()).toEqual([breath(10, 0), fireOf(10)])
   }))
 
+test('dragging a selected Line\'s side handle widens it live, about its centre line, as one undo step', () =>
+  withApp(async (app, dm) => {
+    const { playersSee, playersSeeWidths, moveTo, addMarkers } = await liveDragSetup(app, dm)
+    // A 30 ft (6 Square) Line pointing right; its width handle is half way along, 2.5 ft (35 px) below the centre line.
+    await addMarkers([{ kind: 'line', origin: { x: 140, y: 140 }, sizeFt: 30, label: 'Wall' }])
+    const wall = { label: 'Wall', origin: { x: 140, y: 140 }, sizeFt: 30, rotation: 0 }
+    await expect.poll(playersSeeWidths).toEqual([5])
+
+    await moveTo(245, 140)
+    await dm.mouse.down()
+    await dm.mouse.up()
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
+    await moveTo(350, 175)
+    await dm.mouse.down()
+    // 1.5 Squares from the centre line is 3 Squares wide.
+    await moveTo(350, 245)
+    await expect.poll(playersSeeWidths).toEqual([15])
+    await dm.mouse.up()
+    await dm.waitForTimeout(300)
+    expect(await playersSeeWidths()).toEqual([15])
+    expect(await playersSee()).toEqual([wall])
+    await dm.keyboard.press('Control+z')
+    await expect.poll(playersSeeWidths).toEqual([5])
+
+    // Esc mid-drag puts the width back.
+    await moveTo(350, 175)
+    await dm.mouse.down()
+    await moveTo(300, 0)
+    await expect.poll(playersSeeWidths).toEqual([20])
+    await dm.keyboard.press('Escape')
+    await expect.poll(playersSeeWidths).toEqual([5])
+    await dm.mouse.up()
+    await dm.waitForTimeout(300)
+    expect(await playersSeeWidths()).toEqual([5])
+    expect(await playersSee()).toEqual([wall])
+  }))
+
 test('a marker just placed with the Cone tool can be resized and turned by its handle without switching to Select', () =>
   withApp(async (app, dm) => {
     const { playersSee, moveTo, tool } = await liveDragSetup(app, dm)
@@ -159,6 +199,8 @@ test('a marker just placed with the Cone tool can be resized and turned by its h
     await dm.mouse.down()
     await dm.mouse.up()
     await expect.poll(playersSee).toEqual([cone(15, 0)])
+    // Players can see it before the DM Screen has selected it; its handle only works once it has.
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
     await moveTo(140 + 210, 140)
     await dm.mouse.down()
     await moveTo(140, 140 + 140)

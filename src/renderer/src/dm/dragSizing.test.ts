@@ -82,6 +82,21 @@ describe('markerHandles', () => {
   it('puts a sphere handle on its edge, to the right of the Origin', () => {
     expect(markerHandles(placed('sphere', 15), PPS)).toEqual([{ handle: 'size', at: { x: 1300, y: 1000 } }])
   })
+
+  it('gives a Line a width handle at the middle of one long side', () => {
+    const line = { ...placed('line', 30), widthFt: 10 }
+    expect(markerHandles(line, PPS)).toEqual([
+      { handle: 'size', at: { x: 1600, y: 1000 } },
+      { handle: 'width', at: { x: 1300, y: 1100 } },
+    ])
+    const turned = markerHandles({ ...placed('line', 20, 90), widthFt: 10 }, PPS)[1].at
+    expect(turned.x).toBeCloseTo(900)
+    expect(turned.y).toBeCloseTo(1200)
+  })
+
+  it('gives only a Line a width handle', () => {
+    for (const kind of ['sphere', 'cone', 'cube'] as const) expect(markerHandles(placed(kind, 20), PPS).map((h) => h.handle)).toEqual(['size'])
+  })
 })
 
 describe('dragMarkerHandle', () => {
@@ -112,6 +127,49 @@ describe('dragMarkerHandle', () => {
     for (const marker of [placed('cone', 15, 300), placed('line', 60, 135), placed('cube', 5, 0)]) {
       const [{ handle, at }] = markerHandles(marker, PPS)
       expect(dragMarkerHandle(marker, handle, at, PPS, false).changes).toEqual({ sizeFt: marker.sizeFt, rotation: marker.rotation })
+    }
+  })
+})
+
+describe('dragMarkerHandle on a Line\'s width handle', () => {
+  const across = (rotation: number, along: number, side: number) => ({
+    x: origin.x + along * Math.cos((rotation * Math.PI) / 180) - side * Math.sin((rotation * Math.PI) / 180),
+    y: origin.y + along * Math.sin((rotation * Math.PI) / 180) + side * Math.cos((rotation * Math.PI) / 180),
+  })
+
+  it('sets the width to twice the distance from the centre line, changing nothing else', () => {
+    const dragged = dragMarkerHandle(placed('line', 30), 'width', { x: 1300, y: 1100 }, PPS, false)
+
+    expect(dragged.changes).toEqual({ widthFt: 10 })
+    expect(dragged.label).toBe('10 ft wide')
+  })
+
+  it('snaps the width to 5 ft steps', () => {
+    // 1.2 Squares out is 2.4 Squares wide, 10 ft; 1.3 Squares out is 2.6 Squares wide, 15 ft.
+    expect(dragMarkerHandle(placed('line', 30), 'width', { x: 1300, y: 1120 }, PPS, false).changes).toEqual({ widthFt: 10 })
+    expect(dragMarkerHandle(placed('line', 30), 'width', { x: 1300, y: 1130 }, PPS, false).changes).toEqual({ widthFt: 15 })
+  })
+
+  it('never makes a Line narrower than 5 ft, even dragged onto its centre line', () => {
+    expect(dragMarkerHandle(placed('line', 30), 'width', { x: 1300, y: 1000 }, PPS, false).changes).toEqual({ widthFt: 5 })
+  })
+
+  it('gives the same width from either side of the centre line', () => {
+    expect(dragMarkerHandle(placed('line', 30), 'width', { x: 1300, y: 800 }, PPS, false).changes).toEqual({ widthFt: 20 })
+  })
+
+  it('only counts the distance across the Line, at any rotation', () => {
+    for (const rotation of [0, 37, 90, 200, 315]) {
+      const line = placed('line', 30, rotation)
+      expect(dragMarkerHandle(line, 'width', across(rotation, 450, 150), PPS, false).changes).toEqual({ widthFt: 15 })
+      expect(dragMarkerHandle(line, 'width', across(rotation, -200, -250), PPS, true).changes).toEqual({ widthFt: 25 })
+    }
+  })
+
+  it('gives back the same width when the handle is dropped where it was', () => {
+    for (const marker of [{ ...placed('line', 60, 135), widthFt: 15 }, placed('line', 5, 290)]) {
+      const width = markerHandles(marker, PPS).find((h) => h.handle === 'width')!
+      expect(dragMarkerHandle(marker, 'width', width.at, PPS, false).changes).toEqual({ widthFt: marker.widthFt })
     }
   })
 })
