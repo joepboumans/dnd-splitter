@@ -382,11 +382,7 @@ export class MapView {
     switch (this.tool) {
       case 'select': {
         // A handle wins over the marker body: a cone's or cube's far end is inside its outline.
-        const handle = this.handleAt(p)
-        if (handle) {
-          this.gesture = { kind: 'handle', markerId: this.selection.markerId!, handle, cursor: p, shift: e.shiftKey }
-          return
-        }
+        if (this.startHandleDrag(e, p)) return
         const marker = this.markerAt(p)
         if (marker) {
           this.callbacks.onMarkerSelect(marker)
@@ -422,6 +418,8 @@ export class MapView {
         return
       }
       case 'marker':
+        // A press on the selected marker's handle resizes it; anywhere else places a new Effect Marker.
+        if (this.startHandleDrag(e, p)) return
         this.gesture = {
           kind: 'create',
           markerKind: this.markerKind,
@@ -439,6 +437,14 @@ export class MapView {
         return
       }
     }
+  }
+
+  /** Starts dragging the selected Effect Marker's handle under `p`, if there is one. */
+  private startHandleDrag(e: FederatedPointerEvent, p: Point): boolean {
+    const handle = this.handleAt(p)
+    if (!handle) return false
+    this.gesture = { kind: 'handle', markerId: this.selection.markerId!, handle, cursor: p, shift: e.shiftKey }
+    return true
   }
 
   private onPointerMove(e: FederatedPointerEvent) {
@@ -576,10 +582,13 @@ export class MapView {
     return (hits.find((a) => this.selection.areaIds.includes(a.id)) ?? hits[0])?.id ?? null
   }
 
-  /** The handles of the selected Effect Marker, drawn as it is being dragged. Only the Select tool shows them. */
+  /**
+   * The handles of the selected Effect Marker, drawn as it is being dragged. The marker tools show them too: they keep
+   * the marker just placed selected, so the DM can resize and turn it straight away.
+   */
   private selectedMarkerHandles() {
     const id = this.selection.markerId
-    if (this.tool !== 'select' || !id || !this.model) return []
+    if ((this.tool !== 'select' && this.tool !== 'marker') || !id || !this.model) return []
     const g = this.gesture
     const marker = this.markersAsDragged(isMarkerGesture(g) ? this.inProgressMarker(g) : null).find((m) => m.id === id)
     return marker ? markerHandles(marker, this.model.calibration.pixelsPerSquare) : []

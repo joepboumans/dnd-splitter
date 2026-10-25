@@ -147,3 +147,29 @@ test('dragging a selected Effect Marker\'s handle resizes and turns it live, abo
     await dm.waitForTimeout(300)
     expect(await playersSee()).toEqual([breath(10, 0), fireOf(10)])
   }))
+
+test('a marker just placed with the Cone tool can be resized and turned by its handle without switching to Select', () =>
+  withApp(async (app, dm) => {
+    const { playersSee, moveTo, tool } = await liveDragSetup(app, dm)
+    const cone = (sizeFt: number, rotation: number) => ({ label: '', origin: { x: 140, y: 140 }, sizeFt, rotation })
+    await tool('Cone').click()
+
+    // A click places the default 15 ft cone pointing right; it stays selected with its handle 3 Squares out.
+    await moveTo(140, 140)
+    await dm.mouse.down()
+    await dm.mouse.up()
+    await expect.poll(playersSee).toEqual([cone(15, 0)])
+    await moveTo(140 + 210, 140)
+    await dm.mouse.down()
+    await moveTo(140, 140 + 140)
+    await expect.poll(playersSee).toEqual([cone(10, 90)])
+    await dm.mouse.up()
+    await dm.waitForTimeout(300)
+    expect(await playersSee()).toEqual([cone(10, 90)])
+
+    // A press anywhere else still places a new marker.
+    await moveTo(490, 490)
+    await dm.mouse.down()
+    await dm.mouse.up()
+    await expect.poll(playersSee).toEqual([cone(10, 90), { label: '', origin: { x: 490, y: 490 }, sizeFt: 15, rotation: 0 }])
+  }))
