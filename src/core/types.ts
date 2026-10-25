@@ -172,9 +172,7 @@ export interface UnsentChanges {
   nothingSent: boolean
   /** Areas whose Shapes or Reveal State differ from the last Send, or that are new. Area names never reach players, so renames do not count. */
   areaIds: string[]
-  /** Effect Markers that players would see differently after Send: new, moved, restyled, or shown/hidden. */
-  effectMarkerIds: string[]
-  /** Areas and Effect Markers deleted since the last Send; counted but not listed, since they are gone from the sidebar. */
+  /** Areas deleted since the last Send; counted but not listed, since they are gone from the sidebar. */
   removed: number
   calibration: boolean
   /** Position or rotation; one change, since rotating re-centres the Player Viewport. */

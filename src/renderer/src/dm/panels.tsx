@@ -54,7 +54,7 @@ export function ContextPanel(props: ContextPanelProps) {
     case 'areas':
       return <AreasSelectionPanel areas={view.areas} dispatch={dispatch} drawTarget={target} onClose={clear} />
     case 'marker':
-      return <EffectMarkerPanel key={view.marker.id} model={model} marker={view.marker} dispatch={dispatch} onClose={clear} />
+      return <EffectMarkerPanel key={view.marker.id} marker={view.marker} dispatch={dispatch} onClose={clear} />
     case 'tool':
       return <ToolPanel {...props} drawTarget={target} />
     case 'lists':
@@ -241,7 +241,6 @@ function EffectMarkersListPanel({ model, setSelection }: { model: DmScreenModel;
             <span className="name">
               {m.label || MARKER_NAMES[m.kind]} · {m.sizeFt} ft
             </span>
-            {model.unsent.effectMarkerIds.includes(m.id) && <UnsentTag />}
             {m.hiddenFromPlayers && <span className="muted small">hidden</span>}
           </li>
         ))}
@@ -250,13 +249,12 @@ function EffectMarkersListPanel({ model, setSelection }: { model: DmScreenModel;
   )
 }
 
-function EffectMarkerPanel({ model, marker, dispatch, onClose }: { model: DmScreenModel; marker: EffectMarkerView; dispatch: Dispatch; onClose: () => void }) {
+function EffectMarkerPanel({ marker, dispatch, onClose }: { marker: EffectMarkerView; dispatch: Dispatch; onClose: () => void }) {
   const update = (changes: EffectMarkerChanges) => dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes })
   return (
     <Panel title={marker.label || MARKER_NAMES[marker.kind]} label="Selected Effect Marker" onClose={onClose}>
       <p className="small row">
         {MARKER_NAMES[marker.kind]} · Origin at the {{ sphere: 'centre', cone: 'tip', line: 'start', cube: 'centre of one face' }[marker.kind]}
-        {model.unsent.effectMarkerIds.includes(marker.id) && <UnsentTag />}
       </p>
       <NumberField label={SIZE_LABEL[marker.kind]} suffix="ft" value={marker.sizeFt} step={5} min={5} onCommit={(sizeFt) => update({ sizeFt })} />
       {marker.kind === 'line' && <NumberField label="Width" suffix="ft" value={marker.widthFt} step={5} min={5} onCommit={(widthFt) => update({ widthFt })} />}

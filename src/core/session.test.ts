@@ -533,7 +533,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(2)
+    expect(json.formatVersion).toBe(3)
     expect(Object.keys(files)).toContain('map.png')
   })
 
@@ -564,7 +564,6 @@ describe('saving and loading a .dndsplit Project', () => {
     session.dispatch({ type: 'send' })
     const sent = session.playerModel()
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: false })
-    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 768, y: 768 }, sizeFt: 20 } })
     session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 0, y: 0 } })
     session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: false })
 
@@ -572,7 +571,32 @@ describe('saving and loading a .dndsplit Project', () => {
 
     expect(loaded.playerModel()).toEqual(sent)
     expect(loaded.dmModel().unsent).toEqual(session.dmModel().unsent)
-    expect(loaded.dmModel().unsent).toMatchObject({ count: 4, areaIds: [hall], playerViewport: true, gridOverlay: true })
+    expect(loaded.dmModel().unsent).toMatchObject({ count: 3, areaIds: [hall], playerViewport: true, gridOverlay: true })
+  })
+
+  it('keeps one set of Effect Markers: players see the current ones when the Project is reopened', () => {
+    const { session } = preppedSession()
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 768, y: 768 }, sizeFt: 20, label: 'Fireball' } })
+
+    const saved = session.save()
+    const loaded = Session.load(saved)
+
+    const json = JSON.parse(strFromU8(unzipSync(saved)['project.json']))
+    expect(json.state.sent).not.toHaveProperty('markers')
+    expect(loaded.playerModel()!.effectMarkers.map((m) => m.label)).toEqual(['Breath', 'Fireball'])
+  })
+
+  it('shows the current Effect Markers with the next Map shown after opening a Project', () => {
+    const { session } = preppedSession()
+    session.dispatch({ type: 'send' })
+    const loaded = Session.load(session.save())
+
+    loaded.dispatch({ type: 'blackOutPlayerScreen' })
+    expect(loaded.playerModel()).toBeNull()
+
+    loaded.dispatch({ type: 'send' })
+    expect(loaded.playerModel()!.effectMarkers.map((m) => m.label)).toEqual(['Breath'])
   })
 
   it('reopens a Project that was never Sent with the Player Screen black', () => {
@@ -636,6 +660,31 @@ describe('saving and loading a .dndsplit Project', () => {
     expect(Session.load(formatV1File(empty, null)).playerModel()).toBeNull()
   })
 
+  it('opens a format 2 Project, dropping its separately Sent Effect Markers for the current ones', () => {
+    const marker = v1State.prep.markers[0]
+    const v2State = {
+      ...v1State,
+      prep: { ...v1State.prep, markers: [{ ...marker, label: 'Fire, moved', origin: { x: 500, y: 500 } }] },
+      sent: {
+        calibration: v1State.prep.calibration,
+        areas: v1State.prep.areas,
+        markers: [marker],
+        revealedAreaIds: v1State.revealedAreaIds,
+        viewport: v1State.viewport,
+        gridOverlay: true,
+      },
+    }
+    const files = unzipSync(formatV1File(v2State, fakePng(1400, 1400)))
+    const json = JSON.parse(strFromU8(files['project.json']))
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 2 }))
+
+    const loaded = Session.load(zipSync(files))
+
+    expect(loaded.dmModel().unsent.count).toBe(0)
+    expect(loaded.playerModel()!.effectMarkers.map((m) => [m.label, m.origin])).toEqual([['Fire, moved', { x: 500, y: 500 }]])
+    expect(JSON.parse(strFromU8(unzipSync(loaded.save())['project.json'])).state.sent).not.toHaveProperty('markers')
+  })
+
   it('saves a Project with no Map yet', () => {
     const loaded = Session.load(new Session().save())
     expect(playerSees(loaded).map).toBeNull()
@@ -661,14 +710,13 @@ describe('Send', () => {
     expect(session.playerModel()?.areas).toHaveLength(1)
   })
 
-  it('shows reveals, Effect Markers, Player Viewport moves, rotation and the grid overlay only after the next Send', () => {
+  it('shows reveals, new Areas, Player Viewport moves, rotation, the grid overlay and Calibration only after the next Send', () => {
     const session = sessionWithMap()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 140, y: 140 } }] }).createdId!
     session.dispatch({ type: 'send' })
     const sent = session.playerModel()
 
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
-    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 210, y: 210 }, sizeFt: 10 } })
     session.dispatch({ type: 'addArea', name: 'Vault', shapes: [] })
     session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 140, y: 280 } })
     session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
@@ -680,7 +728,6 @@ describe('Send', () => {
     session.dispatch({ type: 'send' })
     const now = session.playerModel()!
     expect(now.areas.map((a) => a.fogged)).toEqual([false, true])
-    expect(now.effectMarkers).toHaveLength(1)
     expect(now.viewport.rotation).toBe(90)
     expect(now.gridOverlay).toBe(true)
     expect(now.calibration.pixelsPerSquare).toBe(100)
@@ -733,6 +780,102 @@ describe('Send', () => {
   })
 })
 
+describe('Effect Markers reach the Player Screen live', () => {
+  const labelsPlayersSee = (session: Session) => session.playerModel()!.effectMarkers.map((m) => m.label)
+
+  function sentSession() {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'send' })
+    return session
+  }
+
+  it('shows a new Effect Marker to players at once, without a Send', () => {
+    const session = sentSession()
+
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 205, y: 190 }, sizeFt: 20, label: 'Fireball' } })
+
+    expect(session.playerModel()!.effectMarkers).toEqual([expect.objectContaining({ label: 'Fireball', origin: { x: 200, y: 200 }, radiusPx: 400 })])
+  })
+
+  it('shows moves, resizes, rotations, colour and label changes at once', () => {
+    const session = sentSession()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cube', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId!
+
+    session.dispatch({ type: 'updateEffectMarker', markerId, changes: { origin: { x: 300, y: 300 }, rotation: 180, sizeFt: 5, colour: '#00ff00', label: 'Wall' } })
+
+    const [marker] = session.playerModel()!.effectMarkers
+    expect(marker).toMatchObject({ origin: { x: 300, y: 300 }, rotation: 180, sizeFt: 5, colour: '#00ff00', label: 'Wall' })
+    expect(marker).toEqual(session.dmModel().effectMarkers[0])
+  })
+
+  it('hides, shows and deletes an Effect Marker for players at once', () => {
+    const session = sentSession()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Trap' } }).createdId!
+
+    session.dispatch({ type: 'updateEffectMarker', markerId, changes: { hiddenFromPlayers: true } })
+    expect(labelsPlayersSee(session)).toEqual([])
+
+    session.dispatch({ type: 'updateEffectMarker', markerId, changes: { hiddenFromPlayers: false } })
+    expect(labelsPlayersSee(session)).toEqual(['Trap'])
+
+    session.dispatch({ type: 'removeEffectMarker', markerId })
+    expect(labelsPlayersSee(session)).toEqual([])
+  })
+
+  it('shows Undo and Redo of an Effect Marker change at once', () => {
+    const session = sentSession()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Fire' } }).createdId!
+    session.dispatch({ type: 'updateEffectMarker', markerId, changes: { label: 'Smoke' } })
+
+    session.dispatch({ type: 'undo' })
+    expect(labelsPlayersSee(session)).toEqual(['Fire'])
+    session.dispatch({ type: 'undo' })
+    expect(labelsPlayersSee(session)).toEqual([])
+    session.dispatch({ type: 'redo' })
+    expect(labelsPlayersSee(session)).toEqual(['Fire'])
+  })
+
+  it('leaves everything else on the Player Screen as it was Sent', () => {
+    const session = sentSession()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 200, y: 200 } }] }).createdId!
+    session.dispatch({ type: 'send' })
+    const sent = session.playerModel()!
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 300 } })
+
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
+
+    expect({ ...session.playerModel()!, effectMarkers: [] }).toEqual(sent)
+  })
+
+  it('sizes Effect Markers by the DM Screen Calibration, even before the Calibration is Sent', () => {
+    const session = sentSession()
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
+
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 200, y: 200 }, sizeFt: 20 } })
+
+    // 50 px per 5 ft Square is 10 px per foot, as on the DM Screen.
+    expect(session.playerModel()!.effectMarkers[0]).toMatchObject({ radiusPx: 200 })
+    expect(session.playerModel()!.calibration.pixelsPerSquare).toBe(100)
+  })
+
+  it('shows no Effect Markers on a black Player Screen; they appear with the first Map shown', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Fire' } })
+    expect(session.playerModel()).toBeNull()
+
+    session.dispatch({ type: 'send' })
+    expect(labelsPlayersSee(session)).toEqual(['Fire'])
+
+    session.dispatch({ type: 'blackOutPlayerScreen' })
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Smoke' } })
+    expect(session.playerModel()).toBeNull()
+
+    session.dispatch({ type: 'send' })
+    expect(labelsPlayersSee(session)).toEqual(['Fire', 'Smoke'])
+  })
+})
+
 describe('centring the Player Viewport', () => {
   it('is an Unsent Change: players see the new position only after Send', () => {
     const session = sessionWith100pxGrid()
@@ -766,13 +909,13 @@ describe('Unsent Changes', () => {
     expect(new Session().dmModel().unsent).toMatchObject({ count: 0, nothingSent: false })
   })
 
-  it('counts the Map plus every Area and visible Effect Marker before the first Send', () => {
+  it('counts the Map plus every Area before the first Send, but no Effect Markers', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
-    const fireball = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } })
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cube', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true } })
 
-    expect(unsent(session)).toMatchObject({ count: 3, nothingSent: true, areaIds: [hall], effectMarkerIds: [fireball] })
+    expect(unsent(session)).toEqual({ ...unsent(session), count: 2, nothingSent: true, areaIds: [hall], removed: 0 })
   })
 
   it('has none right after a Send', () => {
@@ -784,7 +927,6 @@ describe('Unsent Changes', () => {
       count: 0,
       nothingSent: false,
       areaIds: [],
-      effectMarkerIds: [],
       removed: 0,
       calibration: false,
       playerViewport: false,
@@ -827,34 +969,29 @@ describe('Unsent Changes', () => {
     expect(unsent(session).count).toBe(0)
   })
 
-  it('counts deleted Areas and Effect Markers without tagging them', () => {
+  it('counts deleted Areas without tagging them', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
-    const fireball = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
     session.dispatch({ type: 'send' })
 
     session.dispatch({ type: 'removeArea', areaId: hall })
-    session.dispatch({ type: 'removeEffectMarker', markerId: fireball })
 
-    expect(unsent(session)).toMatchObject({ count: 2, removed: 2, areaIds: [], effectMarkerIds: [] })
+    expect(unsent(session)).toMatchObject({ count: 1, removed: 1, areaIds: [] })
   })
 
-  it('tags Effect Markers players would see change, and ignores edits to ones hidden from players', () => {
+  it('never counts Effect Marker changes, since players already see them', () => {
     const session = sessionWith100pxGrid()
     const fireball = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
     const trap = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cube', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true } }).createdId!
     session.dispatch({ type: 'send' })
 
-    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { sizeFt: 20, label: 'Pit' } })
-    expect(unsent(session).count).toBe(0)
-
-    session.dispatch({ type: 'updateEffectMarker', markerId: fireball, changes: { origin: { x: 500, y: 500 } } })
-    expect(unsent(session)).toMatchObject({ count: 1, effectMarkerIds: [fireball] })
-
-    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'line', origin: { x: 0, y: 0 }, sizeFt: 30 } })
+    session.dispatch({ type: 'updateEffectMarker', markerId: fireball, changes: { origin: { x: 500, y: 500 }, sizeFt: 40, rotation: 90, colour: '#00ff00', label: 'Big' } })
     session.dispatch({ type: 'updateEffectMarker', markerId: fireball, changes: { hiddenFromPlayers: true } })
     session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { hiddenFromPlayers: false } })
-    expect(unsent(session)).toMatchObject({ count: 2, effectMarkerIds: [fireball, trap], removed: 0 })
+    session.dispatch({ type: 'removeEffectMarker', markerId: trap })
+
+    expect(unsent(session)).toMatchObject({ count: 0, removed: 0 })
   })
 
   it('counts Player Viewport moves, rotation, the Player Screen grid overlay and Calibration', () => {
@@ -891,13 +1028,11 @@ describe('Revert to what players see', () => {
   it('discards every Unsent Change so the DM Screen matches the last Send', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
-    const fireball = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
     session.dispatch({ type: 'send' })
     const sentDm = session.dmModel()
 
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
     session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [hallRect] })
-    session.dispatch({ type: 'removeEffectMarker', markerId: fireball })
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
     session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 300 } })
     session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
@@ -908,7 +1043,6 @@ describe('Revert to what players see', () => {
     const dm = session.dmModel()
     expect(dm.unsent.count).toBe(0)
     expect(dm.areas).toEqual([{ id: hall, name: 'Hall', revealed: false, shapes: sentDm.areas[0].shapes }])
-    expect(dm.effectMarkers.map((m) => m.id)).toEqual([fireball])
     expect(dm.calibration).toEqual({ pixelsPerSquare: 100, offsetX: 0, offsetY: 0 })
     expect(dm.viewport).toEqual(sentDm.viewport)
     expect(dm.gridOverlay.player).toBe(false)
@@ -919,7 +1053,7 @@ describe('Revert to what players see', () => {
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
-    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } })
+    session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [hallRect] })
     session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 300 } })
     session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
     const beforeRevert = session.dmModel()
@@ -937,7 +1071,7 @@ describe('Revert to what players see', () => {
     // Undo before the Revert still steps back through ordinary prep edits.
     session.dispatch({ type: 'undo' })
     session.dispatch({ type: 'undo' })
-    expect(session.dmModel().effectMarkers).toEqual([])
+    expect(session.dmModel().areas.map((a) => a.name)).toEqual(['Hall'])
     expect(session.dmModel().areas[0].revealed).toBe(true)
   })
 
@@ -953,65 +1087,49 @@ describe('Revert to what players see', () => {
     expect(session.dmModel().canUndo).toBe(false)
   })
 
-  it('keeps DM-only prep that players cannot see: Area names and Effect Markers hidden from players', () => {
+  it('keeps Area names, which players never see', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
-    const trap = session.dispatch({
-      type: 'addEffectMarker',
-      marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true },
-    }).createdId!
     session.dispatch({ type: 'send' })
-
-    // DM-only prep: none of it is an Unsent Change.
     session.dispatch({ type: 'renameArea', areaId: hall, name: 'Great hall' })
-    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { sizeFt: 30, label: 'Pit trap' } })
-    const ambush = session.dispatch({
-      type: 'addEffectMarker',
-      marker: { kind: 'cube', origin: { x: 500, y: 500 }, sizeFt: 10, hiddenFromPlayers: true },
-    }).createdId!
-    // One Unsent Change, so there is something to revert.
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
-    expect(session.dmModel().unsent.count).toBe(1)
 
     session.dispatch({ type: 'revert' })
 
-    const dm = session.dmModel()
-    expect(dm.unsent.count).toBe(0)
-    expect(dm.areas).toEqual([expect.objectContaining({ id: hall, name: 'Great hall', revealed: false })])
-    expect(dm.effectMarkers.map((m) => ({ id: m.id, sizeFt: m.sizeFt, label: m.label }))).toEqual([
-      { id: trap, sizeFt: 30, label: 'Pit trap' },
-      { id: ambush, sizeFt: 10, label: '' },
-    ])
+    expect(session.dmModel().areas).toEqual([expect.objectContaining({ id: hall, name: 'Great hall', revealed: false })])
   })
 
-  it('discards showing a hidden Effect Marker but keeps the prep done on it while hidden', () => {
+  it('leaves Effect Markers as they are: added, changed, shown and deleted since the Send', () => {
     const session = sessionWith100pxGrid()
-    const trap = session.dispatch({
-      type: 'addEffectMarker',
-      marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true },
-    }).createdId!
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
+    const fire = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
+    const smoke = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 600, y: 600 }, sizeFt: 20 } }).createdId!
+    const trap = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cube', origin: { x: 300, y: 300 }, sizeFt: 10, hiddenFromPlayers: true } }).createdId!
     session.dispatch({ type: 'send' })
-    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { sizeFt: 30, hiddenFromPlayers: false } })
-    expect(session.dmModel().unsent.count).toBe(1)
+    session.dispatch({ type: 'removeEffectMarker', markerId: fire })
+    session.dispatch({ type: 'updateEffectMarker', markerId: smoke, changes: { origin: { x: 800, y: 800 }, label: 'Cloud' } })
+    session.dispatch({ type: 'updateEffectMarker', markerId: trap, changes: { hiddenFromPlayers: false } })
+    const wall = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'line', origin: { x: 0, y: 0 }, sizeFt: 30 } }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    const markersBefore = session.dmModel().effectMarkers
+    const playerBefore = session.playerModel()
 
     session.dispatch({ type: 'revert' })
 
-    const [marker] = session.dmModel().effectMarkers
-    expect(marker).toMatchObject({ id: trap, sizeFt: 30, hiddenFromPlayers: true })
     expect(session.dmModel().unsent.count).toBe(0)
+    expect(session.dmModel().effectMarkers).toEqual(markersBefore)
+    expect(session.dmModel().effectMarkers.map((m) => m.id)).toEqual([smoke, trap, wall])
+    expect(session.playerModel()).toEqual(playerBefore)
   })
 
-  it('brings back an Effect Marker deleted since the Send, and the Area names it had', () => {
+  it('brings back an Area deleted since the Send, keeping the Area names given since', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
     const crypt = session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [hallRect] }).createdId!
-    const fire = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20 } }).createdId!
-    const smoke = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 600, y: 600 }, sizeFt: 20 } }).createdId!
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'removeArea', areaId: hall })
     session.dispatch({ type: 'renameArea', areaId: crypt, name: 'Old crypt' })
-    session.dispatch({ type: 'removeEffectMarker', markerId: fire })
-    expect(session.dmModel().unsent.count).toBe(2)
+    expect(session.dmModel().unsent.count).toBe(1)
 
     session.dispatch({ type: 'revert' })
 
@@ -1021,7 +1139,6 @@ describe('Revert to what players see', () => {
       [hall, 'Hall'],
       [crypt, 'Old crypt'],
     ])
-    expect(dm.effectMarkers.map((m) => m.id)).toEqual([fire, smoke])
   })
 
   it('does nothing before the first Send', () => {
