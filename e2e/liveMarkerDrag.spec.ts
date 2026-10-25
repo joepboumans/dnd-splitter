@@ -30,7 +30,7 @@ async function liveDragSetup(app: ElectronApplication, dm: Page) {
       player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, origin: m.origin, sizeFt: m.sizeFt, rotation: m.rotation }))),
     moveTo: (x: number, y: number) => dm.mouse.move(fit.left + fit.x0 + x * fit.zoom, fit.top + fit.y0 + y * fit.zoom, { steps: 2 }),
     tool: (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true }),
-    addMarkers: (markers: { origin: { x: number; y: number }; label: string; hiddenFromPlayers?: boolean }[]) =>
+    addMarkers: (markers: { origin: { x: number; y: number }; label: string; hiddenFromPlayers?: boolean; kind?: 'sphere' | 'cone'; sizeFt?: number }[]) =>
       dm.evaluate(async (markers) => {
         for (const m of markers) await window.dndSplitter.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', sizeFt: 5, ...m } })
       }, markers),
@@ -106,4 +106,70 @@ test('an Effect Marker hidden from players stays hidden while it is dragged', ()
     await dm.mouse.up()
     await dm.waitForTimeout(300)
     expect(await playersSee()).toEqual([fire(140, 140)])
+  }))
+
+test('dragging a selected Effect Marker\'s handle resizes and turns it live, about its Origin, as one undo step', () =>
+  withApp(async (app, dm) => {
+    const { playersSee, moveTo, addMarkers } = await liveDragSetup(app, dm)
+    await addMarkers([
+      { kind: 'cone', origin: { x: 140, y: 140 }, sizeFt: 10, label: 'Breath' },
+      { origin: { x: 490, y: 490 }, sizeFt: 10, label: 'Fire' },
+    ])
+    const breath = (sizeFt: number, rotation: number) => ({ label: 'Breath', origin: { x: 140, y: 140 }, sizeFt, rotation })
+    const fireOf = (sizeFt: number) => ({ label: 'Fire', origin: { x: 490, y: 490 }, sizeFt, rotation: 0 })
+    await expect.poll(playersSee).toEqual([breath(10, 0), fireOf(10)])
+
+    // Select the cone by its Origin, then drag the handle at its base (10 ft = 2 Squares to the right) downwards.
+    await moveTo(140, 140)
+    await dm.mouse.down()
+    await dm.mouse.up()
+    await moveTo(280, 140)
+    await dm.mouse.down()
+    await moveTo(140, 140 + 210)
+    await expect.poll(playersSee).toEqual([breath(15, 90), fireOf(10)])
+    await dm.mouse.up()
+    await dm.waitForTimeout(300)
+    expect(await playersSee()).toEqual([breath(15, 90), fireOf(10)])
+    await dm.keyboard.press('Control+z')
+    await expect.poll(playersSee).toEqual([breath(10, 0), fireOf(10)])
+
+    // A sphere's handle is on its edge, to the right; it sets only the radius, and Esc puts it back.
+    await moveTo(490, 490)
+    await dm.mouse.down()
+    await dm.mouse.up()
+    await moveTo(630, 490)
+    await dm.mouse.down()
+    await moveTo(490, 490 - 70)
+    await expect.poll(playersSee).toEqual([breath(10, 0), fireOf(5)])
+    await dm.keyboard.press('Escape')
+    await expect.poll(playersSee).toEqual([breath(10, 0), fireOf(10)])
+    await dm.mouse.up()
+    await dm.waitForTimeout(300)
+    expect(await playersSee()).toEqual([breath(10, 0), fireOf(10)])
+  }))
+
+test('a marker just placed with the Cone tool can be resized and turned by its handle without switching to Select', () =>
+  withApp(async (app, dm) => {
+    const { playersSee, moveTo, tool } = await liveDragSetup(app, dm)
+    const cone = (sizeFt: number, rotation: number) => ({ label: '', origin: { x: 140, y: 140 }, sizeFt, rotation })
+    await tool('Cone').click()
+
+    // A click places the default 15 ft cone pointing right; it stays selected with its handle 3 Squares out.
+    await moveTo(140, 140)
+    await dm.mouse.down()
+    await dm.mouse.up()
+    await expect.poll(playersSee).toEqual([cone(15, 0)])
+    await moveTo(140 + 210, 140)
+    await dm.mouse.down()
+    await moveTo(140, 140 + 140)
+    await expect.poll(playersSee).toEqual([cone(10, 90)])
+    await dm.mouse.up()
+    await dm.waitForTimeout(300)
+    expect(await playersSee()).toEqual([cone(10, 90)])
+
+    // A press anywhere else still places a new marker.
+    await moveTo(490, 490)
+    await dm.mouse.down()
+    await dm.mouse.up()
+    await expect.poll(playersSee).toEqual([cone(10, 90), { label: '', origin: { x: 490, y: 490 }, sizeFt: 15, rotation: 0 }])
   }))

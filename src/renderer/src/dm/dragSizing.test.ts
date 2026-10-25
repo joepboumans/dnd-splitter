@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markerDragLabel, markerFromDrag, rectangleDragLabel } from './dragSizing'
+import { draggedMarkerView, dragMarkerHandle, markerDragLabel, markerFromDrag, markerHandles, rectangleDragLabel } from './dragSizing'
 
 const PPS = 100 // pixels per Square (5 ft)
 const origin = { x: 1000, y: 1000 }
@@ -61,5 +61,78 @@ describe('rectangleDragLabel', () => {
 
   it('does not care which way the drag goes', () => {
     expect(rectangleDragLabel({ x: 530, y: 410 }, { x: 330, y: 10 }, calibration)).toBe('2 × 4')
+  })
+})
+
+const placed = (kind: 'sphere' | 'cone' | 'line' | 'cube', sizeFt: number, rotation = 0) => ({ kind, origin, sizeFt, rotation, widthFt: 5 })
+const degrees = (deg: number, distance: number) => ({
+  x: origin.x + distance * Math.cos((deg * Math.PI) / 180),
+  y: origin.y + distance * Math.sin((deg * Math.PI) / 180),
+})
+
+describe('markerHandles', () => {
+  it('puts the size handle at the far end, straight out from the Origin', () => {
+    expect(markerHandles(placed('cone', 20), PPS)).toEqual([{ handle: 'size', at: { x: 1400, y: 1000 } }])
+    expect(markerHandles(placed('cube', 10, 90), PPS)[0].at).toEqual({ x: 1000, y: 1200 })
+    const lineEnd = markerHandles(placed('line', 30, 45), PPS)[0].at
+    expect(lineEnd.x).toBeCloseTo(degrees(45, 600).x)
+    expect(lineEnd.y).toBeCloseTo(degrees(45, 600).y)
+  })
+
+  it('puts a sphere handle on its edge, to the right of the Origin', () => {
+    expect(markerHandles(placed('sphere', 15), PPS)).toEqual([{ handle: 'size', at: { x: 1300, y: 1000 } }])
+  })
+})
+
+describe('dragMarkerHandle', () => {
+  it('sets size and direction from the Origin to the handle, as dragging out does', () => {
+    const dragged = dragMarkerHandle(placed('cone', 20), 'size', { x: 1000, y: 1300 }, PPS, false)
+
+    expect(dragged.changes).toEqual({ sizeFt: 15, rotation: 90 })
+    expect(dragged.label).toBe('15 ft · 3 sq · 90°')
+  })
+
+  it('snaps size to 5 ft and rotation to 15°, or rotates freely with Shift', () => {
+    expect(dragMarkerHandle(placed('line', 30), 'size', degrees(50, 590), PPS, false).changes).toEqual({ sizeFt: 30, rotation: 45 })
+    expect(dragMarkerHandle(placed('line', 30), 'size', degrees(50, 590), PPS, true).changes).toEqual({ sizeFt: 30, rotation: 50 })
+  })
+
+  it('never makes a marker smaller than 5 ft, even dragged onto its Origin', () => {
+    expect(dragMarkerHandle(placed('cube', 20, 45), 'size', origin, PPS, false).changes.sizeFt).toBe(5)
+  })
+
+  it('changes only the radius of a sphere', () => {
+    const dragged = dragMarkerHandle(placed('sphere', 20), 'size', { x: 1000, y: 1240 }, PPS, false)
+
+    expect(dragged.changes).toEqual({ sizeFt: 10 })
+    expect(dragged.label).toBe('10 ft · 2 sq')
+  })
+
+  it('gives back the same size and direction when the handle is dropped where it was', () => {
+    for (const marker of [placed('cone', 15, 300), placed('line', 60, 135), placed('cube', 5, 0)]) {
+      const [{ handle, at }] = markerHandles(marker, PPS)
+      expect(dragMarkerHandle(marker, handle, at, PPS, false).changes).toEqual({ sizeFt: marker.sizeFt, rotation: marker.rotation })
+    }
+  })
+})
+
+describe('draggedMarkerView', () => {
+  const cone = { id: 'm1', ...placed('cone', 10), colour: '#ff0000', label: 'Fire', hiddenFromPlayers: false, outline: [] }
+
+  it('redraws a dragged Effect Marker with its new size, direction and Origin', () => {
+    const view = draggedMarkerView(cone, { sizeFt: 20, rotation: 90, origin: { x: 500, y: 500 } }, PPS)
+
+    expect(view).toMatchObject({ id: 'm1', label: 'Fire', sizeFt: 20, rotation: 90, origin: { x: 500, y: 500 } })
+    expect(view.outline.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))).toEqual([
+      { x: 500, y: 500 },
+      { x: 700, y: 900 },
+      { x: 300, y: 900 },
+    ])
+  })
+
+  it('gives a sphere its new radius in Map pixels', () => {
+    const sphere = { ...cone, kind: 'sphere' as const, radiusPx: 200 }
+
+    expect(draggedMarkerView(sphere, { sizeFt: 15 }, PPS)).toMatchObject({ radiusPx: 300, outline: [] })
   })
 })
