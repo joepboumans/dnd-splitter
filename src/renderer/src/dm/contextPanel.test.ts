@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import type { AreaView, EffectMarkerView } from '../../../core/types'
+import { drawTarget, panelView } from './contextPanel'
+import { emptySelection, selectAreas, selectMarker } from './selectTool'
+
+const area = (id: string, name: string): AreaView => ({ id, name, revealed: false, shapes: [] })
+const hall = area('hall', 'Entrance hall')
+const crypt = area('crypt', 'Crypt')
+const fireball: EffectMarkerView = {
+  id: 'fireball',
+  kind: 'sphere',
+  origin: { x: 0, y: 0 },
+  sizeFt: 20,
+  widthFt: 5,
+  rotation: 0,
+  colour: '#ff7a1a',
+  label: 'Fireball',
+  hiddenFromPlayers: false,
+  radiusPx: 280,
+  outline: [],
+}
+const model = { areas: [hall, crypt], effectMarkers: [fireball] }
+
+describe('what the right panel shows', () => {
+  it('the Areas and Effect Markers lists in the Select tool with nothing selected', () => {
+    expect(panelView(model, emptySelection, 'select')).toEqual({ kind: 'lists' })
+  })
+
+  it('one selected Area, ahead of the tool options', () => {
+    for (const tool of ['select', 'polygon', 'rectangle', 'corners', 'cone'] as const) {
+      expect(panelView(model, selectAreas(['crypt']), tool)).toEqual({ kind: 'area', area: crypt })
+    }
+  })
+
+  it('several selected Areas', () => {
+    expect(panelView(model, selectAreas(['hall', 'crypt']), 'select')).toEqual({ kind: 'areas', areas: [hall, crypt] })
+  })
+
+  it('the selected Effect Marker', () => {
+    expect(panelView(model, selectMarker('fireball'), 'select')).toEqual({ kind: 'marker', marker: fireball })
+    expect(panelView(model, selectMarker('fireball'), 'sphere')).toEqual({ kind: 'marker', marker: fireball })
+  })
+
+  it('Calibrate and Player Viewport options even with a selection, as those tools never act on it', () => {
+    const selection = { areaIds: ['hall'], markerId: 'fireball' }
+    expect(panelView(model, selection, 'calibrate')).toEqual({ kind: 'tool', tool: 'calibrate' })
+    expect(panelView(model, selection, 'viewport')).toEqual({ kind: 'tool', tool: 'viewport' })
+  })
+
+  it('ignores selected ids that no longer exist', () => {
+    expect(panelView(model, selectAreas(['gone', 'hall']), 'select')).toEqual({ kind: 'area', area: hall })
+    expect(panelView(model, { areaIds: ['gone'], markerId: 'gone' }, 'select')).toEqual({ kind: 'lists' })
+  })
+
+  it("the active tool's options when nothing is selected in any other tool", () => {
+    for (const tool of ['viewport', 'polygon', 'rectangle', 'corners', 'sphere', 'cone', 'line', 'cube', 'calibrate'] as const) {
+      expect(panelView(model, emptySelection, tool)).toEqual({ kind: 'tool', tool })
+    }
+  })
+})
+
+describe('the draw target of Polygon and Rectangle', () => {
+  it('adds a Shape to the one selected Area', () => {
+    expect(drawTarget(model.areas, ['crypt'])).toBe('Adds a Shape to Crypt.')
+  })
+
+  it('creates a new Area when no Area, or several, are selected', () => {
+    expect(drawTarget(model.areas, [])).toBe('Creates a new Area.')
+    expect(drawTarget(model.areas, ['hall', 'crypt'])).toBe('Creates a new Area.')
+  })
+})

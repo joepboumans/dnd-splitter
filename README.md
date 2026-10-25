@@ -6,24 +6,42 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 
 ## Using it
 
-1. **Import Map…** a PNG/JPG or a Dungeondraft `.dd2vtt` (its Grid Calibration is read automatically), then pick
-   where to save the Project. Everything autosaves to that `.dndsplit` file; the last Project reopens on launch.
-2. Fit the Grid in **Grid Calibration**: type pixels per Square and offset, or **Click two corners…**.
-3. Draw Areas with **Polygon** (P) or **Rectangle** (B). Corners snap to the Grid. With one Area selected, new
-   Shapes are added to it. New Areas start hidden.
-4. In play, click an Area to reveal/hide it (**Reveal** tool, S). Shift-click selects several for a bulk reveal.
-5. Move the Player Viewport with the **Player Viewport** tool (V) or arrow keys, jump it to where you are looking
-   with **Centre on my view** (F), or rotate it in the Player Screen panel. Set the Player Display's diagonal there
-   too (default 58 cm); it applies at once.
-6. Place Effect Markers (M): sphere, cone, line or cube. Drag to move, R/Shift+R to rotate, Delete to remove.
-7. **Show Player Screen**, then press **Send** whenever players should see your changes. The Player Screen changes
-   only on Send: it is black until the first one, and goes black again when you open a Project or import a Map.
-   The button reads **Send N changes**, and Areas and Effect Markers players can't see yet are tagged *unsent*.
+The DM Screen has a top bar (File, Player Screen, undo/redo, Revert, Centre on my view and Send), a tool rail on the
+left, and a right panel that shows the selection, else the active tool's options, else the Areas and Effect Markers
+lists. Hover a rail icon for its name, shortcut and how to use it.
 
-Ctrl+Z / Ctrl+Shift+Z undo and redo prep edits. Reveals are never undone.
+1. Open the **File** dialog (folder icon) and **Import Map…** a PNG/JPG or a Dungeondraft `.dd2vtt` (its Grid
+   Calibration is read automatically), then pick where to save the Project. Everything autosaves to that
+   `.dndsplit` file; the last Project reopens on launch. **Open…** and **Save as…** are there too.
+2. Fit the Grid with the **Calibrate** tool (C, at the bottom of the rail): type pixels per Square and offset in its
+   panel, or click two Grid corners on the Map and enter how many Squares apart they are, then **Apply**.
+3. Draw Areas with **Polygon** (P) or **Rectangle** (B); **Edit corners** (E) moves the corners of the selected
+   Area. Corners snap to the Grid. With one Area selected, new Shapes are added to it, else they make a new Area.
+   New Areas start hidden.
+4. In play, double-click an Area to reveal/hide it (**Select** tool, S, the default). A single click only selects;
+   Shift-click selects several for a bulk reveal in the right panel. Drag empty space to pan.
+5. Move the Player Viewport with the **Player Viewport** tool (V) or arrow keys, or jump it to where you are looking
+   with **Centre on my view** (F). Rotate it in the Player Viewport tool's options in the right panel. Set the
+   Player Display's diagonal (inches or cm; default 58 cm, about 23") in the **Player Screen** dialog (monitor icon).
+   The resolution is detected from the Player Display in real panel pixels, whatever the OS display scaling; type
+   another to override it (Windowed, the typed one is used) or press **Use detected**. These apply at once.
+6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools (M cycles through them): drag
+   from the Origin, the length sets the size and the direction the rotation (Shift for free rotation); a click
+   places the default size. Select one to edit it in the right panel; drag to move, drag the handle at its far end (a
+   sphere's edge) to resize and turn it about its Origin, R/Shift+R to rotate, Delete to remove. Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they
+   appear or go; players watch a drag as it happens, and Esc mid-drag puts their screen back as it was. Tick
+   **Hidden from players** to prepare one out of sight.
+7. **Show Player Screen** in the Player Screen dialog and pick the Player Display (or Windowed), then press **Send**
+   whenever players should see your changes. Apart from Effect Markers, the Player Screen changes only on Send: it
+   is black until the first one, and goes black again when you open a Project or import a Map (Effect Markers
+   come back with the next Map shown). The button reads **Send N changes**, and Areas players can't see yet are
+   tagged *unsent*. **Revert** puts your screen back to what players see, leaving Effect Markers as they are.
 
-On launch the Player Screen opens fullscreen on the one extra display; with several you are asked which one, and
-with none it opens as a normal window.
+Ctrl+Z / Ctrl+Shift+Z undo and redo prep edits and Revert. Reveals are never undone.
+
+The Player Screen starts Hidden. Showing it asks which monitor is the Player Display (**Identify** flashes each
+monitor's number); it opens Fullscreen there, or Windowed next to the DM Screen. Escape on a Fullscreen Player
+Screen drops it to Windowed.
 
 ## Development
 
@@ -32,7 +50,7 @@ Needs Node 18+.
 ```sh
 npm install
 npm run dev          # run with hot reload
-npm test             # Session core tests (Vitest)
+npm test             # unit tests (Vitest)
 npm run typecheck
 npm run test:e2e     # builds, then the Playwright Electron smoke test
 npm run dist:linux   # AppImage in release/
@@ -42,7 +60,7 @@ npm run dist:win     # NSIS installer in release/ (build on Windows)
 Code layout:
 
 - `src/core/`: the Session core. Pure TypeScript, no Electron/DOM/PixiJS. Commands in, DM and Player Screen models
-  out, plus `.dndsplit` save/load. All behaviour tests live here.
+  out, plus `.dndsplit` save/load. Most behaviour tests live here.
 - `src/main/`: Electron main process. Owns the Session, picks the Player Display, autosaves, and pushes models to
   both windows over IPC.
 - `src/preload/`: the `window.dndSplitter` bridge.

@@ -1,4 +1,4 @@
-import type { EffectKind, Point } from './types'
+import type { EffectKind, EffectMarkerView, InProgressEffectMarker, Point } from './types'
 
 export const FEET_PER_SQUARE = 5
 
@@ -26,7 +26,39 @@ export function effectOutline(kind: EffectKind, origin: Point, sizePx: number, w
   }
 }
 
+/** An Effect Marker's own fields: everything in its view except what is drawn from them. */
+export type EffectMarkerFields = Omit<EffectMarkerView, 'radiusPx' | 'outline'>
+
+/**
+ * How an Effect Marker is drawn at a Calibration's `pixelsPerSquare`: its feet turned into Map pixels, as a radius
+ * for a sphere and an outline for the rest. The one place marker sizes in feet become pixels, for the Session and
+ * for the DM Screen's mid-drag preview alike.
+ */
+export function effectMarkerView(marker: EffectMarkerFields, pixelsPerSquare: number): EffectMarkerView {
+  const { id, kind, origin, sizeFt, widthFt, rotation, colour, label, hiddenFromPlayers } = marker
+  const pxPerFoot = pixelsPerSquare / FEET_PER_SQUARE
+  const sizePx = sizeFt * pxPerFoot
+  return {
+    id,
+    kind,
+    origin: { ...origin },
+    sizeFt,
+    widthFt,
+    rotation,
+    colour,
+    label,
+    hiddenFromPlayers,
+    ...(kind === 'sphere' ? { radiusPx: sizePx } : {}),
+    outline: effectOutline(kind, origin, sizePx, widthFt * pxPerFoot, rotation),
+  }
+}
+
 export function normaliseRotation(deg: number): number {
   const r = deg % 360
   return r < 0 ? r + 360 : r
+}
+
+/** Whether an in-progress Effect Marker changes an existing marker, rather than being a new one dragged out. */
+export function isMarkerChange(inProgress: InProgressEffectMarker): inProgress is Extract<InProgressEffectMarker, { markerId: string }> {
+  return 'markerId' in inProgress
 }

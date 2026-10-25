@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 2
+export const FORMAT_VERSION = 3
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -14,19 +14,25 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
   // Format 2 saves the last Send (ADR 0006). Format 1 did not, so treat what the Project held as what players had
   // seen; with no Map there was nothing to see.
   1: (state, hasMap) => {
-    const prep = state.prep as { calibration: unknown; areas: unknown; markers: unknown }
+    const prep = state.prep as { calibration: unknown; areas: unknown }
     const gridOverlay = state.gridOverlay as { player: boolean }
     const sent = hasMap
       ? {
           calibration: prep.calibration,
           areas: prep.areas,
-          markers: prep.markers,
           revealedAreaIds: state.revealedAreaIds,
           viewport: state.viewport,
           gridOverlay: gridOverlay.player,
         }
       : null
     return structuredClone({ ...state, sent })
+  },
+  // Format 3 keeps one set of Effect Markers (ADR 0008): players see the current ones, so the Sent copy goes.
+  2: (state) => {
+    const sent = state.sent as Record<string, unknown> | null
+    if (!sent) return state
+    const { markers: _sentMarkers, ...rest } = sent
+    return { ...state, sent: rest }
   },
 }
 

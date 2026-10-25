@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
-import { playerBrowserWindow, withApp } from './electronApp'
+import { playerBrowserWindow, playerScreenSettings, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const hasPlayerScreen = async (app: ElectronApplication) => (await playerBrowserWindow(app)).evaluate((w) => !!w)
@@ -13,24 +13,25 @@ test('the DM can show and hide the Player Screen, and its X hides it in Windowed
       await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Show and hide' })
     }, png)
 
-    const show = dm.getByRole('button', { name: 'Show Player Screen' })
-    const hide = dm.getByRole('button', { name: 'Hide Player Screen' })
+    // Show and Hide live in the Player Screen dialog, which closes while the monitor picker asks where to show it.
+    const show = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Show Player Screen' })
+    const hide = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Hide Player Screen' })
     const send = dm.getByRole('button', { name: /^Send/ })
 
     // Show → Hide.
-    await show.click()
-    await dm.getByRole('button', { name: 'A normal window' }).click()
+    await (await show()).click()
+    await dm.getByRole('button', { name: 'Windowed' }).click()
     await expect.poll(() => hasPlayerScreen(app), { timeout: 20_000 }).toBe(true)
     await expect.poll(() => playerScreenVisible(app), { timeout: 10_000 }).toBe(true)
     await expect(send).toBeEnabled()
-    await hide.click()
+    await (await hide()).click()
     await expect.poll(() => hasPlayerScreen(app)).toBe(false)
-    await expect(show).toBeVisible()
+    await expect(await show()).toBeVisible()
     await expect(send).toBeDisabled()
 
     // Show goes through the picker again; then the Windowed X hides the Player Screen instead of being blocked.
-    await show.click()
-    await dm.getByRole('button', { name: 'A normal window' }).click()
+    await (await show()).click()
+    await dm.getByRole('button', { name: 'Windowed' }).click()
     await expect.poll(() => hasPlayerScreen(app), { timeout: 20_000 }).toBe(true)
     const player = await playerBrowserWindow(app)
     const windowed = await player.evaluate((w) => ({
@@ -42,6 +43,6 @@ test('the DM can show and hide the Player Screen, and its X hides it in Windowed
     expect(windowed).toEqual({ minimizable: true, maximizable: true, resizable: true, movable: true })
     await player.evaluate((w) => w!.close())
     await expect.poll(() => hasPlayerScreen(app)).toBe(false)
-    await expect(show).toBeVisible()
+    await expect(await show()).toBeVisible()
     await expect(send).toBeDisabled()
   }))

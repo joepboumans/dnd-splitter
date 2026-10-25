@@ -1,11 +1,11 @@
 import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, type Display, type WebContents } from 'electron'
-import { Session, type Command } from '../core'
+import { Session, usableResolution, type Command } from '../core'
 import { IPC, type AppStatus, type DispatchResponse } from '../shared/api'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
-import { decidePlayerDisplay } from './displays'
+import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
@@ -93,11 +93,15 @@ function broadcast() {
     sendMapImage(dmWindow.webContents)
     dmWindow.webContents.send(IPC.dmModel, session.dmModel())
   }
+  sendPlayerModel()
+  sendStatus()
+}
+
+function sendPlayerModel() {
   if (playerWindow && !playerWindow.isDestroyed()) {
     sendMapImage(playerWindow.webContents)
     playerWindow.webContents.send(IPC.playerModel, session.playerModel())
   }
-  sendStatus()
 }
 
 /** Every monitor numbered and named by position (see nameDisplays), in number order. */
@@ -112,17 +116,16 @@ function status(): AppStatus {
     filePath,
     dirty: autosaver.pending,
     lastError,
-    displays: namedDisplays().map(({ id, number, name, display }) => ({
-      id,
-      number,
-      name,
-      width: display.bounds.width,
-      height: display.bounds.height,
-      dmScreen: id === dmDisplayId,
-    })),
+    displays: namedDisplays().map(({ id, number, name, display }) => {
+      const { widthPx, heightPx } = physicalResolution(display)
+      return { id, number, name, width: widthPx, height: heightPx, dmScreen: id === dmDisplayId }
+    }),
     playerDisplayId,
     needsDisplayPick,
     playerScreenShown,
+    detectedResolution: detectedResolution(),
+    resolutionOverride: settings.resolutionOverride,
+    diagonalUnit: settings.diagonalUnit,
   }
 }
 
@@ -163,6 +166,8 @@ function createDmWindow() {
     backgroundColor: '#15171c',
     webPreferences: webPreferences(),
   })
+  // WSLg's window decorations have no maximize button, so start big; un-maximizing gives the size above.
+  dmWindow.maximize()
   // Keep the DM Screen mark in the picker on the right monitor while the DM drags the window around.
   let moveTimer: ReturnType<typeof setTimeout> | null = null
   dmWindow.on('move', () => {
@@ -247,14 +252,22 @@ function dropToWindowedOnEscape(win: BrowserWindow) {
   })
 }
 
-/** Table Scale depends on the real Player Display's resolution, so keep the Session in step with it. */
-function syncDisplayResolution() {
+/** The Player Display's real panel resolution, or null when Windowed. */
+function detectedResolution() {
   const display = screen.getAllDisplays().find((d) => d.id === playerDisplayId)
-  if (!display) return
-  const { width, height } = display.bounds
+  return display ? physicalResolution(display) : null
+}
+
+/**
+ * Table Scale depends on the Player Display's real resolution, so keep the Session in step with it: the DM's typed
+ * resolution if any, else the detected one. Windowed with nothing typed keeps whatever the Project already holds.
+ */
+function syncDisplayResolution() {
+  const resolution = tableScaleResolution(detectedResolution(), settings.resolutionOverride)
+  if (!resolution) return
   const current = session.dmModel().display
-  if (current.widthPx !== width || current.heightPx !== height) {
-    session.dispatch({ type: 'setDisplay', widthPx: width, heightPx: height })
+  if (current.widthPx !== resolution.widthPx || current.heightPx !== resolution.heightPx) {
+    session.dispatch({ type: 'setDisplay', ...resolution })
     autosaver.schedule()
   }
 }
@@ -316,7 +329,10 @@ function registerIpc() {
     try {
       if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Player Screen before Sending')
       const result = session.dispatch(command)
-      changed()
+      // An in-progress Effect Marker only changes what players see: nothing to save, and the DM Screen draws its
+      // own, so at pointer rate only the Player Screen is updated.
+      if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
+      else changed()
       return { ok: true, result }
     } catch (error) {
       return { ok: false, error: (error as Error).message }
@@ -402,6 +418,22 @@ function registerIpc() {
       syncDisplayResolution()
     }
     broadcast()
+  })
+
+  // Like the diagonal, these describe the physical Player Display, so they apply at once (ADR 0006).
+  ipcMain.handle(IPC.setResolutionOverride, (_event, resolution: Settings['resolutionOverride']) => {
+    const usable = usableResolution(resolution)
+    if (resolution && !usable) throw new Error('Resolution must be positive')
+    settings.resolutionOverride = usable
+    writeSettings(settingsPath(), settings)
+    syncDisplayResolution()
+    broadcast()
+  })
+
+  ipcMain.handle(IPC.setDiagonalUnit, (_event, unit: Settings['diagonalUnit']) => {
+    settings.diagonalUnit = unit === 'cm' ? 'cm' : 'in'
+    writeSettings(settingsPath(), settings)
+    sendStatus()
   })
 
   ipcMain.handle(IPC.showPlayerScreen, () => showPlayerScreen())

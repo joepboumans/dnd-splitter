@@ -1,0 +1,218 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
+import type { DmScreenModel } from '../../../core/types'
+import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
+import { displayLabel } from '../../../shared/displayNames'
+import { api } from '../api'
+import { NumberField } from './fields'
+import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
+
+/** "All changes saved", "Saving…" or the last save error. */
+export function saveStatusText(status: AppStatus | null): string {
+  return status?.lastError ? status.lastError : status?.dirty ? 'Saving…' : 'All changes saved'
+}
+
+/** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    // Capture phase, so Esc closes the dialog without also reaching the DM Screen's own shortcuts.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      close.current()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal" role="dialog" aria-label={title}>
+        <h2>{title}</h2>
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+export function FileDialog({
+  model,
+  status,
+  report,
+  onClose,
+}: {
+  model: DmScreenModel | null
+  status: AppStatus | null
+  report: (r: DispatchResponse) => DispatchResponse
+  onClose: () => void
+}) {
+  const run = (action: () => Promise<DispatchResponse>) => () =>
+    action()
+      .then(report)
+      .then((r) => r.ok && onClose())
+  return (
+    <Dialog title="File" onClose={onClose}>
+      {model?.map && <p className="project-name">{model.projectName}</p>}
+      <p className={`muted small ${status?.lastError ? 'error' : ''}`}>
+        {status?.filePath ? <span title={status.filePath}>{status.filePath}</span> : 'Not saved to a file yet: autosaving to the app’s unsaved-Projects folder. Use Save as… to pick a place.'}
+        <br />
+        {saveStatusText(status)}
+      </p>
+      <div className="row wrap">
+        <button onClick={run(api.importMap)}>Import Map…</button>
+        <button onClick={run(api.openProject)}>Open…</button>
+        <button onClick={run(api.saveProjectAs)}>Save as…</button>
+      </div>
+    </Dialog>
+  )
+}
+
+export function PlayerScreenDialog({
+  model,
+  status,
+  dispatch,
+  onShow,
+  onClose,
+}: {
+  model: DmScreenModel
+  status: AppStatus | null
+  dispatch: Dispatch
+  /** Starts showing the Player Screen, which first asks where it should go. */
+  onShow: () => void
+  onClose: () => void
+}) {
+  const { display, gridOverlay } = model
+  const unit = status?.diagonalUnit ?? 'in'
+  const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
+  return (
+    <Dialog title="Player Screen" onClose={onClose}>
+      {status?.playerScreenShown ? (
+        <button onClick={() => api.hidePlayerScreen()} title="Close the Player Screen. Showing it again asks where it should go.">
+          Hide Player Screen
+        </button>
+      ) : (
+        <button disabled={!model.map} onClick={onShow} title="Open the Player Screen. It shows the last Send, or black until your first Send.">
+          Show Player Screen
+        </button>
+      )}
+      <label className="field">
+        <span>Player Display</span>
+        <select value={status?.playerDisplayId ?? ''} onChange={(e) => api.choosePlayerDisplay(e.target.value === '' ? null : Number(e.target.value))}>
+          <option value="">Windowed</option>
+          {status?.displays.map((d) => (
+            <option key={d.id} value={d.id}>
+              {displayLabel(d)}
+            </option>
+          ))}
+        </select>
+        <button onClick={() => api.identifyDisplays()} title="Briefly show each monitor's number on it, matching the numbers here.">
+          Identify
+        </button>
+      </label>
+      <ResolutionField
+        value={display}
+        onCommit={(resolution) => api.setResolutionOverride(resolution)}
+        detected={status?.detectedResolution ?? null}
+        source={source}
+      />
+      <div className="row">
+        <NumberField
+          label="Diagonal"
+          value={diagonalInUnit(display.diagonalCm, unit)}
+          step={0.1}
+          min={1}
+          onCommit={(value) => dispatch({ type: 'setDisplay', diagonalCm: diagonalToCm(value, unit) })}
+        />
+        <div className="segmented" role="group" aria-label="Diagonal unit">
+          {(['in', 'cm'] as DiagonalUnit[]).map((u) => (
+            <button key={u} className={unit === u ? 'active' : ''} aria-pressed={unit === u} onClick={() => api.setDiagonalUnit(u)}>
+              {u}
+            </button>
+          ))}
+        </div>
+      </div>
+      {status && status.playerDisplayId === null && (
+        <p className="muted small">
+          {source === 'typed'
+            ? 'The Player Screen is Windowed, so Table Scale uses the resolution typed above and is only a preview.'
+            : 'The Player Screen is Windowed, so there is no Player Display to detect a resolution from: Table Scale keeps the one last detected, and is only a preview. Type a resolution to use another.'}{' '}
+          Pick the Player Display above for true one-inch Squares.
+        </p>
+      )}
+      <p className="muted small" title="Pixels per inch of the Player Display, and the whole Squares it shows at one Square per inch">
+        {tableScaleReadout(display)}
+      </p>
+      <label className="check">
+        <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />
+        Grid on DM Screen
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={gridOverlay.player} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'player', visible: e.target.checked })} />
+        Grid on Player Screen
+      </label>
+    </Dialog>
+  )
+}
+
+/**
+ * The Player Display's resolution in real panel pixels, labelled with where it comes from. Typing one overrides the
+ * detected resolution; "Use detected" goes back to it. Commits on Enter, or once focus leaves both fields, so moving
+ * from width to height never sends a half-typed resolution.
+ */
+function ResolutionField({
+  value,
+  onCommit,
+  detected,
+  source,
+}: {
+  value: Resolution
+  onCommit: (resolution: Resolution) => void
+  /** Null when Windowed: then the typed resolution is the only source. */
+  detected: Resolution | null
+  source: ReturnType<typeof resolutionSource>
+}) {
+  const [width, setWidth] = useState(String(value.widthPx))
+  const [height, setHeight] = useState(String(value.heightPx))
+  useEffect(() => {
+    setWidth(String(value.widthPx))
+    setHeight(String(value.heightPx))
+  }, [value.widthPx, value.heightPx])
+  const commit = () => {
+    const next = usableResolution({ widthPx: Number(width), heightPx: Number(height) })
+    if (next && (next.widthPx !== value.widthPx || next.heightPx !== value.heightPx)) return onCommit(next)
+    setWidth(String(value.widthPx))
+    setHeight(String(value.heightPx))
+  }
+  const input = (label: string, text: string, set: (text: string) => void) => (
+    <input
+      type="number"
+      aria-label={label}
+      value={text}
+      step={1}
+      min={1}
+      className="resolution"
+      onChange={(e) => set(e.target.value)}
+      onKeyDown={(e) => e.key === 'Enter' && commit()}
+    />
+  )
+  return (
+    <div className="field" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && commit()}>
+      <span>Resolution</span>
+      {input('Resolution width', width, setWidth)}
+      <span className="suffix">×</span>
+      {input('Resolution height', height, setHeight)}
+      <span className="suffix">px</span>
+      <span className="suffix muted" aria-label="Resolution source">
+        {source}
+      </span>
+      <button
+        disabled={source !== 'typed' || !detected}
+        onClick={() => api.setResolutionOverride(null)}
+        title={detected ? `Use the Player Display's own resolution, ${detected.widthPx}×${detected.heightPx}` : 'Windowed: there is no Player Display to detect a resolution from'}
+      >
+        Use detected
+      </button>
+    </div>
+  )
+}

@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Command, DmScreenModel, EffectKind, Point, Rotation, ShapeInput, UnsentChanges } from '../../../core/types'
+import type { Command, DmScreenModel, Point, ShapeInput, UnsentChanges } from '../../../core/types'
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
-import { MapView, type Tool } from './MapView'
-import { AreasPanel, CalibrationPanel, EffectMarkersPanel, PlayerScreenPanel, ProjectPanel } from './panels'
-
-const TOOLS: { tool: Tool; label: string; key: string; hint: string }[] = [
-  { tool: 'select', label: 'Reveal', key: 's', hint: 'Click an Area to reveal/hide it. Shift-click to select several. Drag to pan; drag an Effect Marker to move it.' },
-  { tool: 'viewport', label: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; it snaps to whole Squares. Arrow keys nudge it one Square.' },
-  { tool: 'polygon', label: 'Polygon', key: 'p', hint: 'Click Grid corners; click the first corner, double-click or press Enter to finish. Esc cancels.' },
-  { tool: 'rectangle', label: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner.' },
-  { tool: 'corners', label: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid.' },
-  { tool: 'marker', label: 'Effect Marker', key: 'm', hint: 'Click to place an Effect Marker at a Grid intersection.' },
-  { tool: 'calibrate', label: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' },
-]
+import { Folder, Locate, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
+import { MapView } from './MapView'
+import { ToolRail } from './ToolRail'
+import { mapViewTool, toolForKey, type RailTool } from './tools'
+import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
+import { ContextPanel } from './panels'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -27,7 +22,6 @@ function describeUnsent(u: UnsentChanges): string {
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   const parts = [
     u.areaIds.length > 0 && plural(u.areaIds.length, 'Area'),
-    u.effectMarkerIds.length > 0 && plural(u.effectMarkerIds.length, 'Effect Marker'),
     u.removed > 0 && `${u.removed} deleted`,
     u.playerViewport && 'Player Viewport',
     u.gridOverlay && 'grid overlay',
@@ -41,19 +35,23 @@ export function App() {
   const viewRef = useRef<MapView | null>(null)
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
-  const [tool, setTool] = useState<Tool>('select')
-  const [markerKind, setMarkerKind] = useState<EffectKind>('sphere')
-  const [selectedAreaIds, setSelectedAreaIds] = useState<string[]>([])
-  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null)
+  const [tool, setTool] = useState<RailTool>('select')
+  const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
   const [pickingDisplay, setPickingDisplay] = useState(false)
+  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
   const modelRef = useRef(model)
   modelRef.current = model
-  const selectedRef = useRef(selectedAreaIds)
-  selectedRef.current = selectedAreaIds
-  const selectedMarkerIdRef = useRef(selectedMarkerId)
-  selectedMarkerIdRef.current = selectedMarkerId
+  const toolRef = useRef(tool)
+  toolRef.current = tool
+  const selectionRef = useRef(selection)
+  selectionRef.current = selection
+  const setSelection = useCallback((next: Selection) => {
+    // Keep the ref current too: the two clicks of a double-click arrive before React re-renders.
+    selectionRef.current = next
+    setSelectionState(next)
+  }, [])
 
   const report = useCallback((response: DispatchResponse) => {
     if (!response.ok) setError(response.error)
@@ -65,37 +63,34 @@ export function App() {
   useEffect(() => {
     const view = new MapView(hostRef.current!, {
       onAreaClick(areaId, shift) {
-        if (shift) {
-          setSelectedAreaIds((ids) => (ids.includes(areaId) ? ids.filter((id) => id !== areaId) : [...ids, areaId]))
-          return
-        }
+        setSelection(clickArea(selectionRef.current, areaId, shift))
+      },
+      onAreaDoubleClick(areaId) {
         const area = modelRef.current?.areas.find((a) => a.id === areaId)
-        setSelectedAreaIds([areaId])
-        setSelectedMarkerId(null)
-        if (area) dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: !area.revealed })
+        if (!area) return
+        const { selection, command } = doubleClickArea(selectionRef.current, area)
+        setSelection(selection)
+        dispatch(command)
       },
       onEmptyClick(shift) {
-        if (!shift) {
-          setSelectedAreaIds([])
-          setSelectedMarkerId(null)
-        }
+        if (!shift) setSelection(emptySelection)
       },
       onMarkerSelect(markerId) {
-        setSelectedMarkerId(markerId)
+        setSelection(selectMarker(markerId))
       },
+      /** The new marker is selected and the tool stays active so more can be placed. */
       onMarkerPlaced(markerId) {
-        setSelectedMarkerId(markerId)
-        setTool('select')
+        setSelection(selectMarker(markerId))
       },
       onShapeDrawn(shape: ShapeInput) {
-        const selected = selectedRef.current
+        const selected = selectionRef.current.areaIds
         if (selected.length === 1) {
           dispatch({ type: 'addShape', areaId: selected[0], shape })
           return
         }
         const name = `Area ${(modelRef.current?.areas.length ?? 0) + 1}`
         dispatch({ type: 'addArea', name, shapes: [shape] }).then((r) => {
-          if (r.ok && r.result.createdId) setSelectedAreaIds([r.result.createdId])
+          if (r.ok && r.result.createdId) setSelection(selectAreas([r.result.createdId]))
         })
       },
       onCalibrationPoints: setCalibrationPoints,
@@ -115,18 +110,24 @@ export function App() {
       unsubscribers.forEach((u) => u())
       view.destroy()
     }
-  }, [dispatch])
+  }, [dispatch, setSelection])
 
-  useEffect(() => viewRef.current?.setTool(tool, markerKind), [tool, markerKind])
-  useEffect(() => viewRef.current?.setSelection({ areaIds: selectedAreaIds, markerId: selectedMarkerId }), [selectedAreaIds, selectedMarkerId])
+  useEffect(() => {
+    const { tool: viewTool, markerKind } = mapViewTool(tool)
+    viewRef.current?.setTool(viewTool, markerKind)
+    // The map view drops its calibration corners on a tool change; keep the panel's two-corner flow in step.
+    setCalibrationPoints([])
+  }, [tool])
+  useEffect(() => viewRef.current?.setSelection(selection), [selection])
 
   // Drop selections that no longer exist (after undo, delete or opening another Project).
   useEffect(() => {
     if (!model) return
-    const areaIds = new Set(model.areas.map((a) => a.id))
-    setSelectedAreaIds((ids) => (ids.every((id) => areaIds.has(id)) ? ids : ids.filter((id) => areaIds.has(id))))
-    if (selectedMarkerId && !model.effectMarkers.some((m) => m.id === selectedMarkerId)) setSelectedMarkerId(null)
-  }, [model, selectedMarkerId])
+    const current = selectionRef.current
+    const areaIds = current.areaIds.filter((id) => model.areas.some((a) => a.id === id))
+    const markerId = current.markerId && model.effectMarkers.some((m) => m.id === current.markerId) ? current.markerId : null
+    if (areaIds.length !== current.areaIds.length || markerId !== current.markerId) setSelection({ areaIds, markerId })
+  }, [model, setSelection])
 
   /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
   const centreOnMyView = useCallback(() => {
@@ -137,7 +138,7 @@ export function App() {
     const unsent = modelRef.current?.unsent
     if (!unsent || unsent.count === 0) return
     const changes = `${unsent.count} Unsent Change${unsent.count === 1 ? '' : 's'}`
-    if (confirm(`Discard ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
+    if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
   }, [dispatch])
 
   // Keyboard shortcuts.
@@ -155,13 +156,13 @@ export function App() {
         dispatch({ type: 'redo' })
       } else if (e.key === 'Escape') {
         viewRef.current?.cancelDraft()
+        if (mapViewTool(toolRef.current).tool === 'marker') setTool('select')
         setCalibrationPoints([])
-        setSelectedAreaIds([])
-        setSelectedMarkerId(null)
+        setSelection(emptySelection)
       } else if (e.key === 'Enter') {
         viewRef.current?.finishPolygon()
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedMarkerIdRef.current) {
-        dispatch({ type: 'removeEffectMarker', markerId: selectedMarkerIdRef.current })
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {
+        dispatch({ type: 'removeEffectMarker', markerId: selectionRef.current.markerId })
       } else if (e.key.startsWith('Arrow') && m) {
         e.preventDefault()
         const { square } = m.viewport
@@ -171,19 +172,19 @@ export function App() {
           type: 'movePlayerViewport',
           topLeft: { x: m.calibration.offsetX + (square.col + step[0]) * pps, y: m.calibration.offsetY + (square.row + step[1]) * pps },
         })
-      } else if (e.key.toLowerCase() === 'r' && selectedMarkerIdRef.current && m) {
-        const marker = m.effectMarkers.find((x) => x.id === selectedMarkerIdRef.current)
+      } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
+        const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
       } else if (e.key.toLowerCase() === 'f' && !ctrl && !e.altKey) {
         centreOnMyView()
       } else if (!ctrl && !e.altKey) {
-        const match = TOOLS.find((t) => t.key === e.key.toLowerCase())
-        if (match) setTool(match.tool)
+        const next = toolForKey(e.key, toolRef.current)
+        if (next) setTool(next)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, centreOnMyView])
+  }, [dispatch, centreOnMyView, setSelection])
 
   useEffect(() => {
     if (!error) return
@@ -197,48 +198,42 @@ export function App() {
     await api.showPlayerScreen()
   }
 
-  const activeTool = TOOLS.find((t) => t.tool === tool)!
-  const drawTarget =
-    (tool === 'polygon' || tool === 'rectangle') && model
-      ? selectedAreaIds.length === 1
-        ? `Adds a Shape to “${model.areas.find((a) => a.id === selectedAreaIds[0])?.name}”.`
-        : 'Creates a new Area (select one Area first to add a Shape to it).'
-      : ''
-
   return (
     <div className="app">
       <header className="toolbar">
         <div className="tools">
-          {TOOLS.map((t) => (
-            <button key={t.tool} className={t.tool === tool ? 'active' : ''} onClick={() => setTool(t.tool)} title={`${t.hint} (${t.key.toUpperCase()})`}>
-              {t.label}
-            </button>
-          ))}
-          {tool === 'marker' && (
-            <select value={markerKind} onChange={(e) => setMarkerKind(e.target.value as EffectKind)} aria-label="Effect Marker kind">
-              <option value="sphere">Sphere</option>
-              <option value="cone">Cone</option>
-              <option value="line">Line</option>
-              <option value="cube">Cube</option>
-            </select>
-          )}
-        </div>
-        <div className="tools">
-          <button disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
-            Undo
+          <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as`}>
+            <Folder size={18} />
           </button>
-          <button disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
-            Redo
+          <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
+            <Monitor size={18} />
           </button>
-          <button disabled={!model?.map} onClick={centreOnMyView} title="Centre the Player Viewport on where you are looking. Players see it after your next Send. (F)">
-            Centre on my view
+          <span className={`save-status muted small ${status?.lastError ? 'error' : ''}`} title={status?.filePath ?? undefined}>
+            {saveStatusText(status)}
+          </span>
+          <button className="icon" aria-label="Undo" disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
+            <Undo2 size={18} />
+          </button>
+          <button className="icon" aria-label="Redo" disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
+            <Redo2 size={18} />
           </button>
           <button
+            className="icon"
+            aria-label="Revert"
             disabled={!model?.map || model.unsent.nothingSent || model.unsent.count === 0}
             onClick={revertToPlayers}
-            title="Discard your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)"
+            title={`Revert\nRevert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
           >
-            Revert
+            <RotateCcw size={18} />
+          </button>
+          <button
+            className="icon"
+            aria-label="Centre on my view"
+            disabled={!model?.map}
+            onClick={centreOnMyView}
+            title={`Centre on my view (F)\nCentre the Player Viewport on where you are looking. Players see it after your next Send.`}
+          >
+            <Locate size={18} />
           </button>
           <button
             className="primary"
@@ -246,7 +241,7 @@ export function App() {
             onClick={() => dispatch({ type: 'send' })}
             title={
               status?.playerScreenShown
-                ? `Show players what is on your screen now. Nothing reaches the Player Screen until you Send.${model ? `\n${describeUnsent(model.unsent)}` : ''}`
+                ? `Show players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.${model ? `\n${describeUnsent(model.unsent)}` : ''}`
                 : 'Show the Player Screen first.'
             }
           >
@@ -254,10 +249,8 @@ export function App() {
           </button>
         </div>
       </header>
-      <div className="hint">
-        {activeTool.hint} {drawTarget}
-      </div>
       <main className="workspace">
+        <ToolRail tool={tool} onPick={setTool} />
         <div className="map-host" ref={hostRef}>
           {!model?.map && (
             <div className="empty">
@@ -270,23 +263,37 @@ export function App() {
           )}
         </div>
         <aside className="sidebar">
-          <ProjectPanel model={model} status={status} report={report} />
           {model && (
             <>
-              <PlayerScreenPanel
+              <ContextPanel
                 model={model}
-                status={status}
                 dispatch={dispatch}
-                onRotate={(rotation: Rotation) => dispatch({ type: 'rotatePlayerViewport', rotation })}
-                onShow={() => setPickingDisplay(true)}
+                tool={tool}
+                selection={selection}
+                setSelection={setSelection}
+                calibrationPoints={calibrationPoints}
+                onCalibrated={() => {
+                  setCalibrationPoints([])
+                  setTool('select')
+                }}
               />
-              <CalibrationPanel model={model} dispatch={dispatch} points={calibrationPoints} onUsePoints={() => setTool('calibrate')} onDone={() => { setCalibrationPoints([]); setTool('select') }} />
-              <AreasPanel model={model} dispatch={dispatch} selectedIds={selectedAreaIds} setSelectedIds={setSelectedAreaIds} />
-              <EffectMarkersPanel model={model} dispatch={dispatch} selectedId={selectedMarkerId} setSelectedId={setSelectedMarkerId} />
             </>
           )}
         </aside>
       </main>
+      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'playerScreen' && model && (
+        <PlayerScreenDialog
+          model={model}
+          status={status}
+          dispatch={dispatch}
+          onShow={() => {
+            setOpenDialog(null)
+            setPickingDisplay(true)
+          }}
+          onClose={() => setOpenDialog(null)}
+        />
+      )}
       {status && (pickingDisplay || status.needsDisplayPick) && (
         <DisplayPicker
           status={status}
@@ -317,7 +324,7 @@ function DisplayPicker({ status, onPick, onCancel }: { status: AppStatus; onPick
             </button>
           ))}
           <button className={current === null ? 'primary' : ''} onClick={() => onPick(null)}>
-            A normal window
+            Windowed
           </button>
           <button onClick={() => api.identifyDisplays()} title="Briefly show each monitor's number on it, matching the numbers above.">
             Identify

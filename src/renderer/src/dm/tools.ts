@@ -1,0 +1,77 @@
+import type { EffectKind } from '../../../core/types'
+import type { Tool } from './MapView'
+
+/** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
+export type RailTool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'calibrate'
+
+export interface RailToolInfo {
+  tool: RailTool
+  name: string
+  /** Lower-case shortcut key. The Effect Marker tools share `m`, which cycles through them. */
+  key: string
+  hint: string
+}
+
+/** The Effect Marker tools, in rail order, which is also the order M cycles through them. */
+export const MARKER_TOOLS: readonly EffectKind[] = ['sphere', 'cone', 'line', 'cube']
+
+export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' }
+
+const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation (Shift: free rotation). Click for the default size. Esc returns to Select.'
+
+/** The rail top to bottom, in groups. Calibrate is the last group and sits apart at the bottom. */
+export const RAIL_GROUPS: RailToolInfo[][] = [
+  [
+    { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag an Effect Marker to move it.' },
+    { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; it snaps to whole Squares. Arrow keys nudge it one Square.' },
+  ],
+  [
+    { tool: 'polygon', name: 'Polygon', key: 'p', hint: 'Click Grid corners; click the first corner, double-click or press Enter to finish. Esc cancels.' },
+    { tool: 'rectangle', name: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner; the label shows Squares across × down.' },
+    { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid.' },
+  ],
+  MARKER_TOOLS.map((kind) => ({ tool: kind, name: MARKER_NAMES[kind], key: 'm', hint: MARKER_HINT })),
+  [{ tool: 'calibrate', name: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' }],
+]
+
+const ALL_TOOLS = RAIL_GROUPS.flat()
+
+export function railToolInfo(tool: RailTool): RailToolInfo {
+  return ALL_TOOLS.find((t) => t.tool === tool)!
+}
+
+/** The tool's name with its shortcut key, e.g. "Rectangle (B)". */
+export function nameWithShortcut(info: RailToolInfo): string {
+  return `${info.name} (${info.key.toUpperCase()})`
+}
+
+/** Whether the tool places Effect Markers; each such tool is named after its Effect Marker kind. */
+export function isMarkerTool(tool: RailTool): tool is EffectKind {
+  return (MARKER_TOOLS as readonly RailTool[]).includes(tool)
+}
+
+/** Whether the tool draws Shapes, which go into the one selected Area or a new one. */
+export function drawsShape(tool: RailTool): boolean {
+  return tool === 'polygon' || tool === 'rectangle'
+}
+
+/** Whether the right panel shows the tool's own options even with a selection, because the tool never acts on it. */
+export function keepsOwnPanel(tool: RailTool): boolean {
+  return tool === 'calibrate' || tool === 'viewport'
+}
+
+/** The tool a shortcut key switches to, or null if the key is not a tool shortcut. */
+export function toolForKey(key: string, current: RailTool): RailTool | null {
+  const k = key.toLowerCase()
+  if (k === 'm') {
+    const i = isMarkerTool(current) ? MARKER_TOOLS.indexOf(current) : -1
+    return MARKER_TOOLS[(i + 1) % MARKER_TOOLS.length]
+  }
+  return ALL_TOOLS.find((t) => t.key === k)?.tool ?? null
+}
+
+/** What the map view should do for a rail tool. */
+export function mapViewTool(tool: RailTool): { tool: Tool; markerKind?: EffectKind } {
+  if (isMarkerTool(tool)) return { tool: 'marker', markerKind: tool }
+  return { tool }
+}

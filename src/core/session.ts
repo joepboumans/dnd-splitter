@@ -1,7 +1,8 @@
 import { parseDd2vtt, positiveMod } from './dd2vtt'
-import { effectOutline, FEET_PER_SQUARE, normaliseRotation } from './effectMarkers'
+import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
+import { pixelsPerInch } from './tableScale'
 import type {
   AreaView,
   Calibration,
@@ -12,6 +13,7 @@ import type {
   EffectKind,
   EffectMarkerChanges,
   EffectMarkerView,
+  InProgressEffectMarker,
   MapInfo,
   PlayerScreenModel,
   PlayerViewportView,
@@ -21,7 +23,6 @@ import type {
   UnsentChanges,
 } from './types'
 
-const CM_PER_INCH = 2.54
 export const DEFAULT_DISPLAY: DisplaySettings = { diagonalCm: 58, widthPx: 1920, heightPx: 1080 }
 export const DEFAULT_CALIBRATION: Calibration = { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 }
 
@@ -51,6 +52,23 @@ interface EffectMarker {
 }
 
 const MAX_UNDO_STEPS = 500
+
+/**
+ * Commands after which an in-progress Effect Marker is out of date: they commit or discard the drag, or change which
+ * Effect Markers exist. Clearing it here, rather than waiting for the DM Screen to say so, means a commit and its
+ * "stop showing the drag" can never reach the Player Screen in the wrong order. It is cleared only once the command
+ * has succeeded: a refused commit changes nothing, and the DM Screen then cancels the drag itself.
+ */
+const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
+  'addEffectMarker',
+  'updateEffectMarker',
+  'removeEffectMarker',
+  'undo',
+  'redo',
+  'importImageMap',
+  'importDd2vtt',
+  'blackOutPlayerScreen',
+])
 
 /** Commands that are prep edits and so go through undo/redo. */
 const PREP_EDITS = new Set<Command['type']>([
@@ -93,11 +111,13 @@ interface LiveState {
   gridOverlay: boolean
 }
 
-/** What the Player Screen shows: the DM Screen's state at the last Send (ADR 0006). */
+/**
+ * What the Player Screen shows: the DM Screen's state at the last Send (ADR 0006). Effect Markers are not in it:
+ * players always see the current ones (ADR 0008).
+ */
 interface SentState {
   calibration: Calibration
   areas: Area[]
-  markers: EffectMarker[]
   revealedAreaIds: string[]
   viewport: { col: number; row: number; rotation: Rotation }
   gridOverlay: boolean
@@ -129,12 +149,29 @@ export class Session {
   private idCounter = 0
   /** Null until the first Send, and again after a new Map is imported. */
   private sent: SentState | null = null
+  /**
+   * The Effect Marker the DM is dragging, as players see it (ADR 0008), or null. Transient: kept out of PrepState,
+   * Unsent Changes, the DM Screen model and the saved Project.
+   */
+  private inProgress: EffectMarker | null = null
+  /**
+   * The id a dragged-out Effect Marker is shown to players with, and that `addEffectMarker` then gives it, so
+   * releasing the drag does not fade it out and back in. Taken from the id counter when first needed; kept until a
+   * marker is placed, so a cancelled drag and the next one share it.
+   */
+  private reservedMarkerId: string | null = null
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
+    const result = this.run(command)
+    if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
+    return result
+  }
+
+  private run(command: Command): CommandResult {
     if (command.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
     if (command.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
     if (command.type === 'revert') return this.revert()
@@ -159,9 +196,9 @@ export class Session {
   }
 
   /**
-   * Discards exactly the Unsent Changes, as one undo step, so the DM Screen shows players' view again. DM-only prep
-   * that players cannot see (Area names, Effect Markers hidden from players) stays as it is. Does nothing before
-   * the first Send or when nothing is unsent.
+   * Discards exactly the Unsent Changes, as one undo step, so the DM Screen shows players' view again. Area names,
+   * which players never see, and Effect Markers, which players already see as they are (ADR 0008), stay as they
+   * are. Does nothing before the first Send or when nothing is unsent.
    */
   private revert(): CommandResult {
     const sent = this.sent
@@ -171,7 +208,7 @@ export class Session {
       prep: structuredClone({
         calibration: sent.calibration,
         areas: revertedAreas(this.prep.areas, sent.areas),
-        markers: revertedMarkers(this.prep.markers, sent.markers),
+        markers: this.prep.markers,
       }),
       live: { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay },
     })
@@ -300,19 +337,11 @@ export class Session {
         return {}
       }
       case 'addEffectMarker': {
-        const m = command.marker
-        const marker: EffectMarker = {
-          id: this.newId('marker'),
-          kind: m.kind,
-          origin: { x: 0, y: 0 },
-          sizeFt: 5,
-          widthFt: 5,
-          rotation: 0,
-          colour: DEFAULT_MARKER_COLOUR,
-          label: '',
-          hiddenFromPlayers: false,
-        }
-        this.applyMarkerChanges(marker, m)
+        const marker = this.newMarker(command.marker.kind)
+        this.applyMarkerChanges(marker, command.marker)
+        // Only a marker that can be placed uses up an id.
+        marker.id = this.reservedMarkerId ?? this.newId('marker')
+        this.reservedMarkerId = null
         this.prep.markers.push(marker)
         return { createdId: marker.id }
       }
@@ -322,6 +351,9 @@ export class Session {
       case 'removeEffectMarker':
         this.marker(command.markerId)
         this.prep.markers = this.prep.markers.filter((m) => m.id !== command.markerId)
+        return {}
+      case 'showInProgressEffectMarker':
+        this.inProgress = command.inProgress && this.resolveInProgress(command.inProgress)
         return {}
       case 'movePlayerViewport': {
         const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
@@ -377,7 +409,6 @@ export class Session {
     return structuredClone({
       calibration: this.prep.calibration,
       areas: this.prep.areas,
-      markers: this.prep.markers,
       revealedAreaIds: [...this.revealed],
       viewport: this.viewportPosition(),
       gridOverlay: this.gridOverlay.player,
@@ -389,7 +420,10 @@ export class Session {
     return { ...this.viewportSquare, rotation: this.viewportRotation }
   }
 
-  /** What the Player Screen shows: the last Send, or null (black) before the first one. */
+  /**
+   * What the Player Screen shows: the last Send plus the current Effect Markers, or null (black) before the first
+   * Send, so Effect Markers appear only once there is a Map to show them on.
+   */
   playerModel(): PlayerScreenModel | null {
     const sent = this.sent
     if (!sent) return null
@@ -406,9 +440,37 @@ export class Session {
         fogged: !revealed.has(a.id),
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
-      effectMarkers: sent.markers.filter((m) => !m.hiddenFromPlayers).map((m) => this.markerView(m, sent.calibration)),
+      // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
+      // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
+      effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
     }
+  }
+
+  /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */
+  private markersPlayersSee(): EffectMarker[] {
+    const dragged = this.inProgress
+    const markers = this.prep.markers.map((m) => (m.id === dragged?.id ? dragged : m))
+    if (dragged && !this.prep.markers.some((m) => m.id === dragged.id)) markers.push(dragged)
+    return markers.filter((m) => !m.hiddenFromPlayers)
+  }
+
+  /**
+   * The full in-progress Effect Marker, checked like a committed one so players never see one that could not be
+   * placed. A new one gets the reserved id `addEffectMarker` will give it (see `reservedMarkerId`).
+   */
+  private resolveInProgress(inProgress: InProgressEffectMarker): EffectMarker {
+    if (isMarkerChange(inProgress)) {
+      const marker = structuredClone(this.marker(inProgress.markerId))
+      const { hiddenFromPlayers: _ignored, ...changes } = inProgress.changes as EffectMarkerChanges
+      this.applyMarkerChanges(marker, changes)
+      return marker
+    }
+    const marker = this.newMarker(inProgress.marker.kind)
+    this.applyMarkerChanges(marker, inProgress.marker)
+    this.reservedMarkerId ??= this.newId('marker')
+    marker.id = this.reservedMarkerId
+    return marker
   }
 
   dmModel(): DmScreenModel {
@@ -427,13 +489,15 @@ export class Session {
     }
   }
 
-  /** Compares the DM Screen's state with the last Send, counting only what players would see change. */
+  /**
+   * Compares the DM Screen's state with the last Send, counting only what players would see change. Effect Markers
+   * never count: players already see them (ADR 0008).
+   */
   private unsentChanges(): UnsentChanges {
     const none: UnsentChanges = {
       count: 0,
       nothingSent: false,
       areaIds: [],
-      effectMarkerIds: [],
       removed: 0,
       calibration: false,
       playerViewport: false,
@@ -441,12 +505,10 @@ export class Session {
     }
     if (!this.map) return none
     const sent = this.sent
-    const visibleMarkers = this.prep.markers.filter((m) => !m.hiddenFromPlayers)
     if (!sent) {
-      // The Player Screen is black, so the Map itself is unsent, plus every Area and visible Effect Marker on it.
+      // The Player Screen is black, so the Map itself is unsent, plus every Area on it.
       const areaIds = this.prep.areas.map((a) => a.id)
-      const effectMarkerIds = visibleMarkers.map((m) => m.id)
-      return { ...none, nothingSent: true, areaIds, effectMarkerIds, count: 1 + areaIds.length + effectMarkerIds.length }
+      return { ...none, nothingSent: true, areaIds, count: 1 + areaIds.length }
     }
 
     const sentRevealed = new Set(sent.revealedAreaIds)
@@ -458,25 +520,16 @@ export class Session {
       })
       .map((a) => a.id)
     const liveAreaIds = new Set(this.prep.areas.map((a) => a.id))
-    const removedAreas = sent.areas.filter((a) => !liveAreaIds.has(a.id)).length
-
-    // Effect Markers hidden from players are absent from the Player Screen, so changes to them do not count.
-    const sentMarkers = new Map(sent.markers.filter((m) => !m.hiddenFromPlayers).map((m) => [m.id, m]))
-    const playersSee = (m: EffectMarker) => (m.hiddenFromPlayers ? undefined : m)
-    const effectMarkerIds = this.prep.markers.filter((m) => !sameJson(sentMarkers.get(m.id), playersSee(m))).map((m) => m.id)
-    const liveMarkerIds = new Set(this.prep.markers.map((m) => m.id))
-    const removedMarkers = [...sentMarkers.keys()].filter((id) => !liveMarkerIds.has(id)).length
+    const removed = sent.areas.filter((a) => !liveAreaIds.has(a.id)).length
 
     const calibration = !sameJson(sent.calibration, this.prep.calibration)
     const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
     const gridOverlay = sent.gridOverlay !== this.gridOverlay.player
-    const removed = removedAreas + removedMarkers
     const flags = [calibration, playerViewport, gridOverlay].filter(Boolean).length
     return {
-      count: areaIds.length + effectMarkerIds.length + removed + flags,
+      count: areaIds.length + removed + flags,
       nothingSent: false,
       areaIds,
-      effectMarkerIds,
       removed,
       calibration,
       playerViewport,
@@ -515,6 +568,11 @@ export class Session {
     return marker
   }
 
+  /** A marker with every field at its default and no id yet; the caller gives it one once it is valid. */
+  private newMarker(kind: EffectKind): EffectMarker {
+    return { id: '', kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false }
+  }
+
   private applyMarkerChanges(marker: EffectMarker, changes: EffectMarkerChanges) {
     const positive = (v: number, what: string) => {
       if (!(v > 0) || !Number.isFinite(v)) throw new Error(`${what} must be a positive number of feet`)
@@ -530,14 +588,7 @@ export class Session {
   }
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
-    const pxPerFoot = calibration.pixelsPerSquare / FEET_PER_SQUARE
-    const sizePx = m.sizeFt * pxPerFoot
-    return {
-      ...m,
-      origin: { ...m.origin },
-      ...(m.kind === 'sphere' ? { radiusPx: sizePx } : {}),
-      outline: effectOutline(m.kind, m.origin, sizePx, m.widthFt * pxPerFoot, m.rotation),
-    }
+    return effectMarkerView(m, calibration.pixelsPerSquare)
   }
 
   private newId(prefix: string): string {
@@ -601,42 +652,14 @@ function revertedAreas(live: Area[], sent: Area[]): Area[] {
   return sent.map((a) => ({ ...a, name: names.get(a.id) ?? a.name }))
 }
 
-/**
- * Effect Markers with every change players would see undone: visible ones go back to how they were Sent (or away,
- * if new), ones deleted while visible come back, and ones shown since the Send are hidden again. Markers players
- * cannot see either way keep the DM's prep.
- */
-function revertedMarkers(live: EffectMarker[], sent: EffectMarker[]): EffectMarker[] {
-  const sentById = new Map(sent.map((m) => [m.id, m]))
-  const result: EffectMarker[] = []
-  for (const m of live) {
-    const was = sentById.get(m.id)
-    if (m.hiddenFromPlayers) {
-      // Hidden now: only hiding a marker players saw is a change, and undoing it brings the Sent marker back.
-      result.push(was && !was.hiddenFromPlayers ? was : m)
-    } else if (was && !was.hiddenFromPlayers) result.push(was)
-    // Shown since the Send: hide it again, keeping what the DM prepped on it.
-    else if (was) result.push({ ...m, hiddenFromPlayers: true })
-    // New and visible: not on the Player Screen, so it goes.
-  }
-  // Markers players saw that the DM has deleted since come back, after the marker they followed when Sent.
-  const liveIds = new Set(live.map((m) => m.id))
-  sent.forEach((m, i) => {
-    if (liveIds.has(m.id) || m.hiddenFromPlayers) return
-    const previous = sent.slice(0, i).reverse().find((p) => result.some((r) => r.id === p.id))
-    result.splice(previous ? result.findIndex((r) => r.id === previous.id) + 1 : 0, 0, m)
-  })
-  return result
-}
-
 /** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
 /** Display pixels per inch, which is one Square at Table Scale. */
-function squarePxFor({ widthPx, heightPx, diagonalCm }: DisplaySettings): number {
-  return Math.hypot(widthPx, heightPx) / (diagonalCm / CM_PER_INCH)
+function squarePxFor(display: DisplaySettings): number {
+  return pixelsPerInch(display)
 }
 
 /** The Player Viewport for a given Calibration and position; every input is explicit so live and Sent state never mix. */
