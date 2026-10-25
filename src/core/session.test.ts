@@ -628,6 +628,7 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
     const savedDuring = session.save()
 
     expect(() => session.dispatch({ type: 'updateEffectMarker', markerId, changes: { sizeFt: 0 } })).toThrow(/positive/)
+    expect(() => session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: -1 } })).toThrow(/positive/)
 
     // A command that throws leaves the Project unchanged, the in-progress Effect Marker included, so the Player
     // Screen (which is not updated after a refused command) still matches the Session.
@@ -635,6 +636,22 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
     expect(session.save()).toEqual(savedDuring)
     show(session, null)
     expect(playersSee(session)[0].origin).toEqual({ x: 0, y: 0 })
+  })
+
+  it('places a dragged-out Effect Marker under the id players watched it with, whatever was placed in between', () => {
+    const session = sentSession()
+    show(session, { marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
+    const draggedId = playersSee(session)[0].id
+    show(session, null)
+    session.dispatch({ type: 'addArea', name: 'Hall', shapes: [] })
+
+    show(session, { marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20 } })
+    expect(playersSee(session)[0].id).toBe(draggedId)
+    const placedId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20 } }).createdId
+
+    expect(placedId).toBe(draggedId)
+    show(session, { marker: { kind: 'cube', origin: { x: 0, y: 0 }, sizeFt: 10 } })
+    expect(playersSee(session).map((m) => m.id)).toEqual([placedId, expect.not.stringMatching(placedId!)])
   })
 
   it('refuses an in-progress Effect Marker no committed one could be, and keeps showing the last one', () => {

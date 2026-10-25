@@ -154,6 +154,12 @@ export class Session {
    * Unsent Changes, the DM Screen model and the saved Project.
    */
   private inProgress: EffectMarker | null = null
+  /**
+   * The id a dragged-out Effect Marker is shown to players with, and that `addEffectMarker` then gives it, so
+   * releasing the drag does not fade it out and back in. Taken from the id counter when first needed; kept until a
+   * marker is placed, so a cancelled drag and the next one share it.
+   */
+  private reservedMarkerId: string | null = null
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -331,8 +337,11 @@ export class Session {
         return {}
       }
       case 'addEffectMarker': {
-        const marker = this.newMarker(command.marker.kind, this.newId('marker'))
+        const marker = this.newMarker(command.marker.kind)
         this.applyMarkerChanges(marker, command.marker)
+        // Only a marker that can be placed uses up an id.
+        marker.id = this.reservedMarkerId ?? this.newId('marker')
+        this.reservedMarkerId = null
         this.prep.markers.push(marker)
         return { createdId: marker.id }
       }
@@ -448,7 +457,7 @@ export class Session {
 
   /**
    * The full in-progress Effect Marker, checked like a committed one so players never see one that could not be
-   * placed. A new one gets the id `addEffectMarker` will give it, so releasing the drag does not fade it out and in.
+   * placed. A new one gets the reserved id `addEffectMarker` will give it (see `reservedMarkerId`).
    */
   private resolveInProgress(inProgress: InProgressEffectMarker): EffectMarker {
     if ('markerId' in inProgress) {
@@ -457,8 +466,10 @@ export class Session {
       this.applyMarkerChanges(marker, changes)
       return marker
     }
-    const marker = this.newMarker(inProgress.marker.kind, `marker-${this.idCounter + 1}`)
+    const marker = this.newMarker(inProgress.marker.kind)
     this.applyMarkerChanges(marker, inProgress.marker)
+    this.reservedMarkerId ??= this.newId('marker')
+    marker.id = this.reservedMarkerId
     return marker
   }
 
@@ -557,8 +568,9 @@ export class Session {
     return marker
   }
 
-  private newMarker(kind: EffectKind, id: string): EffectMarker {
-    return { id, kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false }
+  /** A marker with every field at its default and no id yet; the caller gives it one once it is valid. */
+  private newMarker(kind: EffectKind): EffectMarker {
+    return { id: '', kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false }
   }
 
   private applyMarkerChanges(marker: EffectMarker, changes: EffectMarkerChanges) {
