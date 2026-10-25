@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -61,7 +62,7 @@ export function ContextPanel(props: ContextPanelProps) {
       return (
         <>
           <AreasListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
-          <EffectMarkersListPanel model={model} setSelection={setSelection} />
+          <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
         </>
       )
   }
@@ -230,19 +231,41 @@ function AreasListPanel({ model, dispatch, setSelection }: { model: DmScreenMode
 
 const SIZE_LABEL = { sphere: 'Radius', cone: 'Length', line: 'Length', cube: 'Side' } as const
 
-function EffectMarkersListPanel({ model, setSelection }: { model: DmScreenModel; setSelection: (selection: Selection) => void }) {
+/**
+ * Eye / eye-off toggle for an Effect Marker's "hidden from players". Eye glyphs, not the Areas' reveal glyphs,
+ * so it does not read as Reveal State. Stops the click so toggling from the list leaves the selection alone.
+ */
+function HiddenFromPlayersToggle({ marker, dispatch }: { marker: EffectMarkerView; dispatch: Dispatch }) {
+  const name = marker.label || MARKER_NAMES[marker.kind]
+  const hidden = marker.hiddenFromPlayers
+  return (
+    <button
+      className={`player-visibility ${hidden ? 'hidden' : ''}`}
+      title={hidden ? 'Hidden from players: click to show' : 'Shown to players: click to hide'}
+      aria-label={hidden ? `Show ${name} to players` : `Hide ${name} from players`}
+      onClick={(e) => {
+        e.stopPropagation()
+        dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { hiddenFromPlayers: !hidden } })
+      }}
+    >
+      {hidden ? <EyeOff size={16} /> : <Eye size={16} />}
+    </button>
+  )
+}
+
+function EffectMarkersListPanel({ model, dispatch, setSelection }: { model: DmScreenModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
   return (
     <Panel title={`Effect Markers (${model.effectMarkers.length})`} label="Effect Markers">
       {model.effectMarkers.length === 0 && <p className="muted small">Use the Sphere, Cone, Line or Cube tool (M) to place an Effect Marker.</p>}
       <ul className="list">
         {model.effectMarkers.map((m) => (
           <li key={m.id} onClick={() => setSelection(selectMarker(m.id))}>
+            <HiddenFromPlayersToggle marker={m} dispatch={dispatch} />
             <span className="swatch" style={{ background: m.colour }} />
             <span className="name">
               {m.label || MARKER_NAMES[m.kind]} · {m.sizeFt} ft
             </span>
             {model.unsent.effectMarkerIds.includes(m.id) && <UnsentTag />}
-            {m.hiddenFromPlayers && <span className="muted small">hidden</span>}
           </li>
         ))}
       </ul>

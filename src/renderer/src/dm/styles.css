@@ -69,6 +69,8 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .list.compact li { justify-content: space-between; font-size: 12px; }
 .reveal { width: 28px; padding: 2px 0; color: var(--danger); }
 .reveal.on { color: #55d68a; }
+.player-visibility { width: 28px; padding: 2px 0; display: inline-flex; align-items: center; justify-content: center; }
+.player-visibility.hidden { color: var(--muted); }
 .unsent-tag { font-size: 11px; padding: 0 6px; border-radius: 9px; color: var(--accent-ink); background: var(--gold); white-space: nowrap; }
 .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0006; }
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #5a2422; color: #ffe1de; padding: 10px 16px; border-radius: 8px; cursor: pointer; max-width: 70vw; }
