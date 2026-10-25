@@ -85,6 +85,8 @@ export class MapView {
   private ready = false
   private destroyed = false
   private readonly liveDrag: LiveMarkerDrag
+  /** Removes the window and document listeners `init` adds. */
+  private readonly listeners = new AbortController()
 
   constructor(
     private readonly host: HTMLElement,
@@ -121,6 +123,12 @@ export class MapView {
     this.app.canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
     this.app.canvas.addEventListener('contextmenu', (e) => e.preventDefault())
     this.app.canvas.addEventListener('dblclick', (e) => this.onDoubleClick(e))
+    // Once the DM Screen loses focus (Alt+Tab, another window raised, the window hidden), the release may never
+    // arrive, so the drag ends there: a dragged Effect Marker goes back to how players saw it, as with Esc.
+    const signal = this.listeners.signal
+    window.addEventListener('blur', () => this.cancelGesture(), { signal })
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.cancelGesture(), { signal })
+    this.app.canvas.addEventListener('lostpointercapture', () => this.cancelGesture(), { signal })
     this.app.ticker.add((t) => this.fog.tick(t.deltaMS))
     this.ready = true
     this.setTool(this.tool, this.markerKind)
@@ -128,6 +136,7 @@ export class MapView {
   }
 
   destroy() {
+    this.listeners.abort()
     this.liveDrag.cancel()
     this.destroyed = true
     if (this.ready) this.app.destroy(true, { children: true })
@@ -179,12 +188,17 @@ export class MapView {
     this.drawOverlays()
   }
 
-  /** Ends the current gesture without committing it, so the pointer-up that follows does nothing. */
+  /**
+   * Ends the current gesture without committing it, so the pointer-up that follows does nothing: Esc, a tool change,
+   * a cancelled pointer, or the DM Screen losing focus mid-drag.
+   */
   private cancelGesture() {
+    if (!this.gesture) return
     const wasMarker = isMarkerGesture(this.gesture)
     this.gesture = null
     this.liveDrag.cancel()
     if (wasMarker) this.drawMarkerLayer()
+    this.drawOverlays()
   }
 
   finishPolygon() {
