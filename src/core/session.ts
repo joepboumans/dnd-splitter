@@ -13,6 +13,7 @@ import type {
   EffectKind,
   EffectMarkerChanges,
   EffectMarkerView,
+  InProgressEffectMarker,
   MapInfo,
   PlayerScreenModel,
   PlayerViewportView,
@@ -51,6 +52,22 @@ interface EffectMarker {
 }
 
 const MAX_UNDO_STEPS = 500
+
+/**
+ * Commands after which an in-progress Effect Marker is out of date: they commit or discard the drag, or change which
+ * Effect Markers exist. Clearing it here, rather than waiting for the DM Screen to say so, means a commit and its
+ * "stop showing the drag" can never reach the Player Screen in the wrong order.
+ */
+const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
+  'addEffectMarker',
+  'updateEffectMarker',
+  'removeEffectMarker',
+  'undo',
+  'redo',
+  'importImageMap',
+  'importDd2vtt',
+  'blackOutPlayerScreen',
+])
 
 /** Commands that are prep edits and so go through undo/redo. */
 const PREP_EDITS = new Set<Command['type']>([
@@ -131,12 +148,18 @@ export class Session {
   private idCounter = 0
   /** Null until the first Send, and again after a new Map is imported. */
   private sent: SentState | null = null
+  /**
+   * The Effect Marker the DM is dragging, as players see it (ADR 0008), or null. Transient: kept out of PrepState,
+   * Unsent Changes, the DM Screen model and the saved Project.
+   */
+  private inProgress: EffectMarker | null = null
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
+    if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
     if (command.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
     if (command.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
     if (command.type === 'revert') return this.revert()
@@ -302,19 +325,8 @@ export class Session {
         return {}
       }
       case 'addEffectMarker': {
-        const m = command.marker
-        const marker: EffectMarker = {
-          id: this.newId('marker'),
-          kind: m.kind,
-          origin: { x: 0, y: 0 },
-          sizeFt: 5,
-          widthFt: 5,
-          rotation: 0,
-          colour: DEFAULT_MARKER_COLOUR,
-          label: '',
-          hiddenFromPlayers: false,
-        }
-        this.applyMarkerChanges(marker, m)
+        const marker = this.newMarker(command.marker.kind, this.newId('marker'))
+        this.applyMarkerChanges(marker, command.marker)
         this.prep.markers.push(marker)
         return { createdId: marker.id }
       }
@@ -324,6 +336,9 @@ export class Session {
       case 'removeEffectMarker':
         this.marker(command.markerId)
         this.prep.markers = this.prep.markers.filter((m) => m.id !== command.markerId)
+        return {}
+      case 'showInProgressEffectMarker':
+        this.inProgress = command.inProgress && this.resolveInProgress(command.inProgress)
         return {}
       case 'movePlayerViewport': {
         const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
@@ -412,9 +427,33 @@ export class Session {
       })),
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
       // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
-      effectMarkers: this.prep.markers.filter((m) => !m.hiddenFromPlayers).map((m) => this.markerView(m, sent.calibration)),
+      effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
     }
+  }
+
+  /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */
+  private markersPlayersSee(): EffectMarker[] {
+    const dragged = this.inProgress
+    const markers = this.prep.markers.map((m) => (m.id === dragged?.id ? dragged : m))
+    if (dragged && !this.prep.markers.some((m) => m.id === dragged.id)) markers.push(dragged)
+    return markers.filter((m) => !m.hiddenFromPlayers)
+  }
+
+  /**
+   * The full in-progress Effect Marker, checked like a committed one so players never see one that could not be
+   * placed. A new one gets the id `addEffectMarker` will give it, so releasing the drag does not fade it out and in.
+   */
+  private resolveInProgress(inProgress: InProgressEffectMarker): EffectMarker {
+    if ('markerId' in inProgress) {
+      const marker = structuredClone(this.marker(inProgress.markerId))
+      const { hiddenFromPlayers: _ignored, ...changes } = inProgress.changes as EffectMarkerChanges
+      this.applyMarkerChanges(marker, changes)
+      return marker
+    }
+    const marker = this.newMarker(inProgress.marker.kind, `marker-${this.idCounter + 1}`)
+    this.applyMarkerChanges(marker, inProgress.marker)
+    return marker
   }
 
   dmModel(): DmScreenModel {
@@ -510,6 +549,10 @@ export class Session {
     const marker = this.prep.markers.find((m) => m.id === id)
     if (!marker) throw new Error(`No Effect Marker with id ${id}`)
     return marker
+  }
+
+  private newMarker(kind: EffectKind, id: string): EffectMarker {
+    return { id, kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false }
   }
 
   private applyMarkerChanges(marker: EffectMarker, changes: EffectMarkerChanges) {
