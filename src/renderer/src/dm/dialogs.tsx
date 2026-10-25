@@ -1,9 +1,11 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { DiagonalUnit, Resolution } from '../../../core/tableScale'
 import type { DmScreenModel } from '../../../core/types'
 import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
-import { NumberField, round } from './fields'
+import { NumberField } from './fields'
+import { diagonalInUnit, diagonalToCm, tableScaleReadout } from './tableScaleText'
 
 /** "All changes saved", "Saving…" or the last save error. */
 export function saveStatusText(status: AppStatus | null): string {
@@ -80,7 +82,8 @@ export function PlayerScreenDialog({
   onShow: () => void
   onClose: () => void
 }) {
-  const { display, viewport, gridOverlay } = model
+  const { display, gridOverlay } = model
+  const unit = status?.diagonalUnit ?? 'in'
   return (
     <Dialog title="Player Screen" onClose={onClose}>
       {status?.playerScreenShown ? (
@@ -106,12 +109,36 @@ export function PlayerScreenDialog({
           Identify
         </button>
       </label>
-      <NumberField label="Diagonal" suffix="cm" value={display.diagonalCm} step={0.1} min={1} onCommit={(diagonalCm) => dispatch({ type: 'setDisplay', diagonalCm })} />
+      <ResolutionField
+        value={display}
+        onCommit={(resolution) => api.setResolutionOverride(resolution)}
+        detected={status?.detectedResolution ?? null}
+        overridden={!!status?.resolutionOverride}
+      />
+      <div className="row">
+        <NumberField
+          label="Diagonal"
+          value={diagonalInUnit(display.diagonalCm, unit)}
+          step={0.1}
+          min={1}
+          onCommit={(value) => dispatch({ type: 'setDisplay', diagonalCm: diagonalToCm(value, unit) })}
+        />
+        <div className="segmented" role="group" aria-label="Diagonal unit">
+          {(['in', 'cm'] as DiagonalUnit[]).map((u) => (
+            <button key={u} className={unit === u ? 'active' : ''} aria-pressed={unit === u} onClick={() => api.setDiagonalUnit(u)}>
+              {u}
+            </button>
+          ))}
+        </div>
+      </div>
       {status && status.playerDisplayId === null && (
-        <p className="muted small">The Player Screen is Windowed, so Table Scale is only a preview. Pick the Player Display above for true one-inch Squares.</p>
+        <p className="muted small">
+          The Player Screen is Windowed, so Table Scale uses the resolution typed above and is only a preview. Pick the Player Display above for true one-inch
+          Squares.
+        </p>
       )}
-      <p className="muted small">
-        {display.widthPx}×{display.heightPx} px · {round(viewport.squaresAcross)} × {round(viewport.squaresDown)} Squares at one Square per inch
+      <p className="muted small" title="Pixels per inch of the Player Display, and the whole Squares it shows at one Square per inch">
+        {tableScaleReadout(display)}
       </p>
       <label className="check">
         <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />
@@ -122,5 +149,65 @@ export function PlayerScreenDialog({
         Grid on Player Screen
       </label>
     </Dialog>
+  )
+}
+
+/**
+ * The Player Display's resolution in real panel pixels. Typing one overrides the detected resolution; "Use detected"
+ * goes back to it. Commits on Enter, or once focus leaves both fields, so moving from width to height never sends a
+ * half-typed resolution.
+ */
+function ResolutionField({
+  value,
+  onCommit,
+  detected,
+  overridden,
+}: {
+  value: Resolution
+  onCommit: (resolution: Resolution) => void
+  /** Null when Windowed: then the typed resolution is the only source. */
+  detected: Resolution | null
+  overridden: boolean
+}) {
+  const [width, setWidth] = useState(String(value.widthPx))
+  const [height, setHeight] = useState(String(value.heightPx))
+  useEffect(() => {
+    setWidth(String(value.widthPx))
+    setHeight(String(value.heightPx))
+  }, [value.widthPx, value.heightPx])
+  const commit = () => {
+    const next = { widthPx: Math.round(Number(width)), heightPx: Math.round(Number(height)) }
+    const valid = next.widthPx > 0 && next.heightPx > 0
+    if (valid && (next.widthPx !== value.widthPx || next.heightPx !== value.heightPx)) return onCommit(next)
+    setWidth(String(value.widthPx))
+    setHeight(String(value.heightPx))
+  }
+  const input = (label: string, text: string, set: (text: string) => void) => (
+    <input
+      type="number"
+      aria-label={label}
+      value={text}
+      step={1}
+      min={1}
+      className="resolution"
+      onChange={(e) => set(e.target.value)}
+      onKeyDown={(e) => e.key === 'Enter' && commit()}
+    />
+  )
+  return (
+    <div className="field" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && commit()}>
+      <span>Resolution</span>
+      {input('Resolution width', width, setWidth)}
+      <span className="suffix">×</span>
+      {input('Resolution height', height, setHeight)}
+      <span className="suffix">px</span>
+      <button
+        disabled={!overridden || !detected}
+        onClick={() => api.setResolutionOverride(null)}
+        title={detected ? `Use the Player Display's own resolution, ${detected.widthPx}×${detected.heightPx}` : 'Windowed: there is no Player Display to detect a resolution from'}
+      >
+        Use detected
+      </button>
+    </div>
   )
 }

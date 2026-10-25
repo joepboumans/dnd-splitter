@@ -1,3 +1,4 @@
+import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
 export interface MapImage {
@@ -12,6 +13,7 @@ export interface DisplayChoice {
   number: number
   /** Where the monitor sits, such as "Left" or "Top right" (see nameDisplays). */
   name: string
+  /** Real panel pixels, not the OS's scaled ones (see physicalResolution). */
   width: number
   height: number
   /** True for the monitor the DM Screen is on. */
@@ -31,6 +33,12 @@ export interface AppStatus {
   needsDisplayPick: boolean
   /** False while the Player Screen is Hidden: at startup, and after the DM hides or closes it. */
   playerScreenShown: boolean
+  /** The Player Display's real panel resolution, or null when Windowed. */
+  detectedResolution: Resolution | null
+  /** The resolution the DM typed, which Table Scale uses over the detected one; null to use the detected one. */
+  resolutionOverride: Resolution | null
+  /** The unit the DM types the Player Display's diagonal in. */
+  diagonalUnit: DiagonalUnit
 }
 
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
@@ -52,6 +60,9 @@ export interface DndSplitterApi {
   hidePlayerScreen(): Promise<void>
   /** Briefly shows each monitor's number on that monitor. */
   identifyDisplays(): Promise<void>
+  /** Types the Player Display's resolution for Table Scale; null goes back to the detected one. */
+  setResolutionOverride(resolution: Resolution | null): Promise<void>
+  setDiagonalUnit(unit: DiagonalUnit): Promise<void>
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
@@ -72,6 +83,8 @@ export const IPC = {
   showPlayerScreen: 'dm:show-player-screen',
   hidePlayerScreen: 'dm:hide-player-screen',
   identifyDisplays: 'dm:identify-displays',
+  setResolutionOverride: 'dm:set-resolution-override',
+  setDiagonalUnit: 'dm:set-diagonal-unit',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',

@@ -7,6 +7,7 @@ import { FogLayer } from '../render/fog'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
+import { playerFit } from './layout'
 import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
 
 declare global {
@@ -50,8 +51,7 @@ async function start() {
   function layout() {
     if (!model) return
     const { display } = model
-    // Fullscreen on the Player Display this is 1; Windowed, the Player Viewport is letterboxed to fit.
-    const fit = Math.min(app.screen.width / display.widthPx, app.screen.height / display.heightPx)
+    const fit = playerFit(app.screen, display)
     const pose = viewport.pose()
     world.pivot.set(pose.centre.x, pose.centre.y)
     world.position.set(app.screen.width / 2, app.screen.height / 2)
