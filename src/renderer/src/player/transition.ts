@@ -57,9 +57,12 @@ export class ViewportTransition {
   }
 }
 
-export const MARKER_FADE_MS = 600
+export const MARKER_FADE_MS = 200
 
-/** Fades Effect Markers in and out as Sends add and remove them; changed markers update in place. */
+/**
+ * Fades Effect Markers in and out as they appear, are hidden from players or are deleted; moved, rotated, resized
+ * or restyled markers update in place with no easing (ADR 0008).
+ */
 export class MarkerFades {
   private entries: { marker: EffectMarkerView; alpha: number; target: 0 | 1 }[] = []
 
@@ -69,8 +72,8 @@ export class MarkerFades {
     return this.entries.some((e) => e.alpha !== e.target)
   }
 
-  /** A Send set the Effect Markers players see. `snap` shows them at once (e.g. the screen was black). */
-  send(markers: EffectMarkerView[], opts: { snap: boolean }) {
+  /** The Effect Markers players see now. `snap` shows them at once (e.g. the screen was black). */
+  update(markers: EffectMarkerView[], opts: { snap: boolean }) {
     const before = new Map(this.entries.map((e) => [e.marker.id, e]))
     const ids = new Set(markers.map((m) => m.id))
     const current = markers.map((marker) => ({ marker, alpha: opts.snap ? 1 : (before.get(marker.id)?.alpha ?? 0), target: 1 as const }))

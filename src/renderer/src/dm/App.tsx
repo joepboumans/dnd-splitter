@@ -22,7 +22,6 @@ function describeUnsent(u: UnsentChanges): string {
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   const parts = [
     u.areaIds.length > 0 && plural(u.areaIds.length, 'Area'),
-    u.effectMarkerIds.length > 0 && plural(u.effectMarkerIds.length, 'Effect Marker'),
     u.removed > 0 && `${u.removed} deleted`,
     u.playerViewport && 'Player Viewport',
     u.gridOverlay && 'grid overlay',
@@ -242,7 +241,7 @@ export function App() {
             onClick={() => dispatch({ type: 'send' })}
             title={
               status?.playerScreenShown
-                ? `Show players what is on your screen now. Nothing reaches the Player Screen until you Send.${model ? `\n${describeUnsent(model.unsent)}` : ''}`
+                ? `Show players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.${model ? `\n${describeUnsent(model.unsent)}` : ''}`
                 : 'Show the Player Screen first.'
             }
           >

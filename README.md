@@ -28,12 +28,13 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
 6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools (M cycles through them): drag
    from the Origin, the length sets the size and the direction the rotation (Shift for free rotation); a click
    places the default size. Select one to edit it in the right panel; drag to move, R/Shift+R to rotate, Delete to
-   remove.
+   remove. Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they
+   appear or go; tick **Hidden from players** to prepare one out of sight.
 7. **Show Player Screen** in the Player Screen dialog and pick the Player Display (or Windowed), then press **Send**
-   whenever players should see your changes. The Player Screen changes only on Send: it is black until the first
-   one, and goes black again when you open a Project or import a Map. The button reads **Send N changes**, and
-   Areas and Effect Markers players can't see yet are tagged *unsent*. **Revert** puts your screen back to what
-   players see.
+   whenever players should see your changes. Apart from Effect Markers, the Player Screen changes only on Send: it
+   is black until the first one, and goes black again when you open a Project or import a Map (Effect Markers
+   come back with the next Map shown). The button reads **Send N changes**, and Areas players can't see yet are
+   tagged *unsent*. **Revert** puts your screen back to what players see, leaving Effect Markers as they are.
 
 Ctrl+Z / Ctrl+Shift+Z undo and redo prep edits and Revert. Reveals are never undone.
 
