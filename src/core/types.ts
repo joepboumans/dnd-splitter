@@ -45,6 +45,15 @@ export interface EffectMarkerInput {
 
 export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind'>>
 
+/**
+ * An Effect Marker the DM is still dragging: either a new one being dragged out, or changes to an existing one
+ * (moved, or resized and turned by a handle). Players see it live (ADR 0008); it is never an Unsent Change, never
+ * undoable and never saved. Hiding from players is not a drag, so an existing marker keeps its own setting.
+ */
+export type InProgressEffectMarker =
+  | { marker: EffectMarkerInput }
+  | { markerId: string; changes: Omit<EffectMarkerChanges, 'hiddenFromPlayers'> }
+
 export type GridScreen = 'dm' | 'player'
 
 export type Command =
@@ -64,6 +73,11 @@ export type Command =
   | { type: 'addEffectMarker'; marker: EffectMarkerInput }
   | { type: 'updateEffectMarker'; markerId: string; changes: EffectMarkerChanges }
   | { type: 'removeEffectMarker'; markerId: string }
+  /**
+   * Shows players the Effect Marker the DM is dragging, or (null) stops showing it. Committing the drag with
+   * add/updateEffectMarker, or any other change to Effect Markers, also stops showing it.
+   */
+  | { type: 'showInProgressEffectMarker'; inProgress: InProgressEffectMarker | null }
   /** Moves the Player Viewport so its top-left corner is near `topLeft` (Map pixels), snapped to whole Squares. */
   | { type: 'movePlayerViewport'; topLeft: Point }
   | { type: 'rotatePlayerViewport'; rotation: Rotation }

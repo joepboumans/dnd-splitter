@@ -1,7 +1,7 @@
 import { strFromU8, unzipSync, zipSync, strToU8 } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
-import type { PlayerScreenModel } from './types'
+import type { InProgressEffectMarker, PlayerScreenModel } from './types'
 import { fakeDd2vtt, fakeJpeg, fakePng } from './testing'
 
 /** Sends, then returns what the Player Screen shows. */
@@ -490,6 +490,151 @@ describe('undo and redo', () => {
 
     session.dispatch({ type: 'undo' })
     expect(session.dmModel().areas).toEqual([])
+  })
+})
+
+describe('dragging an Effect Marker shows players the in-progress Effect Marker', () => {
+  const show = (session: Session, inProgress: InProgressEffectMarker | null) => session.dispatch({ type: 'showInProgressEffectMarker', inProgress })
+  const playersSee = (session: Session) => session.playerModel()!.effectMarkers
+
+  function sentSession() {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'send' })
+    return session
+  }
+
+  it('shows a new Effect Marker growing and turning as it is dragged out, snapped like a placed one', () => {
+    const session = sentSession()
+
+    show(session, { marker: { kind: 'cone', origin: { x: 210, y: 190 }, sizeFt: 15, rotation: 0 } })
+    expect(playersSee(session)).toEqual([expect.objectContaining({ kind: 'cone', origin: { x: 200, y: 200 }, sizeFt: 15, rotation: 0 })])
+
+    show(session, { marker: { kind: 'cone', origin: { x: 210, y: 190 }, sizeFt: 30, rotation: 405 } })
+    expect(playersSee(session)).toEqual([expect.objectContaining({ sizeFt: 30, rotation: 45 })])
+  })
+
+  it('shows a moved Effect Marker following the drag, in place of where it was', () => {
+    const session = sentSession()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Fire' } }).createdId!
+
+    show(session, { markerId, changes: { origin: { x: 300, y: 400 } } })
+
+    expect(playersSee(session)).toEqual([expect.objectContaining({ id: markerId, label: 'Fire', origin: { x: 300, y: 400 } })])
+    expect(session.dmModel().effectMarkers[0].origin).toEqual({ x: 0, y: 0 })
+  })
+
+  it('gives a new Effect Marker the id it will have once placed, so it does not fade out and back in on release', () => {
+    const session = sentSession()
+
+    show(session, { marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
+    const draggedId = playersSee(session)[0].id
+    const placedId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId
+
+    expect(placedId).toBe(draggedId)
+  })
+
+  it('sizes the in-progress Effect Marker by the Sent Calibration, like every other marker players see', () => {
+    const session = sentSession()
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
+
+    show(session, { marker: { kind: 'sphere', origin: { x: 200, y: 200 }, sizeFt: 20 } })
+
+    // Sent: 100 px per 5 ft Square, so 20 ft is 400 px, although the DM Screen now uses 50 px Squares.
+    expect(playersSee(session)[0]).toMatchObject({ sizeFt: 20, radiusPx: 400 })
+  })
+
+  it('never shows players an Effect Marker hidden from them while it is dragged', () => {
+    const session = sentSession()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, hiddenFromPlayers: true } }).createdId!
+
+    show(session, { markerId, changes: { origin: { x: 300, y: 300 } } })
+    expect(playersSee(session)).toEqual([])
+
+    show(session, { marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, hiddenFromPlayers: true } })
+    expect(playersSee(session)).toEqual([])
+  })
+
+  it('puts the Player Screen back as it was before the drag when the drag ends without committing', () => {
+    const session = sentSession()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
+    const before = session.playerModel()
+    const markerId = before!.effectMarkers[0].id
+    show(session, { markerId, changes: { origin: { x: 300, y: 300 } } })
+    show(session, { marker: { kind: 'cube', origin: { x: 500, y: 500 }, sizeFt: 10 } })
+
+    show(session, null)
+
+    expect(session.playerModel()).toEqual(before)
+  })
+
+  it('commits on release as one undo step, and players then see the committed Effect Marker alone', () => {
+    const session = sentSession()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId!
+    for (const x of [100, 200, 300]) show(session, { markerId, changes: { origin: { x, y: 0 } } })
+
+    session.dispatch({ type: 'updateEffectMarker', markerId, changes: { origin: { x: 300, y: 0 } } })
+
+    expect(playersSee(session)).toEqual(session.dmModel().effectMarkers)
+    session.dispatch({ type: 'undo' })
+    expect(playersSee(session)[0].origin).toEqual({ x: 0, y: 0 })
+    session.dispatch({ type: 'undo' })
+    expect(playersSee(session)).toEqual([])
+  })
+
+  it('stops showing a dragged-out Effect Marker once it is placed, so players never see it twice', () => {
+    const session = sentSession()
+    show(session, { marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
+
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 15 } })
+
+    expect(playersSee(session)).toEqual([expect.objectContaining({ sizeFt: 15 })])
+  })
+
+  it('stops showing the in-progress Effect Marker after Undo, Redo or a black-out', () => {
+    const session = sentSession()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId!
+
+    show(session, { markerId, changes: { origin: { x: 300, y: 300 } } })
+    session.dispatch({ type: 'undo' })
+    session.dispatch({ type: 'redo' })
+    expect(playersSee(session)[0].origin).toEqual({ x: 0, y: 0 })
+
+    show(session, { marker: { kind: 'cube', origin: { x: 500, y: 500 }, sizeFt: 10 } })
+    session.dispatch({ type: 'blackOutPlayerScreen' })
+    session.dispatch({ type: 'send' })
+    expect(playersSee(session)).toHaveLength(1)
+  })
+
+  it('is never an Unsent Change, never an undo step and never saved in the Project', () => {
+    const session = sentSession()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId!
+    const dmBefore = session.dmModel()
+    const savedBefore = Session.load(session.save())
+
+    show(session, { markerId, changes: { origin: { x: 300, y: 300 } } })
+    show(session, { marker: { kind: 'cube', origin: { x: 500, y: 500 }, sizeFt: 10 } })
+
+    expect(session.dmModel()).toEqual(dmBefore)
+    const loaded = Session.load(session.save())
+    expect(playerSees(loaded)).toEqual(playerSees(savedBefore))
+    expect(loaded.dmModel()).toEqual(savedBefore.dmModel())
+  })
+
+  it('refuses an in-progress Effect Marker no committed one could be, and keeps showing the last one', () => {
+    const session = sentSession()
+    show(session, { marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
+
+    expect(() => show(session, { marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 0 } })).toThrow(/positive/)
+    expect(() => show(session, { markerId: 'marker-99', changes: { origin: { x: 0, y: 0 } } })).toThrow(/No Effect Marker/)
+    expect(playersSee(session)).toEqual([expect.objectContaining({ sizeFt: 10 })])
+  })
+
+  it('keeps the Player Screen black while nothing has been Sent', () => {
+    const session = sessionWith100pxGrid()
+
+    show(session, { marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
+
+    expect(session.playerModel()).toBeNull()
   })
 })
 
