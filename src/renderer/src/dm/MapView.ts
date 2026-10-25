@@ -31,6 +31,8 @@ export interface MapViewCallbacks {
 
 const DRAG_THRESHOLD_PX = 4
 const DEFAULT_SIZE_FT: Record<EffectKind, number> = { sphere: 20, cone: 15, line: 30, cube: 10 }
+/** How wide a new Line is, in feet: one Square. Only Lines use it; other kinds ignore their width. */
+const DEFAULT_LINE_WIDTH_FT = FEET_PER_SQUARE
 
 /**
  * Gestures that drag an Effect Marker. Each is turned into the in-progress Effect Marker by `inProgressMarker`, which
@@ -333,7 +335,7 @@ export class MapView {
     }
     const dragged = this.gesture?.kind === 'create' ? this.inProgressMarker(this.gesture) : null
     if (this.gesture?.kind === 'create' && dragged && !isMarkerChange(dragged)) {
-      const { kind, origin, sizeFt, rotation = 0, widthFt = FEET_PER_SQUARE } = dragged.marker
+      const { kind, origin, sizeFt, rotation = 0, widthFt = DEFAULT_LINE_WIDTH_FT } = dragged.marker
       const pxPerFoot = calibration.pixelsPerSquare / FEET_PER_SQUARE
       if (kind === 'sphere') d.circle(origin.x, origin.y, sizeFt * pxPerFoot)
       else d.poly(effectOutline(kind, origin, sizeFt * pxPerFoot, widthFt * pxPerFoot, rotation).flatMap((p) => [p.x, p.y]))
@@ -512,7 +514,7 @@ export class MapView {
       }
       case 'create':
         if (g.isClick) return null
-        return { marker: { kind: g.markerKind, origin: g.origin, ...markerFromDrag(g.markerKind, g.origin, g.cursor, calibration.pixelsPerSquare, g.shift || shift), widthFt: 5 } }
+        return { marker: { kind: g.markerKind, origin: g.origin, ...markerFromDrag(g.markerKind, g.origin, g.cursor, calibration.pixelsPerSquare, g.shift || shift), widthFt: DEFAULT_LINE_WIDTH_FT } }
       case 'handle': {
         const dragged = this.draggedByHandle(g, shift)
         return dragged && { markerId: g.markerId, changes: dragged.changes }
@@ -549,7 +551,7 @@ export class MapView {
       // Either way one command, one undo step.
       const placed =
         g.kind === 'create' && g.isClick
-          ? { marker: { kind: g.markerKind, origin: g.origin, sizeFt: DEFAULT_SIZE_FT[g.markerKind], rotation: 0, widthFt: 5 } }
+          ? { marker: { kind: g.markerKind, origin: g.origin, sizeFt: DEFAULT_SIZE_FT[g.markerKind], rotation: 0, widthFt: DEFAULT_LINE_WIDTH_FT } }
           : this.inProgressMarker(g, e.shiftKey)
       if (!placed) this.liveDrag.cancel()
       else
