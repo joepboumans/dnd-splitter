@@ -24,6 +24,16 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await expect(region('Areas').getByText('unsent')).toHaveCount(2)
     await expect(region('Effect Markers').getByText('Cone · 15 ft')).toBeVisible()
 
+    // The Effect Markers list hides an Effect Marker from players in one click, without selecting it; Undo shows it again.
+    const markers = region('Effect Markers')
+    await expect(markers.getByRole('button', { name: 'Hide Cone from players' })).toHaveAttribute('title', 'Shown to players: click to hide')
+    await markers.getByRole('button', { name: 'Hide Cone from players' }).click()
+    await expect(markers.getByRole('button', { name: 'Show Cone to players' })).toHaveAttribute('title', 'Hidden from players: click to show')
+    await expect(region('Selected Effect Marker')).toHaveCount(0)
+    await expect(markers.getByText('hidden', { exact: true })).toHaveCount(0)
+    await dm.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(markers.getByRole('button', { name: 'Hide Cone from players' })).toBeVisible()
+
     // One Area selected: its name, Reveal/Hide, rename, delete and Shapes; the lists step aside.
     await region('Areas').getByText('Crypt').click()
     const area = region('Selected Area')
