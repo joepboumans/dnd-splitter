@@ -17,11 +17,13 @@ test('the right panel shows the selection, else the tool options, else the Areas
     const region = (name: string) => sidebar.getByRole('region', { name, exact: true })
     const tool = (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true })
 
-    // Select tool, nothing selected: both lists, with reveal toggles and Unsent tags.
+    // Select tool, nothing selected: both lists, with reveal toggles and Unsent tags on Areas.
     await expect(region('Areas')).toBeVisible()
     await expect(region('Effect Markers')).toBeVisible()
     await expect(region('Areas').getByRole('button', { name: 'Reveal Crypt' })).toBeVisible()
     await expect(region('Areas').getByText('unsent')).toHaveCount(2)
+    // Effect Markers reach players live, so they are never unsent.
+    await expect(region('Effect Markers').getByText('unsent')).toHaveCount(0)
     await expect(region('Effect Markers').getByText('Cone · 15 ft')).toBeVisible()
 
     // One Area selected: its name, Reveal/Hide, rename, delete and Shapes; the lists step aside.
