@@ -29,7 +29,8 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
    from the Origin, the length sets the size and the direction the rotation (Shift for free rotation); a click
    places the default size. Select one to edit it in the right panel; drag to move, R/Shift+R to rotate, Delete to
    remove. Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they
-   appear or go; tick **Hidden from players** to prepare one out of sight.
+   appear or go; players watch a drag as it happens, and Esc mid-drag puts their screen back as it was. Tick
+   **Hidden from players** to prepare one out of sight.
 7. **Show Player Screen** in the Player Screen dialog and pick the Player Display (or Windowed), then press **Send**
    whenever players should see your changes. Apart from Effect Markers, the Player Screen changes only on Send: it
    is black until the first one, and goes black again when you open a Project or import a Map (Effect Markers

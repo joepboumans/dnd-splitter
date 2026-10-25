@@ -93,11 +93,15 @@ function broadcast() {
     sendMapImage(dmWindow.webContents)
     dmWindow.webContents.send(IPC.dmModel, session.dmModel())
   }
+  sendPlayerModel()
+  sendStatus()
+}
+
+function sendPlayerModel() {
   if (playerWindow && !playerWindow.isDestroyed()) {
     sendMapImage(playerWindow.webContents)
     playerWindow.webContents.send(IPC.playerModel, session.playerModel())
   }
-  sendStatus()
 }
 
 /** Every monitor numbered and named by position (see nameDisplays), in number order. */
@@ -325,7 +329,10 @@ function registerIpc() {
     try {
       if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Player Screen before Sending')
       const result = session.dispatch(command)
-      changed()
+      // An in-progress Effect Marker only changes what players see: nothing to save, and the DM Screen draws its
+      // own, so at pointer rate only the Player Screen is updated.
+      if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
+      else changed()
       return { ok: true, result }
     } catch (error) {
       return { ok: false, error: (error as Error).message }
