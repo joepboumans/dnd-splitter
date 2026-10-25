@@ -848,15 +848,18 @@ describe('Effect Markers reach the Player Screen live', () => {
     expect({ ...session.playerModel()!, effectMarkers: [] }).toEqual(sent)
   })
 
-  it('sizes Effect Markers by the DM Screen Calibration, even before the Calibration is Sent', () => {
+  it('sizes Effect Markers on the Player Screen by the Sent Calibration, so their feet match the players\' Squares', () => {
     const session = sentSession()
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
 
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 200, y: 200 }, sizeFt: 20 } })
 
-    // 50 px per 5 ft Square is 10 px per foot, as on the DM Screen.
+    // Sent: 100 px per 5 ft Square is 20 px per foot. The unsent 50 px Squares make it 10 px per foot on the DM Screen.
+    expect(session.playerModel()!.effectMarkers[0]).toMatchObject({ sizeFt: 20, origin: { x: 200, y: 200 }, radiusPx: 400 })
+    expect(session.dmModel().effectMarkers[0]).toMatchObject({ radiusPx: 200 })
+
+    session.dispatch({ type: 'send' })
     expect(session.playerModel()!.effectMarkers[0]).toMatchObject({ radiusPx: 200 })
-    expect(session.playerModel()!.calibration.pixelsPerSquare).toBe(100)
   })
 
   it('shows no Effect Markers on a black Player Screen; they appear with the first Map shown', () => {

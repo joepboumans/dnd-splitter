@@ -410,9 +410,9 @@ export class Session {
         fogged: !revealed.has(a.id),
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
-      // Effect Markers are live (ADR 0008). They are sized by the DM Screen's Calibration, as the DM placed them,
-      // so an unsent Calibration change cannot make players' markers differ from the DM's.
-      effectMarkers: this.prep.markers.filter((m) => !m.hiddenFromPlayers).map((m) => this.markerView(m, this.prep.calibration)),
+      // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
+      // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
+      effectMarkers: this.prep.markers.filter((m) => !m.hiddenFromPlayers).map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
     }
   }
