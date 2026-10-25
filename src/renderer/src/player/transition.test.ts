@@ -77,50 +77,52 @@ describe('Player Viewport transition when the same state arrives again', () => {
   })
 })
 
-describe('Effect Markers after a Send', () => {
-  it('shows markers at once on the first Send after the screen was black', () => {
+describe('Effect Markers fading on the Player Screen', () => {
+  it('shows markers at once with the first Map shown after the screen was black', () => {
     const f = new MarkerFades()
-    f.send([marker('a')], { snap: true })
+    f.update([marker('a')], { snap: true })
     expect(shown(f)).toEqual([{ id: 'a', label: '', alpha: 1 }])
   })
 
-  it('fades newly shown markers in', () => {
+  it('fades newly shown markers in over 200 ms', () => {
     const f = new MarkerFades()
-    f.send([marker('a')], { snap: true })
-    f.send([marker('a'), marker('b')], { snap: false })
+    f.update([marker('a')], { snap: true })
+    f.update([marker('a'), marker('b')], { snap: false })
     expect(shown(f)).toEqual([{ id: 'a', label: '', alpha: 1 }, { id: 'b', label: '', alpha: 0 }])
-    f.tick(300)
+    f.tick(100)
     expect(f.shown()[1].alpha).toBeCloseTo(0.5)
-    f.tick(300)
+    f.tick(100)
     expect(f.shown()[1].alpha).toBe(1)
   })
 
-  it('fades removed markers out, then drops them', () => {
+  it('fades hidden or deleted markers out over 200 ms, then drops them', () => {
     const f = new MarkerFades()
-    f.send([marker('a', 'Fireball'), marker('b')], { snap: true })
-    f.send([marker('b')], { snap: false })
+    f.update([marker('a', 'Fireball'), marker('b')], { snap: true })
+    f.update([marker('b')], { snap: false })
     expect(shown(f)).toEqual([{ id: 'b', label: '', alpha: 1 }, { id: 'a', label: 'Fireball', alpha: 1 }])
-    f.tick(300)
+    f.tick(100)
     expect(f.shown()[1].alpha).toBeCloseTo(0.5)
-    f.tick(300)
+    f.tick(100)
     expect(shown(f)).toEqual([{ id: 'b', label: '', alpha: 1 }])
   })
 
-  it('updates changed markers in place without fading', () => {
+  it('moves, rotates and resizes markers in place with no easing', () => {
     const f = new MarkerFades()
-    f.send([marker('a', 'old')], { snap: true })
-    f.send([marker('a', 'new')], { snap: false })
-    expect(shown(f)).toEqual([{ id: 'a', label: 'new', alpha: 1 }])
+    f.update([marker('a', 'old')], { snap: true })
+    const moved = { ...marker('a', 'new'), origin: { x: 500, y: 300 }, rotation: 90, sizeFt: 40, radiusPx: 200 }
+    f.update([moved], { snap: false })
+    expect(f.running).toBe(false)
+    expect(f.shown()).toEqual([{ marker: moved, alpha: 1 }])
   })
 
   it('fades a marker back in from where it was if it returns while fading out', () => {
     const f = new MarkerFades()
-    f.send([marker('a')], { snap: true })
-    f.send([], { snap: false })
-    f.tick(150)
-    f.send([marker('a')], { snap: false })
+    f.update([marker('a')], { snap: true })
+    f.update([], { snap: false })
+    f.tick(50)
+    f.update([marker('a')], { snap: false })
     expect(f.shown()[0].alpha).toBeCloseTo(0.75)
-    f.tick(150)
+    f.tick(50)
     expect(f.shown()[0].alpha).toBe(1)
   })
 })

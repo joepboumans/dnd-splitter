@@ -43,7 +43,8 @@ async function start() {
   let texture: Texture | null = null
   let imageId: string | null = null
   let loadedSize = ''
-  // After a Send the Player Viewport eases to its new place and Effect Markers fade (ADR-0006: only on Send).
+  // After a Send the Player Viewport eases to its new place (ADR-0006); Effect Markers fade as they come and go,
+  // live (ADR-0008).
   const viewport = new ViewportTransition()
   const fades = new MarkerFades()
 
@@ -78,14 +79,14 @@ async function start() {
     fades.shown().forEach(({ alpha }, i) => (markers.children[i].alpha = alpha))
   }
 
-  /** A new Player Screen model arrived: start the Send transition, or snap (see snapsOnReceive). */
+  /** A new Player Screen model arrived (a Send or an Effect Marker change): start the transitions, or snap (see snapsOnReceive). */
   function receive(next: PlayerScreenModel | null) {
     const snap = snapsOnReceive(model, next)
     model = next
     if (!next) return
     const r = next.viewport.mapRect
     viewport.send({ centre: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, rotation: next.viewport.rotation }, { snap })
-    fades.send(next.effectMarkers, { snap })
+    fades.update(next.effectMarkers, { snap })
   }
 
   function render() {
