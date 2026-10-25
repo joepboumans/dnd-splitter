@@ -27,8 +27,8 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
    another to override it (Windowed, the typed one is used) or press **Use detected**. These apply at once.
 6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools (M cycles through them): drag
    from the Origin, the length sets the size and the direction the rotation (Shift for free rotation); a click
-   places the default size. Select one to edit it in the right panel; drag to move, R/Shift+R to rotate, Delete to
-   remove. Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they
+   places the default size. Select one to edit it in the right panel; drag to move, drag the handle at its far end (a
+   sphere's edge) to resize and turn it about its Origin, R/Shift+R to rotate, Delete to remove. Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they
    appear or go; players watch a drag as it happens, and Esc mid-drag puts their screen back as it was. Tick
    **Hidden from players** to prepare one out of sight.
 7. **Show Player Screen** in the Player Screen dialog and pick the Player Display (or Windowed), then press **Send**

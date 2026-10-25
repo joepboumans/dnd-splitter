@@ -1,5 +1,5 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Sprite, Text, type Texture } from 'pixi.js'
-import type { DmScreenModel, EffectKind, InProgressEffectMarker, Point, ShapeInput } from '../../../core/types'
+import type { DmScreenModel, EffectKind, EffectMarkerView, InProgressEffectMarker, Point, ShapeInput } from '../../../core/types'
 import type { MapImage } from '../../../shared/api'
 import { api } from '../api'
 import { FogLayer } from '../render/fog'
@@ -8,7 +8,7 @@ import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
 import { effectOutline, FEET_PER_SQUARE } from '../../../core/effectMarkers'
-import { markerDragLabel, markerFromDrag, rectangleDragLabel } from './dragSizing'
+import { draggedMarkerView, dragMarkerHandle, markerDragLabel, markerFromDrag, markerHandles, rectangleDragLabel, type MarkerHandle } from './dragSizing'
 import { LiveMarkerDrag } from './liveMarkerDrag'
 import { emptySelection, type Selection } from './selectTool'
 
@@ -41,6 +41,8 @@ type MarkerGesture =
   | { kind: 'marker'; markerId: string; startMap: Point; startOrigin: Point; origin: Point }
   /** Dragging out a new Effect Marker from its Origin (snapped to a Grid corner). */
   | { kind: 'create'; markerKind: EffectKind; origin: Point; startScreen: Point; isClick: boolean; cursor: Point; shift: boolean }
+  /** Dragging one of the selected Effect Marker's handles; its Origin stays put. */
+  | { kind: 'handle'; markerId: string; handle: MarkerHandle; cursor: Point; shift: boolean }
 
 type Gesture =
   | { kind: 'pan'; startScreen: Point; startPos: Point; isClick: boolean; shift: boolean; mapPoint: Point }
@@ -49,7 +51,7 @@ type Gesture =
   | { kind: 'rectangle'; from: Point; to: Point }
   | { kind: 'corner'; areaId: string; shapeId: string; cornerIndex: number; to: Point }
 
-const isMarkerGesture = (g: Gesture | null): g is MarkerGesture => g?.kind === 'marker' || g?.kind === 'create'
+const isMarkerGesture = (g: Gesture | null): g is MarkerGesture => g?.kind === 'marker' || g?.kind === 'create' || g?.kind === 'handle'
 
 export class MapView {
   private app = new Application()
@@ -179,8 +181,10 @@ export class MapView {
 
   /** Ends the current gesture without committing it, so the pointer-up that follows does nothing. */
   private cancelGesture() {
+    const wasMarker = isMarkerGesture(this.gesture)
     this.gesture = null
     this.liveDrag.cancel()
+    if (wasMarker) this.drawMarkerLayer()
   }
 
   finishPolygon() {
@@ -227,8 +231,31 @@ export class MapView {
         this.fitMap()
       }
     }
-    drawMarkers(this.markers, this.model.effectMarkers, calibration.pixelsPerSquare, { selectedId: this.selection.markerId, dm: true })
+    this.drawMarkerLayer(true)
     this.drawOverlays()
+  }
+
+  /** What `drawMarkerLayer` last drew, so pointer moves that change nothing do not rebuild it. */
+  private drawnMarkersKey: string | null = null
+
+  /** The DM Screen's Effect Markers, with the one being moved or resized drawn as it would be if released now. */
+  private drawMarkerLayer(force = false) {
+    if (!this.ready || !this.model) return
+    const g = this.gesture
+    const dragged = isMarkerGesture(g) ? this.inProgressMarker(g) : null
+    const key = JSON.stringify([this.selection.markerId, dragged])
+    if (!force && key === this.drawnMarkersKey) return
+    this.drawnMarkersKey = key
+    const pps = this.model.calibration.pixelsPerSquare
+    drawMarkers(this.markers, this.markersAsDragged(dragged), pps, { selectedId: this.selection.markerId, dm: true })
+  }
+
+  /** The DM Screen's Effect Markers with an in-progress change to one of them applied. */
+  private markersAsDragged(dragged: InProgressEffectMarker | null): EffectMarkerView[] {
+    const markers = this.model?.effectMarkers ?? []
+    if (!dragged || !('markerId' in dragged)) return markers
+    const pps = this.model!.calibration.pixelsPerSquare
+    return markers.map((m) => (m.id === dragged.markerId ? draggedMarkerView(m, dragged.changes, pps) : m))
   }
 
   /** Lines whose width stays constant on screen, so they are redrawn when zooming. */
@@ -300,6 +327,10 @@ export class MapView {
       d.circle(origin.x, origin.y, 4 * px).fill(0xffd34d)
       label = { text: markerDragLabel(kind, { sizeFt, rotation }), at: this.gesture.cursor }
     }
+    if (this.gesture?.kind === 'handle') {
+      const dragged = this.draggedByHandle(this.gesture)
+      if (dragged) label = { text: dragged.label, at: this.gesture.cursor }
+    }
     this.dragLabel.visible = !!label
     if (label) {
       this.dragLabel.text = label.text
@@ -310,10 +341,9 @@ export class MapView {
       const p = snapToGrid(this.gesture.to, calibration)
       d.circle(p.x, p.y, 8 * px).fill({ color: 0xffd34d, alpha: 0.6 })
     }
-    if (this.gesture?.kind === 'marker' && this.inProgressMarker(this.gesture)) {
-      const { startOrigin: from, origin: to } = this.gesture
-      d.moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({ color: 0xffffff, width: 1.5 * px, alpha: 0.7 })
-      d.circle(to.x, to.y, 9 * px).stroke({ color: 0xffffff, width: 2 * px })
+    // The selected Effect Marker's handles, following it while it is dragged.
+    for (const { at } of this.selectedMarkerHandles()) {
+      d.circle(at.x, at.y, 6 * px).fill(0xffd34d).stroke({ color: 0x000000, width: 1.5 * px })
     }
     if ((this.tool === 'polygon' || this.tool === 'rectangle') && hover && !this.gesture) {
       d.circle(hover.x, hover.y, 4 * px).fill({ color: 0xffd34d, alpha: 0.7 })
@@ -351,6 +381,12 @@ export class MapView {
     const { calibration } = this.model
     switch (this.tool) {
       case 'select': {
+        // A handle wins over the marker body: a cone's or cube's far end is inside its outline.
+        const handle = this.handleAt(p)
+        if (handle) {
+          this.gesture = { kind: 'handle', markerId: this.selection.markerId!, handle, cursor: p, shift: e.shiftKey }
+          return
+        }
         const marker = this.markerAt(p)
         if (marker) {
           this.callbacks.onMarkerSelect(marker)
@@ -425,6 +461,9 @@ export class MapView {
       }
     } else if (g?.kind === 'marker') {
       g.origin = snapToGrid({ x: g.startOrigin.x + p.x - g.startMap.x, y: g.startOrigin.y + p.y - g.startMap.y }, this.model.calibration)
+    } else if (g?.kind === 'handle') {
+      g.cursor = p
+      g.shift = e.shiftKey
     } else if (g?.kind === 'create') {
       if (Math.hypot(e.global.x - g.startScreen.x, e.global.y - g.startScreen.y) > DRAG_THRESHOLD_PX) g.isClick = false
       g.cursor = p
@@ -433,7 +472,10 @@ export class MapView {
       g.to = p
     }
     // Players watch the drag; it is committed once on release so the whole drag is one undo step.
-    if (isMarkerGesture(g)) this.liveDrag.show(this.inProgressMarker(g), this.model.effectMarkers)
+    if (isMarkerGesture(g)) {
+      this.liveDrag.show(this.inProgressMarker(g), this.model.effectMarkers)
+      this.drawMarkerLayer()
+    }
     this.drawOverlays()
   }
 
@@ -451,7 +493,23 @@ export class MapView {
       case 'create':
         if (g.isClick) return null
         return { marker: { kind: g.markerKind, origin: g.origin, ...markerFromDrag(g.markerKind, g.origin, g.cursor, calibration.pixelsPerSquare, g.shift || shift), widthFt: 5 } }
+      case 'handle': {
+        const dragged = this.draggedByHandle(g, shift)
+        return dragged && { markerId: g.markerId, changes: dragged.changes }
+      }
     }
+  }
+
+  /**
+   * What a handle drag changes and the size label to show, or null if releasing now would change nothing (such as
+   * a drag back to where the handle started) or the marker has gone, as after an Undo mid-drag.
+   */
+  private draggedByHandle(g: Extract<MarkerGesture, { kind: 'handle' }>, shift = false) {
+    const marker = this.model?.effectMarkers.find((m) => m.id === g.markerId)
+    if (!marker) return null
+    const dragged = dragMarkerHandle(marker, g.handle, g.cursor, this.model!.calibration.pixelsPerSquare, g.shift || shift)
+    const unchanged = Object.entries(dragged.changes).every(([k, v]) => marker[k as keyof typeof dragged.changes] === v)
+    return unchanged ? null : dragged
   }
 
   private onPointerUp(e: FederatedPointerEvent) {
@@ -477,6 +535,9 @@ export class MapView {
       else
         void this.liveDrag.commit(placed).then((id) => {
           if (id && g.kind === 'create') this.callbacks.onMarkerPlaced(id)
+          // Until now the DM Screen kept drawing the dragged marker; draw the model's (the same one, or the old one
+          // if the commit was refused).
+          this.drawMarkerLayer()
         })
     } else if (g.kind === 'corner') {
       this.dispatch({ type: 'moveShapeCorner', areaId: g.areaId, shapeId: g.shapeId, cornerIndex: g.cornerIndex, to: g.to })
@@ -513,6 +574,20 @@ export class MapView {
     const areas = [...(this.model?.areas ?? [])].reverse()
     const hits = areas.filter((a) => a.shapes.some((s) => pointInPolygon(p, s.points)))
     return (hits.find((a) => this.selection.areaIds.includes(a.id)) ?? hits[0])?.id ?? null
+  }
+
+  /** The handles of the selected Effect Marker, drawn as it is being dragged. Only the Select tool shows them. */
+  private selectedMarkerHandles() {
+    const id = this.selection.markerId
+    if (this.tool !== 'select' || !id || !this.model) return []
+    const g = this.gesture
+    const marker = this.markersAsDragged(isMarkerGesture(g) ? this.inProgressMarker(g) : null).find((m) => m.id === id)
+    return marker ? markerHandles(marker, this.model.calibration.pixelsPerSquare) : []
+  }
+
+  private handleAt(p: Point): MarkerHandle | null {
+    const radius = 10 / this.world.scale.x
+    return this.selectedMarkerHandles().find(({ at }) => Math.hypot(at.x - p.x, at.y - p.y) <= radius)?.handle ?? null
   }
 
   private markerAt(p: Point): string | null {
