@@ -1,5 +1,5 @@
 import { parseDd2vtt, positiveMod } from './dd2vtt'
-import { effectOutline, FEET_PER_SQUARE, normaliseRotation } from './effectMarkers'
+import { effectMarkerView, normaliseRotation } from './effectMarkers'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { pixelsPerInch } from './tableScale'
@@ -588,14 +588,7 @@ export class Session {
   }
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
-    const pxPerFoot = calibration.pixelsPerSquare / FEET_PER_SQUARE
-    const sizePx = m.sizeFt * pxPerFoot
-    return {
-      ...m,
-      origin: { ...m.origin },
-      ...(m.kind === 'sphere' ? { radiusPx: sizePx } : {}),
-      outline: effectOutline(m.kind, m.origin, sizePx, m.widthFt * pxPerFoot, m.rotation),
-    }
+    return effectMarkerView(m, calibration.pixelsPerSquare)
   }
 
   private newId(prefix: string): string {
