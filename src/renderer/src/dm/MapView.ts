@@ -7,7 +7,7 @@ import { markerContains, pointInPolygon, snapToGrid } from '../render/geometry'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
-import { effectOutline, FEET_PER_SQUARE } from '../../../core/effectMarkers'
+import { effectOutline, FEET_PER_SQUARE, isMarkerChange } from '../../../core/effectMarkers'
 import { draggedMarkerView, dragMarkerHandle, markerDragLabel, markerFromDrag, markerHandles, rectangleDragLabel, type MarkerHandle } from './dragSizing'
 import { LiveMarkerDrag } from './liveMarkerDrag'
 import { emptySelection, type Selection } from './selectTool'
@@ -267,7 +267,7 @@ export class MapView {
   /** The DM Screen's Effect Markers with an in-progress change to one of them applied. */
   private markersAsDragged(dragged: InProgressEffectMarker | null): EffectMarkerView[] {
     const markers = this.model?.effectMarkers ?? []
-    if (!dragged || !('markerId' in dragged)) return markers
+    if (!dragged || !isMarkerChange(dragged)) return markers
     const pps = this.model!.calibration.pixelsPerSquare
     return markers.map((m) => (m.id === dragged.markerId ? draggedMarkerView(m, dragged.changes, pps) : m))
   }
@@ -332,7 +332,7 @@ export class MapView {
       if (a.x !== b.x || a.y !== b.y) label = { text: rectangleDragLabel(this.gesture.from, this.gesture.to, calibration), at: this.gesture.to }
     }
     const dragged = this.gesture?.kind === 'create' ? this.inProgressMarker(this.gesture) : null
-    if (this.gesture?.kind === 'create' && dragged && !('markerId' in dragged)) {
+    if (this.gesture?.kind === 'create' && dragged && !isMarkerChange(dragged)) {
       const { kind, origin, sizeFt, rotation = 0, widthFt = FEET_PER_SQUARE } = dragged.marker
       const pxPerFoot = calibration.pixelsPerSquare / FEET_PER_SQUARE
       if (kind === 'sphere') d.circle(origin.x, origin.y, sizeFt * pxPerFoot)

@@ -1,3 +1,4 @@
+import { isMarkerChange } from '../../../core/effectMarkers'
 import type { EffectMarkerView, InProgressEffectMarker } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 
@@ -54,7 +55,7 @@ export class LiveMarkerDrag {
   async commit(inProgress: InProgressEffectMarker): Promise<string | undefined> {
     this.shownKey = null
     const response = await this.dispatch(
-      'markerId' in inProgress
+      isMarkerChange(inProgress)
         ? { type: 'updateEffectMarker', markerId: inProgress.markerId, changes: inProgress.changes }
         : { type: 'addEffectMarker', marker: inProgress.marker },
     )
@@ -68,7 +69,7 @@ export class LiveMarkerDrag {
 }
 
 function shownToPlayers(inProgress: InProgressEffectMarker, markers: EffectMarkerView[]): boolean {
-  if (!('markerId' in inProgress)) return !inProgress.marker.hiddenFromPlayers
+  if (!isMarkerChange(inProgress)) return !inProgress.marker.hiddenFromPlayers
   const marker = markers.find((m) => m.id === inProgress.markerId)
   return !!marker && !marker.hiddenFromPlayers
 }

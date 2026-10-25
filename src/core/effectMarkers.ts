@@ -1,4 +1,4 @@
-import type { EffectKind, EffectMarkerView, Point } from './types'
+import type { EffectKind, EffectMarkerView, InProgressEffectMarker, Point } from './types'
 
 export const FEET_PER_SQUARE = 5
 
@@ -56,4 +56,9 @@ export function effectMarkerView(marker: EffectMarkerFields, pixelsPerSquare: nu
 export function normaliseRotation(deg: number): number {
   const r = deg % 360
   return r < 0 ? r + 360 : r
+}
+
+/** Whether an in-progress Effect Marker changes an existing marker, rather than being a new one dragged out. */
+export function isMarkerChange(inProgress: InProgressEffectMarker): inProgress is Extract<InProgressEffectMarker, { markerId: string }> {
+  return 'markerId' in inProgress
 }

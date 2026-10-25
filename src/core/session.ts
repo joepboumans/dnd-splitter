@@ -1,5 +1,5 @@
 import { parseDd2vtt, positiveMod } from './dd2vtt'
-import { effectMarkerView, normaliseRotation } from './effectMarkers'
+import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { pixelsPerInch } from './tableScale'
@@ -460,7 +460,7 @@ export class Session {
    * placed. A new one gets the reserved id `addEffectMarker` will give it (see `reservedMarkerId`).
    */
   private resolveInProgress(inProgress: InProgressEffectMarker): EffectMarker {
-    if ('markerId' in inProgress) {
+    if (isMarkerChange(inProgress)) {
       const marker = structuredClone(this.marker(inProgress.markerId))
       const { hiddenFromPlayers: _ignored, ...changes } = inProgress.changes as EffectMarkerChanges
       this.applyMarkerChanges(marker, changes)
