@@ -17,15 +17,15 @@ Whether the Player Screen is Hidden (not open, as at startup), Windowed (a norma
 _Avoid_: Open/closed, visible
 
 **Send**:
-Making the Player Screen show the DM Screen's current state; the Player Screen changes at no other time.
+Making the Player Screen show the DM Screen's current state; apart from Effect Markers, the Player Screen changes at no other time.
 _Avoid_: Push, sync, update player view
 
 **Unsent Changes**:
-Edits on the DM Screen that players cannot see yet because the DM has not Sent them.
+Edits on the DM Screen that players cannot see yet because the DM has not Sent them. Effect Markers never have Unsent Changes.
 _Avoid_: Pending, draft, dirty
 
 **Revert**:
-Discarding all Unsent Changes so the DM Screen matches what players see again.
+Discarding all Unsent Changes so the DM Screen matches what players see again; Effect Markers are left as they are.
 _Avoid_: Reset, discard, rollback
 
 **Player Display**:
@@ -41,7 +41,7 @@ The rectangle of the Map currently shown on the Player Screen, sized by Table Sc
 _Avoid_: Camera, player window
 
 **Table Scale**:
-The fixed rule that one Square measures one inch on the Player Display's glass, derived from the display's diagonal and resolution.
+The fixed rule that one Square measures one inch on the Player Display's glass, derived from the display's diagonal and resolution. The resolution is detected from the Player Display unless the DM overrides it.
 _Avoid_: Zoom, real scale
 
 ## Map
@@ -86,7 +86,7 @@ _Avoid_: Fog of war, mask, black-out
 ## Effects
 
 **Effect Marker**:
-A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players.
+A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Player Screen as it happens, without a Send, so players can watch it being placed.
 _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 
 **Origin**:
