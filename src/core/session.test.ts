@@ -590,7 +590,7 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
     expect(playersSee(session)).toEqual([expect.objectContaining({ sizeFt: 15 })])
   })
 
-  it('stops showing the in-progress Effect Marker after Undo, Redo or a black-out', () => {
+  it('stops showing the in-progress Effect Marker after Undo or Redo, and once the Player Screen goes black', () => {
     const session = sentSession()
     const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId!
 
@@ -618,6 +618,23 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
     const loaded = Session.load(session.save())
     expect(playerSees(loaded)).toEqual(playerSees(savedBefore))
     expect(loaded.dmModel()).toEqual(savedBefore.dmModel())
+  })
+
+  it('keeps showing the in-progress Effect Marker when its commit is refused, until the drag is cancelled', () => {
+    const session = sentSession()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId!
+    show(session, { markerId, changes: { origin: { x: 300, y: 300 } } })
+    const during = session.playerModel()
+    const savedDuring = session.save()
+
+    expect(() => session.dispatch({ type: 'updateEffectMarker', markerId, changes: { sizeFt: 0 } })).toThrow(/positive/)
+
+    // A command that throws leaves the Project unchanged, the in-progress Effect Marker included, so the Player
+    // Screen (which is not updated after a refused command) still matches the Session.
+    expect(session.playerModel()).toEqual(during)
+    expect(session.save()).toEqual(savedDuring)
+    show(session, null)
+    expect(playersSee(session)[0].origin).toEqual({ x: 0, y: 0 })
   })
 
   it('refuses an in-progress Effect Marker no committed one could be, and keeps showing the last one', () => {

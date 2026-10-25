@@ -56,7 +56,8 @@ const MAX_UNDO_STEPS = 500
 /**
  * Commands after which an in-progress Effect Marker is out of date: they commit or discard the drag, or change which
  * Effect Markers exist. Clearing it here, rather than waiting for the DM Screen to say so, means a commit and its
- * "stop showing the drag" can never reach the Player Screen in the wrong order.
+ * "stop showing the drag" can never reach the Player Screen in the wrong order. It is cleared only once the command
+ * has succeeded: a refused commit changes nothing, and the DM Screen then cancels the drag itself.
  */
 const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
   'addEffectMarker',
@@ -159,7 +160,12 @@ export class Session {
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
+    const result = this.run(command)
     if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
+    return result
+  }
+
+  private run(command: Command): CommandResult {
     if (command.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
     if (command.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
     if (command.type === 'revert') return this.revert()
