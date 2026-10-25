@@ -44,8 +44,8 @@ async function start() {
   let texture: Texture | null = null
   let imageId: string | null = null
   let loadedSize = ''
-  // After a Send the Player Viewport eases to its new place (ADR-0006); Effect Markers fade as they come and go,
-  // live (ADR-0008).
+  // After a Send the Player Viewport eases to its new place (ADR 0006); Effect Markers fade as they come and go,
+  // live (ADR 0008).
   const viewport = new ViewportTransition()
   const fades = new MarkerFades()
 

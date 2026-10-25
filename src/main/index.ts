@@ -420,7 +420,7 @@ function registerIpc() {
     broadcast()
   })
 
-  // Like the diagonal, these describe the physical Player Display, so they apply at once (ADR-0006).
+  // Like the diagonal, these describe the physical Player Display, so they apply at once (ADR 0006).
   ipcMain.handle(IPC.setResolutionOverride, (_event, resolution: Settings['resolutionOverride']) => {
     const usable = usableResolution(resolution)
     if (resolution && !usable) throw new Error('Resolution must be positive')
