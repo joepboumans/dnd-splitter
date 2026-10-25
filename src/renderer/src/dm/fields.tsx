@@ -12,7 +12,8 @@ export function NumberField(props: { label: string; value: number; onCommit: (va
   useEffect(() => setText(String(round(props.value))), [props.value])
   const commit = () => {
     const v = Number(text)
-    if (Number.isFinite(v) && v !== props.value) props.onCommit(v)
+    // Compare with what is shown, so leaving a rounded value (e.g. a diagonal in inches) untouched commits nothing.
+    if (Number.isFinite(v) && v !== round(props.value)) props.onCommit(v)
     else setText(String(round(props.value)))
   }
   return (

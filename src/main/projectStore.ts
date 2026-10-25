@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import type { DiagonalUnit, Resolution } from '../core/tableScale'
 
 /** Writes via a temp file and rename, so a crash mid-save never leaves a half-written Project. */
 export function writeFileAtomic(path: string, bytes: Uint8Array) {
@@ -45,18 +46,36 @@ export class Autosaver {
   }
 }
 
+// App-wide, not per Project: these describe the physical Player Display, like which monitor it is.
 export interface Settings {
   lastProjectPath: string | null
   playerDisplayId: number | null
+  /** The resolution the DM typed for the Player Display, or null to use the detected one. */
+  resolutionOverride: Resolution | null
+  /** The unit the DM types the Player Display's diagonal in. */
+  diagonalUnit: DiagonalUnit
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in' }
+  let saved: Partial<Settings>
   try {
-    return { ...defaults, ...JSON.parse(readFileSync(path, 'utf8')) }
+    saved = JSON.parse(readFileSync(path, 'utf8'))
   } catch {
     return defaults
   }
+  // Older settings files lack the newer fields; a hand-edited one may hold values that can't be used.
+  return {
+    ...defaults,
+    ...saved,
+    resolutionOverride: validResolution(saved.resolutionOverride) ? saved.resolutionOverride : null,
+    diagonalUnit: saved.diagonalUnit === 'cm' ? 'cm' : 'in',
+  }
+}
+
+function validResolution(r: unknown): r is Resolution {
+  const positive = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0
+  return !!r && typeof r === 'object' && positive((r as Resolution).widthPx) && positive((r as Resolution).heightPx)
 }
 
 export function writeSettings(path: string, settings: Settings) {

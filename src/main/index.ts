@@ -5,7 +5,7 @@ import { Session, type Command } from '../core'
 import { IPC, type AppStatus, type DispatchResponse } from '../shared/api'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
-import { decidePlayerDisplay } from './displays'
+import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
@@ -112,17 +112,16 @@ function status(): AppStatus {
     filePath,
     dirty: autosaver.pending,
     lastError,
-    displays: namedDisplays().map(({ id, number, name, display }) => ({
-      id,
-      number,
-      name,
-      width: display.bounds.width,
-      height: display.bounds.height,
-      dmScreen: id === dmDisplayId,
-    })),
+    displays: namedDisplays().map(({ id, number, name, display }) => {
+      const { widthPx, heightPx } = physicalResolution(display)
+      return { id, number, name, width: widthPx, height: heightPx, dmScreen: id === dmDisplayId }
+    }),
     playerDisplayId,
     needsDisplayPick,
     playerScreenShown,
+    detectedResolution: detectedResolution(),
+    resolutionOverride: settings.resolutionOverride,
+    diagonalUnit: settings.diagonalUnit,
   }
 }
 
@@ -249,14 +248,22 @@ function dropToWindowedOnEscape(win: BrowserWindow) {
   })
 }
 
-/** Table Scale depends on the real Player Display's resolution, so keep the Session in step with it. */
-function syncDisplayResolution() {
+/** The Player Display's real panel resolution, or null when Windowed. */
+function detectedResolution() {
   const display = screen.getAllDisplays().find((d) => d.id === playerDisplayId)
-  if (!display) return
-  const { width, height } = display.bounds
+  return display ? physicalResolution(display) : null
+}
+
+/**
+ * Table Scale depends on the Player Display's real resolution, so keep the Session in step with it: the DM's typed
+ * resolution if any, else the detected one. Windowed with nothing typed keeps whatever the Project already holds.
+ */
+function syncDisplayResolution() {
+  const resolution = tableScaleResolution(detectedResolution(), settings.resolutionOverride)
+  if (!resolution) return
   const current = session.dmModel().display
-  if (current.widthPx !== width || current.heightPx !== height) {
-    session.dispatch({ type: 'setDisplay', widthPx: width, heightPx: height })
+  if (current.widthPx !== resolution.widthPx || current.heightPx !== resolution.heightPx) {
+    session.dispatch({ type: 'setDisplay', ...resolution })
     autosaver.schedule()
   }
 }
@@ -404,6 +411,21 @@ function registerIpc() {
       syncDisplayResolution()
     }
     broadcast()
+  })
+
+  // Like the diagonal, these describe the physical Player Display, so they apply at once (ADR-0006).
+  ipcMain.handle(IPC.setResolutionOverride, (_event, resolution: Settings['resolutionOverride']) => {
+    if (resolution && !(resolution.widthPx > 0 && resolution.heightPx > 0)) throw new Error('Resolution must be positive')
+    settings.resolutionOverride = resolution ? { widthPx: Math.round(resolution.widthPx), heightPx: Math.round(resolution.heightPx) } : null
+    writeSettings(settingsPath(), settings)
+    syncDisplayResolution()
+    broadcast()
+  })
+
+  ipcMain.handle(IPC.setDiagonalUnit, (_event, unit: Settings['diagonalUnit']) => {
+    settings.diagonalUnit = unit === 'cm' ? 'cm' : 'in'
+    writeSettings(settingsPath(), settings)
+    sendStatus()
   })
 
   ipcMain.handle(IPC.showPlayerScreen, () => showPlayerScreen())

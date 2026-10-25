@@ -2,6 +2,7 @@ import { parseDd2vtt, positiveMod } from './dd2vtt'
 import { effectOutline, FEET_PER_SQUARE, normaliseRotation } from './effectMarkers'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
+import { pixelsPerInch } from './tableScale'
 import type {
   AreaView,
   Calibration,
@@ -21,7 +22,6 @@ import type {
   UnsentChanges,
 } from './types'
 
-const CM_PER_INCH = 2.54
 export const DEFAULT_DISPLAY: DisplaySettings = { diagonalCm: 58, widthPx: 1920, heightPx: 1080 }
 export const DEFAULT_CALIBRATION: Calibration = { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 }
 
@@ -635,8 +635,8 @@ function sameJson(a: unknown, b: unknown): boolean {
 }
 
 /** Display pixels per inch, which is one Square at Table Scale. */
-function squarePxFor({ widthPx, heightPx, diagonalCm }: DisplaySettings): number {
-  return Math.hypot(widthPx, heightPx) / (diagonalCm / CM_PER_INCH)
+function squarePxFor(display: DisplaySettings): number {
+  return pixelsPerInch(display)
 }
 
 /** The Player Viewport for a given Calibration and position; every input is explicit so live and Sent state never mix. */

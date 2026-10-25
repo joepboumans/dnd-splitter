@@ -1,0 +1,29 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { readSettings, writeSettings } from './projectStore'
+
+describe('app settings', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dnd-splitter-settings-'))
+  const path = join(dir, 'settings.json')
+  afterEach(() => rmSync(path, { force: true }))
+
+  it('defaults to no resolution override and inches when the settings predate them', () => {
+    writeFileSync(path, JSON.stringify({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7 }))
+
+    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in' })
+  })
+
+  it('keeps the resolution override and diagonal unit across a restart', () => {
+    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm' })
+
+    expect(readSettings(path)).toMatchObject({ resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm' })
+  })
+
+  it('ignores a resolution override or unit it cannot use', () => {
+    writeFileSync(path, JSON.stringify({ resolutionOverride: { widthPx: -5, heightPx: 'x' }, diagonalUnit: 'furlongs' }))
+
+    expect(readSettings(path)).toMatchObject({ resolutionOverride: null, diagonalUnit: 'in' })
+  })
+})

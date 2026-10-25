@@ -22,7 +22,9 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
    Shift-click selects several for a bulk reveal in the right panel. Drag empty space to pan.
 5. Move the Player Viewport with the **Player Viewport** tool (V) or arrow keys, or jump it to where you are looking
    with **Centre on my view** (F). Rotate it in the Player Viewport tool's options in the right panel. Set the
-   Player Display's diagonal (default 58 cm) in the **Player Screen** dialog (monitor icon); it applies at once.
+   Player Display's diagonal (inches or cm; default 58 cm, about 23") in the **Player Screen** dialog (monitor icon).
+   The resolution is detected from the Player Display in real panel pixels, whatever the OS display scaling; type
+   another to override it (Windowed, the typed one is used) or press **Use detected**. These apply at once.
 6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools (M cycles through them): drag
    from the Origin, the length sets the size and the direction the rotation (Shift for free rotation); a click
    places the default size. Select one to edit it in the right panel; drag to move, R/Shift+R to rotate, Delete to
