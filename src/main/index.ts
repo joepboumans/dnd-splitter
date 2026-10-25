@@ -1,7 +1,7 @@
 import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, type Display, type WebContents } from 'electron'
-import { Session, type Command } from '../core'
+import { Session, usableResolution, type Command } from '../core'
 import { IPC, type AppStatus, type DispatchResponse } from '../shared/api'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
@@ -420,10 +420,11 @@ function registerIpc() {
     broadcast()
   })
 
-  // Like the diagonal, these describe the physical Player Display, so they apply at once (ADR-0006).
+  // Like the diagonal, these describe the physical Player Display, so they apply at once (ADR 0006).
   ipcMain.handle(IPC.setResolutionOverride, (_event, resolution: Settings['resolutionOverride']) => {
-    if (resolution && !(resolution.widthPx > 0 && resolution.heightPx > 0)) throw new Error('Resolution must be positive')
-    settings.resolutionOverride = resolution ? { widthPx: Math.round(resolution.widthPx), heightPx: Math.round(resolution.heightPx) } : null
+    const usable = usableResolution(resolution)
+    if (resolution && !usable) throw new Error('Resolution must be positive')
+    settings.resolutionOverride = usable
     writeSettings(settingsPath(), settings)
     syncDisplayResolution()
     broadcast()

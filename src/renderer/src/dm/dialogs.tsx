@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { DiagonalUnit, Resolution } from '../../../core/tableScale'
+import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
 import type { DmScreenModel } from '../../../core/types'
 import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 import { NumberField } from './fields'
-import { diagonalInUnit, diagonalToCm, tableScaleReadout } from './tableScaleText'
+import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
 /** "All changes saved", "Saving…" or the last save error. */
 export function saveStatusText(status: AppStatus | null): string {
@@ -84,6 +84,7 @@ export function PlayerScreenDialog({
 }) {
   const { display, gridOverlay } = model
   const unit = status?.diagonalUnit ?? 'in'
+  const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
     <Dialog title="Player Screen" onClose={onClose}>
       {status?.playerScreenShown ? (
@@ -113,7 +114,7 @@ export function PlayerScreenDialog({
         value={display}
         onCommit={(resolution) => api.setResolutionOverride(resolution)}
         detected={status?.detectedResolution ?? null}
-        overridden={!!status?.resolutionOverride}
+        source={source}
       />
       <div className="row">
         <NumberField
@@ -133,8 +134,10 @@ export function PlayerScreenDialog({
       </div>
       {status && status.playerDisplayId === null && (
         <p className="muted small">
-          The Player Screen is Windowed, so Table Scale uses the resolution typed above and is only a preview. Pick the Player Display above for true one-inch
-          Squares.
+          {source === 'typed'
+            ? 'The Player Screen is Windowed, so Table Scale uses the resolution typed above and is only a preview.'
+            : 'The Player Screen is Windowed, so there is no Player Display to detect a resolution from: Table Scale keeps the one last detected, and is only a preview. Type a resolution to use another.'}{' '}
+          Pick the Player Display above for true one-inch Squares.
         </p>
       )}
       <p className="muted small" title="Pixels per inch of the Player Display, and the whole Squares it shows at one Square per inch">
@@ -153,21 +156,21 @@ export function PlayerScreenDialog({
 }
 
 /**
- * The Player Display's resolution in real panel pixels. Typing one overrides the detected resolution; "Use detected"
- * goes back to it. Commits on Enter, or once focus leaves both fields, so moving from width to height never sends a
- * half-typed resolution.
+ * The Player Display's resolution in real panel pixels, labelled with where it comes from. Typing one overrides the
+ * detected resolution; "Use detected" goes back to it. Commits on Enter, or once focus leaves both fields, so moving
+ * from width to height never sends a half-typed resolution.
  */
 function ResolutionField({
   value,
   onCommit,
   detected,
-  overridden,
+  source,
 }: {
   value: Resolution
   onCommit: (resolution: Resolution) => void
   /** Null when Windowed: then the typed resolution is the only source. */
   detected: Resolution | null
-  overridden: boolean
+  source: ReturnType<typeof resolutionSource>
 }) {
   const [width, setWidth] = useState(String(value.widthPx))
   const [height, setHeight] = useState(String(value.heightPx))
@@ -176,9 +179,8 @@ function ResolutionField({
     setHeight(String(value.heightPx))
   }, [value.widthPx, value.heightPx])
   const commit = () => {
-    const next = { widthPx: Math.round(Number(width)), heightPx: Math.round(Number(height)) }
-    const valid = next.widthPx > 0 && next.heightPx > 0
-    if (valid && (next.widthPx !== value.widthPx || next.heightPx !== value.heightPx)) return onCommit(next)
+    const next = usableResolution({ widthPx: Number(width), heightPx: Number(height) })
+    if (next && (next.widthPx !== value.widthPx || next.heightPx !== value.heightPx)) return onCommit(next)
     setWidth(String(value.widthPx))
     setHeight(String(value.heightPx))
   }
@@ -201,8 +203,11 @@ function ResolutionField({
       <span className="suffix">×</span>
       {input('Resolution height', height, setHeight)}
       <span className="suffix">px</span>
+      <span className="suffix muted" aria-label="Resolution source">
+        {source}
+      </span>
       <button
-        disabled={!overridden || !detected}
+        disabled={source !== 'typed' || !detected}
         onClick={() => api.setResolutionOverride(null)}
         title={detected ? `Use the Player Display's own resolution, ${detected.widthPx}×${detected.heightPx}` : 'Windowed: there is no Player Display to detect a resolution from'}
       >

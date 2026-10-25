@@ -9,6 +9,18 @@ export interface Resolution {
   heightPx: number
 }
 
+/**
+ * A resolution the DM typed, or read back from settings, as whole panel pixels; null if it is not a positive number
+ * of pixels both ways. The one check for every place a resolution comes in.
+ */
+export function usableResolution(r: unknown): Resolution | null {
+  if (!r || typeof r !== 'object') return null
+  const whole = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0)
+  const widthPx = whole((r as Resolution).widthPx)
+  const heightPx = whole((r as Resolution).heightPx)
+  return widthPx > 0 && heightPx > 0 ? { widthPx, heightPx } : null
+}
+
 /** The unit the DM types the Player Display's diagonal in; the Session always stores cm. */
 export type DiagonalUnit = 'in' | 'cm'
 

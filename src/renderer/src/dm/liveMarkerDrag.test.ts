@@ -6,14 +6,19 @@ function marker(id: string, hiddenFromPlayers = false): EffectMarkerView {
   return { id, kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, widthFt: 5, rotation: 0, colour: '#ff7a1a', label: '', hiddenFromPlayers, outline: [] }
 }
 
-function liveDrag(markers: EffectMarkerView[] = [marker('marker-1'), marker('marker-2', true)]) {
+function liveDrag(markers: EffectMarkerView[] = [marker('marker-1'), marker('marker-2', true)], refuse: Command['type'][] = []) {
   const sent: Command[] = []
-  const drag = new LiveMarkerDrag((command) => {
-    sent.push(command)
-    return Promise.resolve({ ok: true as const, result: command.type === 'addEffectMarker' ? { createdId: 'marker-3' } : {} })
-  })
+  const errors: string[] = []
+  const drag = new LiveMarkerDrag(
+    (command) => {
+      sent.push(command)
+      if (refuse.includes(command.type)) return Promise.resolve({ ok: false as const, error: 'Size must be a positive number of feet' })
+      return Promise.resolve({ ok: true as const, result: command.type === 'addEffectMarker' ? { createdId: 'marker-3' } : {} })
+    },
+    (message) => errors.push(message),
+  )
   const shown = () => sent.filter((c) => c.type === 'showInProgressEffectMarker').map((c) => c.inProgress)
-  return { drag, sent, shown, markers }
+  return { drag, sent, shown, markers, errors }
 }
 
 const moved = (x: number): InProgressEffectMarker => ({ markerId: 'marker-1', changes: { origin: { x, y: 0 } } })
@@ -85,6 +90,17 @@ describe('showing players an Effect Marker while the DM drags it', () => {
 
     expect(id).toBe('marker-3')
     expect(sent.slice(1)).toEqual([{ type: 'addEffectMarker', marker }])
+  })
+
+  it('stops showing players the in-progress Effect Marker when its commit is refused, and reports why', async () => {
+    const { drag, shown, markers, errors } = liveDrag(undefined, ['updateEffectMarker'])
+    drag.show(moved(100), markers)
+
+    const id = await drag.commit(moved(100))
+
+    expect(id).toBeUndefined()
+    expect(errors).toEqual(['Size must be a positive number of feet'])
+    expect(shown()).toEqual([moved(100), null])
   })
 
   it('sends the same in-progress Effect Marker again in a later drag', () => {

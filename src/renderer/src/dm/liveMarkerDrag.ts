@@ -1,3 +1,4 @@
+import { isMarkerChange } from '../../../core/effectMarkers'
 import type { EffectMarkerView, InProgressEffectMarker } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 
@@ -47,17 +48,20 @@ export class LiveMarkerDrag {
 
   /**
    * Commits the drag as one add or update, one undo step. The Session stops showing the in-progress Effect Marker
-   * as it applies it, so players never see the old one return in between. Resolves to the new marker's id, if any.
+   * as it applies it, so players never see the old one return in between. A refused commit leaves the Session as it
+   * was, in-progress Effect Marker included, so the drag is then cancelled like Esc. Resolves to the new marker's id,
+   * if any.
    */
   async commit(inProgress: InProgressEffectMarker): Promise<string | undefined> {
     this.shownKey = null
     const response = await this.dispatch(
-      'markerId' in inProgress
+      isMarkerChange(inProgress)
         ? { type: 'updateEffectMarker', markerId: inProgress.markerId, changes: inProgress.changes }
         : { type: 'addEffectMarker', marker: inProgress.marker },
     )
     if (!response.ok) {
       this.onError(response.error)
+      void this.dispatch({ type: 'showInProgressEffectMarker', inProgress: null })
       return undefined
     }
     return response.result.createdId
@@ -65,7 +69,7 @@ export class LiveMarkerDrag {
 }
 
 function shownToPlayers(inProgress: InProgressEffectMarker, markers: EffectMarkerView[]): boolean {
-  if (!('markerId' in inProgress)) return !inProgress.marker.hiddenFromPlayers
+  if (!isMarkerChange(inProgress)) return !inProgress.marker.hiddenFromPlayers
   const marker = markers.find((m) => m.id === inProgress.markerId)
   return !!marker && !marker.hiddenFromPlayers
 }

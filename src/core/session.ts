@@ -1,5 +1,5 @@
 import { parseDd2vtt, positiveMod } from './dd2vtt'
-import { effectOutline, FEET_PER_SQUARE, normaliseRotation } from './effectMarkers'
+import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { pixelsPerInch } from './tableScale'
@@ -56,7 +56,8 @@ const MAX_UNDO_STEPS = 500
 /**
  * Commands after which an in-progress Effect Marker is out of date: they commit or discard the drag, or change which
  * Effect Markers exist. Clearing it here, rather than waiting for the DM Screen to say so, means a commit and its
- * "stop showing the drag" can never reach the Player Screen in the wrong order.
+ * "stop showing the drag" can never reach the Player Screen in the wrong order. It is cleared only once the command
+ * has succeeded: a refused commit changes nothing, and the DM Screen then cancels the drag itself.
  */
 const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
   'addEffectMarker',
@@ -153,13 +154,24 @@ export class Session {
    * Unsent Changes, the DM Screen model and the saved Project.
    */
   private inProgress: EffectMarker | null = null
+  /**
+   * The id a dragged-out Effect Marker is shown to players with, and that `addEffectMarker` then gives it, so
+   * releasing the drag does not fade it out and back in. Taken from the id counter when first needed; kept until a
+   * marker is placed, so a cancelled drag and the next one share it.
+   */
+  private reservedMarkerId: string | null = null
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
+    const result = this.run(command)
     if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
+    return result
+  }
+
+  private run(command: Command): CommandResult {
     if (command.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
     if (command.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
     if (command.type === 'revert') return this.revert()
@@ -325,8 +337,11 @@ export class Session {
         return {}
       }
       case 'addEffectMarker': {
-        const marker = this.newMarker(command.marker.kind, this.newId('marker'))
+        const marker = this.newMarker(command.marker.kind)
         this.applyMarkerChanges(marker, command.marker)
+        // Only a marker that can be placed uses up an id.
+        marker.id = this.reservedMarkerId ?? this.newId('marker')
+        this.reservedMarkerId = null
         this.prep.markers.push(marker)
         return { createdId: marker.id }
       }
@@ -442,17 +457,19 @@ export class Session {
 
   /**
    * The full in-progress Effect Marker, checked like a committed one so players never see one that could not be
-   * placed. A new one gets the id `addEffectMarker` will give it, so releasing the drag does not fade it out and in.
+   * placed. A new one gets the reserved id `addEffectMarker` will give it (see `reservedMarkerId`).
    */
   private resolveInProgress(inProgress: InProgressEffectMarker): EffectMarker {
-    if ('markerId' in inProgress) {
+    if (isMarkerChange(inProgress)) {
       const marker = structuredClone(this.marker(inProgress.markerId))
       const { hiddenFromPlayers: _ignored, ...changes } = inProgress.changes as EffectMarkerChanges
       this.applyMarkerChanges(marker, changes)
       return marker
     }
-    const marker = this.newMarker(inProgress.marker.kind, `marker-${this.idCounter + 1}`)
+    const marker = this.newMarker(inProgress.marker.kind)
     this.applyMarkerChanges(marker, inProgress.marker)
+    this.reservedMarkerId ??= this.newId('marker')
+    marker.id = this.reservedMarkerId
     return marker
   }
 
@@ -551,8 +568,9 @@ export class Session {
     return marker
   }
 
-  private newMarker(kind: EffectKind, id: string): EffectMarker {
-    return { id, kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false }
+  /** A marker with every field at its default and no id yet; the caller gives it one once it is valid. */
+  private newMarker(kind: EffectKind): EffectMarker {
+    return { id: '', kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false }
   }
 
   private applyMarkerChanges(marker: EffectMarker, changes: EffectMarkerChanges) {
@@ -570,14 +588,7 @@ export class Session {
   }
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
-    const pxPerFoot = calibration.pixelsPerSquare / FEET_PER_SQUARE
-    const sizePx = m.sizeFt * pxPerFoot
-    return {
-      ...m,
-      origin: { ...m.origin },
-      ...(m.kind === 'sphere' ? { radiusPx: sizePx } : {}),
-      outline: effectOutline(m.kind, m.origin, sizePx, m.widthFt * pxPerFoot, m.rotation),
-    }
+    return effectMarkerView(m, calibration.pixelsPerSquare)
   }
 
   private newId(prefix: string): string {

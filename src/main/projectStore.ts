@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import type { DiagonalUnit, Resolution } from '../core/tableScale'
+import { usableResolution, type DiagonalUnit, type Resolution } from '../core/tableScale'
 
 /** Writes via a temp file and rename, so a crash mid-save never leaves a half-written Project. */
 export function writeFileAtomic(path: string, bytes: Uint8Array) {
@@ -68,14 +68,9 @@ export function readSettings(path: string): Settings {
   return {
     ...defaults,
     ...saved,
-    resolutionOverride: validResolution(saved.resolutionOverride) ? saved.resolutionOverride : null,
+    resolutionOverride: usableResolution(saved.resolutionOverride),
     diagonalUnit: saved.diagonalUnit === 'cm' ? 'cm' : 'in',
   }
-}
-
-function validResolution(r: unknown): r is Resolution {
-  const positive = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0
-  return !!r && typeof r === 'object' && positive((r as Resolution).widthPx) && positive((r as Resolution).heightPx)
 }
 
 export function writeSettings(path: string, settings: Settings) {

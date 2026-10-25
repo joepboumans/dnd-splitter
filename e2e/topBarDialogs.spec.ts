@@ -54,7 +54,10 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await expect(settings.getByText(/^≈ \d+ PPI · \d+ × \d+ Squares$/)).toBeVisible()
 
     // Windowed, the typed resolution is Table Scale's only source, and there is nothing detected to go back to.
+    // With nothing typed it keeps the resolution last detected, and says so rather than passing it off as typed.
     await expect(settings.getByRole('button', { name: 'Use detected' })).toBeDisabled()
+    await expect(settings.getByLabel('Resolution source')).toHaveText('last detected')
+    await expect(settings.getByText(/keeps the one last detected/)).toBeVisible()
     const diagonal = settings.getByLabel('Diagonal', { exact: true })
     await diagonal.fill('40')
     await diagonal.press('Enter')
@@ -63,6 +66,7 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await settings.getByLabel('Resolution height').press('Enter')
     // 3200x2400 on a 40" diagonal is exactly 100 PPI, 32 x 24 Squares.
     await expect(settings.getByText('≈ 100 PPI · 32 × 24 Squares')).toBeVisible()
+    await expect(settings.getByLabel('Resolution source')).toHaveText('typed')
 
     // The diagonal defaults to inches; the toggle shows the same diagonal in cm without changing Table Scale.
     await expect(settings.getByRole('button', { name: 'in', exact: true })).toHaveAttribute('aria-pressed', 'true')

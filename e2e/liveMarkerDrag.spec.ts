@@ -91,6 +91,45 @@ test('players watch an Effect Marker follow a move; release commits one undo ste
     expect(await playersSee()).toEqual([fire(140, 140)])
   }))
 
+test('a drag ended by the DM Screen losing focus puts the Effect Marker back for players, like Esc', () =>
+  withApp(async (app, dm) => {
+    const { playersSee, moveTo, addMarkers, tool } = await liveDragSetup(app, dm)
+    await addMarkers([{ origin: { x: 140, y: 140 }, label: 'Fire' }])
+    await expect.poll(playersSee).toEqual([fire(140, 140)])
+
+    for (const lose of ['blur', 'visibilitychange'] as const) {
+      await moveTo(140, 140)
+      await dm.mouse.down()
+      await moveTo(420, 420)
+      await expect.poll(playersSee).toEqual([fire(420, 420)])
+      // The window manager takes focus (Alt+Tab) or hides the window; the release then never reaches the DM Screen.
+      await dm.evaluate((lose) => {
+        if (lose === 'blur') window.dispatchEvent(new Event('blur'))
+        else {
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+          document.dispatchEvent(new Event('visibilitychange'))
+          delete (document as { visibilityState?: unknown }).visibilityState
+        }
+      }, lose)
+      await expect.poll(playersSee).toEqual([fire(140, 140)])
+      await dm.mouse.up()
+      await dm.waitForTimeout(300)
+      expect(await playersSee()).toEqual([fire(140, 140)])
+    }
+
+    // A new Effect Marker being dragged out goes away too.
+    await tool('Cone').click()
+    await moveTo(420, 420)
+    await dm.mouse.down()
+    await moveTo(560, 420)
+    await expect.poll(playersSee).toHaveLength(2)
+    await dm.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await expect.poll(playersSee).toEqual([fire(140, 140)])
+    await dm.mouse.up()
+    await dm.waitForTimeout(300)
+    expect(await playersSee()).toEqual([fire(140, 140)])
+  }))
+
 test('an Effect Marker hidden from players stays hidden while it is dragged', () =>
   withApp(async (app, dm) => {
     const { playersSee, moveTo, addMarkers } = await liveDragSetup(app, dm)
