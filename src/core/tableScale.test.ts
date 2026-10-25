@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cmToInches, inchesToCm, pixelsPerInch, squaresThatFit } from './tableScale'
+import { cmToInches, inchesToCm, pixelsPerInch, squaresThatFit, usableResolution } from './tableScale'
 
 describe('Table Scale maths', () => {
   it('works out pixels per inch from the resolution and the diagonal', () => {
@@ -26,5 +26,17 @@ describe('Table Scale maths', () => {
     const glass = { diagonalCm: inchesToCm(43) }
 
     expect(squaresThatFit({ ...glass, widthPx: 3840, heightPx: 2160 })).toEqual(squaresThatFit({ ...glass, widthPx: 1920, heightPx: 1080 }))
+  })
+})
+
+describe('usableResolution', () => {
+  it('rounds a resolution to whole panel pixels', () => {
+    expect(usableResolution({ widthPx: 3839.6, heightPx: 2160.2 })).toEqual({ widthPx: 3840, heightPx: 2160 })
+  })
+
+  it('refuses one that is not a positive number of pixels either way, even once rounded', () => {
+    for (const r of [null, undefined, 'x', {}, { widthPx: 0, heightPx: 1080 }, { widthPx: 1920, heightPx: -5 }, { widthPx: 0.4, heightPx: 1080 }, { widthPx: NaN, heightPx: 1080 }, { widthPx: Infinity, heightPx: 1080 }, { widthPx: '1920', heightPx: 1080 }]) {
+      expect(usableResolution(r)).toBeNull()
+    }
   })
 })

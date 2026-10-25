@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { DiagonalUnit, Resolution } from '../../../core/tableScale'
+import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
 import type { DmScreenModel } from '../../../core/types'
 import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
@@ -176,9 +176,8 @@ function ResolutionField({
     setHeight(String(value.heightPx))
   }, [value.widthPx, value.heightPx])
   const commit = () => {
-    const next = { widthPx: Math.round(Number(width)), heightPx: Math.round(Number(height)) }
-    const valid = next.widthPx > 0 && next.heightPx > 0
-    if (valid && (next.widthPx !== value.widthPx || next.heightPx !== value.heightPx)) return onCommit(next)
+    const next = usableResolution({ widthPx: Number(width), heightPx: Number(height) })
+    if (next && (next.widthPx !== value.widthPx || next.heightPx !== value.heightPx)) return onCommit(next)
     setWidth(String(value.widthPx))
     setHeight(String(value.heightPx))
   }
