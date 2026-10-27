@@ -51,7 +51,10 @@ void main() {
 export class MistFilter extends Filter {
   constructor() {
     super({
-      glProgram: GlProgram.from({ vertex: defaultFilterVert, fragment, name: 'mist-filter' }),
+      // Full precision: Pixi compiles filters at mediump by default, and on GPUs that honour it (16-bit floats) the
+      // noise hash below overflows and loses its fraction, so the mist breaks into flat, axis-aligned blocks.
+      // WebGL2 guarantees highp in fragment shaders.
+      glProgram: GlProgram.from({ vertex: defaultFilterVert, fragment, name: 'mist-filter', preferredFragmentPrecision: 'highp' }),
       resources: {
         mistUniforms: new UniformGroup({
           uTime: { value: 0, type: 'f32' },
