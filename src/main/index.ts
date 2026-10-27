@@ -276,7 +276,7 @@ function syncDisplayResolution() {
 function placePlayerScreen() {
   const decision = decidePlayerDisplay(screen.getAllDisplays(), screen.getPrimaryDisplay().id, settings.playerDisplayId)
   if (decision.kind === 'ask') {
-    // Only interrupt the DM with the picker once they want the Player Screen up.
+    // Only ask the DM to pick a Player Display (in the Player Screen settings) once they want the Player Screen up.
     needsDisplayPick = playerScreenShown
   } else {
     needsDisplayPick = false
@@ -299,7 +299,7 @@ function showPlayerScreen() {
   broadcast()
 }
 
-/** Closes the Player Screen; showing it again goes through the Player Display picker. */
+/** Closes the Player Screen; showing it again opens it on the Player Display picked in the Player Screen settings. */
 function hidePlayerScreen() {
   if (!playerScreenShown) return
   destroyPlayerWindow()

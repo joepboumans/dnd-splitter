@@ -29,7 +29,7 @@ Discarding all Unsent Changes so the DM Screen matches what players see again; E
 _Avoid_: Reset, discard, rollback
 
 **Player Display**:
-The physical monitor, laid flat on the table, that the Player Screen runs Fullscreen on. The DM picks it each time they show the Player Screen.
+The physical monitor, laid flat on the table, that the Player Screen runs Fullscreen on. The DM picks it in the Player Screen settings, and it is remembered.
 _Avoid_: Second monitor, table screen
 
 **Identify**:

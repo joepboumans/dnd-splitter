@@ -53,3 +53,16 @@ export async function playerScreenSettings(dm: Page): Promise<Locator> {
   await expect(dialog).toBeVisible()
   return dialog
 }
+
+/**
+ * Shows the Player Screen from the Player Screen settings: picks the Player Display (a monitor's label from the
+ * dropdown, or Windowed) and presses Show, which closes the settings.
+ */
+export async function showPlayerScreen(dm: Page, on = 'Windowed'): Promise<void> {
+  const settings = await playerScreenSettings(dm)
+  const playerDisplay = settings.getByLabel('Player Display')
+  if (on === 'Windowed') await playerDisplay.selectOption('')
+  else await playerDisplay.selectOption({ label: on })
+  await settings.getByRole('button', { name: 'Show Player Screen' }).click()
+  await expect(settings).toBeHidden()
+}

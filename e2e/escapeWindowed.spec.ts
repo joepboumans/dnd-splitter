@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
-import { browserWindowShowing, playerBrowserWindow, playerScreenSettings, withApp } from './electronApp'
+import { browserWindowShowing, playerBrowserWindow, playerScreenSettings, showPlayerScreen, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** The Player Screen Mode as the window manager sees it, or null while it is Hidden. */
@@ -26,8 +26,7 @@ test('Escape on a Fullscreen Player Screen drops it to Windowed, and the Player 
     const options = settings.getByLabel('Player Display').locator('option')
     await expect.poll(async () => (await options.allTextContents()).length, { timeout: 10_000 }).toBeGreaterThan(1)
     const firstMonitor = (await options.allTextContents()).find((o) => o !== 'Windowed')!
-    await settings.getByRole('button', { name: 'Show Player Screen' }).click()
-    await dm.getByRole('button', { name: firstMonitor, exact: true }).click()
+    await showPlayerScreen(dm, firstMonitor)
     await expect.poll(() => playerMode(app), { timeout: 20_000 }).toBe('Fullscreen')
     // WSLg's compositor focuses a window going fullscreen whatever the app asks; WSL is a testing setup only (ADR 0007).
     if (!process.env.WSL_DISTRO_NAME) expect(await focusedPage(app)).toContain('dm.html')
