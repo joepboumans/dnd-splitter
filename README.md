@@ -38,6 +38,10 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
    come back with the next Map shown). The button reads **Send N changes**, and Areas players can't see yet are
    tagged *unsent*. **Revert** puts your screen back to what players see, leaving Effect Markers as they are.
 
+**Enter** Sends, the same as the Send button, unless you are typing in a field or a dialog is open. While a Polygon
+is being drawn Enter finishes it instead (with 3+ corners; else it does nothing), and mid-drag or between Grid
+calibration clicks it does nothing: draw, Enter, Enter finishes and then Sends.
+
 Ctrl+Z / Ctrl+Shift+Z undo and redo prep edits and Revert. Reveals are never undone.
 
 The Player Screen starts Hidden. Pick the Player Display in the Player Screen dialog (**Identify** flashes each

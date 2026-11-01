@@ -15,6 +15,11 @@ function sendLabel(count: number): string {
   return `Send ${count} change${count === 1 ? '' : 's'}`
 }
 
+/** Whether there is something to Send: Unsent Changes, and a Player Screen shown to Send them to. */
+function canSend(model: DmScreenModel | null, status: AppStatus | null): boolean {
+  return !!model?.map && !!status?.playerScreenShown && model.unsent.count > 0
+}
+
 function describeUnsent(u: UnsentChanges): string {
   if (u.count === 0) return 'Players already see everything on your screen.'
   if (u.nothingSent) return 'Nothing has been Sent yet: the Player Screen is black.'
@@ -41,6 +46,8 @@ export function App() {
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
   const modelRef = useRef(model)
   modelRef.current = model
+  const statusRef = useRef(status)
+  statusRef.current = status
   const toolRef = useRef(tool)
   toolRef.current = tool
   const selectionRef = useRef(selection)
@@ -139,6 +146,10 @@ export function App() {
     if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
   }, [dispatch])
 
+  const send = useCallback(() => {
+    if (canSend(modelRef.current, statusRef.current)) dispatch({ type: 'send' })
+  }, [dispatch])
+
   // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -158,7 +169,15 @@ export function App() {
         setCalibrationPoints([])
         setSelection(emptySelection)
       } else if (e.key === 'Enter') {
-        viewRef.current?.finishPolygon()
+        // An open dialog keeps Enter for itself.
+        if (document.querySelector('[role="dialog"]')) return
+        // Enter Sends instead of pressing a focused button again (Space still does); a held Enter Sends once.
+        e.preventDefault()
+        if (e.repeat) return
+        // Anything in progress on the Map wins: a Polygon with 3+ corners is finished, anything else is left alone.
+        const view = viewRef.current
+        if (view && (view.finishPolygon() || view.isBusy())) return
+        send()
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {
         dispatch({ type: 'removeEffectMarker', markerId: selectionRef.current.markerId })
       } else if (e.key.startsWith('Arrow') && m) {
@@ -182,7 +201,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, centreOnMyView, setSelection])
+  }, [dispatch, centreOnMyView, send, setSelection])
 
   useEffect(() => {
     if (!error) return
@@ -236,11 +255,11 @@ export function App() {
           </button>
           <button
             className="primary"
-            disabled={!model?.map || !status?.playerScreenShown || model.unsent.count === 0}
-            onClick={() => dispatch({ type: 'send' })}
+            disabled={!canSend(model, status)}
+            onClick={send}
             title={
               status?.playerScreenShown
-                ? `Show players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.${model ? `\n${describeUnsent(model.unsent)}` : ''}`
+                ? `Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.${model ? `\n${describeUnsent(model.unsent)}` : ''}`
                 : 'Show the Player Screen first.'
             }
           >
