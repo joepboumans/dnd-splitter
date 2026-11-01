@@ -51,7 +51,7 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await expect(settings.getByLabel('Player Display')).toBeVisible()
     await expect(settings.getByRole('button', { name: 'Identify' })).toBeVisible()
     await expect(settings.getByLabel('Diagonal', { exact: true })).toBeVisible()
-    await expect(settings.getByText(/^≈ \d+ PPI · \d+ × \d+ Squares$/)).toBeVisible()
+    await expect(settings.getByText(/^≈ \d+ PPI · \d+ × \d+ of the Map's \d+ × \d+ Squares$/)).toBeVisible()
 
     // Windowed, the typed resolution is Table Scale's only source, and there is nothing detected to go back to.
     // With nothing typed it keeps the resolution last detected, and says so rather than passing it off as typed.
@@ -64,15 +64,16 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await settings.getByLabel('Resolution width').fill('3200')
     await settings.getByLabel('Resolution height').fill('2400')
     await settings.getByLabel('Resolution height').press('Enter')
-    // 3200x2400 on a 40" diagonal is exactly 100 PPI, 32 x 24 Squares.
-    await expect(settings.getByText('≈ 100 PPI · 32 × 24 Squares')).toBeVisible()
+    // 3200x2400 on a 40" diagonal is exactly 100 PPI, 32 x 24 Squares; the readout also gives the Map's size.
+    const readout = settings.getByText(/^≈ 100 PPI · 32 × 24 of the Map's \d+ × \d+ Squares$/)
+    await expect(readout).toBeVisible()
     await expect(settings.getByLabel('Resolution source')).toHaveText('typed')
 
     // The diagonal defaults to inches; the toggle shows the same diagonal in cm without changing Table Scale.
     await expect(settings.getByRole('button', { name: 'in', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await settings.getByRole('button', { name: 'cm', exact: true }).click()
     await expect(diagonal).toHaveValue('101.6')
-    await expect(settings.getByText('≈ 100 PPI · 32 × 24 Squares')).toBeVisible()
+    await expect(readout).toBeVisible()
 
     // Settings apply straight from the dialog.
     const playerGrid = settings.getByLabel('Grid on Player Screen')

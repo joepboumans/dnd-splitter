@@ -1,5 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { drawTarget, panelView } from './contextPanel'
@@ -105,6 +106,7 @@ function CalibrationOptions({ model, dispatch, points, onDone }: { model: DmScre
   const [squares, setSquares] = useState(1)
   return (
     <>
+      {model.map && <MapSizeOptions map={model.map} calibration={c} dispatch={dispatch} />}
       <NumberField label="Pixels per Square" value={c.pixelsPerSquare} step={0.1} min={1} onCommit={(pixelsPerSquare) => dispatch({ type: 'setCalibration', calibration: { ...c, pixelsPerSquare } })} />
       <NumberField label="Offset X" suffix="px" value={c.offsetX} step={0.5} onCommit={(offsetX) => dispatch({ type: 'setCalibration', calibration: { ...c, offsetX } })} />
       <NumberField label="Offset Y" suffix="px" value={c.offsetY} step={0.5} onCommit={(offsetY) => dispatch({ type: 'setCalibration', calibration: { ...c, offsetY } })} />
@@ -121,6 +123,31 @@ function CalibrationOptions({ model, dispatch, points, onDone }: { model: DmScre
           </button>
         </div>
       )}
+    </>
+  )
+}
+
+/** Fits the Grid from the Map's size in Squares, e.g. 21 × 27: the simplest way to calibrate a printed battlemap. */
+function MapSizeOptions({ map, calibration, dispatch }: { map: NonNullable<DmScreenModel['map']>; calibration: DmScreenModel['calibration']; dispatch: Dispatch }) {
+  const size = mapSizeInSquares(map, calibration)
+  const [across, setAcross] = useState(Math.round(size.across))
+  const [down, setDown] = useState(Math.round(size.down))
+  useEffect(() => {
+    setAcross(Math.round(size.across))
+    setDown(Math.round(size.down))
+  }, [size.across, size.down])
+  return (
+    <>
+      <p className="small muted" aria-label="Map size readout">
+        Map is {formatSquares(size.across)} × {formatSquares(size.down)} Squares ({map.width} × {map.height} px)
+      </p>
+      <div className="row map-size" title="Type the battlemap's size in Squares; the larger number goes on the image's longer side">
+        <span className="small">Map size</span>
+        <input type="number" min={1} value={across} onChange={(e) => setAcross(Number(e.target.value))} aria-label="Map Squares across" />
+        <span>×</span>
+        <input type="number" min={1} value={down} onChange={(e) => setDown(Number(e.target.value))} aria-label="Map Squares down" />
+        <button onClick={() => dispatch({ type: 'calibrateFromMapSize', a: across, b: down })}>Fit Grid</button>
+      </div>
     </>
   )
 }

@@ -1,10 +1,17 @@
 import { cmToInches, inchesToCm, pixelsPerInch, squaresThatFit, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
-import type { DisplaySettings } from '../../../core/types'
+import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
+import type { Calibration, DisplaySettings, MapInfo } from '../../../core/types'
 
-/** The Player Screen dialog's readout, e.g. "≈ 96 PPI · 30 × 17 Squares". */
-export function tableScaleReadout(display: DisplaySettings): string {
+/**
+ * The Player Screen dialog's readout, e.g. "≈ 96 PPI · 30 × 17 Squares", plus the Map's size in Squares when there
+ * is one, so the DM sees how much of it fits at once: "≈ 96 PPI · 19 × 11 of the Map's 21 × 27 Squares".
+ */
+export function tableScaleReadout(display: DisplaySettings, map?: { map: Pick<MapInfo, 'width' | 'height'>; calibration: Calibration }): string {
   const { across, down } = squaresThatFit(display)
-  return `≈ ${Math.round(pixelsPerInch(display))} PPI · ${across} × ${down} Squares`
+  const ppi = `≈ ${Math.round(pixelsPerInch(display))} PPI · ${across} × ${down}`
+  if (!map) return `${ppi} Squares`
+  const size = mapSizeInSquares(map.map, map.calibration)
+  return `${ppi} of the Map's ${formatSquares(size.across)} × ${formatSquares(size.down)} Squares`
 }
 
 /** The stored diagonal (always cm) shown in the DM's chosen unit. */

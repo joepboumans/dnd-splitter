@@ -13,8 +13,9 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
 1. Open the **File** dialog (folder icon) and **Import Map…** a PNG/JPG or a Dungeondraft `.dd2vtt` (its Grid
    Calibration is read automatically), then pick where to save the Project. Everything autosaves to that
    `.dndsplit` file; the last Project reopens on launch. **Open…** and **Save as…** are there too.
-2. Fit the Grid with the **Calibrate** tool (C, at the bottom of the rail): type pixels per Square and offset in its
-   panel, or click two Grid corners on the Map and enter how many Squares apart they are, then **Apply**.
+2. Fit the Grid with the **Calibrate** tool (C, at the bottom of the rail): type the battlemap's size in Squares (e.g.
+   21 × 27; the larger number goes on the image's longer side) and press **Fit Grid**, or type pixels per Square and
+   offset in its panel, or click two Grid corners on the Map and enter how many Squares apart they are, then **Apply**.
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B); **Edit corners** (E) moves the corners of the selected
    Area. Corners snap to the Grid. With one Area selected, new Shapes are added to it, else they make a new Area.
    New Areas start hidden.
