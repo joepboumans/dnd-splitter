@@ -1,12 +1,13 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Sprite, Text, type Texture } from 'pixi.js'
-import type { DmScreenModel, EffectKind, EffectMarkerView, InProgressEffectMarker, Point, ShapeInput } from '../../../core/types'
+import type { DmScreenModel, EffectKind, EffectMarkerView, InProgressEffectMarker, MapPixels, Point, Rect, ShapeInput } from '../../../core/types'
 import type { MapImage } from '../../../shared/api'
 import { api } from '../api'
+import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { dashSegments, markerContains, snapToGrid } from '../render/geometry'
 import { InverseRegion } from '../render/inverseRegion'
 import { drawGrid } from '../render/grid'
-import { loadMapTexture } from '../render/mapImage'
+import { loadMapTexture, readMapPixels } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
 import { effectOutline, FEET_PER_SQUARE, isMarkerChange } from '../../../core/effectMarkers'
 import { isTableScale, wheelZoom, zoomLabel } from '../../../core/playerZoom'
@@ -85,6 +86,11 @@ export class MapView {
   private texture: Texture | null = null
   private imageId: string | null = null
   private fogSize = ''
+  /** How far past the Map edge the Backdrop is drawn; grows as the DM pans and zooms out (see grownExtent). */
+  private extent: Rect | null = null
+  /** The Map pixels the Session samples the Backdrop colour from, decoded once per Map image. */
+  private mapPixels: Promise<{ imageId: string; pixels: MapPixels } | null> | null = null
+  private pixelsAskedFor: string | null = null
   private fittedImageId: string | null = null
   private tool: Tool = 'select'
   private markerKind: EffectKind = 'sphere'
@@ -128,7 +134,7 @@ export class MapView {
     this.host.appendChild(this.app.canvas)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
-    this.world.addChild(this.mapSprite, this.grid, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    this.world.addChild(this.fog.backdrop, this.mapSprite, this.grid, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -177,7 +183,30 @@ export class MapView {
     this.texture = next
     this.imageId = image.imageId
     this.mapSprite.texture = next
+    const imageId = image.imageId
+    this.mapPixels = readMapPixels(image).then(
+      (pixels) => ({ imageId, pixels }),
+      () => null,
+    )
+    this.pixelsAskedFor = null
     this.redraw()
+  }
+
+  /**
+   * Hands the Session the Map pixels when it asks for them: once per request, and again when a new Session (another
+   * Project opened on the same Map image) asks afresh.
+   */
+  private provideMapPixels() {
+    const map = this.model?.map
+    if (!map || !this.model!.mapPixelsNeeded) {
+      this.pixelsAskedFor = null
+      return
+    }
+    if (!this.mapPixels || this.pixelsAskedFor === map.imageId) return
+    this.pixelsAskedFor = map.imageId
+    void this.mapPixels.then((decoded) => {
+      if (decoded && decoded.imageId === map.imageId) void api.dispatch({ type: 'provideMapPixels', imageId: decoded.imageId, pixels: decoded.pixels })
+    })
   }
 
   /** `markerKind` is the Effect Marker kind the marker tool places; other tools keep the last one. */
@@ -265,10 +294,14 @@ export class MapView {
         this.fogSize = size
         this.fog.reset()
         this.fog.setMapSize(map.width, map.height)
+        this.extent = null
       }
+      this.growExtent()
       this.fog.update(this.model.areas.map((a) => ({ id: a.id, fogged: !a.revealed, inverse: a.inverse, polygons: a.shapes.map((s) => s.points) })))
       this.grid.visible = this.model.gridOverlay.dm || this.tool === 'calibrate'
-      drawGrid(this.grid, calibration, map.width, map.height, 0xffffff, 0.3)
+      drawGrid(this.grid, calibration, { x: 0, y: 0, width: map.width, height: map.height }, 0xffffff, 0.3)
+      this.fog.setBackdrop(this.model.backdrop.colour, this.grid.visible ? { calibration, colour: 0xffffff, alpha: 0.3 } : null)
+      this.provideMapPixels()
       if (this.fittedImageId !== map.imageId) {
         this.fittedImageId = map.imageId
         this.fitMap()
@@ -302,7 +335,7 @@ export class MapView {
         this.inverseHighlights.addChild(region.sprite)
         this.highlightRegions.set(id, region)
       }
-      region.draw(area.shapes.map((s) => s.points), map.width, map.height, scale)
+      region.draw(area.shapes.map((s) => s.points), { x: 0, y: 0, width: map.width, height: map.height }, scale)
     }
   }
 
@@ -329,9 +362,27 @@ export class MapView {
     return markers.map((m) => (m.id === dragged.markerId ? draggedMarkerView(m, dragged.changes, pps) : m))
   }
 
+  /** Takes in what the DM can see now and the Player Viewport, so the Backdrop reaches as far as the eye. */
+  private growExtent() {
+    const map = this.model?.map
+    if (!map) return
+    const a = this.world.toLocal({ x: 0, y: 0 })
+    const b = this.world.toLocal({ x: this.app.screen.width, y: this.app.screen.height })
+    const r = this.model!.viewport.mapRect
+    const want = {
+      x: Math.min(a.x, r.x),
+      y: Math.min(a.y, r.y),
+      width: Math.max(b.x, r.x + r.width) - Math.min(a.x, r.x),
+      height: Math.max(b.y, r.y + r.height) - Math.min(a.y, r.y),
+    }
+    this.extent = grownExtent(this.extent, map, want)
+    this.fog.setExtent(this.extent)
+  }
+
   /** Lines whose width stays constant on screen, so they are redrawn when zooming. */
   private drawOverlays() {
     if (!this.ready || !this.model) return
+    this.growExtent()
     const px = 1 / this.world.scale.x
     const { areas, viewport, calibration } = this.model
 

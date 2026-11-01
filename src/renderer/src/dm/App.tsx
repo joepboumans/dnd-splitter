@@ -32,6 +32,7 @@ function describeUnsent(u: UnsentChanges): string {
     u.playerViewport && 'Player Viewport',
     u.gridOverlay && 'grid overlay',
     u.calibration && 'Calibration',
+    u.backdrop && 'Backdrop colour',
   ].filter(Boolean)
   return `Unsent: ${parts.join(', ')}.`
 }

@@ -1,25 +1,45 @@
 import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js'
-import type { Point } from '../../../core/types'
+import type { Calibration, Point, Rect } from '../../../core/types'
+import { sameRect } from './extent'
+import { drawGrid } from './grid'
 import { InverseRegion } from './inverseRegion'
 import { MistFilter } from './mistFilter'
 
 export interface AreaFog {
   id: string
   fogged: boolean
-  /** An Inverse Area: its hole is the Map outside the polygons. */
+  /** An Inverse Area: its hole is everything outside the polygons, past the Map edge too. */
   inverse: boolean
   polygons: Point[][]
 }
 
+/** The Grid as drawn over the Backdrop: the same lines as over the Map. */
+export interface BackdropGrid {
+  calibration: Calibration
+  colour: number
+  alpha: number
+}
+
 interface AreaHole {
-  /** What is erased from the Fog: the polygons themselves, or for an Inverse Area, everything outside them. */
+  /** What is erased from the Fog over the Map: the polygons themselves, or for an Inverse Area, the Map outside them. */
   display: Graphics | Sprite
   /** Set for an Inverse Area; draws `display`. */
   region: InverseRegion | null
+  /** Set for an Inverse Area: past the Map edge, see `Outside`. */
+  outside: OutsideHole | null
   polygons: Point[][]
   /** 0 = fully fogged, 1 = fully revealed. */
   opening: number
   target: number
+}
+
+/** An Inverse Area's region over the whole extent, drawn twice from one texture: into the Backdrop and as a Fog hole. */
+interface OutsideHole {
+  region: InverseRegion
+  /** Adds the region to where the Backdrop is. */
+  reach: Sprite
+  /** Erases the region from the Fog past the Map edge, as far as the Area is revealed. */
+  hole: Sprite
 }
 
 const MAX_MASK_SIZE = 2048
@@ -27,9 +47,17 @@ const MAX_MASK_SIZE = 2048
 /**
  * Fog over everything that is not a revealed Area. On the Player Screen it is opaque animated mist that fades out over
  * about a second on reveal; on the DM Screen it is a still, translucent tint.
+ *
+ * Past the Map edge nothing is drawn, except where an Inverse Area reaches: there the Backdrop (`backdrop`, which goes
+ * under the Map) shows its colour and the Grid, under Fog while that Area is hidden. That part is drawn over an extent
+ * around the Map (`setExtent`) into a mask of its own, so the Fog over the Map keeps its full resolution.
  */
 export class FogLayer {
-  readonly view: Sprite
+  readonly view = new Container()
+  /** The Backdrop past the Map edge; add it under the Map. */
+  readonly backdrop = new Container()
+
+  private readonly mapFog = new Sprite()
   private readonly maskScene = new Container()
   private readonly cover = new Graphics()
   private readonly holes = new Map<string, AreaHole>()
@@ -41,21 +69,48 @@ export class FogLayer {
   private mapWidth = 0
   private mapHeight = 0
 
+  // Past the Map edge.
+  private extent: Rect | null = null
+  private outsideScale = 1
+  /** Where any Inverse Area reaches past the Map edge: white there, clear elsewhere and over the Map. */
+  private readonly reachScene = new Container()
+  private readonly mapCut = new Graphics()
+  private reachTexture: RenderTexture | null = null
+  /** The Fog past the Map edge: the reach, less the revealed Inverse Areas. */
+  private readonly outsideScene = new Container()
+  private readonly outsideCover = new Sprite()
+  private outsideTexture: RenderTexture | null = null
+  private readonly outsideFog = new Sprite()
+  private readonly backdropFill = new Sprite()
+  private readonly backdropGrid = new Graphics()
+  private readonly gridMask = new Sprite()
+  private backdropColour: number | null = null
+  private grid: BackdropGrid | null = null
+  private outsideDirty = true
+
   constructor(
     private readonly renderer: Renderer,
     mode: 'player' | 'dm',
     private readonly fadeMs = mode === 'player' ? 1000 : 0,
   ) {
-    this.view = new Sprite()
     this.maskScene.addChild(this.cover)
+    this.mapCut.blendMode = 'erase'
+    this.outsideScene.addChild(this.outsideCover)
+    this.view.addChild(this.mapFog, this.outsideFog)
+    this.backdropGrid.mask = this.gridMask
+    this.backdrop.addChild(this.backdropFill, this.gridMask, this.backdropGrid)
     if (mode === 'player') {
       this.mist = new MistFilter()
+      // On the container, so the mist runs on unbroken across the Map edge.
       this.view.filters = [this.mist]
     } else {
       this.mist = null
-      this.view.tint = 0x0b1020
-      this.view.alpha = 0.55
+      for (const fog of [this.mapFog, this.outsideFog]) {
+        fog.tint = 0x0b1020
+        fog.alpha = 0.55
+      }
     }
+    this.showOutside()
   }
 
   setMapSize(width: number, height: number) {
@@ -69,10 +124,63 @@ export class FogLayer {
     })
     this.maskScene.scale.set(this.maskScale)
     this.cover.clear().rect(0, 0, width, height).fill(0xffffff)
-    this.view.texture = this.maskTexture
-    this.view.scale.set(1 / this.maskScale)
+    this.mapFog.texture = this.maskTexture
+    this.mapFog.scale.set(1 / this.maskScale)
     for (const hole of this.holes.values()) this.drawInverse(hole)
     this.dirty = true
+  }
+
+  /**
+   * How far past the Map edge Inverse Areas, the Backdrop and its Grid are drawn, in Map pixels (see grownExtent).
+   * Until it is set, nothing is drawn past the Map edge.
+   */
+  setExtent(extent: Rect) {
+    if (sameRect(extent, this.extent)) return
+    this.extent = extent
+    this.outsideScale = Math.min(1, MAX_MASK_SIZE / Math.max(extent.width, extent.height))
+    const width = Math.ceil(extent.width * this.outsideScale)
+    const height = Math.ceil(extent.height * this.outsideScale)
+    this.reachTexture?.destroy(true)
+    this.outsideTexture?.destroy(true)
+    this.reachTexture = RenderTexture.create({ width, height })
+    this.outsideTexture = RenderTexture.create({ width, height })
+    for (const scene of [this.reachScene, this.outsideScene]) {
+      scene.scale.set(this.outsideScale)
+      scene.position.set(-extent.x * this.outsideScale, -extent.y * this.outsideScale)
+    }
+    this.outsideCover.texture = this.reachTexture
+    for (const sprite of [this.outsideCover, this.outsideFog, this.backdropFill, this.gridMask]) {
+      sprite.position.set(extent.x, extent.y)
+      sprite.scale.set(1 / this.outsideScale)
+    }
+    this.outsideFog.texture = this.outsideTexture
+    this.backdropFill.texture = this.reachTexture
+    this.gridMask.texture = this.reachTexture
+    // The Map is cut out a texel short of its edge, so the Fog past it overlaps the Fog over it instead of leaving a gap.
+    const inset = 1 / this.outsideScale
+    this.mapCut
+      .clear()
+      .rect(inset, inset, Math.max(0, this.mapWidth - 2 * inset), Math.max(0, this.mapHeight - 2 * inset))
+      .fill(0xffffff)
+    for (const hole of this.holes.values()) this.drawInverse(hole)
+    this.drawBackdropGrid()
+    this.outsideDirty = true
+  }
+
+  /** The Backdrop colour (null draws none) and the Grid over it (null when the Grid overlay is off). */
+  setBackdrop(colour: string | null, grid: BackdropGrid | null) {
+    const value = colour ? parseInt(colour.slice(1), 16) : null
+    const gridChanged = JSON.stringify(grid) !== JSON.stringify(this.grid)
+    this.backdropColour = value
+    this.grid = grid
+    if (value !== null) this.backdropFill.tint = value
+    if (gridChanged) this.drawBackdropGrid()
+    this.showOutside()
+  }
+
+  private drawBackdropGrid() {
+    if (this.grid && this.extent) drawGrid(this.backdropGrid, this.grid.calibration, this.extent, this.grid.colour, this.grid.alpha)
+    else this.backdropGrid.clear()
   }
 
   /** Applies a new set of Areas. Newly revealed Areas fade open; hidden ones close at once. */
@@ -84,7 +192,7 @@ export class FogLayer {
       if (hole && !!hole.region !== area.inverse) {
         // Toggling Inverse keeps the fade state; only the shape of the hole changes.
         const { opening, target } = hole
-        destroyHole(hole)
+        this.destroyHole(hole)
         hole = this.newHole(area.inverse, opening, target)
         this.holes.set(area.id, hole)
       }
@@ -104,15 +212,17 @@ export class FogLayer {
       hole.target = area.fogged ? 0 : 1
       if (area.fogged) hole.opening = 0
       else if (this.fadeMs === 0) hole.opening = 1
-      hole.display.alpha = hole.opening
+      this.setOpening(hole, hole.opening)
     }
     for (const [id, hole] of this.holes) {
       if (!seen.has(id)) {
-        destroyHole(hole)
+        this.destroyHole(hole)
         this.holes.delete(id)
       }
     }
+    this.showOutside()
     this.dirty = true
+    this.outsideDirty = true
   }
 
   private newHole(inverse: boolean, opening: number, target: number): AreaHole {
@@ -120,19 +230,65 @@ export class FogLayer {
     const display = region ? region.sprite : new Graphics()
     display.blendMode = 'erase'
     this.maskScene.addChild(display)
-    return { display, region, polygons: [], opening, target }
+    let outside: OutsideHole | null = null
+    if (inverse) {
+      outside = { region: new InverseRegion(this.renderer), reach: new Sprite(), hole: new Sprite() }
+      outside.hole.blendMode = 'erase'
+      // Every reach goes before the Map is cut out of them.
+      this.reachScene.addChildAt(outside.reach, Math.max(0, this.reachScene.children.indexOf(this.mapCut)))
+      if (!this.mapCut.parent) this.reachScene.addChild(this.mapCut)
+      this.outsideScene.addChild(outside.hole)
+    }
+    return { display, region, outside, polygons: [], opening, target }
   }
 
-  /** An Inverse Area's hole is bounded by the Map, at the mask's resolution. */
+  private setOpening(hole: AreaHole, alpha: number) {
+    hole.display.alpha = alpha
+    if (hole.outside) hole.outside.hole.alpha = alpha
+  }
+
+  /** An Inverse Area's hole: the Map outside its Shapes at the mask's resolution, and the same past the Map edge. */
   private drawInverse(hole: AreaHole) {
-    hole.region?.draw(hole.polygons, this.mapWidth, this.mapHeight, this.maskScale)
+    hole.region?.draw(hole.polygons, { x: 0, y: 0, width: this.mapWidth, height: this.mapHeight }, this.maskScale)
+    const outside = hole.outside
+    if (!outside || !this.extent) return
+    outside.region.draw(hole.polygons, this.extent, this.outsideScale)
+    const texture = outside.region.texture
+    for (const sprite of [outside.reach, outside.hole]) {
+      if (texture) sprite.texture = texture
+      sprite.position.copyFrom(outside.region.sprite.position)
+      sprite.scale.copyFrom(outside.region.sprite.scale)
+    }
+    this.outsideDirty = true
   }
 
-  /** Forgets fade state, e.g. when a different Project is opened. */
+  private destroyHole(hole: AreaHole) {
+    if (hole.region) hole.region.destroy()
+    else hole.display.destroy()
+    if (hole.outside) {
+      hole.outside.reach.destroy()
+      hole.outside.hole.destroy()
+      hole.outside.region.destroy()
+    }
+  }
+
+  /** Past the Map edge only Inverse Areas draw anything. */
+  private showOutside() {
+    const reaches = !!this.extent && [...this.holes.values()].some((h) => h.outside)
+    this.outsideFog.visible = reaches
+    this.backdrop.visible = reaches
+    this.backdropFill.visible = this.backdropColour !== null
+    this.backdropGrid.visible = !!this.grid
+  }
+
+  /** Forgets fade state and the extent, e.g. when a different Project or Map is opened. */
   reset() {
-    for (const hole of this.holes.values()) destroyHole(hole)
+    for (const hole of this.holes.values()) this.destroyHole(hole)
     this.holes.clear()
+    this.extent = null
+    this.showOutside()
     this.dirty = true
+    this.outsideDirty = true
   }
 
   tick(deltaMs: number) {
@@ -141,20 +297,21 @@ export class FogLayer {
     for (const hole of this.holes.values()) {
       if (hole.opening < hole.target) {
         hole.opening = Math.min(hole.target, hole.opening + deltaMs / this.fadeMs)
-        hole.display.alpha = easeInOut(hole.opening)
+        this.setOpening(hole, easeInOut(hole.opening))
         this.dirty = true
+        if (hole.outside) this.outsideDirty = true
       }
     }
     if (this.dirty && this.maskTexture) {
       this.renderer.render({ container: this.maskScene, target: this.maskTexture, clear: true })
       this.dirty = false
     }
+    if (this.outsideDirty && this.reachTexture && this.outsideTexture && this.backdrop.visible) {
+      this.renderer.render({ container: this.reachScene, target: this.reachTexture, clear: true })
+      this.renderer.render({ container: this.outsideScene, target: this.outsideTexture, clear: true })
+      this.outsideDirty = false
+    }
   }
-}
-
-function destroyHole(hole: AreaHole) {
-  if (hole.region) hole.region.destroy()
-  else hole.display.destroy()
 }
 
 function easeInOut(t: number) {

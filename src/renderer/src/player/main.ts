@@ -1,8 +1,9 @@
 // The Player Screen: display-only. It draws the Player Screen model and has no input handlers at all.
 import 'pixi.js/unsafe-eval'
 import { Application, Container, Graphics, Sprite, type Texture } from 'pixi.js'
-import type { PlayerScreenModel } from '../../../core/types'
+import type { PlayerScreenModel, Rect } from '../../../core/types'
 import { api } from '../api'
+import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
@@ -36,7 +37,7 @@ async function start() {
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
   const clip = new Graphics()
-  world.addChild(mapSprite, grid, fog.view, markers)
+  world.addChild(fog.backdrop, mapSprite, grid, fog.view, markers)
   world.mask = clip
   app.stage.addChild(world, clip)
 
@@ -44,6 +45,7 @@ async function start() {
   let texture: Texture | null = null
   let imageId: string | null = null
   let loadedSize = ''
+  let extent: Rect | null = null
   // After a Send the Player Viewport eases to its new place (ADR 0006); Effect Markers fade as they come and go,
   // live (ADR 0008).
   const viewport = new ViewportTransition()
@@ -102,12 +104,18 @@ async function start() {
         loadedSize = size
         fog.reset()
         fog.setMapSize(map.width, map.height)
+        extent = null
       }
+      // Past the Map edge, enough to cover the Player Viewport at any rotation it may turn through.
+      extent = grownExtent(extent, map, anyRotation(model.viewport.mapRect))
+      fog.setExtent(extent)
       fog.update(model.areas)
       grid.visible = model.gridOverlay
-      if (model.gridOverlay) drawGrid(grid, model.calibration, map.width, map.height, 0xffffff, 0.35)
+      if (model.gridOverlay) drawGrid(grid, model.calibration, { x: 0, y: 0, width: map.width, height: map.height }, 0xffffff, 0.35)
+      fog.setBackdrop(model.backdropColour, model.gridOverlay ? { calibration: model.calibration, colour: 0xffffff, alpha: 0.35 } : null)
     }
     fog.view.visible = !!map
+    fog.backdrop.visible &&= !!map
     drawFadingMarkers()
     layout()
   }

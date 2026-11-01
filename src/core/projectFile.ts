@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 5
+export const FORMAT_VERSION = 6
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -47,6 +47,9 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
       sent: sent && { ...sent, viewport: atTableScale(sent.viewport) },
     }
   },
+  // Format 6 saves the Backdrop colour. Earlier Projects have none; the Session samples one once the Map's pixels
+  // arrive, without making it an Unsent Change. The bump stops older versions from dropping a picked colour.
+  5: (state) => state,
 }
 
 function migrate(state: StoredState, fromVersion: number, hasMap: boolean): StoredState {

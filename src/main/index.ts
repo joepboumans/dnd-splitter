@@ -332,6 +332,8 @@ function registerIpc() {
       // An in-progress Effect Marker only changes what players see: nothing to save, and the DM Screen draws its
       // own, so at pointer rate only the Player Screen is updated.
       if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
+      // The Map pixels are not a change to the Project; a Backdrop colour sampled from them is saved with the next one.
+      else if (command.type === 'provideMapPixels') broadcast()
       else changed()
       return { ok: true, result }
     } catch (error) {
