@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nameWithShortcut, railToolInfo, toolForKey } from './tools'
+import { nameWithShortcut, railToolInfo, toolForKey } from './rail'
 
 describe('tool shortcuts', () => {
   it('M picks Sphere from any other tool', () => {

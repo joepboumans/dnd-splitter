@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Command, EffectMarkerView, InProgressEffectMarker } from '../../../core/types'
+import type { Command, EffectMarkerView, InProgressEffectMarker } from '../../../../core/types'
 import { LiveMarkerDrag } from './liveMarkerDrag'
 
 function marker(id: string, hiddenFromPlayers = false): EffectMarkerView {

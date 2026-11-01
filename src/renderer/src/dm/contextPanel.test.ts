@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AreaView, EffectMarkerView } from '../../../core/types'
-import { drawsNewArea, drawTarget, panelView } from './contextPanel'
+import { drawsNewArea, drawTarget, panelView, shapeCommand } from './contextPanel'
 import { emptySelection, selectAreas, selectMarker } from './selectTool'
 
 const area = (id: string, name: string): AreaView => ({ id, name, revealed: false, inverse: false, shapes: [] })
@@ -76,5 +76,19 @@ describe('drawsNewArea', () => {
     expect(drawsNewArea([hall, crypt], ['hall', 'crypt'])).toBe(true)
     expect(drawsNewArea([hall, crypt], ['gone'])).toBe(true)
     expect(drawsNewArea([hall, crypt], ['hall'])).toBe(false)
+  })
+})
+
+describe('shapeCommand', () => {
+  const shape = { kind: 'rectangle' as const, from: { x: 0, y: 0 }, to: { x: 50, y: 50 } }
+  const areas = [{ id: 'area-1' }, { id: 'area-2' }]
+
+  it('adds the Shape to the one selected Area', () => {
+    expect(shapeCommand(shape, areas, ['area-2'], true)).toEqual({ type: 'addShape', areaId: 'area-2', shape })
+  })
+
+  it('otherwise creates the next numbered Area, Inverse if asked', () => {
+    expect(shapeCommand(shape, areas, [], true)).toEqual({ type: 'addArea', name: 'Area 3', shapes: [shape], inverse: true })
+    expect(shapeCommand(shape, areas, ['area-1', 'area-2'], false)).toMatchObject({ type: 'addArea', inverse: false })
   })
 })

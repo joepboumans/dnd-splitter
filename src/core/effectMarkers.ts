@@ -1,6 +1,6 @@
 import type { EffectKind, EffectMarkerView, InProgressEffectMarker, Point } from './types'
 
-export const FEET_PER_SQUARE = 5
+import { pxPerFoot } from './grid'
 
 /**
  * Outline of an Effect Marker in Map pixels, following 5e rules: a cone is as wide at its far end as it is long,
@@ -36,8 +36,8 @@ export type EffectMarkerFields = Omit<EffectMarkerView, 'radiusPx' | 'outline'>
  */
 export function effectMarkerView(marker: EffectMarkerFields, pixelsPerSquare: number): EffectMarkerView {
   const { id, kind, origin, sizeFt, widthFt, rotation, colour, label, hiddenFromPlayers } = marker
-  const pxPerFoot = pixelsPerSquare / FEET_PER_SQUARE
-  const sizePx = sizeFt * pxPerFoot
+  const perFoot = pxPerFoot(pixelsPerSquare)
+  const sizePx = sizeFt * perFoot
   return {
     id,
     kind,
@@ -49,7 +49,7 @@ export function effectMarkerView(marker: EffectMarkerFields, pixelsPerSquare: nu
     label,
     hiddenFromPlayers,
     ...(kind === 'sphere' ? { radiusPx: sizePx } : {}),
-    outline: effectOutline(kind, origin, sizePx, widthFt * pxPerFoot, rotation),
+    outline: effectOutline(kind, origin, sizePx, widthFt * perFoot, rotation),
   }
 }
 

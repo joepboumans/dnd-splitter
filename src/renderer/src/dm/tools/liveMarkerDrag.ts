@@ -1,6 +1,6 @@
-import { isMarkerChange } from '../../../core/effectMarkers'
-import type { EffectMarkerView, InProgressEffectMarker } from '../../../core/types'
-import type { Dispatch } from '../../../shared/api'
+import { isMarkerChange } from '../../../../core/effectMarkers'
+import type { EffectMarkerView, InProgressEffectMarker } from '../../../../core/types'
+import type { Dispatch } from '../../../../shared/api'
 
 /**
  * Shows players the Effect Marker the DM is dragging (ADR 0008), then commits it as one undo step. Every Effect

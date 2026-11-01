@@ -1,6 +1,6 @@
-import { effectMarkerView, FEET_PER_SQUARE, normaliseRotation } from '../../../core/effectMarkers'
-import type { Calibration, EffectKind, EffectMarkerChanges, EffectMarkerView, Point } from '../../../core/types'
-import { snapToGrid } from '../render/geometry'
+import { effectMarkerView, normaliseRotation } from '../../../../core/effectMarkers'
+import { FEET_PER_SQUARE, pxPerFoot, snapToGrid } from '../../../../core/grid'
+import type { Calibration, EffectKind, EffectMarkerChanges, EffectMarkerView, Point } from '../../../../core/types'
 
 const ROTATION_STEP_DEG = 15
 
@@ -43,8 +43,8 @@ export type MarkerHandle = 'size' | 'width'
 
 /** Where each handle of an Effect Marker is, in Map pixels. A sphere's edge handle sits to the right of its Origin. */
 export function markerHandles(marker: HandledMarker, pixelsPerSquare: number): { handle: MarkerHandle; at: Point }[] {
-  const pxPerFoot = pixelsPerSquare / FEET_PER_SQUARE
-  const sizePx = marker.sizeFt * pxPerFoot
+  const perFoot = pxPerFoot(pixelsPerSquare)
+  const sizePx = marker.sizeFt * perFoot
   const rad = marker.kind === 'sphere' ? 0 : (marker.rotation * Math.PI) / 180
   const d = { x: Math.cos(rad), y: Math.sin(rad) }
   const handles: { handle: MarkerHandle; at: Point }[] = [
@@ -53,7 +53,7 @@ export function markerHandles(marker: HandledMarker, pixelsPerSquare: number): {
   if (marker.kind === 'line') {
     // Half way along, half the width out on the side the outline's normal points to (below the Line at 0°).
     const along = sizePx / 2
-    const across = (marker.widthFt * pxPerFoot) / 2
+    const across = (marker.widthFt * perFoot) / 2
     handles.push({ handle: 'width', at: { x: marker.origin.x + d.x * along - d.y * across, y: marker.origin.y + d.y * along + d.x * across } })
   }
   return handles

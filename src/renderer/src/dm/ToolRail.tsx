@@ -1,10 +1,10 @@
 import { Box, Circle, Cone, Minus, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
 import type { EffectKind } from '../../../core/types'
-import { nameWithShortcut, RAIL_GROUPS, type RailTool } from './tools'
+import { nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
 
 const MARKER_ICONS: Record<EffectKind, LucideIcon> = { sphere: Circle, cone: Cone, line: Minus, cube: Box }
 
-const ICONS: Record<RailTool, LucideIcon> = {
+const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,
   viewport: Scan,
   polygon: Pentagon,
@@ -15,7 +15,7 @@ const ICONS: Record<RailTool, LucideIcon> = {
 }
 
 /** The DM Screen's tool rail on the left: one icon per tool, the active one highlighted. */
-export function ToolRail({ tool, onPick }: { tool: RailTool; onPick: (tool: RailTool) => void }) {
+export function ToolRail({ tool, onPick }: { tool: Tool; onPick: (tool: Tool) => void }) {
   return (
     <nav className="rail" aria-label="Tools">
       {RAIL_GROUPS.map((group, i) => (

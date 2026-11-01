@@ -1,4 +1,5 @@
 import type { Calibration } from './types'
+import { positiveMod } from './grid'
 
 export interface Dd2vttMap {
   image: Uint8Array
@@ -39,7 +40,3 @@ function decodeBase64(text: string): Uint8Array {
   return out
 }
 
-export function positiveMod(value: number, modulus: number): number {
-  const r = value % modulus
-  return r < 0 ? r + modulus : r === 0 ? 0 : r
-}

@@ -1,11 +1,10 @@
-import type { EffectKind } from '../../../core/types'
-import type { Tool } from './MapView'
+import type { EffectKind } from '../../../../core/types'
 
 /** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
-export type RailTool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'calibrate'
+export type Tool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'calibrate'
 
-export interface RailToolInfo {
-  tool: RailTool
+export interface ToolInfo {
+  tool: Tool
   name: string
   /** Lower-case shortcut key. The Effect Marker tools share `m`, which cycles through them. */
   key: string
@@ -20,7 +19,7 @@ export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone
 const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation (Shift: free rotation). Click for the default size. Esc returns to Select.'
 
 /** The rail top to bottom, in groups. Calibrate is the last group and sits apart at the bottom. */
-export const RAIL_GROUPS: RailToolInfo[][] = [
+export const RAIL_GROUPS: ToolInfo[][] = [
   [
     { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag an Effect Marker to move it.' },
     { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; at Table Scale it snaps to whole Squares. Arrow keys nudge it one Square. Scroll over it to zoom (Shift: no snapping); + and - step the zoom, 0 goes back to Table Scale.' },
@@ -36,32 +35,32 @@ export const RAIL_GROUPS: RailToolInfo[][] = [
 
 const ALL_TOOLS = RAIL_GROUPS.flat()
 
-export function railToolInfo(tool: RailTool): RailToolInfo {
+export function railToolInfo(tool: Tool): ToolInfo {
   return ALL_TOOLS.find((t) => t.tool === tool)!
 }
 
 /** The tool's name with its shortcut key, e.g. "Rectangle (B)". */
-export function nameWithShortcut(info: RailToolInfo): string {
+export function nameWithShortcut(info: ToolInfo): string {
   return `${info.name} (${info.key.toUpperCase()})`
 }
 
 /** Whether the tool places Effect Markers; each such tool is named after its Effect Marker kind. */
-export function isMarkerTool(tool: RailTool): tool is EffectKind {
-  return (MARKER_TOOLS as readonly RailTool[]).includes(tool)
+export function isMarkerTool(tool: Tool): tool is EffectKind {
+  return (MARKER_TOOLS as readonly Tool[]).includes(tool)
 }
 
 /** Whether the tool draws Shapes, which go into the one selected Area or a new one. */
-export function drawsShape(tool: RailTool): boolean {
+export function drawsShape(tool: Tool): boolean {
   return tool === 'polygon' || tool === 'rectangle'
 }
 
 /** Whether the right panel shows the tool's own options even with a selection, because the tool never acts on it. */
-export function keepsOwnPanel(tool: RailTool): boolean {
+export function keepsOwnPanel(tool: Tool): boolean {
   return tool === 'calibrate' || tool === 'viewport'
 }
 
 /** The tool a shortcut key switches to, or null if the key is not a tool shortcut. */
-export function toolForKey(key: string, current: RailTool): RailTool | null {
+export function toolForKey(key: string, current: Tool): Tool | null {
   const k = key.toLowerCase()
   if (k === 'm') {
     const i = isMarkerTool(current) ? MARKER_TOOLS.indexOf(current) : -1
@@ -70,8 +69,3 @@ export function toolForKey(key: string, current: RailTool): RailTool | null {
   return ALL_TOOLS.find((t) => t.key === k)?.tool ?? null
 }
 
-/** What the map view should do for a rail tool. */
-export function mapViewTool(tool: RailTool): { tool: Tool; markerKind?: EffectKind } {
-  if (isMarkerTool(tool)) return { tool: 'marker', markerKind: tool }
-  return { tool }
-}
