@@ -8,6 +8,7 @@ import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
 import { effectOutline, FEET_PER_SQUARE, isMarkerChange } from '../../../core/effectMarkers'
+import { isTableScale, wheelZoom, zoomLabel } from '../../../core/playerZoom'
 import { draggedMarkerView, dragMarkerHandle, markerDragLabel, markerFromDrag, markerHandles, rectangleDragLabel, type MarkerHandle } from './dragSizing'
 import { LiveMarkerDrag } from './liveMarkerDrag'
 import { emptySelection, type Selection } from './selectTool'
@@ -87,6 +88,12 @@ export class MapView {
   private ready = false
   private destroyed = false
   private readonly liveDrag: LiveMarkerDrag
+  /**
+   * The Player Zoom the mouse wheel has reached before snapping, so scrolling carries on past a notch. `asked` is the
+   * zoom it last asked for and `seen` the zoom it started that step from; when the model shows neither, the zoom was
+   * changed some other way (keys, slider, Fit Map) and the wheel starts again from there.
+   */
+  private wheel: { raw: number; asked: number; seen: number } | null = null
   /** Removes the window and document listeners `init` adds. */
   private readonly listeners = new AbortController()
 
@@ -297,20 +304,25 @@ export class MapView {
       }
     }
 
-    // The Player Viewport, with the edge that is the top of the glass drawn thicker.
+    // The Player Viewport, with the edge that is the top of the glass drawn thicker; amber when not at Table Scale.
     const r = viewport.mapRect
+    const zoomed = !isTableScale(viewport.zoom)
+    const colour = zoomed ? 0xffb347 : 0x5ee0ff
     this.viewportG.clear()
-    this.viewportG.rect(r.x, r.y, r.width, r.height).stroke({ color: 0x5ee0ff, width: 2 * px })
+    this.viewportG.rect(r.x, r.y, r.width, r.height).stroke({ color: colour, width: 2 * px })
     const top: [number, number, number, number] = {
       0: [r.x, r.y, r.x + r.width, r.y],
       90: [r.x, r.y + r.height, r.x, r.y],
       180: [r.x + r.width, r.y + r.height, r.x, r.y + r.height],
       270: [r.x + r.width, r.y, r.x + r.width, r.y + r.height],
     }[viewport.rotation] as [number, number, number, number]
-    this.viewportG.moveTo(top[0], top[1]).lineTo(top[2], top[3]).stroke({ color: 0x5ee0ff, width: 6 * px })
+    this.viewportG.moveTo(top[0], top[1]).lineTo(top[2], top[3]).stroke({ color: colour, width: 6 * px })
     this.viewportLabel.scale.set(px)
     this.viewportLabel.position.set(r.x + 4 * px, r.y - 6 * px)
-    this.viewportLabel.text = `Player Viewport · top of glass = thick edge`
+    this.viewportLabel.style.fill = colour
+    this.viewportLabel.text = zoomed
+      ? `Player Viewport · ${zoomLabel(viewport.zoom)}, not Table Scale · top of glass = thick edge`
+      : `Player Viewport · top of glass = thick edge`
 
     this.drawDraft(px, calibration)
   }
@@ -476,7 +488,9 @@ export class MapView {
       if (!g.isClick) this.world.position.set(g.startPos.x + dx, g.startPos.y + dy)
     } else if (g?.kind === 'viewport') {
       const topLeft = { x: g.startTopLeft.x + p.x - g.startMap.x, y: g.startTopLeft.y + p.y - g.startMap.y }
-      const key = `${Math.round(topLeft.x / pps)},${Math.round(topLeft.y / pps)}`
+      // At Table Scale the Player Viewport snaps to whole Squares; zoomed, it follows the pointer (ADR 0009).
+      const step = isTableScale(this.model.viewport.zoom) ? pps : 1
+      const key = `${Math.round(topLeft.x / step)},${Math.round(topLeft.y / step)}`
       if (key !== g.lastSquare) {
         g.lastSquare = key
         this.dispatch({ type: 'movePlayerViewport', topLeft })
@@ -583,10 +597,30 @@ export class MapView {
     const rect = this.app.canvas.getBoundingClientRect()
     const screen = { x: e.clientX - rect.left, y: e.clientY - rect.top }
     const before = this.world.toLocal(screen)
+    if (this.zoomPlayerViewport(e, before)) return
     const zoom = Math.min(8, Math.max(0.02, this.world.scale.x * Math.exp(-e.deltaY * 0.0015)))
     this.world.scale.set(zoom)
     this.world.position.set(screen.x - before.x * zoom, screen.y - before.y * zoom)
     this.drawOverlays()
+  }
+
+  /**
+   * With the Player Viewport tool, the wheel over the Player Viewport zooms it (the Player Zoom) instead of the DM's
+   * own view. It snaps to notches unless Shift is held (ADR 0009). Returns whether it did.
+   */
+  private zoomPlayerViewport(e: WheelEvent, p: Point): boolean {
+    const model = this.model
+    if (this.tool !== 'viewport' || !model?.map) return false
+    const r = model.viewport.mapRect
+    if (p.x < r.x || p.x > r.x + r.width || p.y < r.y || p.y > r.y + r.height) return false
+    const zoom = model.viewport.zoom
+    const raw = this.wheel && (this.wheel.asked === zoom || this.wheel.seen === zoom) ? this.wheel.raw : zoom
+    // Shift+wheel scrolls sideways on some systems, so take whichever way it moved.
+    const delta = e.deltaY || e.deltaX
+    const next = wheelZoom(raw, delta, e.shiftKey, model.playerZoom.min)
+    this.wheel = { raw: next.raw, asked: next.zoom, seen: zoom }
+    if (next.zoom !== zoom) this.dispatch({ type: 'zoomPlayerViewport', zoom: next.zoom })
+    return true
   }
 
   // ------------------------------------------------------------ hit testing

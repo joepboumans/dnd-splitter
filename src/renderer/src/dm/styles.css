@@ -9,6 +9,7 @@
   --accent-ink: #062530;
   --danger: #e0605a;
   --gold: #ffd34d;
+  --amber: #ffb347;
   color-scheme: dark;
   font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -72,6 +73,9 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .reveal.on { color: #55d68a; }
 .player-visibility { width: 28px; padding: 2px 0; display: inline-flex; align-items: center; justify-content: center; }
 .player-visibility.hidden { color: var(--muted); }
+.zoom-value { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.zoom-value.zoomed, .zoom-badge { color: var(--amber); }
+.zoom-badge { align-self: center; font-size: 12px; padding: 2px 8px; border: 1px solid var(--amber); border-radius: 9px; white-space: nowrap; background: transparent; }
 .unsent-tag { font-size: 11px; padding: 0 6px; border-radius: 9px; color: var(--accent-ink); background: var(--gold); white-space: nowrap; }
 .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0006; }
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #5a2422; color: #ffe1de; padding: 10px 16px; border-radius: 8px; cursor: pointer; max-width: 70vw; }

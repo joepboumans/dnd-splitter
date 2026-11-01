@@ -1,6 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
+import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { drawTarget, panelView } from './contextPanel'
@@ -76,6 +77,7 @@ function ToolPanel({ model, dispatch, tool, calibrationPoints, onCalibrated, dra
       <p className="muted small">{info.hint}</p>
       <DrawTarget text={drawTarget} />
       {tool === 'viewport' && <ViewportRotation model={model} dispatch={dispatch} />}
+      {tool === 'viewport' && <PlayerZoomOptions model={model} dispatch={dispatch} />}
       {tool === 'calibrate' && <CalibrationOptions model={model} dispatch={dispatch} points={calibrationPoints} onDone={onCalibrated} />}
     </Panel>
   )
@@ -98,6 +100,54 @@ function ViewportRotation({ model, dispatch }: { model: DmScreenModel; dispatch:
         ))}
       </div>
     </div>
+  )
+}
+
+/**
+ * The Player Zoom: a slider on a log scale with a tick at each notch, which it snaps to, plus Table Scale and Fit Map
+ * (ADR 0009).
+ */
+function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+  const { zoom } = model.viewport
+  const { min, fit } = model.playerZoom
+  const zoomed = !isTableScale(zoom)
+  return (
+    <>
+      <div className="field">
+        <span>Player Zoom</span>
+        <input
+          type="range"
+          aria-label="Player Zoom"
+          min={Math.log2(min)}
+          max={Math.log2(MAX_PLAYER_ZOOM)}
+          step="any"
+          list="player-zoom-notches"
+          value={Math.log2(zoom)}
+          onChange={(e) => {
+            const next = snapZoom(2 ** Number(e.target.value))
+            if (next !== zoom) dispatch({ type: 'zoomPlayerViewport', zoom: next })
+          }}
+        />
+        <datalist id="player-zoom-notches">
+          {ZOOM_NOTCHES.filter((n) => n >= min).map((n) => (
+            <option key={n} value={Math.log2(n)} />
+          ))}
+        </datalist>
+        <span className={zoomed ? 'zoom-value zoomed' : 'zoom-value'}>{zoomLabel(zoom)}</span>
+      </div>
+      <div className="field">
+        <span />
+        <button disabled={!zoomed} onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="Back to one Square per inch, for combat (0)">
+          Table Scale
+        </button>
+        <button disabled={fit === null} onClick={() => dispatch({ type: 'fitPlayerViewportToMap' })} title="Show the whole Map on the Player Display">
+          Fit Map
+        </button>
+      </div>
+      <p className="muted small">
+        {zoomed ? 'Not at Table Scale: minis will not match the Squares. Press 0 before combat.' : 'One Square per inch on the glass, for minis.'}
+      </p>
+    </>
   )
 }
 

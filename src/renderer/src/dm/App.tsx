@@ -9,6 +9,8 @@ import { mapViewTool, toolForKey, type RailTool } from './tools'
 import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
 import { ContextPanel } from './panels'
+import { stepZoom } from '../../../core/playerZoom'
+import { zoomWarning } from './zoomWarning'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -175,6 +177,10 @@ export function App() {
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
       } else if (e.key.toLowerCase() === 'f' && !ctrl && !e.altKey) {
         centreOnMyView()
+      } else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !ctrl && !e.altKey && m?.map) {
+        // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
+        const zoom = e.key === '0' ? 1 : stepZoom(m.viewport.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
+        if (zoom !== m.viewport.zoom) dispatch({ type: 'zoomPlayerViewport', zoom })
       } else if (!ctrl && !e.altKey) {
         const next = toolForKey(e.key, toolRef.current)
         if (next) setTool(next)
@@ -196,6 +202,8 @@ export function App() {
   useEffect(() => {
     if (needsDisplayPick) setOpenDialog('playerScreen')
   }, [needsDisplayPick])
+
+  const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
 
   return (
     <div className="app">
@@ -234,6 +242,11 @@ export function App() {
           >
             <Locate size={18} />
           </button>
+          {warning && (
+            <button className="zoom-badge" onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="The Player Screen is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
+              {warning}
+            </button>
+          )}
           <button
             className="primary"
             disabled={!model?.map || !status?.playerScreenShown || model.unsent.count === 0}
