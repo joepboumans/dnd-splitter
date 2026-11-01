@@ -1,0 +1,31 @@
+import { calibrateTool } from './calibrate'
+import type { MapTool, ToolContext } from './context'
+import { cornersTool } from './corners'
+import { effectMarkerTool } from './effectMarker'
+import { polygonTool } from './polygon'
+import { isMarkerTool, type Tool } from './rail'
+import { rectangleTool } from './rectangle'
+import { selectTool } from './select'
+import { viewportTool } from './viewport'
+
+export type { MapTool, MapViewCallbacks, Preview, ToolContext } from './context'
+export { markersAsDragged } from './markerDrag'
+
+/** A fresh Tool, with nothing in progress, for the DM's pick on the tool rail. */
+export function createTool(tool: Tool, ctx: ToolContext): MapTool {
+  if (isMarkerTool(tool)) return effectMarkerTool(tool, ctx)
+  switch (tool) {
+    case 'select':
+      return selectTool(ctx)
+    case 'viewport':
+      return viewportTool(ctx)
+    case 'polygon':
+      return polygonTool(ctx)
+    case 'rectangle':
+      return rectangleTool(ctx)
+    case 'corners':
+      return cornersTool(ctx)
+    case 'calibrate':
+      return calibrateTool(ctx)
+  }
+}

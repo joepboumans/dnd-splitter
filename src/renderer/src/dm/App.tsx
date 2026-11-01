@@ -5,10 +5,11 @@ import { api } from '../api'
 import { Folder, Locate, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
-import { mapViewTool, toolForKey, type RailTool } from './tools'
+import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
 import { ContextPanel } from './panels'
+import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
@@ -43,7 +44,7 @@ export function App() {
   const viewRef = useRef<MapView | null>(null)
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
-  const [tool, setTool] = useState<RailTool>('select')
+  const [tool, setTool] = useState<Tool>('select')
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -97,15 +98,9 @@ export function App() {
         setSelection(selectMarker(markerId))
       },
       onShapeDrawn(shape: ShapeInput) {
-        const selected = selectionRef.current.areaIds
-        if (selected.length === 1) {
-          dispatch({ type: 'addShape', areaId: selected[0], shape })
-          return
-        }
-        const name = `Area ${(modelRef.current?.areas.length ?? 0) + 1}`
-        const inverse = newAreaInverseRef.current
-        dispatch({ type: 'addArea', name, shapes: [shape], inverse }).then((r) => {
-          if (!r.ok) return
+        const command = shapeCommand(shape, modelRef.current?.areas ?? [], selectionRef.current.areaIds, newAreaInverseRef.current)
+        dispatch(command).then((r) => {
+          if (!r.ok || command.type !== 'addArea') return
           // The choice is for one Area only, so the next one is a normal Area unless the DM ticks it again.
           setNewAreaInverse(false)
           if (r.result.createdId) setSelection(selectAreas([r.result.createdId]))
@@ -131,8 +126,7 @@ export function App() {
   }, [dispatch, setSelection])
 
   useEffect(() => {
-    const { tool: viewTool, markerKind } = mapViewTool(tool)
-    viewRef.current?.setTool(viewTool, markerKind)
+    viewRef.current?.setTool(tool)
     // The map view drops its calibration corners on a tool change; keep the panel's two-corner flow in step.
     setCalibrationPoints([])
   }, [tool])
@@ -178,7 +172,7 @@ export function App() {
         dispatch({ type: 'redo' })
       } else if (e.key === 'Escape') {
         viewRef.current?.cancelDraft()
-        if (mapViewTool(toolRef.current).tool === 'marker') setTool('select')
+        if (isMarkerTool(toolRef.current)) setTool('select')
         setCalibrationPoints([])
         setSelection(emptySelection)
       } else if (e.key === 'Enter') {

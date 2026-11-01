@@ -1,12 +1,12 @@
-import type { AreaView, DmScreenModel, EffectMarkerView } from '../../../core/types'
+import type { AreaView, Command, DmScreenModel, EffectMarkerView, ShapeInput } from '../../../core/types'
 import type { Selection } from './selectTool'
-import { keepsOwnPanel, type RailTool } from './tools'
+import { keepsOwnPanel, type Tool } from './tools/rail'
 
 export type PanelView =
   | { kind: 'area'; area: AreaView }
   | { kind: 'areas'; areas: AreaView[] }
   | { kind: 'marker'; marker: EffectMarkerView }
-  | { kind: 'tool'; tool: RailTool }
+  | { kind: 'tool'; tool: Tool }
   | { kind: 'lists' }
 
 /** The Area a Shape drawn with Polygon or Rectangle goes into: the one selected Area, else none (a new Area). */
@@ -25,11 +25,18 @@ export function drawsNewArea(areas: { id: string }[], selectedAreaIds: string[])
   return !shapeTarget(areas, selectedAreaIds)
 }
 
+/** The command that puts a drawn Shape where `drawTarget` says: into the one selected Area, else a new Area. */
+export function shapeCommand(shape: ShapeInput, areas: { id: string }[], selectedAreaIds: string[], inverse: boolean): Command {
+  const target = shapeTarget(areas, selectedAreaIds)
+  if (target) return { type: 'addShape', areaId: target.id, shape }
+  return { type: 'addArea', name: `Area ${areas.length + 1}`, shapes: [shape], inverse }
+}
+
 /**
  * What the DM Screen's right panel shows: the selection if there is one, else the active tool's options, else (in
  * the Select tool) the Areas and Effect Markers lists. Calibrate and Player Viewport always show their options.
  */
-export function panelView(model: Pick<DmScreenModel, 'areas' | 'effectMarkers'>, selection: Selection, tool: RailTool): PanelView {
+export function panelView(model: Pick<DmScreenModel, 'areas' | 'effectMarkers'>, selection: Selection, tool: Tool): PanelView {
   // These tools never act on (or change) the selection, so their options matter more than it does.
   if (keepsOwnPanel(tool)) return { kind: 'tool', tool }
   const marker = model.effectMarkers.find((m) => m.id === selection.markerId)

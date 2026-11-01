@@ -7,7 +7,7 @@ import type { Dispatch } from '../../../shared/api'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
 import { emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
-import { drawsShape, MARKER_NAMES, railToolInfo, type RailTool } from './tools'
+import { drawsShape, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
 
 /** One section of the right panel. `onClose` adds a button that clears the selection. */
 function Panel({ title, label, onClose, children }: { title: ReactNode; label: string; onClose?: () => void; children: ReactNode }) {
@@ -38,7 +38,7 @@ function UnsentTag() {
 export interface ContextPanelProps {
   model: DmScreenModel
   dispatch: Dispatch
-  tool: RailTool
+  tool: Tool
   selection: Selection
   setSelection: (selection: Selection) => void
   calibrationPoints: Point[]
