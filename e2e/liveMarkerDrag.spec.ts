@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /**
@@ -19,15 +19,11 @@ async function liveDragSetup(app: ElectronApplication, dm: Page) {
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
 
   // Screen position of a Map point; the Map is fitted to the view at 95% once it arrives.
-  const fit = await dm.evaluate(() => {
-    const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
-    const zoom = Math.min(canvas.width / 700, canvas.height / 700) * 0.95
-    return { left: canvas.left, top: canvas.top, zoom, x0: (canvas.width - 700 * zoom) / 2, y0: (canvas.height - 700 * zoom) / 2 }
-  })
+  const { onPage } = await mapFit(dm)
   return {
     playersSee: () =>
       player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, origin: m.origin, sizeFt: m.sizeFt, rotation: m.rotation }))),
-    moveTo: (x: number, y: number) => dm.mouse.move(fit.left + fit.x0 + x * fit.zoom, fit.top + fit.y0 + y * fit.zoom, { steps: 2 }),
+    moveTo: (x: number, y: number) => dm.mouse.move(onPage(x, y).x, onPage(x, y).y, { steps: 2 }),
     tool: (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true }),
     playersSeeWidths: () => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => m.widthFt)),
     addMarkers: (

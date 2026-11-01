@@ -79,6 +79,14 @@ _Avoid_: Room, region, zone, fog area
 A Grid-snapped polygon or rectangle that forms part of an Area.
 _Avoid_: Polygon (when the Area is meant)
 
+**Inverse Area**:
+An Area that covers the Map outside the union of its Shapes instead of inside them; where it reaches past the Map edge, the Backdrop shows.
+_Avoid_: Outside area, negative area, inverted mask
+
+**Backdrop**:
+The flat colour shown beyond the Map edge, with the Grid continuing over it, where a revealed Inverse Area reaches past the Map. Defaults to the average colour of the Map's outermost Squares.
+_Avoid_: Background (reserved for the app's own window colours), border, padding
+
 **Reveal State**:
 Whether an Area is revealed or hidden; there is no third state.
 _Avoid_: Explored, dimmed, visibility level

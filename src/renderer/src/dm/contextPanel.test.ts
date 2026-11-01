@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AreaView, EffectMarkerView } from '../../../core/types'
-import { drawTarget, panelView } from './contextPanel'
+import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { emptySelection, selectAreas, selectMarker } from './selectTool'
 
-const area = (id: string, name: string): AreaView => ({ id, name, revealed: false, shapes: [] })
+const area = (id: string, name: string): AreaView => ({ id, name, revealed: false, inverse: false, shapes: [] })
 const hall = area('hall', 'Entrance hall')
 const crypt = area('crypt', 'Crypt')
 const fireball: EffectMarkerView = {
@@ -67,5 +67,14 @@ describe('the draw target of Polygon and Rectangle', () => {
   it('creates a new Area when no Area, or several, are selected', () => {
     expect(drawTarget(model.areas, [])).toBe('Creates a new Area.')
     expect(drawTarget(model.areas, ['hall', 'crypt'])).toBe('Creates a new Area.')
+  })
+})
+
+describe('drawsNewArea', () => {
+  it('is true unless exactly one existing Area is selected', () => {
+    expect(drawsNewArea([hall, crypt], [])).toBe(true)
+    expect(drawsNewArea([hall, crypt], ['hall', 'crypt'])).toBe(true)
+    expect(drawsNewArea([hall, crypt], ['gone'])).toBe(true)
+    expect(drawsNewArea([hall, crypt], ['hall'])).toBe(false)
   })
 })
