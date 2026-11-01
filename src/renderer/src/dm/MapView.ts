@@ -4,12 +4,13 @@ import type { MapImage } from '../../../shared/api'
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
-import { dashSegments, markerContains, snapToGrid } from '../render/geometry'
+import { dashSegments, markerContains } from '../render/geometry'
+import { FEET_PER_SQUARE, pxPerFoot, snapToGrid } from '../../../core/grid'
 import { InverseRegion } from '../render/inverseRegion'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture, readMapPixels } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
-import { effectOutline, FEET_PER_SQUARE, isMarkerChange } from '../../../core/effectMarkers'
+import { effectOutline, isMarkerChange } from '../../../core/effectMarkers'
 import { isTableScale, wheelZoom, zoomLabel } from '../../../core/playerZoom'
 import { draggedMarkerView, dragMarkerHandle, markerDragLabel, markerFromDrag, markerHandles, rectangleDragLabel, type MarkerHandle } from './dragSizing'
 import { areaAt } from './areaHit'
@@ -451,9 +452,9 @@ export class MapView {
     const dragged = this.gesture?.kind === 'create' ? this.inProgressMarker(this.gesture) : null
     if (this.gesture?.kind === 'create' && dragged && !isMarkerChange(dragged)) {
       const { kind, origin, sizeFt, rotation = 0, widthFt = DEFAULT_LINE_WIDTH_FT } = dragged.marker
-      const pxPerFoot = calibration.pixelsPerSquare / FEET_PER_SQUARE
-      if (kind === 'sphere') d.circle(origin.x, origin.y, sizeFt * pxPerFoot)
-      else d.poly(effectOutline(kind, origin, sizeFt * pxPerFoot, widthFt * pxPerFoot, rotation).flatMap((p) => [p.x, p.y]))
+      const perFoot = pxPerFoot(calibration.pixelsPerSquare)
+      if (kind === 'sphere') d.circle(origin.x, origin.y, sizeFt * perFoot)
+      else d.poly(effectOutline(kind, origin, sizeFt * perFoot, widthFt * perFoot, rotation).flatMap((p) => [p.x, p.y]))
       d.fill({ color: 0xffd34d, alpha: 0.2 }).stroke({ color: 0xffd34d, width: 2 * px })
       d.circle(origin.x, origin.y, 4 * px).fill(0xffd34d)
       label = { text: markerDragLabel(kind, { sizeFt, rotation }), at: this.gesture.cursor }

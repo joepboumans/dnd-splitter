@@ -1,6 +1,7 @@
 import { edgeColour, isBackdropColour } from './backdrop'
-import { parseDd2vtt, positiveMod } from './dd2vtt'
+import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
+import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { calibrationFromMapSize } from './mapSize'
@@ -410,11 +411,9 @@ export class Session {
       case 'showInProgressEffectMarker':
         this.inProgress = command.inProgress && this.resolveInProgress(command.inProgress)
         return {}
-      case 'movePlayerViewport': {
-        const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
-        this.viewportSquare = this.squarePosition((command.topLeft.x - offsetX) / pps, (command.topLeft.y - offsetY) / pps)
+      case 'movePlayerViewport':
+        this.viewportSquare = this.squarePosition(toSquares(command.topLeft, this.prep.calibration))
         return {}
-      }
       case 'rotatePlayerViewport': {
         const r = this.liveViewportView().mapRect
         this.viewportRotation = command.rotation
@@ -737,11 +736,7 @@ export class Session {
 
   /** Nearest Grid intersection, in Map pixels. */
   private snapToGrid(p: Point): Point {
-    const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
-    return {
-      x: offsetX + Math.round((p.x - offsetX) / pps) * pps,
-      y: offsetY + Math.round((p.y - offsetY) / pps) * pps,
-    }
+    return snapToGrid(p, this.prep.calibration)
   }
 
   private areaView(a: Area): AreaView {
@@ -761,13 +756,13 @@ export class Session {
   }
 
   private centreViewportOn(centre: Point) {
-    const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
+    const { col, row } = toSquares(centre, this.prep.calibration)
     const { squaresAcross, squaresDown } = this.liveViewportView()
-    this.viewportSquare = this.squarePosition((centre.x - offsetX) / pps - squaresAcross / 2, (centre.y - offsetY) / pps - squaresDown / 2)
+    this.viewportSquare = this.squarePosition({ col: col - squaresAcross / 2, row: row - squaresDown / 2 })
   }
 
   /** A top-left corner in Squares, on whole Squares at Table Scale (ADR 0003) and as given otherwise (ADR 0009). */
-  private squarePosition(col: number, row: number): { col: number; row: number } {
+  private squarePosition({ col, row }: SquarePosition): SquarePosition {
     return isTableScale(this.viewportZoom) ? { col: Math.round(col), row: Math.round(row) } : { col, row }
   }
 
@@ -810,24 +805,16 @@ function viewportView(calibration: Calibration, position: ViewportPosition, disp
   const sideways = rotation === 90 || rotation === 270
   const squaresAcross = (sideways ? display.heightPx : display.widthPx) / squarePx
   const squaresDown = (sideways ? display.widthPx : display.heightPx) / squarePx
-  const { pixelsPerSquare: pps, offsetX, offsetY } = calibration
+  const pps = calibration.pixelsPerSquare
   const { col, row } = position
+  const topLeft = fromSquares(position, calibration)
   return {
     rotation,
     square: { col, row },
     zoom,
     squaresAcross,
     squaresDown,
-    mapRect: { x: offsetX + col * pps, y: offsetY + row * pps, width: squaresAcross * pps, height: squaresDown * pps },
-  }
-}
-
-function normaliseCalibration(c: Calibration): Calibration {
-  if (!(c.pixelsPerSquare > 0) || !Number.isFinite(c.pixelsPerSquare)) throw new Error('Pixels per Square must be positive')
-  return {
-    pixelsPerSquare: c.pixelsPerSquare,
-    offsetX: positiveMod(c.offsetX, c.pixelsPerSquare),
-    offsetY: positiveMod(c.offsetY, c.pixelsPerSquare),
+    mapRect: { ...topLeft, width: squaresAcross * pps, height: squaresDown * pps },
   }
 }
 

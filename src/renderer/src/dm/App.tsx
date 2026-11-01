@@ -9,6 +9,7 @@ import { mapViewTool, toolForKey, type RailTool } from './tools'
 import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
 import { ContextPanel } from './panels'
+import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 
@@ -199,12 +200,8 @@ export function App() {
       } else if (e.key.startsWith('Arrow') && m) {
         e.preventDefault()
         const { square } = m.viewport
-        const pps = m.calibration.pixelsPerSquare
-        const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] ?? [0, 0]
-        dispatch({
-          type: 'movePlayerViewport',
-          topLeft: { x: m.calibration.offsetX + (square.col + step[0]) * pps, y: m.calibration.offsetY + (square.row + step[1]) * pps },
-        })
+        const [dc, dr] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] ?? [0, 0]
+        dispatch({ type: 'movePlayerViewport', topLeft: fromSquares({ col: square.col + dc, row: square.row + dr }, m.calibration) })
       } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })

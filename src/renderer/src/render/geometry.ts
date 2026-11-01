@@ -1,4 +1,4 @@
-import type { Calibration, EffectMarkerView, Point } from '../../../core/types'
+import type { EffectMarkerView, Point } from '../../../core/types'
 
 export function pointInPolygon(p: Point, polygon: Point[]): boolean {
   let inside = false
@@ -10,13 +10,6 @@ export function pointInPolygon(p: Point, polygon: Point[]): boolean {
   return inside
 }
 
-/** Same snapping the Session core applies, used here only to preview what will be drawn. */
-export function snapToGrid(p: Point, c: Calibration): Point {
-  return {
-    x: c.offsetX + Math.round((p.x - c.offsetX) / c.pixelsPerSquare) * c.pixelsPerSquare,
-    y: c.offsetY + Math.round((p.y - c.offsetY) / c.pixelsPerSquare) * c.pixelsPerSquare,
-  }
-}
 
 export function markerContains(marker: EffectMarkerView, p: Point, originRadius: number): boolean {
   if (Math.hypot(p.x - marker.origin.x, p.y - marker.origin.y) <= originRadius) return true
