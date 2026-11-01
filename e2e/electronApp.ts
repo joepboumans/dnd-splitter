@@ -66,3 +66,22 @@ export async function showPlayerScreen(dm: Page, on = 'Windowed'): Promise<void>
   await settings.getByRole('button', { name: 'Show Player Screen' }).click()
   await expect(settings).toBeHidden()
 }
+
+/**
+ * Where points of a `width` x `height` Map are on the DM Screen while the Map is fitted to the view (at 95%, centred),
+ * as it is once it arrives: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
+ * coordinates (`dm.mouse`). Measured once, when called.
+ */
+export async function mapFit(dm: Page, width = 700, height = 700) {
+  const fit = await dm.evaluate(
+    ({ width, height }) => {
+      const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
+      const zoom = Math.min(canvas.width / width, canvas.height / height) * 0.95
+      return { left: canvas.left, top: canvas.top, zoom, x0: (canvas.width - width * zoom) / 2, y0: (canvas.height - height * zoom) / 2 }
+    },
+    { width, height },
+  )
+  const onCanvas = (x: number, y: number) => ({ x: fit.x0 + x * fit.zoom, y: fit.y0 + y * fit.zoom })
+  const onPage = (x: number, y: number) => ({ x: fit.left + onCanvas(x, y).x, y: fit.top + onCanvas(x, y).y })
+  return { onCanvas, onPage }
+}

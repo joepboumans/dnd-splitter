@@ -215,9 +215,9 @@ export class MapView {
 
   /**
    * Whether something is being drawn, dragged or clicked out on the Map: a Polygon draft, a drag (other than a pan)
-   * or Grid calibration clicks. Enter does not Send then.
+   * or Grid calibration clicks.
    */
-  isBusy(): boolean {
+  hasWorkInProgress(): boolean {
     return this.polygonDraft.length > 0 || this.calibrationPoints.length > 0 || (!!this.gesture && this.gesture.kind !== 'pan')
   }
 

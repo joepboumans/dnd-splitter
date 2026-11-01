@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('a reveal on the DM Screen reaches the Player Screen only after Send', () =>
@@ -34,11 +34,7 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
 
     // In the Select tool a single click on an Area only selects it; a double-click reveals it.
     // Map point (140, 105) is inside the Entrance hall; the Map is fitted to the view at 95%.
-    const hall = await dm.evaluate(() => {
-      const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
-      const zoom = Math.min(canvas.width / 700, canvas.height / 700) * 0.95
-      return { x: (canvas.width - 700 * zoom) / 2 + 140 * zoom, y: (canvas.height - 700 * zoom) / 2 + 105 * zoom }
-    })
+    const hall = (await mapFit(dm)).onCanvas(140, 105)
     const canvas = dm.locator('.map-host canvas')
     const selectedArea = dm.getByRole('region', { name: 'Selected Area' })
     await canvas.click({ position: hall })

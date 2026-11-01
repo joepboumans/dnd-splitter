@@ -44,6 +44,8 @@ export function App() {
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
+  const openDialogRef = useRef(openDialog)
+  openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
   const statusRef = useRef(status)
@@ -169,14 +171,18 @@ export function App() {
         setCalibrationPoints([])
         setSelection(emptySelection)
       } else if (e.key === 'Enter') {
+        // Only a plain Enter Sends; Enter with Ctrl, Meta, Alt or Shift is left alone.
+        if (ctrl || e.altKey || e.shiftKey) return
         // An open dialog keeps Enter for itself.
-        if (document.querySelector('[role="dialog"]')) return
+        if (openDialogRef.current) return
         // Enter Sends instead of pressing a focused button again (Space still does); a held Enter Sends once.
         e.preventDefault()
         if (e.repeat) return
-        // Anything in progress on the Map wins: a Polygon with 3+ corners is finished, anything else is left alone.
+        // Anything in progress on the Map wins: a Polygon with 3+ corners is finished; a shorter Polygon draft, a drag
+        // or Grid calibration clicks make Enter do nothing. Finish first, so a finished Polygon is no longer in progress.
         const view = viewRef.current
-        if (view && (view.finishPolygon() || view.isBusy())) return
+        if (view?.finishPolygon()) return
+        if (view?.hasWorkInProgress()) return
         send()
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {
         dispatch({ type: 'removeEffectMarker', markerId: selectionRef.current.markerId })
