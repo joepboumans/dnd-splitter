@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { withApp } from './electronApp'
+import { mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the right panel shows the selection, else the tool options, else the Areas and Effect Markers lists', () =>
@@ -56,11 +56,7 @@ test('the right panel shows the selection, else the tool options, else the Areas
 
     // Several Areas: bulk Reveal/Hide. Shift-click the Entrance hall on the Map, at map point (140, 105).
     await tool('Select').click()
-    const hall = await dm.evaluate(() => {
-      const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
-      const zoom = Math.min(canvas.width / 700, canvas.height / 700) * 0.95
-      return { x: (canvas.width - 700 * zoom) / 2 + 140 * zoom, y: (canvas.height - 700 * zoom) / 2 + 105 * zoom }
-    })
+    const hall = (await mapFit(dm)).onCanvas(140, 105)
     await dm.locator('.map-host canvas').click({ position: hall, modifiers: ['Shift'] })
     const areas = region('Selected Areas')
     await expect(areas.getByRole('heading', { name: '2 Areas selected' })).toBeVisible()

@@ -203,12 +203,22 @@ export class MapView {
     this.drawOverlays()
   }
 
-  finishPolygon() {
-    if (this.tool !== 'polygon' || this.polygonDraft.length < 3) return
+  /** Finishes the Polygon being drawn, if it has 3 or more corners. Returns whether it did. */
+  finishPolygon(): boolean {
+    if (this.tool !== 'polygon' || this.polygonDraft.length < 3) return false
     const points = this.polygonDraft
     this.polygonDraft = []
     this.callbacks.onShapeDrawn({ kind: 'polygon', points })
     this.drawOverlays()
+    return true
+  }
+
+  /**
+   * Whether something is being drawn, dragged or clicked out on the Map: a Polygon draft, a drag (other than a pan)
+   * or Grid calibration clicks.
+   */
+  hasWorkInProgress(): boolean {
+    return this.polygonDraft.length > 0 || this.calibrationPoints.length > 0 || (!!this.gesture && this.gesture.kind !== 'pan')
   }
 
   /** The Map point at the centre of the DM's view. */
