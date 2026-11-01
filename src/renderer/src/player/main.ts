@@ -57,7 +57,7 @@ async function start() {
     world.pivot.set(pose.centre.x, pose.centre.y)
     world.position.set(app.screen.width / 2, app.screen.height / 2)
     world.rotation = (pose.rotation * Math.PI) / 180
-    world.scale.set(display.scale * fit)
+    world.scale.set(display.scale * pose.zoom * fit)
     clip.clear()
     const w = display.widthPx * fit
     const h = display.heightPx * fit
@@ -85,7 +85,7 @@ async function start() {
     model = next
     if (!next) return
     const r = next.viewport.mapRect
-    viewport.send({ centre: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, rotation: next.viewport.rotation }, { snap })
+    viewport.send({ centre: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, rotation: next.viewport.rotation, zoom: next.viewport.zoom }, { snap })
     fades.update(next.effectMarkers, { snap })
   }
 

@@ -80,11 +80,21 @@ export type Command =
    * add/updateEffectMarker, or any other change to Effect Markers, also stops showing it.
    */
   | { type: 'showInProgressEffectMarker'; inProgress: InProgressEffectMarker | null }
-  /** Moves the Player Viewport so its top-left corner is near `topLeft` (Map pixels), snapped to whole Squares. */
+  /**
+   * Moves the Player Viewport so its top-left corner is near `topLeft` (Map pixels): snapped to whole Squares at Table
+   * Scale, exactly there at any other Player Zoom.
+   */
   | { type: 'movePlayerViewport'; topLeft: Point }
   | { type: 'rotatePlayerViewport'; rotation: Rotation }
   /** Centres the Player Viewport on where the DM is looking (Map pixels). */
   | { type: 'centrePlayerViewport'; centre: Point }
+  /**
+   * Sets the Player Zoom (1 = Table Scale), keeping the Player Viewport's centre in place. Clamped to the allowed
+   * range; back at Table Scale the Player Viewport snaps to whole Squares again (ADR 0009).
+   */
+  | { type: 'zoomPlayerViewport'; zoom: number }
+  /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
+  | { type: 'fitPlayerViewportToMap' }
   | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
@@ -130,8 +140,10 @@ export interface PlayerViewportView {
   rotation: Rotation
   /** Unrotated rectangle of the Map shown, in Map pixels. */
   mapRect: Rect
-  /** Whole-Square position of the viewport's top-left corner on the Grid. */
+  /** Position of the viewport's top-left corner on the Grid, in Squares: whole Squares at Table Scale. */
   square: { col: number; row: number }
+  /** Player Zoom: 1 is Table Scale, ½ shows twice as many Squares each way (ADR 0009). */
+  zoom: number
   /** Viewport size in Squares (along Map axes). */
   squaresAcross: number
   squaresDown: number
@@ -150,7 +162,7 @@ export interface PlayerScreenModel {
   display: DisplaySettings & {
     /** Display pixels per Square at Table Scale (one Square per inch). */
     squarePx: number
-    /** Display pixels per Map pixel. */
+    /** Display pixels per Map pixel at Table Scale; the Player Zoom multiplies it. */
     scale: number
   }
   /** Every Area, with whether Fog covers it. Anything outside a revealed Area is Fogged too. */
@@ -173,6 +185,14 @@ export interface DmScreenModel {
   areas: AreaView[]
   effectMarkers: EffectMarkerView[]
   viewport: PlayerViewportView
+  playerZoom: {
+    /** The Player Zoom players see now, or null before the first Send. */
+    sent: number | null
+    /** The smallest Player Zoom allowed: ⅛×, or less if Fit Map needs it. */
+    min: number
+    /** The Player Zoom that shows the whole Map at the current rotation, or null without a Map. */
+    fit: number | null
+  }
   display: DisplaySettings
   gridOverlay: { dm: boolean; player: boolean }
   canUndo: boolean
@@ -191,7 +211,7 @@ export interface UnsentChanges {
   /** Areas deleted since the last Send; counted but not listed, since they are gone from the sidebar. */
   removed: number
   calibration: boolean
-  /** Position or rotation; one change, since rotating re-centres the Player Viewport. */
+  /** Position, rotation or Player Zoom; one change, since rotating and zooming re-centre the Player Viewport. */
   playerViewport: boolean
   gridOverlay: boolean
 }

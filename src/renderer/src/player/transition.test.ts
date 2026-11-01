@@ -11,14 +11,14 @@ const shown = (f: MarkerFades) => f.shown().map((s) => ({ id: s.marker.id, label
 describe('Player Viewport transition after a Send', () => {
   it('snaps on the first Send after the screen was black', () => {
     const t = new ViewportTransition()
-    t.send({ centre: { x: 100, y: 200 }, rotation: 90 }, { snap: true })
-    expect(t.pose()).toEqual({ centre: { x: 100, y: 200 }, rotation: 90 })
+    t.send({ centre: { x: 100, y: 200 }, rotation: 90, zoom: 1 }, { snap: true })
+    expect(t.pose()).toEqual({ centre: { x: 100, y: 200 }, rotation: 90, zoom: 1 })
   })
 
   it('eases position to the new place over about 600 ms', () => {
     const t = new ViewportTransition()
-    t.send({ centre: { x: 0, y: 0 }, rotation: 0 }, { snap: true })
-    t.send({ centre: { x: 1000, y: 500 }, rotation: 0 }, { snap: false })
+    t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: true })
+    t.send({ centre: { x: 1000, y: 500 }, rotation: 0, zoom: 1 }, { snap: false })
     expect(t.pose().centre).toEqual({ x: 0, y: 0 })
     t.tick(300)
     // Halfway in time is halfway in place for a symmetric ease-in-out.
@@ -28,14 +28,14 @@ describe('Player Viewport transition after a Send', () => {
     expect(t.pose().centre.x).toBeGreaterThan(500)
     expect(t.pose().centre.x).toBeLessThan(1000)
     t.tick(150)
-    expect(t.pose()).toEqual({ centre: { x: 1000, y: 500 }, rotation: 0 })
+    expect(t.pose()).toEqual({ centre: { x: 1000, y: 500 }, rotation: 0, zoom: 1 })
     expect(t.running).toBe(false)
   })
 
   it('turns the shorter way round: 270° to 0° turns 90° forward, not 270° back', () => {
     const t = new ViewportTransition()
-    t.send({ centre: { x: 0, y: 0 }, rotation: 270 }, { snap: true })
-    t.send({ centre: { x: 0, y: 0 }, rotation: 0 }, { snap: false })
+    t.send({ centre: { x: 0, y: 0 }, rotation: 270, zoom: 1 }, { snap: true })
+    t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: false })
     t.tick(300)
     expect(t.pose().rotation).toBeCloseTo(315)
     t.tick(300)
@@ -45,32 +45,43 @@ describe('Player Viewport transition after a Send', () => {
 
   it('turns 0° to 270° the short way, backwards by 90°', () => {
     const t = new ViewportTransition()
-    t.send({ centre: { x: 0, y: 0 }, rotation: 0 }, { snap: true })
-    t.send({ centre: { x: 0, y: 0 }, rotation: 270 }, { snap: false })
+    t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: true })
+    t.send({ centre: { x: 0, y: 0 }, rotation: 270, zoom: 1 }, { snap: false })
     t.tick(300)
     expect(t.pose().rotation).toBeCloseTo(-45)
   })
 
   it('starts a Send during a running transition from the current animated state, without a jump', () => {
     const t = new ViewportTransition()
-    t.send({ centre: { x: 0, y: 0 }, rotation: 0 }, { snap: true })
-    t.send({ centre: { x: 1000, y: 0 }, rotation: 90 }, { snap: false })
+    t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: true })
+    t.send({ centre: { x: 1000, y: 0 }, rotation: 90, zoom: 1 }, { snap: false })
     t.tick(300)
     const midway = t.pose()
-    t.send({ centre: { x: 0, y: 1000 }, rotation: 0 }, { snap: false })
+    t.send({ centre: { x: 0, y: 1000 }, rotation: 0, zoom: 1 }, { snap: false })
     expect(t.pose()).toEqual(midway)
     t.tick(600)
-    expect(t.pose()).toEqual({ centre: { x: 0, y: 1000 }, rotation: 0 })
+    expect(t.pose()).toEqual({ centre: { x: 0, y: 1000 }, rotation: 0, zoom: 1 })
+  })
+
+  it('eases the Player Zoom evenly on a log scale: halfway from ¼× to 1× is ½×', () => {
+    const t = new ViewportTransition()
+    t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 / 4 }, { snap: true })
+    t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: false })
+    expect(t.running).toBe(true)
+    t.tick(300)
+    expect(t.pose().zoom).toBeCloseTo(1 / 2)
+    t.tick(300)
+    expect(t.pose().zoom).toBe(1)
   })
 })
 
 describe('Player Viewport transition when the same state arrives again', () => {
   it('keeps a running transition on course when the unchanged target arrives again', () => {
     const t = new ViewportTransition()
-    t.send({ centre: { x: 0, y: 0 }, rotation: 270 }, { snap: true })
-    t.send({ centre: { x: 1000, y: 0 }, rotation: 0 }, { snap: false })
+    t.send({ centre: { x: 0, y: 0 }, rotation: 270, zoom: 1 }, { snap: true })
+    t.send({ centre: { x: 1000, y: 0 }, rotation: 0, zoom: 1 }, { snap: false })
     t.tick(300)
-    t.send({ centre: { x: 1000, y: 0 }, rotation: 0 }, { snap: false })
+    t.send({ centre: { x: 1000, y: 0 }, rotation: 0, zoom: 1 }, { snap: false })
     t.tick(300)
     expect(t.running).toBe(false)
     expect(t.pose().centre).toEqual({ x: 1000, y: 0 })
@@ -131,7 +142,7 @@ function model(imageId: string, display: Partial<PlayerScreenModel['display']> =
   return {
     map: { imageId, width: 1000, height: 800, mime: 'image/png' },
     calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 },
-    viewport: { mapRect: { x: 0, y: 0, width: 500, height: 300 }, rotation: 0, square: { col: 0, row: 0 }, squaresAcross: 10, squaresDown: 6 },
+    viewport: { mapRect: { x: 0, y: 0, width: 500, height: 300 }, rotation: 0, square: { col: 0, row: 0 }, squaresAcross: 10, squaresDown: 6, zoom: 1 },
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080, squarePx: 40, scale: 0.5, ...display },
     areas: [],
     effectMarkers: [],

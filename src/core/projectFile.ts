@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 3
+export const FORMAT_VERSION = 4
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -33,6 +33,16 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
     if (!sent) return state
     const { markers: _sentMarkers, ...rest } = sent
     return { ...state, sent: rest }
+  },
+  // Format 4 saves the Player Zoom with the Player Viewport (ADR 0009). Earlier Projects were always at Table Scale.
+  3: (state) => {
+    const atTableScale = (viewport: unknown) => ({ ...(viewport as object), zoom: 1 })
+    const sent = state.sent as Record<string, unknown> | null
+    return {
+      ...state,
+      viewport: atTableScale(state.viewport),
+      sent: sent && { ...sent, viewport: atTableScale(sent.viewport) },
+    }
   },
 }
 
