@@ -2,6 +2,7 @@ import { parseDd2vtt, positiveMod } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
+import { calibrationFromMapSize } from './mapSize'
 import { pixelsPerInch } from './tableScale'
 import type {
   AreaView,
@@ -74,6 +75,7 @@ const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
 const PREP_EDITS = new Set<Command['type']>([
   'setCalibration',
   'calibrateFromCorners',
+  'calibrateFromMapSize',
   'addArea',
   'renameArea',
   'removeArea',
@@ -296,6 +298,11 @@ export class Session {
         const span = Math.max(Math.abs(command.b.x - command.a.x), Math.abs(command.b.y - command.a.y))
         const pixelsPerSquare = span / command.squares
         this.prep.calibration = normaliseCalibration({ pixelsPerSquare, offsetX: command.a.x, offsetY: command.a.y })
+        return {}
+      }
+      case 'calibrateFromMapSize': {
+        if (!this.map) throw new Error('Import a Map first')
+        this.prep.calibration = normaliseCalibration(calibrationFromMapSize(this.map, command.a, command.b))
         return {}
       }
       case 'addArea': {

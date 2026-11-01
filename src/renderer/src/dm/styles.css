@@ -81,3 +81,5 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .project-name { margin: 0; font-weight: 600; }
 .save-status { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-size span, .map-size button { white-space: nowrap; }
+.map-size input { min-width: 0; flex: 1; }

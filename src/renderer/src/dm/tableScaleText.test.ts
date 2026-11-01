@@ -9,6 +9,13 @@ describe('Table Scale readout', () => {
     expect(tableScaleReadout(display)).toBe('≈ 96 PPI · 40 × 22 Squares')
   })
 
+  it('adds the Map size in Squares, so the DM sees how much of the Map fits at once', () => {
+    const display = { widthPx: 1920, heightPx: 1080, diagonalCm: 58 }
+    const map = { map: { width: 1050, height: 1350 }, calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } }
+
+    expect(tableScaleReadout(display, map)).toBe("≈ 96 PPI · 19 × 11 of the Map's 21 × 27 Squares")
+  })
+
   it('rounds the pixels per inch to a whole number', () => {
     expect(tableScaleReadout({ widthPx: 2560, heightPx: 1440, diagonalCm: inchesToCm(27) })).toMatch(/^≈ 109 PPI · /)
   })

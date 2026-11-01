@@ -70,6 +70,29 @@ describe('Calibration', () => {
     expect(playerSees(session).calibration).toEqual({ pixelsPerSquare: 100, offsetX: 30, offsetY: 45 })
   })
 
+  it('fits the Grid from the Map size in Squares and scales the Map so each Square is one inch', () => {
+    const session = sessionWithMap(1050, 1350)
+    session.dispatch({ type: 'calibrateFromMapSize', a: 21, b: 27 })
+
+    const player = playerSees(session)
+    expect(player.calibration).toEqual({ pixelsPerSquare: 50, offsetX: 0, offsetY: 0 })
+    // 50 Map px per Square becomes one inch (~96.5 display px): the Map is scaled up about 1.93x.
+    expect(player.display.scale).toBeCloseTo(96.47 / 50, 2)
+  })
+
+  it('needs a Map before fitting the Grid from the Map size', () => {
+    expect(() => new Session().dispatch({ type: 'calibrateFromMapSize', a: 21, b: 27 })).toThrow(/Import a Map/)
+  })
+
+  it('undoes fitting the Grid from the Map size', () => {
+    const session = sessionWithMap(1050, 1350)
+    const before = session.dmModel().calibration
+    session.dispatch({ type: 'calibrateFromMapSize', a: 21, b: 27 })
+    session.dispatch({ type: 'undo' })
+
+    expect(session.dmModel().calibration).toEqual(before)
+  })
+
   it('works out the Grid offset from the map origin in a .dd2vtt file', () => {
     const session = new Session()
     session.dispatch({

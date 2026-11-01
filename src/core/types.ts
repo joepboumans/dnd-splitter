@@ -62,6 +62,8 @@ export type Command =
   | { type: 'setCalibration'; calibration: Calibration }
   /** Two clicked Grid corners that are `squares` Squares apart (horizontally, vertically or diagonally). */
   | { type: 'calibrateFromCorners'; a: Point; b: Point; squares: number }
+  /** The Map is `a` by `b` Squares (larger number on the image's longer side); fits the Grid to the image. */
+  | { type: 'calibrateFromMapSize'; a: number; b: number }
   | { type: 'addArea'; name: string; shapes: ShapeInput[] }
   | { type: 'renameArea'; areaId: string; name: string }
   | { type: 'removeArea'; areaId: string }

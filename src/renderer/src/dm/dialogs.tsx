@@ -158,7 +158,7 @@ export function PlayerScreenDialog({
         </p>
       )}
       <p className="muted small" title="Pixels per inch of the Player Display, and the whole Squares it shows at one Square per inch">
-        {tableScaleReadout(display)}
+        {tableScaleReadout(display, model.map ? { map: model.map, calibration: model.calibration } : undefined)}
       </p>
       <label className="check">
         <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />

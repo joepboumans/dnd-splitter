@@ -83,6 +83,17 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await dm.keyboard.press('c')
     await expect(region('Calibrate options').getByText('Pixels per Square')).toBeVisible()
     await expect(region('Calibrate options').getByText('1. Click a Grid corner on the Map.')).toBeVisible()
+
+    // Typing the battlemap's size in Squares fits the Grid: 700 px over 20 Squares is 35 px per Square.
+    const calibrate = region('Calibrate options')
+    await expect(calibrate.getByText('Map is 10 × 10 Squares (700 × 700 px)')).toBeVisible()
+    await calibrate.getByLabel('Map Squares across').fill('20')
+    await calibrate.getByLabel('Map Squares down').fill('20')
+    await calibrate.getByRole('button', { name: 'Fit Grid' }).click()
+    await expect(calibrate.getByText('Map is 20 × 20 Squares (700 × 700 px)')).toBeVisible()
+    await expect(calibrate.getByLabel('Pixels per Square')).toHaveValue('35')
+    await dm.keyboard.press('Control+z')
+    await expect(calibrate.getByText('Map is 10 × 10 Squares (700 × 700 px)')).toBeVisible()
     await dm.keyboard.press('v')
     await region('Player Viewport options').getByRole('button', { name: '90°' }).click()
     await expect(region('Player Viewport options').getByRole('button', { name: '90°' })).toHaveClass(/active/)
