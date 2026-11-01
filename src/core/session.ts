@@ -3,6 +3,7 @@ import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMar
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { calibrationFromMapSize } from './mapSize'
+import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
 import type {
   AreaView,
@@ -55,6 +56,17 @@ interface EffectMarker {
 }
 
 const MAX_UNDO_STEPS = 500
+
+/**
+ * Where the Player Viewport is: its top-left corner in Squares from the Grid origin, its rotation and its Player Zoom.
+ * The corner is on whole Squares at Table Scale (ADR 0003) and anywhere at other zoom levels (ADR 0009).
+ */
+interface ViewportPosition {
+  col: number
+  row: number
+  rotation: Rotation
+  zoom: number
+}
 
 /**
  * Commands after which an in-progress Effect Marker is out of date: they commit or discard the drag, or change which
@@ -112,7 +124,7 @@ interface HistoryStep {
 /** DM Screen state outside PrepState that Revert discards. */
 interface LiveState {
   revealedAreaIds: string[]
-  viewport: { col: number; row: number; rotation: Rotation }
+  viewport: ViewportPosition
   gridOverlay: boolean
 }
 
@@ -124,7 +136,7 @@ interface SentState {
   calibration: Calibration
   areas: Area[]
   revealedAreaIds: string[]
-  viewport: { col: number; row: number; rotation: Rotation }
+  viewport: ViewportPosition
   gridOverlay: boolean
 }
 
@@ -134,7 +146,7 @@ interface SavedState {
   prep: PrepState
   revealedAreaIds: string[]
   display: DisplaySettings
-  viewport: { col: number; row: number; rotation: Rotation }
+  viewport: ViewportPosition
   gridOverlay: { dm: boolean; player: boolean }
   idCounter: number
   /** The last Send, so reopening restores what players had seen; null if nothing was Sent. */
@@ -150,6 +162,7 @@ export class Session {
   private display: DisplaySettings = { ...DEFAULT_DISPLAY }
   private viewportSquare = { col: 0, row: 0 }
   private viewportRotation: Rotation = 0
+  private viewportZoom = 1
   private gridOverlay = { dm: true, player: false }
   private idCounter = 0
   /** Null until the first Send, and again after a new Map is imported. */
@@ -235,6 +248,7 @@ export class Session {
     this.revealed = new Set(step.live.revealedAreaIds)
     this.viewportSquare = { col: step.live.viewport.col, row: step.live.viewport.row }
     this.viewportRotation = step.live.viewport.rotation
+    this.viewportZoom = step.live.viewport.zoom
     this.gridOverlay.player = step.live.gridOverlay
   }
 
@@ -263,6 +277,7 @@ export class Session {
     session.display = state.display
     session.viewportSquare = { col: state.viewport.col, row: state.viewport.row }
     session.viewportRotation = state.viewport.rotation
+    session.viewportZoom = state.viewport.zoom
     session.gridOverlay = state.gridOverlay
     session.idCounter = state.idCounter
     session.sent = state.sent
@@ -374,10 +389,7 @@ export class Session {
         return {}
       case 'movePlayerViewport': {
         const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
-        this.viewportSquare = {
-          col: Math.round((command.topLeft.x - offsetX) / pps),
-          row: Math.round((command.topLeft.y - offsetY) / pps),
-        }
+        this.viewportSquare = this.squarePosition((command.topLeft.x - offsetX) / pps, (command.topLeft.y - offsetY) / pps)
         return {}
       }
       case 'rotatePlayerViewport': {
@@ -389,6 +401,21 @@ export class Session {
       case 'centrePlayerViewport':
         this.centreViewportOn(command.centre)
         return {}
+      case 'zoomPlayerViewport': {
+        const r = this.liveViewportView().mapRect
+        this.viewportZoom = clampZoom(command.zoom, this.minZoom())
+        if (isTableScale(this.viewportZoom)) this.viewportZoom = 1
+        this.centreViewportOn({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
+        return {}
+      }
+      case 'fitPlayerViewportToMap': {
+        const fit = this.fitZoom()
+        if (fit === null || !this.map) throw new Error('Import a Map first')
+        this.viewportZoom = clampZoom(fit, this.minZoom())
+        if (isTableScale(this.viewportZoom)) this.viewportZoom = 1
+        this.centreViewportOn({ x: this.map.width / 2, y: this.map.height / 2 })
+        return {}
+      }
       case 'setDisplay': {
         const next = { ...this.display }
         if (command.diagonalCm !== undefined) next.diagonalCm = command.diagonalCm
@@ -433,8 +460,8 @@ export class Session {
   }
 
   /** Where the DM Screen's Player Viewport is, in the shape a Send and the Project file store it. */
-  private viewportPosition(): { col: number; row: number; rotation: Rotation } {
-    return { ...this.viewportSquare, rotation: this.viewportRotation }
+  private viewportPosition(): ViewportPosition {
+    return { ...this.viewportSquare, rotation: this.viewportRotation, zoom: this.viewportZoom }
   }
 
   /**
@@ -450,7 +477,7 @@ export class Session {
     return {
       map: this.mapInfo(),
       calibration: { ...sent.calibration },
-      viewport: viewportView(sent.calibration, sent.viewport, sent.viewport.rotation, this.display),
+      viewport: viewportView(sent.calibration, sent.viewport, this.display),
       display: { ...this.display, squarePx, scale: squarePx / sent.calibration.pixelsPerSquare },
       areas: sent.areas.map((a) => ({
         id: a.id,
@@ -499,6 +526,7 @@ export class Session {
       areas: this.prep.areas.map((a) => this.areaView(a)),
       effectMarkers: this.prep.markers.map((m) => this.markerView(m, this.prep.calibration)),
       viewport: this.liveViewportView(),
+      playerZoom: { sent: this.sent?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
       gridOverlay: { ...this.gridOverlay },
       canUndo: this.undoStack.length > 0,
@@ -571,6 +599,7 @@ export class Session {
     this.redoStack = []
     this.viewportSquare = { col: 0, row: 0 }
     this.viewportRotation = 0
+    this.viewportZoom = 1
   }
 
   private area(id: string): Area {
@@ -658,14 +687,25 @@ export class Session {
   private centreViewportOn(centre: Point) {
     const { pixelsPerSquare: pps, offsetX, offsetY } = this.prep.calibration
     const { squaresAcross, squaresDown } = this.liveViewportView()
-    this.viewportSquare = {
-      col: Math.round((centre.x - offsetX) / pps - squaresAcross / 2),
-      row: Math.round((centre.y - offsetY) / pps - squaresDown / 2),
-    }
+    this.viewportSquare = this.squarePosition((centre.x - offsetX) / pps - squaresAcross / 2, (centre.y - offsetY) / pps - squaresDown / 2)
+  }
+
+  /** A top-left corner in Squares, on whole Squares at Table Scale (ADR 0003) and as given otherwise (ADR 0009). */
+  private squarePosition(col: number, row: number): { col: number; row: number } {
+    return isTableScale(this.viewportZoom) ? { col: Math.round(col), row: Math.round(row) } : { col, row }
   }
 
   private liveViewportView(): PlayerViewportView {
-    return viewportView(this.prep.calibration, this.viewportSquare, this.viewportRotation, this.display)
+    return viewportView(this.prep.calibration, this.viewportPosition(), this.display)
+  }
+
+  /** The Player Zoom that fits the whole Map at the DM Screen's current rotation and Calibration. */
+  private fitZoom(): number | null {
+    return fitMapZoom(this.map, this.prep.calibration, this.display, this.viewportRotation, squarePxFor(this.display))
+  }
+
+  private minZoom(): number {
+    return minPlayerZoom(this.fitZoom())
   }
 
 }
@@ -687,21 +727,19 @@ function squarePxFor(display: DisplaySettings): number {
 }
 
 /** The Player Viewport for a given Calibration and position; every input is explicit so live and Sent state never mix. */
-function viewportView(
-  calibration: Calibration,
-  square: { col: number; row: number },
-  rotation: Rotation,
-  display: DisplaySettings,
-): PlayerViewportView {
-  const squarePx = squarePxFor(display)
+function viewportView(calibration: Calibration, position: ViewportPosition, display: DisplaySettings): PlayerViewportView {
+  const { rotation, zoom } = position
+  // Display pixels per Square: one inch at Table Scale, scaled by the Player Zoom.
+  const squarePx = squarePxFor(display) * zoom
   const sideways = rotation === 90 || rotation === 270
   const squaresAcross = (sideways ? display.heightPx : display.widthPx) / squarePx
   const squaresDown = (sideways ? display.widthPx : display.heightPx) / squarePx
   const { pixelsPerSquare: pps, offsetX, offsetY } = calibration
-  const { col, row } = square
+  const { col, row } = position
   return {
     rotation,
     square: { col, row },
+    zoom,
     squaresAcross,
     squaresDown,
     mapRect: { x: offsetX + col * pps, y: offsetY + row * pps, width: squaresAcross * pps, height: squaresDown * pps },

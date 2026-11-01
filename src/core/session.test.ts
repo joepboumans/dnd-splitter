@@ -735,7 +735,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(4)
+    expect(json.formatVersion).toBe(5)
     expect(Object.keys(files)).toContain('map.png')
   })
 
@@ -890,6 +890,143 @@ describe('saving and loading a .dndsplit Project', () => {
   it('saves a Project with no Map yet', () => {
     const loaded = Session.load(new Session().save())
     expect(playerSees(loaded).map).toBeNull()
+  })
+})
+
+describe('Player Zoom (ADR 0009)', () => {
+  it('opens at Table Scale', () => {
+    const session = sessionWith100pxGrid()
+    expect(session.dmModel().viewport.zoom).toBe(1)
+    expect(playerSees(session).viewport.zoom).toBe(1)
+  })
+
+  it('shows twice as many Squares each way at ½×, keeping the centre in place', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 500, y: 500 } })
+    const before = session.dmModel().viewport
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
+
+    const { viewport } = playerSees(session)
+    expect(viewport.zoom).toBe(1 / 2)
+    expect(viewport.squaresAcross).toBeCloseTo(before.squaresAcross * 2)
+    expect(viewport.squaresDown).toBeCloseTo(before.squaresDown * 2)
+    const centre = (r: { x: number; y: number; width: number; height: number }) => [r.x + r.width / 2, r.y + r.height / 2]
+    expect(centre(viewport.mapRect)[0]).toBeCloseTo(centre(before.mapRect)[0])
+    expect(centre(viewport.mapRect)[1]).toBeCloseTo(centre(before.mapRect)[1])
+  })
+
+  it('keeps Table Scale in the display model, so the Player Screen multiplies it by the zoom', () => {
+    const session = sessionWith100pxGrid()
+    const atTableScale = playerSees(session).display.scale
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 4 })
+    expect(playerSees(session).display.scale).toBe(atTableScale)
+  })
+
+  it('moves freely when zoomed, and snaps to whole Squares again back at Table Scale', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 1040, y: 960 } })
+    expect(session.dmModel().viewport.square).toEqual({ col: 10.4, row: 9.6 })
+
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 })
+    const { square } = session.dmModel().viewport
+    expect(Number.isInteger(square.col)).toBe(true)
+    expect(Number.isInteger(square.row)).toBe(true)
+  })
+
+  it('clamps the zoom between 2× and ⅛× (or Fit Map, if smaller)', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 10 })
+    expect(session.dmModel().viewport.zoom).toBe(2)
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 0.001 })
+    expect(session.dmModel().viewport.zoom).toBe(1 / 8)
+    expect(() => session.dispatch({ type: 'zoomPlayerViewport', zoom: Number.NaN })).toThrow()
+  })
+
+  it('fits the whole Map on the Player Display, centred on it', () => {
+    // A 2000 x 2000 Map at 100 px per Square is 20 x 20 Squares; the glass is ~19.9 x 11.2 Squares at Table Scale.
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'fitPlayerViewportToMap' })
+
+    const { viewport } = playerSees(session)
+    expect(viewport.zoom).toBeCloseTo(11.2 / 20, 2)
+    expect(viewport.mapRect.height).toBeCloseTo(2000)
+    expect(viewport.mapRect.y).toBeCloseTo(0)
+    expect(viewport.mapRect.x + viewport.mapRect.width / 2).toBeCloseTo(1000)
+    expect(session.dmModel().playerZoom.fit).toBeCloseTo(viewport.zoom)
+  })
+
+  it('allows zooming out below ⅛× when that is what it takes to fit a large Map', () => {
+    const session = sessionWithMap(20000, 20000)
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
+    const { fit, min } = session.dmModel().playerZoom
+    expect(fit!).toBeLessThan(1 / 8)
+    expect(min).toBe(fit)
+    session.dispatch({ type: 'fitPlayerViewportToMap' })
+    expect(session.dmModel().viewport.zoom).toBe(fit)
+  })
+
+  it('counts a zoom as a Player Viewport Unsent Change, shown to players only on Send', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 3 })
+
+    expect(session.dmModel().unsent).toMatchObject({ count: 1, playerViewport: true })
+    expect(session.playerModel()!.viewport.zoom).toBe(1)
+    expect(session.dmModel().playerZoom.sent).toBe(1)
+    session.dispatch({ type: 'send' })
+    expect(session.playerModel()!.viewport.zoom).toBe(1 / 3)
+    expect(session.dmModel().playerZoom.sent).toBe(1 / 3)
+  })
+
+  it('leaves the zoom out of undo, like moving the Player Viewport, but Revert puts it back', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
+    // Undo steps back over the last prep edit (the Calibration) and leaves the zoom alone.
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().viewport.zoom).toBe(1 / 2)
+    session.dispatch({ type: 'redo' })
+
+    session.dispatch({ type: 'revert' })
+    expect(session.dmModel().viewport.zoom).toBe(1)
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().viewport.zoom).toBe(1 / 2)
+  })
+
+  it('saves the zoom, both Sent and unsent, in the Project', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 4 })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
+
+    const loaded = Session.load(session.save())
+    expect(loaded.dmModel().viewport.zoom).toBe(1 / 2)
+    expect(loaded.playerModel()!.viewport.zoom).toBe(1 / 4)
+    expect(loaded.dmModel().unsent).toMatchObject({ count: 1, playerViewport: true })
+  })
+
+  it('opens a format 4 Project at Table Scale with nothing unsent', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'send' })
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    const dropZoom = ({ zoom: _zoom, ...rest }: { zoom: number }) => rest
+    json.state.viewport = dropZoom(json.state.viewport)
+    json.state.sent.viewport = dropZoom(json.state.sent.viewport)
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 4 }))
+
+    const loaded = Session.load(zipSync(files))
+    expect(loaded.dmModel().viewport.zoom).toBe(1)
+    expect(loaded.playerModel()!.viewport.zoom).toBe(1)
+    expect(loaded.dmModel().unsent.count).toBe(0)
+  })
+
+  it('goes back to Table Scale when a new Map is imported', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000) })
+    expect(session.dmModel().viewport.zoom).toBe(1)
   })
 })
 

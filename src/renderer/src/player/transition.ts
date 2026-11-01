@@ -1,10 +1,14 @@
 // The Send transition on the Player Screen: pure timing logic, no Pixi, so it can be unit-tested.
 import type { EffectMarkerView, PlayerScreenModel, Point } from '../../../core/types'
 
-/** Where the Player Viewport sits: its centre in Map pixels and the Map's rotation on the glass, in degrees. */
+/**
+ * Where the Player Viewport sits: its centre in Map pixels, the Map's rotation on the glass in degrees, and the Player
+ * Zoom (1 = Table Scale).
+ */
 export interface ViewportPose {
   centre: Point
   rotation: number
+  zoom: number
 }
 
 export const VIEWPORT_EASE_MS = 600
@@ -20,8 +24,8 @@ function shortestTurn(from: number, to: number): number {
 
 /** Eases the Player Viewport from where it is to where the latest Send put it. */
 export class ViewportTransition {
-  private from: ViewportPose = { centre: { x: 0, y: 0 }, rotation: 0 }
-  private to: ViewportPose = { centre: { x: 0, y: 0 }, rotation: 0 }
+  private from: ViewportPose = { centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }
+  private to: ViewportPose = { centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }
   private elapsed = VIEWPORT_EASE_MS
 
   constructor(private readonly durationMs = VIEWPORT_EASE_MS) {}
@@ -33,11 +37,15 @@ export class ViewportTransition {
   /** A Send moved the Player Viewport. `snap` jumps straight there (e.g. the screen was black). */
   send(target: ViewportPose, opts: { snap: boolean }) {
     // The same state again (the main process re-sends the last Send on every DM edit): stay on course.
-    const same = target.centre.x === this.to.centre.x && target.centre.y === this.to.centre.y && shortestTurn(this.to.rotation, target.rotation) === 0
+    const same =
+      target.centre.x === this.to.centre.x &&
+      target.centre.y === this.to.centre.y &&
+      shortestTurn(this.to.rotation, target.rotation) === 0 &&
+      target.zoom === this.to.zoom
     if (same && !opts.snap) return
     this.from = opts.snap ? target : this.pose()
     // Unwrap the target rotation so the turn never exceeds 180°: 270° → 0° becomes 270° → 360°.
-    this.to = { centre: target.centre, rotation: this.from.rotation + shortestTurn(this.from.rotation, target.rotation) }
+    this.to = { centre: target.centre, rotation: this.from.rotation + shortestTurn(this.from.rotation, target.rotation), zoom: target.zoom }
     this.elapsed = opts.snap ? this.durationMs : 0
   }
 
@@ -53,6 +61,8 @@ export class ViewportTransition {
     return {
       centre: { x: lerp(this.from.centre.x, this.to.centre.x), y: lerp(this.from.centre.y, this.to.centre.y) },
       rotation: lerp(this.from.rotation, this.to.rotation),
+      // Eased on a log scale, so zooming from ⅛× to 1× feels as even as from 1× to 2×.
+      zoom: Math.exp(lerp(Math.log(this.from.zoom), Math.log(this.to.zoom))),
     }
   }
 }

@@ -37,12 +37,16 @@ Briefly showing a large number on every connected monitor so the DM can tell whi
 _Avoid_: Highlight, test pattern
 
 **Player Viewport**:
-The rectangle of the Map currently shown on the Player Screen, sized by Table Scale and positioned by the DM.
+The rectangle of the Map currently shown on the Player Screen, sized by Table Scale and the Player Zoom and positioned by the DM.
 _Avoid_: Camera, player window
 
 **Table Scale**:
-The fixed rule that one Square measures one inch on the Player Display's glass, derived from the display's diagonal and resolution. The resolution is detected from the Player Display unless the DM overrides it.
+The rule that one Square measures one inch on the Player Display's glass, derived from the display's diagonal and resolution. The resolution is detected from the Player Display unless the DM overrides it. It is the default and the combat mode; only a Player Zoom other than 1× departs from it.
 _Avoid_: Zoom, real scale
+
+**Player Zoom**:
+An explicit override of Table Scale for showing off the Map: 1× is Table Scale, ½× shows twice as many Squares each way. It snaps to notches from 2× down to ⅛×, and Fit Map sets the zoom that shows the whole Map.
+_Avoid_: Zoom (alone), scale
 
 ## Map
 
