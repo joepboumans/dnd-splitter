@@ -31,7 +31,7 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
    sphere's edge) to resize and turn it about its Origin, R/Shift+R to rotate, Delete to remove. Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they
    appear or go; players watch a drag as it happens, and Esc mid-drag puts their screen back as it was. Tick
    **Hidden from players** to prepare one out of sight.
-7. **Show Player Screen** in the Player Screen dialog and pick the Player Display (or Windowed), then press **Send**
+7. In the Player Screen dialog, pick the Player Display (or Windowed) and press **Show Player Screen**, then press **Send**
    whenever players should see your changes. Apart from Effect Markers, the Player Screen changes only on Send: it
    is black until the first one, and goes black again when you open a Project or import a Map (Effect Markers
    come back with the next Map shown). The button reads **Send N changes**, and Areas players can't see yet are
@@ -39,8 +39,9 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
 
 Ctrl+Z / Ctrl+Shift+Z undo and redo prep edits and Revert. Reveals are never undone.
 
-The Player Screen starts Hidden. Showing it asks which monitor is the Player Display (**Identify** flashes each
-monitor's number); it opens Fullscreen there, or Windowed next to the DM Screen. Escape on a Fullscreen Player
+The Player Screen starts Hidden. Pick the Player Display in the Player Screen dialog (**Identify** flashes each
+monitor's number); it is remembered, and Show opens the Player Screen Fullscreen there, or Windowed next to the DM
+Screen. Picking another Player Display while it is shown moves it there. Escape on a Fullscreen Player
 Screen drops it to Windowed.
 
 ## Development

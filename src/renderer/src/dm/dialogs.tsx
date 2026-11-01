@@ -72,14 +72,11 @@ export function PlayerScreenDialog({
   model,
   status,
   dispatch,
-  onShow,
   onClose,
 }: {
   model: DmScreenModel
   status: AppStatus | null
   dispatch: Dispatch
-  /** Starts showing the Player Screen, which first asks where it should go. */
-  onShow: () => void
   onClose: () => void
 }) {
   const { display, gridOverlay } = model
@@ -88,17 +85,37 @@ export function PlayerScreenDialog({
   return (
     <Dialog title="Player Screen" onClose={onClose}>
       {status?.playerScreenShown ? (
-        <button onClick={() => api.hidePlayerScreen()} title="Close the Player Screen. Showing it again asks where it should go.">
+        <button onClick={() => api.hidePlayerScreen()} title="Close the Player Screen.">
           Hide Player Screen
         </button>
       ) : (
-        <button disabled={!model.map} onClick={onShow} title="Open the Player Screen. It shows the last Send, or black until your first Send.">
+        <button
+          disabled={!model.map}
+          onClick={() => {
+            api.showPlayerScreen()
+            onClose()
+          }}
+          title="Open the Player Screen on the Player Display picked below, or Windowed. It shows the last Send, or black until your first Send."
+        >
           Show Player Screen
         </button>
       )}
+      {status?.needsDisplayPick && (
+        <p className="small" role="status">
+          The Player Display is no longer connected. Pick where the Player Screen should go.
+        </p>
+      )}
       <label className="field">
         <span>Player Display</span>
-        <select value={status?.playerDisplayId ?? ''} onChange={(e) => api.choosePlayerDisplay(e.target.value === '' ? null : Number(e.target.value))}>
+        <select
+          value={status?.needsDisplayPick ? 'pick' : (status?.playerDisplayId ?? '')}
+          onChange={(e) => api.choosePlayerDisplay(e.target.value === '' ? null : Number(e.target.value))}
+        >
+          {status?.needsDisplayPick && (
+            <option value="pick" disabled>
+              Pick a monitor…
+            </option>
+          )}
           <option value="">Windowed</option>
           {status?.displays.map((d) => (
             <option key={d.id} value={d.id}>

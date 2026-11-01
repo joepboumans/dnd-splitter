@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { playerScreenSettings, windowFor, withApp } from './electronApp'
+import { showPlayerScreen, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /**
@@ -13,8 +13,7 @@ async function liveDragSetup(app: ElectronApplication, dm: Page) {
     await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Live drag' })
     await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
   }, png)
-  await (await playerScreenSettings(dm)).getByRole('button', { name: 'Show Player Screen' }).click()
-  await dm.getByRole('button', { name: 'Windowed' }).click()
+  await showPlayerScreen(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { playerScreenSettings, windowFor, withApp } from './electronApp'
+import { showPlayerScreen, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 declare global {
@@ -30,8 +30,7 @@ test('the Player Screen compiles the Fog mist at full precision', () =>
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
       await api.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 280, y: 210 } }] })
     }, png)
-    await (await playerScreenSettings(dm)).getByRole('button', { name: 'Show Player Screen' }).click()
-    await dm.getByRole('button', { name: 'Windowed' }).click()
+    await showPlayerScreen(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.areas[0]?.fogged ?? null)).toBe(true)

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Command, DmScreenModel, Point, ShapeInput, UnsentChanges } from '../../../core/types'
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
-import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 import { Folder, Locate, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
@@ -39,7 +38,6 @@ export function App() {
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [pickingDisplay, setPickingDisplay] = useState(false)
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
   const modelRef = useRef(model)
   modelRef.current = model
@@ -192,11 +190,12 @@ export function App() {
     return () => clearTimeout(t)
   }, [error])
 
-  const showPlayerScreenOn = async (displayId: number | null) => {
-    setPickingDisplay(false)
-    await api.choosePlayerDisplay(displayId)
-    await api.showPlayerScreen()
-  }
+  // The Player Display went away while the Player Screen was up and there are several monitors left to choose
+  // from: open the Player Screen settings so the DM picks one there.
+  const needsDisplayPick = status?.needsDisplayPick ?? false
+  useEffect(() => {
+    if (needsDisplayPick) setOpenDialog('playerScreen')
+  }, [needsDisplayPick])
 
   return (
     <div className="app">
@@ -287,18 +286,7 @@ export function App() {
           model={model}
           status={status}
           dispatch={dispatch}
-          onShow={() => {
-            setOpenDialog(null)
-            setPickingDisplay(true)
-          }}
           onClose={() => setOpenDialog(null)}
-        />
-      )}
-      {status && (pickingDisplay || status.needsDisplayPick) && (
-        <DisplayPicker
-          status={status}
-          onPick={(id) => (status.playerScreenShown ? api.choosePlayerDisplay(id) : showPlayerScreenOn(id))}
-          onCancel={status.playerScreenShown ? undefined : () => setPickingDisplay(false)}
         />
       )}
       {error && (
@@ -306,32 +294,6 @@ export function App() {
           {error}
         </div>
       )}
-    </div>
-  )
-}
-
-function DisplayPicker({ status, onPick, onCancel }: { status: AppStatus; onPick: (displayId: number | null) => void; onCancel?: () => void }) {
-  const current = status.playerDisplayId
-  return (
-    <div className="modal-backdrop">
-      <div className="modal">
-        <h2>Where should the Player Screen go?</h2>
-        <p>Pick the monitor lying on the table. It opens fullscreen there. Not sure which is which? Press Identify.</p>
-        <div className="display-list">
-          {status.displays.map((d) => (
-            <button key={d.id} className={d.id === current ? 'primary' : ''} onClick={() => onPick(d.id)}>
-              {displayLabel(d)}
-            </button>
-          ))}
-          <button className={current === null ? 'primary' : ''} onClick={() => onPick(null)}>
-            Windowed
-          </button>
-          <button onClick={() => api.identifyDisplays()} title="Briefly show each monitor's number on it, matching the numbers above.">
-            Identify
-          </button>
-          {onCancel && <button onClick={onCancel}>Cancel</button>}
-        </div>
-      </div>
     </div>
   )
 }
