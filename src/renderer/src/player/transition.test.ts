@@ -147,6 +147,7 @@ function model(imageId: string, display: Partial<PlayerScreenModel['display']> =
     areas: [],
     effectMarkers: [],
     gridOverlay: false,
+    backdropColour: null,
   }
 }
 

@@ -1,12 +1,14 @@
 import { Graphics } from 'pixi.js'
-import type { Calibration } from '../../../core/types'
+import type { Calibration, Rect } from '../../../core/types'
 
-/** Draws the Grid lines over a Map of the given size, in Map pixels. */
-export function drawGrid(g: Graphics, calibration: Calibration, width: number, height: number, colour: number, alpha: number) {
+/** Draws the Grid lines over a rectangle in Map pixels: the Map itself, or the Backdrop past its edge. */
+export function drawGrid(g: Graphics, calibration: Calibration, rect: Rect, colour: number, alpha: number) {
   g.clear()
   const { pixelsPerSquare: pps, offsetX, offsetY } = calibration
-  if (!(pps > 2)) return
-  for (let x = offsetX; x <= width; x += pps) g.moveTo(x, 0).lineTo(x, height)
-  for (let y = offsetY; y <= height; y += pps) g.moveTo(0, y).lineTo(width, y)
+  if (!(pps > 2) || rect.width <= 0 || rect.height <= 0) return
+  const right = rect.x + rect.width
+  const bottom = rect.y + rect.height
+  for (let x = offsetX + Math.ceil((rect.x - offsetX) / pps) * pps; x <= right; x += pps) g.moveTo(x, rect.y).lineTo(x, bottom)
+  for (let y = offsetY + Math.ceil((rect.y - offsetY) / pps) * pps; y <= bottom; y += pps) g.moveTo(rect.x, y).lineTo(right, y)
   g.stroke({ color: colour, alpha, width: 1, pixelLine: true })
 }

@@ -735,7 +735,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(5)
+    expect(json.formatVersion).toBe(6)
     expect(Object.keys(files)).toContain('map.png')
   })
 
@@ -1273,6 +1273,7 @@ describe('Unsent Changes', () => {
       calibration: false,
       playerViewport: false,
       gridOverlay: false,
+      backdrop: false,
     })
   })
 
@@ -1601,5 +1602,152 @@ describe('Inverse Areas', () => {
     expect(loaded.dmModel().areas[0].inverse).toBe(false)
     expect(loaded.playerModel()!.areas[0].inverse).toBe(false)
     expect(loaded.dmModel().unsent.count).toBe(0)
+  })
+})
+
+describe('Backdrop', () => {
+  const RED = [200, 0, 0, 255]
+  const GREEN = [0, 200, 0, 255]
+  const BLUE = [0, 0, 200, 255]
+
+  /** A 20 x 20 copy of a 2000 px Map: red outer ring, green second ring, blue inside. */
+  function ringPixels() {
+    const rgba = new Uint8Array(20 * 20 * 4)
+    for (let y = 0; y < 20; y++) {
+      for (let x = 0; x < 20; x++) {
+        const ring = Math.min(x, y, 19 - x, 19 - y)
+        rgba.set(ring === 0 ? RED : ring === 1 ? GREEN : BLUE, (y * 20 + x) * 4)
+      }
+    }
+    return { width: 20, height: 20, rgba }
+  }
+
+  function provide(session: Session) {
+    session.dispatch({ type: 'provideMapPixels', imageId: session.dmModel().map!.imageId, pixels: ringPixels() })
+  }
+
+  /** 100 px Squares, so the ring is the red one; Map pixels provided. */
+  function sessionWithBackdrop() {
+    const session = sessionWith100pxGrid()
+    provide(session)
+    return session
+  }
+
+  it('is sampled from the Map edge once the Map pixels arrive, without an undo step', () => {
+    const session = sessionWith100pxGrid()
+    expect(session.dmModel().backdrop).toEqual({ colour: null, custom: false })
+    expect(session.dmModel().mapPixelsNeeded).toBe(true)
+    const canUndo = session.dmModel().canUndo
+
+    provide(session)
+    expect(session.dmModel().backdrop).toEqual({ colour: '#c80000', custom: false })
+    expect(session.dmModel().mapPixelsNeeded).toBe(false)
+    expect(session.dmModel().canUndo).toBe(canUndo)
+    expect(playerSees(session).backdropColour).toBe('#c80000')
+  })
+
+  it('ignores pixels of another Map image', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'provideMapPixels', imageId: 'map-other', pixels: ringPixels() })
+    expect(session.dmModel().backdrop.colour).toBeNull()
+    expect(session.dmModel().mapPixelsNeeded).toBe(true)
+  })
+
+  it('is sampled again after Grid calibration, as part of that undo step', () => {
+    const session = sessionWithBackdrop()
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 200, offsetX: 0, offsetY: 0 } })
+    // The ring is now two copy pixels wide: red and green, by area.
+    expect(session.dmModel().backdrop.colour).toBe('#6a5e00')
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().backdrop.colour).toBe('#c80000')
+  })
+
+  it('keeps a colour the DM picked through Grid calibration, until Reset samples it again', () => {
+    const session = sessionWithBackdrop()
+    session.dispatch({ type: 'setBackdropColour', colour: '#336699' })
+    expect(session.dmModel().backdrop).toEqual({ colour: '#336699', custom: true })
+    session.dispatch({ type: 'calibrateFromMapSize', a: 10, b: 10 })
+    expect(session.dmModel().backdrop.colour).toBe('#336699')
+
+    session.dispatch({ type: 'resetBackdropColour' })
+    expect(session.dmModel().backdrop).toEqual({ colour: '#6a5e00', custom: false })
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().backdrop).toEqual({ colour: '#336699', custom: true })
+    session.dispatch({ type: 'undo' })
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().backdrop).toEqual({ colour: '#c80000', custom: false })
+  })
+
+  it('refuses a colour that is not #rrggbb, and a Reset before the Map pixels arrive', () => {
+    const session = sessionWith100pxGrid()
+    expect(() => session.dispatch({ type: 'setBackdropColour', colour: 'red' })).toThrow(/#rrggbb/)
+    expect(() => session.dispatch({ type: 'resetBackdropColour' })).toThrow(/loading/)
+  })
+
+  it('reaches players only on Send, as one Unsent Change, and Revert brings back the Sent colour', () => {
+    const session = sessionWithBackdrop()
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'setBackdropColour', colour: '#336699' })
+    expect(session.dmModel().unsent).toMatchObject({ count: 1, backdrop: true })
+    expect(session.playerModel()!.backdropColour).toBe('#c80000')
+
+    session.dispatch({ type: 'revert' })
+    expect(session.dmModel().backdrop).toEqual({ colour: '#c80000', custom: false })
+    expect(session.dmModel().unsent.count).toBe(0)
+
+    session.dispatch({ type: 'setBackdropColour', colour: '#336699' })
+    expect(playerSees(session).backdropColour).toBe('#336699')
+    expect(session.dmModel().unsent.count).toBe(0)
+  })
+
+  it('is saved with the Project; the pixels are not, so a loaded Project asks for them again', () => {
+    const session = sessionWithBackdrop()
+    session.dispatch({ type: 'setBackdropColour', colour: '#336699' })
+    session.dispatch({ type: 'send' })
+
+    const loaded = Session.load(session.save())
+    expect(loaded.dmModel().backdrop).toEqual({ colour: '#336699', custom: true })
+    expect(loaded.playerModel()!.backdropColour).toBe('#336699')
+    expect(loaded.dmModel().mapPixelsNeeded).toBe(true)
+    provide(loaded)
+    expect(loaded.dmModel().backdrop.colour).toBe('#336699')
+  })
+
+  /** A format 5 Project (no Backdrop saved), Sent, then optionally recalibrated, as it reads back. */
+  function format5Project(recalibrate: boolean) {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'send' })
+    if (recalibrate) session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 200, offsetX: 0, offsetY: 0 } })
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    expect(json.state.prep.backdrop).toBeUndefined()
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 5 }))
+    return Session.load(zipSync(files))
+  }
+
+  it('samples one for a format 5 Project on load, for the DM Screen and the last Send, with nothing unsent', () => {
+    const loaded = format5Project(false)
+    provide(loaded)
+    expect(loaded.dmModel().backdrop.colour).toBe('#c80000')
+    expect(loaded.playerModel()!.backdropColour).toBe('#c80000')
+    expect(loaded.dmModel().unsent.count).toBe(0)
+  })
+
+  it('samples the last Send of a format 5 Project with the Calibration players saw', () => {
+    const loaded = format5Project(true)
+    provide(loaded)
+    expect(loaded.dmModel().backdrop.colour).toBe('#6a5e00')
+    expect(loaded.playerModel()!.backdropColour).toBe('#c80000')
+  })
+
+  it('starts unsampled for a new Map image, and keeps the pixels when the same image is imported again', () => {
+    const session = sessionWithBackdrop()
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(2000, 2000) })
+    expect(session.dmModel().mapPixelsNeeded).toBe(false)
+    expect(session.dmModel().backdrop).toEqual({ colour: '#c80000', custom: false })
+
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000) })
+    expect(session.dmModel().mapPixelsNeeded).toBe(true)
+    expect(session.dmModel().backdrop.colour).toBeNull()
   })
 })

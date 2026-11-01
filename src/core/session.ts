@@ -1,3 +1,4 @@
+import { edgeColour, isBackdropColour } from './backdrop'
 import { parseDd2vtt, positiveMod } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { readImageInfo } from './imageInfo'
@@ -17,6 +18,7 @@ import type {
   EffectMarkerView,
   InProgressEffectMarker,
   MapInfo,
+  MapPixels,
   PlayerScreenModel,
   PlayerViewportView,
   Point,
@@ -101,15 +103,28 @@ const PREP_EDITS = new Set<Command['type']>([
   'addEffectMarker',
   'updateEffectMarker',
   'removeEffectMarker',
+  'setBackdropColour',
+  'resetBackdropColour',
 ])
 
 export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
+
+/**
+ * The colour shown past the Map edge where a revealed Inverse Area reaches. Sampled from the Map edge unless the DM
+ * picked it (`custom`).
+ */
+interface Backdrop {
+  colour: string
+  custom?: true
+}
 
 /** Everything undo/redo covers: prep edits only. */
 interface PrepState {
   calibration: Calibration
   areas: Area[]
   markers: EffectMarker[]
+  /** Unset until the Map's pixels arrive to sample it from (see provideMapPixels). */
+  backdrop?: Backdrop
 }
 
 /**
@@ -138,6 +153,8 @@ interface SentState {
   revealedAreaIds: string[]
   viewport: ViewportPosition
   gridOverlay: boolean
+  /** Unset when the Backdrop colour had not been sampled yet at that Send. */
+  backdrop?: Backdrop
 }
 
 /** The JSON part of a `.dndsplit` file. */
@@ -178,6 +195,8 @@ export class Session {
    * marker is placed, so a cancelled drag and the next one share it.
    */
   private reservedMarkerId: string | null = null
+  /** The Map's pixels, for sampling the Backdrop colour; provided by the DM Screen and never saved. */
+  private mapPixels: { imageId: string; pixels: MapPixels } | null = null
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -227,6 +246,7 @@ export class Session {
         calibration: sent.calibration,
         areas: revertedAreas(this.prep.areas, sent.areas),
         markers: this.prep.markers,
+        ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
       }),
       live: { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay },
     })
@@ -310,17 +330,20 @@ export class Session {
       }
       case 'setCalibration':
         this.prep.calibration = normaliseCalibration(command.calibration)
+        this.resampleBackdrop()
         return {}
       case 'calibrateFromCorners': {
         if (!(command.squares > 0)) throw new Error('Squares between corners must be positive')
         const span = Math.max(Math.abs(command.b.x - command.a.x), Math.abs(command.b.y - command.a.y))
         const pixelsPerSquare = span / command.squares
         this.prep.calibration = normaliseCalibration({ pixelsPerSquare, offsetX: command.a.x, offsetY: command.a.y })
+        this.resampleBackdrop()
         return {}
       }
       case 'calibrateFromMapSize': {
         if (!this.map) throw new Error('Import a Map first')
         this.prep.calibration = normaliseCalibration(calibrationFromMapSize(this.map, command.a, command.b))
+        this.resampleBackdrop()
         return {}
       }
       case 'addArea': {
@@ -430,6 +453,21 @@ export class Session {
       case 'setGridOverlay':
         this.gridOverlay[command.screen] = command.visible
         return {}
+      case 'setBackdropColour':
+        if (!isBackdropColour(command.colour)) throw new Error('Backdrop colour must look like #rrggbb')
+        this.prep.backdrop = { colour: command.colour.toLowerCase(), custom: true }
+        return {}
+      case 'resetBackdropColour': {
+        const colour = this.sampleBackdrop(this.prep.calibration)
+        if (!colour) throw new Error('The Map image is still loading; try again in a moment')
+        this.prep.backdrop = { colour }
+        return {}
+      }
+      case 'provideMapPixels':
+        if (!this.map || command.imageId !== this.map.imageId) return {}
+        this.mapPixels = { imageId: command.imageId, pixels: command.pixels }
+        this.fillMissingBackdrops()
+        return {}
       case 'send':
         this.sent = this.snapshotForSend()
         return {}
@@ -448,6 +486,34 @@ export class Session {
     }
   }
 
+  /** The Backdrop colour sampled from the Map edge with the given Calibration, or null without the Map's pixels. */
+  private sampleBackdrop(calibration: Calibration): string | null {
+    if (!this.map || this.mapPixels?.imageId !== this.map.imageId) return null
+    return edgeColour(this.mapPixels.pixels, this.map, calibration)
+  }
+
+  /** After Grid calibration, a sampled Backdrop colour is sampled again; one the DM picked stays. */
+  private resampleBackdrop() {
+    if (this.prep.backdrop?.custom) return
+    const colour = this.sampleBackdrop(this.prep.calibration)
+    if (colour) this.prep.backdrop = { colour }
+  }
+
+  /**
+   * Samples a Backdrop colour wherever there is none yet: a Map just imported, or a Project saved before Backdrops
+   * existed. The last Send gets one sampled with its own Calibration, so this never makes an Unsent Change.
+   */
+  private fillMissingBackdrops() {
+    if (!this.prep.backdrop) {
+      const colour = this.sampleBackdrop(this.prep.calibration)
+      if (colour) this.prep.backdrop = { colour }
+    }
+    if (this.sent && !this.sent.backdrop) {
+      const colour = this.sampleBackdrop(this.sent.calibration)
+      if (colour) this.sent.backdrop = { colour }
+    }
+  }
+
   /** The DM Screen's state as players would see it if Sent now. */
   private snapshotForSend(): SentState {
     return structuredClone({
@@ -456,6 +522,7 @@ export class Session {
       revealedAreaIds: [...this.revealed],
       viewport: this.viewportPosition(),
       gridOverlay: this.gridOverlay.player,
+      ...(this.prep.backdrop ? { backdrop: this.prep.backdrop } : {}),
     })
   }
 
@@ -489,6 +556,7 @@ export class Session {
       // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
+      backdropColour: sent.backdrop?.colour ?? null,
     }
   }
 
@@ -529,6 +597,8 @@ export class Session {
       playerZoom: { sent: this.sent?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
       gridOverlay: { ...this.gridOverlay },
+      backdrop: { colour: this.prep.backdrop?.colour ?? null, custom: !!this.prep.backdrop?.custom },
+      mapPixelsNeeded: !!this.map && this.mapPixels?.imageId !== this.map.imageId,
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
       unsent: this.unsentChanges(),
@@ -548,6 +618,7 @@ export class Session {
       calibration: false,
       playerViewport: false,
       gridOverlay: false,
+      backdrop: false,
     }
     if (!this.map) return none
     const sent = this.sent
@@ -576,7 +647,8 @@ export class Session {
     const calibration = !sameJson(sent.calibration, this.prep.calibration)
     const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
     const gridOverlay = sent.gridOverlay !== this.gridOverlay.player
-    const flags = [calibration, playerViewport, gridOverlay].filter(Boolean).length
+    const backdrop = (sent.backdrop?.colour ?? null) !== (this.prep.backdrop?.colour ?? null)
+    const flags = [calibration, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {
       count: areaIds.length + removed + flags,
       nothingSent: false,
@@ -585,6 +657,7 @@ export class Session {
       calibration,
       playerViewport,
       gridOverlay,
+      backdrop,
     }
   }
 
@@ -600,6 +673,9 @@ export class Session {
     this.viewportSquare = { col: 0, row: 0 }
     this.viewportRotation = 0
     this.viewportZoom = 1
+    // Re-importing the same image keeps its pixels: the DM Screen already has it, so it would not provide them again.
+    if (this.mapPixels?.imageId !== this.map.imageId) this.mapPixels = null
+    this.fillMissingBackdrops()
   }
 
   private area(id: string): Area {

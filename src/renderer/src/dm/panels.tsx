@@ -83,6 +83,7 @@ export function ContextPanel(props: ContextPanelProps) {
         <>
           <AreasListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
+          {model.map && <BackdropPanel model={model} dispatch={dispatch} />}
         </>
       )
   }
@@ -352,7 +353,31 @@ function AreasListPanel({ model, dispatch, setSelection }: { model: DmScreenMode
   )
 }
 
-const SIZE_LABEL = { sphere: 'Radius', cone: 'Length', line: 'Length', cube: 'Side' } as const
+/** The Backdrop colour past the Map edge, where a revealed Inverse Area reaches; sampled from the Map edge by default. */
+function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+  const { colour, custom } = model.backdrop
+  return (
+    <Panel title={<>Backdrop {model.unsent.backdrop && <UnsentTag />}</>} label="Backdrop">
+      <p className="muted small">Shown past the Map edge where a revealed Inverse Area reaches.</p>
+      <div className="row">
+        <label className="field" title="Pick the Backdrop colour">
+          <span>Colour</span>
+          <ColourField value={colour ?? '#000000'} onCommit={(next) => dispatch({ type: 'setBackdropColour', colour: next })} />
+        </label>
+        <button
+          onClick={() => dispatch({ type: 'resetBackdropColour' })}
+          disabled={!colour || !custom}
+          title="Sample the average colour of the Map's outermost Squares again"
+        >
+          Reset
+        </button>
+      </div>
+      {!colour && <p className="muted small">Sampling the Map edge…</p>}
+    </Panel>
+  )
+}
+
+const SIZE_LABEL ={ sphere: 'Radius', cone: 'Length', line: 'Length', cube: 'Side' } as const
 
 /**
  * Eye / eye-off toggle for an Effect Marker's "hidden from players". Eye glyphs, not the Areas' reveal glyphs,

@@ -56,6 +56,16 @@ export type InProgressEffectMarker =
 
 export type GridScreen = 'dm' | 'player'
 
+/**
+ * A downscaled copy of the Map image's pixels, which the DM Screen decodes and hands to the Session so it can
+ * sample the Backdrop colour. RGBA, row by row, `width` by `height` pixels; it covers the whole Map.
+ */
+export interface MapPixels {
+  width: number
+  height: number
+  rgba: Uint8Array
+}
+
 export type Command =
   | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
   | { type: 'importDd2vtt'; bytes: Uint8Array; name?: string }
@@ -99,6 +109,16 @@ export type Command =
   | { type: 'fitPlayerViewportToMap' }
   | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
+  /** The DM picks the Backdrop colour (`#rrggbb`); undoable. */
+  | { type: 'setBackdropColour'; colour: string }
+  /** Samples the default Backdrop colour from the Map edge again; undoable. */
+  | { type: 'resetBackdropColour' }
+  /**
+   * The Map image's pixels, decoded by the DM Screen, so the Session can sample the Backdrop colour. Not a change to
+   * the Project: a Map with no Backdrop colour yet (just imported, or from an older Project file) gets one sampled.
+   * Ignored when `imageId` is not the current Map's.
+   */
+  | { type: 'provideMapPixels'; imageId: string; pixels: MapPixels }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
   /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
@@ -174,6 +194,8 @@ export interface PlayerScreenModel {
   areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][] }[]
   effectMarkers: EffectMarkerView[]
   gridOverlay: boolean
+  /** The Backdrop colour (`#rrggbb`) shown past the Map edge where a revealed Inverse Area reaches; null until sampled. */
+  backdropColour: string | null
 }
 
 export interface AreaView {
@@ -202,6 +224,10 @@ export interface DmScreenModel {
   }
   display: DisplaySettings
   gridOverlay: { dm: boolean; player: boolean }
+  /** The Backdrop colour (`#rrggbb`, null until sampled) and whether the DM picked it rather than it being sampled. */
+  backdrop: { colour: string | null; custom: boolean }
+  /** True while the Session has no pixels for the current Map; the DM Screen then provides them (provideMapPixels). */
+  mapPixelsNeeded: boolean
   canUndo: boolean
   canRedo: boolean
   unsent: UnsentChanges
@@ -221,4 +247,5 @@ export interface UnsentChanges {
   /** Position, rotation or Player Zoom; one change, since rotating and zooming re-centre the Player Viewport. */
   playerViewport: boolean
   gridOverlay: boolean
+  backdrop: boolean
 }
