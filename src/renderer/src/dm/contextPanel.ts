@@ -9,10 +9,20 @@ export type PanelView =
   | { kind: 'tool'; tool: RailTool }
   | { kind: 'lists' }
 
+/** The Area a Shape drawn with Polygon or Rectangle goes into: the one selected Area, else none (a new Area). */
+function shapeTarget<A extends { id: string }>(areas: A[], selectedAreaIds: string[]): A | undefined {
+  return selectedAreaIds.length === 1 ? areas.find((a) => a.id === selectedAreaIds[0]) : undefined
+}
+
 /** Where a Shape drawn with Polygon or Rectangle goes: into the one selected Area, else into a new Area. */
 export function drawTarget(areas: { id: string; name: string }[], selectedAreaIds: string[]): string {
-  const target = selectedAreaIds.length === 1 ? areas.find((a) => a.id === selectedAreaIds[0]) : undefined
+  const target = shapeTarget(areas, selectedAreaIds)
   return target ? `Adds a Shape to ${target.name}.` : 'Creates a new Area.'
+}
+
+/** Whether a Shape drawn now creates a new Area, so the DM can choose to make it an Inverse Area. */
+export function drawsNewArea(areas: { id: string }[], selectedAreaIds: string[]): boolean {
+  return !shapeTarget(areas, selectedAreaIds)
 }
 
 /**

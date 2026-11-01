@@ -79,7 +79,8 @@ test('Enter Sends, even with a button focused, which it does not press again', (
     // Only a plain Enter Sends: Ctrl+Enter does not.
     await dm.keyboard.press('Control+Enter')
     await player.waitForTimeout(500)
-    // Still black, and nothing was Sent.
+    // Still black, and nothing was Sent. On a slow machine the Player Screen may not have drawn its first (black) model yet.
+    await expect.poll(() => player.evaluate(() => window.__playerModel !== undefined)).toBe(true)
     expect(await player.evaluate(() => window.__playerModel)).toBeNull()
     await expect(send).toHaveText('Send 3 changes')
 
