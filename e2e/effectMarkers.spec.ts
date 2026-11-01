@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { browserWindowShowing, withApp } from './electronApp'
+import { browserWindowShowing, mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('an Effect Marker is dragged out from its Origin; a click places the default size', () =>
@@ -18,12 +18,7 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
 
     // Screen position of a Map point; the Map is fitted to the view at 95% once it arrives.
     await dm.waitForTimeout(300)
-    const fit = await dm.evaluate(() => {
-      const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
-      const zoom = Math.min(canvas.width / 700, canvas.height / 700) * 0.95
-      return { left: canvas.left, top: canvas.top, zoom, x0: (canvas.width - 700 * zoom) / 2, y0: (canvas.height - 700 * zoom) / 2 }
-    })
-    const screen = (x: number, y: number) => ({ x: fit.left + fit.x0 + x * fit.zoom, y: fit.top + fit.y0 + y * fit.zoom })
+    const screen = (await mapFit(dm)).onPage
 
     const rail = dm.getByRole('navigation', { name: 'Tools' })
     const tool = (name: string) => rail.getByRole('button', { name, exact: true })
