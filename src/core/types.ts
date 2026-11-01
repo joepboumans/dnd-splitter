@@ -64,9 +64,11 @@ export type Command =
   | { type: 'calibrateFromCorners'; a: Point; b: Point; squares: number }
   /** The Map is `a` by `b` Squares (larger number on the image's longer side); fits the Grid to the image. */
   | { type: 'calibrateFromMapSize'; a: number; b: number }
-  | { type: 'addArea'; name: string; shapes: ShapeInput[] }
+  /** `inverse` makes it an Inverse Area: it covers everything outside its Shapes. */
+  | { type: 'addArea'; name: string; shapes: ShapeInput[]; inverse?: boolean }
   | { type: 'renameArea'; areaId: string; name: string }
   | { type: 'removeArea'; areaId: string }
+  | { type: 'setAreaInverse'; areaId: string; inverse: boolean }
   | { type: 'addShape'; areaId: string; shape: ShapeInput }
   | { type: 'replaceShape'; areaId: string; shapeId: string; shape: ShapeInput }
   | { type: 'moveShapeCorner'; areaId: string; shapeId: string; cornerIndex: number; to: Point }
@@ -153,8 +155,11 @@ export interface PlayerScreenModel {
     /** Display pixels per Map pixel. */
     scale: number
   }
-  /** Every Area, with whether Fog covers it. Anything outside a revealed Area is Fogged too. */
-  areas: { id: string; fogged: boolean; polygons: Point[][] }[]
+  /**
+   * Every Area, with whether Fog covers it. Anything outside a revealed Area is Fogged too. An Inverse Area covers
+   * the Map outside its polygons rather than inside them.
+   */
+  areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][] }[]
   effectMarkers: EffectMarkerView[]
   gridOverlay: boolean
 }
@@ -163,6 +168,8 @@ export interface AreaView {
   id: string
   name: string
   revealed: boolean
+  /** An Inverse Area covers the Map outside its Shapes rather than inside them. */
+  inverse: boolean
   shapes: { id: string; kind: ShapeInput['kind']; points: Point[] }[]
 }
 
@@ -186,7 +193,7 @@ export interface UnsentChanges {
   count: number
   /** True when there is a Map but nothing has been Sent yet, so the Player Screen is black. Counts as one change. */
   nothingSent: boolean
-  /** Areas whose Shapes or Reveal State differ from the last Send, or that are new. Area names never reach players, so renames do not count. */
+  /** Areas whose Shapes, Inverse flag or Reveal State differ from the last Send, or that are new. Area names never reach players, so renames do not count. */
   areaIds: string[]
   /** Areas deleted since the last Send; counted but not listed, since they are gone from the sidebar. */
   removed: number

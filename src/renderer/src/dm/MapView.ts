@@ -3,12 +3,14 @@ import type { DmScreenModel, EffectKind, EffectMarkerView, InProgressEffectMarke
 import type { MapImage } from '../../../shared/api'
 import { api } from '../api'
 import { FogLayer } from '../render/fog'
-import { markerContains, pointInPolygon, snapToGrid } from '../render/geometry'
+import { dashSegments, markerContains, snapToGrid } from '../render/geometry'
+import { InverseRegion } from '../render/inverseRegion'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
 import { effectOutline, FEET_PER_SQUARE, isMarkerChange } from '../../../core/effectMarkers'
 import { draggedMarkerView, dragMarkerHandle, markerDragLabel, markerFromDrag, markerHandles, rectangleDragLabel, type MarkerHandle } from './dragSizing'
+import { areaAt } from './areaHit'
 import { LiveMarkerDrag } from './liveMarkerDrag'
 import { emptySelection, type Selection } from './selectTool'
 
@@ -30,6 +32,9 @@ export interface MapViewCallbacks {
 }
 
 const DRAG_THRESHOLD_PX = 4
+const SELECTED_COLOUR = 0xffd34d
+/** Largest side of the texture a selected Inverse Area's highlight is drawn into. */
+const MAX_HIGHLIGHT_SIZE = 2048
 const DEFAULT_SIZE_FT: Record<EffectKind, number> = { sphere: 20, cone: 15, line: 30, cube: 10 }
 /** How wide a new Line is, in feet: one Square. Only Lines use it; other kinds ignore their width. */
 const DEFAULT_LINE_WIDTH_FT = FEET_PER_SQUARE
@@ -62,6 +67,9 @@ export class MapView {
   private grid = new Graphics()
   private fog!: FogLayer
   private outlines = new Graphics()
+  /** The fill over the outside of each selected Inverse Area, which is what it covers. */
+  private inverseHighlights = new Container()
+  private highlightRegions = new Map<string, InverseRegion>()
   private markers = new Container()
   private viewportG = new Graphics()
   private viewportLabel = new Text({ text: 'Player Viewport', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
@@ -113,7 +121,7 @@ export class MapView {
     this.host.appendChild(this.app.canvas)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
-    this.world.addChild(this.mapSprite, this.grid, this.fog.view, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    this.world.addChild(this.mapSprite, this.grid, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -141,6 +149,8 @@ export class MapView {
     this.listeners.abort()
     this.liveDrag.cancel()
     this.destroyed = true
+    for (const region of this.highlightRegions.values()) region.destroy()
+    this.highlightRegions.clear()
     if (this.ready) this.app.destroy(true, { children: true })
   }
 
@@ -239,7 +249,7 @@ export class MapView {
         this.fog.reset()
         this.fog.setMapSize(map.width, map.height)
       }
-      this.fog.update(this.model.areas.map((a) => ({ id: a.id, fogged: !a.revealed, polygons: a.shapes.map((s) => s.points) })))
+      this.fog.update(this.model.areas.map((a) => ({ id: a.id, fogged: !a.revealed, inverse: a.inverse, polygons: a.shapes.map((s) => s.points) })))
       this.grid.visible = this.model.gridOverlay.dm || this.tool === 'calibrate'
       drawGrid(this.grid, calibration, map.width, map.height, 0xffffff, 0.3)
       if (this.fittedImageId !== map.imageId) {
@@ -247,8 +257,36 @@ export class MapView {
         this.fitMap()
       }
     }
+    this.drawInverseHighlights()
     this.drawMarkerLayer(true)
     this.drawOverlays()
+  }
+
+  /** Selected Inverse Areas are highlighted over the region they cover: the Map outside their Shapes. */
+  private drawInverseHighlights() {
+    const map = this.model?.map
+    const selected = new Map(
+      (map ? this.model!.areas : []).filter((a) => a.inverse && this.selection.areaIds.includes(a.id)).map((a) => [a.id, a]),
+    )
+    for (const [id, region] of this.highlightRegions) {
+      if (!selected.has(id)) {
+        region.destroy()
+        this.highlightRegions.delete(id)
+      }
+    }
+    if (!map) return
+    const scale = Math.min(1, MAX_HIGHLIGHT_SIZE / Math.max(map.width, map.height))
+    for (const [id, area] of selected) {
+      let region = this.highlightRegions.get(id)
+      if (!region) {
+        region = new InverseRegion(this.app.renderer)
+        region.sprite.tint = SELECTED_COLOUR
+        region.sprite.alpha = 0.18
+        this.inverseHighlights.addChild(region.sprite)
+        this.highlightRegions.set(id, region)
+      }
+      region.draw(area.shapes.map((s) => s.points), map.width, map.height, scale)
+    }
   }
 
   /** What `drawMarkerLayer` last drew, so pointer moves that change nothing do not rebuild it. */
@@ -283,10 +321,14 @@ export class MapView {
     this.outlines.clear()
     for (const area of areas) {
       const selected = this.selection.areaIds.includes(area.id)
+      const stroke = { color: selected ? SELECTED_COLOUR : area.revealed ? 0x55d68a : 0xe0605a, width: (selected ? 3 : 1.5) * px }
       for (const shape of area.shapes) {
         if (shape.points.length < 2) continue
-        this.outlines.poly(shape.points.flatMap((p) => [p.x, p.y]))
-        this.outlines.stroke({ color: selected ? 0xffd34d : area.revealed ? 0x55d68a : 0xe0605a, width: (selected ? 3 : 1.5) * px })
+        if (area.inverse) {
+          // Dashed, so the DM can tell the Shapes are what an Inverse Area leaves out.
+          for (const [a, b] of dashSegments(shape.points, 10 * px, 6 * px)) this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)
+        } else this.outlines.poly(shape.points.flatMap((p) => [p.x, p.y]))
+        this.outlines.stroke(stroke)
       }
     }
     if (this.tool === 'corners') {
@@ -591,11 +633,10 @@ export class MapView {
 
   // ------------------------------------------------------------ hit testing
 
-  /** The topmost Area under a point; selected Areas win so they stay easy to toggle. */
+  /** The Area under a point; see `areaAt` in areaHit.ts for which one wins. */
   private areaAt(p: Point): string | null {
-    const areas = [...(this.model?.areas ?? [])].reverse()
-    const hits = areas.filter((a) => a.shapes.some((s) => pointInPolygon(p, s.points)))
-    return (hits.find((a) => this.selection.areaIds.includes(a.id)) ?? hits[0])?.id ?? null
+    const map = this.model?.map
+    return map ? areaAt(this.model!.areas, p, this.selection.areaIds, map) : null
   }
 
   /**

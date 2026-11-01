@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { drawTarget, panelView } from './contextPanel'
+import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
 import { emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
 import { drawsShape, MARKER_NAMES, railToolInfo, type RailTool } from './tools'
@@ -42,6 +42,17 @@ export interface ContextPanelProps {
   setSelection: (selection: Selection) => void
   calibrationPoints: Point[]
   onCalibrated: () => void
+  /** Whether the next Shape drawn creates an Inverse Area rather than a normal one. */
+  newAreaInverse: boolean
+  setNewAreaInverse: (inverse: boolean) => void
+}
+
+/** Where a Shape drawn now goes, plus whether a new Area it creates is an Inverse Area. */
+interface DrawTargetInfo {
+  text: string
+  newArea: boolean
+  inverse: boolean
+  setInverse: (inverse: boolean) => void
 }
 
 /** The DM Screen's right panel: the selection, else the active tool's options, else the Areas and Effect Markers lists. */
@@ -49,7 +60,14 @@ export function ContextPanel(props: ContextPanelProps) {
   const { model, dispatch, tool, selection, setSelection } = props
   const view = panelView(model, selection, tool)
   const clear = () => setSelection(emptySelection)
-  const target = drawsShape(tool) ? drawTarget(model.areas, selection.areaIds) : null
+  const target: DrawTargetInfo | null = drawsShape(tool)
+    ? {
+        text: drawTarget(model.areas, selection.areaIds),
+        newArea: drawsNewArea(model.areas, selection.areaIds),
+        inverse: props.newAreaInverse,
+        setInverse: props.setNewAreaInverse,
+      }
+    : null
   switch (view.kind) {
     case 'area':
       return <AreaPanel key={view.area.id} model={model} area={view.area} dispatch={dispatch} drawTarget={target} onClose={clear} />
@@ -69,21 +87,41 @@ export function ContextPanel(props: ContextPanelProps) {
   }
 }
 
-function ToolPanel({ model, dispatch, tool, calibrationPoints, onCalibrated, drawTarget }: ContextPanelProps & { drawTarget: string | null }) {
+function ToolPanel({ model, dispatch, tool, calibrationPoints, onCalibrated, drawTarget }: ContextPanelProps & { drawTarget: DrawTargetInfo | null }) {
   const info = railToolInfo(tool)
   return (
     <Panel title={info.name} label={`${info.name} options`}>
       <p className="muted small">{info.hint}</p>
-      <DrawTarget text={drawTarget} />
+      <DrawTarget target={drawTarget} />
       {tool === 'viewport' && <ViewportRotation model={model} dispatch={dispatch} />}
       {tool === 'calibrate' && <CalibrationOptions model={model} dispatch={dispatch} points={calibrationPoints} onDone={onCalibrated} />}
     </Panel>
   )
 }
 
-/** Where a Shape drawn now goes, while Polygon or Rectangle is active. */
-function DrawTarget({ text }: { text: string | null }) {
-  return text ? <p className="small draw-target">{text}</p> : null
+/** Where a Shape drawn now goes, while Polygon or Rectangle is active; a new Area can be made an Inverse Area. */
+function DrawTarget({ target }: { target: DrawTargetInfo | null }) {
+  if (!target) return null
+  return (
+    <>
+      <p className="small draw-target">{target.text}</p>
+      {target.newArea && (
+        <label className="check" title="The new Area covers everything outside the Shape you draw">
+          <input type="checkbox" checked={target.inverse} onChange={(e) => target.setInverse(e.target.checked)} />
+          Inverse: everything outside the Shape
+        </label>
+      )}
+    </>
+  )
+}
+
+/** Marks an Inverse Area in lists. */
+function InverseTag() {
+  return (
+    <span className="inverse-tag" title="Inverse Area: covers everything outside its Shapes">
+      inverse
+    </span>
+  )
 }
 
 function ViewportRotation({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
@@ -165,7 +203,7 @@ function RevealToggle({ area, dispatch }: { area: AreaView; dispatch: Dispatch }
   )
 }
 
-function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmScreenModel; area: AreaView; dispatch: Dispatch; drawTarget: string | null; onClose: () => void }) {
+function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmScreenModel; area: AreaView; dispatch: Dispatch; drawTarget: DrawTargetInfo | null; onClose: () => void }) {
   const [renaming, setRenaming] = useState(false)
   const title = renaming ? (
     <input
@@ -194,7 +232,11 @@ function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmSc
         <span>{area.revealed ? 'Revealed' : 'Hidden'}</span>
         {model.unsent.areaIds.includes(area.id) && <UnsentTag />}
       </div>
-      <DrawTarget text={drawTarget} />
+      <label className="check" title="Cover everything outside this Area's Shapes instead of inside them">
+        <input type="checkbox" checked={area.inverse} onChange={(e) => dispatch({ type: 'setAreaInverse', areaId: area.id, inverse: e.target.checked })} />
+        Inverse: everything outside its Shapes
+      </label>
+      <DrawTarget target={drawTarget} />
       <div className="row wrap">
         <button onClick={() => setRenaming(true)}>Rename</button>
         <button className="danger" onClick={() => confirm(`Delete the Area “${area.name}”? (Undo with Ctrl+Z)`) && dispatch({ type: 'removeArea', areaId: area.id })}>
@@ -213,12 +255,15 @@ function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmSc
           </li>
         ))}
       </ul>
-      <p className="muted small">Double-click it on the Map to reveal/hide. Draw with Polygon or Rectangle to add a Shape.</p>
+      <p className="muted small">
+        Double-click it on the Map to reveal/hide. Draw with Polygon or Rectangle to add a Shape.
+        {area.inverse && ' Its Shapes mark what it leaves out.'}
+      </p>
     </Panel>
   )
 }
 
-function AreasSelectionPanel({ areas, dispatch, drawTarget, onClose }: { areas: AreaView[]; dispatch: Dispatch; drawTarget: string | null; onClose: () => void }) {
+function AreasSelectionPanel({ areas, dispatch, drawTarget, onClose }: { areas: AreaView[]; dispatch: Dispatch; drawTarget: DrawTargetInfo | null; onClose: () => void }) {
   const areaIds = areas.map((a) => a.id)
   return (
     <Panel title={`${areas.length} Areas selected`} label="Selected Areas" onClose={onClose}>
@@ -229,7 +274,7 @@ function AreasSelectionPanel({ areas, dispatch, drawTarget, onClose }: { areas: 
         </button>
         <button onClick={() => dispatch({ type: 'setRevealed', areaIds, revealed: false })}>Hide {areas.length}</button>
       </div>
-      <DrawTarget text={drawTarget} />
+      <DrawTarget target={drawTarget} />
     </Panel>
   )
 }
@@ -245,6 +290,7 @@ function AreasListPanel({ model, dispatch, setSelection }: { model: DmScreenMode
             <span className="name" onClick={() => setSelection(selectAreas([area.id]))} title="Click to select">
               {area.name}
             </span>
+            {area.inverse && <InverseTag />}
             {model.unsent.areaIds.includes(area.id) && <UnsentTag />}
             <span className="muted small">
               {area.shapes.length} shape{area.shapes.length === 1 ? '' : 's'}

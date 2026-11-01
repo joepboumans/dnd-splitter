@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 3
+export const FORMAT_VERSION = 4
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -34,6 +34,9 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
     const { markers: _sentMarkers, ...rest } = sent
     return { ...state, sent: rest }
   },
+  // Format 4 adds Inverse Areas. An Area without the flag is a normal one, so nothing changes; the bump only stops
+  // older versions from opening a Project whose Inverse Areas they would show inside out.
+  3: (state) => state,
 }
 
 function migrate(state: StoredState, fromVersion: number, hasMap: boolean): StoredState {

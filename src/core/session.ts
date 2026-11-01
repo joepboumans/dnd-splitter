@@ -38,6 +38,8 @@ interface Area {
   id: string
   name: string
   shapes: Shape[]
+  /** Set only on an Inverse Area, so Areas saved before Inverse Areas existed read as normal ones. */
+  inverse?: true
 }
 
 interface EffectMarker {
@@ -79,6 +81,7 @@ const PREP_EDITS = new Set<Command['type']>([
   'addArea',
   'renameArea',
   'removeArea',
+  'setAreaInverse',
   'addShape',
   'replaceShape',
   'moveShapeCorner',
@@ -307,6 +310,7 @@ export class Session {
       }
       case 'addArea': {
         const area: Area = { id: this.newId('area'), name: command.name, shapes: command.shapes.map((s) => this.makeShape(s)) }
+        if (command.inverse) area.inverse = true
         this.prep.areas.push(area)
         return { createdId: area.id }
       }
@@ -318,6 +322,12 @@ export class Session {
         // Its Reveal State stays put, so undoing the delete restores what players had seen.
         this.prep.areas = this.prep.areas.filter((a) => a.id !== command.areaId)
         return {}
+      case 'setAreaInverse': {
+        const area = this.area(command.areaId)
+        if (command.inverse) area.inverse = true
+        else delete area.inverse
+        return {}
+      }
       case 'addShape': {
         const shape = this.makeShape(command.shape)
         this.area(command.areaId).shapes.push(shape)
@@ -445,6 +455,7 @@ export class Session {
       areas: sent.areas.map((a) => ({
         id: a.id,
         fogged: !revealed.has(a.id),
+        inverse: !!a.inverse,
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
@@ -523,7 +534,12 @@ export class Session {
     const areaIds = this.prep.areas
       .filter((a) => {
         const was = sentAreas.get(a.id)
-        return !was || sentRevealed.has(a.id) !== this.revealed.has(a.id) || !sameJson(was.shapes, a.shapes)
+        return (
+          !was ||
+          sentRevealed.has(a.id) !== this.revealed.has(a.id) ||
+          !!was.inverse !== !!a.inverse ||
+          !sameJson(was.shapes, a.shapes)
+        )
       })
       .map((a) => a.id)
     const liveAreaIds = new Set(this.prep.areas.map((a) => a.id))
@@ -628,6 +644,7 @@ export class Session {
       id: a.id,
       name: a.name,
       revealed: this.revealed.has(a.id),
+      inverse: !!a.inverse,
       shapes: a.shapes.map((s) => ({ id: s.id, kind: s.kind, points: s.points.map((p) => ({ ...p })) })),
     }
   }

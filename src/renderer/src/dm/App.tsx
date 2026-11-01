@@ -39,6 +39,9 @@ export function App() {
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
+  const [newAreaInverse, setNewAreaInverse] = useState(false)
+  const newAreaInverseRef = useRef(newAreaInverse)
+  newAreaInverseRef.current = newAreaInverse
   const modelRef = useRef(model)
   modelRef.current = model
   const toolRef = useRef(tool)
@@ -87,8 +90,12 @@ export function App() {
           return
         }
         const name = `Area ${(modelRef.current?.areas.length ?? 0) + 1}`
-        dispatch({ type: 'addArea', name, shapes: [shape] }).then((r) => {
-          if (r.ok && r.result.createdId) setSelection(selectAreas([r.result.createdId]))
+        const inverse = newAreaInverseRef.current
+        dispatch({ type: 'addArea', name, shapes: [shape], inverse }).then((r) => {
+          if (!r.ok) return
+          // The choice is for one Area only, so the next one is a normal Area unless the DM ticks it again.
+          setNewAreaInverse(false)
+          if (r.result.createdId) setSelection(selectAreas([r.result.createdId]))
         })
       },
       onCalibrationPoints: setCalibrationPoints,
@@ -271,6 +278,8 @@ export function App() {
                 selection={selection}
                 setSelection={setSelection}
                 calibrationPoints={calibrationPoints}
+                newAreaInverse={newAreaInverse}
+                setNewAreaInverse={setNewAreaInverse}
                 onCalibrated={() => {
                   setCalibrationPoints([])
                   setTool('select')

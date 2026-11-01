@@ -735,7 +735,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(3)
+    expect(json.formatVersion).toBe(4)
     expect(Object.keys(files)).toContain('map.png')
   })
 
@@ -1247,7 +1247,7 @@ describe('Revert to what players see', () => {
 
     const dm = session.dmModel()
     expect(dm.unsent.count).toBe(0)
-    expect(dm.areas).toEqual([{ id: hall, name: 'Hall', revealed: false, shapes: sentDm.areas[0].shapes }])
+    expect(dm.areas).toEqual([{ id: hall, name: 'Hall', revealed: false, inverse: false, shapes: sentDm.areas[0].shapes }])
     expect(dm.calibration).toEqual({ pixelsPerSquare: 100, offsetX: 0, offsetY: 0 })
     expect(dm.viewport).toEqual(sentDm.viewport)
     expect(dm.gridOverlay.player).toBe(false)
@@ -1373,5 +1373,96 @@ describe('Revert to what players see', () => {
     expect(dm.areas).toEqual(sentDm.areas)
     expect(dm.viewport).toEqual(sentDm.viewport)
     expect(dm.calibration).toEqual(sentDm.calibration)
+  })
+})
+
+describe('Inverse Areas', () => {
+  const building = { kind: 'rectangle', from: { x: 200, y: 200 }, to: { x: 600, y: 600 } } as const
+
+  function sessionWithOutside() {
+    const session = sessionWith100pxGrid()
+    const outside = session.dispatch({ type: 'addArea', name: 'Outside', shapes: [building], inverse: true }).createdId!
+    return { session, outside }
+  }
+
+  it('creates an Inverse Area when asked, and a normal Area otherwise', () => {
+    const { session } = sessionWithOutside()
+    session.dispatch({ type: 'addArea', name: 'Tavern', shapes: [building] })
+
+    expect(session.dmModel().areas.map((a) => [a.name, a.inverse])).toEqual([
+      ['Outside', true],
+      ['Tavern', false],
+    ])
+    expect(playerSees(session).areas.map((a) => a.inverse)).toEqual([true, false])
+  })
+
+  it('toggles Inverse on an existing Area, as an undoable prep edit', () => {
+    const session = sessionWith100pxGrid()
+    const area = session.dispatch({ type: 'addArea', name: 'Outside', shapes: [building] }).createdId!
+
+    session.dispatch({ type: 'setAreaInverse', areaId: area, inverse: true })
+    expect(session.dmModel().areas[0].inverse).toBe(true)
+
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().areas[0].inverse).toBe(false)
+    session.dispatch({ type: 'redo' })
+    expect(session.dmModel().areas[0].inverse).toBe(true)
+  })
+
+  it('refuses to toggle an Area that does not exist', () => {
+    const session = sessionWith100pxGrid()
+    expect(() => session.dispatch({ type: 'setAreaInverse', areaId: 'area-99', inverse: true })).toThrow(/No Area/)
+  })
+
+  it('is an Unsent Change: players see the Area inverted only after Send', () => {
+    const session = sessionWith100pxGrid()
+    const area = session.dispatch({ type: 'addArea', name: 'Outside', shapes: [building] }).createdId!
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'setAreaInverse', areaId: area, inverse: true })
+    expect(session.dmModel().unsent).toMatchObject({ count: 1, areaIds: [area] })
+    expect(session.playerModel()!.areas[0].inverse).toBe(false)
+
+    session.dispatch({ type: 'setAreaInverse', areaId: area, inverse: false })
+    expect(session.dmModel().unsent.count).toBe(0)
+  })
+
+  it('goes back to what players see on Revert', () => {
+    const session = sessionWith100pxGrid()
+    const area = session.dispatch({ type: 'addArea', name: 'Outside', shapes: [building] }).createdId!
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'setAreaInverse', areaId: area, inverse: true })
+
+    session.dispatch({ type: 'revert' })
+
+    expect(session.dmModel().areas[0].inverse).toBe(false)
+  })
+
+  it('is saved in the Project file', () => {
+    const { session } = sessionWithOutside()
+    session.dispatch({ type: 'send' })
+
+    const loaded = Session.load(session.save())
+
+    expect(loaded.dmModel().areas[0].inverse).toBe(true)
+    expect(loaded.playerModel()!.areas[0].inverse).toBe(true)
+    expect(loaded.dmModel().unsent.count).toBe(0)
+  })
+
+  it('opens Projects saved before Inverse Areas existed with normal Areas and nothing unsent', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addArea', name: 'Hall', shapes: [building] })
+    session.dispatch({ type: 'send' })
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    for (const area of [...json.state.prep.areas, ...json.state.sent.areas]) delete area.inverse
+    json.formatVersion = 3
+    files['project.json'] = strToU8(JSON.stringify(json))
+
+    const loaded = Session.load(zipSync(files))
+
+    expect(loaded.dmModel().areas[0].inverse).toBe(false)
+    expect(loaded.playerModel()!.areas[0].inverse).toBe(false)
+    expect(loaded.dmModel().unsent.count).toBe(0)
   })
 })

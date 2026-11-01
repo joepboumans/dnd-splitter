@@ -1,15 +1,22 @@
 import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js'
 import type { Point } from '../../../core/types'
+import { InverseRegion } from './inverseRegion'
 import { MistFilter } from './mistFilter'
 
 export interface AreaFog {
   id: string
   fogged: boolean
+  /** An Inverse Area: its hole is the Map outside the polygons. */
+  inverse: boolean
   polygons: Point[][]
 }
 
 interface AreaHole {
-  graphics: Graphics
+  /** What is erased from the Fog: the polygons themselves, or for an Inverse Area, everything outside them. */
+  display: Graphics | Sprite
+  /** Set for an Inverse Area; draws `display`. */
+  region: InverseRegion | null
+  polygons: Point[][]
   /** 0 = fully fogged, 1 = fully revealed. */
   opening: number
   target: number
@@ -31,6 +38,8 @@ export class FogLayer {
   private dirty = true
   private readonly mist: MistFilter | null
   private elapsed = 0
+  private mapWidth = 0
+  private mapHeight = 0
 
   constructor(
     private readonly renderer: Renderer,
@@ -50,6 +59,8 @@ export class FogLayer {
   }
 
   setMapSize(width: number, height: number) {
+    this.mapWidth = width
+    this.mapHeight = height
     this.maskScale = Math.min(1, MAX_MASK_SIZE / Math.max(width, height))
     this.maskTexture?.destroy(true)
     this.maskTexture = RenderTexture.create({
@@ -60,6 +71,7 @@ export class FogLayer {
     this.cover.clear().rect(0, 0, width, height).fill(0xffffff)
     this.view.texture = this.maskTexture
     this.view.scale.set(1 / this.maskScale)
+    for (const hole of this.holes.values()) this.drawInverse(hole)
     this.dirty = true
   }
 
@@ -69,35 +81,56 @@ export class FogLayer {
     for (const area of areas) {
       seen.add(area.id)
       let hole = this.holes.get(area.id)
-      if (!hole) {
-        const graphics = new Graphics()
-        graphics.blendMode = 'erase'
-        this.maskScene.addChild(graphics)
-        // Areas already revealed when first seen (e.g. a Project just opened) appear open straight away.
-        hole = { graphics, opening: area.fogged ? 0 : 1, target: area.fogged ? 0 : 1 }
+      if (hole && !!hole.region !== area.inverse) {
+        // Toggling Inverse keeps the fade state; only the shape of the hole changes.
+        const { opening, target } = hole
+        destroyHole(hole)
+        hole = this.newHole(area.inverse, opening, target)
         this.holes.set(area.id, hole)
       }
-      hole.graphics.clear()
-      for (const polygon of area.polygons) {
-        if (polygon.length >= 3) hole.graphics.poly(polygon.flatMap((p) => [p.x, p.y])).fill(0xffffff)
+      if (!hole) {
+        // Areas already revealed when first seen (e.g. a Project just opened) appear open straight away.
+        const open = area.fogged ? 0 : 1
+        hole = this.newHole(area.inverse, open, open)
+        this.holes.set(area.id, hole)
       }
+      hole.polygons = area.polygons
+      if (hole.display instanceof Graphics) {
+        hole.display.clear()
+        for (const polygon of area.polygons) {
+          if (polygon.length >= 3) hole.display.poly(polygon.flatMap((p) => [p.x, p.y])).fill(0xffffff)
+        }
+      } else this.drawInverse(hole)
       hole.target = area.fogged ? 0 : 1
       if (area.fogged) hole.opening = 0
       else if (this.fadeMs === 0) hole.opening = 1
-      hole.graphics.alpha = hole.opening
+      hole.display.alpha = hole.opening
     }
     for (const [id, hole] of this.holes) {
       if (!seen.has(id)) {
-        hole.graphics.destroy()
+        destroyHole(hole)
         this.holes.delete(id)
       }
     }
     this.dirty = true
   }
 
+  private newHole(inverse: boolean, opening: number, target: number): AreaHole {
+    const region = inverse ? new InverseRegion(this.renderer) : null
+    const display = region ? region.sprite : new Graphics()
+    display.blendMode = 'erase'
+    this.maskScene.addChild(display)
+    return { display, region, polygons: [], opening, target }
+  }
+
+  /** An Inverse Area's hole is bounded by the Map, at the mask's resolution. */
+  private drawInverse(hole: AreaHole) {
+    hole.region?.draw(hole.polygons, this.mapWidth, this.mapHeight, this.maskScale)
+  }
+
   /** Forgets fade state, e.g. when a different Project is opened. */
   reset() {
-    for (const hole of this.holes.values()) hole.graphics.destroy()
+    for (const hole of this.holes.values()) destroyHole(hole)
     this.holes.clear()
     this.dirty = true
   }
@@ -108,7 +141,7 @@ export class FogLayer {
     for (const hole of this.holes.values()) {
       if (hole.opening < hole.target) {
         hole.opening = Math.min(hole.target, hole.opening + deltaMs / this.fadeMs)
-        hole.graphics.alpha = easeInOut(hole.opening)
+        hole.display.alpha = easeInOut(hole.opening)
         this.dirty = true
       }
     }
@@ -117,6 +150,11 @@ export class FogLayer {
       this.dirty = false
     }
   }
+}
+
+function destroyHole(hole: AreaHole) {
+  if (hole.region) hole.region.destroy()
+  else hole.display.destroy()
 }
 
 function easeInOut(t: number) {

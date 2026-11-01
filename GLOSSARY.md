@@ -76,7 +76,7 @@ A Grid-snapped polygon or rectangle that forms part of an Area.
 _Avoid_: Polygon (when the Area is meant)
 
 **Inverse Area**:
-An Area that covers everything outside the union of its Shapes, up to and past the Map edge, instead of inside them.
+An Area that covers the Map outside the union of its Shapes instead of inside them; where it reaches past the Map edge, the Backdrop shows.
 _Avoid_: Outside area, negative area, inverted mask
 
 **Backdrop**:
