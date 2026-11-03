@@ -178,7 +178,35 @@ describe('Edit corners', () => {
     expect(tool.press(at(703, 497))).toBe(true)
     tool.move(at(760, 440))
     tool.release(at(760, 440))
-    expect(sent).toEqual([{ type: 'moveShapeCorner', areaId: 'area-1', shapeId: 'shape-1', cornerIndex: 1, to: { x: 760, y: 440 } }])
+    expect(sent).toEqual([{ type: 'moveShapeCorner', areaId: 'area-1', shapeId: 'shape-1', cornerIndex: 1, to: { x: 750, y: 450 } }])
+  })
+
+  it('a click on a corner, without a drag, commits nothing', () => {
+    const { tool, sent } = setUp('corners', { selection: { areaIds: ['area-1'], markerId: null } })
+    expect(tool.press(at(703, 497))).toBe(true)
+    tool.move(at(705, 499))
+    tool.release(at(705, 499))
+    expect(sent).toEqual([])
+    expect(tool.busy()).toBe(false)
+  })
+
+  it('Shift-drag previews and commits the corner off the Grid', () => {
+    const { tool, sent } = setUp('corners', { selection: { areaIds: ['area-1'], markerId: null } })
+    tool.press(at(703, 497))
+    tool.move(at(760, 440, true))
+    expect(tool.preview().dots.filter((d) => d.style === 'faint').map((d) => d.at)).toEqual([{ x: 757, y: 443 }])
+    tool.release(at(760, 440, true))
+    expect(sent).toEqual([{ type: 'moveShapeCorner', areaId: 'area-1', shapeId: 'shape-1', cornerIndex: 1, to: { x: 757, y: 443 }, offGrid: true }])
+  })
+
+  it('letting go of Shift mid-drag previews and commits the corner snapped', () => {
+    const { tool, sent } = setUp('corners', { selection: { areaIds: ['area-1'], markerId: null } })
+    tool.press(at(703, 497))
+    tool.move(at(760, 440, true))
+    tool.move(at(760, 440))
+    expect(tool.preview().dots.filter((d) => d.style === 'faint').map((d) => d.at)).toEqual([{ x: 750, y: 450 }])
+    tool.release(at(760, 440))
+    expect(sent).toEqual([{ type: 'moveShapeCorner', areaId: 'area-1', shapeId: 'shape-1', cornerIndex: 1, to: { x: 750, y: 450 } }])
   })
 })
 
