@@ -93,7 +93,7 @@ describe('Polygon', () => {
     tool.press(at(102, 96))
     expect(tool.finish!()).toBe(true)
     expect(calls).toEqual([
-      ['onShapeDrawn', { kind: 'polygon', points: [{ x: 0, y: 0 }, { x: 123, y: 7 }, { x: 100, y: 100 }], offGrid: [false, true, false] }],
+      ['onShapeDrawn', { kind: 'polygon', points: [{ x: 0, y: 0 }, { x: 123, y: 7, offGrid: true }, { x: 100, y: 100 }] }],
     ])
   })
 
@@ -112,11 +112,11 @@ describe('Polygon', () => {
     tool.press(at(0, 0))
     tool.press(at(100, 0))
     tool.press(at(300, 300))
-    expect(tool.secondaryClick!()).toBe(true)
+    expect(tool.takeBack!()).toBe(true)
     tool.press(at(100, 100))
     tool.finish!()
     expect(calls).toEqual([['onShapeDrawn', { kind: 'polygon', points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }] }]])
-    expect(tool.secondaryClick!()).toBe(false)
+    expect(tool.takeBack!()).toBe(false)
   })
 
   it('keeps its corners when the pointer is lost, but not on Esc', () => {

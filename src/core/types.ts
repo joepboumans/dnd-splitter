@@ -21,12 +21,12 @@ export interface Calibration {
 
 export type Rotation = 0 | 90 | 180 | 270
 
-/**
- * Shape input. Corners are given in Map pixels and snapped to Grid intersections, except polygon corners flagged in
- * `offGrid` (same order as `points`), which stay where they are: the DM placed them with Shift.
- */
+/** A polygon corner as drawn: `offGrid` keeps it where it is (the DM placed it with Shift). Not stored. */
+export type CornerInput = Point & { offGrid?: boolean }
+
+/** Shape input. Corners are given in Map pixels and snapped to Grid intersections, except Off-Grid corners. */
 export type ShapeInput =
-  | { kind: 'polygon'; points: Point[]; offGrid?: boolean[] }
+  | { kind: 'polygon'; points: CornerInput[] }
   | { kind: 'rectangle'; from: Point; to: Point }
 
 export type EffectKind = 'sphere' | 'cone' | 'line' | 'cube'

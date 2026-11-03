@@ -189,7 +189,7 @@ export function App() {
         if (view?.finishPolygon()) return
         if (view?.hasWorkInProgress()) return
         send()
-      } else if (e.key === 'Backspace' && viewRef.current?.takeBackCorner()) {
+      } else if (e.key === 'Backspace' && viewRef.current?.takeBack()) {
         // A Polygon being drawn takes Backspace for its last corner, so the selected Effect Marker is kept.
         e.preventDefault()
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {

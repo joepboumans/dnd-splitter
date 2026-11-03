@@ -136,7 +136,7 @@ describe('Areas and Fog', () => {
     session.dispatch({
       type: 'addArea',
       name: 'Cave',
-      shapes: [{ kind: 'polygon', points: [{ x: 98, y: 3 }, { x: 312.5, y: 41 }, { x: 260, y: 190 }], offGrid: [false, true, false] }],
+      shapes: [{ kind: 'polygon', points: [{ x: 98, y: 3 }, { x: 312.5, y: 41, offGrid: true }, { x: 260, y: 190 }] }],
     })
 
     expect(playerSees(session).areas[0].polygons).toEqual([
@@ -320,7 +320,7 @@ describe('Effect Markers', () => {
     const areaId = session.dispatch({
       type: 'addArea',
       name: 'Cave',
-      shapes: [{ kind: 'polygon', points: [{ x: 0, y: 0 }, { x: 312.5, y: 41 }, { x: 200, y: 200 }], offGrid: [false, true, false] }],
+      shapes: [{ kind: 'polygon', points: [{ x: 0, y: 0 }, { x: 312.5, y: 41, offGrid: true }, { x: 200, y: 200 }] }],
     }).createdId!
     const shapeId = session.dmModel().areas[0].shapes[0].id
     session.dispatch({ type: 'moveShapeCorner', areaId, shapeId, cornerIndex: 2, to: { x: 189, y: 212 }, offGrid: true })

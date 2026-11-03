@@ -27,10 +27,8 @@ const MAX_HIGHLIGHT_SIZE = 2048
 interface Pan {
   startScreen: Point
   startPos: Point
-  /** A left press that has not moved yet; released like that, it is a click for the Tool. */
-  isClick: boolean
-  /** A right press that has not moved yet; released like that, it is a right-click for the Tool. */
-  isSecondaryClick: boolean
+  /** A press that has not moved yet, by button; released like that, it is a click (or right-click) for the Tool. */
+  click: 'primary' | 'secondary' | null
   shift: boolean
   mapPoint: Point
 }
@@ -223,10 +221,9 @@ export class MapView {
     return finished
   }
 
-  /** Backspace: takes back the last corner of a Polygon being drawn. Returns whether it did. */
-  takeBackCorner(): boolean {
-    if (this.toolId !== 'polygon') return false
-    const taken = this.tool.secondaryClick?.() ?? false
+  /** Right-click or Backspace: the Tool takes back the last thing clicked out, such as a Polygon corner. */
+  takeBack(): boolean {
+    const taken = this.tool.takeBack?.() ?? false
     if (taken) this.drawOverlays()
     return taken
   }
@@ -428,7 +425,7 @@ export class MapView {
     if (!this.model?.map) return
     const input = this.input(e)
     if (e.button === 0 && this.tool.press(input)) this.held = true
-    else this.pan = { startScreen: input.screen, startPos: { x: this.world.position.x, y: this.world.position.y }, isClick: e.button === 0, isSecondaryClick: e.button === 2, shift: e.shiftKey, mapPoint: input.map }
+    else this.pan = { startScreen: input.screen, startPos: { x: this.world.position.x, y: this.world.position.y }, click: e.button === 0 ? 'primary' : e.button === 2 ? 'secondary' : null, shift: e.shiftKey, mapPoint: input.map }
     this.drawMarkerLayer()
     this.drawOverlays()
   }
@@ -440,8 +437,8 @@ export class MapView {
     if (pan) {
       const dx = input.screen.x - pan.startScreen.x
       const dy = input.screen.y - pan.startScreen.y
-      if (pastDragThreshold(pan.startScreen, input.screen)) pan.isClick = pan.isSecondaryClick = false
-      if (!pan.isClick && !pan.isSecondaryClick) this.world.position.set(pan.startPos.x + dx, pan.startPos.y + dy)
+      if (pastDragThreshold(pan.startScreen, input.screen)) pan.click = null
+      if (!pan.click) this.world.position.set(pan.startPos.x + dx, pan.startPos.y + dy)
     }
     this.tool.move(input)
     this.drawMarkerLayer()
@@ -453,8 +450,8 @@ export class MapView {
     this.pan = null
     if (!this.model?.map) return
     const input = this.input(e)
-    if (pan?.isClick) this.tool.click?.({ ...input, map: pan.mapPoint, shift: pan.shift || e.shiftKey })
-    else if (pan?.isSecondaryClick) this.tool.secondaryClick?.()
+    if (pan?.click === 'primary') this.tool.click?.({ ...input, map: pan.mapPoint, shift: pan.shift || e.shiftKey })
+    else if (pan?.click === 'secondary') this.takeBack()
     else if (this.held) {
       this.held = false
       this.tool.release(input)

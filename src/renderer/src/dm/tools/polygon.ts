@@ -1,6 +1,6 @@
 import { snapToGrid } from '../../../../core/grid'
-import type { Point, ShapeInput } from '../../../../core/types'
-import { emptyPreview, samePoint, type MapTool, type PointerInput, type ToolContext } from './context'
+import type { CornerInput, Point } from '../../../../core/types'
+import { emptyPreview, offGridFlag, samePoint, type MapTool, type PointerInput, type ToolContext } from './context'
 
 /** How close (screen pixels) a click must be to the first corner to close the Shape; the ring drawn around it. */
 const CLOSE_RADIUS_PX = 8
@@ -10,7 +10,7 @@ const CLOSE_RADIUS_PX = 8
  * double-click or press Enter to finish the Shape. Right-click or Backspace takes back the last corner.
  */
 export function polygonTool(ctx: ToolContext): MapTool {
-  let corners: { at: Point; offGrid: boolean }[] = []
+  let corners: CornerInput[] = []
   let hover: PointerInput | null = null
 
   /** Where a click at `input` puts a corner: the nearest Grid intersection, or with Shift the pointer itself. */
@@ -20,12 +20,9 @@ export function polygonTool(ctx: ToolContext): MapTool {
 
   function finish(): boolean {
     if (corners.length < 3) return false
-    const points = corners.map((c) => c.at)
-    const shape: ShapeInput = corners.some((c) => c.offGrid)
-      ? { kind: 'polygon', points, offGrid: corners.map((c) => c.offGrid) }
-      : { kind: 'polygon', points }
+    const points = corners
     corners = []
-    ctx.callbacks.onShapeDrawn(shape)
+    ctx.callbacks.onShapeDrawn({ kind: 'polygon', points })
     return true
   }
 
@@ -36,13 +33,13 @@ export function polygonTool(ctx: ToolContext): MapTool {
       const first = corners[0]
       if (
         corners.length >= 3 &&
-        (samePoint(first.at, corner) || Math.hypot(first.at.x - input.map.x, first.at.y - input.map.y) <= CLOSE_RADIUS_PX * ctx.screenPx())
+        (samePoint(first, corner) || Math.hypot(first.x - input.map.x, first.y - input.map.y) <= CLOSE_RADIUS_PX * ctx.screenPx())
       ) {
         finish()
         return true
       }
       const last = corners[corners.length - 1]
-      if (!last || !samePoint(last.at, corner)) corners.push({ at: corner, offGrid: input.shift })
+      if (!last || !samePoint(last, corner)) corners.push({ ...corner, ...offGridFlag(input.shift) })
       return true
     },
     move(input) {
@@ -51,8 +48,8 @@ export function polygonTool(ctx: ToolContext): MapTool {
     release() {},
     doubleClick: finish,
     finish,
-    /** Right-click (and Backspace, via the map view): takes back the last corner clicked. */
-    secondaryClick() {
+    /** Takes back the last corner clicked. */
+    takeBack() {
       if (corners.length === 0) return false
       corners.pop()
       return true
@@ -66,7 +63,7 @@ export function polygonTool(ctx: ToolContext): MapTool {
     preview() {
       const preview = emptyPreview()
       const next = hover && cornerAt(hover)
-      const points = corners.map((c) => c.at)
+      const points: Point[] = corners
       if (points.length > 0) {
         preview.lines.push({ points: next ? [...points, next] : points, closed: false })
         for (const at of points) preview.dots.push({ at, radius: 4, style: 'solid' })

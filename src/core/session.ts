@@ -731,7 +731,7 @@ export class Session {
       const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)]
       return { id, kind: 'rectangle', points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] }
     }
-    return { id, kind: 'polygon', points: input.points.map((p, i) => (input.offGrid?.[i] ? finitePoint(p) : this.snapToGrid(p))) }
+    return { id, kind: 'polygon', points: input.points.map((p) => (p.offGrid ? finitePoint(p) : this.snapToGrid(p))) }
   }
 
   /** Nearest Grid intersection, in Map pixels. */
