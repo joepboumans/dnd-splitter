@@ -7,7 +7,7 @@ const CLOSE_RADIUS_PX = 8
 
 /**
  * Polygon: click Grid corners (Shift: place the corner exactly where you click, off the Grid); click the first corner,
- * double-click or press Enter to finish the Shape. Right-click takes back the last corner.
+ * double-click or press Enter to finish the Shape. Right-click or Backspace takes back the last corner.
  */
 export function polygonTool(ctx: ToolContext): MapTool {
   let corners: { at: Point; offGrid: boolean }[] = []
@@ -51,7 +51,7 @@ export function polygonTool(ctx: ToolContext): MapTool {
     release() {},
     doubleClick: finish,
     finish,
-    /** Right-click: takes back the last corner clicked. */
+    /** Right-click (and Backspace, via the map view): takes back the last corner clicked. */
     secondaryClick() {
       if (corners.length === 0) return false
       corners.pop()

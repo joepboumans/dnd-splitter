@@ -224,6 +224,14 @@ export class MapView {
     return finished
   }
 
+  /** Backspace: takes back the last corner of a Polygon being drawn. Returns whether it did. */
+  takeBackCorner(): boolean {
+    if (this.toolId !== 'polygon') return false
+    const taken = this.tool.secondaryClick?.() ?? false
+    if (taken) this.drawOverlays()
+    return taken
+  }
+
   /** Whether something is being drawn, dragged or clicked out on the Map, so Enter must not Send over it. */
   hasWorkInProgress(): boolean {
     return this.tool.busy()
