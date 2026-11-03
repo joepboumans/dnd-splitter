@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
 // 30 x 20 Squares of 70 px. The Map is pale so the dark Fog, its wisps included, is told apart from it by brightness.
@@ -14,23 +15,8 @@ const AREA = { from: { x: 1050, y: 560 }, to: { x: 1330, y: 840 } }
 const AREA_SQUARES = 4
 
 /** The green channel of every pixel along a row of the Player Screen, at a fraction of its height. */
-async function playerRow(player: Page, dm: Page, fy: number): Promise<number[]> {
-  const shot = (await player.screenshot()).toString('base64')
-  return dm.evaluate(
-    async ({ shot, fy }) => {
-      const image = new Image()
-      image.src = `data:image/png;base64,${shot}`
-      await image.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = image.width
-      canvas.height = image.height
-      const context = canvas.getContext('2d')!
-      context.drawImage(image, 0, 0)
-      const row = context.getImageData(0, Math.round(image.height * fy), image.width, 1).data
-      return Array.from({ length: image.width }, (_, x) => row[x * 4 + 1])
-    },
-    { shot, fy },
-  )
+async function playerGreens(player: Page, dm: Page, fy: number): Promise<number[]> {
+  return (await playerRow(player, dm, fy)).map((rgb) => rgb[1])
 }
 
 interface Ramp {
@@ -71,14 +57,14 @@ test('a revealed Area has a Soft Edge on the Player Screen: a short ramp from Fo
     await expect
       .poll(
         async () => {
-          const row = await playerRow(player, dm, 0.5)
+          const row = await playerGreens(player, dm, 0.5)
           return row[Math.round(row.length / 2)] >= MAP_AT_LEAST && row[Math.round(row.length * 0.05)] <= FOG_AT_MOST
         },
         { timeout: 10_000 },
       )
       .toBe(true)
 
-    const row = await playerRow(player, dm, 0.5)
+    const row = await playerGreens(player, dm, 0.5)
     const middle = Math.round(row.length / 2)
     const left = rampFrom(row, middle, -1)
     const right = rampFrom(row, middle, 1)

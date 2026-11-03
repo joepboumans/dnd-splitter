@@ -1,22 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { mapFit, withApp } from './electronApp'
+import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
-
-/** The colour of the DM Screen at a page point. */
-async function dmPixel(dm: Page, at: { x: number; y: number }): Promise<number[]> {
-  const shot = (await dm.screenshot({ clip: { x: Math.round(at.x), y: Math.round(at.y), width: 1, height: 1 } })).toString('base64')
-  return dm.evaluate(async (shot) => {
-    const image = new Image()
-    image.src = `data:image/png;base64,${shot}`
-    await image.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = image.width
-    canvas.height = image.height
-    const context = canvas.getContext('2d')!
-    context.drawImage(image, 0, 0)
-    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)]
-  }, shot)
-}
 
 test('right-click and Backspace take back a Polygon corner; a right-drag pans instead', () =>
   withApp(async (_app, dm) => {

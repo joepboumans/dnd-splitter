@@ -11,8 +11,7 @@ import { InverseRegion } from '../render/inverseRegion'
 import { loadMapTexture, readMapPixels } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
 import { emptySelection, type Selection } from './selectTool'
-import { createTool, markersAsDragged, type MapTool, type MapViewCallbacks, type ToolContext } from './tools'
-import { DRAG_THRESHOLD_PX } from './tools/markerDrag'
+import { createTool, markersAsDragged, pastDragThreshold, type MapTool, type MapViewCallbacks, type ToolContext } from './tools'
 import type { Tool } from './tools/rail'
 
 export type { MapViewCallbacks }
@@ -441,7 +440,7 @@ export class MapView {
     if (pan) {
       const dx = input.screen.x - pan.startScreen.x
       const dy = input.screen.y - pan.startScreen.y
-      if (Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) pan.isClick = pan.isSecondaryClick = false
+      if (pastDragThreshold(pan.startScreen, input.screen)) pan.isClick = pan.isSecondaryClick = false
       if (!pan.isClick && !pan.isSecondaryClick) this.world.position.set(pan.startPos.x + dx, pan.startPos.y + dy)
     }
     this.tool.move(input)

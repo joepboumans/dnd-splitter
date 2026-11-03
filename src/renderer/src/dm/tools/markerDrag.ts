@@ -3,10 +3,8 @@ import { FEET_PER_SQUARE, snapToGrid } from '../../../../core/grid'
 import type { EffectKind, EffectMarkerView, InProgressEffectMarker, Point } from '../../../../core/types'
 import { draggedMarkerView, dragMarkerHandle, markerDragLabel, markerFromDrag, markerHandles, type MarkerHandle } from './dragSizing'
 import { LiveMarkerDrag } from './liveMarkerDrag'
-import { samePoint, type PointerInput, type Preview, type ToolContext } from './context'
+import { offGridFlag, pastDragThreshold, PointDrag, samePoint, type PointerInput, type Preview, type ToolContext } from './context'
 
-/** How far the pointer moves (screen pixels) before a press counts as a drag rather than a click. */
-export const DRAG_THRESHOLD_PX = 4
 /** The size a click (no drag) with an Effect Marker Tool places. */
 export const DEFAULT_SIZE_FT: Record<EffectKind, number> = { sphere: 20, cone: 15, line: 30, cube: 10 }
 /** How wide a new Line is, in feet: one Square. Only Lines use it; other kinds ignore their width. */
@@ -17,15 +15,12 @@ export const DEFAULT_LINE_WIDTH_FT = FEET_PER_SQUARE
  * players see live and which is committed on release; a new kind of drag only needs a case there.
  */
 type Gesture =
-  /** Moving an existing Effect Marker; `origin` is already snapped to the Grid, unless Shift is held (`offGrid`). */
-  | { kind: 'move'; markerId: string; startMap: Point; startScreen: Point; dragged: boolean; startOrigin: Point; moved: Point; origin: Point; offGrid: boolean }
+  /** Moving an existing Effect Marker; `origin` snaps to the Grid unless Shift is held (Off-Grid). */
+  | { kind: 'move'; markerId: string; startOrigin: Point; origin: PointDrag }
   /** Dragging out a new Effect Marker from its Origin (snapped to a Grid corner, or with Shift where pressed). */
   | { kind: 'create'; markerKind: EffectKind; origin: Point; offGrid: boolean; startScreen: Point; isClick: boolean; cursor: Point; shift: boolean }
   /** Dragging one of the selected Effect Marker's handles; its Origin stays put. */
   | { kind: 'handle'; markerId: string; handle: MarkerHandle; cursor: Point; shift: boolean }
-
-/** The flag that keeps an Origin placed with Shift Off-Grid; left out otherwise, so commands stay as they were. */
-const offGrid = (on: boolean) => (on ? { offGrid: true } : {})
 
 /** The DM Screen's Effect Markers with an in-progress change to one of them applied. */
 export function markersAsDragged(markers: EffectMarkerView[], dragged: InProgressEffectMarker | null, pixelsPerSquare: number): EffectMarkerView[] {
@@ -63,7 +58,7 @@ export class MarkerDrag {
   /** Starts moving an existing Effect Marker. */
   pressMarker(markerId: string, input: PointerInput) {
     const origin = this.ctx.model().effectMarkers.find((m) => m.id === markerId)!.origin
-    this.gesture = { kind: 'move', markerId, startMap: input.map, startScreen: input.screen, dragged: false, startOrigin: origin, moved: origin, origin, offGrid: false }
+    this.gesture = { kind: 'move', markerId, startOrigin: origin, origin: new PointDrag(origin, input) }
   }
 
   /** Starts dragging out a new Effect Marker from the Grid corner nearest the pointer, or with Shift from the pointer. */
@@ -75,17 +70,12 @@ export class MarkerDrag {
   move(input: PointerInput) {
     const g = this.gesture
     if (!g) return
-    const p = input.map
     if (g.kind === 'move') {
       // A press that has not moved is a click to select: it leaves an Off-Grid Origin where it is.
-      if (Math.hypot(input.screen.x - g.startScreen.x, input.screen.y - g.startScreen.y) > DRAG_THRESHOLD_PX) g.dragged = true
-      if (!g.dragged) return
-      g.moved = { x: g.startOrigin.x + p.x - g.startMap.x, y: g.startOrigin.y + p.y - g.startMap.y }
-      // Letting go of Shift mid-drag snaps it again.
-      this.placeMoved(g, input.shift)
+      g.origin.move(input, this.ctx.model().calibration)
     } else {
-      if (g.kind === 'create' && Math.hypot(input.screen.x - g.startScreen.x, input.screen.y - g.startScreen.y) > DRAG_THRESHOLD_PX) g.isClick = false
-      g.cursor = p
+      if (g.kind === 'create' && pastDragThreshold(g.startScreen, input.screen)) g.isClick = false
+      g.cursor = input.map
       g.shift = input.shift
     }
     this.live.show(this.inProgress(), this.ctx.model().effectMarkers)
@@ -95,11 +85,10 @@ export class MarkerDrag {
   release(input: PointerInput) {
     const g = this.gesture
     if (!g) return
-    // What Shift says at release wins, even without a move since it changed.
-    if (g.kind === 'move' && g.dragged) this.placeMoved(g, input.shift)
+    if (g.kind === 'move') g.origin.release(input, this.ctx.model().calibration)
     const placed =
       g.kind === 'create' && g.isClick
-        ? { marker: { kind: g.markerKind, origin: g.origin, ...offGrid(g.offGrid), sizeFt: DEFAULT_SIZE_FT[g.markerKind], rotation: 0, widthFt: DEFAULT_LINE_WIDTH_FT } }
+        ? { marker: { kind: g.markerKind, origin: g.origin, ...offGridFlag(g.offGrid), sizeFt: DEFAULT_SIZE_FT[g.markerKind], rotation: 0, widthFt: DEFAULT_LINE_WIDTH_FT } }
         : this.inProgress(input.shift)
     this.gesture = null
     if (!placed) return this.live.cancel()
@@ -109,12 +98,6 @@ export class MarkerDrag {
       // the commit was refused).
       this.ctx.refresh()
     })
-  }
-
-  /** Shift keeps a moved Origin Off-Grid; without it, it snaps. */
-  private placeMoved(g: Extract<Gesture, { kind: 'move' }>, shift: boolean) {
-    g.offGrid = shift
-    g.origin = shift ? g.moved : snapToGrid(g.moved, this.ctx.model().calibration)
   }
 
   /** Drops the drag; a dragged Effect Marker goes back to how players saw it before. */
@@ -139,10 +122,10 @@ export class MarkerDrag {
     const { pixelsPerSquare } = this.ctx.model().calibration
     switch (g.kind) {
       case 'move':
-        return samePoint(g.origin, g.startOrigin) ? null : { markerId: g.markerId, changes: { origin: g.origin, ...offGrid(g.offGrid) } }
+        return samePoint(g.origin.at, g.startOrigin) ? null : { markerId: g.markerId, changes: { origin: g.origin.at, ...offGridFlag(g.origin.offGrid) } }
       case 'create':
         if (g.isClick) return null
-        return { marker: { kind: g.markerKind, origin: g.origin, ...offGrid(g.offGrid), ...markerFromDrag(g.markerKind, g.origin, g.cursor, pixelsPerSquare, g.shift || shift), widthFt: DEFAULT_LINE_WIDTH_FT } }
+        return { marker: { kind: g.markerKind, origin: g.origin, ...offGridFlag(g.offGrid), ...markerFromDrag(g.markerKind, g.origin, g.cursor, pixelsPerSquare, g.shift || shift), widthFt: DEFAULT_LINE_WIDTH_FT } }
       case 'handle': {
         const dragged = this.draggedByHandle(g, shift)
         return dragged && { markerId: g.markerId, changes: dragged.changes }

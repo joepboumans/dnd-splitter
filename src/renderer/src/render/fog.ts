@@ -1,9 +1,10 @@
-import { BlurFilter, Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js'
+import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js'
 import type { Calibration, Point, Rect } from '../../../core/types'
 import { sameRect } from './extent'
 import { drawGrid } from './grid'
 import { InverseRegion } from './inverseRegion'
 import { MistFilter } from './mistFilter'
+import { holeBlend, setSoftEdgeWidth, softEdgeBlur } from './softEdge'
 
 export interface AreaFog {
   id: string
@@ -69,7 +70,7 @@ export class FogLayer {
   private readonly cover = new Graphics()
   /** Every ordinary Area's hole over the Map, blurred together and then erased from `cover`. */
   private readonly holeLayer = new Container()
-  private readonly holeBlur = new BlurFilter({ strength: 0, quality: 2 })
+  private readonly holeBlur = softEdgeBlur()
   private readonly holes = new Map<string, AreaHole>()
   private maskTexture: RenderTexture | null = null
   private maskScale = 1
@@ -105,8 +106,6 @@ export class FogLayer {
     mode: 'player' | 'dm',
     private readonly fadeMs = mode === 'player' ? 1000 : 0,
   ) {
-    // The blur's last pass erases the holes from the cover.
-    this.holeBlur.blendMode = 'erase'
     this.holeLayer.filters = [this.holeBlur]
     this.maskScene.addChild(this.cover, this.holeLayer)
     this.mapCut.blendMode = 'erase'
@@ -162,17 +161,11 @@ export class FogLayer {
 
   /** The blur is in mask texels. Inverse Areas bake the Soft Edge into their regions, so those are redrawn too. */
   private updateSoftEdge() {
-    this.holeBlur.strength = this.softEdgePx * this.maskScale
-    this.holeBlur.enabled = this.holeBlur.strength >= 0.5
+    setSoftEdgeWidth(this.holeBlur, this.softEdgePx * this.maskScale)
     for (const hole of this.holes.values()) {
       if (hole.region) this.drawInverse(hole)
-      else hole.display.blendMode = this.ordinaryHoleBlend()
+      else hole.display.blendMode = holeBlend(this.holeBlur)
     }
-  }
-
-  /** Ordinary holes draw normally into the blurred layer, whose blur erases them; without the blur they erase themselves. */
-  private ordinaryHoleBlend() {
-    return this.holeBlur.enabled ? 'normal' : 'erase'
   }
 
   /**
@@ -279,7 +272,7 @@ export class FogLayer {
       display.blendMode = 'erase'
       this.maskScene.addChild(display)
     } else {
-      display.blendMode = this.ordinaryHoleBlend()
+      display.blendMode = holeBlend(this.holeBlur)
       this.holeLayer.addChild(display)
     }
     let outside: OutsideHole | null = null

@@ -1,5 +1,6 @@
-import { BlurFilter, Container, Graphics, RenderTexture, Sprite, type Renderer, type Texture } from 'pixi.js'
+import { Container, Graphics, RenderTexture, Sprite, type Renderer, type Texture } from 'pixi.js'
 import type { Point, Rect } from '../../../core/types'
+import { holeBlend, setSoftEdgeWidth, softEdgeBlur } from './softEdge'
 
 /**
  * A sprite that is white over a rectangle except inside some polygons: the region an Inverse Area covers within that
@@ -12,13 +13,11 @@ export class InverseRegion {
   private readonly scene = new Container()
   private readonly cover = new Graphics()
   private readonly holes = new Graphics()
-  private readonly softEdge = new BlurFilter({ strength: 0, quality: 2 })
+  private readonly softEdge = softEdgeBlur()
   private renderTexture: RenderTexture | null = null
   private drawnKey = ''
 
   constructor(private readonly renderer: Renderer) {
-    // The blur's last pass erases the holes from the cover.
-    this.softEdge.blendMode = 'erase'
     this.holes.filters = [this.softEdge]
     this.scene.addChild(this.cover, this.holes)
   }
@@ -46,10 +45,8 @@ export class InverseRegion {
     this.scene.scale.set(scale)
     this.scene.position.set(-bounds.x * scale, -bounds.y * scale)
     this.cover.clear().rect(bounds.x, bounds.y, bounds.width, bounds.height).fill(0xffffff)
-    this.softEdge.strength = softEdgePx * scale
-    this.softEdge.enabled = this.softEdge.strength >= 0.5
-    // Without the blur, the holes erase themselves.
-    this.holes.blendMode = this.softEdge.enabled ? 'normal' : 'erase'
+    setSoftEdgeWidth(this.softEdge, softEdgePx * scale)
+    this.holes.blendMode = holeBlend(this.softEdge)
     this.holes.clear()
     for (const polygon of polygons) {
       if (polygon.length >= 3) this.holes.poly(polygon.flatMap((p) => [p.x, p.y])).fill(0xffffff)
