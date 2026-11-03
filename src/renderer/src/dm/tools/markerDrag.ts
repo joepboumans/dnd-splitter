@@ -24,7 +24,7 @@ type Gesture =
   /** Dragging one of the selected Effect Marker's handles; its Origin stays put. */
   | { kind: 'handle'; markerId: string; handle: MarkerHandle; cursor: Point; shift: boolean }
 
-/** The flag that keeps an Origin placed with Shift off the Grid; left out otherwise, so commands stay as they were. */
+/** The flag that keeps an Origin placed with Shift Off-Grid; left out otherwise, so commands stay as they were. */
 const offGrid = (on: boolean) => (on ? { offGrid: true } : {})
 
 /** The DM Screen's Effect Markers with an in-progress change to one of them applied. */
@@ -77,7 +77,7 @@ export class MarkerDrag {
     if (!g) return
     const p = input.map
     if (g.kind === 'move') {
-      // A press that has not moved is a click to select: it leaves an Origin off the Grid where it is.
+      // A press that has not moved is a click to select: it leaves an Off-Grid Origin where it is.
       if (Math.hypot(input.screen.x - g.startScreen.x, input.screen.y - g.startScreen.y) > DRAG_THRESHOLD_PX) g.dragged = true
       if (!g.dragged) return
       g.moved = { x: g.startOrigin.x + p.x - g.startMap.x, y: g.startOrigin.y + p.y - g.startMap.y }

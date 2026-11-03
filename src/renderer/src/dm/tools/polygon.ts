@@ -6,7 +6,7 @@ import { emptyPreview, samePoint, type MapTool, type PointerInput, type ToolCont
 const CLOSE_RADIUS_PX = 8
 
 /**
- * Polygon: click Grid corners (Shift: place the corner exactly where you click, off the Grid); click the first corner,
+ * Polygon: click Grid corners (Shift: place the corner exactly where you click, Off-Grid); click the first corner,
  * double-click or press Enter to finish the Shape. Right-click or Backspace takes back the last corner.
  */
 export function polygonTool(ctx: ToolContext): MapTool {

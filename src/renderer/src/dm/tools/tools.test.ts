@@ -86,7 +86,7 @@ describe('Polygon', () => {
     expect(tool.preview().dots.filter((d) => d.style === 'solid')).toHaveLength(2)
   })
 
-  it('places a Shift-clicked corner where it was clicked, off the Grid', () => {
+  it('places a Shift-clicked corner where it was clicked, Off-Grid', () => {
     const { tool, calls } = setUp('polygon')
     tool.press(at(4, 3))
     tool.press(at(123, 7, true))
@@ -97,7 +97,7 @@ describe('Polygon', () => {
     ])
   })
 
-  it('finishes on a click near an off-Grid first corner', () => {
+  it('finishes on a click near an Off-Grid first corner', () => {
     const { tool, calls } = setUp('polygon')
     tool.press(at(13, 17, true))
     tool.press(at(100, 0))
@@ -190,7 +190,7 @@ describe('Edit corners', () => {
     expect(tool.busy()).toBe(false)
   })
 
-  it('Shift-drag previews and commits the corner off the Grid', () => {
+  it('Shift-drag previews and commits the corner Off-Grid', () => {
     const { tool, sent } = setUp('corners', { selection: { areaIds: ['area-1'], markerId: null } })
     tool.press(at(703, 497))
     tool.move(at(760, 440, true))
@@ -246,7 +246,7 @@ describe('Effect Marker Tools', () => {
     expect(sent.at(-1)).toEqual({ type: 'addEffectMarker', marker: shown })
   })
 
-  it('Shift places the Origin off the Grid', async () => {
+  it('Shift places the Origin Off-Grid', async () => {
     const { tool, sent } = setUp('cone')
     tool.press(at(102, 98, true))
     tool.release(at(102, 98, true))
@@ -276,7 +276,7 @@ describe('Select', () => {
     expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 250, y: 200 } } })
   })
 
-  it('moves an Effect Marker off the Grid with Shift', async () => {
+  it('moves an Effect Marker Off-Grid with Shift', async () => {
     const { tool, sent } = setUp('select')
     tool.press(at(205, 205))
     tool.move(at(262, 211, true))
@@ -294,7 +294,7 @@ describe('Select', () => {
     expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 250, y: 200 } } })
   })
 
-  it('a click on an off-Grid marker selects it without snapping it', async () => {
+  it('a click on an Off-Grid marker selects it without snapping it', async () => {
     const { tool, sent } = setUp('select', { model: model({ effectMarkers: [marker('marker-1', { x: 213, y: 207 })] }) })
     tool.press(at(214, 208))
     tool.move(at(215, 209))

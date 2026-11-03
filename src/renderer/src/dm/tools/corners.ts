@@ -1,6 +1,6 @@
 import { snapToGrid } from '../../../../core/grid'
 import type { Point } from '../../../../core/types'
-import { emptyPreview, run, type MapTool, type PointerInput, type ToolContext } from './context'
+import { emptyPreview, run, type MapTool, type ToolContext } from './context'
 import { DRAG_THRESHOLD_PX } from './markerDrag'
 
 /**
@@ -51,7 +51,7 @@ export function cornersTool(ctx: ToolContext): MapTool {
       drag = { ...at, startCorner: corner, startMap: input.map, startScreen: input.screen, dragged: false, moved: corner, to: corner, offGrid: false }
       return true
     },
-    move(input: PointerInput) {
+    move(input) {
       if (!drag) return
       // A press that has not moved is a click: it leaves an Off-Grid corner where it is.
       if (Math.hypot(input.screen.x - drag.startScreen.x, input.screen.y - drag.startScreen.y) > DRAG_THRESHOLD_PX) drag.dragged = true

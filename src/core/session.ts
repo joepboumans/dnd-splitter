@@ -828,7 +828,7 @@ function imageId(bytes: Uint8Array): string {
   return `map-${(h >>> 0).toString(16)}-${bytes.length}`
 }
 
-/** A copy of a point placed off the Grid, which must still be a real position. */
+/** A copy of an Off-Grid point, which must still be a real position. */
 function finitePoint(p: Point): Point {
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error('A point must have finite coordinates')
   return { x: p.x, y: p.y }

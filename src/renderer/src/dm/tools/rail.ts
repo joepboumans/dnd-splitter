@@ -16,18 +16,18 @@ export const MARKER_TOOLS: readonly EffectKind[] = ['sphere', 'cone', 'line', 'c
 
 export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' }
 
-const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it off the Grid with free rotation. Click for the default size. Esc returns to Select.'
+const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Esc returns to Select.'
 
 /** The rail top to bottom, in groups. Calibrate is the last group and sits apart at the bottom. */
 export const RAIL_GROUPS: ToolInfo[][] = [
   [
-    { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag an Effect Marker to move it (Shift: off the Grid).' },
+    { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag an Effect Marker to move it (Shift: Off-Grid).' },
     { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; at Table Scale it snaps to whole Squares. Arrow keys nudge it one Square. Scroll over it to zoom (Shift: no snapping); + and - step the zoom, 0 goes back to Table Scale.' },
   ],
   [
-    { tool: 'polygon', name: 'Polygon', key: 'p', hint: 'Click Grid corners (Shift: place a corner off the Grid); click the first corner, double-click or press Enter to finish. Right-click or Backspace takes back the last corner; Esc cancels.' },
+    { tool: 'polygon', name: 'Polygon', key: 'p', hint: 'Click Grid corners (Shift: place a corner Off-Grid); click the first corner, double-click or press Enter to finish. Right-click or Backspace takes back the last corner; Esc cancels.' },
     { tool: 'rectangle', name: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner; the label shows Squares across × down.' },
-    { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid (Shift: place a corner off the Grid).' },
+    { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid (Shift: place a corner Off-Grid).' },
   ],
   MARKER_TOOLS.map((kind) => ({ tool: kind, name: MARKER_NAMES[kind], key: 'm', hint: MARKER_HINT })),
   [{ tool: 'calibrate', name: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' }],

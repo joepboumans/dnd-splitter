@@ -262,7 +262,7 @@ describe('editing Areas', () => {
     ])
   })
 
-  it('moves a Shape corner off the Grid with offGrid, and snaps it again without', () => {
+  it('moves a Shape corner Off-Grid with offGrid, and snaps it again without', () => {
     const { session, areaId, shapeId } = sessionWithRoom()
     session.dispatch({ type: 'moveShapeCorner', areaId, shapeId, cornerIndex: 2, to: { x: 389, y: 412 }, offGrid: true })
     expect(playerSees(session).areas[0].polygons[0][2]).toEqual({ x: 389, y: 412 })
@@ -301,7 +301,7 @@ describe('Effect Markers', () => {
     expect(marker).toMatchObject({ kind: 'sphere', origin: { x: 200, y: 200 }, radiusPx: 400 })
   })
 
-  it('keeps an Origin placed or moved with Shift off the Grid, without storing the flag', () => {
+  it('keeps an Origin placed or moved with Shift Off-Grid, without storing the flag', () => {
     const session = sessionWith100pxGrid()
     const { createdId } = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 205, y: 190 }, sizeFt: 20, offGrid: true } })
     expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 205, y: 190 })
