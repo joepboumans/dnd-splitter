@@ -262,6 +262,15 @@ describe('editing Areas', () => {
     ])
   })
 
+  it('moves a Shape corner off the Grid with offGrid, and snaps it again without', () => {
+    const { session, areaId, shapeId } = sessionWithRoom()
+    session.dispatch({ type: 'moveShapeCorner', areaId, shapeId, cornerIndex: 2, to: { x: 389, y: 412 }, offGrid: true })
+    expect(playerSees(session).areas[0].polygons[0][2]).toEqual({ x: 389, y: 412 })
+
+    session.dispatch({ type: 'moveShapeCorner', areaId, shapeId, cornerIndex: 2, to: { x: 389, y: 412 } })
+    expect(playerSees(session).areas[0].polygons[0][2]).toEqual({ x: 400, y: 400 })
+  })
+
   it('replaces a Shape, keeping its id', () => {
     const { session, areaId, shapeId } = sessionWithRoom()
     session.dispatch({ type: 'replaceShape', areaId, shapeId, shape: { kind: 'rectangle', from: { x: 500, y: 500 }, to: { x: 600, y: 600 } } })
