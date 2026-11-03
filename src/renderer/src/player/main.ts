@@ -109,6 +109,7 @@ async function start() {
       // Past the Map edge, enough to cover the Player Viewport at any rotation it may turn through.
       extent = grownExtent(extent, map, anyRotation(model.viewport.mapRect))
       fog.setExtent(extent)
+      fog.setSquareSize(model.calibration.pixelsPerSquare)
       fog.update(model.areas)
       grid.visible = model.gridOverlay
       if (model.gridOverlay) drawGrid(grid, model.calibration, { x: 0, y: 0, width: map.width, height: map.height }, 0xffffff, 0.35)

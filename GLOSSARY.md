@@ -33,7 +33,7 @@ The physical monitor, laid flat on the table, that the Player Screen runs Fullsc
 _Avoid_: Second monitor, table screen
 
 **Identify**:
-Briefly showing a large number on every connected monitor so the DM can tell which one is which when picking the Player Display.
+Briefly showing a large number in the top-left corner of every connected monitor so the DM can tell which one is which when picking the Player Display.
 _Avoid_: Highlight, test pattern
 
 **Player Viewport**:
@@ -76,7 +76,7 @@ A named part of the Map that is revealed or hidden as one unit; made of one or m
 _Avoid_: Room, region, zone, fog area
 
 **Shape**:
-A Grid-snapped polygon or rectangle that forms part of an Area.
+A Grid-snapped polygon or rectangle that forms part of an Area. A polygon corner placed with Shift stays off the Grid.
 _Avoid_: Polygon (when the Area is meant)
 
 **Inverse Area**:

@@ -21,17 +21,22 @@ export interface Calibration {
 
 export type Rotation = 0 | 90 | 180 | 270
 
-/** Shape input. Corners are given in Map pixels and snapped to Grid intersections. */
+/**
+ * Shape input. Corners are given in Map pixels and snapped to Grid intersections, except polygon corners flagged in
+ * `offGrid` (same order as `points`), which stay where they are: the DM placed them with Shift.
+ */
 export type ShapeInput =
-  | { kind: 'polygon'; points: Point[] }
+  | { kind: 'polygon'; points: Point[]; offGrid?: boolean[] }
   | { kind: 'rectangle'; from: Point; to: Point }
 
 export type EffectKind = 'sphere' | 'cone' | 'line' | 'cube'
 
 export interface EffectMarkerInput {
   kind: EffectKind
-  /** Map pixels; snapped to the nearest Grid intersection. */
+  /** Map pixels; snapped to the nearest Grid intersection unless `offGrid` is set. */
   origin: Point
+  /** Keeps `origin` where it is instead of snapping it: the DM placed or moved the marker with Shift. Not stored. */
+  offGrid?: boolean
   /** Sphere radius, cone length, line length or cube side, in feet. */
   sizeFt: number
   /** Line width in feet (lines only). Defaults to 5. */

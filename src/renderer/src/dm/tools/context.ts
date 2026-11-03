@@ -69,6 +69,8 @@ export interface MapTool {
   /** A pan this Tool declined that ended without moving: a plain click on the Map. */
   click?(input: PointerInput): void
   doubleClick?(map: Point): void
+  /** A right-click on the Map (no drag). Returns true when the Tool used it. */
+  secondaryClick?(): boolean
   /** The mouse wheel over the Map. Returns true when the Tool used it, so the DM's view does not zoom. */
   wheel?(map: Point, delta: Point, shift: boolean): boolean
   /** Enter: finishes what is drawn. Returns whether it did. */

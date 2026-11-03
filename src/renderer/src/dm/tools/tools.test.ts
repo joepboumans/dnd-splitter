@@ -86,6 +86,39 @@ describe('Polygon', () => {
     expect(tool.preview().dots.filter((d) => d.style === 'solid')).toHaveLength(2)
   })
 
+  it('places a Shift-clicked corner where it was clicked, off the Grid', () => {
+    const { tool, calls } = setUp('polygon')
+    tool.press(at(4, 3))
+    tool.press(at(123, 7, true))
+    tool.press(at(102, 96))
+    expect(tool.finish!()).toBe(true)
+    expect(calls).toEqual([
+      ['onShapeDrawn', { kind: 'polygon', points: [{ x: 0, y: 0 }, { x: 123, y: 7 }, { x: 100, y: 100 }], offGrid: [false, true, false] }],
+    ])
+  })
+
+  it('finishes on a click near an off-Grid first corner', () => {
+    const { tool, calls } = setUp('polygon')
+    tool.press(at(13, 17, true))
+    tool.press(at(100, 0))
+    tool.press(at(100, 100))
+    tool.press(at(16, 20, true))
+    expect(calls).toHaveLength(1)
+    expect(tool.busy()).toBe(false)
+  })
+
+  it('right-click takes back the last corner', () => {
+    const { tool, calls } = setUp('polygon')
+    tool.press(at(0, 0))
+    tool.press(at(100, 0))
+    tool.press(at(300, 300))
+    expect(tool.secondaryClick!()).toBe(true)
+    tool.press(at(100, 100))
+    tool.finish!()
+    expect(calls).toEqual([['onShapeDrawn', { kind: 'polygon', points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }] }]])
+    expect(tool.secondaryClick!()).toBe(false)
+  })
+
   it('keeps its corners when the pointer is lost, but not on Esc', () => {
     const { tool } = setUp('polygon')
     tool.press(at(0, 0))
@@ -170,6 +203,14 @@ describe('Effect Marker Tools', () => {
     expect(sent.at(-1)).toEqual({ type: 'addEffectMarker', marker: shown })
   })
 
+  it('Shift places the Origin off the Grid', async () => {
+    const { tool, sent } = setUp('cone')
+    tool.press(at(102, 98, true))
+    tool.release(at(102, 98, true))
+    await settle()
+    expect(sent).toEqual([{ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 102, y: 98 }, offGrid: true, sizeFt: 15, rotation: 0, widthFt: 5 } }])
+  })
+
   it('Esc mid-drag puts it back for players and commits nothing', () => {
     const { tool, sent } = setUp('sphere')
     tool.press(at(100, 100))
@@ -190,6 +231,24 @@ describe('Select', () => {
     await settle()
     expect(calls).toEqual([['onMarkerSelect', 'marker-1']])
     expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 250, y: 200 } } })
+  })
+
+  it('moves an Effect Marker off the Grid with Shift', async () => {
+    const { tool, sent } = setUp('select')
+    tool.press(at(205, 205))
+    tool.move(at(262, 211, true))
+    tool.release(at(262, 211, true))
+    await settle()
+    expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 257, y: 206 }, offGrid: true } })
+  })
+
+  it('a click on an off-Grid marker selects it without snapping it', async () => {
+    const { tool, sent } = setUp('select', { model: model({ effectMarkers: [marker('marker-1', { x: 213, y: 207 })] }) })
+    tool.press(at(214, 208))
+    tool.move(at(215, 209))
+    tool.release(at(215, 209))
+    await settle()
+    expect(sent.filter((c) => c.type === 'updateEffectMarker')).toEqual([])
   })
 
   it('a drag back to where the marker started commits nothing', async () => {

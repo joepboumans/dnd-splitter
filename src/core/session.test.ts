@@ -131,6 +131,19 @@ describe('Areas and Fog', () => {
     ])
   })
 
+  it('keeps polygon corners placed with Shift where they are, snapping the others', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({
+      type: 'addArea',
+      name: 'Cave',
+      shapes: [{ kind: 'polygon', points: [{ x: 98, y: 3 }, { x: 312.5, y: 41 }, { x: 260, y: 190 }], offGrid: [false, true, false] }],
+    })
+
+    expect(playerSees(session).areas[0].polygons).toEqual([
+      [{ x: 100, y: 0 }, { x: 312.5, y: 41 }, { x: 300, y: 200 }],
+    ])
+  })
+
   it('draws a rectangle Shape from two corners', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'addArea', name: 'Cell', shapes: [{ kind: 'rectangle', from: { x: 410, y: 290 }, to: { x: 190, y: 105 } }] })
@@ -277,6 +290,20 @@ describe('Effect Markers', () => {
 
     const [marker] = playerSees(session).effectMarkers
     expect(marker).toMatchObject({ kind: 'sphere', origin: { x: 200, y: 200 }, radiusPx: 400 })
+  })
+
+  it('keeps an Origin placed or moved with Shift off the Grid, without storing the flag', () => {
+    const session = sessionWith100pxGrid()
+    const { createdId } = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 205, y: 190 }, sizeFt: 20, offGrid: true } })
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 205, y: 190 })
+
+    session.dispatch({ type: 'updateEffectMarker', markerId: createdId!, changes: { origin: { x: 333, y: 444 }, offGrid: true } })
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 333, y: 444 })
+    expect(playerSees(session).effectMarkers[0]).not.toHaveProperty('offGrid')
+
+    // Without Shift a move snaps again.
+    session.dispatch({ type: 'updateEffectMarker', markerId: createdId!, changes: { origin: { x: 333, y: 444 } } })
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 300, y: 400 })
   })
 
   it('draws a cone from its tip, as wide at the far end as it is long', () => {
