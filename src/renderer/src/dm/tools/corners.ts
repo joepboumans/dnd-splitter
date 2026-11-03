@@ -16,10 +16,18 @@ export function cornersTool(ctx: ToolContext): MapTool {
     startMap: Point
     startScreen: Point
     dragged: boolean
+    /** Where the corner is dragged to, before snapping. */
+    moved: Point
     /** Where release puts the corner: snapped, or as dragged with Shift (`offGrid`). */
     to: Point
     offGrid: boolean
   } | null = null
+
+  /** Shift keeps the dragged corner Off-Grid; without it, it snaps. */
+  function place(d: NonNullable<typeof drag>, shift: boolean) {
+    d.offGrid = shift
+    d.to = shift ? d.moved : snapToGrid(d.moved, ctx.model().calibration)
+  }
 
   const selectedAreas = () => ctx.model().areas.filter((a) => ctx.selection().areaIds.includes(a.id))
 
@@ -40,7 +48,7 @@ export function cornersTool(ctx: ToolContext): MapTool {
       const hit = cornerAt(input.map)
       if (!hit) return false
       const { corner, ...at } = hit
-      drag = { ...at, startCorner: corner, startMap: input.map, startScreen: input.screen, dragged: false, to: corner, offGrid: false }
+      drag = { ...at, startCorner: corner, startMap: input.map, startScreen: input.screen, dragged: false, moved: corner, to: corner, offGrid: false }
       return true
     },
     move(input: PointerInput) {
@@ -48,15 +56,16 @@ export function cornersTool(ctx: ToolContext): MapTool {
       // A press that has not moved is a click: it leaves an Off-Grid corner where it is.
       if (Math.hypot(input.screen.x - drag.startScreen.x, input.screen.y - drag.startScreen.y) > DRAG_THRESHOLD_PX) drag.dragged = true
       if (!drag.dragged) return
-      const moved = { x: drag.startCorner.x + input.map.x - drag.startMap.x, y: drag.startCorner.y + input.map.y - drag.startMap.y }
-      // Shift keeps it Off-Grid; letting go of Shift mid-drag snaps it again.
-      drag.offGrid = input.shift
-      drag.to = input.shift ? moved : snapToGrid(moved, ctx.model().calibration)
+      drag.moved = { x: drag.startCorner.x + input.map.x - drag.startMap.x, y: drag.startCorner.y + input.map.y - drag.startMap.y }
+      // Letting go of Shift mid-drag snaps it again.
+      place(drag, input.shift)
     },
-    release() {
+    release(input) {
       const d = drag
       drag = null
       if (!d?.dragged) return
+      // What Shift says at release wins, even without a move since it changed.
+      place(d, input.shift)
       void run(ctx, {
         type: 'moveShapeCorner',
         areaId: d.areaId,

@@ -208,6 +208,21 @@ describe('Edit corners', () => {
     tool.release(at(760, 440))
     expect(sent).toEqual([{ type: 'moveShapeCorner', areaId: 'area-1', shapeId: 'shape-1', cornerIndex: 1, to: { x: 750, y: 450 } }])
   })
+  it('letting go of Shift before release, with no move after, commits the corner snapped', () => {
+    const { tool, sent } = setUp('corners', { selection: { areaIds: ['area-1'], markerId: null } })
+    tool.press(at(703, 497))
+    tool.move(at(760, 440, true))
+    tool.release(at(760, 440))
+    expect(sent).toEqual([{ type: 'moveShapeCorner', areaId: 'area-1', shapeId: 'shape-1', cornerIndex: 1, to: { x: 750, y: 450 } }])
+  })
+
+  it('holding Shift at release, after a move without it, commits the corner Off-Grid', () => {
+    const { tool, sent } = setUp('corners', { selection: { areaIds: ['area-1'], markerId: null } })
+    tool.press(at(703, 497))
+    tool.move(at(760, 440))
+    tool.release(at(760, 440, true))
+    expect(sent).toEqual([{ type: 'moveShapeCorner', areaId: 'area-1', shapeId: 'shape-1', cornerIndex: 1, to: { x: 757, y: 443 }, offGrid: true }])
+  })
 })
 
 describe('Effect Marker Tools', () => {
@@ -268,6 +283,15 @@ describe('Select', () => {
     tool.release(at(262, 211, true))
     await settle()
     expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 257, y: 206 }, offGrid: true } })
+  })
+
+  it('letting go of Shift before release, with no move after, commits the Effect Marker snapped', async () => {
+    const { tool, sent } = setUp('select')
+    tool.press(at(205, 205))
+    tool.move(at(262, 211, true))
+    tool.release(at(262, 211))
+    await settle()
+    expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 250, y: 200 } } })
   })
 
   it('a click on an off-Grid marker selects it without snapping it', async () => {
