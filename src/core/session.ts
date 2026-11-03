@@ -382,7 +382,7 @@ export class Session {
         const area = this.area(command.areaId)
         const shape = area.shapes[this.shapeIndex(area, command.shapeId)]
         if (!(command.cornerIndex >= 0 && command.cornerIndex < shape.points.length)) throw new Error('No such corner')
-        shape.points[command.cornerIndex] = this.snapToGrid(command.to)
+        shape.points[command.cornerIndex] = command.offGrid ? finitePoint(command.to) : this.snapToGrid(command.to)
         // A rectangle with a moved corner is no longer a rectangle.
         shape.kind = 'polygon'
         return {}

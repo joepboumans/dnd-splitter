@@ -25,9 +25,9 @@ export const RAIL_GROUPS: ToolInfo[][] = [
     { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; at Table Scale it snaps to whole Squares. Arrow keys nudge it one Square. Scroll over it to zoom (Shift: no snapping); + and - step the zoom, 0 goes back to Table Scale.' },
   ],
   [
-    { tool: 'polygon', name: 'Polygon', key: 'p', hint: 'Click Grid corners (Shift: place a corner off the Grid); click the first corner, double-click or press Enter to finish. Right-click removes the last corner; Esc cancels.' },
+    { tool: 'polygon', name: 'Polygon', key: 'p', hint: 'Click Grid corners (Shift: place a corner off the Grid); click the first corner, double-click or press Enter to finish. Right-click or Backspace takes back the last corner; Esc cancels.' },
     { tool: 'rectangle', name: 'Rectangle', key: 'b', hint: 'Drag from one corner to the opposite corner; the label shows Squares across × down.' },
-    { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid.' },
+    { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid (Shift: place a corner off the Grid).' },
   ],
   MARKER_TOOLS.map((kind) => ({ tool: kind, name: MARKER_NAMES[kind], key: 'm', hint: MARKER_HINT })),
   [{ tool: 'calibrate', name: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' }],
