@@ -86,7 +86,8 @@ export type Command =
   | { type: 'setAreaInverse'; areaId: string; inverse: boolean }
   | { type: 'addShape'; areaId: string; shape: ShapeInput }
   | { type: 'replaceShape'; areaId: string; shapeId: string; shape: ShapeInput }
-  | { type: 'moveShapeCorner'; areaId: string; shapeId: string; cornerIndex: number; to: Point }
+  /** `offGrid` keeps the corner where it is put (the DM dragged it with Shift); otherwise it snaps to the Grid. */
+  | { type: 'moveShapeCorner'; areaId: string; shapeId: string; cornerIndex: number; to: Point; offGrid?: boolean }
   | { type: 'removeShape'; areaId: string; shapeId: string }
   | { type: 'setRevealed'; areaIds: string[]; revealed: boolean }
   | { type: 'addEffectMarker'; marker: EffectMarkerInput }

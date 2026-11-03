@@ -17,8 +17,8 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
    21 × 27; the larger number goes on the image's longer side) and press **Fit Grid**, or type pixels per Square and
    offset in its panel, or click two Grid corners on the Map and enter how many Squares apart they are, then **Apply**.
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B); **Edit corners** (E) moves the corners of the selected
-   Area. Corners snap to the Grid; Shift-click a Polygon corner to place it off the Grid, and right-click or Backspace
-   takes back the last corner. Area edges have a slight soft fade on both screens. With one Area selected, new Shapes are added to it, else they make a new Area.
+   Area. Corners snap to the Grid; Shift-click a Polygon corner, or Shift-drag a corner in Edit corners, to place it
+   off the Grid, and right-click or Backspace takes back the last Polygon corner. Area edges have a slight soft fade on both screens. With one Area selected, new Shapes are added to it, else they make a new Area.
    New Areas start hidden.
 4. In play, double-click an Area to reveal/hide it (**Select** tool, S, the default). A single click only selects;
    Shift-click selects several for a bulk reveal in the right panel. Drag empty space to pan.
