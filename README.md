@@ -17,8 +17,8 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
    21 × 27; the larger number goes on the image's longer side) and press **Fit Grid**, or type pixels per Square and
    offset in its panel, or click two Grid corners on the Map and enter how many Squares apart they are, then **Apply**.
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B); **Edit corners** (E) moves the corners of the selected
-   Area. Corners snap to the Grid; Shift-click a Polygon corner to place it off the Grid, and right-click takes back
-   the last corner. Area edges have a slight soft fade on both screens. With one Area selected, new Shapes are added to it, else they make a new Area.
+   Area. Corners snap to the Grid; Shift-click a Polygon corner to place it off the Grid, and right-click or Backspace
+   takes back the last corner. Area edges have a slight soft fade on both screens. With one Area selected, new Shapes are added to it, else they make a new Area.
    New Areas start hidden.
 4. In play, double-click an Area to reveal/hide it (**Select** tool, S, the default). A single click only selects;
    Shift-click selects several for a bulk reveal in the right panel. Drag empty space to pan.
@@ -31,7 +31,7 @@ lists. Hover a rail icon for its name, shortcut and how to use it.
    from the Origin, the length sets the size and the direction the rotation; hold Shift to place it off the Grid with free
    rotation. A click places the default size. Select one to edit it in the right panel; drag to move (Shift: off the
    Grid), drag the handle at its far end (a
-   sphere's edge) to resize and turn it about its Origin, R/Shift+R to rotate, Delete to remove. Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they
+   sphere's edge) to resize and turn it about its Origin, R/Shift+R to rotate, Delete (or Backspace, unless a Polygon is being drawn) to remove. Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they
    appear or go; players watch a drag as it happens, and Esc mid-drag puts their screen back as it was. Tick
    **Hidden from players** to prepare one out of sight.
 7. In the Player Screen dialog, pick the Player Display (or Windowed) and press **Show Player Screen**, then press **Send**
