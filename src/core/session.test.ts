@@ -136,7 +136,7 @@ describe('Areas and Fog', () => {
     session.dispatch({
       type: 'addArea',
       name: 'Cave',
-      shapes: [{ kind: 'polygon', points: [{ x: 98, y: 3 }, { x: 312.5, y: 41 }, { x: 260, y: 190 }], offGrid: [false, true, false] }],
+      shapes: [{ kind: 'polygon', points: [{ x: 98, y: 3 }, { x: 312.5, y: 41, offGrid: true }, { x: 260, y: 190 }] }],
     })
 
     expect(playerSees(session).areas[0].polygons).toEqual([
@@ -262,7 +262,7 @@ describe('editing Areas', () => {
     ])
   })
 
-  it('moves a Shape corner off the Grid with offGrid, and snaps it again without', () => {
+  it('moves a Shape corner Off-Grid with offGrid, and snaps it again without', () => {
     const { session, areaId, shapeId } = sessionWithRoom()
     session.dispatch({ type: 'moveShapeCorner', areaId, shapeId, cornerIndex: 2, to: { x: 389, y: 412 }, offGrid: true })
     expect(playerSees(session).areas[0].polygons[0][2]).toEqual({ x: 389, y: 412 })
@@ -301,7 +301,7 @@ describe('Effect Markers', () => {
     expect(marker).toMatchObject({ kind: 'sphere', origin: { x: 200, y: 200 }, radiusPx: 400 })
   })
 
-  it('keeps an Origin placed or moved with Shift off the Grid, without storing the flag', () => {
+  it('keeps an Origin placed or moved with Shift Off-Grid, without storing the flag', () => {
     const session = sessionWith100pxGrid()
     const { createdId } = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 205, y: 190 }, sizeFt: 20, offGrid: true } })
     expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 205, y: 190 })
@@ -313,6 +313,31 @@ describe('Effect Markers', () => {
     // Without Shift a move snaps again.
     session.dispatch({ type: 'updateEffectMarker', markerId: createdId!, changes: { origin: { x: 333, y: 444 } } })
     expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 300, y: 400 })
+  })
+
+  it('keeps Off-Grid corners and Origins through save and load, and through undo and redo', () => {
+    const session = sessionWith100pxGrid()
+    const areaId = session.dispatch({
+      type: 'addArea',
+      name: 'Cave',
+      shapes: [{ kind: 'polygon', points: [{ x: 0, y: 0 }, { x: 312.5, y: 41, offGrid: true }, { x: 200, y: 200 }] }],
+    }).createdId!
+    const shapeId = session.dmModel().areas[0].shapes[0].id
+    session.dispatch({ type: 'moveShapeCorner', areaId, shapeId, cornerIndex: 2, to: { x: 189, y: 212 }, offGrid: true })
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 205, y: 190 }, sizeFt: 20, offGrid: true } })
+    const cave = [{ x: 0, y: 0 }, { x: 312.5, y: 41 }, { x: 189, y: 212 }]
+
+    const loaded = Session.load(session.save())
+    expect(playerSees(loaded).areas[0].polygons).toEqual([cave])
+    expect(playerSees(loaded).effectMarkers[0].origin).toEqual({ x: 205, y: 190 })
+
+    session.dispatch({ type: 'undo' }) // the Effect Marker
+    session.dispatch({ type: 'undo' }) // the corner move
+    expect(playerSees(session).areas[0].polygons[0][2]).toEqual({ x: 200, y: 200 })
+    session.dispatch({ type: 'redo' })
+    session.dispatch({ type: 'redo' })
+    expect(playerSees(session).areas[0].polygons).toEqual([cave])
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 205, y: 190 })
   })
 
   it('draws a cone from its tip, as wide at the far end as it is long', () => {

@@ -1,25 +1,12 @@
-import { snapToGrid } from '../../../../core/grid'
 import type { Point } from '../../../../core/types'
-import { emptyPreview, run, type MapTool, type PointerInput, type ToolContext } from './context'
-import { DRAG_THRESHOLD_PX } from './markerDrag'
+import { emptyPreview, offGridFlag, PointDrag, run, type MapTool, type ToolContext } from './context'
 
 /**
  * Edit corners: drag a corner of a selected Area's Shapes. It snaps to the Grid, or with Shift stays Off-Grid where
  * it is dragged; a click without a drag changes nothing.
  */
 export function cornersTool(ctx: ToolContext): MapTool {
-  let drag: {
-    areaId: string
-    shapeId: string
-    cornerIndex: number
-    startCorner: Point
-    startMap: Point
-    startScreen: Point
-    dragged: boolean
-    /** Where release puts the corner: snapped, or as dragged with Shift (`offGrid`). */
-    to: Point
-    offGrid: boolean
-  } | null = null
+  let drag: { areaId: string; shapeId: string; cornerIndex: number; corner: PointDrag } | null = null
 
   const selectedAreas = () => ctx.model().areas.filter((a) => ctx.selection().areaIds.includes(a.id))
 
@@ -39,31 +26,24 @@ export function cornersTool(ctx: ToolContext): MapTool {
     press(input) {
       const hit = cornerAt(input.map)
       if (!hit) return false
-      const { corner, ...at } = hit
-      drag = { ...at, startCorner: corner, startMap: input.map, startScreen: input.screen, dragged: false, to: corner, offGrid: false }
+      drag = { ...hit, corner: new PointDrag(hit.corner, input) }
       return true
     },
-    move(input: PointerInput) {
-      if (!drag) return
-      // A press that has not moved is a click: it leaves an Off-Grid corner where it is.
-      if (Math.hypot(input.screen.x - drag.startScreen.x, input.screen.y - drag.startScreen.y) > DRAG_THRESHOLD_PX) drag.dragged = true
-      if (!drag.dragged) return
-      const moved = { x: drag.startCorner.x + input.map.x - drag.startMap.x, y: drag.startCorner.y + input.map.y - drag.startMap.y }
-      // Shift keeps it Off-Grid; letting go of Shift mid-drag snaps it again.
-      drag.offGrid = input.shift
-      drag.to = input.shift ? moved : snapToGrid(moved, ctx.model().calibration)
+    move(input) {
+      drag?.corner.move(input, ctx.model().calibration)
     },
-    release() {
+    release(input) {
       const d = drag
       drag = null
-      if (!d?.dragged) return
+      if (!d?.corner.isDrag) return
+      d.corner.release(input, ctx.model().calibration)
       void run(ctx, {
         type: 'moveShapeCorner',
         areaId: d.areaId,
         shapeId: d.shapeId,
         cornerIndex: d.cornerIndex,
-        to: d.to,
-        ...(d.offGrid ? { offGrid: true } : {}),
+        to: d.corner.at,
+        ...offGridFlag(d.corner.offGrid),
       })
     },
     cancel() {
@@ -75,7 +55,7 @@ export function cornersTool(ctx: ToolContext): MapTool {
       for (const area of selectedAreas()) {
         for (const shape of area.shapes) for (const at of shape.points) preview.dots.push({ at, radius: 6, style: 'handle' })
       }
-      if (drag?.dragged) preview.dots.push({ at: drag.to, radius: 8, style: 'faint' })
+      if (drag?.corner.isDrag) preview.dots.push({ at: drag.corner.at, radius: 8, style: 'faint' })
       return preview
     },
   }

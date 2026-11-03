@@ -9,6 +9,7 @@ import { selectTool } from './select'
 import { viewportTool } from './viewport'
 
 export type { MapTool, MapViewCallbacks, Preview, ToolContext } from './context'
+export { pastDragThreshold } from './context'
 export { markersAsDragged } from './markerDrag'
 
 /** A fresh Tool, with nothing in progress, for the DM's pick on the tool rail. */

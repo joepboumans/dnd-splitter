@@ -731,7 +731,7 @@ export class Session {
       const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)]
       return { id, kind: 'rectangle', points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] }
     }
-    return { id, kind: 'polygon', points: input.points.map((p, i) => (input.offGrid?.[i] ? finitePoint(p) : this.snapToGrid(p))) }
+    return { id, kind: 'polygon', points: input.points.map((p) => (p.offGrid ? finitePoint(p) : this.snapToGrid(p))) }
   }
 
   /** Nearest Grid intersection, in Map pixels. */
@@ -828,7 +828,7 @@ function imageId(bytes: Uint8Array): string {
   return `map-${(h >>> 0).toString(16)}-${bytes.length}`
 }
 
-/** A copy of a point placed off the Grid, which must still be a real position. */
+/** A copy of an Off-Grid point, which must still be a real position. */
 function finitePoint(p: Point): Point {
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error('A point must have finite coordinates')
   return { x: p.x, y: p.y }
