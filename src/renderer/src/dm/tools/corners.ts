@@ -1,10 +1,12 @@
-import { snapToGrid } from '../../../../core/grid'
 import type { Point } from '../../../../core/types'
-import { emptyPreview, run, type MapTool, type ToolContext } from './context'
+import { emptyPreview, offGridFlag, PointDrag, run, type MapTool, type ToolContext } from './context'
 
-/** Edit corners: drag a corner of a selected Area's Shapes; it snaps to the Grid on release. */
+/**
+ * Edit corners: drag a corner of a selected Area's Shapes. It snaps to the Grid, or with Shift stays Off-Grid where
+ * it is dragged; a click without a drag changes nothing.
+ */
 export function cornersTool(ctx: ToolContext): MapTool {
-  let drag: { areaId: string; shapeId: string; cornerIndex: number; to: Point } | null = null
+  let drag: { areaId: string; shapeId: string; cornerIndex: number; corner: PointDrag } | null = null
 
   const selectedAreas = () => ctx.model().areas.filter((a) => ctx.selection().areaIds.includes(a.id))
 
@@ -13,7 +15,7 @@ export function cornersTool(ctx: ToolContext): MapTool {
     for (const area of selectedAreas()) {
       for (const shape of area.shapes) {
         const cornerIndex = shape.points.findIndex((c) => Math.hypot(c.x - p.x, c.y - p.y) <= radius)
-        if (cornerIndex >= 0) return { areaId: area.id, shapeId: shape.id, cornerIndex }
+        if (cornerIndex >= 0) return { areaId: area.id, shapeId: shape.id, cornerIndex, corner: shape.points[cornerIndex] }
       }
     }
     return null
@@ -24,16 +26,25 @@ export function cornersTool(ctx: ToolContext): MapTool {
     press(input) {
       const hit = cornerAt(input.map)
       if (!hit) return false
-      drag = { ...hit, to: input.map }
+      drag = { ...hit, corner: new PointDrag(hit.corner, input) }
       return true
     },
     move(input) {
-      if (drag) drag.to = input.map
+      drag?.corner.move(input, ctx.model().calibration)
     },
-    release() {
+    release(input) {
       const d = drag
       drag = null
-      if (d) void run(ctx, { type: 'moveShapeCorner', areaId: d.areaId, shapeId: d.shapeId, cornerIndex: d.cornerIndex, to: d.to })
+      if (!d?.corner.isDrag) return
+      d.corner.release(input, ctx.model().calibration)
+      void run(ctx, {
+        type: 'moveShapeCorner',
+        areaId: d.areaId,
+        shapeId: d.shapeId,
+        cornerIndex: d.cornerIndex,
+        to: d.corner.at,
+        ...offGridFlag(d.corner.offGrid),
+      })
     },
     cancel() {
       drag = null
@@ -44,7 +55,7 @@ export function cornersTool(ctx: ToolContext): MapTool {
       for (const area of selectedAreas()) {
         for (const shape of area.shapes) for (const at of shape.points) preview.dots.push({ at, radius: 6, style: 'handle' })
       }
-      if (drag) preview.dots.push({ at: snapToGrid(drag.to, ctx.model().calibration), radius: 8, style: 'faint' })
+      if (drag?.corner.isDrag) preview.dots.push({ at: drag.corner.at, radius: 8, style: 'faint' })
       return preview
     },
   }

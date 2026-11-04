@@ -33,7 +33,7 @@ The physical monitor, laid flat on the table, that the Player Screen runs Fullsc
 _Avoid_: Second monitor, table screen
 
 **Identify**:
-Briefly showing a large number on every connected monitor so the DM can tell which one is which when picking the Player Display.
+Briefly showing a large number in the top-left corner of every connected monitor so the DM can tell which one is which when picking the Player Display.
 _Avoid_: Highlight, test pattern
 
 **Player Viewport**:
@@ -61,6 +61,10 @@ _Avoid_: Battlemap, background, level
 **Grid**:
 The 5 ft Squares laid over the Map.
 
+**Off-Grid**:
+A Shape corner or Effect Marker Origin the DM placed with Shift, kept exactly where it was put instead of at the nearest Grid intersection.
+_Avoid_: Free placement, unsnapped, detached
+
 **Square**:
 One 5 ft by 5 ft cell of the Grid.
 _Avoid_: Tile, cell, hex
@@ -76,7 +80,7 @@ A named part of the Map that is revealed or hidden as one unit; made of one or m
 _Avoid_: Room, region, zone, fog area
 
 **Shape**:
-A Grid-snapped polygon or rectangle that forms part of an Area.
+A polygon or rectangle that forms part of an Area; its corners are Grid-snapped, except Off-Grid corners.
 _Avoid_: Polygon (when the Area is meant)
 
 **Inverse Area**:
@@ -94,6 +98,10 @@ _Avoid_: Explored, dimmed, visibility level
 **Fog**:
 The animated dark mist covering hidden Areas on the Player Screen; opaque to players, a translucent tint on the DM Screen.
 _Avoid_: Fog of war, mask, black-out
+
+**Soft Edge**:
+The narrow band along an Area's edge where the Fog thins out instead of stopping at a hard line.
+_Avoid_: Feather, blur, glow, fade (the reveal animation)
 
 ## Effects
 

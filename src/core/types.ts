@@ -21,17 +21,22 @@ export interface Calibration {
 
 export type Rotation = 0 | 90 | 180 | 270
 
-/** Shape input. Corners are given in Map pixels and snapped to Grid intersections. */
+/** A polygon corner as drawn: `offGrid` keeps it where it is (the DM placed it with Shift). Not stored. */
+export type CornerInput = Point & { offGrid?: boolean }
+
+/** Shape input. Corners are given in Map pixels and snapped to Grid intersections, except Off-Grid corners. */
 export type ShapeInput =
-  | { kind: 'polygon'; points: Point[] }
+  | { kind: 'polygon'; points: CornerInput[] }
   | { kind: 'rectangle'; from: Point; to: Point }
 
 export type EffectKind = 'sphere' | 'cone' | 'line' | 'cube'
 
 export interface EffectMarkerInput {
   kind: EffectKind
-  /** Map pixels; snapped to the nearest Grid intersection. */
+  /** Map pixels; snapped to the nearest Grid intersection unless `offGrid` is set. */
   origin: Point
+  /** Keeps `origin` where it is instead of snapping it: the DM placed or moved the marker with Shift. Not stored. */
+  offGrid?: boolean
   /** Sphere radius, cone length, line length or cube side, in feet. */
   sizeFt: number
   /** Line width in feet (lines only). Defaults to 5. */
@@ -81,7 +86,8 @@ export type Command =
   | { type: 'setAreaInverse'; areaId: string; inverse: boolean }
   | { type: 'addShape'; areaId: string; shape: ShapeInput }
   | { type: 'replaceShape'; areaId: string; shapeId: string; shape: ShapeInput }
-  | { type: 'moveShapeCorner'; areaId: string; shapeId: string; cornerIndex: number; to: Point }
+  /** `offGrid` keeps the corner where it is put (the DM dragged it with Shift); otherwise it snaps to the Grid. */
+  | { type: 'moveShapeCorner'; areaId: string; shapeId: string; cornerIndex: number; to: Point; offGrid?: boolean }
   | { type: 'removeShape'; areaId: string; shapeId: string }
   | { type: 'setRevealed'; areaIds: string[]; revealed: boolean }
   | { type: 'addEffectMarker'; marker: EffectMarkerInput }

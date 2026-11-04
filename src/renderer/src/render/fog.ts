@@ -4,6 +4,7 @@ import { sameRect } from './extent'
 import { drawGrid } from './grid'
 import { InverseRegion } from './inverseRegion'
 import { MistFilter } from './mistFilter'
+import { holeBlend, setSoftEdgeWidth, softEdgeBlur } from './softEdge'
 
 export interface AreaFog {
   id: string
@@ -43,6 +44,8 @@ interface OutsideHole {
 }
 
 const MAX_MASK_SIZE = 2048
+/** How wide an Area's Soft Edge is, as a fraction of a Square: a narrow band rather than a hard cut. */
+const SOFT_EDGE_SQUARES = 0.03
 
 /**
  * Fog over everything that is not a revealed Area. On the Player Screen it is opaque animated mist that fades out over
@@ -51,6 +54,11 @@ const MAX_MASK_SIZE = 2048
  * Past the Map edge nothing is drawn, except where an Inverse Area reaches: there the Backdrop (`backdrop`, which goes
  * under the Map) shows its colour and the Grid, under Fog while that Area is hidden. That part is drawn over an extent
  * around the Map (`setExtent`) into a mask of its own, so the Fog over the Map keeps its full resolution.
+ *
+ * Areas have a Soft Edge (`setSquareSize`): the Fog thins out over a narrow band instead of stopping at a hard
+ * line. Ordinary holes are blurred together as they are erased; an Inverse Area's region, which covers the whole Map,
+ * has the blur baked into its texture, so the reveal animation does not re-blur it every frame. The Map edge itself
+ * stays sharp.
  */
 export class FogLayer {
   readonly view = new Container()
@@ -60,6 +68,9 @@ export class FogLayer {
   private readonly mapFog = new Sprite()
   private readonly maskScene = new Container()
   private readonly cover = new Graphics()
+  /** Every ordinary Area's hole over the Map, blurred together and then erased from `cover`. */
+  private readonly holeLayer = new Container()
+  private readonly holeBlur = softEdgeBlur()
   private readonly holes = new Map<string, AreaHole>()
   private maskTexture: RenderTexture | null = null
   private maskScale = 1
@@ -79,6 +90,8 @@ export class FogLayer {
   /** The Fog past the Map edge: the reach, less the revealed Inverse Areas. */
   private readonly outsideScene = new Container()
   private readonly outsideCover = new Sprite()
+  /** Map pixels per Square, which sets how wide the Soft Edge is. */
+  private pixelsPerSquare = 0
   private outsideTexture: RenderTexture | null = null
   private readonly outsideFog = new Sprite()
   private readonly backdropFill = new Sprite()
@@ -93,7 +106,8 @@ export class FogLayer {
     mode: 'player' | 'dm',
     private readonly fadeMs = mode === 'player' ? 1000 : 0,
   ) {
-    this.maskScene.addChild(this.cover)
+    this.holeLayer.filters = [this.holeBlur]
+    this.maskScene.addChild(this.cover, this.holeLayer)
     this.mapCut.blendMode = 'erase'
     this.outsideScene.addChild(this.outsideCover)
     this.view.addChild(this.mapFog, this.outsideFog)
@@ -127,7 +141,31 @@ export class FogLayer {
     this.mapFog.texture = this.maskTexture
     this.mapFog.scale.set(1 / this.maskScale)
     for (const hole of this.holes.values()) this.drawInverse(hole)
+    this.updateSoftEdge()
     this.dirty = true
+  }
+
+  /** The Grid's Map pixels per Square, so the Soft Edge covers the same part of a Square at any Map resolution. */
+  setSquareSize(pixelsPerSquare: number) {
+    if (pixelsPerSquare === this.pixelsPerSquare) return
+    this.pixelsPerSquare = pixelsPerSquare
+    this.updateSoftEdge()
+    this.dirty = true
+    this.outsideDirty = true
+  }
+
+  /** How wide the Soft Edge is, in Map pixels. */
+  private get softEdgePx(): number {
+    return this.pixelsPerSquare * SOFT_EDGE_SQUARES
+  }
+
+  /** The blur is in mask texels. Inverse Areas bake the Soft Edge into their regions, so those are redrawn too. */
+  private updateSoftEdge() {
+    setSoftEdgeWidth(this.holeBlur, this.softEdgePx * this.maskScale)
+    for (const hole of this.holes.values()) {
+      if (hole.region) this.drawInverse(hole)
+      else hole.display.blendMode = holeBlend(this.holeBlur)
+    }
   }
 
   /**
@@ -163,6 +201,7 @@ export class FogLayer {
       .rect(inset, inset, Math.max(0, this.mapWidth - 2 * inset), Math.max(0, this.mapHeight - 2 * inset))
       .fill(0xffffff)
     for (const hole of this.holes.values()) this.drawInverse(hole)
+    this.updateSoftEdge()
     this.drawBackdropGrid()
     this.outsideDirty = true
   }
@@ -228,8 +267,14 @@ export class FogLayer {
   private newHole(inverse: boolean, opening: number, target: number): AreaHole {
     const region = inverse ? new InverseRegion(this.renderer) : null
     const display = region ? region.sprite : new Graphics()
-    display.blendMode = 'erase'
-    this.maskScene.addChild(display)
+    if (region) {
+      // Its Soft Edge is baked in already: erased straight from the Fog.
+      display.blendMode = 'erase'
+      this.maskScene.addChild(display)
+    } else {
+      display.blendMode = holeBlend(this.holeBlur)
+      this.holeLayer.addChild(display)
+    }
     let outside: OutsideHole | null = null
     if (inverse) {
       outside = { region: new InverseRegion(this.renderer), reach: new Sprite(), hole: new Sprite() }
@@ -249,10 +294,10 @@ export class FogLayer {
 
   /** An Inverse Area's hole: the Map outside its Shapes at the mask's resolution, and the same past the Map edge. */
   private drawInverse(hole: AreaHole) {
-    hole.region?.draw(hole.polygons, { x: 0, y: 0, width: this.mapWidth, height: this.mapHeight }, this.maskScale)
+    hole.region?.draw(hole.polygons, { x: 0, y: 0, width: this.mapWidth, height: this.mapHeight }, this.maskScale, this.softEdgePx)
     const outside = hole.outside
     if (!outside || !this.extent) return
-    outside.region.draw(hole.polygons, this.extent, this.outsideScale)
+    outside.region.draw(hole.polygons, this.extent, this.outsideScale, this.softEdgePx)
     const texture = outside.region.texture
     for (const sprite of [outside.reach, outside.hole]) {
       if (texture) sprite.texture = texture

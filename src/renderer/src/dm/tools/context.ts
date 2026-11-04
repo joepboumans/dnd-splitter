@@ -1,7 +1,8 @@
 // The seam between the DM Screen's map view and its Tools. MapView owns the pixi scene and the DM's own view (pan,
 // zoom); a Tool owns what a press, drag and release mean while it is active, and says what to preview. Tools never
 // touch pixi, so they are tested with a fake context.
-import type { Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
+import { snapToGrid } from '../../../../core/grid'
+import type { Calibration, Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import type { Selection } from '../selectTool'
 
@@ -69,6 +70,8 @@ export interface MapTool {
   /** A pan this Tool declined that ended without moving: a plain click on the Map. */
   click?(input: PointerInput): void
   doubleClick?(map: Point): void
+  /** Right-click (no drag) or Backspace: takes back the last thing clicked out. Returns whether it did. */
+  takeBack?(): boolean
   /** The mouse wheel over the Map. Returns true when the Tool used it, so the DM's view does not zoom. */
   wheel?(map: Point, delta: Point, shift: boolean): boolean
   /** Enter: finishes what is drawn. Returns whether it did. */
@@ -103,4 +106,59 @@ export async function run(ctx: ToolContext, command: Command): Promise<string | 
 
 export function samePoint(a: Point, b: Point): boolean {
   return a.x === b.x && a.y === b.y
+}
+
+/** How far the pointer moves (screen pixels) before a press counts as a drag rather than a click. */
+export const DRAG_THRESHOLD_PX = 4
+
+/** Whether the pointer has moved from `start` (screen pixels) far enough to be a drag. */
+export function pastDragThreshold(start: Point, screen: Point): boolean {
+  return Math.hypot(screen.x - start.x, screen.y - start.y) > DRAG_THRESHOLD_PX
+}
+
+/** The Off-Grid flag for a command: present only when set, so commands without Shift stay as they were. */
+export function offGridFlag(on: boolean): { offGrid?: true } {
+  return on ? { offGrid: true } : {}
+}
+
+/**
+ * Dragging one point (a Shape corner, an Effect Marker's Origin) by the pointer. A press that does not pass the drag
+ * threshold is a click and leaves the point where it is, Off-Grid or not. Once dragged, the point snaps to the Grid,
+ * or with Shift stays Off-Grid where it is dragged; Shift is read on every move and again at release.
+ */
+export class PointDrag {
+  private dragged = false
+  private moved: Point
+  /** Where the point is: snapped, or Off-Grid as dragged with Shift. */
+  at: Point
+  offGrid = false
+
+  constructor(
+    private readonly start: Point,
+    private readonly press: PointerInput,
+  ) {
+    this.moved = this.at = start
+  }
+
+  /** Whether the press has become a drag, so releasing it moves the point. */
+  get isDrag(): boolean {
+    return this.dragged
+  }
+
+  move(input: PointerInput, calibration: Calibration) {
+    if (pastDragThreshold(this.press.screen, input.screen)) this.dragged = true
+    if (!this.dragged) return
+    this.moved = { x: this.start.x + input.map.x - this.press.map.x, y: this.start.y + input.map.y - this.press.map.y }
+    this.place(input.shift, calibration)
+  }
+
+  /** At release: what Shift says now wins, even without a move since it changed. */
+  release(input: PointerInput, calibration: Calibration) {
+    if (this.dragged) this.place(input.shift, calibration)
+  }
+
+  private place(shift: boolean, calibration: Calibration) {
+    this.offGrid = shift
+    this.at = shift ? this.moved : snapToGrid(this.moved, calibration)
+  }
 }

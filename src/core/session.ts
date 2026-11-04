@@ -382,7 +382,7 @@ export class Session {
         const area = this.area(command.areaId)
         const shape = area.shapes[this.shapeIndex(area, command.shapeId)]
         if (!(command.cornerIndex >= 0 && command.cornerIndex < shape.points.length)) throw new Error('No such corner')
-        shape.points[command.cornerIndex] = this.snapToGrid(command.to)
+        shape.points[command.cornerIndex] = command.offGrid ? finitePoint(command.to) : this.snapToGrid(command.to)
         // A rectangle with a moved corner is no longer a rectangle.
         shape.kind = 'polygon'
         return {}
@@ -705,7 +705,7 @@ export class Session {
       if (!(v > 0) || !Number.isFinite(v)) throw new Error(`${what} must be a positive number of feet`)
       return v
     }
-    if (changes.origin) marker.origin = this.snapToGrid(changes.origin)
+    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : this.snapToGrid(changes.origin)
     if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
     if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
     if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)
@@ -731,7 +731,7 @@ export class Session {
       const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)]
       return { id, kind: 'rectangle', points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] }
     }
-    return { id, kind: 'polygon', points: input.points.map((p) => this.snapToGrid(p)) }
+    return { id, kind: 'polygon', points: input.points.map((p) => (p.offGrid ? finitePoint(p) : this.snapToGrid(p))) }
   }
 
   /** Nearest Grid intersection, in Map pixels. */
@@ -826,4 +826,10 @@ function imageId(bytes: Uint8Array): string {
     h = Math.imul(h, 0x01000193)
   }
   return `map-${(h >>> 0).toString(16)}-${bytes.length}`
+}
+
+/** A copy of an Off-Grid point, which must still be a real position. */
+function finitePoint(p: Point): Point {
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error('A point must have finite coordinates')
+  return { x: p.x, y: p.y }
 }

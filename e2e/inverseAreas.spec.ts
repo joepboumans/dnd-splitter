@@ -1,29 +1,11 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
 // 30 x 20 Squares of 70 px, so the Player Viewport (about 20 x 11 Squares) fits inside the Map.
 const MAP = { width: 2100, height: 1400 }
 const GREEN: [number, number, number] = [60, 90, 60]
-
-/** The colour players see at a fraction of the Player Screen's width and height. */
-async function playerPixel(player: Page, dm: Page, fx: number, fy: number): Promise<number[]> {
-  const shot = (await player.screenshot()).toString('base64')
-  return dm.evaluate(
-    async ({ shot, fx, fy }) => {
-      const image = new Image()
-      image.src = `data:image/png;base64,${shot}`
-      await image.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = image.width
-      canvas.height = image.height
-      const context = canvas.getContext('2d')!
-      context.drawImage(image, 0, 0)
-      return [...context.getImageData(Math.round(image.width * fx), Math.round(image.height * fy), 1, 1).data.slice(0, 3)]
-    },
-    { shot, fx, fy },
-  )
-}
 
 const isMapGreen = (rgb: number[]) => rgb.every((v, i) => Math.abs(v - GREEN[i]) <= 6)
 
