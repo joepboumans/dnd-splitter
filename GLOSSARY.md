@@ -1,11 +1,11 @@
 # DnD Splitter
 
-A two-screen battlemap for in-person D&D: the DM controls the map on one screen while a second, flat-laid monitor shows the players only what has been revealed.
+A two-screen battlemap for in-person D&D. The DM controls the map on one screen, and a second monitor laid flat on the table shows the players only what the DM has revealed.
 
 ## Screens
 
 **DM Screen**:
-The window the DM works in; shows the whole Map, hidden Areas included, and holds every control.
+The window the DM works in. It shows the whole Map, hidden Areas included, and holds every control.
 _Avoid_: Admin view, GM view, main window
 
 **Player Screen**:
@@ -17,7 +17,7 @@ Whether the Player Screen is Hidden (not open, as at startup), Windowed (a norma
 _Avoid_: Open/closed, visible
 
 **Send**:
-Making the Player Screen show the DM Screen's current state; apart from Effect Markers, the Player Screen changes at no other time.
+Making the Player Screen show the DM Screen's current state. Apart from Effect Markers, the Player Screen changes at no other time.
 _Avoid_: Push, sync, update player view
 
 **Unsent Changes**:
@@ -25,7 +25,7 @@ Edits on the DM Screen that players cannot see yet because the DM has not Sent t
 _Avoid_: Pending, draft, dirty
 
 **Revert**:
-Discarding all Unsent Changes so the DM Screen matches what players see again; Effect Markers are left as they are.
+Discarding all Unsent Changes so the DM Screen matches what players see again. Revert leaves Effect Markers as they are.
 _Avoid_: Reset, discard, rollback
 
 **Player Display**:
@@ -41,11 +41,11 @@ The rectangle of the Map currently shown on the Player Screen, sized by Table Sc
 _Avoid_: Camera, player window
 
 **Table Scale**:
-The rule that one Square measures one inch on the Player Display's glass, derived from the display's diagonal and resolution. The resolution is detected from the Player Display unless the DM overrides it. It is the default and the combat mode; only a Player Zoom other than 1× departs from it.
+The rule that one Square measures one inch on the Player Display's glass. The app works it out from the display's diagonal and resolution, and detects the resolution from the Player Display unless the DM overrides it. Table Scale is the default and the combat mode. Only a Player Zoom other than 1× departs from it.
 _Avoid_: Zoom, real scale
 
 **Player Zoom**:
-An explicit override of Table Scale for showing off the Map: 1× is Table Scale, ½× shows twice as many Squares each way. It snaps to notches from 2× down to ⅛×, and Fit Map sets the zoom that shows the whole Map.
+An explicit override of Table Scale for showing off the Map. 1× is Table Scale, and ½× shows twice as many Squares each way. It snaps to notches from 2× down to ⅛×, and Fit Map sets the zoom that shows the whole Map.
 _Avoid_: Zoom (alone), scale
 
 ## Map
@@ -70,21 +70,21 @@ One 5 ft by 5 ft cell of the Grid.
 _Avoid_: Tile, cell, hex
 
 **Calibration**:
-The fit of the Grid to the Map image: pixels per Square plus offset, either read from a `.dd2vtt` file or set by the DM.
+The fit of the Grid to the Map image, as pixels per Square plus an offset. The app reads it from a `.dd2vtt` file, or the DM sets it.
 _Avoid_: Alignment, grid setup
 
 ## Visibility
 
 **Area**:
-A named part of the Map that is revealed or hidden as one unit; made of one or more Shapes.
+A named part of the Map that the DM reveals or hides as one unit. It is made of one or more Shapes.
 _Avoid_: Room, region, zone, fog area
 
 **Shape**:
-A polygon or rectangle that forms part of an Area; its corners are Grid-snapped, except Off-Grid corners.
+A polygon or rectangle that forms part of an Area. Its corners snap to the Grid, except Off-Grid corners.
 _Avoid_: Polygon (when the Area is meant)
 
 **Inverse Area**:
-An Area that covers the Map outside the union of its Shapes instead of inside them; where it reaches past the Map edge, the Backdrop shows.
+An Area that covers the Map outside the union of its Shapes instead of inside them. Where it reaches past the Map edge, the Backdrop shows.
 _Avoid_: Outside area, negative area, inverted mask
 
 **Backdrop**:
@@ -92,11 +92,11 @@ The flat colour shown beyond the Map edge, with the Grid continuing over it, whe
 _Avoid_: Background (reserved for the app's own window colours), border, padding
 
 **Reveal State**:
-Whether an Area is revealed or hidden; there is no third state.
+Whether an Area is revealed or hidden. There is no third state.
 _Avoid_: Explored, dimmed, visibility level
 
 **Fog**:
-The animated dark mist covering hidden Areas on the Player Screen; opaque to players, a translucent tint on the DM Screen.
+The animated dark mist covering hidden Areas. It is opaque on the Player Screen and a translucent tint on the DM Screen.
 _Avoid_: Fog of war, mask, black-out
 
 **Soft Edge**:

@@ -1,5 +1,5 @@
 # Predefined Areas instead of painted fog
 
-Hiding works by Areas the DM draws during prep (Grid-snapped Shapes) that are revealed or hidden as a whole, not by brushing fog on and off. In practice painted fog is slow to clear and clunky mid-session; one click per Area keeps play fast. Consequence: there is no partial reveal of an Area, and no explored/dimmed state.
+The DM hides parts of the Map by drawing Areas from Grid-snapped Shapes during prep, then reveals or hides each Area as a whole. There is no brushing fog on and off. Painted fog is slow to clear and awkward mid-session, while revealing an Area takes one click. As a result, an Area cannot be partly revealed, and there is no explored or dimmed state.
 
 Amendment: Shape corners snap to the Grid by default, but the DM can place a corner Off-Grid with Shift (see GLOSSARY.md). This does not change the decision above.
