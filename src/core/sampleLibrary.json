@@ -6,111 +6,466 @@
       "id": "goblin",
       "name": "Goblin",
       "size": "small",
+      "type": "humanoid (goblinoid), neutral evil",
       "ac": 15,
+      "acNote": "leather armor, shield",
       "hp": 7,
+      "hpFormula": "2d6",
       "speed": "30 ft.",
+      "abilities": {
+        "str": 8,
+        "dex": 14,
+        "con": 10,
+        "int": 10,
+        "wis": 8,
+        "cha": 8
+      },
+      "skills": {
+        "Stealth": 6
+      },
+      "senses": "darkvision 60 ft., passive Perception 9",
+      "languages": "Common, Goblin",
+      "challenge": "1/4 (50 XP)",
       "colour": "#5b8c3a",
-      "text": "Nimble Escape. The goblin can take the Disengage or Hide action as a bonus action on each of its turns.\nScimitar. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage.\nShortbow. Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+      "traits": [
+        {
+          "name": "Nimble Escape",
+          "text": "The goblin can take the Disengage or Hide action as a bonus action on each of its turns."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Scimitar",
+          "text": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage."
+        },
+        {
+          "name": "Shortbow",
+          "text": "Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+        }
+      ]
     },
     {
       "id": "orc",
       "name": "Orc",
       "size": "medium",
+      "type": "humanoid (orc), chaotic evil",
       "ac": 13,
+      "acNote": "hide armor",
       "hp": 15,
+      "hpFormula": "2d8 + 6",
       "speed": "30 ft.",
+      "abilities": {
+        "str": 16,
+        "dex": 12,
+        "con": 16,
+        "int": 7,
+        "wis": 11,
+        "cha": 10
+      },
+      "skills": {
+        "Intimidation": 2
+      },
+      "senses": "darkvision 60 ft., passive Perception 10",
+      "languages": "Common, Orc",
+      "challenge": "1/2 (100 XP)",
       "colour": "#6b7f3a",
-      "text": "Aggressive. As a bonus action, the orc can move up to its speed toward a hostile creature that it can see.\nGreataxe. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 9 (1d12 + 3) slashing damage.\nJavelin. Melee or Ranged Weapon Attack: +5 to hit, reach 5 ft. or range 30/120 ft., one target. Hit: 6 (1d6 + 3) piercing damage."
+      "traits": [
+        {
+          "name": "Aggressive",
+          "text": "As a bonus action, the orc can move up to its speed toward a hostile creature that it can see."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Greataxe",
+          "text": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 9 (1d12 + 3) slashing damage."
+        },
+        {
+          "name": "Javelin",
+          "text": "Melee or Ranged Weapon Attack: +5 to hit, reach 5 ft. or range 30/120 ft., one target. Hit: 6 (1d6 + 3) piercing damage."
+        }
+      ]
     },
     {
       "id": "skeleton",
       "name": "Skeleton",
       "size": "medium",
+      "type": "undead, lawful evil",
       "ac": 13,
+      "acNote": "armor scraps",
       "hp": 13,
+      "hpFormula": "2d8 + 4",
       "speed": "30 ft.",
+      "abilities": {
+        "str": 10,
+        "dex": 14,
+        "con": 15,
+        "int": 6,
+        "wis": 8,
+        "cha": 5
+      },
+      "damageVulnerabilities": "bludgeoning",
+      "damageImmunities": "poison",
+      "conditionImmunities": "exhaustion, poisoned",
+      "senses": "darkvision 60 ft., passive Perception 9",
+      "languages": "understands all languages it knew in life but can't speak",
+      "challenge": "1/4 (50 XP)",
       "colour": "#c9c2a8",
-      "text": "Damage Vulnerabilities: bludgeoning. Damage Immunities: poison.\nShortsword. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage.\nShortbow. Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+      "actions": [
+        {
+          "name": "Shortsword",
+          "text": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+        },
+        {
+          "name": "Shortbow",
+          "text": "Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+        }
+      ]
     },
     {
       "id": "zombie",
       "name": "Zombie",
       "size": "medium",
+      "type": "undead, neutral evil",
       "ac": 8,
       "hp": 22,
+      "hpFormula": "3d8 + 9",
       "speed": "20 ft.",
+      "abilities": {
+        "str": 13,
+        "dex": 6,
+        "con": 16,
+        "int": 3,
+        "wis": 6,
+        "cha": 5
+      },
+      "savingThrows": {
+        "wis": 0
+      },
+      "damageImmunities": "poison",
+      "conditionImmunities": "poisoned",
+      "senses": "darkvision 60 ft., passive Perception 8",
+      "languages": "understands the languages it knew in life but can't speak",
+      "challenge": "1/4 (50 XP)",
       "colour": "#5f6b4e",
-      "text": "Undead Fortitude. If damage reduces the zombie to 0 hit points, it must make a Constitution saving throw with a DC of 5 + the damage taken, unless the damage is radiant or from a critical hit. On a success, the zombie drops to 1 hit point instead.\nSlam. Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) bludgeoning damage."
+      "traits": [
+        {
+          "name": "Undead Fortitude",
+          "text": "If damage reduces the zombie to 0 hit points, it must make a Constitution saving throw with a DC of 5 + the damage taken, unless the damage is radiant or from a critical hit. On a success, the zombie drops to 1 hit point instead."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Slam",
+          "text": "Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) bludgeoning damage."
+        }
+      ]
     },
     {
       "id": "wolf",
       "name": "Wolf",
       "size": "medium",
+      "type": "beast, unaligned",
       "ac": 13,
+      "acNote": "natural armor",
       "hp": 11,
+      "hpFormula": "2d8 + 2",
       "speed": "40 ft.",
+      "abilities": {
+        "str": 12,
+        "dex": 15,
+        "con": 12,
+        "int": 3,
+        "wis": 12,
+        "cha": 6
+      },
+      "skills": {
+        "Perception": 3,
+        "Stealth": 4
+      },
+      "senses": "passive Perception 13",
+      "languages": "—",
+      "challenge": "1/4 (50 XP)",
       "colour": "#7d7468",
-      "text": "Keen Hearing and Smell. Advantage on Wisdom (Perception) checks that rely on hearing or smell.\nPack Tactics. Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 ft. of the creature and the ally isn't incapacitated.\nBite. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d4 + 2) piercing damage. If the target is a creature, it must succeed on a DC 11 Strength saving throw or be knocked prone."
+      "traits": [
+        {
+          "name": "Keen Hearing and Smell",
+          "text": "The wolf has advantage on Wisdom (Perception) checks that rely on hearing or smell."
+        },
+        {
+          "name": "Pack Tactics",
+          "text": "The wolf has advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 feet of the creature and the ally isn't incapacitated."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Bite",
+          "text": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d4 + 2) piercing damage. If the target is a creature, it must succeed on a DC 11 Strength saving throw or be knocked prone."
+        }
+      ]
     },
     {
       "id": "giant-rat",
       "name": "Giant Rat",
       "size": "small",
+      "type": "beast, unaligned",
       "ac": 12,
       "hp": 7,
+      "hpFormula": "2d6",
       "speed": "30 ft.",
+      "abilities": {
+        "str": 7,
+        "dex": 15,
+        "con": 11,
+        "int": 2,
+        "wis": 10,
+        "cha": 4
+      },
+      "senses": "darkvision 60 ft., passive Perception 10",
+      "languages": "—",
+      "challenge": "1/8 (25 XP)",
       "colour": "#6e5a4b",
-      "text": "Keen Smell. Advantage on Wisdom (Perception) checks that rely on smell.\nPack Tactics. Advantage on an attack roll against a creature if at least one of the rat's allies is within 5 ft. of the creature and the ally isn't incapacitated.\nBite. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 4 (1d4 + 2) piercing damage."
+      "traits": [
+        {
+          "name": "Keen Smell",
+          "text": "The rat has advantage on Wisdom (Perception) checks that rely on smell."
+        },
+        {
+          "name": "Pack Tactics",
+          "text": "The rat has advantage on an attack roll against a creature if at least one of the rat's allies is within 5 feet of the creature and the ally isn't incapacitated."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Bite",
+          "text": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 4 (1d4 + 2) piercing damage."
+        }
+      ]
     },
     {
       "id": "bandit",
       "name": "Bandit",
       "size": "medium",
+      "type": "humanoid (any race), any non-lawful alignment",
       "ac": 12,
+      "acNote": "leather armor",
       "hp": 11,
+      "hpFormula": "2d8 + 2",
       "speed": "30 ft.",
+      "abilities": {
+        "str": 11,
+        "dex": 12,
+        "con": 12,
+        "int": 10,
+        "wis": 10,
+        "cha": 10
+      },
+      "senses": "passive Perception 10",
+      "languages": "any one language (usually Common)",
+      "challenge": "1/8 (25 XP)",
       "colour": "#8a5a3c",
-      "text": "Scimitar. Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) slashing damage.\nLight Crossbow. Ranged Weapon Attack: +3 to hit, range 80/320 ft., one target. Hit: 5 (1d8 + 1) piercing damage."
+      "actions": [
+        {
+          "name": "Scimitar",
+          "text": "Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) slashing damage."
+        },
+        {
+          "name": "Light Crossbow",
+          "text": "Ranged Weapon Attack: +3 to hit, range 80/320 ft., one target. Hit: 5 (1d8 + 1) piercing damage."
+        }
+      ]
     },
     {
       "id": "cat",
       "name": "Cat",
       "size": "tiny",
+      "type": "beast, unaligned",
       "ac": 12,
       "hp": 2,
+      "hpFormula": "1d4",
       "speed": "40 ft., climb 30 ft.",
+      "abilities": {
+        "str": 3,
+        "dex": 15,
+        "con": 10,
+        "int": 3,
+        "wis": 12,
+        "cha": 7
+      },
+      "skills": {
+        "Perception": 3,
+        "Stealth": 4
+      },
+      "senses": "passive Perception 13",
+      "languages": "—",
+      "challenge": "0 (10 XP)",
       "colour": "#b08850",
-      "text": "Keen Smell. Advantage on Wisdom (Perception) checks that rely on smell.\nClaws. Melee Weapon Attack: +0 to hit, reach 5 ft., one target. Hit: 1 slashing damage."
+      "traits": [
+        {
+          "name": "Keen Smell",
+          "text": "The cat has advantage on Wisdom (Perception) checks that rely on smell."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Claws",
+          "text": "Melee Weapon Attack: +0 to hit, reach 5 ft., one target. Hit: 1 slashing damage."
+        }
+      ]
     },
     {
       "id": "ogre",
       "name": "Ogre",
       "size": "large",
+      "type": "giant, chaotic evil",
       "ac": 11,
+      "acNote": "hide armor",
       "hp": 59,
+      "hpFormula": "7d10 + 21",
       "speed": "40 ft.",
+      "abilities": {
+        "str": 19,
+        "dex": 8,
+        "con": 16,
+        "int": 5,
+        "wis": 7,
+        "cha": 7
+      },
+      "senses": "darkvision 60 ft., passive Perception 8",
+      "languages": "Common, Giant",
+      "challenge": "2 (450 XP)",
       "colour": "#9a7b4f",
-      "text": "Greatclub. Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 13 (2d8 + 4) bludgeoning damage.\nJavelin. Melee or Ranged Weapon Attack: +6 to hit, reach 5 ft. or range 30/120 ft., one target. Hit: 11 (2d6 + 4) piercing damage."
+      "actions": [
+        {
+          "name": "Greatclub",
+          "text": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 13 (2d8 + 4) bludgeoning damage."
+        },
+        {
+          "name": "Javelin",
+          "text": "Melee or Ranged Weapon Attack: +6 to hit, reach 5 ft. or range 30/120 ft., one target. Hit: 11 (2d6 + 4) piercing damage."
+        }
+      ]
     },
     {
       "id": "hill-giant",
       "name": "Hill Giant",
       "size": "huge",
+      "type": "giant, chaotic evil",
       "ac": 13,
+      "acNote": "natural armor",
       "hp": 105,
+      "hpFormula": "10d12 + 40",
       "speed": "40 ft.",
+      "abilities": {
+        "str": 21,
+        "dex": 8,
+        "con": 19,
+        "int": 5,
+        "wis": 9,
+        "cha": 6
+      },
+      "skills": {
+        "Perception": 2
+      },
+      "senses": "passive Perception 12",
+      "languages": "Giant",
+      "challenge": "5 (1,800 XP)",
       "colour": "#a0784a",
-      "text": "Multiattack. The giant makes two greatclub attacks.\nGreatclub. Melee Weapon Attack: +8 to hit, reach 10 ft., one target. Hit: 18 (3d8 + 5) bludgeoning damage.\nRock. Ranged Weapon Attack: +8 to hit, range 60/240 ft., one target. Hit: 21 (3d10 + 5) bludgeoning damage."
+      "actions": [
+        {
+          "name": "Multiattack",
+          "text": "The giant makes two greatclub attacks."
+        },
+        {
+          "name": "Greatclub",
+          "text": "Melee Weapon Attack: +8 to hit, reach 10 ft., one target. Hit: 18 (3d8 + 5) bludgeoning damage."
+        },
+        {
+          "name": "Rock",
+          "text": "Ranged Weapon Attack: +8 to hit, range 60/240 ft., one target. Hit: 21 (3d10 + 5) bludgeoning damage."
+        }
+      ]
     },
     {
       "id": "ancient-red-dragon",
       "name": "Ancient Red Dragon",
       "size": "gargantuan",
+      "type": "dragon, chaotic evil",
       "ac": 22,
+      "acNote": "natural armor",
       "hp": 546,
+      "hpFormula": "28d20 + 252",
       "speed": "40 ft., climb 40 ft., fly 80 ft.",
+      "abilities": {
+        "str": 30,
+        "dex": 10,
+        "con": 29,
+        "int": 18,
+        "wis": 15,
+        "cha": 23
+      },
+      "savingThrows": {
+        "dex": 7,
+        "con": 16,
+        "wis": 9,
+        "cha": 13
+      },
+      "skills": {
+        "Perception": 16,
+        "Stealth": 7
+      },
+      "damageImmunities": "fire",
+      "senses": "blindsight 60 ft., darkvision 120 ft., passive Perception 26",
+      "languages": "Common, Draconic",
+      "challenge": "24 (62,000 XP)",
       "colour": "#a3261c",
-      "text": "Legendary Resistance (3/Day). If the dragon fails a saving throw, it can choose to succeed instead.\nMultiattack. The dragon can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws.\nFire Breath (Recharge 5-6). The dragon exhales fire in a 90-foot cone. Each creature in that area must make a DC 24 Dexterity saving throw, taking 91 (26d6) fire damage on a failed save, or half as much damage on a successful one."
+      "traits": [
+        {
+          "name": "Legendary Resistance (3/Day)",
+          "text": "If the dragon fails a saving throw, it can choose to succeed instead."
+        }
+      ],
+      "actions": [
+        {
+          "name": "Multiattack",
+          "text": "The dragon can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws."
+        },
+        {
+          "name": "Bite",
+          "text": "Melee Weapon Attack: +17 to hit, reach 15 ft., one target. Hit: 21 (2d10 + 10) piercing damage plus 14 (4d6) fire damage."
+        },
+        {
+          "name": "Claw",
+          "text": "Melee Weapon Attack: +17 to hit, reach 10 ft., one target. Hit: 17 (2d6 + 10) slashing damage."
+        },
+        {
+          "name": "Tail",
+          "text": "Melee Weapon Attack: +17 to hit, reach 20 ft., one target. Hit: 19 (2d8 + 10) bludgeoning damage."
+        },
+        {
+          "name": "Frightful Presence",
+          "text": "Each creature of the dragon's choice that is within 120 feet of the dragon and aware of it must succeed on a DC 21 Wisdom saving throw or become frightened for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. If a creature's saving throw is successful or the effect ends for it, the creature is immune to the dragon's Frightful Presence for the next 24 hours."
+        },
+        {
+          "name": "Fire Breath (Recharge 5–6)",
+          "text": "The dragon exhales fire in a 90-foot cone. Each creature in that area must make a DC 24 Dexterity saving throw, taking 91 (26d6) fire damage on a failed save, or half as much damage on a successful one."
+        }
+      ],
+      "legendaryActionsPerRound": 3,
+      "legendaryActions": [
+        {
+          "name": "Detect",
+          "text": "The dragon makes a Wisdom (Perception) check."
+        },
+        {
+          "name": "Tail Attack",
+          "text": "The dragon makes a tail attack."
+        },
+        {
+          "name": "Wing Attack (Costs 2 Actions)",
+          "text": "The dragon beats its wings. Each creature within 15 feet of the dragon must succeed on a DC 25 Dexterity saving throw or take 17 (2d6 + 10) bludgeoning damage and be knocked prone. The dragon can then fly up to half its flying speed."
+        }
+      ]
     }
   ]
 }

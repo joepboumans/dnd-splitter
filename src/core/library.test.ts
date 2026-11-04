@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyLibraryJson, fitWithin, imageNeedsPreparing, parseLibrary, preparedImagePath, searchStatBlocks, withStatBlockImage } from './library'
+import { abilityModifier, emptyLibraryJson, formatBonus, fitWithin, imageNeedsPreparing, parseLibrary, preparedImagePath, searchStatBlocks, withStatBlockImage } from './library'
 import sample from './sampleLibrary.json'
 
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.' }
@@ -46,6 +46,50 @@ describe('parseLibrary', () => {
     expect(parsed.ok && parsed.errors).toHaveLength(1)
   })
 
+  it('reads the full stat block sections', () => {
+    const full = {
+      ...goblin,
+      type: 'humanoid (goblinoid), neutral evil',
+      acNote: 'leather armor, shield',
+      hpFormula: '2d6',
+      abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 },
+      savingThrows: { dex: 4 },
+      skills: { Stealth: 6 },
+      damageVulnerabilities: 'bludgeoning',
+      damageResistances: 'cold',
+      damageImmunities: 'poison',
+      conditionImmunities: 'poisoned',
+      senses: 'darkvision 60 ft., passive Perception 9',
+      languages: 'Common, Goblin',
+      challenge: '1/4 (50 XP)',
+      traits: [{ name: 'Nimble Escape', text: 'Disengage or Hide as a bonus action.' }],
+      actions: [{ name: 'Scimitar', text: '+4 to hit.' }],
+      bonusActions: [{ name: 'Dash', text: 'Moves.' }],
+      reactions: [{ name: 'Parry', text: '+2 AC.' }],
+      legendaryActions: [{ name: 'Detect', text: 'Perception check.' }],
+      legendaryActionsPerRound: 2,
+    }
+
+    const parsed = parseLibrary(library([full]))
+
+    expect(parsed.ok && parsed.statBlocks[0]).toEqual(full)
+  })
+
+  it.each([
+    ['ability score out of range', { abilities: { str: 31, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } }],
+    ['missing ability score', { abilities: { str: 10 } }],
+    ['saving throw for no ability', { savingThrows: { luck: 2 } }],
+    ['skill bonus that is not a number', { skills: { Stealth: '+6' } }],
+    ['action without a name', { actions: [{ text: 'Hits.' }] }],
+    ['traits that are not a list', { traits: 'Nimble' }],
+    ['senses that are not text', { senses: 60 }],
+    ['legendary actions per round of 0', { legendaryActionsPerRound: 0 }],
+  ])('rejects a %s', (_case, change) => {
+    const parsed = parseLibrary(library([{ ...goblin, ...change }]))
+
+    expect(parsed.ok && parsed.errors).toHaveLength(1)
+  })
+
   it('accepts an https image URL', () => {
     const parsed = parseLibrary(library([{ ...goblin, image: 'https://example.com/goblin.png' }]))
 
@@ -72,6 +116,7 @@ describe('parseLibrary', () => {
 
     expect(parsed.ok && parsed.errors).toEqual([])
     expect(parsed.ok && parsed.statBlocks.length).toBeGreaterThanOrEqual(8)
+    expect(parsed.ok && parsed.statBlocks.every((s) => s.abilities && s.actions?.length && s.challenge)).toBe(true)
   })
 })
 
@@ -103,6 +148,13 @@ describe('Token Images in the Library', () => {
     expect(fitWithin(2048, 1024)).toEqual({ width: 512, height: 256 })
     expect(fitWithin(300, 900)).toEqual({ width: 171, height: 512 })
     expect(fitWithin(200, 100)).toEqual({ width: 200, height: 100 })
+  })
+})
+
+describe('ability scores', () => {
+  it('works out modifiers and writes bonuses as a stat block does', () => {
+    expect([1, 8, 10, 11, 14, 30].map(abilityModifier)).toEqual([-5, -1, 0, 0, 2, 10])
+    expect([4, 0, -1].map(formatBonus)).toEqual(['+4', '+0', '\u22121'])
   })
 })
 

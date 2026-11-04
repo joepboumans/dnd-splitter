@@ -2,21 +2,44 @@ import { createServer } from 'node:http'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the sample Library shows on first use, searchable, with Stat Block details', () =>
+/** Opens the Library drawer from the top bar and returns it. */
+async function openLibrary(dm: Page) {
+  await dm.getByRole('button', { name: 'Library', exact: true }).click()
+  const library = dm.getByRole('complementary', { name: 'Library' })
+  await expect(library.getByRole('heading', { level: 2 })).toHaveText('Library (11)')
+  return library
+}
+
+test('the sample Library opens on the left, searchable, with a sectioned Stat Block', () =>
   withApp(async (_app, dm) => {
-    const library = dm.getByRole('region', { name: 'Library' })
-    await expect(library.getByRole('heading')).toHaveText('Library (11)')
+    const library = await openLibrary(dm)
+    const drawer = await library.boundingBox()
+    const map = await dm.locator('.map-host').boundingBox()
+    expect(drawer!.x + drawer!.width).toBeLessThanOrEqual(map!.x + 1)
 
     await library.getByRole('searchbox', { name: 'Search the Library' }).fill('gob')
     await expect(library.locator('.library-list li')).toHaveCount(1)
     await library.getByText('Goblin', { exact: true }).click()
     const details = library.getByLabel('Goblin Stat Block')
-    await expect(details).toContainText('AC 15 · HP 7 · Speed 30 ft.')
-    await expect(details).toContainText('Nimble Escape')
+    await expect(details).toContainText('Armor Class15 (leather armor, shield)')
+    await expect(details.getByRole('table', { name: 'Ability scores' })).toContainText('14 (+2)')
+    await expect(details).toContainText('SkillsStealth +6')
+    await expect(details.getByRole('region', { name: 'Actions' })).toContainText('Scimitar. Melee Weapon Attack:')
+
+    await library.getByRole('searchbox', { name: 'Search the Library' }).fill('dragon')
+    await library.getByText('Ancient Red Dragon', { exact: true }).click()
+    const dragon = library.getByLabel('Ancient Red Dragon Stat Block')
+    await expect(dragon.getByRole('region', { name: 'Legendary Actions' })).toContainText('Can take 3 legendary actions')
+    await expect(dragon).toContainText('Legendary Resistance (3/Day).')
+
+    if (process.env.LIBRARY_SCREENSHOT) await dm.screenshot({ path: process.env.LIBRARY_SCREENSHOT })
+    // L closes it again.
+    await dm.keyboard.press('l')
+    await expect(library).toBeHidden()
   }))
 
 test('Reload downloads a URL image, shrinks it to a WebP in images/ and points the entry at it', async () => {
@@ -29,8 +52,7 @@ test('Reload downloads a URL image, shrinks it to a WebP in images/ and points t
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   try {
     await withApp(async (app, dm) => {
-      const library = dm.getByRole('region', { name: 'Library' })
-      await expect(library.getByRole('heading')).toHaveText('Library (11)')
+      const library = await openLibrary(dm)
       const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
       const statBlock = { name: 'Boss', size: 'large', ac: 17, hp: 90, speed: '30 ft.' }
       writeFileSync(
@@ -45,7 +67,7 @@ test('Reload downloads a URL image, shrinks it to a WebP in images/ and points t
       )
 
       await library.getByRole('button', { name: 'Reload Library' }).click()
-      await expect(library.getByRole('heading')).toHaveText('Library (2)')
+      await expect(library.getByRole('heading', { level: 2 })).toHaveText('Library (2)')
       await expect.poll(() => existsSync(join(folder, 'images', 'boss.webp'))).toBe(true)
       await expect.poll(() => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8')).statBlocks[0]).toMatchObject({ image: 'images/boss.webp', custom: 'kept' })
       expect(readFileSync(join(folder, 'images', 'boss.webp')).subarray(8, 12).toString('ascii')).toBe('WEBP')

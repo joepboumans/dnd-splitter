@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Command, DmScreenModel, Point, ShapeInput, UnsentChanges } from '../../../core/types'
 import type { AppStatus, DispatchResponse } from '../../../shared/api'
 import { api } from '../api'
-import { Folder, Locate, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
 import { ContextPanel } from './panels'
-import { LibraryPanel } from './LibraryPanel'
+import { LibraryDrawer } from './LibraryDrawer'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/playerZoom'
@@ -51,6 +51,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
   const [newAreaInverse, setNewAreaInverse] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
@@ -209,6 +210,8 @@ export function App() {
         // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
         const zoom = e.key === '0' ? 1 : stepZoom(m.viewport.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
         if (zoom !== m.viewport.zoom) dispatch({ type: 'zoomPlayerViewport', zoom })
+      } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
+        setLibraryOpen((open) => !open)
       } else if (!ctrl && !e.altKey) {
         const next = toolForKey(e.key, toolRef.current)
         if (next) setTool(next)
@@ -239,6 +242,15 @@ export function App() {
         <div className="tools">
           <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as`}>
             <Folder size={18} />
+          </button>
+          <button
+            className={`icon${libraryOpen ? ' active' : ''}`}
+            aria-label="Library"
+            aria-pressed={libraryOpen}
+            onClick={() => setLibraryOpen((open) => !open)}
+            title={`Library (L)\nYour monsters and NPCs: search them and read their Stat Blocks`}
+          >
+            <BookOpen size={18} />
           </button>
           <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
             <Monitor size={18} />
@@ -291,6 +303,7 @@ export function App() {
       </header>
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} />
+        {libraryOpen && <LibraryDrawer onClose={() => setLibraryOpen(false)} />}
         <div className="map-host" ref={hostRef}>
           {!model?.map && (
             <div className="empty">
@@ -321,7 +334,6 @@ export function App() {
               />
             </>
           )}
-          <LibraryPanel />
         </aside>
       </main>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onClose={() => setOpenDialog(null)} />}

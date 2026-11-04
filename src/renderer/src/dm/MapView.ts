@@ -75,6 +75,7 @@ export class MapView {
   private pan: Pan | null = null
   private ready = false
   private destroyed = false
+  private resizeObserver: ResizeObserver | null = null
   /** What `drawMarkerLayer` last drew, so pointer moves that change nothing do not rebuild it. */
   private drawnMarkersKey: string | null = null
   /** Removes the window and document listeners `init` adds. */
@@ -113,6 +114,9 @@ export class MapView {
       return
     }
     this.host.appendChild(this.app.canvas)
+    // The host also changes size without the window resizing, as when the Library drawer opens or closes.
+    this.resizeObserver = new ResizeObserver(() => this.app.resize())
+    this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
     this.world.addChild(this.fog.backdrop, this.mapSprite, this.grid, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
@@ -140,6 +144,7 @@ export class MapView {
   }
 
   destroy() {
+    this.resizeObserver?.disconnect()
     this.listeners.abort()
     this.tool.cancel()
     this.destroyed = true

@@ -10,20 +10,59 @@ export const LIBRARY_IMAGES_DIR = 'images'
 export const CREATURE_SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const
 export type CreatureSize = (typeof CREATURE_SIZES)[number]
 
+export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
+export type Ability = (typeof ABILITIES)[number]
+export type AbilityScores = Record<Ability, number>
+
+/** A named entry in one of a Stat Block's sections, such as a trait or an attack. */
+export interface StatBlockFeature {
+  name: string
+  text: string
+}
+
+/** The sections of named features, in the order a stat block lists them. */
+export const FEATURE_SECTIONS = ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions'] as const
+export type FeatureSection = (typeof FEATURE_SECTIONS)[number]
+
+/** The lines between the ability scores and the traits, in stat block order. */
+export const DETAIL_LINES = [
+  'damageVulnerabilities',
+  'damageResistances',
+  'damageImmunities',
+  'conditionImmunities',
+  'senses',
+  'languages',
+  'challenge',
+] as const
+export type DetailLine = (typeof DETAIL_LINES)[number]
+
 /** One kind of monster or NPC in the Library. */
-export interface StatBlock {
+export interface StatBlock extends Partial<Record<FeatureSection, StatBlockFeature[]>>, Partial<Record<DetailLine, string>> {
   id: string
   name: string
   size: CreatureSize
+  /** The line under the name after the size, such as "humanoid (goblinoid), neutral evil". */
+  type?: string
   ac: number
+  /** What gives the AC, such as "leather armor, shield". */
+  acNote?: string
   hp: number
+  /** The Hit Dice, such as "2d6". */
+  hpFormula?: string
   /** As written in a stat block, such as "30 ft., fly 60 ft.". */
   speed: string
+  abilities?: AbilityScores
+  /** Saving throw bonuses that differ from the ability modifier, such as `{ "dex": 4 }`. */
+  savingThrows?: Partial<Record<Ability, number>>
+  /** Skill bonuses, such as `{ "Stealth": 6 }`. */
+  skills?: Record<string, number>
+  /** How many legendary actions it takes per round; 3 when left out. */
+  legendaryActionsPerRound?: number
   /** `#rrggbb`. */
   colour?: string
   /** A path inside the Library folder, or a web URL still to be downloaded. */
   image?: string
-  /** Free-text traits and actions. */
+  /** Free-text notes that fit no section. */
   text?: string
 }
 
@@ -90,6 +129,57 @@ function entryLabel(entry: unknown, index: number): string {
 }
 
 const isPositiveWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0
+const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value)
+
+/** The ability modifier of a score, such as -1 for 8. */
+export function abilityModifier(score: number): number {
+  return Math.floor((score - 10) / 2)
+}
+
+/** A bonus as a stat block writes it: +4, +0, -1. */
+export function formatBonus(bonus: number): string {
+  return bonus < 0 ? `\u2212${-bonus}` : `+${bonus}`
+}
+
+/** The optional fields beyond the basics, or what is wrong with one of them. */
+function readDetails(entry: Record<string, unknown>): Partial<StatBlock> | string {
+  const details: Partial<StatBlock> = {}
+  for (const key of ['type', 'acNote', 'hpFormula', ...DETAIL_LINES] as const) {
+    const value = entry[key]
+    if (value === undefined) continue
+    if (typeof value !== 'string') return `"${key}" must be text`
+    details[key] = value
+  }
+  if (entry.abilities !== undefined) {
+    const abilities = entry.abilities
+    if (!isRecord(abilities) || !ABILITIES.every((a) => isWhole(abilities[a]) && (abilities[a] as number) >= 1 && (abilities[a] as number) <= 30))
+      return `"abilities" needs ${ABILITIES.join(', ')}, each a whole number from 1 to 30`
+    details.abilities = Object.fromEntries(ABILITIES.map((a) => [a, abilities[a]])) as AbilityScores
+  }
+  if (entry.savingThrows !== undefined) {
+    const saves = entry.savingThrows
+    if (!isRecord(saves) || !Object.entries(saves).every(([k, v]) => (ABILITIES as readonly string[]).includes(k) && isWhole(v)))
+      return `"savingThrows" must map ${ABILITIES.join(', ')} to whole-number bonuses`
+    details.savingThrows = Object.fromEntries(ABILITIES.filter((a) => a in saves).map((a) => [a, saves[a]]))
+  }
+  if (entry.skills !== undefined) {
+    const skills = entry.skills
+    if (!isRecord(skills) || !Object.values(skills).every(isWhole)) return '"skills" must map skill names to whole-number bonuses'
+    details.skills = { ...(skills as Record<string, number>) }
+  }
+  for (const section of FEATURE_SECTIONS) {
+    const value = entry[section]
+    if (value === undefined) continue
+    if (!Array.isArray(value) || !value.every((f) => isRecord(f) && typeof f.name === 'string' && f.name.trim() && typeof f.text === 'string'))
+      return `"${section}" must be a list of { "name", "text" }`
+    details[section] = value.map((f) => ({ name: f.name as string, text: f.text as string }))
+  }
+  if (entry.legendaryActionsPerRound !== undefined) {
+    if (!isPositiveWhole(entry.legendaryActionsPerRound)) return '"legendaryActionsPerRound" must be a whole number above 0'
+    details.legendaryActionsPerRound = entry.legendaryActionsPerRound
+  }
+  return details
+}
 
 /** The Stat Block, or what is wrong with it. */
 function readStatBlock(entry: unknown): StatBlock | string {
@@ -104,7 +194,9 @@ function readStatBlock(entry: unknown): StatBlock | string {
   if (colour !== undefined && (typeof colour !== 'string' || !/^#[0-9a-f]{6}$/i.test(colour))) return '"colour" must look like #rrggbb'
   if (image !== undefined && (typeof image !== 'string' || !isUsableImageRef(image))) return '"image" must be a web URL or a path inside the Library folder'
   if (text !== undefined && typeof text !== 'string') return '"text" must be text'
-  const statBlock: StatBlock = { id, name, size: size as CreatureSize, ac, hp, speed }
+  const details = readDetails(entry)
+  if (typeof details === 'string') return details
+  const statBlock: StatBlock = { id, name, size: size as CreatureSize, ac, hp, speed, ...details }
   if (colour !== undefined) statBlock.colour = colour.toLowerCase()
   if (image !== undefined) statBlock.image = image
   if (text !== undefined) statBlock.text = text

@@ -88,8 +88,34 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .save-status { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-size span, .map-size button { white-space: nowrap; }
 .map-size input { min-width: 0; flex: 1; }
+.library-drawer { width: 380px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); min-height: 0; }
+.library-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 .library-folder { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.library-list { max-height: 260px; overflow-y: auto; }
+.library-list { max-height: 40vh; overflow-y: auto; flex: none; }
 .token-swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
-.token-image { width: 48px; height: 48px; object-fit: contain; border-radius: 50%; }
-.stat-block-text { white-space: pre-wrap; }
+.token-image { width: 56px; height: 56px; object-fit: contain; border-radius: 50%; flex: none; }
+
+/* A Stat Block, laid out like a 5e stat block. */
+.stat-block { border-top: 2px solid var(--gold); padding-top: 8px; font-size: 13px; line-height: 1.45; }
+.stat-block hr { border: 0; border-top: 2px solid #8a3a2e; margin: 8px 0; }
+.sb-header { display: flex; gap: 10px; align-items: center; }
+.sb-header h3 { margin: 0; font-size: 19px; color: #e8907c; letter-spacing: 0.3px; }
+.sb-type { margin: 0; font-style: italic; color: var(--muted); }
+.stat-block dl { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.sb-line { display: flex; gap: 6px; }
+.sb-line dt { font-weight: 700; color: #e8907c; flex: none; }
+.sb-line dd { margin: 0; }
+.sb-abilities { width: 100%; border-collapse: collapse; text-align: center; table-layout: fixed; }
+.sb-abilities th { color: #e8907c; font-size: 12px; }
+.sb-abilities td { white-space: nowrap; font-size: 12px; }
+.sb-mod { color: var(--muted); }
+.sb-section { margin-top: 10px; }
+.sb-section h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: #e8907c; border-bottom: 1px solid #8a3a2e; padding-bottom: 2px; }
+.sb-feature { margin: 0 0 6px; }
+.sb-feature-name { font-style: italic; }
+.sb-attack { border-left: 3px solid var(--accent); padding-left: 7px; }
+.sb-attack-kind { color: var(--accent); }
+.sb-legendary, .sb-legendaryActions h4 { color: var(--gold); }
+.sb-legendary { border-left: 3px solid var(--gold); padding-left: 7px; }
+.sb-intro { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+.sb-notes { margin: 0; white-space: pre-wrap; }

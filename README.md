@@ -52,8 +52,9 @@ options, otherwise the lists of Areas and Effect Markers. Hover a rail icon to s
    that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and leaves Effect
    Markers as they are.
 
-8. The **Library** panel at the bottom of the right panel lists your monsters and NPCs as Stat Blocks. On first use
-   it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block. The folder button
+8. **Library** (book icon in the top bar, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
+   Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
+   laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button
    picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see
    [docs/library-schema.md](docs/library-schema.md)), then press **Reload**. An image given as a web URL is
    downloaded, shrunk to 512 px and stored as WebP in the folder's `images/`, so the Library works offline.
