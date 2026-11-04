@@ -457,12 +457,13 @@ let library: LibraryStore | null = null
 
 /** The Library store; the first use sets up the sample SRD Library in the app's own folder. */
 function libraryStore(): LibraryStore {
+  const appFolder = userDataFile('library')
   if (!settings.libraryFolder) {
-    const folder = userDataFile('library')
-    ensureLibraryFolder(folder, `${JSON.stringify(sampleLibrary, null, 2)}\n`)
-    settings.libraryFolder = folder
+    settings.libraryFolder = appFolder
     writeSettings(settingsPath(), settings)
   }
+  // The app's own Library folder gets the sample again if the DM deletes it, so deleting it resets the sample.
+  if (settings.libraryFolder === appFolder) ensureLibraryFolder(appFolder, `${JSON.stringify(sampleLibrary, null, 2)}\n`)
   if (library?.folder !== settings.libraryFolder) library = new LibraryStore(settings.libraryFolder, (url, init) => net.fetch(url, init))
   return library
 }

@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
@@ -15,7 +15,7 @@ async function openLibrary(dm: Page) {
 }
 
 test('the sample Library opens on the left, searchable, with a sectioned Stat Block', () =>
-  withApp(async (_app, dm) => {
+  withApp(async (app, dm) => {
     const library = await openLibrary(dm)
     const drawer = await library.boundingBox()
     const map = await dm.locator('.map-host').boundingBox()
@@ -37,6 +37,11 @@ test('the sample Library opens on the left, searchable, with a sectioned Stat Bl
     await expect(dragon).toContainText('Legendary Resistance (3/Day).')
 
     if (process.env.LIBRARY_SCREENSHOT) await dm.screenshot({ path: process.env.LIBRARY_SCREENSHOT })
+    // Deleting the app's own Library folder and pressing Reload sets the sample up again.
+    rmSync(join(await app.evaluate(({ app }) => app.getPath('userData')), 'library'), { recursive: true, force: true })
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await expect(library.getByRole('heading', { level: 2 })).toHaveText('Library (11)')
+
     // L closes it again.
     await dm.keyboard.press('l')
     await expect(library).toBeHidden()
