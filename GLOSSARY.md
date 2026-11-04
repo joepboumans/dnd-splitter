@@ -51,7 +51,7 @@ _Avoid_: Zoom (alone), scale
 ## Map
 
 **Project**:
-One saved Map together with its Grid, Areas, Reveal State and Effect Markers.
+One saved Map together with its Grid, Areas, Reveal State, Effect Markers and Tokens.
 _Avoid_: Scene, encounter, save, campaign
 
 **Map**:
@@ -113,10 +113,36 @@ _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 The point an Effect Marker is measured from: the centre of a sphere, the tip of a cone, the start of a line, the face-centre of a cube.
 _Avoid_: Anchor, pivot
 
+## Tokens
+
+**Library**:
+The DM's collection of Stat Blocks, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
+_Avoid_: Bestiary, compendium, database, monster list
+
+**Library Schema**:
+DnD Splitter's own versioned JSON format for the Library. Other formats, such as 5etools and Open5e, are converted to and from it.
+_Avoid_: Library format, import format
+
+**Stat Block**:
+One kind of monster or NPC in the Library: its name, size, AC, HP, speed, optional colour and Token Image, and free-text rules. Placing a Token copies its Stat Block into the Project.
+_Avoid_: Creature, monster entry, template
+
+**Token**:
+A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send.
+_Avoid_: Mini, piece, figure, monster (for the thing on the Map)
+
+**Token Label**:
+The short name drawn on a Token, such as G1 for Goblin 1. Players see the Token Label but never the full name or Stat Block.
+_Avoid_: Tag, initials
+
+**Token Image**:
+The picture of a Stat Block, shrunk to at most 512 px and stored as WebP. The Library holds one per Stat Block and a Project holds one per Stat Block it uses, however many Tokens share it.
+_Avoid_: Portrait, avatar, artwork
+
 ## Combat (backlog)
 
 **Combatant**:
-A monster or character in the combat tracker's turn order.
+A monster or character in the combat tracker's turn order. A monster Combatant links to its Token.
 _Avoid_: Creature, entity, unit
 
 **Health Description**:
