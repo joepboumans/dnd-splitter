@@ -1,9 +1,9 @@
-# Native combat tracker, importing from Improved Initiative
+# Native combat tracker, importing a library JSON
 
-The DM currently tracks combat in Improved Initiative. The backlog combat tracker will be part of DnD Splitter and will import the DM's Improved Initiative library JSON export. We rejected embedding Improved Initiative's Player View, because it needs its own server, keeps two apps at the table, and gives the Map no combat data. We also rejected reading its undocumented socket state. A built-in tracker keeps everything in one overview, works offline, and lets future monster tokens link to Combatants.
+The DM currently tracks combat in a separate initiative tracker app. The backlog combat tracker will be part of DnD Splitter and will import a creature library from a generic JSON file, so it does not depend on any one tracker app. We rejected embedding an external tracker's player view, because it needs that tracker's server, keeps two apps at the table, and gives the Map no combat data. We also rejected reading an external tracker's live state. A built-in tracker keeps everything in one overview, works offline, and lets future monster tokens link to Combatants.
 
 ## Considered options
 
-- Embed Improved Initiative's Player View in the Player Screen
-- Read its live state over its undocumented socket.io protocol
-- Fork its MIT-licensed tracker code into the app
+- Embed an external tracker's player view in the Player Screen
+- Read an external tracker's live state over its network protocol
+- Fork an open-source tracker's code into the app
