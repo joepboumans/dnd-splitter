@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "license": "Stat Blocks from the System Reference Document 5.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).",
+  "statBlocks": [
+    {
+      "id": "goblin",
+      "name": "Goblin",
+      "size": "small",
+      "ac": 15,
+      "hp": 7,
+      "speed": "30 ft.",
+      "colour": "#5b8c3a",
+      "text": "Nimble Escape. The goblin can take the Disengage or Hide action as a bonus action on each of its turns.\nScimitar. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage.\nShortbow. Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+    },
+    {
+      "id": "orc",
+      "name": "Orc",
+      "size": "medium",
+      "ac": 13,
+      "hp": 15,
+      "speed": "30 ft.",
+      "colour": "#6b7f3a",
+      "text": "Aggressive. As a bonus action, the orc can move up to its speed toward a hostile creature that it can see.\nGreataxe. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 9 (1d12 + 3) slashing damage.\nJavelin. Melee or Ranged Weapon Attack: +5 to hit, reach 5 ft. or range 30/120 ft., one target. Hit: 6 (1d6 + 3) piercing damage."
+    },
+    {
+      "id": "skeleton",
+      "name": "Skeleton",
+      "size": "medium",
+      "ac": 13,
+      "hp": 13,
+      "speed": "30 ft.",
+      "colour": "#c9c2a8",
+      "text": "Damage Vulnerabilities: bludgeoning. Damage Immunities: poison.\nShortsword. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage.\nShortbow. Ranged Weapon Attack: +4 to hit, range 80/320 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
+    },
+    {
+      "id": "zombie",
+      "name": "Zombie",
+      "size": "medium",
+      "ac": 8,
+      "hp": 22,
+      "speed": "20 ft.",
+      "colour": "#5f6b4e",
+      "text": "Undead Fortitude. If damage reduces the zombie to 0 hit points, it must make a Constitution saving throw with a DC of 5 + the damage taken, unless the damage is radiant or from a critical hit. On a success, the zombie drops to 1 hit point instead.\nSlam. Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) bludgeoning damage."
+    },
+    {
+      "id": "wolf",
+      "name": "Wolf",
+      "size": "medium",
+      "ac": 13,
+      "hp": 11,
+      "speed": "40 ft.",
+      "colour": "#7d7468",
+      "text": "Keen Hearing and Smell. Advantage on Wisdom (Perception) checks that rely on hearing or smell.\nPack Tactics. Advantage on an attack roll against a creature if at least one of the wolf's allies is within 5 ft. of the creature and the ally isn't incapacitated.\nBite. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d4 + 2) piercing damage. If the target is a creature, it must succeed on a DC 11 Strength saving throw or be knocked prone."
+    },
+    {
+      "id": "giant-rat",
+      "name": "Giant Rat",
+      "size": "small",
+      "ac": 12,
+      "hp": 7,
+      "speed": "30 ft.",
+      "colour": "#6e5a4b",
+      "text": "Keen Smell. Advantage on Wisdom (Perception) checks that rely on smell.\nPack Tactics. Advantage on an attack roll against a creature if at least one of the rat's allies is within 5 ft. of the creature and the ally isn't incapacitated.\nBite. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 4 (1d4 + 2) piercing damage."
+    },
+    {
+      "id": "bandit",
+      "name": "Bandit",
+      "size": "medium",
+      "ac": 12,
+      "hp": 11,
+      "speed": "30 ft.",
+      "colour": "#8a5a3c",
+      "text": "Scimitar. Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) slashing damage.\nLight Crossbow. Ranged Weapon Attack: +3 to hit, range 80/320 ft., one target. Hit: 5 (1d8 + 1) piercing damage."
+    },
+    {
+      "id": "cat",
+      "name": "Cat",
+      "size": "tiny",
+      "ac": 12,
+      "hp": 2,
+      "speed": "40 ft., climb 30 ft.",
+      "colour": "#b08850",
+      "text": "Keen Smell. Advantage on Wisdom (Perception) checks that rely on smell.\nClaws. Melee Weapon Attack: +0 to hit, reach 5 ft., one target. Hit: 1 slashing damage."
+    },
+    {
+      "id": "ogre",
+      "name": "Ogre",
+      "size": "large",
+      "ac": 11,
+      "hp": 59,
+      "speed": "40 ft.",
+      "colour": "#9a7b4f",
+      "text": "Greatclub. Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 13 (2d8 + 4) bludgeoning damage.\nJavelin. Melee or Ranged Weapon Attack: +6 to hit, reach 5 ft. or range 30/120 ft., one target. Hit: 11 (2d6 + 4) piercing damage."
+    },
+    {
+      "id": "hill-giant",
+      "name": "Hill Giant",
+      "size": "huge",
+      "ac": 13,
+      "hp": 105,
+      "speed": "40 ft.",
+      "colour": "#a0784a",
+      "text": "Multiattack. The giant makes two greatclub attacks.\nGreatclub. Melee Weapon Attack: +8 to hit, reach 10 ft., one target. Hit: 18 (3d8 + 5) bludgeoning damage.\nRock. Ranged Weapon Attack: +8 to hit, range 60/240 ft., one target. Hit: 21 (3d10 + 5) bludgeoning damage."
+    },
+    {
+      "id": "ancient-red-dragon",
+      "name": "Ancient Red Dragon",
+      "size": "gargantuan",
+      "ac": 22,
+      "hp": 546,
+      "speed": "40 ft., climb 40 ft., fly 80 ft.",
+      "colour": "#a3261c",
+      "text": "Legendary Resistance (3/Day). If the dragon fails a saving throw, it can choose to succeed instead.\nMultiattack. The dragon can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws.\nFire Breath (Recharge 5-6). The dragon exhales fire in a 90-foot cone. Each creature in that area must make a DC 24 Dexterity saving throw, taking 91 (26d6) fire damage on a failed save, or half as much damage on a successful one."
+    }
+  ]
+}

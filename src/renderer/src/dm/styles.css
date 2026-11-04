@@ -88,3 +88,8 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .save-status { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-size span, .map-size button { white-space: nowrap; }
 .map-size input { min-width: 0; flex: 1; }
+.library-folder { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-list { max-height: 260px; overflow-y: auto; }
+.token-swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.token-image { width: 48px; height: 48px; object-fit: contain; border-radius: 50%; }
+.stat-block-text { white-space: pre-wrap; }

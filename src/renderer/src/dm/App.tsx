@@ -9,6 +9,7 @@ import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
 import { ContextPanel } from './panels'
+import { LibraryPanel } from './LibraryPanel'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/playerZoom'
@@ -320,6 +321,7 @@ export function App() {
               />
             </>
           )}
+          <LibraryPanel />
         </aside>
       </main>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onClose={() => setOpenDialog(null)} />}
