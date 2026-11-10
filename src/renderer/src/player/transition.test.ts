@@ -145,6 +145,7 @@ function model(imageId: string, display: Partial<PlayerScreenModel['display']> =
     viewport: { mapRect: { x: 0, y: 0, width: 500, height: 300 }, rotation: 0, square: { col: 0, row: 0 }, squaresAcross: 10, squaresDown: 6, zoom: 1 },
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080, squarePx: 40, scale: 0.5, ...display },
     areas: [],
+    tokens: [],
     effectMarkers: [],
     gridOverlay: false,
     backdropColour: null,

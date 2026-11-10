@@ -1,15 +1,7 @@
+import { pointInPolygon } from '../../../core/tokens'
 import type { EffectMarkerView, Point } from '../../../core/types'
 
-export function pointInPolygon(p: Point, polygon: Point[]): boolean {
-  let inside = false
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const a = polygon[i]
-    const b = polygon[j]
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
-  }
-  return inside
-}
-
+export { pointInPolygon }
 
 export function markerContains(marker: EffectMarkerView, p: Point, originRadius: number): boolean {
   if (Math.hypot(p.x - marker.origin.x, p.y - marker.origin.y) <= originRadius) return true
