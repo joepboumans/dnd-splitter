@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import type { StatBlock } from '../library'
+import sample from '../sampleLibrary.json'
 import { open5e } from './open5e'
 
 /** A hand-made Open5e monster, shaped like a record from Open5e's v1 /monsters/ API. */
@@ -243,5 +245,95 @@ describe('Open5e import', () => {
     ['not a monster file', JSON.stringify({ spells: [] }), '"results"'],
   ])('refuses a file that is %s', (_, text, message) => {
     expect(open5e.importFile(text)).toEqual({ ok: false, error: expect.stringContaining(message) })
+  })
+})
+
+describe('Open5e export', () => {
+  const library = sample.statBlocks as StatBlock[]
+  const roundTrip = (statBlocks: StatBlock[]) => {
+    const result = open5e.importFile(open5e.exportFile(statBlocks).text)
+    if (!result.ok) throw new Error(result.error)
+    return result.entries
+  }
+
+  it('writes an Open5e API page of monster records', () => {
+    const file = JSON.parse(open5e.exportFile([library[0]!]).text)
+
+    expect(file).toMatchObject({ count: 1, next: null, previous: null })
+    expect(file.results[0]).toMatchObject({
+      slug: 'goblin',
+      name: 'Goblin',
+      desc: '',
+      size: 'Small',
+      type: 'humanoid',
+      subtype: 'goblinoid',
+      alignment: 'neutral evil',
+      armor_class: 15,
+      armor_desc: 'leather armor, shield',
+      hit_points: 7,
+      hit_dice: '2d6',
+      speed: { walk: 30 },
+      strength: 8,
+      dexterity: 14,
+      dexterity_save: null,
+      perception: null,
+      skills: { stealth: 6 },
+      damage_resistances: '',
+      senses: 'darkvision 60 ft., passive Perception 9',
+      languages: 'Common, Goblin',
+      challenge_rating: '1/4',
+      cr: 0.25,
+      special_abilities: [{ name: 'Nimble Escape', desc: expect.stringContaining('Disengage') }],
+      actions: [expect.objectContaining({ name: 'Scimitar' }), expect.objectContaining({ name: 'Shortbow' })],
+      legendary_desc: '',
+      img_main: null,
+    })
+  })
+
+  it('writes the standard legendary action intro with its count', () => {
+    const file = JSON.parse(open5e.exportFile([{ ...library[0]!, legendaryActions: [{ name: 'Move', text: 'It moves.' }] }]).text)
+    expect(file.results[0].legendary_desc).toBe(
+      "The Goblin can take 3 legendary actions, choosing from the options below. Only one legendary action option can be used at a time and only at the end of another creature's turn. The Goblin regains spent legendary actions at the start of its turn.",
+    )
+  })
+
+  it('keeps every field of the sample Library through a round trip, apart from colour', () => {
+    const entries = roundTrip(library)
+
+    expect(entries.map((e) => e.skipped)).toEqual(library.map(() => undefined))
+    expect(entries.map((e) => e.statBlock)).toEqual(library.map(({ colour: _, ...rest }) => rest))
+  })
+
+  it.each([
+    ['notes with paragraphs and line breaks', { text: 'First line\nsecond line.\n\nA new paragraph.' }],
+    ['an AC from several things', { ac: 12, acNote: '15 with mage armor' }],
+    ['HP without a formula', { hp: 33 }],
+    ['several speeds', { speed: '30 ft., burrow 10 ft., climb 20 ft., fly 60 ft. (hover), swim 40 ft.' }],
+    ['a speed without walking', { speed: 'swim 40 ft.' }],
+    ['a tiny size', { size: 'tiny' as const }],
+    ['a gargantuan size', { size: 'gargantuan' as const }],
+    ['a type with no alignment', { type: 'ooze' }],
+    ['an odd type and alignment', { type: 'ooze-thing, sometimes chaotic' }],
+    ['a known type with an odd alignment', { type: 'fiend (demon), chaotic evil (75%) or chaotic neutral (25%)' }],
+    ['an odd challenge', { challenge: '1/4 (60 XP)' }],
+    ['legendary actions per round', { legendaryActions: [{ name: 'Move', text: 'It moves.' }], legendaryActionsPerRound: 2 }],
+    ['saving throws', { savingThrows: { dex: 4, wis: -1 } }],
+    ['multi-word skills', { skills: { 'Sleight of Hand': 4, Perception: 5 } }],
+    ['a web URL image', { image: 'https://example.com/blob.png' }],
+  ])('keeps %s through a round trip', (_, change) => {
+    const statBlock: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: '20 ft.', ...change }
+    expect(roundTrip([statBlock])[0]?.statBlock).toEqual(statBlock)
+  })
+
+  it('notes what Open5e cannot hold', () => {
+    const blob: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: 'as fast as the wind', colour: '#aa3300', image: 'images/blob.webp' }
+    expect(open5e.exportFile([blob]).notes).toEqual([
+      { label: 'Blob', message: 'Its speed "as fast as the wind" is not in feet, so it is written as 0 ft.' },
+      { label: 'Blob', message: 'Its colour has no Open5e field and is left out' },
+      { label: 'Blob', message: 'Its Token Image is a file in the Library folder and is left out; only web URLs are exported' },
+    ])
+    expect(open5e.exportFile([{ ...blob, speed: '30 ft. (60 ft. in wolf form), fly 30 ft.', colour: undefined, image: undefined }]).notes).toEqual([
+      { label: 'Blob', message: 'Part of its speed, "30 ft. (60 ft. in wolf form)", is left out' },
+    ])
   })
 })

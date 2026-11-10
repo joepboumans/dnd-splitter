@@ -6,7 +6,7 @@
  * provides.
  */
 import { ABILITIES, type Ability, type CreatureSize, type FeatureSection, type StatBlock, type StatBlockFeature } from '../library'
-import { idFromName, type ConvertedEntry, type ConverterImport, type LibraryConverter } from './converter'
+import { idFromName, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
 const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -201,10 +201,93 @@ function importFile(text: string): ConverterImport {
   return { ok: true, entries: list.map(importMonster) }
 }
 
+// ---------------------------------------------------------------- Export
+
+function legendaryIntro(name: string, count: number): string {
+  return `The ${name} can take ${count} legendary action${count === 1 ? '' : 's'}, choosing from the options below. Only one legendary action option can be used at a time and only at the end of another creature's turn. The ${name} regains spent legendary actions at the start of its turn.`
+}
+
+/** The type line split back into Open5e's type, subtype and alignment. */
+function exportType(text: string | undefined): { type: string; subtype: string; alignment: string } {
+  if (!text) return { type: '', subtype: '', alignment: '' }
+  const match = /^([^(),]+?)(?: \(([^()]*)\))?(?:, (.+))?$/.exec(text)
+  if (!match) return { type: text, subtype: '', alignment: '' }
+  return { type: match[1]!, subtype: match[2] ?? '', alignment: match[3] ?? '' }
+}
+
+function exportSpeed(speed: string): { speed: Json; note?: string } {
+  const out: Json = {}
+  const leftOver: string[] = []
+  for (const piece of speed.split(/,\s*(?![^()]*\))/)) {
+    const match = /^(?:(walk|burrow|climb|fly|swim)\s+)?(\d+)\s*ft\.(?:\s+(\(hover\)))?$/.exec(piece.trim())
+    const mode = match?.[1] ?? 'walk'
+    if (!match || mode in out || (match[3] && mode !== 'fly')) {
+      leftOver.push(piece.trim())
+      continue
+    }
+    out[mode] = Number(match[2])
+    if (match[3]) out.hover = true
+  }
+  if (Object.keys(out).length === 0) return { speed: { walk: 0 }, note: `Its speed "${speed}" is not in feet, so it is written as 0 ft.` }
+  return leftOver.length ? { speed: out, note: `Part of its speed, "${leftOver.join(', ')}", is left out` } : { speed: out }
+}
+
+const CR_NUMBERS: Record<string, number> = { '1/8': 0.125, '1/4': 0.25, '1/2': 0.5 }
+
+function exportChallenge(challenge: string | undefined): { challenge_rating: string; cr: number | null } {
+  if (!challenge) return { challenge_rating: '', cr: null }
+  const code = challenge.split(' ')[0]!
+  const standard = challengeOf({ challenge_rating: code }) === challenge
+  return standard ? { challenge_rating: code, cr: CR_NUMBERS[code] ?? Number(code) } : { challenge_rating: challenge, cr: null }
+}
+
+const exportFeatures = (list: StatBlockFeature[] | undefined) => (list?.length ? list.map((f) => ({ name: f.name, desc: f.text })) : [])
+
+function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
+  const note = (message: string) => notes.push({ label: s.name, message })
+  const speed = exportSpeed(s.speed)
+  if (speed.note) note(speed.note)
+  const perception = s.skills?.Perception
+  const monster: Json = {
+    slug: s.id,
+    name: s.name,
+    desc: s.text ?? '',
+    size: capitalise(s.size),
+    ...exportType(s.type),
+    armor_class: s.ac,
+    armor_desc: s.acNote ?? null,
+    hit_points: s.hp,
+    hit_dice: s.hpFormula ?? '',
+    speed: speed.speed,
+    ...Object.fromEntries(ABILITIES.map((a) => [ABILITY_FIELDS[a], s.abilities?.[a] ?? null])),
+    ...Object.fromEntries(ABILITIES.map((a) => [`${ABILITY_FIELDS[a]}_save`, s.savingThrows?.[a] ?? null])),
+    perception: perception ?? null,
+    skills: Object.fromEntries(Object.entries(s.skills ?? {}).map(([name, bonus]) => [name.toLowerCase().replace(/\s+/g, '_'), bonus])),
+    ...Object.fromEntries(DETAILS.map(([key, field]) => [key, s[field] ?? ''])),
+    ...exportChallenge(s.challenge),
+    special_abilities: exportFeatures(s.traits),
+    actions: exportFeatures(s.actions),
+    bonus_actions: exportFeatures(s.bonusActions),
+    reactions: exportFeatures(s.reactions),
+    legendary_desc: s.legendaryActions?.length ? legendaryIntro(s.name, s.legendaryActionsPerRound ?? 3) : '',
+    legendary_actions: exportFeatures(s.legendaryActions),
+    img_main: s.image && isWebUrl(s.image) ? s.image : null,
+  }
+  if (s.colour) note('Its colour has no Open5e field and is left out')
+  if (s.image && !isWebUrl(s.image)) note('Its Token Image is a file in the Library folder and is left out; only web URLs are exported')
+  return monster
+}
+
+function exportFile(statBlocks: StatBlock[]): ConverterExport {
+  const notes: ConverterExport['notes'] = []
+  const results = statBlocks.map((s) => exportMonster(s, notes))
+  return { text: `${JSON.stringify({ count: results.length, next: null, previous: null, results }, null, 2)}\n`, notes }
+}
+
 export const open5e: LibraryConverter = {
   id: 'open5e',
   name: 'Open5e',
   extensions: ['json'],
   importFile,
-  exportFile: () => ({ text: '', notes: [] }),
+  exportFile,
 }
