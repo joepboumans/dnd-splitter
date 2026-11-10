@@ -119,3 +119,5 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .sb-legendary { border-left: 3px solid var(--gold); padding-left: 7px; }
 .sb-intro { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
 .sb-notes { margin: 0; white-space: pre-wrap; }
+.list li.faded { opacity: 0.55; }
+.token-stat-block { border-top: 1px solid var(--line); padding-top: 8px; }

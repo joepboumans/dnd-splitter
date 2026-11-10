@@ -1,0 +1,101 @@
+// Placing and moving Tokens (ADR-0010). Both preview where the Token would land, snapped as the Session will snap it.
+import type { CreatureSize } from '../../../../core/library'
+import { snapTokenCentre, tokenSquares } from '../../../../core/tokens'
+import type { Point, TokenView } from '../../../../core/types'
+import { emptyPreview, offGridFlag, pastDragThreshold, run, type MapTool, type PointerInput, type Preview, type ToolContext } from './context'
+
+/** The circle a Token would cover with its centre near `p`: snapped, or exactly at `p` with Shift. */
+function landing(ctx: ToolContext, p: Point, size: CreatureSize, offGrid: boolean): Preview['lines'][number] {
+  const { calibration } = ctx.model()
+  const centre = offGrid ? p : snapTokenCentre(p, size, calibration)
+  return { points: [centre], closed: true, radius: (tokenSquares(size) * calibration.pixelsPerSquare) / 2 }
+}
+
+/**
+ * Place Token: picked from a Stat Block in the Library. Each click places one more Token of it, snapped to the Grid
+ * or Off-Grid with Shift, until Esc. Dragging pans, as everywhere.
+ */
+export function placeTokenTool(ctx: ToolContext): MapTool {
+  let pointer: PointerInput | null = null
+  return {
+    cursor: 'crosshair',
+    press: () => false,
+    move(input) {
+      pointer = input
+    },
+    release() {},
+    click(input) {
+      const placing = ctx.placing()
+      if (!placing) return
+      void run(ctx, {
+        type: 'addToken',
+        statBlock: placing.statBlock,
+        ...(placing.tokenImage ? { tokenImage: placing.tokenImage } : {}),
+        at: input.map,
+        ...offGridFlag(input.shift),
+      })
+    },
+    cancel() {
+      pointer = null
+    },
+    busy: () => false,
+    preview() {
+      const preview = emptyPreview()
+      const placing = ctx.placing()
+      if (placing && pointer) preview.lines.push(landing(ctx, pointer.map, placing.statBlock.size, pointer.shift))
+      return preview
+    },
+  }
+}
+
+/** Dragging a Token in the Select tool: a press selects it, a drag moves it, and a click leaves it where it is. */
+export class TokenDrag {
+  private gesture: { token: TokenView; press: PointerInput; at: Point; shift: boolean; dragged: boolean } | null = null
+
+  constructor(private readonly ctx: ToolContext) {}
+
+  get active(): boolean {
+    return !!this.gesture
+  }
+
+  /** The top Token under a point, at least a few screen pixels wide so a Tiny one is still easy to hit. */
+  tokenAt(p: Point): TokenView | null {
+    const minRadius = 6 * this.ctx.screenPx()
+    const tokens = [...(this.ctx.model().tokens ?? [])].reverse()
+    return tokens.find((t) => Math.hypot(p.x - t.centre.x, p.y - t.centre.y) <= Math.max(t.diameterPx / 2, minRadius)) ?? null
+  }
+
+  /** Takes the press when it lands on a Token, selecting it. */
+  press(input: PointerInput): boolean {
+    const token = this.tokenAt(input.map)
+    if (!token) return false
+    this.ctx.callbacks.onTokenSelect(token.id)
+    this.gesture = { token, press: input, at: token.centre, shift: input.shift, dragged: false }
+    return true
+  }
+
+  move(input: PointerInput) {
+    const g = this.gesture
+    if (!g) return
+    if (pastDragThreshold(g.press.screen, input.screen)) g.dragged = true
+    if (!g.dragged) return
+    g.at = { x: g.token.centre.x + input.map.x - g.press.map.x, y: g.token.centre.y + input.map.y - g.press.map.y }
+    g.shift = input.shift
+  }
+
+  release(input: PointerInput) {
+    const g = this.gesture
+    this.gesture = null
+    if (!g?.dragged) return
+    void run(this.ctx, { type: 'moveToken', tokenId: g.token.id, to: g.at, ...offGridFlag(input.shift) })
+  }
+
+  cancel() {
+    this.gesture = null
+  }
+
+  addPreview(preview: Preview) {
+    const g = this.gesture
+    if (g?.dragged) preview.lines.push(landing(this.ctx, g.at, g.token.size, g.shift))
+  }
+}

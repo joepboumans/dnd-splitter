@@ -506,6 +506,13 @@ function registerLibraryIpc() {
     }),
   )
 
+  ipcMain.handle(IPC.tokenImage, (_event, imageId: string) =>
+    bytesCall(() => {
+      const bytes = session.tokenImageBytes(imageId)
+      if (!bytes) throw new Error(`No Token Image ${imageId} in this Project`)
+      return bytes
+    }),
+  )
   ipcMain.handle(IPC.libraryImageSource, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageSource(statBlockId)))
   ipcMain.handle(IPC.libraryImage, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageBytes(statBlockId)))
   ipcMain.handle(IPC.storeLibraryImage, (_event, statBlockId: string, webp: Uint8Array) =>

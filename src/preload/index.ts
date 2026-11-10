@@ -26,6 +26,7 @@ const api: DndSplitterApi = {
   onDmModel: (listener) => subscribe(IPC.dmModel, listener),
   onStatus: (listener) => subscribe(IPC.status, listener),
   onMapImage: (listener) => subscribe(IPC.mapImage, listener),
+  tokenImage: (imageId) => ipcRenderer.invoke(IPC.tokenImage, imageId),
   onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
   ready: () => ipcRenderer.send(IPC.ready),
 }

@@ -3,6 +3,8 @@ import type { Command } from '../../../core/types'
 export interface Selection {
   areaIds: string[]
   markerId: string | null
+  /** The selected Token; left out when none is. */
+  tokenId?: string | null
 }
 
 /** Nothing selected. */
@@ -16,6 +18,11 @@ export function selectAreas(areaIds: string[]): Selection {
 /** Only the given Effect Marker selected. */
 export function selectMarker(markerId: string): Selection {
   return { areaIds: [], markerId }
+}
+
+/** Only the given Token selected. */
+export function selectToken(tokenId: string): Selection {
+  return { areaIds: [], markerId: null, tokenId }
 }
 
 /** A single click on an Area in the Select tool. Never changes Reveal State. Shift adds/removes it from the selection. */

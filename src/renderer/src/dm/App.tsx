@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Command, DmScreenModel, Point, ShapeInput, UnsentChanges } from '../../../core/types'
-import type { AppStatus, DispatchResponse } from '../../../shared/api'
+import type { AppStatus, DispatchResponse, LibraryStatBlockView } from '../../../shared/api'
 import { api } from '../api'
 import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
-import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
+import type { Placing } from './tools'
 import { ContextPanel } from './panels'
 import { LibraryDrawer } from './LibraryDrawer'
 import { shapeCommand } from './contextPanel'
@@ -32,6 +33,8 @@ function describeUnsent(u: UnsentChanges): string {
   const parts = [
     u.areaIds.length > 0 && plural(u.areaIds.length, 'Area'),
     u.removed > 0 && `${u.removed} deleted`,
+    u.tokenIds.length > 0 && plural(u.tokenIds.length, 'Token'),
+    u.removedTokens > 0 && `${u.removedTokens} Token${u.removedTokens === 1 ? '' : 's'} deleted`,
     u.playerViewport && 'Player Viewport',
     u.gridOverlay && 'grid overlay',
     u.calibration && 'Calibration',
@@ -52,6 +55,8 @@ export function App() {
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
+  /** The Stat Block the Place Token tool places. */
+  const [placing, setPlacing] = useState<Placing | null>(null)
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
@@ -95,6 +100,9 @@ export function App() {
       onMarkerSelect(markerId) {
         setSelection(selectMarker(markerId))
       },
+      onTokenSelect(tokenId) {
+        setSelection(selectToken(tokenId))
+      },
       /** The new marker is selected and the tool stays active so more can be placed. */
       onMarkerPlaced(markerId) {
         setSelection(selectMarker(markerId))
@@ -133,6 +141,22 @@ export function App() {
     setCalibrationPoints([])
   }, [tool])
   useEffect(() => viewRef.current?.setSelection(selection), [selection])
+  useEffect(() => viewRef.current?.setPlacing(placing), [placing])
+  // Leaving the Place Token tool drops the picked Stat Block.
+  useEffect(() => {
+    if (tool !== 'token') setPlacing(null)
+  }, [tool])
+
+  /** Picks a Stat Block in the Library to place Tokens of, with its Token Image when it is ready. */
+  const placeFromLibrary = useCallback(async (statBlock: LibraryStatBlockView) => {
+    let tokenImage: Uint8Array | undefined
+    if (statBlock.imageState === 'ready') {
+      const image = await api.libraryImage(statBlock.id)
+      if (image.ok) tokenImage = image.bytes
+    }
+    setPlacing({ statBlock, ...(tokenImage ? { tokenImage } : {}) })
+    setTool('token')
+  }, [])
 
   // Drop selections that no longer exist (after undo, delete or opening another Project).
   useEffect(() => {
@@ -140,7 +164,10 @@ export function App() {
     const current = selectionRef.current
     const areaIds = current.areaIds.filter((id) => model.areas.some((a) => a.id === id))
     const markerId = current.markerId && model.effectMarkers.some((m) => m.id === current.markerId) ? current.markerId : null
-    if (areaIds.length !== current.areaIds.length || markerId !== current.markerId) setSelection({ areaIds, markerId })
+    const tokenId = current.tokenId && model.tokens.some((t) => t.id === current.tokenId) ? current.tokenId : null
+    if (areaIds.length !== current.areaIds.length || markerId !== current.markerId || tokenId !== (current.tokenId ?? null)) {
+      setSelection({ areaIds, markerId, ...(tokenId ? { tokenId } : {}) })
+    }
   }, [model, setSelection])
 
   /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
@@ -174,7 +201,7 @@ export function App() {
         dispatch({ type: 'redo' })
       } else if (e.key === 'Escape') {
         viewRef.current?.cancelDraft()
-        if (isMarkerTool(toolRef.current)) setTool('select')
+        if (isMarkerTool(toolRef.current) || toolRef.current === 'token') setTool('select')
         setCalibrationPoints([])
         setSelection(emptySelection)
       } else if (e.key === 'Enter') {
@@ -194,6 +221,8 @@ export function App() {
       } else if (e.key === 'Backspace' && viewRef.current?.takeBack()) {
         // A Polygon being drawn takes Backspace for its last corner, so the selected Effect Marker is kept.
         e.preventDefault()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.tokenId) {
+        dispatch({ type: 'removeToken', tokenId: selectionRef.current.tokenId })
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {
         dispatch({ type: 'removeEffectMarker', markerId: selectionRef.current.markerId })
       } else if (e.key.startsWith('Arrow') && m) {
@@ -248,7 +277,7 @@ export function App() {
             aria-label="Library"
             aria-pressed={libraryOpen}
             onClick={() => setLibraryOpen((open) => !open)}
-            title={`Library (L)\nYour monsters and NPCs: search them and read their Stat Blocks`}
+            title={`Library (L)\nYour monsters and NPCs: search them, read their Stat Blocks and place them as Tokens`}
           >
             <BookOpen size={18} />
           </button>
@@ -303,7 +332,7 @@ export function App() {
       </header>
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} />
-        {libraryOpen && <LibraryDrawer onClose={() => setLibraryOpen(false)} />}
+        {libraryOpen && <LibraryDrawer onClose={() => setLibraryOpen(false)} onPlace={(s) => void placeFromLibrary(s)} placingId={placing?.statBlock.id ?? null} />}
         <div className="map-host" ref={hostRef}>
           {!model?.map && (
             <div className="empty">
@@ -325,6 +354,7 @@ export function App() {
                 selection={selection}
                 setSelection={setSelection}
                 calibrationPoints={calibrationPoints}
+                placing={placing}
                 newAreaInverse={newAreaInverse}
                 setNewAreaInverse={setNewAreaInverse}
                 onCalibrated={() => {

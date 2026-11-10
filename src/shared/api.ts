@@ -101,6 +101,8 @@ export interface DndSplitterApi {
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
   onMapImage(listener: (image: MapImage) => void): () => void
+  /** A Token Image of the open Project (WebP), by the id a Token in either screen's model names. */
+  tokenImage(imageId: string): Promise<BytesResponse>
   // Player Screen
   /** Null means black: nothing has been Sent yet. */
   onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
@@ -128,5 +130,6 @@ export const IPC = {
   playerModel: 'model:player',
   status: 'app:status',
   mapImage: 'map:image',
+  tokenImage: 'token:image',
   ready: 'app:ready',
 } as const

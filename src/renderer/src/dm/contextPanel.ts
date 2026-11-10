@@ -1,4 +1,4 @@
-import type { AreaView, Command, DmScreenModel, EffectMarkerView, ShapeInput } from '../../../core/types'
+import type { AreaView, Command, DmScreenModel, EffectMarkerView, ShapeInput, TokenView } from '../../../core/types'
 import type { Selection } from './selectTool'
 import { keepsOwnPanel, type Tool } from './tools/rail'
 
@@ -6,6 +6,7 @@ export type PanelView =
   | { kind: 'area'; area: AreaView }
   | { kind: 'areas'; areas: AreaView[] }
   | { kind: 'marker'; marker: EffectMarkerView }
+  | { kind: 'token'; token: TokenView }
   | { kind: 'tool'; tool: Tool }
   | { kind: 'lists' }
 
@@ -36,9 +37,11 @@ export function shapeCommand(shape: ShapeInput, areas: { id: string }[], selecte
  * What the DM Screen's right panel shows: the selection if there is one, else the active tool's options, else (in
  * the Select tool) the Areas and Effect Markers lists. Calibrate and Player Viewport always show their options.
  */
-export function panelView(model: Pick<DmScreenModel, 'areas' | 'effectMarkers'>, selection: Selection, tool: Tool): PanelView {
+export function panelView(model: Pick<DmScreenModel, 'areas' | 'effectMarkers'> & { tokens?: TokenView[] }, selection: Selection, tool: Tool): PanelView {
   // These tools never act on (or change) the selection, so their options matter more than it does.
   if (keepsOwnPanel(tool)) return { kind: 'tool', tool }
+  const token = selection.tokenId ? model.tokens?.find((t) => t.id === selection.tokenId) : undefined
+  if (token) return { kind: 'token', token }
   const marker = model.effectMarkers.find((m) => m.id === selection.markerId)
   if (marker) return { kind: 'marker', marker }
   const areas = model.areas.filter((a) => selection.areaIds.includes(a.id))

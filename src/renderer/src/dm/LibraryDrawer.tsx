@@ -1,4 +1,4 @@
-import { AlertTriangle, FolderOpen, RefreshCw, X } from 'lucide-react'
+import { AlertTriangle, FolderOpen, MapPin, RefreshCw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { searchStatBlocks } from '../../../core/library'
 import type { LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
@@ -10,9 +10,9 @@ const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop
 
 /**
  * The Library (ADR-0011) in a drawer on the left of the DM Screen: its Stat Blocks, searchable, with Reload and the
- * choice of folder. The right panel stays for what is on the Map.
+ * choice of folder. Place starts placing Tokens of a Stat Block on the Map. The right panel stays for what is on the Map.
  */
-export function LibraryDrawer({ onClose }: { onClose: () => void }) {
+export function LibraryDrawer({ onClose, onPlace, placingId }: { onClose: () => void; onPlace: (statBlock: LibraryStatBlockView) => void; placingId: string | null }) {
   const [library, setLibrary] = useState<LibraryView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -108,6 +108,15 @@ export function LibraryDrawer({ onClose }: { onClose: () => void }) {
                     <span className="muted small">
                       {SIZE_NAMES[statBlock.size]} · AC {statBlock.ac} · HP {statBlock.hp}
                     </span>
+                    <button
+                      className={`icon small${statBlock.id === placingId ? ' active' : ''}`}
+                      aria-label={`Place ${statBlock.name}`}
+                      aria-pressed={statBlock.id === placingId}
+                      onClick={() => onPlace(statBlock)}
+                      title={`Place ${statBlock.name}\nThen click the Map: each click places a Token (Shift: Off-Grid). Esc stops.`}
+                    >
+                      <MapPin size={14} />
+                    </button>
                   </li>
                 )
               })}
