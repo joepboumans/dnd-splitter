@@ -1,8 +1,9 @@
-import { AlertTriangle, FolderOpen, RefreshCw, X } from 'lucide-react'
+import { AlertTriangle, Copy, FolderOpen, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { searchStatBlocks } from '../../../core/library'
 import type { LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { StatBlockEditor } from './StatBlockEditor'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
 import { prepareTokenImage } from './tokenImage'
 
@@ -19,6 +20,8 @@ export function LibraryDrawer({ onClose }: { onClose: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   /** Token Images that could not be prepared since the last Reload, and why. */
   const [imageFailures, setImageFailures] = useState<Record<string, string>>({})
+  /** The Stat Block being edited, 'new' while creating one, or null. */
+  const [editing, setEditing] = useState<string | null>(null)
   /** Bumped on every Reload, so an older Reload's image preparing stops. */
   const loadRound = useRef(0)
 
@@ -60,6 +63,42 @@ export function LibraryDrawer({ onClose }: { onClose: () => void }) {
   const statBlocks = library ? searchStatBlocks(library.statBlocks, query) : []
   const selected = library?.statBlocks.find((s) => s.id === selectedId) ?? null
 
+  /** Shows the Library after a change and selects the Stat Block it made or changed. */
+  const afterEdit = (changed: LibraryView, id: string | null) => {
+    setEditing(null)
+    setSelectedId(id)
+    show({ ok: true, library: changed })
+  }
+
+  const duplicate = async (id: string) => {
+    const response = await api.duplicateStatBlock(id)
+    if (response.ok) afterEdit(response.library, response.id)
+    else setError(response.error)
+  }
+
+  const remove = async (id: string) => {
+    const response = await api.deleteStatBlock(id)
+    if (response.ok) afterEdit(response.library, null)
+    else setError(response.error)
+  }
+
+  if (library && !library.error && editing) {
+    const statBlock = editing === 'new' ? null : (library.statBlocks.find((s) => s.id === editing) ?? null)
+    return (
+      <aside className="library-drawer" aria-label="Library">
+        <header className="panel-title">
+          <h2>Library</h2>
+          <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
+            <X size={14} />
+          </button>
+        </header>
+        <div className="library-body">
+          <StatBlockEditor key={editing} statBlock={statBlock} onSaved={afterEdit} onCancel={() => setEditing(null)} />
+        </div>
+      </aside>
+    )
+  }
+
   return (
     <aside className="library-drawer" aria-label="Library">
       <header className="panel-title">
@@ -73,6 +112,11 @@ export function LibraryDrawer({ onClose }: { onClose: () => void }) {
           <span className="muted small library-folder" title={library?.folder}>
             {library ? folderName(library.folder) : 'Loading…'}
           </span>
+          {library && !library.error && (
+            <button className="icon" aria-label="New Stat Block" onClick={() => setEditing('new')} title="New Stat Block">
+              <Plus size={16} />
+            </button>
+          )}
           <button className="icon" aria-label="Reload Library" onClick={() => void reload()} title={`Reload\nRead library.json again after editing it`}>
             <RefreshCw size={16} />
           </button>
@@ -90,7 +134,7 @@ export function LibraryDrawer({ onClose }: { onClose: () => void }) {
         {library && !library.error && (
           <>
             <input type="search" placeholder="Search by name" aria-label="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
-            {library.statBlocks.length === 0 && <p className="muted small">No Stat Blocks yet. Add some to library.json in this folder, then Reload.</p>}
+            {library.statBlocks.length === 0 && <p className="muted small">No Stat Blocks yet. Make one with +, or add some to library.json in this folder and Reload.</p>}
             <ul className="list library-list">
               {statBlocks.map((statBlock) => {
                 const warning = imageWarning(statBlock, imageFailures[statBlock.id])
@@ -129,7 +173,15 @@ export function LibraryDrawer({ onClose }: { onClose: () => void }) {
             </ul>
           </details>
         )}
-        {selected && <StatBlockDetails statBlock={selected} warning={imageWarning(selected, imageFailures[selected.id])} />}
+        {selected && (
+          <StatBlockDetails
+            statBlock={selected}
+            warning={imageWarning(selected, imageFailures[selected.id])}
+            onEdit={() => setEditing(selected.id)}
+            onDuplicate={() => void duplicate(selected.id)}
+            onDelete={() => void remove(selected.id)}
+          />
+        )}
       </div>
     </aside>
   )
@@ -141,10 +193,49 @@ function imageWarning(statBlock: LibraryStatBlockView, failure: string | undefin
   return null
 }
 
-function StatBlockDetails({ statBlock, warning }: { statBlock: LibraryStatBlockView; warning: string | null }) {
+function StatBlockDetails({
+  statBlock,
+  warning,
+  onEdit,
+  onDuplicate,
+  onDelete,
+}: {
+  statBlock: LibraryStatBlockView
+  warning: string | null
+  onEdit: () => void
+  onDuplicate: () => void
+  onDelete: () => void
+}) {
   const imageUrl = useTokenImageUrl(statBlock)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  useEffect(() => setConfirmDelete(false), [statBlock.id])
   return (
     <div className="library-details">
+      <div className="row">
+        <button onClick={onEdit} aria-label={`Edit ${statBlock.name}`} title="Edit this Stat Block">
+          <Pencil size={14} /> Edit
+        </button>
+        <button onClick={onDuplicate} aria-label={`Duplicate ${statBlock.name}`} title="Add a copy to make a variant">
+          <Copy size={14} /> Duplicate
+        </button>
+        {confirmDelete ? (
+          <>
+            <button className="danger" onClick={onDelete}>
+              Delete {statBlock.name}
+            </button>
+            <button onClick={() => setConfirmDelete(false)}>Keep</button>
+          </>
+        ) : (
+          <button
+            className="danger icon"
+            onClick={() => setConfirmDelete(true)}
+            aria-label={`Delete ${statBlock.name}`}
+            title="Remove it from the Library; Tokens already placed keep their own copy"
+          >
+            <Trash2 size={14} />
+          </button>
+        )}
+      </div>
       <StatBlockView statBlock={statBlock} imageUrl={imageUrl} />
       {warning && <p className="small error">{warning}</p>}
     </div>

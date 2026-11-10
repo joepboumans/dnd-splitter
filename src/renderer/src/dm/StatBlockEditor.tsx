@@ -1,0 +1,255 @@
+import { ImagePlus, Plus, Trash2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
+import { blankDraft, draftFromStatBlock, statBlockFromDraft, type StatBlockDraft } from '../../../core/statBlockDraft'
+import type { LibraryStatBlockView, LibraryView } from '../../../shared/api'
+import { api } from '../api'
+import { SIZE_NAMES } from './StatBlockView'
+import { prepareTokenImage } from './tokenImage'
+
+const DETAIL_LABELS: Record<DetailLine, string> = {
+  damageVulnerabilities: 'Vulnerabilities',
+  damageResistances: 'Resistances',
+  damageImmunities: 'Immunities',
+  conditionImmunities: 'Condition imm.',
+  senses: 'Senses',
+  languages: 'Languages',
+  challenge: 'Challenge',
+}
+
+const SECTION_LABELS: Record<FeatureSection, string> = {
+  traits: 'Traits',
+  actions: 'Actions',
+  bonusActions: 'Bonus Actions',
+  reactions: 'Reactions',
+  legendaryActions: 'Legendary Actions',
+}
+
+/** A Token Image the DM picked from a file, already shrunk to WebP (ADR-0012), stored once the Stat Block is saved. */
+interface PickedImage {
+  fileName: string
+  webp: Uint8Array
+}
+
+/**
+ * Creates a Stat Block, or edits one, in the Library drawer. Every change is checked the way loading checks the
+ * Library, and Save stays off while something is wrong, so the Library never becomes unreadable.
+ */
+export function StatBlockEditor({
+  statBlock,
+  onSaved,
+  onCancel,
+}: {
+  /** The Stat Block to edit, or null for a new one. */
+  statBlock: LibraryStatBlockView | null
+  onSaved: (library: LibraryView, id: string) => void
+  onCancel: () => void
+}) {
+  const [draft, setDraft] = useState<StatBlockDraft>(() => (statBlock ? draftFromStatBlock(statBlock) : blankDraft()))
+  const [picked, setPicked] = useState<PickedImage | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<StatBlockDraft>) => setDraft((d) => ({ ...d, ...patch }))
+  const result = statBlockFromDraft(draft)
+
+  const pickFile = async (file: File | undefined) => {
+    if (!file) return
+    setSaveError(null)
+    try {
+      const webp = await prepareTokenImage(new Uint8Array(await file.arrayBuffer()))
+      setPicked({ fileName: file.name, webp })
+      set({ image: '' })
+    } catch (error) {
+      setSaveError(`${file.name}: ${(error as Error).message}`)
+    }
+  }
+
+  const save = async () => {
+    if (!result.ok) return
+    setBusy(true)
+    setSaveError(null)
+    try {
+      const response = statBlock ? await api.updateStatBlock(statBlock.id, result.statBlock) : await api.createStatBlock(result.statBlock)
+      if (!response.ok) throw new Error(response.error)
+      let library = response.library
+      if (picked) {
+        const stored = await api.storeLibraryImage(response.id, picked.webp)
+        if (!stored.ok) throw new Error(`Saved, but the Token Image was not: ${stored.error}`)
+        library = stored.library
+      }
+      onSaved(library, response.id)
+    } catch (error) {
+      setSaveError((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const text = (label: string, field: keyof StatBlockDraft & string, placeholder?: string) => (
+    <EditorField label={label}>
+      <input aria-label={label} value={draft[field] as string} placeholder={placeholder} onChange={(e) => set({ [field]: e.target.value })} />
+    </EditorField>
+  )
+
+  return (
+    <form
+      className="stat-block-editor"
+      aria-label={statBlock ? `Edit ${statBlock.name}` : 'New Stat Block'}
+      onSubmit={(e) => {
+        e.preventDefault()
+        void save()
+      }}
+    >
+      <h3>{statBlock ? `Edit ${statBlock.name}` : 'New Stat Block'}</h3>
+      {text('Name', 'name')}
+      <EditorField label="Size">
+        <select aria-label="Size" value={draft.size} onChange={(e) => set({ size: e.target.value as StatBlockDraft['size'] })}>
+          {CREATURE_SIZES.map((size) => (
+            <option key={size} value={size}>
+              {SIZE_NAMES[size]}
+            </option>
+          ))}
+        </select>
+      </EditorField>
+      {text('Type', 'type', 'humanoid (goblinoid), neutral evil')}
+      <div className="editor-pair">
+        {text('AC', 'ac')}
+        {text('AC note', 'acNote', 'leather armor, shield')}
+      </div>
+      <div className="editor-pair">
+        {text('HP', 'hp')}
+        {text('Hit Dice', 'hpFormula', '2d6')}
+      </div>
+      {text('Speed', 'speed', '30 ft., climb 20 ft.')}
+
+      <fieldset className="editor-abilities">
+        <legend>Ability scores (all six, or none)</legend>
+        {ABILITIES.map((ability) => (
+          <label key={ability}>
+            <span>{ability.toUpperCase()}</span>
+            <input
+              aria-label={ability.toUpperCase()}
+              inputMode="numeric"
+              value={draft.abilities[ability]}
+              onChange={(e) => set({ abilities: { ...draft.abilities, [ability]: e.target.value } })}
+            />
+          </label>
+        ))}
+      </fieldset>
+      {text('Saving throws', 'savingThrows', 'Dex +4, Con +6')}
+      {text('Skills', 'skills', 'Stealth +6, Perception +3')}
+      {DETAIL_LINES.map((line) => (
+        <span key={line}>{text(DETAIL_LABELS[line], line)}</span>
+      ))}
+
+      {FEATURE_SECTIONS.map((section) => (
+        <FeatureList
+          key={section}
+          label={SECTION_LABELS[section]}
+          features={draft[section]}
+          onChange={(features) => set({ [section]: features } as Partial<StatBlockDraft>)}
+        />
+      ))}
+      {draft.legendaryActions.some((f) => f.name || f.text) && text('Legendary actions per round', 'legendaryActionsPerRound', '3')}
+
+      <EditorField label="Colour">
+        <input type="color" aria-label="Colour" value={draft.colour || '#808080'} onChange={(e) => set({ colour: e.target.value })} />
+        {draft.colour && (
+          <button type="button" className="small" onClick={() => set({ colour: '' })}>
+            None
+          </button>
+        )}
+      </EditorField>
+      <EditorField label="Token Image">
+        <input
+          aria-label="Token Image URL"
+          placeholder="https://… or pick a file"
+          value={picked ? picked.fileName : draft.image}
+          disabled={!!picked}
+          onChange={(e) => set({ image: e.target.value })}
+        />
+        <label className="button icon" title="Pick an image file">
+          <ImagePlus size={16} />
+          <input type="file" accept="image/*" aria-label="Token Image file" hidden onChange={(e) => void pickFile(e.target.files?.[0])} />
+        </label>
+        {(picked || draft.image) && (
+          <button
+            type="button"
+            className="small"
+            onClick={() => {
+              setPicked(null)
+              set({ image: '' })
+            }}
+          >
+            Remove
+          </button>
+        )}
+      </EditorField>
+      <p className="muted small">A web image is downloaded and shrunk into the Library when you save.</p>
+      <label className="editor-notes">
+        <span className="muted">Notes</span>
+        <textarea aria-label="Notes" rows={3} value={draft.text} onChange={(e) => set({ text: e.target.value })} />
+      </label>
+
+      {!result.ok && (
+        <p className="small error" role="alert">
+          {result.error}
+        </p>
+      )}
+      {saveError && <p className="small error">{saveError}</p>}
+      <div className="row">
+        <button type="submit" className="primary" disabled={!result.ok || busy}>
+          Save
+        </button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function EditorField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="field editor-field">
+      <span>{label}</span>
+      {children}
+    </div>
+  )
+}
+
+function FeatureList({
+  label,
+  features,
+  onChange,
+}: {
+  label: string
+  features: StatBlockDraft['traits']
+  onChange: (features: StatBlockDraft['traits']) => void
+}) {
+  const change = (index: number, patch: Partial<StatBlockDraft['traits'][number]>) => onChange(features.map((f, i) => (i === index ? { ...f, ...patch } : f)))
+  return (
+    <fieldset className="editor-features" aria-label={label}>
+      <legend>{label}</legend>
+      {features.map((feature, index) => (
+        <div key={index} className="editor-feature">
+          <div className="row">
+            <input aria-label={`${label} ${index + 1} name`} placeholder="Name" value={feature.name} onChange={(e) => change(index, { name: e.target.value })} />
+            <button
+              type="button"
+              className="icon"
+              aria-label={`Remove ${label} ${index + 1}`}
+              onClick={() => onChange(features.filter((_, i) => i !== index))}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+          <textarea aria-label={`${label} ${index + 1} text`} rows={2} value={feature.text} onChange={(e) => change(index, { text: e.target.value })} />
+        </div>
+      ))}
+      <button type="button" className="small" onClick={() => onChange([...features, { name: '', text: '' }])}>
+        <Plus size={12} /> Add
+      </button>
+    </fieldset>
+  )
+}

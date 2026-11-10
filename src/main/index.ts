@@ -2,7 +2,7 @@ import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display, type WebContents } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
-import { IPC, type AppStatus, type BytesResponse, type DispatchResponse, type LibraryResponse } from '../shared/api'
+import { IPC, type AppStatus, type BytesResponse, type DispatchResponse, type LibraryEditResponse, type LibraryResponse } from '../shared/api'
 import sampleLibrary from '../core/sampleLibrary.json'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
@@ -478,6 +478,17 @@ function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
   }
 }
 
+/** Runs a Library change and answers with the Library after it and the Stat Block it made or changed. */
+function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse {
+  try {
+    const store = libraryStore()
+    const id = run(store)
+    return { ok: true, library: store.load(), id }
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
+  }
+}
+
 async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<BytesResponse> {
   try {
     return { ok: true, bytes: await run() }
@@ -511,6 +522,26 @@ function registerLibraryIpc() {
   ipcMain.handle(IPC.storeLibraryImage, (_event, statBlockId: string, webp: Uint8Array) =>
     libraryCall(() => {
       libraryStore().storePreparedImage(statBlockId, new Uint8Array(webp))
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
+  ipcMain.handle(IPC.createStatBlock, (_event, statBlock: unknown) =>
+    libraryEdit((store) => {
+      const { added, rejected } = store.addStatBlocks([statBlock])
+      if (!added.length) throw new Error(rejected[0]?.message ?? 'The Stat Block was not added')
+      return added[0].id
+    }),
+  )
+  ipcMain.handle(IPC.updateStatBlock, (_event, statBlockId: string, statBlock: unknown) =>
+    libraryEdit((store) => {
+      store.updateStatBlock(statBlockId, statBlock)
+      return statBlockId
+    }),
+  )
+  ipcMain.handle(IPC.duplicateStatBlock, (_event, statBlockId: string) => libraryEdit((store) => store.duplicateStatBlock(statBlockId)))
+  ipcMain.handle(IPC.deleteStatBlock, (_event, statBlockId: string) =>
+    libraryCall(() => {
+      libraryStore().deleteStatBlock(statBlockId)
       return { ok: true, library: libraryStore().load() }
     })(),
   )

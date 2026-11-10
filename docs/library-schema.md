@@ -61,6 +61,16 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 
 Other fields are allowed and kept when the app rewrites the file.
 
+## Editing in the app
+
+The Library drawer creates, edits, duplicates and deletes Stat Blocks. The app writes `library.json` safely (a
+temporary file, then a rename), keeps fields it does not know and entries it skipped, and checks every change the way
+loading does, so it never writes a file it cannot read. A new Stat Block gets an id made from its name, such as
+`cave-troll`. Adding a Stat Block whose name is already taken (by duplicating, or later by importing) adds it as
+`Goblin (copy)`, `Goblin (copy 2)` and so on, never replacing the one there. A duplicate gets its own copy of the
+Token Image, and deleting a Stat Block deletes its image in `images/` once no other Stat Block names it. Tokens
+already placed keep their own copy of the Stat Block, so editing or deleting it never changes them.
+
 ## Images
 
 An image that is a web URL, or a local file that is not a `.webp` inside `images/`, is prepared on Reload. The app

@@ -1,5 +1,6 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { LibraryEntryError, StatBlock } from '../core/library'
+import type { StatBlockFields } from '../core/statBlockDraft'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
 export interface MapImage {
@@ -63,6 +64,8 @@ export interface LibraryView {
 }
 
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
+/** A Library change: the Library after it, and the id of the Stat Block made or changed. */
+export type LibraryEditResponse = { ok: true; library: LibraryView; id: string } | { ok: false; error: string }
 export type BytesResponse = { ok: true; bytes: Uint8Array } | { ok: false; error: string }
 
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
@@ -97,6 +100,13 @@ export interface DndSplitterApi {
   storeLibraryImage(statBlockId: string, webp: Uint8Array): Promise<LibraryResponse>
   /** A ready Token Image, to show on the DM Screen. */
   libraryImage(statBlockId: string): Promise<BytesResponse>
+  /** Adds a new Stat Block (its fields, no id) to the Library; a taken name is added as a copy. */
+  createStatBlock(statBlock: StatBlockFields): Promise<LibraryEditResponse>
+  /** Replaces a Stat Block's fields with edited ones, keeping its id and any unknown fields. */
+  updateStatBlock(statBlockId: string, statBlock: StatBlockFields): Promise<LibraryEditResponse>
+  /** Adds a copy of a Stat Block, named as a copy. */
+  duplicateStatBlock(statBlockId: string): Promise<LibraryEditResponse>
+  deleteStatBlock(statBlockId: string): Promise<LibraryResponse>
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
@@ -124,6 +134,10 @@ export const IPC = {
   libraryImageSource: 'library:image-source',
   storeLibraryImage: 'library:store-image',
   libraryImage: 'library:image',
+  createStatBlock: 'library:create',
+  updateStatBlock: 'library:update',
+  duplicateStatBlock: 'library:duplicate',
+  deleteStatBlock: 'library:delete',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',
