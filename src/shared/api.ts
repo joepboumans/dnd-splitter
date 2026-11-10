@@ -1,5 +1,6 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { LibraryEntryError, StatBlock } from '../core/library'
+import type { ConverterExport, ImportReport } from '../core/converters/converter'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
 export interface MapImage {
@@ -63,6 +64,12 @@ export interface LibraryView {
 }
 
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
+/** After an import: the Library as it is now and what happened to each entry; `report` is null when cancelled. */
+export type LibraryImportResponse = { ok: true; library: LibraryView; report: ImportReport | null } | { ok: false; error: string }
+/** After an export: where the file went (null when cancelled), how many Stat Blocks it holds, and what was left out. */
+export type LibraryExportResponse =
+  | { ok: true; path: string | null; count: number; notes: ConverterExport['notes'] }
+  | { ok: false; error: string }
 export type BytesResponse = { ok: true; bytes: Uint8Array } | { ok: false; error: string }
 
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
@@ -97,6 +104,10 @@ export interface DndSplitterApi {
   storeLibraryImage(statBlockId: string, webp: Uint8Array): Promise<LibraryResponse>
   /** A ready Token Image, to show on the DM Screen. */
   libraryImage(statBlockId: string): Promise<BytesResponse>
+  /** Lets the DM pick a file in an outside format (a converter id, such as "5etools") and adds its entries to the Library. */
+  importLibrary(format: string): Promise<LibraryImportResponse>
+  /** Lets the DM save the Library, or only the given Stat Blocks, as a file in an outside format. */
+  exportLibrary(format: string, statBlockIds?: string[]): Promise<LibraryExportResponse>
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
@@ -124,6 +135,8 @@ export const IPC = {
   libraryImageSource: 'library:image-source',
   storeLibraryImage: 'library:store-image',
   libraryImage: 'library:image',
+  importLibrary: 'library:import',
+  exportLibrary: 'library:export',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',

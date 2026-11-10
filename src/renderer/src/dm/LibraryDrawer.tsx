@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { searchStatBlocks } from '../../../core/library'
 import type { LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { LibraryTransfer } from './LibraryTransfer'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
 import { prepareTokenImage } from './tokenImage'
 
@@ -17,6 +18,8 @@ export function LibraryDrawer({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** The Stat Blocks ticked for export, or null when the DM is not choosing. */
+  const [chosen, setChosen] = useState<Set<string> | null>(null)
   /** Token Images that could not be prepared since the last Reload, and why. */
   const [imageFailures, setImageFailures] = useState<Record<string, string>>({})
   /** Bumped on every Reload, so an older Reload's image preparing stops. */
@@ -90,12 +93,25 @@ export function LibraryDrawer({ onClose }: { onClose: () => void }) {
         {library && !library.error && (
           <>
             <input type="search" placeholder="Search by name" aria-label="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
-            {library.statBlocks.length === 0 && <p className="muted small">No Stat Blocks yet. Add some to library.json in this folder, then Reload.</p>}
+            {library.statBlocks.length === 0 && <p className="muted small">No Stat Blocks yet. Import some, or add them to library.json in this folder, then Reload.</p>}
             <ul className="list library-list">
               {statBlocks.map((statBlock) => {
                 const warning = imageWarning(statBlock, imageFailures[statBlock.id])
                 return (
                   <li key={statBlock.id} className={statBlock.id === selectedId ? 'selected' : undefined}>
+                    {chosen && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Export ${statBlock.name}`}
+                        checked={chosen.has(statBlock.id)}
+                        onChange={(e) => {
+                          const next = new Set(chosen)
+                          if (e.target.checked) next.add(statBlock.id)
+                          else next.delete(statBlock.id)
+                          setChosen(next)
+                        }}
+                      />
+                    )}
                     <span className="token-swatch" style={{ background: statBlock.colour ?? 'var(--muted)' }} />
                     <span className="name" onClick={() => setSelectedId(statBlock.id === selectedId ? null : statBlock.id)} title="Click to see the Stat Block">
                       {statBlock.name}
@@ -112,6 +128,7 @@ export function LibraryDrawer({ onClose }: { onClose: () => void }) {
                 )
               })}
             </ul>
+            <LibraryTransfer onImported={(view) => show({ ok: true, library: view })} chosen={chosen} onChoose={setChosen} />
           </>
         )}
         {library && library.entryErrors.length > 0 && (

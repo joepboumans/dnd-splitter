@@ -9,7 +9,9 @@ import {
   parseLibrary,
   preparedImagePath,
   withStatBlockImage,
+  type StatBlock,
 } from '../core/library'
+import { asCopies, type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import type { LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
 
@@ -112,6 +114,45 @@ export class LibraryStore {
     mkdirSync(join(this.folder, LIBRARY_IMAGES_DIR), { recursive: true })
     writeFileAtomic(this.inside(path), webp)
     writeFileAtomic(this.file, new TextEncoder().encode(rewritten))
+  }
+
+  /**
+   * Imports a file in an outside format (ADR-0011) into the Library. A name already in use is added as a copy, so
+   * nothing in the Library is overwritten. Throws, changing nothing, when the file or `library.json` is unusable.
+   * Web URL images stay as they are for the next Reload to download and shrink (ADR-0012).
+   */
+  importFile(converter: LibraryConverter, text: string): ImportReport {
+    const converted = converter.importFile(text)
+    if (!converted.ok) throw new Error(converted.error)
+    const imported = converted.entries.filter((e) => e.statBlock)
+    const added = this.addStatBlocks(imported.map((e) => e.statBlock!))
+    return {
+      added: imported.map((e, i) => ({ index: e.index, label: e.label, id: added[i]!.id, name: added[i]!.name, notes: e.notes })),
+      skipped: converted.entries.filter((e) => !e.statBlock).map((e) => ({ index: e.index, label: e.label, reason: e.skipped ?? 'Skipped' })),
+    }
+  }
+
+  /** The Library, or only the Stat Blocks with the given ids, as a file in an outside format. */
+  exportFile(converter: LibraryConverter, ids?: string[]): ConverterExport {
+    const parsed = parseLibrary(this.readJson())
+    if (!parsed.ok) throw new Error(parsed.error)
+    const chosen = ids ? parsed.statBlocks.filter((s) => ids.includes(s.id)) : parsed.statBlocks
+    return converter.exportFile(chosen)
+  }
+
+  /** Appends Stat Blocks to `library.json`, as copies where a name is taken, keeping everything else as written. */
+  private addStatBlocks(statBlocks: StatBlock[]): StatBlock[] {
+    const json = this.readJson()
+    const parsed = parseLibrary(json)
+    if (!parsed.ok) throw new Error(parsed.error)
+    const root = JSON.parse(json) as { statBlocks: unknown[] }
+    const taken = root.statBlocks.flatMap((e) =>
+      typeof e === 'object' && e !== null ? [{ id: String((e as StatBlock).id ?? ''), name: String((e as StatBlock).name ?? '') }] : [],
+    )
+    const added = asCopies(taken, statBlocks)
+    root.statBlocks.push(...added)
+    writeFileAtomic(this.file, new TextEncoder().encode(`${JSON.stringify(root, null, 2)}\n`))
+    return added
   }
 
   /** A ready Token Image's bytes, for showing it on the DM Screen. */

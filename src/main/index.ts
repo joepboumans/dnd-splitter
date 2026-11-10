@@ -2,7 +2,16 @@ import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display, type WebContents } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
-import { IPC, type AppStatus, type BytesResponse, type DispatchResponse, type LibraryResponse } from '../shared/api'
+import {
+  IPC,
+  type AppStatus,
+  type BytesResponse,
+  type DispatchResponse,
+  type LibraryExportResponse,
+  type LibraryImportResponse,
+  type LibraryResponse,
+} from '../shared/api'
+import { converterById } from '../core/converters'
 import sampleLibrary from '../core/sampleLibrary.json'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
@@ -514,6 +523,45 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
+
+  ipcMain.handle(IPC.importLibrary, async (_event, format: string): Promise<LibraryImportResponse> => {
+    try {
+      const converter = converterById(format)
+      const picked = await dialog.showOpenDialog(dmWindow!, {
+        title: `Import ${converter.name} file into the Library`,
+        properties: ['openFile'],
+        filters: [
+          { name: `${converter.name} file`, extensions: converter.extensions },
+          { name: 'All files', extensions: ['*'] },
+        ],
+      })
+      const store = libraryStore()
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, library: store.load(), report: null }
+      const report = store.importFile(converter, readFileSync(picked.filePaths[0], 'utf8'))
+      return { ok: true, library: store.load(), report }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
+
+  ipcMain.handle(IPC.exportLibrary, async (_event, format: string, statBlockIds?: string[]): Promise<LibraryExportResponse> => {
+    try {
+      const converter = converterById(format)
+      const exported = libraryStore().exportFile(converter, statBlockIds)
+      const all = libraryStore().load().statBlocks
+      const count = statBlockIds ? all.filter((s) => statBlockIds.includes(s.id)).length : all.length
+      const target = await dialog.showSaveDialog(dmWindow!, {
+        title: `Export the Library as a ${converter.name} file`,
+        defaultPath: join(app.getPath('documents'), `library-${converter.id}.${converter.extensions[0]}`),
+        filters: [{ name: `${converter.name} file`, extensions: converter.extensions }],
+      })
+      if (target.canceled || !target.filePath) return { ok: true, path: null, count, notes: exported.notes }
+      writeFileAtomic(target.filePath, new TextEncoder().encode(exported.text))
+      return { ok: true, path: target.filePath, count, notes: exported.notes }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
 }
 
 function withExtension(path: string) {

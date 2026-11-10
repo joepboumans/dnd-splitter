@@ -73,3 +73,19 @@ again.
 A Stat Block with a missing or wrong field is skipped and listed under the panel's "skipped" note with the reason.
 The other Stat Blocks still load. A file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
 instead of the list.
+
+## Import and export
+
+The Library drawer's "Import and export" section reads and writes other formats through a converter per format
+(`src/core/converters/`). Each converter implements `LibraryConverter`: `importFile(text)` returns one report entry per
+entry in the file, with a Stat Block or the reason it was skipped, and `exportFile(statBlocks)` returns the file text
+plus notes on what the format cannot hold.
+
+- Imported Stat Blocks are added to `library.json`. A name the Library already has is added as a copy,
+  "Goblin (copy)", then "Goblin (copy 2)", so nothing is overwritten.
+- Image web URLs in an imported file are kept, and the next Reload downloads and shrinks them like any Token Image.
+- **5etools**: reads a `{ "monster": [...] }` file, as 5etools homebrew uses. Tagged text such as `{@hit 4}` becomes
+  plain text, and spellcasting becomes a trait or action. Fluff, extra sizes, mythic actions, variants and pointers
+  to lair actions are folded into `text`. `_copy` entries are skipped, since the monster they copy is not in the file.
+  Export writes a homebrew file with source `DnDSplitter`; `text` goes into the monster's `fluff`, and colour and
+  local images are left out.

@@ -42,6 +42,32 @@ export interface LibraryConverter {
   exportFile(statBlocks: StatBlock[]): ConverterExport
 }
 
+/** What an import did, entry by entry, for the DM to read. */
+export interface ImportReport {
+  /** Imported entries; `name` differs from `label` when the entry was added as a copy. */
+  added: { index: number; label: string; id: string; name: string; notes: string[] }[]
+  skipped: { index: number; label: string; reason: string }[]
+}
+
+/**
+ * Imported Stat Blocks made safe to add next to `taken` (the Library's names and ids): a name already in use is
+ * added as a copy, "Goblin (copy)", then "Goblin (copy 2)", so the DM's own entry is never overwritten. Ids are
+ * made from the final name and kept unique.
+ */
+export function asCopies(taken: { id: string; name: string }[], incoming: StatBlock[]): StatBlock[] {
+  const names = new Set(taken.map((t) => t.name.toLowerCase()))
+  const ids = new Set(taken.map((t) => t.id))
+  return incoming.map((statBlock) => {
+    let name = statBlock.name
+    for (let n = 1; names.has(name.toLowerCase()); n++) name = `${statBlock.name} (copy${n === 1 ? '' : ` ${n}`})`
+    let id = idFromName(name)
+    for (let n = 2; ids.has(id); n++) id = `${idFromName(name)}-${n}`
+    names.add(name.toLowerCase())
+    ids.add(id)
+    return { ...statBlock, id, name }
+  })
+}
+
 /** An id for a Stat Block made from its name, such as "young-red-dragon". */
 export function idFromName(name: string): string {
   const slug = name
