@@ -339,7 +339,10 @@ export class Session {
     const tokens = [...this.prep.tokens, ...(this.sent?.tokens ?? [])]
     for (const { statBlockCopyId } of tokens) state.statBlocks[statBlockCopyId] = this.statBlocks.get(statBlockCopyId)!
     const tokenImages: Record<string, Uint8Array> = {}
-    for (const { imageId } of tokens) if (imageId) tokenImages[imageId] = this.tokenImages.get(imageId)!
+    for (const { imageId } of tokens) {
+      const bytes = imageId && this.tokenImages.get(imageId)
+      if (bytes) tokenImages[imageId] = bytes
+    }
     return writeProjectFile(state, this.map && { bytes: this.map.bytes, mime: this.map.mime }, tokenImages)
   }
 
@@ -358,6 +361,10 @@ export class Session {
     session.idCounter = state.idCounter
     session.sent = state.sent
     session.tokenImages = new Map(Object.entries(tokenImages))
+    // A Token whose image is missing from the file is drawn as a plain circle.
+    for (const t of [...session.prep.tokens, ...(session.sent?.tokens ?? [])]) {
+      if (t.imageId && !session.tokenImages.has(t.imageId)) delete t.imageId
+    }
     session.statBlocks = new Map(Object.entries(state.statBlocks))
     return session
   }

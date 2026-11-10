@@ -350,6 +350,20 @@ describe('Stat Blocks and Token Images in the Project', () => {
     expect(loaded.tokenImageBytes(loaded.playerModel()!.tokens[0].imageId!)).toEqual(goblinArt)
   })
 
+  it('opens a Project missing a Token Image with the Token drawn as a plain circle, and saves it again', () => {
+    const session = revealedSession()
+    session.dispatch({ type: 'addToken', statBlock: goblin, tokenImage: goblinArt, at: { x: 100, y: 100 } })
+    session.dispatch({ type: 'send' })
+    const files = unzipSync(session.save())
+    for (const name of Object.keys(files)) if (name.endsWith('.webp')) delete files[name]
+
+    const loaded = Session.load(zipSync(files))
+
+    expect(loaded.dmModel().tokens[0].imageId).toBeNull()
+    expect(loaded.playerModel()!.tokens[0].imageId).toBeNull()
+    expect(imagesIn(loaded.save())).toEqual([])
+  })
+
   it('opens a format 7 Project, which kept one Stat Block copy per Library Stat Block', () => {
     const session = revealedSession()
     session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 100, y: 100 } })
