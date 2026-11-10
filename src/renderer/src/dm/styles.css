@@ -111,6 +111,10 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .editor-notes { display: flex; flex-direction: column; gap: 4px; }
 label.button { display: inline-flex; align-items: center; justify-content: center; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
 .library-details > .row button { display: inline-flex; align-items: center; gap: 4px; }
+.library-transfer-body { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.library-format { flex: 1; }
+.library-report { display: flex; flex-direction: column; gap: 4px; }
+.library-report > .row > span { flex: 1; overflow-wrap: anywhere; }
 .token-swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .token-image { width: 56px; height: 56px; object-fit: contain; border-radius: 50%; flex: none; }
 

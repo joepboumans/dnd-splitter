@@ -292,12 +292,12 @@ const serialise = (root: LibraryRoot) => `${JSON.stringify(root, null, 2)}\n`
 const entryField = (entry: unknown, field: 'id' | 'name'): string | undefined =>
   isRecord(entry) && typeof entry[field] === 'string' ? (entry[field] as string) : undefined
 
-/** An id made from a name: lower case, words joined by dashes. */
-function slug(name: string): string {
+/** An id for a Stat Block made from its name, such as "young-red-dragon": lower case, words joined by dashes. */
+export function idFromName(name: string): string {
   return (
     name
       .normalize('NFKD')
-      .replace(/[̀-ͯ]/g, '')
+      .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'stat-block'
@@ -335,7 +335,7 @@ export function addStatBlocks(json: string, entries: unknown[]): AddedStatBlocks
     if (!isRecord(entry)) return rejected.push({ index, label, message: 'Must be an object' })
     const name = typeof entry.name === 'string' ? freeName(entry.name.trim(), names) : entry.name
     const givenId = typeof entry.id === 'string' && entry.id.trim() && !ids.has(entry.id) ? entry.id : undefined
-    const id = givenId ?? (typeof name === 'string' ? freeId(slug(name), ids) : undefined)
+    const id = givenId ?? (typeof name === 'string' ? freeId(idFromName(name), ids) : undefined)
     const candidate = { ...entry, id, name }
     const checked = readStatBlock(candidate)
     if (typeof checked === 'string') return rejected.push({ index, label, message: checked })

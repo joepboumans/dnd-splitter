@@ -14,7 +14,9 @@ import {
   preparedImagePath,
   updateStatBlock,
   withStatBlockImage,
+  type StatBlock,
 } from '../core/library'
+import { type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import type { LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
 
@@ -183,6 +185,37 @@ export class LibraryStore {
     this.dropIfUnused(image)
   }
 
+  /**
+   * Imports a file in an outside format (ADR-0011) into the Library. A name already in use is added as a copy, so
+   * nothing in the Library is overwritten. Throws, changing nothing, when the file or `library.json` is unusable.
+   * Web URL images stay as they are for the next Reload to download and shrink (ADR-0012).
+   */
+  importFile(converter: LibraryConverter, text: string): ImportReport {
+    const converted = converter.importFile(text)
+    if (!converted.ok) throw new Error(converted.error)
+    const imported = converted.entries.filter((e) => e.statBlock)
+    // The converter's id is made from the entry's name; leaving it out lets the Library make it from the final name,
+    // so a copy gets "goblin-copy" rather than keeping a free "goblin" next to the DM's own Goblin with another id.
+    const { added, rejected } = this.addStatBlocks(imported.map((e) => withoutId(e.statBlock!)))
+    const rejectedAt = new Map(rejected.map((r) => [r.index, r.message]))
+    const accepted = imported.filter((_, i) => !rejectedAt.has(i))
+    return {
+      added: accepted.map((e, i) => ({ index: e.index, label: e.label, id: added[i]!.id, name: added[i]!.name, notes: e.notes })),
+      skipped: [
+        ...converted.entries.filter((e) => !e.statBlock).map((e) => ({ index: e.index, label: e.label, reason: e.skipped ?? 'Skipped' })),
+        ...imported.flatMap((e, i) => (rejectedAt.has(i) ? [{ index: e.index, label: e.label, reason: rejectedAt.get(i)! }] : [])),
+      ].sort((a, b) => a.index - b.index),
+    }
+  }
+
+  /** The Library, or only the Stat Blocks with the given ids, as a file in an outside format. */
+  exportFile(converter: LibraryConverter, ids?: string[]): ConverterExport {
+    const parsed = parseLibrary(this.readJson())
+    if (!parsed.ok) throw new Error(parsed.error)
+    const chosen = ids ? parsed.statBlocks.filter((s) => ids.includes(s.id)) : parsed.statBlocks
+    return converter.exportFile(chosen)
+  }
+
   /** A ready Token Image's bytes, for showing it on the DM Screen. */
   imageBytes(statBlockId: string): Uint8Array {
     const image = this.imageOf(statBlockId)
@@ -190,6 +223,8 @@ export class LibraryStore {
     return new Uint8Array(readFileSync(this.inside(image)))
   }
 }
+
+const withoutId = ({ id: _id, ...fields }: StatBlock) => fields
 
 const normaliseImagePath = (image: string) => image.replace(/\\/g, '/').replace(/^\.\//, '')
 
