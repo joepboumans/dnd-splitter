@@ -1,0 +1,174 @@
+import { AlertTriangle, FolderOpen, RefreshCw, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { searchStatBlocks } from '../../../core/library'
+import type { LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
+import { api } from '../api'
+import { SIZE_NAMES, StatBlockView } from './StatBlockView'
+import { prepareTokenImage } from './tokenImage'
+
+const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
+
+/**
+ * The Library (ADR-0011) in a drawer on the left of the DM Screen: its Stat Blocks, searchable, with Reload and the
+ * choice of folder. The right panel stays for what is on the Map.
+ */
+export function LibraryDrawer({ onClose }: { onClose: () => void }) {
+  const [library, setLibrary] = useState<LibraryView | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** Token Images that could not be prepared since the last Reload, and why. */
+  const [imageFailures, setImageFailures] = useState<Record<string, string>>({})
+  /** Bumped on every Reload, so an older Reload's image preparing stops. */
+  const loadRound = useRef(0)
+
+  const prepareImages = useCallback(async (view: LibraryView, round: number) => {
+    for (const statBlock of view.statBlocks.filter((s) => s.imageState === 'pending')) {
+      if (loadRound.current !== round) return
+      try {
+        const source = await api.libraryImageSource(statBlock.id)
+        if (!source.ok) throw new Error(source.error)
+        const stored = await api.storeLibraryImage(statBlock.id, await prepareTokenImage(source.bytes))
+        if (!stored.ok) throw new Error(stored.error)
+        if (loadRound.current === round) setLibrary(stored.library)
+      } catch (failure) {
+        if (loadRound.current === round) setImageFailures((f) => ({ ...f, [statBlock.id]: (failure as Error).message }))
+      }
+    }
+  }, [])
+
+  const show = useCallback(
+    (response: LibraryResponse) => {
+      if (!response.ok) {
+        setError(response.error)
+        return
+      }
+      const round = ++loadRound.current
+      setError(null)
+      setImageFailures({})
+      setLibrary(response.library)
+      void prepareImages(response.library, round)
+    },
+    [prepareImages],
+  )
+
+  const reload = useCallback(() => api.loadLibrary().then(show), [show])
+  useEffect(() => {
+    void reload()
+  }, [reload])
+
+  const statBlocks = library ? searchStatBlocks(library.statBlocks, query) : []
+  const selected = library?.statBlocks.find((s) => s.id === selectedId) ?? null
+
+  return (
+    <aside className="library-drawer" aria-label="Library">
+      <header className="panel-title">
+        <h2>{`Library${library ? ` (${library.statBlocks.length})` : ''}`}</h2>
+        <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
+          <X size={14} />
+        </button>
+      </header>
+      <div className="library-body">
+        <div className="row">
+          <span className="muted small library-folder" title={library?.folder}>
+            {library ? folderName(library.folder) : 'Loading…'}
+          </span>
+          <button className="icon" aria-label="Reload Library" onClick={() => void reload()} title={`Reload\nRead library.json again after editing it`}>
+            <RefreshCw size={16} />
+          </button>
+          <button
+            className="icon"
+            aria-label="Choose Library folder"
+            onClick={() => void api.chooseLibraryFolder().then(show)}
+            title="Choose another Library folder"
+          >
+            <FolderOpen size={16} />
+          </button>
+        </div>
+        {error && <p className="small error">{error}</p>}
+        {library?.error && <p className="small error">{library.error}</p>}
+        {library && !library.error && (
+          <>
+            <input type="search" placeholder="Search by name" aria-label="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
+            {library.statBlocks.length === 0 && <p className="muted small">No Stat Blocks yet. Add some to library.json in this folder, then Reload.</p>}
+            <ul className="list library-list">
+              {statBlocks.map((statBlock) => {
+                const warning = imageWarning(statBlock, imageFailures[statBlock.id])
+                return (
+                  <li key={statBlock.id} className={statBlock.id === selectedId ? 'selected' : undefined}>
+                    <span className="token-swatch" style={{ background: statBlock.colour ?? 'var(--muted)' }} />
+                    <span className="name" onClick={() => setSelectedId(statBlock.id === selectedId ? null : statBlock.id)} title="Click to see the Stat Block">
+                      {statBlock.name}
+                    </span>
+                    {warning && (
+                      <span className="error" title={warning} aria-label={warning}>
+                        <AlertTriangle size={14} />
+                      </span>
+                    )}
+                    <span className="muted small">
+                      {SIZE_NAMES[statBlock.size]} · AC {statBlock.ac} · HP {statBlock.hp}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
+        {library && library.entryErrors.length > 0 && (
+          <details className="small">
+            <summary className="error">
+              {library.entryErrors.length} entr{library.entryErrors.length === 1 ? 'y' : 'ies'} skipped
+            </summary>
+            <ul className="list compact">
+              {library.entryErrors.map((e) => (
+                <li key={e.index}>
+                  <span>{e.label}</span>
+                  <span className="muted">{e.message}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {selected && <StatBlockDetails statBlock={selected} warning={imageWarning(selected, imageFailures[selected.id])} />}
+      </div>
+    </aside>
+  )
+}
+
+function imageWarning(statBlock: LibraryStatBlockView, failure: string | undefined): string | null {
+  if (failure) return `Token Image not ready: ${failure}. Reload tries again.`
+  if (statBlock.imageState === 'missing') return `Token Image ${statBlock.image} is not in the Library folder`
+  return null
+}
+
+function StatBlockDetails({ statBlock, warning }: { statBlock: LibraryStatBlockView; warning: string | null }) {
+  const imageUrl = useTokenImageUrl(statBlock)
+  return (
+    <div className="library-details">
+      <StatBlockView statBlock={statBlock} imageUrl={imageUrl} />
+      {warning && <p className="small error">{warning}</p>}
+    </div>
+  )
+}
+
+/** An object URL for a ready Token Image, released when it changes or the details close. */
+function useTokenImageUrl(statBlock: LibraryStatBlockView): string | null {
+  const [url, setUrl] = useState<string | null>(null)
+  const ready = statBlock.imageState === 'ready'
+  useEffect(() => {
+    if (!ready) return
+    let objectUrl: string | null = null
+    let cancelled = false
+    void api.libraryImage(statBlock.id).then((response) => {
+      if (cancelled || !response.ok) return
+      objectUrl = URL.createObjectURL(new Blob([response.bytes as BlobPart], { type: 'image/webp' }))
+      setUrl(objectUrl)
+    })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      setUrl(null)
+    }
+  }, [statBlock.id, statBlock.image, ready])
+  return url
+}

@@ -1,4 +1,5 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
+import type { LibraryEntryError, StatBlock } from '../core/library'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
 export interface MapImage {
@@ -41,6 +42,29 @@ export interface AppStatus {
   diagonalUnit: DiagonalUnit
 }
 
+/**
+ * Where a Stat Block's Token Image stands: none, ready in `images/`, still to be shrunk and stored (a web URL or
+ * another local file), or named but missing from the folder.
+ */
+export type LibraryImageState = 'none' | 'ready' | 'pending' | 'missing'
+
+export interface LibraryStatBlockView extends StatBlock {
+  imageState: LibraryImageState
+}
+
+/** The Library as the DM Screen shows it. */
+export interface LibraryView {
+  folder: string
+  /** Set when the whole `library.json` is unusable; the list is then empty. */
+  error: string | null
+  statBlocks: LibraryStatBlockView[]
+  /** Entries that were skipped, and why. */
+  entryErrors: LibraryEntryError[]
+}
+
+export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
+export type BytesResponse = { ok: true; bytes: Uint8Array } | { ok: false; error: string }
+
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
 
 /** Sends one command to the Session. */
@@ -63,6 +87,16 @@ export interface DndSplitterApi {
   /** Types the Player Display's resolution for Table Scale; null goes back to the detected one. */
   setResolutionOverride(resolution: Resolution | null): Promise<void>
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
+  /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */
+  loadLibrary(): Promise<LibraryResponse>
+  /** Lets the DM pick another Library folder; an empty folder gets an empty `library.json`. */
+  chooseLibraryFolder(): Promise<LibraryResponse>
+  /** The original bytes of a Token Image still to be prepared: downloaded, or read from the Library folder. */
+  libraryImageSource(statBlockId: string): Promise<BytesResponse>
+  /** Stores a prepared (shrunk, WebP) Token Image and points its Stat Block at it. */
+  storeLibraryImage(statBlockId: string, webp: Uint8Array): Promise<LibraryResponse>
+  /** A ready Token Image, to show on the DM Screen. */
+  libraryImage(statBlockId: string): Promise<BytesResponse>
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
@@ -85,6 +119,11 @@ export const IPC = {
   identifyDisplays: 'dm:identify-displays',
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',
+  loadLibrary: 'library:load',
+  chooseLibraryFolder: 'library:choose-folder',
+  libraryImageSource: 'library:image-source',
+  storeLibraryImage: 'library:store-image',
+  libraryImage: 'library:image',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',

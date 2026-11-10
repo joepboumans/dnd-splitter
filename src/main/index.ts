@@ -1,12 +1,14 @@
 import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, type Display, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display, type WebContents } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
-import { IPC, type AppStatus, type DispatchResponse } from '../shared/api'
+import { IPC, type AppStatus, type BytesResponse, type DispatchResponse, type LibraryResponse } from '../shared/api'
+import sampleLibrary from '../core/sampleLibrary.json'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
+import { ensureLibraryFolder, LibraryStore } from './libraryStore'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
@@ -449,6 +451,71 @@ function registerIpc() {
   })
 }
 
+// ---------------------------------------------------------------- Library (ADR-0011)
+
+let library: LibraryStore | null = null
+
+/** The Library store; the first use sets up the sample SRD Library in the app's own folder. */
+function libraryStore(): LibraryStore {
+  const appFolder = userDataFile('library')
+  if (!settings.libraryFolder) {
+    settings.libraryFolder = appFolder
+    writeSettings(settingsPath(), settings)
+  }
+  // The app's own Library folder gets the sample again if the DM deletes it, so deleting it resets the sample.
+  if (settings.libraryFolder === appFolder) ensureLibraryFolder(appFolder, `${JSON.stringify(sampleLibrary, null, 2)}\n`)
+  if (library?.folder !== settings.libraryFolder) library = new LibraryStore(settings.libraryFolder, (url, init) => net.fetch(url, init))
+  return library
+}
+
+function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
+  return async (): Promise<LibraryResponse> => {
+    try {
+      return await run()
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  }
+}
+
+async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<BytesResponse> {
+  try {
+    return { ok: true, bytes: await run() }
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
+  }
+}
+
+function registerLibraryIpc() {
+  ipcMain.handle(IPC.loadLibrary, libraryCall(() => ({ ok: true, library: libraryStore().load() })))
+
+  ipcMain.handle(
+    IPC.chooseLibraryFolder,
+    libraryCall(async () => {
+      const picked = await dialog.showOpenDialog(dmWindow!, {
+        title: 'Choose Library folder',
+        defaultPath: settings.libraryFolder ?? undefined,
+        properties: ['openDirectory', 'createDirectory'],
+      })
+      if (!picked.canceled && picked.filePaths[0]) {
+        ensureLibraryFolder(picked.filePaths[0])
+        settings.libraryFolder = picked.filePaths[0]
+        writeSettings(settingsPath(), settings)
+      }
+      return { ok: true, library: libraryStore().load() }
+    }),
+  )
+
+  ipcMain.handle(IPC.libraryImageSource, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageSource(statBlockId)))
+  ipcMain.handle(IPC.libraryImage, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageBytes(statBlockId)))
+  ipcMain.handle(IPC.storeLibraryImage, (_event, statBlockId: string, webp: Uint8Array) =>
+    libraryCall(() => {
+      libraryStore().storePreparedImage(statBlockId, new Uint8Array(webp))
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
+}
+
 function withExtension(path: string) {
   return extname(path).toLowerCase() === '.dndsplit' ? path : `${path}.dndsplit`
 }
@@ -474,6 +541,7 @@ app.whenReady().then(() => {
   settings = readSettings(settingsPath())
   openLastProject()
   registerIpc()
+  registerLibraryIpc()
   createDmWindow()
   placePlayerScreen()
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {

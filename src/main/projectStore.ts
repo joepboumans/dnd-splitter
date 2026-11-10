@@ -54,10 +54,12 @@ export interface Settings {
   resolutionOverride: Resolution | null
   /** The unit the DM types the Player Display's diagonal in. */
   diagonalUnit: DiagonalUnit
+  /** The Library folder (ADR-0011), or null before the first use sets up the sample Library. */
+  libraryFolder: string | null
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in' }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -70,6 +72,7 @@ export function readSettings(path: string): Settings {
     ...saved,
     resolutionOverride: usableResolution(saved.resolutionOverride),
     diagonalUnit: saved.diagonalUnit === 'cm' ? 'cm' : 'in',
+    libraryFolder: typeof saved.libraryFolder === 'string' && saved.libraryFolder ? saved.libraryFolder : null,
   }
 }
 

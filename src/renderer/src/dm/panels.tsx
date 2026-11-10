@@ -10,7 +10,7 @@ import { emptySelection, selectAreas, selectMarker, type Selection } from './sel
 import { drawsShape, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
 
 /** One section of the right panel. `onClose` adds a button that clears the selection. */
-function Panel({ title, label, onClose, children }: { title: ReactNode; label: string; onClose?: () => void; children: ReactNode }) {
+export function Panel({ title, label, onClose, children }: { title: ReactNode; label: string; onClose?: () => void; children: ReactNode }) {
   return (
     <section className="panel" aria-label={label}>
       <header className="panel-title">

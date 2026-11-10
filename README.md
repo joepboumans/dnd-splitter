@@ -52,6 +52,13 @@ options, otherwise the lists of Areas and Effect Markers. Hover a rail icon to s
    that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and leaves Effect
    Markers as they are.
 
+8. **Library** (book icon in the top bar, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
+   Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
+   laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button
+   picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see
+   [docs/library-schema.md](docs/library-schema.md)), then press **Reload**. An image given as a web URL is
+   downloaded, shrunk to 512 px and stored as WebP in the folder's `images/`, so the Library works offline.
+
 **Enter** Sends, the same as the Send button, unless you are typing in a field or a dialog is open. While you draw a
 Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also does nothing
 mid-drag or between Grid calibration clicks. So after drawing, the first Enter finishes the Polygon and the second
