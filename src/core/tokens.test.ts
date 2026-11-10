@@ -259,6 +259,27 @@ describe('Stat Blocks and Token Images in the Project', () => {
     expect(session.dmModel().tokens[0].statBlock).toEqual({ ...goblin, actions: [{ name: 'Scimitar', text: '+4 to hit' }] })
   })
 
+  it('keeps the Stat Block each Token was placed with when the Library copy is edited later, saved or not', () => {
+    const session = revealedSession()
+    session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 100, y: 100 } })
+    const edited = { ...goblin, hp: 12 }
+    session.dispatch({ type: 'addToken', statBlock: edited, at: { x: 300, y: 100 } })
+
+    for (const s of [session, Session.load(session.save())]) {
+      expect(s.dmModel().tokens.map((t) => [t.name, t.statBlock.hp])).toEqual([
+        ['Goblin 1', 7],
+        ['Goblin 2', 12],
+      ])
+    }
+  })
+
+  it('saves one copy of a Stat Block placed many times unchanged', () => {
+    const session = revealedSession()
+    for (const x of [100, 300, 500]) session.dispatch({ type: 'addToken', statBlock: goblin, at: { x, y: 100 } })
+
+    expect(Object.keys(savedState(session.save()).statBlocks)).toHaveLength(1)
+  })
+
   it('draws a Token as its Token Image, shared by every Token of the Stat Block', () => {
     const session = revealedSession()
     session.dispatch({ type: 'addToken', statBlock: goblin, tokenImage: goblinArt, at: { x: 100, y: 100 } })
@@ -301,7 +322,7 @@ describe('Stat Blocks and Token Images in the Project', () => {
     const saved = session.save()
 
     expect(imagesIn(saved)).toHaveLength(1)
-    expect(JSON.parse(strFromU8(unzipSync(saved)['project.json'])).state.statBlocks.map((s: StatBlock) => s.id)).toEqual(['goblin'])
+    expect(Object.values(savedState(saved).statBlocks).map((s) => (s as StatBlock).id)).toEqual(['goblin'])
   })
 
   it('keeps the Stat Block of a Sent Token whose placing was undone, so Revert brings it back whole, saved or not', () => {
@@ -329,6 +350,33 @@ describe('Stat Blocks and Token Images in the Project', () => {
     expect(loaded.tokenImageBytes(loaded.playerModel()!.tokens[0].imageId!)).toEqual(goblinArt)
   })
 
+  it('opens a format 7 Project, which kept one Stat Block copy per Library Stat Block', () => {
+    const session = revealedSession()
+    session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 100, y: 100 } })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 300, y: 100 } })
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    const v7Tokens = (tokens: { statBlockCopyId?: string }[]) => tokens.map(({ statBlockCopyId: _c, ...t }) => t)
+    const state = {
+      ...json.state,
+      prep: { ...json.state.prep, tokens: v7Tokens(json.state.prep.tokens) },
+      sent: { ...json.state.sent, tokens: v7Tokens(json.state.sent.tokens) },
+      statBlocks: Object.values(json.state.statBlocks),
+    }
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 7, state }))
+
+    const loaded = Session.load(zipSync(files))
+
+    expect(loaded.dmModel().tokens.map((t) => [t.name, t.statBlock])).toEqual([
+      ['Goblin 1', goblin],
+      ['Goblin 2', goblin],
+    ])
+    expect(loaded.playerModel()!.tokens.map((t) => t.label)).toEqual(['G1'])
+    loaded.dispatch({ type: 'addToken', statBlock: { ...goblin, hp: 12 }, at: { x: 500, y: 100 } })
+    expect(Session.load(loaded.save()).dmModel().tokens.map((t) => t.statBlock.hp)).toEqual([7, 7, 12])
+  })
+
   it('opens a Project saved before Tokens existed with no Tokens', () => {
     const session = revealedSession()
     session.dispatch({ type: 'send' })
@@ -346,6 +394,10 @@ describe('Stat Blocks and Token Images in the Project', () => {
     expect(loaded.dmModel().unsent.count).toBe(0)
   })
 })
+
+function savedState(saved: Uint8Array) {
+  return JSON.parse(strFromU8(unzipSync(saved)['project.json'])).state
+}
 
 function imagesIn(saved: Uint8Array): string[] {
   return Object.keys(unzipSync(saved)).filter((name) => name.endsWith('.webp'))

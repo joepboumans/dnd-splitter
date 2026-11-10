@@ -66,7 +66,10 @@ interface EffectMarker {
 /** A monster or NPC on the Map (ADR-0010). */
 interface Token {
   id: string
+  /** The Library Stat Block it was placed from; Tokens are numbered per Library Stat Block. */
   statBlockId: string
+  /** The copy of the Stat Block it was placed with (see `statBlocks`), which later Library edits never change. */
+  statBlockCopyId: string
   /** Its place in the numbering of its Stat Block's Tokens: Goblin 1, Goblin 2. */
   number: number
   name: string
@@ -200,8 +203,8 @@ interface SavedState {
   idCounter: number
   /** The last Send, so reopening restores what players had seen; null if nothing was Sent. */
   sent: SentState | null
-  /** The Stat Blocks the Tokens were placed from, live and Sent. */
-  statBlocks: ProjectStatBlock[]
+  /** The Stat Block copies the Tokens were placed with, live and Sent, by copy id. */
+  statBlocks: Record<string, ProjectStatBlock>
 }
 
 export class Session {
@@ -237,8 +240,10 @@ export class Session {
    */
   private tokenImages = new Map<string, Uint8Array>()
   /**
-   * One copy of each Stat Block placed, the latest placed; Tokens refer to it by id. Kept out of PrepState for the
-   * same reason as `tokenImages`: undo never loses the Stat Block of a Token that Revert or redo can bring back.
+   * The Stat Block copies Tokens were placed with, by copy id, a content hash: Tokens placed from the same unchanged
+   * Stat Block share one copy, and editing it in the Library makes a new copy for the Tokens placed after. Kept out
+   * of PrepState for the same reason as `tokenImages`: undo never loses the Stat Block of a Token that Revert or redo
+   * can bring back.
    */
   private statBlocks = new Map<string, ProjectStatBlock>()
 
@@ -328,12 +333,11 @@ export class Session {
       gridOverlay: this.gridOverlay,
       idCounter: this.idCounter,
       sent: this.sent,
-      statBlocks: [],
+      statBlocks: {},
     }
     // Only what a Token uses is saved: Stat Blocks of deleted Tokens and images no Token shows any more are dropped.
     const tokens = [...this.prep.tokens, ...(this.sent?.tokens ?? [])]
-    const statBlockIds = new Set(tokens.map((t) => t.statBlockId))
-    state.statBlocks = [...this.statBlocks.values()].filter((s) => statBlockIds.has(s.id))
+    for (const { statBlockCopyId } of tokens) state.statBlocks[statBlockCopyId] = this.statBlocks.get(statBlockCopyId)!
     const tokenImages: Record<string, Uint8Array> = {}
     for (const { imageId } of tokens) if (imageId) tokenImages[imageId] = this.tokenImages.get(imageId)!
     return writeProjectFile(state, this.map && { bytes: this.map.bytes, mime: this.map.mime }, tokenImages)
@@ -354,7 +358,7 @@ export class Session {
     session.idCounter = state.idCounter
     session.sent = state.sent
     session.tokenImages = new Map(Object.entries(tokenImages))
-    session.statBlocks = new Map(state.statBlocks.map((s) => [s.id, s]))
+    session.statBlocks = new Map(Object.entries(state.statBlocks))
     return session
   }
 
@@ -795,11 +799,12 @@ export class Session {
       if (!this.tokenImages.has(imageId)) this.tokenImages.set(imageId, new Uint8Array(image))
     }
     const { image: _libraryPath, ...copy } = statBlock
-    this.statBlocks.set(statBlock.id, structuredClone(copy))
+    const statBlockCopyId = this.keepStatBlockCopy(copy)
     const number = 1 + Math.max(0, ...this.prep.tokens.filter((t) => t.statBlockId === statBlock.id).map((t) => t.number))
     const token: Token = {
       id: this.newId('token'),
       statBlockId: statBlock.id,
+      statBlockCopyId,
       number,
       name: `${statBlock.name} ${number}`,
       label: tokenLabel(statBlock.name, number),
@@ -813,8 +818,20 @@ export class Session {
     return token.id
   }
 
+  /** Stores a Stat Block copy under its content hash, sharing an identical copy already stored; returns its id. */
+  private keepStatBlockCopy(copy: ProjectStatBlock): string {
+    const json = JSON.stringify(copy)
+    const base = contentId('stat-block', new TextEncoder().encode(json))
+    for (let n = 1; ; n++) {
+      const id = n === 1 ? base : `${base}-${n}`
+      const kept = this.statBlocks.get(id)
+      if (!kept) this.statBlocks.set(id, structuredClone(copy))
+      if (!kept || JSON.stringify(kept) === json) return id
+    }
+  }
+
   private tokenView(t: Token): TokenView {
-    const statBlock = this.statBlocks.get(t.statBlockId)
+    const statBlock = this.statBlocks.get(t.statBlockCopyId)
     return {
       ...playerTokenView(t, this.prep.calibration),
       name: t.name,

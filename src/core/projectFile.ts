@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 7
+export const FORMAT_VERSION = 8
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -58,6 +58,20 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
       prep: { ...(state.prep as object), tokens: [] },
       sent: sent && { ...sent, tokens: [] },
       statBlocks: [],
+    }
+  },
+  // Format 8 keeps each Token's own Stat Block copy, keyed by copy id, instead of one copy per Library Stat Block.
+  // A format 7 copy keeps its Library id as its copy id.
+  7: (state) => {
+    const withCopyId = (tokens: unknown) => (tokens as Record<string, unknown>[]).map((t) => ({ ...t, statBlockCopyId: t.statBlockId }))
+    const prep = state.prep as Record<string, unknown>
+    const sent = state.sent as Record<string, unknown> | null
+    const statBlocks = state.statBlocks as { id: string }[]
+    return {
+      ...state,
+      prep: { ...prep, tokens: withCopyId(prep.tokens) },
+      sent: sent && { ...sent, tokens: withCopyId(sent.tokens) },
+      statBlocks: Object.fromEntries(statBlocks.map((s) => [s.id, s])),
     }
   },
 }
