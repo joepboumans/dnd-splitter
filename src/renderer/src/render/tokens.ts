@@ -8,7 +8,9 @@ export type DrawnToken = PlayerTokenView & { faded?: boolean }
 /**
  * Draws Tokens in Map pixels (ADR-0010): the Token Image in a circle, or a coloured circle, with the Token Label.
  * Labels are turned by `labelRotation` (radians) so players read them upright however the Player Viewport is turned.
- * Token Images load from the Project as they are needed; the layer redraws itself once one arrives.
+ * Token Images load from the Project as they are needed; the layer redraws itself once one arrives. An image no
+ * drawn Token uses any more, as when another Project is opened, is freed, and one that failed to load is tried again
+ * the next time it is needed.
  */
 export class TokenLayer {
   readonly view = new Container()
@@ -19,6 +21,7 @@ export class TokenLayer {
     this.last = { tokens, labelRotation }
     for (const child of this.view.removeChildren()) child.destroy({ children: true })
     for (const token of tokens) this.view.addChild(this.drawToken(token, labelRotation))
+    this.freeUnused(new Set(tokens.flatMap((t) => (t.imageId ? [t.imageId] : []))))
   }
 
   /** Sets just the label rotation, as the Player Viewport eases round. */
@@ -30,10 +33,12 @@ export class TokenLayer {
     }
   }
 
-  /** Forgets loaded images, as when another Project is opened. */
-  reset() {
-    for (const texture of this.textures.values()) if (texture instanceof Texture) texture.destroy(true)
-    this.textures.clear()
+  private freeUnused(used: Set<string>) {
+    for (const [imageId, texture] of this.textures) {
+      if (used.has(imageId)) continue
+      if (texture instanceof Texture) texture.destroy(true)
+      this.textures.delete(imageId)
+    }
   }
 
   private drawToken(token: DrawnToken, labelRotation: number): Container {
@@ -80,10 +85,14 @@ export class TokenLayer {
     this.textures.set(imageId, 'loading')
     void loadTokenTexture(imageId).then(
       (texture) => {
+        // Freed while loading: no Token needs it any more.
+        if (this.textures.get(imageId) !== 'loading') return texture.destroy(true)
         this.textures.set(imageId, texture)
         this.draw(this.last.tokens, this.last.labelRotation)
       },
-      () => this.textures.set(imageId, 'failed'),
+      () => {
+        if (this.textures.get(imageId) === 'loading') this.textures.set(imageId, 'failed')
+      },
     )
     return null
   }
