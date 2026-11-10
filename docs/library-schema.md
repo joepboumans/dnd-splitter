@@ -61,6 +61,16 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 
 Other fields are allowed and kept when the app rewrites the file.
 
+## Editing in the app
+
+The Library drawer creates, edits, duplicates and deletes Stat Blocks. The app writes `library.json` safely (a
+temporary file, then a rename), keeps fields it does not know and entries it skipped, and checks every change the way
+loading does, so it never writes a file it cannot read. A new Stat Block gets an id made from its name, such as
+`cave-troll`. Adding a Stat Block whose name is already taken (by creating, duplicating or importing) adds it as
+`Goblin (copy)`, `Goblin (copy 2)` and so on, never replacing the one there. A duplicate gets its own copy of the
+Token Image, and deleting a Stat Block deletes its image in `images/` once no other Stat Block names it. Tokens
+already placed keep their own copy of the Stat Block, so editing or deleting it never changes them.
+
 ## Images
 
 An image that is a web URL, or a local file that is not a `.webp` inside `images/`, is prepared on Reload. The app
@@ -73,3 +83,28 @@ again.
 A Stat Block with a missing or wrong field is skipped and listed under the panel's "skipped" note with the reason.
 The other Stat Blocks still load. A file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
 instead of the list.
+
+## Import and export
+
+The Library drawer's "Import and export" section reads and writes other formats through a converter per format
+(`src/core/converters/`). Each converter implements `LibraryConverter`: `importFile(text)` returns one report entry per
+entry in the file, with a Stat Block or the reason it was skipped, and `exportFile(statBlocks)` returns the file text
+plus notes on what the format cannot hold.
+
+- Imported Stat Blocks are added to `library.json` the same way the editor adds them: written safely and checked
+  like loading, with a taken name added as a copy, "Goblin (copy)", then "Goblin (copy 2)", so nothing is
+  overwritten. An entry that fails the check is listed as skipped.
+- Image web URLs in an imported file are kept, and the next Reload downloads and shrinks them like any Token Image.
+- **5etools**: reads a `{ "monster": [...] }` file, as 5etools homebrew uses. Tagged text such as `{@hit 4}` becomes
+  plain text, and spellcasting becomes a trait or action. Fluff, extra sizes, mythic actions, variants and pointers
+  to lair actions are folded into `text`. `_copy` entries are skipped, since the monster they copy is not in the file.
+  Export writes a homebrew file with source `DnDSplitter`; `text` goes into the monster's `fluff`, and colour and
+  local images are left out.
+- **Open5e**: reads monster records shaped like Open5e's v1 `/monsters/` API, either a bare list or an API page
+  (`{ "results": [...] }`). Nothing is fetched from Open5e. `type`, `subtype` and `alignment` become the type line,
+  `armor_desc` the AC note, `hit_dice` the HP formula, the speed object (with `hover`) the speed line, and
+  `special_abilities` the traits; `img_main` is the Token Image when it is a web URL. `desc` is folded into `text`.
+  The standard legendary action intro only sets how many legendary actions per round; any other intro is folded into
+  `text`. Export writes an API page (`count`, `next`, `previous`, `results`) with every v1 field, using `""` or `null`
+  where the Stat Block has nothing; `text` goes into `desc`, speeds that are not plain feet are left out, and colour and
+  local images are left out.
