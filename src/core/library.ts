@@ -79,7 +79,8 @@ export type ParsedLibrary =
   /** The whole file is unusable: not JSON, not a Library, or a newer schema. */
   | { ok: false; error: string }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+/** A plain JSON object: not null and not an array. */
+export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export function emptyLibraryJson(): string {
   return `${JSON.stringify({ schemaVersion: LIBRARY_SCHEMA_VERSION, statBlocks: [] }, null, 2)}\n`
@@ -139,6 +140,22 @@ export function abilityModifier(score: number): number {
 /** A bonus as a stat block writes it: +4, +0, -1. */
 export function formatBonus(bonus: number): string {
   return bonus < 0 ? `\u2212${-bonus}` : `+${bonus}`
+}
+
+/** A bonus as the DM types it and other formats store it, with a plain ASCII sign: +4, +0, -1. */
+export function signedBonus(bonus: number): string {
+  return bonus < 0 ? `-${-bonus}` : `+${bonus}`
+}
+
+export function capitalise(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1)
+}
+
+/** Experience points by challenge rating, as stat blocks print them next to the CR. */export const XP_BY_CR: Record<string, number> = {
+  '0': 10, '1/8': 25, '1/4': 50, '1/2': 100, '1': 200, '2': 450, '3': 700, '4': 1100, '5': 1800, '6': 2300, '7': 2900,
+  '8': 3900, '9': 5000, '10': 5900, '11': 7200, '12': 8400, '13': 10000, '14': 11500, '15': 13000, '16': 15000,
+  '17': 18000, '18': 20000, '19': 22000, '20': 25000, '21': 33000, '22': 41000, '23': 50000, '24': 62000,
+  '25': 75000, '26': 90000, '27': 105000, '28': 120000, '29': 135000, '30': 155000,
 }
 
 /** The optional fields beyond the basics, or what is wrong with one of them. */

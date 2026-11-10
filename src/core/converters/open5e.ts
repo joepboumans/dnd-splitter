@@ -5,13 +5,21 @@
  * for missing fields, and the legendary action intro. Nothing is fetched from Open5e; this only reads files the DM
  * provides.
  */
-import { ABILITIES, type Ability, type CreatureSize, idFromName, type FeatureSection, type StatBlock, type StatBlockFeature } from '../library'
+import {
+  ABILITIES,
+  type Ability,
+  capitalise,
+  CREATURE_SIZES,
+  idFromName,
+  isRecord,
+  type FeatureSection,
+  type StatBlock,
+  type StatBlockFeature,
+  XP_BY_CR,
+} from '../library'
 import type { ConvertedEntry, ConverterExport, ConverterImport, LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
-const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const SIZES: readonly CreatureSize[] = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan']
 
 const ABILITY_FIELDS: Record<Ability, string> = {
   str: 'strength',
@@ -22,12 +30,6 @@ const ABILITY_FIELDS: Record<Ability, string> = {
   cha: 'charisma',
 }
 
-const XP_BY_CR: Record<string, number> = {
-  '0': 10, '1/8': 25, '1/4': 50, '1/2': 100, '1': 200, '2': 450, '3': 700, '4': 1100, '5': 1800, '6': 2300, '7': 2900,
-  '8': 3900, '9': 5000, '10': 5900, '11': 7200, '12': 8400, '13': 10000, '14': 11500, '15': 13000, '16': 15000,
-  '17': 18000, '18': 20000, '19': 22000, '20': 25000, '21': 33000, '22': 41000, '23': 50000, '24': 62000,
-  '25': 75000, '26': 90000, '27': 105000, '28': 120000, '29': 135000, '30': 155000,
-}
 
 /** Open5e's feature lists and the Stat Block sections they fill, in stat block order. */
 const SECTIONS: readonly (readonly [string, FeatureSection])[] = [
@@ -57,10 +59,6 @@ function textOf(value: unknown): string | undefined {
 
 const positiveInteger = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0
 
-function capitalise(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1)
-}
-
 function features(list: unknown): StatBlockFeature[] | undefined {
   if (!Array.isArray(list)) return undefined
   const out = list
@@ -76,7 +74,7 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
   if (!isRecord(monster)) return skip('Is not a monster object')
   const name = textOf(monster.name)
   if (!name) return skip('Has no name')
-  const size = SIZES.find((s) => s === textOf(monster.size)?.toLowerCase())
+  const size = CREATURE_SIZES.find((s) => s === textOf(monster.size)?.toLowerCase())
   if (!size) return skip('Has no size, or one that is not Tiny, Small, Medium, Large, Huge or Gargantuan')
   if (!positiveInteger(monster.armor_class)) return skip('Has no usable armor_class')
   if (!positiveInteger(monster.hit_points)) return skip('Has no usable hit_points')

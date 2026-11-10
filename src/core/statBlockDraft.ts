@@ -4,8 +4,10 @@
  */
 import {
   ABILITIES,
+  capitalise,
   DETAIL_LINES,
   FEATURE_SECTIONS,
+  signedBonus,
   validateStatBlock,
   type Ability,
   type CreatureSize,
@@ -46,8 +48,6 @@ export function blankDraft(): StatBlockDraft {
   return draft as StatBlockDraft
 }
 
-const bonus = (value: number) => (value < 0 ? `-${-value}` : `+${value}`)
-const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 export function draftFromStatBlock(statBlock: StatBlockFields): StatBlockDraft {
   const draft = blankDraft()
@@ -59,10 +59,10 @@ export function draftFromStatBlock(statBlock: StatBlockFields): StatBlockDraft {
   for (const field of TEXT_FIELDS) draft[field] = statBlock[field] ?? ''
   if (statBlock.abilities) draft.abilities = Object.fromEntries(ABILITIES.map((a) => [a, String(statBlock.abilities![a])])) as Record<Ability, string>
   draft.savingThrows = Object.entries(statBlock.savingThrows ?? {})
-    .map(([ability, value]) => `${capitalise(ability)} ${bonus(value)}`)
+    .map(([ability, value]) => `${capitalise(ability)} ${signedBonus(value)}`)
     .join(', ')
   draft.skills = Object.entries(statBlock.skills ?? {})
-    .map(([skill, value]) => `${skill} ${bonus(value)}`)
+    .map(([skill, value]) => `${skill} ${signedBonus(value)}`)
     .join(', ')
   for (const section of FEATURE_SECTIONS) draft[section] = (statBlock[section] ?? []).map((f) => ({ ...f }))
   draft.legendaryActionsPerRound = statBlock.legendaryActionsPerRound === undefined ? '' : String(statBlock.legendaryActionsPerRound)

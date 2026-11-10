@@ -3,11 +3,21 @@
  * Blocks and back. Every 5etools quirk stays in here: tagged text such as `{@hit 4}`, AC and HP objects, size and
  * alignment codes. The app ships no 5etools data; this only reads files the DM provides.
  */
-import { ABILITIES, type Ability, type CreatureSize, idFromName, type StatBlock, type StatBlockFeature } from '../library'
+import {
+  ABILITIES,
+  type Ability,
+  capitalise,
+  type CreatureSize,
+  idFromName,
+  isRecord,
+  signedBonus,
+  type StatBlock,
+  type StatBlockFeature,
+  XP_BY_CR,
+} from '../library'
 import type { ConvertedEntry, ConverterExport, ConverterImport, LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
-const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const SIZES: Record<string, CreatureSize> = { T: 'tiny', S: 'small', M: 'medium', L: 'large', H: 'huge', G: 'gargantuan' }
 
@@ -44,12 +54,6 @@ const ALIGNMENT_WORDS: Record<string, string> = {
   A: 'any alignment',
 }
 
-const XP_BY_CR: Record<string, number> = {
-  '0': 10, '1/8': 25, '1/4': 50, '1/2': 100, '1': 200, '2': 450, '3': 700, '4': 1100, '5': 1800, '6': 2300, '7': 2900,
-  '8': 3900, '9': 5000, '10': 5900, '11': 7200, '12': 8400, '13': 10000, '14': 11500, '15': 13000, '16': 15000,
-  '17': 18000, '18': 20000, '19': 22000, '20': 25000, '21': 33000, '22': 41000, '23': 50000, '24': 62000,
-  '25': 75000, '26': 90000, '27': 105000, '28': 120000, '29': 135000, '30': 155000,
-}
 
 // ---------------------------------------------------------------- Tagged text
 
@@ -174,10 +178,6 @@ function alignmentOf(alignment: unknown): string | undefined {
   }
   const options = alignment.map((a) => (isRecord(a) ? (typeof a.special === 'string' ? a.special : alignmentOf(a.alignment)) : undefined)).filter(Boolean)
   return options.length ? options.join(' or ') : undefined
-}
-
-function capitalise(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1)
 }
 
 /** AC and what gives it; a second AC (such as with mage armor) goes into the note. */
@@ -503,7 +503,6 @@ function exportSpeed(speed: string): { speed: Json; note?: string } {
   return leftOver.length ? { speed: out, note: `Part of its speed, "${leftOver.join(', ')}", is left out` } : { speed: out }
 }
 
-const signed = (bonus: number) => (bonus < 0 ? `-${-bonus}` : `+${bonus}`)
 
 function exportDefences(text: string): string[] {
   return /^[a-z ]+(, [a-z ]+)*$/i.test(text) && !/ and /.test(text) ? text.split(', ') : [text]
@@ -523,8 +522,8 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
     speed: speed.speed,
   }
   if (s.abilities) Object.assign(monster, s.abilities)
-  if (s.savingThrows) monster.save = Object.fromEntries(Object.entries(s.savingThrows).map(([a, b]) => [a, signed(b!)]))
-  if (s.skills) monster.skill = Object.fromEntries(Object.entries(s.skills).map(([name, b]) => [name.toLowerCase(), signed(b)]))
+  if (s.savingThrows) monster.save = Object.fromEntries(Object.entries(s.savingThrows).map(([a, b]) => [a, signedBonus(b!)]))
+  if (s.skills) monster.skill = Object.fromEntries(Object.entries(s.skills).map(([name, b]) => [name.toLowerCase(), signedBonus(b)]))
   if (s.senses) {
     const match = /^(?:(.*?),\s*)?passive Perception (\d+)$/.exec(s.senses)
     const others = match ? match[1] : s.senses
