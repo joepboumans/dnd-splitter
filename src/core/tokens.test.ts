@@ -124,6 +124,18 @@ describe('naming Tokens', () => {
     expect(JSON.stringify(seen)).not.toMatch(/Grukk|Goblin/)
   })
 
+  it('trims a new name and Token Label, and refuses an empty one', () => {
+    const session = revealedSession()
+    const id = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 100, y: 100 } }).createdId!
+
+    session.dispatch({ type: 'updateToken', tokenId: id, changes: { name: '  Grukk ', label: ' B ' } })
+    expect(session.dmModel().tokens[0]).toMatchObject({ name: 'Grukk', label: 'B' })
+
+    expect(() => session.dispatch({ type: 'updateToken', tokenId: id, changes: { label: '  ' } })).toThrow(/label/i)
+    expect(() => session.dispatch({ type: 'updateToken', tokenId: id, changes: { name: '' } })).toThrow(/name/)
+    expect(session.dmModel().tokens[0]).toMatchObject({ name: 'Grukk', label: 'B' })
+  })
+
   it('colours a Token by its Stat Block, or a default red when the Stat Block has no colour', () => {
     const session = revealedSession()
     const { colour: _none, ...plain } = goblin

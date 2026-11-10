@@ -551,7 +551,11 @@ function TokenPanel({ model, token, dispatch, onClose }: { model: DmScreenModel;
           defaultValue={token.label}
           aria-label="Token Label"
           maxLength={6}
-          onBlur={(e) => e.target.value !== token.label && update({ label: e.target.value })}
+          onBlur={(e) => {
+            const label = e.target.value.trim()
+            if (!label) e.target.value = token.label
+            else if (label !== token.label) update({ label })
+          }}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
       </label>

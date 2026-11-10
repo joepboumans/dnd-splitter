@@ -966,9 +966,12 @@ function playerFacing(t: Token | undefined) {
 function applyTokenChanges(token: Token, changes: TokenChanges) {
   if (changes.name !== undefined) {
     if (!changes.name.trim()) throw new Error('A Token needs a name')
-    token.name = changes.name
+    token.name = changes.name.trim()
   }
-  if (changes.label !== undefined) token.label = changes.label
+  if (changes.label !== undefined) {
+    if (!changes.label.trim()) throw new Error('A Token needs a Token Label')
+    token.label = changes.label.trim()
+  }
   if (changes.colour !== undefined) {
     if (!/^#[0-9a-f]{6}$/i.test(changes.colour)) throw new Error('Token colour must look like #rrggbb')
     token.colour = changes.colour.toLowerCase()
