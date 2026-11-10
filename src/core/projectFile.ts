@@ -55,8 +55,9 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
     const sent = state.sent as Record<string, unknown> | null
     return {
       ...state,
-      prep: { ...(state.prep as object), tokens: [], statBlocks: [] },
+      prep: { ...(state.prep as object), tokens: [] },
       sent: sent && { ...sent, tokens: [] },
+      statBlocks: [],
     }
   },
 }

@@ -301,7 +301,21 @@ describe('Stat Blocks and Token Images in the Project', () => {
     const saved = session.save()
 
     expect(imagesIn(saved)).toHaveLength(1)
-    expect(JSON.parse(strFromU8(unzipSync(saved)['project.json'])).state.prep.statBlocks.map((s: StatBlock) => s.id)).toEqual(['goblin'])
+    expect(JSON.parse(strFromU8(unzipSync(saved)['project.json'])).state.statBlocks.map((s: StatBlock) => s.id)).toEqual(['goblin'])
+  })
+
+  it('keeps the Stat Block of a Sent Token whose placing was undone, so Revert brings it back whole, saved or not', () => {
+    const session = revealedSession()
+    const boss: StatBlock = { ...goblin, id: 'goblin-boss', name: 'Goblin Boss', hp: 21 }
+    session.dispatch({ type: 'addToken', statBlock: boss, at: { x: 100, y: 100 } })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'undo' })
+
+    const loaded = Session.load(session.save())
+    for (const s of [session, loaded]) {
+      s.dispatch({ type: 'revert' })
+      expect(s.dmModel().tokens[0].statBlock).toEqual(boss)
+    }
   })
 
   it('keeps the image of a Token players still see until the deletion is Sent', () => {
@@ -320,9 +334,10 @@ describe('Stat Blocks and Token Images in the Project', () => {
     session.dispatch({ type: 'send' })
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    const { tokens: _t, statBlocks: _s, ...prep } = json.state.prep
+    const { tokens: _t, ...prep } = json.state.prep
     const { tokens: _st, ...sent } = json.state.sent
-    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 6, state: { ...json.state, prep, sent } }))
+    const { statBlocks: _s, ...state } = json.state
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 6, state: { ...state, prep, sent } }))
 
     const loaded = Session.load(zipSync(files))
 

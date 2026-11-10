@@ -156,8 +156,6 @@ interface PrepState {
   /** Unset until the Map's pixels arrive to sample it from (see provideMapPixels). */
   backdrop?: Backdrop
   tokens: Token[]
-  /** One copy of each Stat Block placed, the latest placed; Tokens refer to it by id. */
-  statBlocks: ProjectStatBlock[]
 }
 
 /**
@@ -202,6 +200,8 @@ interface SavedState {
   idCounter: number
   /** The last Send, so reopening restores what players had seen; null if nothing was Sent. */
   sent: SentState | null
+  /** The Stat Blocks the Tokens were placed from, live and Sent. */
+  statBlocks: ProjectStatBlock[]
 }
 
 export class Session {
@@ -236,6 +236,11 @@ export class Session {
    * while the Project is open, so undo can always bring back a Token's image. Saving drops the unused ones.
    */
   private tokenImages = new Map<string, Uint8Array>()
+  /**
+   * One copy of each Stat Block placed, the latest placed; Tokens refer to it by id. Kept out of PrepState for the
+   * same reason as `tokenImages`: undo never loses the Stat Block of a Token that Revert or redo can bring back.
+   */
+  private statBlocks = new Map<string, ProjectStatBlock>()
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -287,7 +292,6 @@ export class Session {
         markers: this.prep.markers,
         ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
         tokens: revertedTokens(this.prep.tokens, sent.tokens),
-        statBlocks: this.prep.statBlocks,
       }),
       live: { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay },
     })
@@ -324,11 +328,12 @@ export class Session {
       gridOverlay: this.gridOverlay,
       idCounter: this.idCounter,
       sent: this.sent,
+      statBlocks: [],
     }
     // Only what a Token uses is saved: Stat Blocks of deleted Tokens and images no Token shows any more are dropped.
     const tokens = [...this.prep.tokens, ...(this.sent?.tokens ?? [])]
     const statBlockIds = new Set(tokens.map((t) => t.statBlockId))
-    state.prep = { ...this.prep, statBlocks: this.prep.statBlocks.filter((s) => statBlockIds.has(s.id)) }
+    state.statBlocks = [...this.statBlocks.values()].filter((s) => statBlockIds.has(s.id))
     const tokenImages: Record<string, Uint8Array> = {}
     for (const { imageId } of tokens) if (imageId) tokenImages[imageId] = this.tokenImages.get(imageId)!
     return writeProjectFile(state, this.map && { bytes: this.map.bytes, mime: this.map.mime }, tokenImages)
@@ -349,6 +354,7 @@ export class Session {
     session.idCounter = state.idCounter
     session.sent = state.sent
     session.tokenImages = new Map(Object.entries(tokenImages))
+    session.statBlocks = new Map(state.statBlocks.map((s) => [s.id, s]))
     return session
   }
 
@@ -746,6 +752,8 @@ export class Session {
     this.map = { ...info, imageId: imageId(imageBytes), bytes: imageBytes }
     this.projectName = name ?? 'Untitled'
     this.prep = emptyPrep(calibration)
+    this.statBlocks = new Map()
+    this.tokenImages = new Map()
     this.revealed = new Set()
     this.sent = null
     this.undoStack = []
@@ -787,7 +795,7 @@ export class Session {
       if (!this.tokenImages.has(imageId)) this.tokenImages.set(imageId, new Uint8Array(image))
     }
     const { image: _libraryPath, ...copy } = statBlock
-    this.prep.statBlocks = [...this.prep.statBlocks.filter((s) => s.id !== statBlock.id), structuredClone(copy)]
+    this.statBlocks.set(statBlock.id, structuredClone(copy))
     const number = 1 + Math.max(0, ...this.prep.tokens.filter((t) => t.statBlockId === statBlock.id).map((t) => t.number))
     const token: Token = {
       id: this.newId('token'),
@@ -806,7 +814,7 @@ export class Session {
   }
 
   private tokenView(t: Token): TokenView {
-    const statBlock = this.prep.statBlocks.find((s) => s.id === t.statBlockId)
+    const statBlock = this.statBlocks.get(t.statBlockId)
     return {
       ...playerTokenView(t, this.prep.calibration),
       name: t.name,
@@ -916,7 +924,7 @@ function revertedAreas(live: Area[], sent: Area[]): Area[] {
 }
 
 function emptyPrep(calibration: Calibration): PrepState {
-  return { calibration, areas: [], markers: [], tokens: [], statBlocks: [] }
+  return { calibration, areas: [], markers: [], tokens: [] }
 }
 
 /** The Tokens players were Sent, under the names the DM has given them since: names never reach players. */
