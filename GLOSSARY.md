@@ -62,7 +62,7 @@ _Avoid_: Battlemap, background, level
 The 5 ft Squares laid over the Map.
 
 **Off-Grid**:
-A Shape corner or Effect Marker Origin the DM placed with Shift, kept exactly where it was put instead of at the nearest Grid intersection.
+A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping to the nearest Grid intersection or Square.
 _Avoid_: Free placement, unsnapped, detached
 
 **Square**:
