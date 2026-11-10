@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
@@ -112,5 +112,65 @@ describe('LibraryStore', () => {
 
     expect(() => new LibraryStore(folder).storePreparedImage('goblin', PNG)).toThrow('WebP')
     expect(existsSync(join(folder, 'images'))).toBe(false)
+  })
+
+  describe('writing', () => {
+    it('adds Stat Blocks safely: no temporary file is left and unknown fields are kept', () => {
+      write([{ ...goblin, source: 'SRD' }], { license: 'CC-BY-4.0' })
+      const store = new LibraryStore(folder)
+
+      const result = store.addStatBlocks([{ ...goblin, ac: 12, homebrew: true }, { name: 'Nothing' }])
+
+      expect(result.added).toEqual([{ id: 'goblin-copy', name: 'Goblin (copy)' }])
+      expect(result.rejected).toHaveLength(1)
+      expect(readJson()).toEqual({
+        schemaVersion: 1,
+        license: 'CC-BY-4.0',
+        statBlocks: [
+          { ...goblin, source: 'SRD' },
+          { ...goblin, id: 'goblin-copy', name: 'Goblin (copy)', ac: 12, homebrew: true },
+        ],
+      })
+      expect(readdirSync(folder)).toEqual(['library.json'])
+      expect(store.load().statBlocks.map((s) => s.name)).toEqual(['Goblin', 'Goblin (copy)'])
+    })
+
+    it('edits and deletes a Stat Block, removing its stored Token Image with it', () => {
+      mkdirSync(join(folder, 'images'))
+      writeFileSync(join(folder, 'images', 'goblin.webp'), WEBP)
+      write([{ ...goblin, image: 'images/goblin.webp', source: 'SRD' }])
+      const store = new LibraryStore(folder)
+
+      store.updateStatBlock('goblin', { ...goblin, hp: 12, image: 'images/goblin.webp' })
+      expect(readJson().statBlocks).toEqual([{ ...goblin, hp: 12, image: 'images/goblin.webp', source: 'SRD' }])
+
+      store.deleteStatBlock('goblin')
+      expect(readJson().statBlocks).toEqual([])
+      expect(existsSync(join(folder, 'images', 'goblin.webp'))).toBe(false)
+    })
+
+    it('leaves the file as it was when an edit is invalid', () => {
+      write([goblin])
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+
+      expect(() => new LibraryStore(folder).updateStatBlock('goblin', { ...goblin, hp: -1 })).toThrow('"hp"')
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+    })
+
+    it('duplicates a Stat Block with its own copy of the Token Image', () => {
+      mkdirSync(join(folder, 'images'))
+      writeFileSync(join(folder, 'images', 'goblin.webp'), WEBP)
+      write([{ ...goblin, image: 'images/goblin.webp' }])
+      const store = new LibraryStore(folder)
+
+      const id = store.duplicateStatBlock('goblin')
+
+      expect(id).toBe('goblin-copy')
+      expect(readJson().statBlocks[1]).toEqual({ ...goblin, id: 'goblin-copy', name: 'Goblin (copy)', image: 'images/goblin-copy.webp' })
+      expect(readFileSync(join(folder, 'images', 'goblin-copy.webp'))).toEqual(Buffer.from(WEBP))
+      // Deleting the copy leaves the original's image alone.
+      store.deleteStatBlock('goblin-copy')
+      expect(existsSync(join(folder, 'images', 'goblin.webp'))).toBe(true)
+    })
   })
 })

@@ -257,3 +257,154 @@ export function searchStatBlocks<T extends StatBlock>(statBlocks: T[], query: st
   const matches = statBlocks.filter((s) => words.every((w) => s.name.toLowerCase().includes(w)))
   return matches.sort((a, b) => a.name.localeCompare(b.name))
 }
+
+// ---------------------------------------------------------------- writing the Library
+//
+// Every change below takes the current `library.json` text and returns the new text. Entries are changed as written
+// in the file, so unknown fields, and entries that were skipped on loading, stay as they are. A changed or added
+// Stat Block goes through the same checks as loading, so the app never writes a Library it cannot read.
+
+/** What `addStatBlocks` did: the new file text, which Stat Blocks went in and under what id and name, and which not. */
+export interface AddedStatBlocks {
+  json: string
+  added: { id: string; name: string }[]
+  rejected: LibraryEntryError[]
+}
+
+/** Checks one Stat Block the way loading does: the Stat Block as the app reads it, or what is wrong with it. */
+export function validateStatBlock(entry: unknown): StatBlock | string {
+  return readStatBlock(entry)
+}
+
+interface LibraryRoot extends Record<string, unknown> {
+  statBlocks: unknown[]
+}
+
+/** The file's top level, ready to change; throws when the file cannot be read as a Library at all. */
+function editableRoot(json: string): LibraryRoot {
+  const parsed = parseLibrary(json)
+  if (!parsed.ok) throw new Error(parsed.error)
+  return JSON.parse(json) as LibraryRoot
+}
+
+const serialise = (root: LibraryRoot) => `${JSON.stringify(root, null, 2)}\n`
+
+const entryField = (entry: unknown, field: 'id' | 'name'): string | undefined =>
+  isRecord(entry) && typeof entry[field] === 'string' ? (entry[field] as string) : undefined
+
+/** An id made from a name: lower case, words joined by dashes. */
+function slug(name: string): string {
+  return (
+    name
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'stat-block'
+  )
+}
+
+/** `base`, or `base-2`, `base-3`… whichever is not taken yet. */
+function freeId(base: string, taken: Set<string>): string {
+  if (!taken.has(base)) return base
+  for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`
+}
+
+/** `name` when no Stat Block has it yet (ignoring case), else `name (copy)`, `name (copy 2)`… */
+function freeName(name: string, taken: Set<string>): string {
+  const free = (candidate: string) => !taken.has(candidate.toLowerCase())
+  if (free(name)) return name
+  const base = name.replace(/ \(copy(?: \d+)?\)$/, '')
+  if (free(`${base} (copy)`)) return `${base} (copy)`
+  for (let n = 2; ; n++) if (free(`${base} (copy ${n})`)) return `${base} (copy ${n})`
+}
+
+/**
+ * Adds Stat Blocks to the end of the Library, as the editor and the importers do. A Stat Block whose name is taken
+ * is added as a copy, never replacing the one there; its id is kept when free and otherwise made from its name.
+ * An invalid Stat Block is rejected with the message loading would give, and the others are still added.
+ */
+export function addStatBlocks(json: string, entries: unknown[]): AddedStatBlocks {
+  const root = editableRoot(json)
+  const ids = new Set(root.statBlocks.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
+  const names = new Set(root.statBlocks.map((e) => entryField(e, 'name')?.toLowerCase()).filter((n): n is string => !!n))
+  const added: AddedStatBlocks['added'] = []
+  const rejected: LibraryEntryError[] = []
+  entries.forEach((entry, index) => {
+    const label = entryLabel(entry, index)
+    if (!isRecord(entry)) return rejected.push({ index, label, message: 'Must be an object' })
+    const name = typeof entry.name === 'string' ? freeName(entry.name.trim(), names) : entry.name
+    const givenId = typeof entry.id === 'string' && entry.id.trim() && !ids.has(entry.id) ? entry.id : undefined
+    const id = givenId ?? (typeof name === 'string' ? freeId(slug(name), ids) : undefined)
+    const candidate = { ...entry, id, name }
+    const checked = readStatBlock(candidate)
+    if (typeof checked === 'string') return rejected.push({ index, label, message: checked })
+    root.statBlocks.push({ ...checked, ...unknownFields(entry) })
+    ids.add(checked.id)
+    names.add(checked.name.toLowerCase())
+    added.push({ id: checked.id, name: checked.name })
+  })
+  return { json: serialise(root), added, rejected }
+}
+
+/** Every field the Library Schema defines; any other field in an entry is kept as written. */
+const SCHEMA_FIELDS: readonly string[] = [
+  'id',
+  'name',
+  'size',
+  'type',
+  'ac',
+  'acNote',
+  'hp',
+  'hpFormula',
+  'speed',
+  'abilities',
+  'savingThrows',
+  'skills',
+  ...DETAIL_LINES,
+  ...FEATURE_SECTIONS,
+  'legendaryActionsPerRound',
+  'colour',
+  'image',
+  'text',
+]
+
+const unknownFields = (entry: Record<string, unknown>) => Object.fromEntries(Object.entries(entry).filter(([key]) => !SCHEMA_FIELDS.includes(key)))
+
+function indexOfStatBlock(root: LibraryRoot, id: string): number {
+  const index = root.statBlocks.findIndex((e) => entryField(e, 'id') === id)
+  if (index < 0) throw new Error(`No Stat Block with the id "${id}"`)
+  return index
+}
+
+/**
+ * Replaces a Stat Block with what the editor holds. Its id stays, a schema field the edit leaves out is removed, and
+ * fields outside the schema are kept. Throws, writing nothing, when the edit is invalid.
+ */
+export function updateStatBlock(json: string, id: string, edited: unknown): string {
+  const root = editableRoot(json)
+  const index = indexOfStatBlock(root, id)
+  if (!isRecord(edited)) throw new Error('Must be an object')
+  const checked = readStatBlock({ ...edited, id })
+  if (typeof checked === 'string') throw new Error(checked)
+  const existing = root.statBlocks[index]
+  root.statBlocks[index] = { ...checked, ...(isRecord(existing) ? unknownFields(existing) : {}) }
+  return serialise(root)
+}
+
+/** Adds a copy of a Stat Block, unknown fields and all, named as a copy; returns the new text and the copy's id. */
+export function duplicateStatBlock(json: string, id: string): { json: string; id: string } {
+  const root = editableRoot(json)
+  const original = root.statBlocks[indexOfStatBlock(root, id)]
+  const { id: _id, ...copy } = original as Record<string, unknown>
+  const result = addStatBlocks(json, [copy])
+  if (result.rejected.length) throw new Error(result.rejected[0].message)
+  return { json: result.json, id: result.added[0].id }
+}
+
+/** Removes a Stat Block from the Library. */
+export function deleteStatBlock(json: string, id: string): string {
+  const root = editableRoot(json)
+  root.statBlocks.splice(indexOfStatBlock(root, id), 1)
+  return serialise(root)
+}

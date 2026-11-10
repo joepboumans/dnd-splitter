@@ -1,6 +1,10 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import {
+  addStatBlocks,
+  type AddedStatBlocks,
+  deleteStatBlock,
+  duplicateStatBlock,
   emptyLibraryJson,
   imageNeedsPreparing,
   isImageUrl,
@@ -8,6 +12,7 @@ import {
   LIBRARY_IMAGES_DIR,
   parseLibrary,
   preparedImagePath,
+  updateStatBlock,
   withStatBlockImage,
 } from '../core/library'
 import type { LibraryView } from '../shared/api'
@@ -111,7 +116,71 @@ export class LibraryStore {
     const rewritten = withStatBlockImage(json, statBlockId, path)
     mkdirSync(join(this.folder, LIBRARY_IMAGES_DIR), { recursive: true })
     writeFileAtomic(this.inside(path), webp)
-    writeFileAtomic(this.file, new TextEncoder().encode(rewritten))
+    this.writeJson(rewritten)
+  }
+
+  private writeJson(json: string) {
+    writeFileAtomic(this.file, new TextEncoder().encode(json))
+  }
+
+  /** Every image path the Library's entries name, read as written in the file. */
+  private imagesInUse(): Set<string> {
+    const root = JSON.parse(this.readJson()) as { statBlocks?: unknown[] }
+    const images = (root.statBlocks ?? []).map((e) => (typeof e === 'object' && e && 'image' in e ? (e as { image: unknown }).image : undefined))
+    return new Set(images.filter((i): i is string => typeof i === 'string').map(normaliseImagePath))
+  }
+
+  /** Deletes an image from `images/` once no Stat Block names it any more (ADR-0012). */
+  private dropIfUnused(image: string | undefined) {
+    if (!image || isImageUrl(image)) return
+    const path = normaliseImagePath(image)
+    if (!path.startsWith(`${LIBRARY_IMAGES_DIR}/`) || this.imagesInUse().has(path)) return
+    try {
+      rmSync(this.inside(path), { force: true })
+    } catch {
+      // A path outside the folder is never deleted.
+    }
+  }
+
+  private imageField(statBlockId: string): string | undefined {
+    const parsed = parseLibrary(this.readJson())
+    return parsed.ok ? parsed.statBlocks.find((s) => s.id === statBlockId)?.image : undefined
+  }
+
+  /**
+   * Adds Stat Blocks to the Library, as the editor and the importers do; see `addStatBlocks` in core. A taken name
+   * is added as a copy. Writes `library.json` safely (temporary file, then rename) and keeps unknown fields.
+   */
+  addStatBlocks(entries: unknown[]): Omit<AddedStatBlocks, 'json'> {
+    const { json, added, rejected } = addStatBlocks(this.readJson(), entries)
+    if (added.length) this.writeJson(json)
+    return { added, rejected }
+  }
+
+  /** Replaces a Stat Block with an edited one, keeping unknown fields; throws, writing nothing, when it is invalid. */
+  updateStatBlock(statBlockId: string, edited: unknown) {
+    const before = this.imageField(statBlockId)
+    this.writeJson(updateStatBlock(this.readJson(), statBlockId, edited))
+    this.dropIfUnused(before)
+  }
+
+  /** Adds a copy of a Stat Block with its own copy of a stored Token Image; returns the copy's id. */
+  duplicateStatBlock(statBlockId: string): string {
+    const { json, id } = duplicateStatBlock(this.readJson(), statBlockId)
+    const image = this.imageField(statBlockId)
+    if (image && !imageNeedsPreparing(image) && this.localExists(image)) {
+      const path = preparedImagePath(id)
+      copyFileSync(this.inside(image), this.inside(path))
+      this.writeJson(withStatBlockImage(json, id, path))
+    } else this.writeJson(json)
+    return id
+  }
+
+  /** Removes a Stat Block, and its stored Token Image when nothing else uses it. */
+  deleteStatBlock(statBlockId: string) {
+    const image = this.imageField(statBlockId)
+    this.writeJson(deleteStatBlock(this.readJson(), statBlockId))
+    this.dropIfUnused(image)
   }
 
   /** A ready Token Image's bytes, for showing it on the DM Screen. */
@@ -121,6 +190,8 @@ export class LibraryStore {
     return new Uint8Array(readFileSync(this.inside(image)))
   }
 }
+
+const normaliseImagePath = (image: string) => image.replace(/\\/g, '/').replace(/^\.\//, '')
 
 function isWebp(bytes: Uint8Array): boolean {
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to))
