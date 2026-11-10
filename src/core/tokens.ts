@@ -1,4 +1,5 @@
 // Token geometry and naming (ADR-0010): how big a Token is, where it snaps, what it is called, and whether Fog hides it.
+import { pointInPolygon } from './geometry'
 import { fromSquares, toSquares } from './grid'
 import type { CreatureSize } from './library'
 import type { Calibration, Point } from './types'
@@ -32,16 +33,6 @@ export function tokenLabel(name: string, number: number): string {
     .join('')
     .slice(0, 3)
   return `${initials}${number}`
-}
-
-export function pointInPolygon(p: Point, polygon: Point[]): boolean {
-  let inside = false
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const a = polygon[i]
-    const b = polygon[j]
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
-  }
-  return inside
 }
 
 /**

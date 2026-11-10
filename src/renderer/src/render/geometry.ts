@@ -1,7 +1,5 @@
-import { pointInPolygon } from '../../../core/tokens'
+import { pointInPolygon } from '../../../core/geometry'
 import type { EffectMarkerView, Point } from '../../../core/types'
-
-export { pointInPolygon }
 
 export function markerContains(marker: EffectMarkerView, p: Point, originRadius: number): boolean {
   if (Math.hypot(p.x - marker.origin.x, p.y - marker.origin.y) <= originRadius) return true
