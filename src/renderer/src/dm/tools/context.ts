@@ -2,6 +2,7 @@
 // zoom); a Tool owns what a press, drag and release mean while it is active, and says what to preview. Tools never
 // touch pixi, so they are tested with a fake context.
 import { snapToGrid } from '../../../../core/grid'
+import type { StatBlock } from '../../../../core/library'
 import type { Calibration, Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import type { Selection } from '../selectTool'
@@ -14,10 +15,18 @@ export interface MapViewCallbacks {
   onAreaDoubleClick(areaId: string): void
   onEmptyClick(shift: boolean): void
   onMarkerSelect(markerId: string): void
+  /** A press on a Token in the Select tool. */
+  onTokenSelect(tokenId: string): void
   onShapeDrawn(shape: ShapeInput): void
   onMarkerPlaced(markerId: string): void
   onCalibrationPoints(points: Point[]): void
   onError(message: string): void
+}
+
+/** The Stat Block the DM picked in the Library to place Tokens of, with its Token Image (WebP) if it has one ready. */
+export interface Placing {
+  statBlock: StatBlock
+  tokenImage?: Uint8Array
 }
 
 /** What a Tool can see and do. Getters, because the model and selection change while a Tool is active. */
@@ -27,6 +36,8 @@ export interface ToolContext {
   selection(): Selection
   /** Map pixels per screen pixel at the DM's current zoom, for hit radii and sizes that stay the same on screen. */
   screenPx(): number
+  /** What the Place Token tool places, or null when no Stat Block is picked. */
+  placing(): Placing | null
   /** Sends a command to the Session as is; see `run` for one whose failure the DM should hear about. */
   dispatch: Dispatch
   callbacks: MapViewCallbacks

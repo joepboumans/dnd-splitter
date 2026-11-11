@@ -20,6 +20,19 @@ export function fakeJpeg(width: number, height: number): Uint8Array {
   return new Uint8Array([0xff, 0xd8, ...app0, ...sof0, 0xff, 0xd9])
 }
 
+/** A WebP (VP8X) with the given size; `seed` changes one byte so different fakes are different images. */
+export function fakeWebp(width: number, height: number, seed = 0): Uint8Array {
+  const bytes = new Uint8Array(30)
+  bytes.set([...'RIFF'].map((c) => c.charCodeAt(0)), 0)
+  new DataView(bytes.buffer).setUint32(4, 22, true)
+  bytes.set([...'WEBPVP8X'].map((c) => c.charCodeAt(0)), 8)
+  bytes[20] = seed & 0xff
+  const w = width - 1
+  const h = height - 1
+  bytes.set([w & 0xff, (w >> 8) & 0xff, (w >> 16) & 0xff, h & 0xff, (h >> 8) & 0xff, (h >> 16) & 0xff], 24)
+  return bytes
+}
+
 export function fakeDd2vtt(opts: {
   width: number
   height: number

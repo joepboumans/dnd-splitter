@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { AreaView, EffectMarkerView } from '../../../core/types'
+import type { AreaView, EffectMarkerView, TokenView } from '../../../core/types'
 import { drawsNewArea, drawTarget, panelView, shapeCommand } from './contextPanel'
-import { emptySelection, selectAreas, selectMarker } from './selectTool'
+import { emptySelection, selectAreas, selectMarker, selectToken } from './selectTool'
 
 const area = (id: string, name: string): AreaView => ({ id, name, revealed: false, inverse: false, shapes: [] })
 const hall = area('hall', 'Entrance hall')
@@ -19,7 +19,20 @@ const fireball: EffectMarkerView = {
   radiusPx: 280,
   outline: [],
 }
-const model = { areas: [hall, crypt], effectMarkers: [fireball] }
+const boss: TokenView = {
+  id: 'boss',
+  label: 'B',
+  colour: '#aa0000',
+  imageId: null,
+  centre: { x: 0, y: 0 },
+  diameterPx: 70,
+  name: 'Grukk',
+  size: 'medium',
+  hiddenFromPlayers: false,
+  visibleToPlayers: true,
+  statBlock: { id: 'goblin-boss', name: 'Goblin Boss', size: 'small', ac: 17, hp: 21, speed: '30 ft.' },
+}
+const model = { areas: [hall, crypt], effectMarkers: [fireball], tokens: [boss] }
 
 describe('what the right panel shows', () => {
   it('the Areas and Effect Markers lists in the Select tool with nothing selected', () => {
@@ -39,6 +52,14 @@ describe('what the right panel shows', () => {
   it('the selected Effect Marker', () => {
     expect(panelView(model, selectMarker('fireball'), 'select')).toEqual({ kind: 'marker', marker: fireball })
     expect(panelView(model, selectMarker('fireball'), 'sphere')).toEqual({ kind: 'marker', marker: fireball })
+  })
+
+  it('the selected Token, with its Stat Block', () => {
+    expect(panelView(model, selectToken('boss'), 'select')).toEqual({ kind: 'token', token: boss })
+  })
+
+  it('the Place Token options while placing, even with a Token selected', () => {
+    expect(panelView(model, selectToken('boss'), 'token')).toEqual({ kind: 'tool', tool: 'token' })
   })
 
   it('Calibrate and Player Viewport options even with a selection, as those tools never act on it', () => {

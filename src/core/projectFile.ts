@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 6
+export const FORMAT_VERSION = 8
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -50,6 +50,30 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
   // Format 6 saves the Backdrop colour. Earlier Projects have none; the Session samples one once the Map's pixels
   // arrive, without making it an Unsent Change. The bump stops older versions from dropping a picked colour.
   5: (state) => state,
+  // Format 7 adds Tokens (ADR-0010), with the Stat Blocks they were placed from. Earlier Projects have none.
+  6: (state) => {
+    const sent = state.sent as Record<string, unknown> | null
+    return {
+      ...state,
+      prep: { ...(state.prep as object), tokens: [] },
+      sent: sent && { ...sent, tokens: [] },
+      statBlocks: [],
+    }
+  },
+  // Format 8 keeps each Token's own Stat Block copy, keyed by copy id, instead of one copy per Library Stat Block.
+  // A format 7 copy keeps its Library id as its copy id.
+  7: (state) => {
+    const withCopyId = (tokens: unknown) => (tokens as Record<string, unknown>[]).map((t) => ({ ...t, statBlockCopyId: t.statBlockId }))
+    const prep = state.prep as Record<string, unknown>
+    const sent = state.sent as Record<string, unknown> | null
+    const statBlocks = state.statBlocks as { id: string }[]
+    return {
+      ...state,
+      prep: { ...prep, tokens: withCopyId(prep.tokens) },
+      sent: sent && { ...sent, tokens: withCopyId(sent.tokens) },
+      statBlocks: Object.fromEntries(statBlocks.map((s) => [s.id, s])),
+    }
+  },
 }
 
 function migrate(state: StoredState, fromVersion: number, hasMap: boolean): StoredState {
@@ -59,17 +83,29 @@ function migrate(state: StoredState, fromVersion: number, hasMap: boolean): Stor
 }
 
 const PROJECT_JSON = 'project.json'
+/** Token Images live in this folder of the zip, one `<id>.webp` each (ADR-0012). */
+const TOKEN_IMAGES_DIR = 'token-images/'
 const EXTENSION_BY_MIME: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 export interface ProjectFile<State> {
   /** Already migrated to FORMAT_VERSION. */
   state: State
   mapImage: Uint8Array | null
+  /** Token Images by id. */
+  tokenImages: Record<string, Uint8Array>
 }
 
-/** Writes a `.dndsplit` file: a zip holding the Project JSON plus a copy of the Map image (ADR-0005). */
-export function writeProjectFile<State>(state: State, mapImage: { bytes: Uint8Array; mime: string } | null): Uint8Array {
+/**
+ * Writes a `.dndsplit` file: a zip holding the Project JSON plus a copy of the Map image (ADR-0005) and of each
+ * Token Image (WebP, by id).
+ */
+export function writeProjectFile<State>(
+  state: State,
+  mapImage: { bytes: Uint8Array; mime: string } | null,
+  tokenImages: Record<string, Uint8Array> = {},
+): Uint8Array {
   const files: Record<string, Uint8Array> = {}
+  for (const [id, bytes] of Object.entries(tokenImages)) files[`${TOKEN_IMAGES_DIR}${id}.webp`] = bytes
   let mapFile: string | null = null
   if (mapImage) {
     mapFile = `map.${EXTENSION_BY_MIME[mapImage.mime] ?? 'bin'}`
@@ -97,5 +133,9 @@ export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   }
   const mapImage = typeof json.mapFile === 'string' ? files[json.mapFile] : null
   if (typeof json.mapFile === 'string' && !mapImage) throw new Error('Project file is missing its Map image')
-  return { state: migrate(json.state, json.formatVersion, !!mapImage) as State, mapImage }
+  const tokenImages: Record<string, Uint8Array> = {}
+  for (const [name, data] of Object.entries(files)) {
+    if (name.startsWith(TOKEN_IMAGES_DIR) && name.endsWith('.webp')) tokenImages[name.slice(TOKEN_IMAGES_DIR.length, -'.webp'.length)] = data
+  }
+  return { state: migrate(json.state, json.formatVersion, !!mapImage) as State, mapImage, tokenImages }
 }

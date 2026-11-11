@@ -7,6 +7,8 @@ import { readProjectFile, writeProjectFile } from './projectFile'
 import { calibrationFromMapSize } from './mapSize'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
+import { clearOfFog, DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenLabel, tokenSquares } from './tokens'
+import type { CreatureSize, StatBlock } from './library'
 import type {
   AreaView,
   Calibration,
@@ -21,10 +23,13 @@ import type {
   MapInfo,
   MapPixels,
   PlayerScreenModel,
+  PlayerTokenView,
   PlayerViewportView,
   Point,
   Rotation,
   ShapeInput,
+  TokenChanges,
+  TokenView,
   UnsentChanges,
 } from './types'
 
@@ -57,6 +62,29 @@ interface EffectMarker {
   label: string
   hiddenFromPlayers: boolean
 }
+
+/** A monster or NPC on the Map (ADR-0010). */
+interface Token {
+  id: string
+  /** The Library Stat Block it was placed from; Tokens are numbered per Library Stat Block. */
+  statBlockId: string
+  /** The copy of the Stat Block it was placed with (see `statBlocks`), which later Library edits never change. */
+  statBlockCopyId: string
+  /** Its place in the numbering of its Stat Block's Tokens: Goblin 1, Goblin 2. */
+  number: number
+  name: string
+  label: string
+  colour: string
+  size: CreatureSize
+  /** Map pixels: a Square centre, or the centre of the block it covers, unless placed Off-Grid. */
+  centre: Point
+  /** The Token Image (see `tokenImages`), copied from its Stat Block when placed. */
+  imageId?: string
+  hiddenFromPlayers: boolean
+}
+
+/** A Stat Block as copied into the Project when a Token is placed: the Library's image path means nothing here. */
+type ProjectStatBlock = Omit<StatBlock, 'image'>
 
 const MAX_UNDO_STEPS = 500
 
@@ -106,6 +134,10 @@ const PREP_EDITS = new Set<Command['type']>([
   'removeEffectMarker',
   'setBackdropColour',
   'resetBackdropColour',
+  'addToken',
+  'moveToken',
+  'updateToken',
+  'removeToken',
 ])
 
 export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
@@ -126,6 +158,7 @@ interface PrepState {
   markers: EffectMarker[]
   /** Unset until the Map's pixels arrive to sample it from (see provideMapPixels). */
   backdrop?: Backdrop
+  tokens: Token[]
 }
 
 /**
@@ -156,6 +189,7 @@ interface SentState {
   gridOverlay: boolean
   /** Unset when the Backdrop colour had not been sampled yet at that Send. */
   backdrop?: Backdrop
+  tokens: Token[]
 }
 
 /** The JSON part of a `.dndsplit` file. */
@@ -169,12 +203,14 @@ interface SavedState {
   idCounter: number
   /** The last Send, so reopening restores what players had seen; null if nothing was Sent. */
   sent: SentState | null
+  /** The Stat Block copies the Tokens were placed with, live and Sent, by copy id. */
+  statBlocks: Record<string, ProjectStatBlock>
 }
 
 export class Session {
   private projectName = 'Untitled'
   private map: (MapInfo & { bytes: Uint8Array }) | null = null
-  private prep: PrepState = { calibration: { ...DEFAULT_CALIBRATION }, areas: [], markers: [] }
+  private prep: PrepState = emptyPrep({ ...DEFAULT_CALIBRATION })
   /** Ids of revealed Areas. Kept out of PrepState so undo never re-hides anything. */
   private revealed = new Set<string>()
   private display: DisplaySettings = { ...DEFAULT_DISPLAY }
@@ -198,6 +234,18 @@ export class Session {
   private reservedMarkerId: string | null = null
   /** The Map's pixels, for sampling the Backdrop colour; provided by the DM Screen and never saved. */
   private mapPixels: { imageId: string; pixels: MapPixels } | null = null
+  /**
+   * Token Images by id, a content hash. Kept out of PrepState so undo never copies image bytes; only ever added to
+   * while the Project is open, so undo can always bring back a Token's image. Saving drops the unused ones.
+   */
+  private tokenImages = new Map<string, Uint8Array>()
+  /**
+   * The Stat Block copies Tokens were placed with, by copy id, a content hash: Tokens placed from the same unchanged
+   * Stat Block share one copy, and editing it in the Library makes a new copy for the Tokens placed after. Kept out
+   * of PrepState for the same reason as `tokenImages`: undo never loses the Stat Block of a Token that Revert or redo
+   * can bring back.
+   */
+  private statBlocks = new Map<string, ProjectStatBlock>()
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -248,6 +296,7 @@ export class Session {
         areas: revertedAreas(this.prep.areas, sent.areas),
         markers: this.prep.markers,
         ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
+        tokens: revertedTokens(this.prep.tokens, sent.tokens),
       }),
       live: { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay },
     })
@@ -284,12 +333,21 @@ export class Session {
       gridOverlay: this.gridOverlay,
       idCounter: this.idCounter,
       sent: this.sent,
+      statBlocks: {},
     }
-    return writeProjectFile(state, this.map && { bytes: this.map.bytes, mime: this.map.mime })
+    // Only what a Token uses is saved: Stat Blocks of deleted Tokens and images no Token shows any more are dropped.
+    const tokens = [...this.prep.tokens, ...(this.sent?.tokens ?? [])]
+    for (const { statBlockCopyId } of tokens) state.statBlocks[statBlockCopyId] = this.statBlocks.get(statBlockCopyId)!
+    const tokenImages: Record<string, Uint8Array> = {}
+    for (const { imageId } of tokens) {
+      const bytes = imageId && this.tokenImages.get(imageId)
+      if (bytes) tokenImages[imageId] = bytes
+    }
+    return writeProjectFile(state, this.map && { bytes: this.map.bytes, mime: this.map.mime }, tokenImages)
   }
 
   static load(bytes: Uint8Array): Session {
-    const { state, mapImage } = readProjectFile<SavedState>(bytes)
+    const { state, mapImage, tokenImages } = readProjectFile<SavedState>(bytes)
     const session = new Session()
     if (mapImage) session.map = { ...readImageInfo(mapImage), imageId: imageId(mapImage), bytes: mapImage }
     session.projectName = state.projectName
@@ -302,7 +360,19 @@ export class Session {
     session.gridOverlay = state.gridOverlay
     session.idCounter = state.idCounter
     session.sent = state.sent
+    session.tokenImages = new Map(Object.entries(tokenImages))
+    session.statBlocks = new Map(Object.entries(state.statBlocks))
+    for (const t of [...session.prep.tokens, ...(session.sent?.tokens ?? [])]) {
+      if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
+      // A Token whose image is missing from the file is drawn as a plain circle.
+      if (t.imageId && !session.tokenImages.has(t.imageId)) delete t.imageId
+    }
     return session
+  }
+
+  /** A Token Image's WebP bytes, for renderers to load, or null if the Project has no image with that id. */
+  tokenImageBytes(imageId: string): Uint8Array | null {
+    return this.tokenImages.get(imageId) ?? null
   }
 
   /** The Map image as imported, for renderers to load. */
@@ -407,6 +477,20 @@ export class Session {
       case 'removeEffectMarker':
         this.marker(command.markerId)
         this.prep.markers = this.prep.markers.filter((m) => m.id !== command.markerId)
+        return {}
+      case 'addToken':
+        return { createdId: this.addToken(command.statBlock, command.tokenImage, command.at, command.offGrid) }
+      case 'moveToken': {
+        const token = this.token(command.tokenId)
+        token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.prep.calibration)
+        return {}
+      }
+      case 'updateToken':
+        applyTokenChanges(this.token(command.tokenId), command.changes)
+        return {}
+      case 'removeToken':
+        this.token(command.tokenId)
+        this.prep.tokens = this.prep.tokens.filter((t) => t.id !== command.tokenId)
         return {}
       case 'showInProgressEffectMarker':
         this.inProgress = command.inProgress && this.resolveInProgress(command.inProgress)
@@ -522,6 +606,7 @@ export class Session {
       viewport: this.viewportPosition(),
       gridOverlay: this.gridOverlay.player,
       ...(this.prep.backdrop ? { backdrop: this.prep.backdrop } : {}),
+      tokens: this.prep.tokens,
     })
   }
 
@@ -551,6 +636,9 @@ export class Session {
         inverse: !!a.inverse,
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
+      tokens: sent.tokens
+        .filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
+        .map((t) => playerTokenView(t, sent.calibration)),
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
       // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
@@ -591,6 +679,7 @@ export class Session {
       map: this.mapInfo(),
       calibration: { ...this.prep.calibration },
       areas: this.prep.areas.map((a) => this.areaView(a)),
+      tokens: this.prep.tokens.map((t) => this.tokenView(t)),
       effectMarkers: this.prep.markers.map((m) => this.markerView(m, this.prep.calibration)),
       viewport: this.liveViewportView(),
       playerZoom: { sent: this.sent?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
@@ -614,6 +703,8 @@ export class Session {
       nothingSent: false,
       areaIds: [],
       removed: 0,
+      tokenIds: [],
+      removedTokens: 0,
       calibration: false,
       playerViewport: false,
       gridOverlay: false,
@@ -624,7 +715,8 @@ export class Session {
     if (!sent) {
       // The Player Screen is black, so the Map itself is unsent, plus every Area on it.
       const areaIds = this.prep.areas.map((a) => a.id)
-      return { ...none, nothingSent: true, areaIds, count: 1 + areaIds.length }
+      const tokenIds = this.prep.tokens.map((t) => t.id)
+      return { ...none, nothingSent: true, areaIds, tokenIds, count: 1 + areaIds.length + tokenIds.length }
     }
 
     const sentRevealed = new Set(sent.revealedAreaIds)
@@ -643,16 +735,23 @@ export class Session {
     const liveAreaIds = new Set(this.prep.areas.map((a) => a.id))
     const removed = sent.areas.filter((a) => !liveAreaIds.has(a.id)).length
 
+    const sentTokens = new Map(sent.tokens.map((t) => [t.id, t]))
+    const tokenIds = this.prep.tokens.filter((t) => !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
+    const liveTokenIds = new Set(this.prep.tokens.map((t) => t.id))
+    const removedTokens = sent.tokens.filter((t) => !liveTokenIds.has(t.id)).length
+
     const calibration = !sameJson(sent.calibration, this.prep.calibration)
     const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
     const gridOverlay = sent.gridOverlay !== this.gridOverlay.player
     const backdrop = (sent.backdrop?.colour ?? null) !== (this.prep.backdrop?.colour ?? null)
     const flags = [calibration, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {
-      count: areaIds.length + removed + flags,
+      count: areaIds.length + removed + tokenIds.length + removedTokens + flags,
       nothingSent: false,
       areaIds,
       removed,
+      tokenIds,
+      removedTokens,
       calibration,
       playerViewport,
       gridOverlay,
@@ -664,7 +763,9 @@ export class Session {
     const info = readImageInfo(imageBytes)
     this.map = { ...info, imageId: imageId(imageBytes), bytes: imageBytes }
     this.projectName = name ?? 'Untitled'
-    this.prep = { calibration, areas: [], markers: [] }
+    this.prep = emptyPrep(calibration)
+    this.statBlocks = new Map()
+    this.tokenImages = new Map()
     this.revealed = new Set()
     this.sent = null
     this.undoStack = []
@@ -687,6 +788,68 @@ export class Session {
     const index = area.shapes.findIndex((s) => s.id === shapeId)
     if (index < 0) throw new Error(`No Shape with id ${shapeId} in Area ${area.name}`)
     return index
+  }
+
+  private token(id: string): Token {
+    const token = this.prep.tokens.find((t) => t.id === id)
+    if (!token) throw new Error(`No Token with id ${id}`)
+    return token
+  }
+
+  /** Places a Token, copying its Stat Block and Token Image into the Project; returns its id. */
+  private addToken(statBlock: StatBlock, image: Uint8Array | undefined, at: Point, offGrid?: boolean): string {
+    if (!statBlock?.id || !statBlock.name || tokenSquares(statBlock.size) === undefined) throw new Error('Pick a Stat Block to place')
+    const centre = offGrid ? finitePoint(at) : snapTokenCentre(at, statBlock.size, this.prep.calibration)
+    let imageId: string | undefined
+    if (image) {
+      if (readImageInfo(image).mime !== 'image/webp') throw new Error('A Token Image must be WebP')
+      imageId = contentId('token-image', image)
+      if (!this.tokenImages.has(imageId)) this.tokenImages.set(imageId, new Uint8Array(image))
+    }
+    const { image: _libraryPath, ...copy } = statBlock
+    const statBlockCopyId = this.keepStatBlockCopy(copy)
+    const number = 1 + Math.max(0, ...this.prep.tokens.filter((t) => t.statBlockId === statBlock.id).map((t) => t.number))
+    const token: Token = {
+      id: this.newId('token'),
+      statBlockId: statBlock.id,
+      statBlockCopyId,
+      number,
+      name: `${statBlock.name} ${number}`,
+      label: tokenLabel(statBlock.name, number),
+      colour: statBlock.colour ?? DEFAULT_TOKEN_COLOUR,
+      size: statBlock.size,
+      centre,
+      ...(imageId ? { imageId } : {}),
+      hiddenFromPlayers: false,
+    }
+    this.prep.tokens.push(token)
+    return token.id
+  }
+
+  /** Stores a Stat Block copy under its content hash, sharing an identical copy already stored; returns its id. */
+  private keepStatBlockCopy(copy: ProjectStatBlock): string {
+    const json = JSON.stringify(copy)
+    const base = contentId('stat-block', new TextEncoder().encode(json))
+    for (let n = 1; ; n++) {
+      const id = n === 1 ? base : `${base}-${n}`
+      const kept = this.statBlocks.get(id)
+      if (!kept) this.statBlocks.set(id, structuredClone(copy))
+      if (!kept || JSON.stringify(kept) === json) return id
+    }
+  }
+
+  private tokenView(t: Token): TokenView {
+    // Every Token's copy is kept while the Project is open, and loading checks the file has it.
+    const statBlock = this.statBlocks.get(t.statBlockCopyId)
+    if (!statBlock) throw new Error(`No Stat Block for the Token ${t.name}`)
+    return {
+      ...playerTokenView(t, this.prep.calibration),
+      name: t.name,
+      size: t.size,
+      hiddenFromPlayers: t.hiddenFromPlayers,
+      visibleToPlayers: tokenVisibleToPlayers(t, this.prep.areas, this.revealed),
+      statBlock: structuredClone(statBlock),
+    }
   }
 
   private marker(id: string): EffectMarker {
@@ -787,6 +950,54 @@ function revertedAreas(live: Area[], sent: Area[]): Area[] {
   return sent.map((a) => ({ ...a, name: names.get(a.id) ?? a.name }))
 }
 
+function emptyPrep(calibration: Calibration): PrepState {
+  return { calibration, areas: [], markers: [], tokens: [] }
+}
+
+/** The Tokens players were Sent, under the names the DM has given them since: names never reach players. */
+function revertedTokens(live: Token[], sent: Token[]): Token[] {
+  const names = new Map(live.map((t) => [t.id, t.name]))
+  return sent.map((t) => ({ ...t, name: names.get(t.id) ?? t.name }))
+}
+
+/** What players see of a Token, to tell which Tokens have Unsent Changes; undefined for none. */
+function playerFacing(t: Token | undefined) {
+  if (!t) return undefined
+  return { label: t.label, colour: t.colour, size: t.size, centre: t.centre, imageId: t.imageId ?? null, hidden: t.hiddenFromPlayers }
+}
+
+function applyTokenChanges(token: Token, changes: TokenChanges) {
+  if (changes.name !== undefined) {
+    if (!changes.name.trim()) throw new Error('A Token needs a name')
+    token.name = changes.name.trim()
+  }
+  if (changes.label !== undefined) {
+    if (!changes.label.trim()) throw new Error('A Token needs a Token Label')
+    token.label = changes.label.trim()
+  }
+  if (changes.colour !== undefined) {
+    if (!/^#[0-9a-f]{6}$/i.test(changes.colour)) throw new Error('Token colour must look like #rrggbb')
+    token.colour = changes.colour.toLowerCase()
+  }
+  if (changes.hiddenFromPlayers !== undefined) token.hiddenFromPlayers = changes.hiddenFromPlayers
+}
+
+/** Players see a Token unless it is hidden from them or its centre is under Fog (ADR-0010). */
+function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>): boolean {
+  return !t.hiddenFromPlayers && clearOfFog(t.centre, areas.filter((a) => revealed.has(a.id)))
+}
+
+function playerTokenView(t: Token, calibration: Calibration): PlayerTokenView {
+  return {
+    id: t.id,
+    label: t.label,
+    colour: t.colour,
+    imageId: t.imageId ?? null,
+    centre: { ...t.centre },
+    diameterPx: tokenSquares(t.size) * calibration.pixelsPerSquare,
+  }
+}
+
 /** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
@@ -820,12 +1031,16 @@ function viewportView(calibration: Calibration, position: ViewportPosition, disp
 
 /** A content hash, so the same image always gets the same id and a different image a new one. */
 function imageId(bytes: Uint8Array): string {
+  return contentId('map', bytes)
+}
+
+function contentId(prefix: string, bytes: Uint8Array): string {
   let h = 0x811c9dc5
   for (let i = 0; i < bytes.length; i++) {
     h ^= bytes[i]
     h = Math.imul(h, 0x01000193)
   }
-  return `map-${(h >>> 0).toString(16)}-${bytes.length}`
+  return `${prefix}-${(h >>> 0).toString(16)}-${bytes.length}`
 }
 
 /** A copy of an Off-Grid point, which must still be a real position. */

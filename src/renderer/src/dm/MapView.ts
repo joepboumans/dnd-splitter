@@ -10,8 +10,9 @@ import { drawGrid } from '../render/grid'
 import { InverseRegion } from '../render/inverseRegion'
 import { loadMapTexture, readMapPixels } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
+import { TokenLayer } from '../render/tokens'
 import { emptySelection, type Selection } from './selectTool'
-import { createTool, markersAsDragged, pastDragThreshold, type MapTool, type MapViewCallbacks, type ToolContext } from './tools'
+import { createTool, markersAsDragged, pastDragThreshold, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import type { Tool } from './tools/rail'
 
 export type { MapViewCallbacks }
@@ -48,6 +49,7 @@ export class MapView {
   private inverseHighlights = new Container()
   private highlightRegions = new Map<string, InverseRegion>()
   private markers = new Container()
+  private tokens = new TokenLayer()
   private viewportG = new Graphics()
   private viewportLabel = new Text({ text: 'Player Viewport', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
   private draft = new Graphics()
@@ -68,6 +70,8 @@ export class MapView {
   private pixelsAskedFor: string | null = null
   private fittedImageId: string | null = null
   private selection: Selection = emptySelection
+  /** The Stat Block the Place Token tool places. */
+  private placing: Placing | null = null
   private toolId: Tool = 'select'
   private tool: MapTool
   /** True between a press the active Tool took and its release. */
@@ -90,6 +94,7 @@ export class MapView {
       model: () => this.model as ReturnType<ToolContext['model']>,
       selection: () => this.selection,
       screenPx: () => 1 / this.world.scale.x,
+      placing: () => this.placing,
       dispatch: api.dispatch,
       callbacks,
       refresh: () => {
@@ -119,7 +124,8 @@ export class MapView {
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
-    this.world.addChild(this.fog.backdrop, this.mapSprite, this.grid, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    // Drawing order (ADR-0010): Map, Tokens, Fog, Effect Markers; the DM's outlines and previews go on top.
+    this.world.addChild(this.fog.backdrop, this.mapSprite, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -206,6 +212,12 @@ export class MapView {
     this.redraw()
   }
 
+  /** What the Place Token tool places; null when no Stat Block is picked. */
+  setPlacing(placing: Placing | null) {
+    this.placing = placing
+    this.drawOverlays()
+  }
+
   setSelection(selection: Selection) {
     this.selection = selection
     this.redraw()
@@ -280,6 +292,8 @@ export class MapView {
       }
     }
     this.drawInverseHighlights()
+    // Tokens players cannot see (hidden from them, or under Fog) are faded.
+    this.tokens.draw(map ? this.model.tokens.map((t) => ({ ...t, faded: !t.visibleToPlayers })) : [])
     this.drawMarkerLayer(true)
     this.drawOverlays()
   }
@@ -359,6 +373,9 @@ export class MapView {
         this.outlines.stroke(stroke)
       }
     }
+
+    const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
+    if (token) this.outlines.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: SELECTED_COLOUR, width: 3 * px })
 
     // The Player Viewport, with the edge that is the top of the glass drawn thicker; amber when not at Table Scale.
     const r = viewport.mapRect

@@ -8,6 +8,7 @@ import { FogLayer } from '../render/fog'
 import { drawGrid } from '../render/grid'
 import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
+import { TokenLayer } from '../render/tokens'
 import { playerFit } from './layout'
 import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
 
@@ -36,8 +37,10 @@ async function start() {
   const grid = new Graphics()
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
+  const tokens = new TokenLayer()
   const clip = new Graphics()
-  world.addChild(fog.backdrop, mapSprite, grid, fog.view, markers)
+  // Drawing order (ADR-0010): Map, Tokens, Fog, Effect Markers.
+  world.addChild(fog.backdrop, mapSprite, grid, tokens.view, fog.view, markers)
   world.mask = clip
   app.stage.addChild(world, clip)
 
@@ -60,6 +63,8 @@ async function start() {
     world.position.set(app.screen.width / 2, app.screen.height / 2)
     world.rotation = (pose.rotation * Math.PI) / 180
     world.scale.set(display.scale * pose.zoom * fit)
+    // Token Labels turn against the Map so players read them upright (ADR-0010).
+    tokens.turnLabels(-world.rotation)
     clip.clear()
     const w = display.widthPx * fit
     const h = display.heightPx * fit
@@ -117,6 +122,7 @@ async function start() {
     }
     fog.view.visible = !!map
     fog.backdrop.visible &&= !!map
+    tokens.draw(map ? model.tokens : [], -world.rotation)
     drawFadingMarkers()
     layout()
   }

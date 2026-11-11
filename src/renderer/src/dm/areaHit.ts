@@ -1,5 +1,5 @@
 import type { AreaView, Point } from '../../../core/types'
-import { pointInPolygon } from '../render/geometry'
+import { pointInPolygon } from '../../../core/geometry'
 
 /** Whether an Area covers a point: inside a Shape, or for an Inverse Area, on the Map outside every Shape. */
 export function areaCovers(area: AreaView, p: Point, map: { width: number; height: number }): boolean {

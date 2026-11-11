@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { effectMarkerView } from '../../../../core/effectMarkers'
-import type { AreaView, Command, DmScreenModel, EffectMarkerView, Point } from '../../../../core/types'
+import type { StatBlock } from '../../../../core/library'
+import type { AreaView, Command, DmScreenModel, EffectMarkerView, Point, TokenView } from '../../../../core/types'
 import { emptySelection, type Selection } from '../selectTool'
-import type { MapViewCallbacks, PointerInput, ToolContext } from './context'
+import type { MapViewCallbacks, Placing, PointerInput, ToolContext } from './context'
 import { createTool } from './index'
 import type { Tool } from './rail'
 
@@ -26,6 +27,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
     map: { imageId: 'map-1', mime: 'image/png', width: 1000, height: 1000 },
     calibration: { pixelsPerSquare: PPS, offsetX: 0, offsetY: 0 },
     areas: [room],
+    tokens: [],
     effectMarkers: [marker('marker-1', { x: 200, y: 200 })],
     viewport: { rotation: 0, mapRect: { x: 0, y: 0, width: 500, height: 300 }, square: { col: 0, row: 0 }, zoom: 1, squaresAcross: 10, squaresDown: 6 },
     playerZoom: { sent: 1, min: 1 / 8, fit: 0.5 },
@@ -35,13 +37,13 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
     mapPixelsNeeded: false,
     canUndo: false,
     canRedo: false,
-    unsent: { count: 0, nothingSent: false, areaIds: [], removed: 0, calibration: false, playerViewport: false, gridOverlay: false, backdrop: false },
+    unsent: { count: 0, nothingSent: false, areaIds: [], removed: 0, tokenIds: [], removedTokens: 0, calibration: false, playerViewport: false, gridOverlay: false, backdrop: false },
     ...over,
   } as DmScreenModel & { map: NonNullable<DmScreenModel['map']> }
 }
 
 /** A Tool with a fake context that records the commands it dispatches and the callbacks it makes. */
-function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel } = {}) {
+function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing } = {}) {
   const sent: Command[] = []
   const calls: [string, ...unknown[]][] = []
   const callbacks = new Proxy({} as MapViewCallbacks, {
@@ -51,6 +53,7 @@ function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel 
     model: () => (opts.model ?? model()) as ReturnType<ToolContext['model']>,
     selection: () => opts.selection ?? emptySelection,
     screenPx: () => 1,
+    placing: () => opts.placing ?? null,
     dispatch: async (command) => {
       sent.push(command)
       return { ok: true, result: command.type === 'addEffectMarker' ? { createdId: 'marker-9' } : {} }
@@ -332,6 +335,84 @@ describe('Select', () => {
     tool.release(at(400, 200))
     await settle()
     expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { sizeFt: 20 } })
+  })
+})
+
+const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }
+
+function token(id: string, centre: Point, diameterPx = PPS): TokenView {
+  return {
+    id,
+    label: 'G1',
+    colour: '#5b8c3a',
+    imageId: null,
+    centre,
+    diameterPx,
+    name: 'Goblin 1',
+    size: 'small',
+    hiddenFromPlayers: false,
+    visibleToPlayers: true,
+    statBlock: goblin,
+  }
+}
+
+describe('Place Token', () => {
+  const art = new Uint8Array([1, 2, 3])
+
+  it('places a Token of the picked Stat Block on every click, Off-Grid with Shift', () => {
+    const { tool, sent } = setUp('token', { placing: { statBlock: goblin, tokenImage: art } })
+    tool.click!(at(120, 130))
+    tool.click!(at(320, 130, true))
+
+    expect(sent).toEqual([
+      { type: 'addToken', statBlock: goblin, tokenImage: art, at: { x: 120, y: 130 } },
+      { type: 'addToken', statBlock: goblin, tokenImage: art, at: { x: 320, y: 130 }, offGrid: true },
+    ])
+  })
+
+  it('previews the Token where it would land: snapped to the Square centre, or under the pointer with Shift', () => {
+    const { tool } = setUp('token', { placing: { statBlock: { ...goblin, size: 'large' } } })
+    tool.move(at(120, 130))
+    expect(tool.preview().lines).toEqual([{ points: [{ x: 100, y: 150 }], closed: true, radius: 50 }])
+    tool.move(at(120, 130, true))
+    expect(tool.preview().lines).toEqual([{ points: [{ x: 120, y: 130 }], closed: true, radius: 50 }])
+  })
+
+  it('does nothing without a picked Stat Block, and lets the DM pan by dragging', () => {
+    const { tool, sent } = setUp('token')
+    tool.click!(at(120, 130))
+    expect(sent).toEqual([])
+    expect(tool.press(at(120, 130))).toBe(false)
+  })
+})
+
+describe('Select: Tokens', () => {
+  it('selects a Token on press and moves it by dragging, snapped to the Square centre', async () => {
+    const { tool, sent, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })] }) })
+    expect(tool.press(at(130, 120))).toBe(true)
+    expect(calls).toEqual([['onTokenSelect', 'token-1']])
+    tool.move(at(240, 230))
+    expect(tool.preview().lines).toEqual([{ points: [{ x: 225, y: 225 }], closed: true, radius: 25 }])
+    tool.release(at(240, 230))
+    await settle()
+    expect(sent).toEqual([{ type: 'moveToken', tokenId: 'token-1', to: { x: 235, y: 235 } }])
+  })
+
+  it('moves a Token Off-Grid when Shift is held at release', async () => {
+    const { tool, sent } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })] }) })
+    tool.press(at(130, 120))
+    tool.move(at(240, 230))
+    tool.release(at(240, 230, true))
+    await settle()
+    expect(sent).toEqual([{ type: 'moveToken', tokenId: 'token-1', to: { x: 235, y: 235 }, offGrid: true }])
+  })
+
+  it('leaves a Token where it is after a click without a drag', async () => {
+    const { tool, sent } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })] }) })
+    tool.press(at(130, 120))
+    tool.release(at(131, 121))
+    await settle()
+    expect(sent).toEqual([])
   })
 })
 

@@ -2,7 +2,17 @@ import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display, type WebContents } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
-import { IPC, type AppStatus, type BytesResponse, type DispatchResponse, type LibraryResponse } from '../shared/api'
+import {
+  IPC,
+  type AppStatus,
+  type BytesResponse,
+  type DispatchResponse,
+  type LibraryEditResponse,
+  type LibraryExportResponse,
+  type LibraryImportResponse,
+  type LibraryResponse,
+} from '../shared/api'
+import { converterById } from '../core/converters'
 import sampleLibrary from '../core/sampleLibrary.json'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
@@ -478,6 +488,17 @@ function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
   }
 }
 
+/** Runs a Library change and answers with the Library after it and the Stat Block it made or changed. */
+function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse {
+  try {
+    const store = libraryStore()
+    const id = run(store)
+    return { ok: true, library: store.load(), id }
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
+  }
+}
+
 async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<BytesResponse> {
   try {
     return { ok: true, bytes: await run() }
@@ -506,6 +527,13 @@ function registerLibraryIpc() {
     }),
   )
 
+  ipcMain.handle(IPC.tokenImage, (_event, imageId: string) =>
+    bytesCall(() => {
+      const bytes = session.tokenImageBytes(imageId)
+      if (!bytes) throw new Error(`No Token Image ${imageId} in this Project`)
+      return bytes
+    }),
+  )
   ipcMain.handle(IPC.libraryImageSource, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageSource(statBlockId)))
   ipcMain.handle(IPC.libraryImage, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageBytes(statBlockId)))
   ipcMain.handle(IPC.storeLibraryImage, (_event, statBlockId: string, webp: Uint8Array) =>
@@ -514,6 +542,65 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
+  ipcMain.handle(IPC.createStatBlock, (_event, statBlock: unknown) =>
+    libraryEdit((store) => {
+      const { added, rejected } = store.addStatBlocks([statBlock])
+      if (!added.length) throw new Error(rejected[0]?.message ?? 'The Stat Block was not added')
+      return added[0].id
+    }),
+  )
+  ipcMain.handle(IPC.updateStatBlock, (_event, statBlockId: string, statBlock: unknown) =>
+    libraryEdit((store) => {
+      store.updateStatBlock(statBlockId, statBlock)
+      return statBlockId
+    }),
+  )
+  ipcMain.handle(IPC.duplicateStatBlock, (_event, statBlockId: string) => libraryEdit((store) => store.duplicateStatBlock(statBlockId)))
+  ipcMain.handle(IPC.deleteStatBlock, (_event, statBlockId: string) =>
+    libraryCall(() => {
+      libraryStore().deleteStatBlock(statBlockId)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
+
+  ipcMain.handle(IPC.importLibrary, async (_event, format: string): Promise<LibraryImportResponse> => {
+    try {
+      const converter = converterById(format)
+      const picked = await dialog.showOpenDialog(dmWindow!, {
+        title: `Import ${converter.name} file into the Library`,
+        properties: ['openFile'],
+        filters: [
+          { name: `${converter.name} file`, extensions: converter.extensions },
+          { name: 'All files', extensions: ['*'] },
+        ],
+      })
+      const store = libraryStore()
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, library: store.load(), report: null }
+      const report = store.importFile(converter, readFileSync(picked.filePaths[0], 'utf8'))
+      return { ok: true, library: store.load(), report }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
+
+  ipcMain.handle(IPC.exportLibrary, async (_event, format: string, statBlockIds?: string[]): Promise<LibraryExportResponse> => {
+    try {
+      const converter = converterById(format)
+      const exported = libraryStore().exportFile(converter, statBlockIds)
+      const all = libraryStore().load().statBlocks
+      const count = statBlockIds ? all.filter((s) => statBlockIds.includes(s.id)).length : all.length
+      const target = await dialog.showSaveDialog(dmWindow!, {
+        title: `Export the Library as a ${converter.name} file`,
+        defaultPath: join(app.getPath('documents'), `library-${converter.id}.${converter.extensions[0]}`),
+        filters: [{ name: `${converter.name} file`, extensions: converter.extensions }],
+      })
+      if (target.canceled || !target.filePath) return { ok: true, path: null, count, notes: exported.notes }
+      writeFileAtomic(target.filePath, new TextEncoder().encode(exported.text))
+      return { ok: true, path: target.filePath, count, notes: exported.notes }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
 }
 
 function withExtension(path: string) {

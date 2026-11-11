@@ -62,7 +62,7 @@ _Avoid_: Battlemap, background, level
 The 5 ft Squares laid over the Map.
 
 **Off-Grid**:
-A Shape corner or Effect Marker Origin the DM placed with Shift, kept exactly where it was put instead of at the nearest Grid intersection.
+A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping to the nearest Grid intersection or Square.
 _Avoid_: Free placement, unsnapped, detached
 
 **Square**:
@@ -124,7 +124,7 @@ DnD Splitter's own versioned JSON format for the Library. Other formats, such as
 _Avoid_: Library format, import format
 
 **Stat Block**:
-One kind of monster or NPC in the Library: its name, size, AC, HP, speed, optional colour and Token Image, and free-text rules. Placing a Token copies its Stat Block into the Project.
+One kind of monster or NPC in the Library: its name, size, AC, HP, speed, optional colour and Token Image, and free-text rules. Placing a Token copies its Stat Block into the Project; each Token keeps the copy it was placed with, and Tokens placed from the same unchanged Stat Block share one copy.
 _Avoid_: Creature, monster entry, template
 
 **Token**:

@@ -93,3 +93,62 @@ test('Reload downloads a URL image, shrinks it to a WebP in images/ and points t
     server.close()
   }
 })
+
+test('the DM creates, edits, duplicates and deletes Stat Blocks in the Library', () =>
+  withApp(async (app, dm) => {
+    const library = await openLibrary(dm)
+    const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
+    const saved = () => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8'))
+    const savedEntry = (id: string) => saved().statBlocks.find((s: { id: string }) => s.id === id)
+
+    // Create: invalid input is flagged and Save stays off until it is fixed.
+    await library.getByRole('button', { name: 'New Stat Block' }).click()
+    const editor = library.getByRole('form', { name: 'New Stat Block' })
+    await editor.getByLabel('Name', { exact: true }).fill('Cave Troll')
+    await editor.getByLabel('Size').selectOption('large')
+    await editor.getByLabel('AC', { exact: true }).fill('15')
+    await editor.getByLabel('HP', { exact: true }).fill('ninety')
+    await expect(editor.getByRole('alert')).toHaveText('"hp" must be a whole number above 0')
+    await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await editor.getByLabel('HP', { exact: true }).fill('84')
+    await editor.getByLabel('Skills').fill('Perception +2')
+    await editor.getByRole('group', { name: 'Actions', exact: true }).getByRole('button', { name: 'Add' }).click()
+    await editor.getByLabel('Actions 1 name').fill('Club')
+    await editor.getByLabel('Actions 1 text').fill('Melee Weapon Attack: +7 to hit, reach 10 ft., one target.')
+    await editor.getByLabel('Token Image file').setInputFiles({ name: 'troll.png', mimeType: 'image/png', buffer: solidPng(900, 900, [40, 120, 40]) })
+    await expect(editor.getByLabel('Token Image URL')).toHaveValue('troll.png')
+    await editor.getByRole('button', { name: 'Save' }).click()
+
+    // It is in the Library (Monster Tokens, #3, will place Tokens from it).
+    await expect(library.getByRole('heading', { level: 2 })).toHaveText('Library (12)')
+    await expect(library.getByLabel('Cave Troll Stat Block').getByRole('region', { name: 'Actions' })).toContainText('Club. Melee Weapon Attack:')
+    expect(savedEntry('cave-troll')).toMatchObject({ name: 'Cave Troll', size: 'large', ac: 15, hp: 84, skills: { Perception: 2 }, image: 'images/cave-troll.webp' })
+    expect(readFileSync(join(folder, 'images', 'cave-troll.webp')).subarray(8, 12).toString('ascii')).toBe('WEBP')
+    await library.getByRole('searchbox', { name: 'Search the Library' }).fill('troll')
+    await expect(library.locator('.library-list li')).toHaveCount(1)
+
+    // Edit: fields written by hand that the app does not know survive.
+    const withCustom = saved()
+    withCustom.statBlocks.find((s: { id: string }) => s.id === 'cave-troll').lair = 'Under the bridge'
+    writeFileSync(join(folder, 'library.json'), JSON.stringify(withCustom))
+    await library.getByRole('button', { name: 'Edit Cave Troll' }).click()
+    const edit = library.getByRole('form', { name: 'Edit Cave Troll' })
+    await edit.getByLabel('HP', { exact: true }).fill('100')
+    await edit.getByRole('button', { name: 'Save' }).click()
+    await expect(library.getByLabel('Cave Troll Stat Block')).toContainText('Hit Points100')
+    expect(savedEntry('cave-troll')).toMatchObject({ hp: 100, lair: 'Under the bridge', image: 'images/cave-troll.webp' })
+
+    // Duplicate makes a variant with its own Token Image.
+    await library.getByRole('button', { name: 'Duplicate Cave Troll' }).click()
+    await expect(library.getByLabel('Cave Troll (copy) Stat Block')).toBeVisible()
+    expect(savedEntry('cave-troll-copy')).toMatchObject({ name: 'Cave Troll (copy)', hp: 100, lair: 'Under the bridge', image: 'images/cave-troll-copy.webp' })
+    expect(existsSync(join(folder, 'images', 'cave-troll-copy.webp'))).toBe(true)
+
+    // Delete asks once more, then removes it and its image, leaving the original's.
+    await library.getByRole('button', { name: 'Delete Cave Troll (copy)' }).click()
+    await library.getByRole('button', { name: 'Delete Cave Troll (copy)' }).click()
+    await expect(library.locator('.library-list li')).toHaveCount(1)
+    expect(savedEntry('cave-troll-copy')).toBeUndefined()
+    expect(existsSync(join(folder, 'images', 'cave-troll-copy.webp'))).toBe(false)
+    expect(existsSync(join(folder, 'images', 'cave-troll.webp'))).toBe(true)
+  }))

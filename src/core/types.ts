@@ -1,3 +1,5 @@
+import type { CreatureSize, StatBlock } from './library'
+
 /** A point in Map pixels (the Map image's own pixel space). */
 export interface Point {
   x: number
@@ -59,6 +61,16 @@ export type InProgressEffectMarker =
   | { marker: EffectMarkerInput }
   | { markerId: string; changes: Omit<EffectMarkerChanges, 'hiddenFromPlayers'> }
 
+/** What the DM can change on a placed Token, besides moving it. */
+export interface TokenChanges {
+  name?: string
+  /** The short name players see, such as G1. */
+  label?: string
+  /** `#rrggbb`. */
+  colour?: string
+  hiddenFromPlayers?: boolean
+}
+
 export type GridScreen = 'dm' | 'player'
 
 /**
@@ -98,6 +110,16 @@ export type Command =
    * add/updateEffectMarker, or any other change to Effect Markers, also stops showing it.
    */
   | { type: 'showInProgressEffectMarker'; inProgress: InProgressEffectMarker | null }
+  /**
+   * Places a Token from a Stat Block (ADR-0010), copying the Stat Block and its Token Image (WebP bytes) into the
+   * Project. `at` is snapped to the centre of the Square, or of the 2x2, 3x3 or 4x4 block it covers, unless
+   * `offGrid`. It is numbered after the Tokens of that Stat Block already on the Map: Goblin 1, label G1.
+   */
+  | { type: 'addToken'; statBlock: StatBlock; tokenImage?: Uint8Array; at: Point; offGrid?: boolean }
+  /** Moves a Token's centre to `to`, snapped like a placed one unless `offGrid`. */
+  | { type: 'moveToken'; tokenId: string; to: Point; offGrid?: boolean }
+  | { type: 'updateToken'; tokenId: string; changes: TokenChanges }
+  | { type: 'removeToken'; tokenId: string }
   /**
    * Moves the Player Viewport so its top-left corner is near `topLeft` (Map pixels): snapped to whole Squares at Table
    * Scale, exactly there at any other Player Zoom.
@@ -163,6 +185,30 @@ export interface EffectMarkerView {
   outline: Point[]
 }
 
+/** A Token as players see it: only its look and Token Label, never its name or Stat Block. */
+export interface PlayerTokenView {
+  id: string
+  label: string
+  colour: string
+  /** The Token Image to draw (see `Session.tokenImageBytes`), or null for a coloured circle. */
+  imageId: string | null
+  /** Map pixels. */
+  centre: Point
+  /** Across, in Map pixels: its 5e size in Squares (Tiny is half a Square). */
+  diameterPx: number
+}
+
+/** A Token as the DM Screen shows it. */
+export interface TokenView extends PlayerTokenView {
+  name: string
+  size: CreatureSize
+  hiddenFromPlayers: boolean
+  /** Whether players would see it if Sent now: not hidden from players and not under Fog. Drawn faded when false. */
+  visibleToPlayers: boolean
+  /** The copy of the Stat Block placed with it, without its Library image path. */
+  statBlock: Omit<StatBlock, 'image'>
+}
+
 export interface PlayerViewportView {
   /** Rotation of the Map on the glass. */
   rotation: Rotation
@@ -198,6 +244,8 @@ export interface PlayerScreenModel {
    * the Map outside its polygons rather than inside them.
    */
   areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][] }[]
+  /** Tokens players may see: Sent, not hidden from players, and with their centre in a revealed Area. */
+  tokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
   gridOverlay: boolean
   /** The Backdrop colour (`#rrggbb`) shown past the Map edge where a revealed Inverse Area reaches; null until sampled. */
@@ -218,6 +266,7 @@ export interface DmScreenModel {
   map: MapInfo | null
   calibration: Calibration
   areas: AreaView[]
+  tokens: TokenView[]
   effectMarkers: EffectMarkerView[]
   viewport: PlayerViewportView
   playerZoom: {
@@ -249,6 +298,10 @@ export interface UnsentChanges {
   areaIds: string[]
   /** Areas deleted since the last Send; counted but not listed, since they are gone from the sidebar. */
   removed: number
+  /** Tokens that are new, or that players would see change (moved, relabelled, recoloured, hidden or shown). */
+  tokenIds: string[]
+  /** Tokens deleted since the last Send. */
+  removedTokens: number
   calibration: boolean
   /** Position, rotation or Player Zoom; one change, since rotating and zooming re-centre the Player Viewport. */
   playerViewport: boolean
