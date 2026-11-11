@@ -56,7 +56,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits and Revert; never a reveal)' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
-      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool or Place Token for Select, clear calibration clicks and the selection. Mid-drag on an Effect Marker it restores the players’ screen' },
+      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool or Place Token for Select, clear calibration clicks and the selection. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
@@ -68,7 +68,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Arrow keys', action: 'Nudge the Player Viewport one Square' },
       { keys: '+ / = and -', action: 'Step the Player Zoom to the next notch' },
       { keys: '0', action: 'Back to Table Scale (1×)' },
-      { keys: 'Wheel over the Player Viewport (Player Viewport tool)', action: 'Zoom it, snapping to notches; hold Shift for no snapping' },
+      { keys: 'Wheel over the Player Viewport (Player Viewport tool)', action: 'Change its Player Zoom, snapping to notches; hold Shift for no snapping' },
       { keys: 'Drag (Player Viewport tool)', action: 'Move it; snaps to whole Squares at Table Scale' },
     ],
   },
@@ -87,12 +87,12 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Effect Markers',
     rows: [
-      { keys: 'Drag from the Origin', action: 'Place a marker; length sets size, direction sets rotation. Shift: Off-Grid with free rotation' },
-      { keys: 'Click', action: 'Place a marker at the default size' },
-      { keys: 'Drag a marker (Select)', action: 'Move it; Shift: Off-Grid' },
+      { keys: 'Drag from the Origin (Effect Marker tool)', action: 'Place an Effect Marker; length sets size, direction sets rotation. Shift: Off-Grid with free rotation' },
+      { keys: 'Click (Effect Marker tool)', action: 'Place an Effect Marker at the default size' },
+      { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Drag its end handle / sphere edge', action: 'Resize and turn it' },
-      { keys: 'R / Shift+R', action: 'Rotate the selected marker 15° / -15°' },
-      { keys: 'Delete (or Backspace when not drawing a Polygon)', action: 'Remove the selected marker' },
+      { keys: 'R / Shift+R', action: 'Rotate the selected Effect Marker 15° / -15°' },
+      { keys: 'Delete (or Backspace when not drawing a Polygon)', action: 'Remove the selected Effect Marker' },
     ],
   },
   {
@@ -261,6 +261,8 @@ export function App() {
     if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
   }, [dispatch])
 
+  const toggleHelp = useCallback(() => setOpenDialog((open) => (open === 'help' ? null : 'help')), [])
+
   const send = useCallback(() => {
     if (canSend(modelRef.current, statusRef.current)) dispatch({ type: 'send' })
   }, [dispatch])
@@ -318,9 +320,9 @@ export function App() {
         // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
         const zoom = e.key === '0' ? 1 : stepZoom(m.viewport.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
         if (zoom !== m.viewport.zoom) dispatch({ type: 'zoomPlayerViewport', zoom })
-      } else if (e.key === '?' && !ctrl && !e.altKey) {
-        // Matched on the typed character, so it works on any keyboard layout.
-        setOpenDialog((open) => (open === 'help' ? null : 'help'))
+      } else if (e.key === '?') {
+        // Matched on the typed character, so it works on any keyboard layout, AltGr ones included.
+        toggleHelp()
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
         setLibraryOpen((open) => !open)
       } else if (!ctrl && !e.altKey) {
@@ -330,7 +332,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, centreOnMyView, send, setSelection])
+  }, [dispatch, centreOnMyView, send, setSelection, toggleHelp])
 
   useEffect(() => {
     if (!error) return
@@ -413,7 +415,7 @@ export function App() {
         </div>
       </header>
       <main className="workspace">
-        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={() => setOpenDialog((open) => (open === 'help' ? null : 'help'))} />
+        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
         {libraryOpen && <LibraryDrawer onClose={() => setLibraryOpen(false)} onPlace={(s) => void placeFromLibrary(s)} placingId={placing?.statBlock.id ?? null} />}
         <div className="map-host" ref={hostRef}>
           {!model?.map && (

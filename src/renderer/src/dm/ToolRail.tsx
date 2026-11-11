@@ -43,7 +43,7 @@ export function ToolRail({ tool, onPick, helpOpen, onHelp }: { tool: Tool; onPic
         </div>
       ))}
       <div className="rail-group">
-        <button className={`icon${helpOpen ? ' active' : ''}`} aria-label="Help" aria-expanded={helpOpen} title={`Help (?)\nEvery shortcut and mouse control on the DM Screen`} onClick={onHelp}>
+        <button className={`icon${helpOpen ? ' active' : ''}`} aria-label="Help" aria-pressed={helpOpen} title={`Help (?)\nEvery shortcut and mouse control on the DM Screen`} onClick={onHelp}>
           <CircleQuestionMark size={20} />
         </button>
       </div>
