@@ -361,11 +361,12 @@ export class Session {
     session.idCounter = state.idCounter
     session.sent = state.sent
     session.tokenImages = new Map(Object.entries(tokenImages))
-    // A Token whose image is missing from the file is drawn as a plain circle.
+    session.statBlocks = new Map(Object.entries(state.statBlocks))
     for (const t of [...session.prep.tokens, ...(session.sent?.tokens ?? [])]) {
+      if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
+      // A Token whose image is missing from the file is drawn as a plain circle.
       if (t.imageId && !session.tokenImages.has(t.imageId)) delete t.imageId
     }
-    session.statBlocks = new Map(Object.entries(state.statBlocks))
     return session
   }
 
@@ -838,14 +839,16 @@ export class Session {
   }
 
   private tokenView(t: Token): TokenView {
+    // Every Token's copy is kept while the Project is open, and loading checks the file has it.
     const statBlock = this.statBlocks.get(t.statBlockCopyId)
+    if (!statBlock) throw new Error(`No Stat Block for the Token ${t.name}`)
     return {
       ...playerTokenView(t, this.prep.calibration),
       name: t.name,
       size: t.size,
       hiddenFromPlayers: t.hiddenFromPlayers,
       visibleToPlayers: tokenVisibleToPlayers(t, this.prep.areas, this.revealed),
-      statBlock: structuredClone(statBlock ?? { id: t.statBlockId, name: t.name, size: t.size, ac: 0, hp: 0, speed: '' }),
+      statBlock: structuredClone(statBlock),
     }
   }
 

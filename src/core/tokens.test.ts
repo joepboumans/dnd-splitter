@@ -376,6 +376,16 @@ describe('Stat Blocks and Token Images in the Project', () => {
     expect(imagesIn(loaded.save())).toEqual([])
   })
 
+  it('refuses to open a Project whose Token has no Stat Block', () => {
+    const session = revealedSession()
+    session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 100, y: 100 } })
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    files['project.json'] = strToU8(JSON.stringify({ ...json, state: { ...json.state, statBlocks: {} } }))
+
+    expect(() => Session.load(zipSync(files))).toThrow(/Stat Block/)
+  })
+
   it('opens a format 7 Project, which kept one Stat Block copy per Library Stat Block', () => {
     const session = revealedSession()
     session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 100, y: 100 } })
