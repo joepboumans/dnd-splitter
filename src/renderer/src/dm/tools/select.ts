@@ -33,8 +33,8 @@ export function selectTool(ctx: ToolContext): MapTool {
       return true
     },
     move(input) {
-      drag.move(input)
-      tokenDrag.move(input)
+      if (tokenDrag.active) tokenDrag.move(input)
+      else drag.move(input)
     },
     release(input) {
       if (tokenDrag.active) tokenDrag.release(input)
