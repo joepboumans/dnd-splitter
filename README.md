@@ -9,6 +9,8 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 The DM Screen has three parts. The top bar holds File, Player Screen, undo and redo, Revert, Centre on my view and
 Send. The tool rail sits on the left. The right panel shows the selection if there is one, otherwise the active tool's
 options, otherwise the lists of Areas and Effect Markers. Hover a rail icon to see its name, shortcut and how to use it.
+The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists every shortcut and mouse control; Esc,
+`?` again or a click outside closes it.
 
 1. Open the **File** dialog (folder icon) and use **Import Map…** to load a PNG or JPG, or a Dungeondraft `.dd2vtt`
    file. The app reads the Grid Calibration from a `.dd2vtt` file. Then pick where to save the Project. The app

@@ -1,4 +1,4 @@
-import { Box, Circle, Cone, MapPin, Minus, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { Box, CircleQuestionMark, Circle, Cone, MapPin, Minus, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
 import type { EffectKind } from '../../../core/types'
 import { nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
 
@@ -16,8 +16,11 @@ const ICONS: Record<Tool, LucideIcon> = {
   ...MARKER_ICONS,
 }
 
-/** The DM Screen's tool rail on the left: one icon per tool, the active one highlighted. */
-export function ToolRail({ tool, onPick }: { tool: Tool; onPick: (tool: Tool) => void }) {
+/**
+ * The DM Screen's tool rail on the left: one icon per tool, the active one highlighted. The help button sits under
+ * the tools, apart from them: it is not a tool.
+ */
+export function ToolRail({ tool, onPick, helpOpen, onHelp }: { tool: Tool; onPick: (tool: Tool) => void; helpOpen: boolean; onHelp: () => void }) {
   return (
     <nav className="rail" aria-label="Tools">
       {RAIL_GROUPS.map((group, i) => (
@@ -39,6 +42,11 @@ export function ToolRail({ tool, onPick }: { tool: Tool; onPick: (tool: Tool) =>
           })}
         </div>
       ))}
+      <div className="rail-group">
+        <button className={`icon${helpOpen ? ' active' : ''}`} aria-label="Help" aria-expanded={helpOpen} title={`Help (?)\nEvery shortcut and mouse control on the DM Screen`} onClick={onHelp}>
+          <CircleQuestionMark size={20} />
+        </button>
+      </div>
     </nav>
   )
 }
