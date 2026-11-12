@@ -85,11 +85,14 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .modal h2 { margin-top: 0; font-size: 18px; }
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .modal.help { max-width: 760px; max-height: 85vh; display: flex; flex-direction: column; }
-.modal.help .modal-body { overflow-y: auto; min-height: 0; align-items: stretch; gap: 14px; }
-.help-section h3 { margin: 0 0 6px; font-size: 14px; }
-.help-section table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 13px; }
-.help-section th { text-align: left; font-weight: 600; padding: 3px 14px 3px 0; vertical-align: top; width: 34%; }
-.help-section td { padding: 3px 0; }
+.modal.help .modal-body { overflow-y: auto; min-height: 0; align-items: stretch; gap: 12px; }
+.help-section h3 { margin: 0 0 4px; font-size: 14px; }
+/* Each section sizes its own key column to its longest key, so short keys sit close to their text. */
+.help-section table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.help-section tr { border-top: 1px solid var(--line); }
+.help-section tr:last-child { border-bottom: 1px solid var(--line); }
+.help-section th { text-align: left; font-weight: 600; padding: 4px 16px 4px 0; vertical-align: top; width: 1%; white-space: nowrap; }
+.help-section td { padding: 4px 0; }
 .help-section ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 .project-name { margin: 0; font-weight: 600; }
 .save-status { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
