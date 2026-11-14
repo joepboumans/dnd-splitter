@@ -69,7 +69,9 @@ An action, trait or spell with an area gets a "place" button on a Token's Stat B
 Marker coloured by damage type. The area comes from, first match wins: the feature's `effect` field; the area its text
 names, such as "60-foot cone", "20-foot-radius sphere" or "30-foot line that is 5 feet wide"; or, for a feature named
 "Spellcasting", every spell it lists that has an area in the built-in SRD 5.1 spell table (`src/core/srdSpellAreas.json`,
-see `THIRD_PARTY_NOTICES.md`). For example:
+see `THIRD_PARTY_NOTICES.md`). An area read from the text also takes a duration the text gives, such as "for 1 minute"
+or "until the end of its next turn"; without one it is instantaneous. In Combat the DM can give any placed marker a
+duration afterwards, ending at the start or end of a chosen Combatant's turn, like a Condition. For example:
 
 ```json
 { "name": "Flame Burst", "text": "Fire erupts around it.", "effect": { "shape": "sphere", "size": 10, "damageType": "fire" } }

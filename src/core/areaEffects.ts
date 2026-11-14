@@ -3,6 +3,7 @@
 import { normaliseRotation } from './effectMarkers'
 import { snapToGrid } from './grid'
 import srdSpellAreas from './srdSpellAreas.json'
+import type { TurnEdge } from './turnExpiry'
 import type { Calibration, EffectKind, EffectMarkerInput, Point } from './types'
 
 /** An area's shape as a stat block or spell gives it. Cylinders are drawn as circles (spheres) from above. */
@@ -55,6 +56,8 @@ export interface AreaEffect {
    * duration in Rounds (such as "Until dispelled"), so it stays until the DM deletes it.
    */
   durationRounds?: number | null
+  /** Whether a duration in Rounds ends at the start (the default) or the end of the caster's turn. */
+  durationAt?: TurnEdge
 }
 
 /** The marker colour without a damage type: the Effect Marker tools' default orange. */
@@ -123,6 +126,19 @@ export function durationRounds(text: string): number | null | undefined {
   if (/instantaneous/i.test(text)) return null
   const m = /(\d+)\s*(round|minute|hour|day)s?/i.exec(text)
   return m ? Number(m[1]) * ROUNDS_PER[m[2].toLowerCase()] : undefined
+}
+
+/**
+ * The duration a stat block text gives its area, such as "for 1 minute" (10 Rounds) or "until the end of its next
+ * turn" (1 Round, at the end of the caster's turn), or null when it names none.
+ */
+export function durationInText(text: string): Pick<AreaEffect, 'durationRounds' | 'durationAt'> | null {
+  const turn = /until the (start|end) of (?:its|their|your|the [\w' -]+?'s) next turn/i.exec(text)
+  if (turn) return { durationRounds: 1, durationAt: turn[1].toLowerCase() === 'end' ? 'end' : 'start' }
+  const span = /\b(?:for|lasts)\s+(?:up to\s+)?(\d+|an?|one)\s+(round|minute|hour|day)s?\b/i.exec(text)
+  if (!span) return null
+  const count = /^\d+$/.test(span[1]) ? Number(span[1]) : 1
+  return { durationRounds: count * ROUNDS_PER[span[2].toLowerCase()] }
 }
 
 /** The first damage type a text deals, as in "taking 63 (18d6) fire damage". */
@@ -196,7 +212,7 @@ export function areaEffectsOf(feature: { name: string; text: string; effect?: Fe
   const area = areaFromText(feature.text)
   if (area) {
     const damageType = damageTypeIn(feature.text)
-    return [{ label, ...area, colour: damageColour(damageType), ...(damageType ? { damageType } : {}), durationRounds: null }]
+    return [{ label, ...area, colour: damageColour(damageType), ...(damageType ? { damageType } : {}), ...(durationInText(feature.text) ?? { durationRounds: null }) }]
   }
   if (/spellcasting/i.test(feature.name)) return spellsIn(feature.text)
   return []
@@ -237,9 +253,13 @@ export function placeAreaEffect(
 
 /** The Effect Marker an area effect places: named after it, coloured by its damage type, lasting as it lasts. */
 export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacement, casterTokenId?: string): EffectMarkerInput {
-  const { durationRounds } = effect
+  const { durationRounds, durationAt } = effect
   const duration: EffectMarkerInput['duration'] =
-    durationRounds === null ? 'instantaneous' : typeof durationRounds === 'number' ? { rounds: durationRounds, ...(casterTokenId ? { tokenId: casterTokenId } : {}) } : undefined
+    durationRounds === null
+      ? 'instantaneous'
+      : typeof durationRounds === 'number'
+        ? { rounds: durationRounds, ...(durationAt ? { at: durationAt } : {}), ...(casterTokenId ? { tokenId: casterTokenId } : {}) }
+        : undefined
   return {
     kind: effect.kind,
     origin: placement.origin,

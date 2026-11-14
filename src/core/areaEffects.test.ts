@@ -67,6 +67,23 @@ describe('areaEffectsOf', () => {
     expect(web).toMatchObject({ label: 'Web', kind: 'cube', sizeFt: 20, durationRounds: 600 })
   })
 
+  it.each([
+    ['A 20-foot-radius sphere of yellowish fog spreads. The fog lasts for 1 minute or until a strong wind disperses it.', 10, undefined],
+    ['The dragon exhales a 30-foot cone of smoke that heavily obscures the area for 1 hour.', 600, undefined],
+    ['A 15-foot cube of acid hangs in the air until the end of its next turn.', 1, 'end'],
+    ["Magma fills a 20-foot-radius sphere until the start of the dragon's next turn.", 1, 'start'],
+    ['A 10-foot-radius sphere of darkness lasts for 3 rounds.', 3, undefined],
+  ] as const)('reads a duration from action text: %s', (text, rounds, at) => {
+    const [area] = areaEffectsOf({ name: 'Cloud', text })
+    expect(area.durationRounds).toBe(rounds)
+    expect(area.durationAt).toBe(at)
+  })
+
+  it('keeps an area without a duration phrase instantaneous, even when the text names a recharge time', () => {
+    const [area] = areaEffectsOf({ name: 'Frost Breath', text: 'A 30-foot cone of frost. Each creature in it is restrained; it can try again after 1 minute of rest.' })
+    expect(area.durationRounds).toBeNull()
+  })
+
   it('lets the schema field win over the text', () => {
     const feature = { name: 'Odd Breath', text: 'A 30-foot cone of frost.', effect: { shape: 'line' as const, size: 40, width: 10, damageType: 'cold' as const } }
     expect(areaEffectsOf(feature)).toEqual([{ label: 'Odd Breath', kind: 'line', sizeFt: 40, widthFt: 10, colour: damageColour('cold'), damageType: 'cold', durationRounds: null }])
