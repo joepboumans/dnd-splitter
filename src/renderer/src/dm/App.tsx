@@ -6,7 +6,8 @@ import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Undo2 } from 'luci
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
-import { FileDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
 import type { Placing } from './tools'
 import { ContextPanel } from './panels'
@@ -43,6 +44,85 @@ function describeUnsent(u: UnsentChanges): string {
   return `Unsent: ${parts.join(', ')}.`
 }
 
+/**
+ * The help overlay's list. Tool keys come from the rail; everything else is written here, next to the keyboard
+ * handler below. Change it whenever a shortcut or mouse control changes.
+ */
+const HELP_SECTIONS: HelpSection[] = [
+  { title: 'Tools', rows: toolHelp() },
+  {
+    title: 'General',
+    rows: [
+      { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
+      { keys: 'Ctrl+Z', action: 'Undo (prep edits and Revert; never a reveal)' },
+      { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
+      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool or Place Token for Select, clear calibration clicks and the selection. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
+      { keys: 'L', action: 'Open or close the Library' },
+      { keys: '?', action: 'Open or close this help' },
+    ],
+  },
+  {
+    title: 'Player Viewport and Player Zoom',
+    rows: [
+      { keys: 'Arrow keys', action: 'Nudge the Player Viewport one Square' },
+      { keys: '+ / = and -', action: 'Step the Player Zoom to the next notch' },
+      { keys: '0', action: 'Back to Table Scale (1×)' },
+      { keys: 'Wheel (Player Viewport tool)', action: 'Over the Player Viewport: change its Player Zoom, snapping to notches; hold Shift for no snapping' },
+      { keys: 'Drag (Player Viewport tool)', action: 'Move it; snaps to whole Squares at Table Scale' },
+    ],
+  },
+  {
+    title: 'Areas',
+    rows: [
+      { keys: 'Click (Select)', action: 'Select an Area, Token or Effect Marker' },
+      { keys: 'Shift-click (Select)', action: 'Select several Areas' },
+      { keys: 'Double-click (Select)', action: 'Reveal or hide an Area' },
+      { keys: 'Click (Polygon)', action: 'Add a corner at a Grid corner; click the first corner, double-click or press Enter to finish' },
+      { keys: 'Shift-click (Polygon)', action: 'Place a corner Off-Grid' },
+      { keys: 'Shift-drag (Edit corners)', action: 'Move a corner Off-Grid' },
+      { keys: 'Right-click or Backspace (Polygon)', action: 'Take back the last corner' },
+      { keys: 'Drag (Rectangle)', action: 'Draw from one corner to the opposite one' },
+    ],
+  },
+  {
+    title: 'Effect Markers',
+    rows: [
+      { keys: 'Drag (Effect Marker tool)', action: 'From the Origin: place an Effect Marker; length sets size, direction sets rotation. Shift: Off-Grid with free rotation' },
+      { keys: 'Click (Effect Marker tool)', action: 'Place an Effect Marker at the default size' },
+      { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
+      { keys: 'Drag end handle / edge', action: 'Resize and turn an Effect Marker (a Sphere by its edge)' },
+      { keys: 'R / Shift+R', action: 'Rotate the selected Effect Marker 15° / -15°' },
+      { keys: 'Delete / Backspace', action: 'Remove the selected Effect Marker (while drawing a Polygon, Backspace takes back a corner instead)' },
+    ],
+  },
+  {
+    title: 'Tokens',
+    rows: [
+      { keys: 'Place (Library)', action: 'Pick a Stat Block to place Tokens of' },
+      { keys: 'Click (Place Token)', action: 'Place a Token; each click places another. Shift: Off-Grid. Esc stops' },
+      { keys: 'Drag a Token (Select)', action: 'Move it; Shift: Off-Grid' },
+      { keys: 'Delete / Backspace', action: 'Remove the selected Token (while drawing a Polygon, Backspace takes back a corner instead)' },
+    ],
+  },
+  {
+    title: 'View',
+    rows: [
+      { keys: 'Wheel', action: 'Zoom your own view (unless the Player Viewport tool is over the Player Viewport)' },
+      { keys: 'Drag empty space / right-drag', action: 'Pan your view' },
+    ],
+  },
+  {
+    title: 'Player Screen',
+    rows: [],
+    notes: [
+      'Players never interact with it; everything is done on the DM Screen.',
+      'Apart from Effect Markers, it only changes on Send. Revert puts the DM Screen back to what players see.',
+      'Esc on a Fullscreen Player Screen drops it to Windowed; pick the Player Display again in the Player Screen dialog to put it back.',
+    ],
+  },
+]
+
 export function App() {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<MapView | null>(null)
@@ -52,7 +132,7 @@ export function App() {
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | null>(null)
+  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'help' | null>(null)
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   /** The Stat Block the Place Token tool places. */
@@ -182,6 +262,8 @@ export function App() {
     if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
   }, [dispatch])
 
+  const toggleHelp = useCallback(() => setOpenDialog((open) => (open === 'help' ? null : 'help')), [])
+
   const send = useCallback(() => {
     if (canSend(modelRef.current, statusRef.current)) dispatch({ type: 'send' })
   }, [dispatch])
@@ -239,6 +321,9 @@ export function App() {
         // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
         const zoom = e.key === '0' ? 1 : stepZoom(m.viewport.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
         if (zoom !== m.viewport.zoom) dispatch({ type: 'zoomPlayerViewport', zoom })
+      } else if (e.key === '?') {
+        // Matched on the typed character, so it works on any keyboard layout, AltGr ones included.
+        toggleHelp()
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
         setLibraryOpen((open) => !open)
       } else if (!ctrl && !e.altKey) {
@@ -248,7 +333,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, centreOnMyView, send, setSelection])
+  }, [dispatch, centreOnMyView, send, setSelection, toggleHelp])
 
   useEffect(() => {
     if (!error) return
@@ -331,7 +416,7 @@ export function App() {
         </div>
       </header>
       <main className="workspace">
-        <ToolRail tool={tool} onPick={setTool} />
+        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
         {libraryOpen && <LibraryDrawer onClose={() => setLibraryOpen(false)} onPlace={(s) => void placeFromLibrary(s)} placingId={placing?.statBlock.id ?? null} />}
         <div className="map-host" ref={hostRef}>
           {!model?.map && (
@@ -375,6 +460,7 @@ export function App() {
           onClose={() => setOpenDialog(null)}
         />
       )}
+      {openDialog === 'help' && <HelpDialog sections={HELP_SECTIONS} onClose={() => setOpenDialog(null)} />}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}

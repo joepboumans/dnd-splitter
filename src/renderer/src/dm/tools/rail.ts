@@ -18,7 +18,7 @@ export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone
 
 const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Esc returns to Select.'
 
-/** The rail top to bottom, in groups. Calibrate is the last group and sits apart at the bottom. */
+/** The rail's tools top to bottom, in groups. Calibrate is the last group and sits apart at the bottom, above the help button. */
 export const RAIL_GROUPS: ToolInfo[][] = [
   [
     { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area, Token or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag a Token or Effect Marker to move it (Shift: Off-Grid).' },

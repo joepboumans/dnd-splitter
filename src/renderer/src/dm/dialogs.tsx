@@ -4,6 +4,7 @@ import type { DmScreenModel } from '../../../core/types'
 import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
+import type { HelpSection } from './help'
 import { NumberField } from './fields'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
@@ -13,7 +14,7 @@ export function saveStatusText(status: AppStatus | null): string {
 }
 
 /** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -28,7 +29,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   }, [])
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label={title}>
+      <div className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-label={title}>
         <h2>{title}</h2>
         <div className="modal-body">{children}</div>
       </div>
@@ -231,5 +232,37 @@ function ResolutionField({
         Use detected
       </button>
     </div>
+  )
+}
+
+/** The help overlay: every DM Screen shortcut and mouse control, grouped by what the DM is doing. Read-only. */
+export function HelpDialog({ sections, onClose }: { sections: HelpSection[]; onClose: () => void }) {
+  return (
+    <Dialog title="Help" onClose={onClose} className="help">
+      {sections.map((section) => (
+        <section key={section.title} className="help-section">
+          <h3>{section.title}</h3>
+          {section.rows.length > 0 && (
+            <table>
+              <tbody>
+                {section.rows.map((row) => (
+                  <tr key={row.keys + row.action} title={row.detail}>
+                    <th scope="row">{row.keys}</th>
+                    <td>{row.action}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {section.notes && (
+            <ul>
+              {section.notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </Dialog>
   )
 }
