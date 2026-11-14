@@ -149,7 +149,7 @@ export type Command =
   | { type: 'zoomPlayerViewport'; zoom: number }
   /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
   | { type: 'fitPlayerViewportToMap' }
-  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number }
+  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
   /** The DM picks the Backdrop colour (`#rrggbb`); undoable. */
   | { type: 'setBackdropColour'; colour: string }
@@ -257,6 +257,25 @@ export interface PlayerTokenView {
   centre: Point
   /** Across, in Map pixels: its 5e size in Squares (Tiny is half a Square). */
   diameterPx: number
+  /** Its marks while its Token is a Combatant (ADR-0013); unset otherwise. */
+  marks?: TokenMarks
+}
+
+/** The Health Descriptions players see as a mark on a Token. Healthy and Hurt show nothing. */
+export type HealthMark = Extract<HealthDescription, 'Bloodied' | 'Looking Rough' | 'Dead'>
+
+/** What a Combatant's Token shows players: whose turn it is, and its health unless the DM hid it. */
+export interface TokenMarks {
+  /** In the turn being taken. */
+  active: boolean
+  health: HealthMark | null
+}
+
+/** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
+export interface DmTokenMarks extends TokenMarks {
+  hp: Hp
+  /** Its Conditions' labels, 5e ones and tags: one dot each. */
+  conditions: string[]
 }
 
 /** A Token as the DM Screen shows it. */
@@ -273,6 +292,7 @@ export interface TokenView extends PlayerTokenView {
   health: HealthDescription
   /** Its Combatant while it is in the Combat, else null. */
   combatantId: string | null
+  marks?: DmTokenMarks
 }
 
 /** A Combatant as the DM Screen's turn order shows it. */
@@ -372,6 +392,39 @@ export interface DisplaySettings {
   diagonalCm: number
   widthPx: number
   heightPx: number
+  /** The physical edge of the Player Display the Turn Order Strip sits on; unset means a short edge (`stripEdgeOf`). */
+  stripEdge?: StripEdge
+}
+
+/** A physical edge of the Player Display, as its panel pixels run (top is the row at y = 0). */
+export type StripEdge = 'top' | 'bottom' | 'left' | 'right'
+
+/** One Combatant on the Turn Order Strip: what players may see of it, never its initiative (ADR-0013). */
+export interface StripCombatantView {
+  id: string
+  kind: 'monster' | 'pc' | 'lair'
+  /** A monster's Token Label, a PC's name, or "Lair". */
+  name: string
+  /** A monster's Token colour (`#rrggbb`); null for PCs and the Lair. */
+  colour: string | null
+  /** A monster's Token Image (see `Session.tokenImageBytes`), or null. */
+  imageId: string | null
+  /** A monster's Health Description; null for PCs, the Lair, and a monster whose Health Description is hidden. */
+  health: HealthDescription | null
+  /** In the turn being taken. */
+  active: boolean
+  /** A Dead monster, greyed until the DM removes it. */
+  dead: boolean
+  /** The 5e conditions players see as icons; never free-text tags. */
+  conditions: FiveECondition[]
+}
+
+/** The Turn Order Strip (ADR-0013): live, while Combat is going on. */
+export interface TurnOrderStripView {
+  round: number
+  edge: StripEdge
+  /** In turn order, less Combatants whose Token players have not been Sent. */
+  combatants: StripCombatantView[]
 }
 
 export interface PlayerScreenModel {
@@ -395,6 +448,8 @@ export interface PlayerScreenModel {
   gridOverlay: boolean
   /** The Backdrop colour (`#rrggbb`) shown past the Map edge where a revealed Inverse Area reaches; null until sampled. */
   backdropColour: string | null
+  /** The Turn Order Strip while Combat is going on, else null. Live, without Send (ADR-0013). */
+  combat: TurnOrderStripView | null
   /**
    * The 5e conditions on each Combatant, by Combatant id, for the Turn Order Strip's icons (live, ADR-0013). Only PCs
    * and Combatants whose Token players see; free-text tags never. Empty outside Combat.

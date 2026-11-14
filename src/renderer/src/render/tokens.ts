@@ -1,9 +1,13 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
-import type { PlayerTokenView } from '../../../core/types'
+import type { DmTokenMarks, PlayerTokenView, TokenMarks } from '../../../core/types'
 import { api } from '../api'
 
-/** A Token as drawn; the DM Screen fades the ones players cannot see. */
-export type DrawnToken = PlayerTokenView & { faded?: boolean }
+/** A Token as drawn; the DM Screen fades the ones players cannot see, and adds the HP ring to its marks. */
+export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; marks?: TokenMarks | DmTokenMarks }
+
+const TURN_GOLD = 0xffc83d
+const BLOOD_RED = 0xc81e1e
+const CONDITION_DOT = 0xb36bff
 
 /**
  * Draws Tokens in Map pixels (ADR-0010): the Token Image in a circle, or a coloured circle, with the Token Label.
@@ -28,8 +32,10 @@ export class TokenLayer {
   turnLabels(labelRotation: number) {
     this.last.labelRotation = labelRotation
     for (const child of this.view.children) {
-      const label = child.getChildByLabel('label')
-      if (label) label.rotation = labelRotation
+      for (const name of ['label', 'marks']) {
+        const turned = child.getChildByLabel(name)
+        if (turned) turned.rotation = labelRotation
+      }
     }
   }
 
@@ -60,6 +66,7 @@ export class TokenLayer {
       group.addChild(sprite, mask)
     }
     group.addChild(new Graphics().circle(0, 0, r).stroke({ color: texture ? token.colour : 0xffffff, width: ring, alpha: 0.95 }))
+    if (token.marks) drawMarks(group, token.marks, r, ring, labelRotation)
 
     if (token.label) {
       // On an image the label sits low so the picture stays readable; on a plain circle it fills the middle.
@@ -96,6 +103,75 @@ export class TokenLayer {
     )
     return null
   }
+}
+
+/**
+ * A Combatant's marks (ADR-0013): a gold halo on its turn, the DM's HP ring, and, turned like the Token Label so they
+ * read upright, the Dead cross, the Bloodied (one drop) or Looking Rough (two drops) badge and the Condition dots.
+ */
+function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, ring: number, labelRotation: number) {
+  const dead = marks.health === 'Dead'
+  if ('hp' in marks) {
+    const at = r + ring * 1.5
+    const width = Math.max(2, ring * 1.4)
+    const share = marks.hp.max > 0 ? Math.max(0, Math.min(1, marks.hp.current / marks.hp.max)) : 0
+    const hpRing = new Graphics({ label: 'hpRing' }).circle(0, 0, at).stroke({ color: 0x000000, width, alpha: 0.55 })
+    if (share > 0) {
+      const colour = share > 0.5 ? 0x3ccf5a : share > 0.2 ? 0xf0a020 : BLOOD_RED
+      hpRing.arc(0, 0, at, -Math.PI / 2, -Math.PI / 2 + share * 2 * Math.PI).stroke({ color: colour, width })
+    }
+    group.addChild(hpRing)
+  }
+  if (marks.active) {
+    const at = r + ring * ('hp' in marks ? 4 : 1.8)
+    group.addChild(new Graphics({ label: 'turn' }).circle(0, 0, at).stroke({ color: TURN_GOLD, width: Math.max(2.5, ring * 1.6) }))
+  }
+  const turned = new Container({ label: 'marks' })
+  turned.rotation = labelRotation
+  if (dead) {
+    const arm = r * 0.62
+    turned.addChild(
+      new Graphics({ label: 'dead' })
+        .circle(0, 0, r)
+        .fill({ color: 0x000000, alpha: 0.45 })
+        .moveTo(-arm, -arm)
+        .lineTo(arm, arm)
+        .moveTo(arm, -arm)
+        .lineTo(-arm, arm)
+        .stroke({ color: BLOOD_RED, width: Math.max(3, r * 0.16), cap: 'round' }),
+    )
+  } else if (marks.health) {
+    turned.addChild(healthBadge(marks.health === 'Bloodied' ? 1 : 2, r))
+  }
+  const conditions = 'conditions' in marks ? marks.conditions : []
+  if (conditions.length) {
+    const dot = Math.max(2, r * 0.12)
+    const shown = conditions.slice(0, 6)
+    const dots = new Graphics({ label: 'conditions' })
+    shown.forEach((_, i) => {
+      dots.circle((i - (shown.length - 1) / 2) * dot * 2.6, -r + dot * 0.2, dot)
+    })
+    dots.fill({ color: CONDITION_DOT }).stroke({ color: 0xffffff, width: Math.max(1, dot * 0.35) })
+    turned.addChild(dots)
+  }
+  group.addChild(turned)
+}
+
+/** A round badge at the Token's upper right with one drop (Bloodied) or two (Looking Rough). */
+function healthBadge(drops: 1 | 2, r: number): Graphics {
+  const size = Math.max(5, r * 0.34)
+  const badge = new Graphics({ label: drops === 1 ? 'bloodied' : 'lookingRough' })
+  const cx = r * 0.72
+  const cy = -r * 0.72
+  badge.circle(cx, cy, size).fill({ color: 0xffffff }).stroke({ color: BLOOD_RED, width: Math.max(1, size * 0.18) })
+  const dropR = size * (drops === 1 ? 0.42 : 0.32)
+  const xs = drops === 1 ? [cx] : [cx - size * 0.36, cx + size * 0.36]
+  for (const x of xs) {
+    const y = cy + dropR * 0.45
+    // A drop: a circle with a point on top.
+    badge.moveTo(x, y - dropR * 2.1).lineTo(x + dropR * 0.95, y - dropR * 0.3).arc(x, y, dropR, -0.3, Math.PI + 0.3).lineTo(x, y - dropR * 2.1).fill({ color: BLOOD_RED })
+  }
+  return badge
 }
 
 async function loadTokenTexture(imageId: string): Promise<Texture> {
