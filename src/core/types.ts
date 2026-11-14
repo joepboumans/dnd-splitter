@@ -1,3 +1,4 @@
+import type { HealthDescription, Hp } from './combat'
 import type { CreatureSize, StatBlock } from './library'
 
 /** A point in Map pixels (the Map image's own pixel space). */
@@ -147,6 +148,33 @@ export type Command =
    * Ignored when `imageId` is not the current Map's.
    */
   | { type: 'provideMapPixels'; imageId: string; pixels: MapPixels }
+  /**
+   * Starts Combat (ADR-0013) at Round 1 with the given Tokens, or else the Tokens players can see, plus every PC of the
+   * Project. Monsters roll d20 + Dex modifier; `grouped` gives the Tokens of one Stat Block one roll and one turn.
+   */
+  | { type: 'startCombat'; tokenIds?: string[]; grouped?: boolean }
+  /** Ends Combat. HP stays on the Tokens and PCs stay in the Project. */
+  | { type: 'endCombat' }
+  /** Adds Tokens (rolling for each) or PCs of the Project to the Combat, placed by initiative. */
+  | { type: 'addToCombat'; tokenIds?: string[]; pcIds?: string[] }
+  | { type: 'removeCombatant'; combatantId: string }
+  /** Sets a Combatant's initiative (null: a PC's not typed yet) and moves it to its place in the turn order. */
+  | { type: 'setInitiative'; combatantId: string; initiative: number | null }
+  /** Moves a Combatant to `toIndex` in the turn order, as the DM drags it, keeping its initiative. */
+  | { type: 'moveCombatant'; combatantId: string; toIndex: number }
+  | { type: 'nextTurn' }
+  | { type: 'previousTurn' }
+  /** Damages (negative) or heals (positive) a monster Token; temp HP soaks damage first. */
+  | { type: 'changeHp'; tokenId: string; delta: number }
+  /** Sets a monster Token's current, max or temp HP. */
+  | { type: 'setHp'; tokenId: string; hp: Partial<Hp> }
+  /** Hides a monster Combatant's Health Description from players, or shows it again. */
+  | { type: 'setHealthHidden'; combatantId: string; hidden: boolean }
+  /** Adds a PC to the Project, and to the Combat if one is going on. */
+  | { type: 'addPc'; name: string }
+  | { type: 'renamePc'; pcId: string; name: string }
+  /** Removes a PC from the Project and from the Combat. */
+  | { type: 'removePc'; pcId: string }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
   /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
@@ -207,6 +235,46 @@ export interface TokenView extends PlayerTokenView {
   visibleToPlayers: boolean
   /** The copy of the Stat Block placed with it, without its Library image path. */
   statBlock: Omit<StatBlock, 'image'>
+  /** Its HP, starting at the Stat Block's; kept after Combat ends. */
+  hp: Hp
+  health: HealthDescription
+  /** Its Combatant while it is in the Combat, else null. */
+  combatantId: string | null
+}
+
+/** A Combatant as the DM Screen's turn order shows it. */
+export interface CombatantView {
+  id: string
+  kind: 'monster' | 'pc'
+  /** The Token's name, or the PC's. */
+  name: string
+  initiative: number | null
+  /** Monsters only. */
+  tokenId: string | null
+  /** PCs only. */
+  pcId: string | null
+  /** In the turn being taken. */
+  active: boolean
+  /** A monster on 0 HP; its turns are skipped. */
+  dead: boolean
+  /** Monsters only. */
+  hp: Hp | null
+  health: HealthDescription | null
+  healthHidden: boolean
+}
+
+export interface CombatView {
+  round: number
+  grouped: boolean
+  /** In turn order. */
+  combatants: CombatantView[]
+}
+
+/** A player character: a name only, kept in the Project between Combats. */
+export interface PcView {
+  id: string
+  name: string
+  inCombat: boolean
 }
 
 export interface PlayerViewportView {
@@ -281,6 +349,9 @@ export interface DmScreenModel {
   gridOverlay: { dm: boolean; player: boolean }
   /** The Backdrop colour (`#rrggbb`, null until sampled) and whether the DM picked it rather than it being sampled. */
   backdrop: { colour: string | null; custom: boolean }
+  /** The Combat going on, or null (ADR-0013). */
+  combat: CombatView | null
+  pcs: PcView[]
   /** True while the Session has no pixels for the current Map; the DM Screen then provides them (provideMapPixels). */
   mapPixelsNeeded: boolean
   canUndo: boolean

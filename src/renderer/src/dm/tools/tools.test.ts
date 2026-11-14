@@ -353,6 +353,9 @@ function token(id: string, centre: Point, diameterPx = PPS): TokenView {
     hiddenFromPlayers: false,
     visibleToPlayers: true,
     statBlock: goblin,
+    hp: { current: 7, max: 7, temp: 0 },
+    health: 'Healthy',
+    combatantId: null,
   }
 }
 

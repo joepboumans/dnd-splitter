@@ -1,4 +1,19 @@
 import { edgeColour, isBackdropColour } from './backdrop'
+import {
+  applyHpChange,
+  dexModifier,
+  healthDescription,
+  nextTurn,
+  placeByInitiative,
+  previousTurn,
+  sortByInitiative,
+  turnGroups,
+  type Combat,
+  type Combatant,
+  type Hp,
+  type MonsterCombatant,
+  type PcCombatant,
+} from './combat'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
@@ -12,6 +27,8 @@ import type { CreatureSize, StatBlock } from './library'
 import type {
   AreaView,
   Calibration,
+  CombatantView,
+  CombatView,
   Command,
   CommandResult,
   DisplaySettings,
@@ -138,6 +155,21 @@ const PREP_EDITS = new Set<Command['type']>([
   'moveToken',
   'updateToken',
   'removeToken',
+  // Combat (ADR-0013): every tracker change shares the one Undo history.
+  'startCombat',
+  'endCombat',
+  'addToCombat',
+  'removeCombatant',
+  'setInitiative',
+  'moveCombatant',
+  'nextTurn',
+  'previousTurn',
+  'changeHp',
+  'setHp',
+  'setHealthHidden',
+  'addPc',
+  'renamePc',
+  'removePc',
 ])
 
 export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
@@ -151,7 +183,13 @@ interface Backdrop {
   custom?: true
 }
 
-/** Everything undo/redo covers: prep edits only. */
+/** A player character: a name only, kept in the Project between Combats. */
+interface Pc {
+  id: string
+  name: string
+}
+
+/** Everything undo/redo covers: prep edits and the combat tracker. */
 interface PrepState {
   calibration: Calibration
   areas: Area[]
@@ -159,6 +197,17 @@ interface PrepState {
   /** Unset until the Map's pixels arrive to sample it from (see provideMapPixels). */
   backdrop?: Backdrop
   tokens: Token[]
+  /**
+   * The Combat going on, or null (ADR-0013). Live like Effect Markers: never an Unsent Change, kept by Revert. Its
+   * monster Combatants always name Tokens in `tokens`.
+   */
+  combat: Combat | null
+  pcs: Pc[]
+  /**
+   * Monster HP by Token id, for Tokens whose HP the DM has changed; the others are on their Stat Block's HP. Kept
+   * apart from `tokens` because the tracker is live: Send and Revert never touch it.
+   */
+  tokenHp: Record<string, Hp>
 }
 
 /**
@@ -207,7 +256,20 @@ interface SavedState {
   statBlocks: Record<string, ProjectStatBlock>
 }
 
+export interface SessionOptions {
+  /** Rolls a d20 for monster initiative; a test can hand in fixed rolls. */
+  rollD20?: () => number
+}
+
+const rollD20 = () => 1 + Math.floor(Math.random() * 20)
+
 export class Session {
+  private readonly rollD20: () => number
+
+  constructor(options: SessionOptions = {}) {
+    this.rollD20 = options.rollD20 ?? rollD20
+  }
+
   private projectName = 'Untitled'
   private map: (MapInfo & { bytes: Uint8Array }) | null = null
   private prep: PrepState = emptyPrep({ ...DEFAULT_CALIBRATION })
@@ -297,9 +359,14 @@ export class Session {
         markers: this.prep.markers,
         ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
         tokens: revertedTokens(this.prep.tokens, sent.tokens),
+        // The tracker is live (ADR-0013), so Revert leaves it, less any Combatant whose Token is gone again.
+        combat: this.prep.combat,
+        pcs: this.prep.pcs,
+        tokenHp: this.prep.tokenHp,
       }),
       live: { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay },
     })
+    this.dropCombatantsWithoutTokens()
     this.pushUndo(before)
     return {}
   }
@@ -346,9 +413,9 @@ export class Session {
     return writeProjectFile(state, this.map && { bytes: this.map.bytes, mime: this.map.mime }, tokenImages)
   }
 
-  static load(bytes: Uint8Array): Session {
+  static load(bytes: Uint8Array, options: SessionOptions = {}): Session {
     const { state, mapImage, tokenImages } = readProjectFile<SavedState>(bytes)
-    const session = new Session()
+    const session = new Session(options)
     if (mapImage) session.map = { ...readImageInfo(mapImage), imageId: imageId(mapImage), bytes: mapImage }
     session.projectName = state.projectName
     session.prep = state.prep
@@ -491,7 +558,79 @@ export class Session {
       case 'removeToken':
         this.token(command.tokenId)
         this.prep.tokens = this.prep.tokens.filter((t) => t.id !== command.tokenId)
+        this.dropCombatantsWithoutTokens()
+        delete this.prep.tokenHp[command.tokenId]
         return {}
+      case 'startCombat':
+        return this.startCombat(command.tokenIds, !!command.grouped)
+      case 'endCombat':
+        this.combat()
+        this.prep.combat = null
+        return {}
+      case 'addToCombat':
+        this.addToCombat(this.combat(), command.tokenIds ?? [], command.pcIds ?? [])
+        return {}
+      case 'removeCombatant':
+        this.removeCombatant(this.combatant(command.combatantId).id)
+        return {}
+      case 'setInitiative': {
+        const combat = this.combat()
+        const c = this.combatant(command.combatantId)
+        if (command.initiative === null ? c.kind !== 'pc' : !Number.isInteger(command.initiative)) throw new Error('Initiative must be a whole number')
+        c.initiative = command.initiative as number
+        combat.combatants = placeByInitiative(combat.combatants, c)
+        return {}
+      }
+      case 'moveCombatant': {
+        const combat = this.combat()
+        const c = this.combatant(command.combatantId)
+        const rest = combat.combatants.filter((x) => x !== c)
+        const at = Math.max(0, Math.min(rest.length, Math.round(command.toIndex)))
+        combat.combatants = [...rest.slice(0, at), c, ...rest.slice(at)]
+        return {}
+      }
+      case 'nextTurn':
+      case 'previousTurn': {
+        const combat = this.combat()
+        const step = command.type === 'nextTurn' ? nextTurn : previousTurn
+        Object.assign(combat, step(combat, (c) => this.isDead(c)))
+        return {}
+      }
+      case 'changeHp': {
+        if (!Number.isInteger(command.delta)) throw new Error('Damage and healing must be whole numbers')
+        this.prep.tokenHp[command.tokenId] = applyHpChange(this.tokenHp(this.token(command.tokenId)), command.delta)
+        return {}
+      }
+      case 'setHp': {
+        const hp = { ...this.tokenHp(this.token(command.tokenId)), ...command.hp }
+        if (![hp.current, hp.max, hp.temp].every((v) => Number.isInteger(v) && v >= 0)) throw new Error('HP must be a whole number, 0 or more')
+        if (hp.max < 1) throw new Error('Max HP must be at least 1')
+        this.prep.tokenHp[command.tokenId] = { ...hp, current: Math.min(hp.current, hp.max) }
+        return {}
+      }
+      case 'setHealthHidden': {
+        const c = this.combatant(command.combatantId)
+        if (c.kind !== 'monster') throw new Error('Only monsters have a Health Description')
+        if (command.hidden) c.healthHidden = true
+        else delete c.healthHidden
+        return {}
+      }
+      case 'addPc': {
+        const pc = { id: this.newId('pc'), name: pcName(command.name) }
+        this.prep.pcs.push(pc)
+        if (this.prep.combat) this.addToCombat(this.prep.combat, [], [pc.id])
+        return { createdId: pc.id }
+      }
+      case 'renamePc':
+        this.pc(command.pcId).name = pcName(command.name)
+        return {}
+      case 'removePc': {
+        this.pc(command.pcId)
+        this.prep.pcs = this.prep.pcs.filter((p) => p.id !== command.pcId)
+        const c = this.prep.combat?.combatants.find((x) => x.kind === 'pc' && x.pcId === command.pcId)
+        if (c) this.removeCombatant(c.id)
+        return {}
+      }
       case 'showInProgressEffectMarker':
         this.inProgress = command.inProgress && this.resolveInProgress(command.inProgress)
         return {}
@@ -686,6 +825,8 @@ export class Session {
       display: { ...this.display },
       gridOverlay: { ...this.gridOverlay },
       backdrop: { colour: this.prep.backdrop?.colour ?? null, custom: !!this.prep.backdrop?.custom },
+      combat: this.prep.combat && this.combatView(this.prep.combat),
+      pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
       mapPixelsNeeded: !!this.map && this.mapPixels?.imageId !== this.map.imageId,
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
@@ -796,6 +937,125 @@ export class Session {
     return token
   }
 
+  private combat(): Combat {
+    if (!this.prep.combat) throw new Error('Start combat first')
+    return this.prep.combat
+  }
+
+  private combatant(id: string): Combatant {
+    const c = this.combat().combatants.find((x) => x.id === id)
+    if (!c) throw new Error(`No Combatant with id ${id}`)
+    return c
+  }
+
+  private pc(id: string): Pc {
+    const pc = this.prep.pcs.find((p) => p.id === id)
+    if (!pc) throw new Error(`No PC with id ${id}`)
+    return pc
+  }
+
+  /** A Token's HP: as the DM set it, else its Stat Block's. */
+  private tokenHp(t: Token): Hp {
+    const fromStatBlock = this.statBlockOf(t).hp
+    return this.prep.tokenHp[t.id] ?? { current: fromStatBlock, max: fromStatBlock, temp: 0 }
+  }
+
+  private statBlockOf(t: Token): ProjectStatBlock {
+    // Every Token's copy is kept while the Project is open, and loading checks the file has it.
+    const statBlock = this.statBlocks.get(t.statBlockCopyId)
+    if (!statBlock) throw new Error(`No Stat Block for the Token ${t.name}`)
+    return statBlock
+  }
+
+  /** A monster on 0 HP: still on the Map, but its turns are skipped. */
+  private isDead(c: Combatant): boolean {
+    return c.kind === 'monster' && this.tokenHp(this.token(c.tokenId)).current <= 0
+  }
+
+  /** Starts Combat with the given Tokens (else those players can see) and every PC, on the top living turn of Round 1. */
+  private startCombat(tokenIds: string[] | undefined, grouped: boolean): CommandResult {
+    if (this.prep.combat) throw new Error('Combat is already going on; End combat first')
+    const ids = tokenIds ?? this.prep.tokens.filter((t) => tokenVisibleToPlayers(t, this.prep.areas, this.revealed)).map((t) => t.id)
+    const combat: Combat = { round: 1, activeId: null, grouped, combatants: [] }
+    this.prep.combat = combat
+    this.addToCombat(combat, ids, this.prep.pcs.map((p) => p.id))
+    return {}
+  }
+
+  /**
+   * Adds Tokens, each rolling d20 + Dex modifier, and PCs, each placed by initiative. In a grouped Combat the Tokens of
+   * one Stat Block share a roll, joining that Stat Block's turn if it has one. Ones already in the Combat are left out.
+   */
+  private addToCombat(combat: Combat, tokenIds: string[], pcIds: string[]) {
+    const tokens = [...new Set(tokenIds)].map((id) => this.token(id))
+    const pcs = [...new Set(pcIds)].map((id) => this.pc(id))
+    const inCombat = new Set(combat.combatants.map((c) => (c.kind === 'monster' ? c.tokenId : c.pcId)))
+    const added: Combatant[] = []
+    for (const pc of pcs) {
+      if (!inCombat.has(pc.id)) added.push({ id: this.newId('combatant'), kind: 'pc', pcId: pc.id, initiative: null } satisfies PcCombatant)
+    }
+    const groupRolls = new Map<string, number>()
+    if (combat.grouped) for (const c of combat.combatants) if (c.kind === 'monster') groupRolls.set(c.statBlockId, c.initiative)
+    // Grouped Tokens are added Stat Block by Stat Block, so a full tie keeps each group together.
+    const ordered = combat.grouped ? groupedByStatBlock(tokens) : tokens
+    for (const t of ordered) {
+      if (inCombat.has(t.id)) continue
+      const dexMod = dexModifier(this.statBlockOf(t))
+      let initiative = combat.grouped ? groupRolls.get(t.statBlockId) : undefined
+      if (initiative === undefined) {
+        initiative = this.rollD20() + dexMod
+        if (combat.grouped) groupRolls.set(t.statBlockId, initiative)
+      }
+      added.push({ id: this.newId('combatant'), kind: 'monster', tokenId: t.id, statBlockId: t.statBlockId, initiative, dexMod } satisfies MonsterCombatant)
+    }
+    if (combat.combatants.length === 0) combat.combatants = sortByInitiative(added)
+    else for (const c of added) combat.combatants = placeByInitiative(combat.combatants, c)
+    if (!combat.activeId) this.startFromTop(combat)
+  }
+
+  /** Puts the turn on the first Combatant alive, or on nobody when there is none. */
+  private startFromTop(combat: Combat) {
+    const living = combat.combatants.find((c) => !this.isDead(c))
+    combat.activeId = living?.id ?? null
+  }
+
+  /** Takes a Combatant out; if it was its turn, the turn moves on to the next living one. */
+  private removeCombatant(id: string) {
+    const combat = this.combat()
+    if (combat.activeId === id) {
+      const next = nextTurn(combat, (c) => c.id === id || this.isDead(c))
+      Object.assign(combat, next.activeId === id ? { activeId: null } : next)
+    }
+    combat.combatants = combat.combatants.filter((c) => c.id !== id)
+    if (!combat.activeId) this.startFromTop(combat)
+  }
+
+  /** Takes out monster Combatants whose Token was deleted (or Reverted away). */
+  private dropCombatantsWithoutTokens() {
+    const combat = this.prep.combat
+    if (!combat) return
+    const tokenIds = new Set(this.prep.tokens.map((t) => t.id))
+    for (const c of [...combat.combatants]) if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) this.removeCombatant(c.id)
+  }
+
+  private combatView(combat: Combat): CombatView {
+    const activeTurn = turnGroups(combat.combatants, combat.grouped).find((t) => t.some((c) => c.id === combat.activeId)) ?? []
+    return {
+      round: combat.round,
+      grouped: combat.grouped,
+      combatants: combat.combatants.map((c): CombatantView => {
+        const base = { id: c.id, initiative: c.initiative, active: activeTurn.includes(c) }
+        if (c.kind === 'pc') {
+          return { ...base, kind: 'pc', name: this.pc(c.pcId).name, tokenId: null, pcId: c.pcId, dead: false, hp: null, health: null, healthHidden: false }
+        }
+        const token = this.token(c.tokenId)
+        const hp = this.tokenHp(token)
+        const health = healthDescription(hp)
+        return { ...base, kind: 'monster', name: token.name, tokenId: token.id, pcId: null, dead: health === 'Dead', hp: { ...hp }, health, healthHidden: !!c.healthHidden }
+      }),
+    }
+  }
+
   /** Places a Token, copying its Stat Block and Token Image into the Project; returns its id. */
   private addToken(statBlock: StatBlock, image: Uint8Array | undefined, at: Point, offGrid?: boolean): string {
     if (!statBlock?.id || !statBlock.name || tokenSquares(statBlock.size) === undefined) throw new Error('Pick a Stat Block to place')
@@ -839,9 +1099,9 @@ export class Session {
   }
 
   private tokenView(t: Token): TokenView {
-    // Every Token's copy is kept while the Project is open, and loading checks the file has it.
-    const statBlock = this.statBlocks.get(t.statBlockCopyId)
-    if (!statBlock) throw new Error(`No Stat Block for the Token ${t.name}`)
+    const statBlock = this.statBlockOf(t)
+    const hp = this.tokenHp(t)
+    const combatant = this.prep.combat?.combatants.find((c) => c.kind === 'monster' && c.tokenId === t.id)
     return {
       ...playerTokenView(t, this.prep.calibration),
       name: t.name,
@@ -849,6 +1109,9 @@ export class Session {
       hiddenFromPlayers: t.hiddenFromPlayers,
       visibleToPlayers: tokenVisibleToPlayers(t, this.prep.areas, this.revealed),
       statBlock: structuredClone(statBlock),
+      hp: { ...hp },
+      health: healthDescription(hp),
+      combatantId: combatant?.id ?? null,
     }
   }
 
@@ -951,7 +1214,19 @@ function revertedAreas(live: Area[], sent: Area[]): Area[] {
 }
 
 function emptyPrep(calibration: Calibration): PrepState {
-  return { calibration, areas: [], markers: [], tokens: [] }
+  return { calibration, areas: [], markers: [], tokens: [], combat: null, pcs: [], tokenHp: {} }
+}
+
+function pcName(name: string): string {
+  if (!name.trim()) throw new Error('A PC needs a name')
+  return name.trim()
+}
+
+/** The Tokens in the order given, but with the Tokens of each Stat Block together, in order of first appearance. */
+function groupedByStatBlock(tokens: Token[]): Token[] {
+  const groups = new Map<string, Token[]>()
+  for (const t of tokens) groups.set(t.statBlockId, [...(groups.get(t.statBlockId) ?? []), t])
+  return [...groups.values()].flat()
 }
 
 /** The Tokens players were Sent, under the names the DM has given them since: names never reach players. */

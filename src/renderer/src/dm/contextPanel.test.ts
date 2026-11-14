@@ -31,6 +31,9 @@ const boss: TokenView = {
   hiddenFromPlayers: false,
   visibleToPlayers: true,
   statBlock: { id: 'goblin-boss', name: 'Goblin Boss', size: 'small', ac: 17, hp: 21, speed: '30 ft.' },
+  hp: { current: 21, max: 21, temp: 0 },
+  health: 'Healthy',
+  combatantId: null,
 }
 const model = { areas: [hall, crypt], effectMarkers: [fireball], tokens: [boss] }
 

@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 8
+export const FORMAT_VERSION = 9
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -74,6 +74,9 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
       statBlocks: Object.fromEntries(statBlocks.map((s) => [s.id, s])),
     }
   },
+  // Format 9 adds the combat tracker (ADR-0013): the Combat going on, the Project's PCs and monster HP the DM changed.
+  // Earlier Projects have none, so every Token is on its Stat Block's HP.
+  8: (state) => ({ ...state, prep: { ...(state.prep as object), combat: null, pcs: [], tokenHp: {} } }),
 }
 
 function migrate(state: StoredState, fromVersion: number, hasMap: boolean): StoredState {
