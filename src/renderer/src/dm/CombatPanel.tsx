@@ -294,7 +294,7 @@ function CombatantDetails({ token, dispatch }: { token: TokenView; dispatch: Dis
         ))}
       </div>
       <SavesLine token={token} />
-      <StatBlockView statBlock={token.statBlock} />
+      <StatBlockView statBlock={token.statBlock} casterTokenId={token.id} />
     </div>
   )
 }

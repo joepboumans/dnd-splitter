@@ -54,12 +54,25 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | `damageVulnerabilities`, `damageResistances`, `damageImmunities`, `conditionImmunities` | no | Text, such as `"poison"`. |
 | `senses`, `languages`, `challenge` | no | Text, such as `"darkvision 60 ft., passive Perception 9"` and `"1/4 (50 XP)"`. |
 | `traits`, `actions`, `bonusActions`, `reactions`, `legendaryActions` | no | Lists of `{ "name", "text" }`, each shown as its own section. An action whose text starts with "Melee Weapon Attack:" or similar is marked as an attack, and a trait named "Legendary …" stands out. |
+| `effect` (on any feature) | no | The feature's area, for its "place" button, when the text does not say it plainly: `{ "shape", "size", "width", "damageType", "duration" }`. `shape` is `sphere`, `cone`, `line`, `cube` or `cylinder` (drawn as a circle); `size` is the radius, length or side in feet; `width` is a line's width (5 when left out); `damageType` is a 5e damage type such as `"fire"`, which picks the colour; `duration` is written like a spell's, such as `"Up to 1 minute"` (instantaneous when left out). The editor keeps it as it is. |
 | `legendaryActionsPerRound` | no | How many legendary actions it takes; 3 when left out. |
 | `colour` | no | `#rrggbb`, the Token's colour when it has no image. |
 | `image` | no | A web URL, or a path inside the Library folder. |
 | `text` | no | Free-text notes that fit no section. Line breaks are kept. |
 
 Other fields are allowed and kept when the app rewrites the file.
+
+## Area effects
+
+An action, trait or spell with an area gets a "place" button on a Token's Stat Block, which places a labelled Effect
+Marker coloured by damage type. The area comes from, first match wins: the feature's `effect` field; the area its text
+names, such as "60-foot cone", "20-foot-radius sphere" or "30-foot line that is 5 feet wide"; or, for a feature named
+"Spellcasting", every spell it lists that has an area in the built-in SRD 5.1 spell table (`src/core/srdSpellAreas.json`,
+see `THIRD_PARTY_NOTICES.md`). For example:
+
+```json
+{ "name": "Flame Burst", "text": "Fire erupts around it.", "effect": { "shape": "sphere", "size": 10, "damageType": "fire" } }
+```
 
 ## Editing in the app
 

@@ -1,4 +1,4 @@
-import { Box, CircleQuestionMark, Circle, Cone, MapPin, Minus, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { Box, CircleQuestionMark, Crosshair, Circle, Cone, MapPin, Minus, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
 import type { EffectKind } from '../../../core/types'
 import { nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
 
@@ -13,6 +13,8 @@ const ICONS: Record<Tool, LucideIcon> = {
   calibrate: Ruler,
   // Not on the rail: placing Tokens starts from the Library.
   token: MapPin,
+  // Not on the rail: placing an area starts from a Token's Stat Block.
+  area: Crosshair,
   ...MARKER_ICONS,
 }
 

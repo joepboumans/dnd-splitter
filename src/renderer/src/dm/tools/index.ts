@@ -1,3 +1,4 @@
+import { placeAreaTool } from './area'
 import { calibrateTool } from './calibrate'
 import type { MapTool, ToolContext } from './context'
 import { cornersTool } from './corners'
@@ -31,5 +32,7 @@ export function createTool(tool: Tool, ctx: ToolContext): MapTool {
       return calibrateTool(ctx)
     case 'token':
       return placeTokenTool(ctx)
+    case 'area':
+      return placeAreaTool(ctx)
   }
 }

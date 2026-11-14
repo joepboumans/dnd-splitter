@@ -1,7 +1,7 @@
 import type { EffectKind } from '../../../../core/types'
 
 /** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
-export type Tool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'calibrate' | 'token'
+export type Tool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'calibrate' | 'token' | 'area'
 
 export interface ToolInfo {
   tool: Tool
@@ -43,7 +43,16 @@ const PLACE_TOKEN: ToolInfo = {
   hint: 'Click the Map to place a Token; each click places another. Tokens snap to the Grid (Shift: Off-Grid). Esc stops.',
 }
 
+/** Placing an area is not on the rail either: it starts from a "place" button on a Token's Stat Block (ADR-0013). */
+const PLACE_AREA: ToolInfo = {
+  tool: 'area',
+  name: 'Place Area',
+  key: '',
+  hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels.',
+}
+
 export function railToolInfo(tool: Tool): ToolInfo {
+  if (tool === 'area') return PLACE_AREA
   return tool === 'token' ? PLACE_TOKEN : ALL_TOOLS.find((t) => t.tool === tool)!
 }
 
@@ -64,7 +73,7 @@ export function drawsShape(tool: Tool): boolean {
 
 /** Whether the right panel shows the tool's own options even with a selection, because the tool never acts on it. */
 export function keepsOwnPanel(tool: Tool): boolean {
-  return tool === 'calibrate' || tool === 'viewport' || tool === 'token'
+  return tool === 'calibrate' || tool === 'viewport' || tool === 'token' || tool === 'area'
 }
 
 /** The tool a shortcut key switches to, or null if the key is not a tool shortcut. */

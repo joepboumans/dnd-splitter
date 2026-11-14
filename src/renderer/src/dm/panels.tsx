@@ -8,6 +8,7 @@ import type { Dispatch } from '../../../shared/api'
 import { CombatPanel, CombatStartPanel, SavesLine } from './CombatPanel'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
+import { MarkerDuration } from './MarkerDuration'
 import { emptySelection, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
 import type { Placing } from './tools'
@@ -81,7 +82,7 @@ export function ContextPanel(props: ContextPanelProps) {
     case 'areas':
       return <AreasSelectionPanel areas={view.areas} dispatch={dispatch} drawTarget={target} onClose={clear} />
     case 'marker':
-      return <EffectMarkerPanel key={view.marker.id} marker={view.marker} dispatch={dispatch} onClose={clear} />
+      return <EffectMarkerPanel key={view.marker.id} marker={view.marker} combat={model.combat} dispatch={dispatch} onClose={clear} />
     case 'token':
       return (
         <>
@@ -455,7 +456,7 @@ function EffectMarkersListPanel({ model, dispatch, setSelection }: { model: DmSc
   )
 }
 
-function EffectMarkerPanel({ marker, dispatch, onClose }: { marker: EffectMarkerView; dispatch: Dispatch; onClose: () => void }) {
+function EffectMarkerPanel({ marker, combat, dispatch, onClose }: { marker: EffectMarkerView; combat: DmScreenModel['combat']; dispatch: Dispatch; onClose: () => void }) {
   const update = (changes: EffectMarkerChanges) => dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes })
   return (
     <Panel title={marker.label || MARKER_NAMES[marker.kind]} label="Selected Effect Marker" onClose={onClose}>
@@ -486,6 +487,7 @@ function EffectMarkerPanel({ marker, dispatch, onClose }: { marker: EffectMarker
         <input type="checkbox" checked={marker.hiddenFromPlayers} onChange={(e) => update({ hiddenFromPlayers: e.target.checked })} />
         Hidden from players
       </label>
+      <MarkerDuration marker={marker} combat={combat} dispatch={dispatch} />
       <div className="row">
         <button className="danger" onClick={() => dispatch({ type: 'removeEffectMarker', markerId: marker.id })}>
           Delete Effect Marker
@@ -601,7 +603,7 @@ function TokenPanel({ model, token, dispatch, onClose }: { model: DmScreenModel;
       <p className="muted small">Drag it on the Map to move (Shift: Off-Grid). Delete removes it. Players see changes after your next Send.</p>
       <div className="token-stat-block">
         <SavesLine token={token} />
-        <StatBlockView statBlock={token.statBlock} imageUrl={imageUrl} />
+        <StatBlockView statBlock={token.statBlock} imageUrl={imageUrl} casterTokenId={token.id} />
       </div>
     </Panel>
   )

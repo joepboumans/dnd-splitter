@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import type { AreaEffect } from '../../../../core/areaEffects'
 import { effectMarkerView } from '../../../../core/effectMarkers'
 import type { StatBlock } from '../../../../core/library'
 import type { AreaView, Command, DmScreenModel, EffectMarkerView, Point, TokenView } from '../../../../core/types'
+import type { PlacingEffect } from '../placeEffect'
 import { emptySelection, type Selection } from '../selectTool'
 import type { MapViewCallbacks, Placing, PointerInput, ToolContext } from './context'
 import { createTool } from './index'
@@ -43,7 +45,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
 }
 
 /** A Tool with a fake context that records the commands it dispatches and the callbacks it makes. */
-function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing } = {}) {
+function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing; placingEffect?: PlacingEffect } = {}) {
   const sent: Command[] = []
   const calls: [string, ...unknown[]][] = []
   const callbacks = new Proxy({} as MapViewCallbacks, {
@@ -54,6 +56,7 @@ function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel;
     selection: () => opts.selection ?? emptySelection,
     screenPx: () => 1,
     placing: () => opts.placing ?? null,
+    placingEffect: () => opts.placingEffect ?? null,
     dispatch: async (command) => {
       sent.push(command)
       return { ok: true, result: command.type === 'addEffectMarker' ? { createdId: 'marker-9' } : {} }
@@ -386,6 +389,45 @@ describe('Place Token', () => {
     tool.click!(at(120, 130))
     expect(sent).toEqual([])
     expect(tool.press(at(120, 130))).toBe(false)
+  })
+})
+
+describe('Place Area', () => {
+  const fireball: AreaEffect = { label: 'Fireball', kind: 'sphere', sizeFt: 20, colour: '#e8452c', damageType: 'fire', durationRounds: null }
+  const breath: AreaEffect = { label: 'Fire Breath', kind: 'cone', sizeFt: 15, colour: '#e8452c', damageType: 'fire', durationRounds: null }
+  const withCaster = () => model({ tokens: [token('token-1', { x: 125, y: 125 })] })
+
+  it('shows players a sphere following the mouse, snapped, and drops it on a click', async () => {
+    const { tool, sent, calls } = setUp('area', { model: withCaster(), placingEffect: { effect: fireball, casterTokenId: 'token-1' } })
+    tool.move(at(310, 290))
+    tool.click!(at(310, 290))
+    await settle()
+
+    const shape = { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20, rotation: 0, colour: '#e8452c', label: 'Fireball' }
+    expect(sent).toEqual([
+      // Its duration only counts once it is placed.
+      { type: 'showInProgressEffectMarker', inProgress: { marker: shape } },
+      { type: 'addEffectMarker', marker: { ...shape, duration: 'instantaneous' } },
+    ])
+    expect(calls).toEqual([['onAreaPlaced', 'marker-9']])
+  })
+
+  it('starts a cone at the edge of its caster and points it at the mouse', () => {
+    const { tool, sent } = setUp('area', { model: withCaster(), placingEffect: { effect: breath, casterTokenId: 'token-1' } })
+    tool.move(at(125, 400))
+
+    expect(sent).toEqual([
+      { type: 'showInProgressEffectMarker', inProgress: { marker: expect.objectContaining({ kind: 'cone', origin: { x: 125, y: 150 }, offGrid: true, rotation: 90 }) } },
+    ])
+  })
+
+  it('stops showing players the marker on Esc, and lets the DM pan by dragging', () => {
+    const { tool, sent } = setUp('area', { model: withCaster(), placingEffect: { effect: fireball, casterTokenId: 'token-1' } })
+    expect(tool.press(at(120, 130))).toBe(false)
+    tool.move(at(300, 300))
+    tool.cancel()
+
+    expect(sent.at(-1)).toEqual({ type: 'showInProgressEffectMarker', inProgress: null })
   })
 })
 

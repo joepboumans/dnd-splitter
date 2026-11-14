@@ -93,12 +93,13 @@ export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant:
   )
 }
 
-/** Names the Conditions that ran out on the last Next turn; it stays until the turn moves on. */
+/** Names the Conditions and Effect Markers that ran out on the last Next turn; it stays until the turn moves on. */
 export function ConditionNotice({ combat }: { combat: CombatView }) {
-  if (combat.endedConditions.length === 0) return null
+  const ended = [...combat.endedConditions.map((e) => `${e.label} on ${e.combatantName}`), ...combat.endedEffectMarkers.map((label) => `${label} (Effect Marker removed)`)]
+  if (ended.length === 0) return null
   return (
     <p className="condition-notice" role="status">
-      <Bell size={12} /> Ended: {combat.endedConditions.map((e) => `${e.label} on ${e.combatantName}`).join(', ')}
+      <Bell size={12} /> Ended: {ended.join(', ')}
     </p>
   )
 }
