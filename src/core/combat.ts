@@ -143,6 +143,16 @@ export function turnGroups<C extends Combatant>(combatants: C[], grouped: boolea
   return turns
 }
 
+/** Where `combatantId`'s turn is in `turnGroups`, or -1 when it is not in the turn order. */
+export function turnIndexOf(combat: Pick<Combat, 'combatants' | 'grouped'>, combatantId: string | null): number {
+  return turnGroups(combat.combatants, combat.grouped).findIndex((t) => t.some((c) => c.id === combatantId))
+}
+
+/** The Combatants whose turn it is: one, or a grouped Stat Block's; none with nobody in the turn order. */
+export function activeTurn(combat: Pick<Combat, 'combatants' | 'grouped' | 'activeId'>): Combatant[] {
+  return turnGroups(combat.combatants, combat.grouped)[turnIndexOf(combat, combat.activeId)] ?? []
+}
+
 /** The turn after the active one, skipping turns whose Combatants are all Dead; past the last turn a new Round starts. */
 export function nextTurn(combat: Combat, isDead: (c: Combatant) => boolean): TurnPosition {
   return stepTurn(combat, isDead, 1)
@@ -169,8 +179,7 @@ export function previousTurn(combat: Combat, isDead: (c: Combatant) => boolean):
 function stepTurn(combat: Combat, isDead: (c: Combatant) => boolean, step: 1 | -1): TurnPosition {
   const turns = turnGroups(combat.combatants, combat.grouped)
   const unchanged = { round: combat.round, activeId: combat.activeId }
-  const from = turns.findIndex((t) => t.some((c) => c.id === combat.activeId))
-  let index = from
+  let index = turnIndexOf(combat, combat.activeId)
   let round = combat.round
   for (let tries = 0; tries < turns.length; tries++) {
     index += step

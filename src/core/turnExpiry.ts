@@ -1,7 +1,7 @@
 // When something with a duration ends: at the start or end of a chosen Combatant's turn in a given Round (ADR-0013).
 // Pure and shared by Conditions and Effect Markers: `stepTurnEnds` ends a thing whose boundary `isDue` after Next turn,
 // and brings back one that ended but is no longer due after Previous turn.
-import { turnGroups, type Combat } from './combat'
+import { turnIndexOf, type Combat } from './combat'
 
 export type TurnEdge = 'start' | 'end'
 
@@ -15,10 +15,6 @@ export interface TurnBoundary {
 /** A point in the Combat's timeline: Round, turn index, then 0 for a turn's start and 1 for its end. */
 type Moment = [round: number, turn: number, edge: 0 | 1]
 
-function turnIndex(combat: Pick<Combat, 'combatants' | 'grouped'>, combatantId: string | null): number {
-  return turnGroups(combat.combatants, combat.grouped).findIndex((t) => t.some((c) => c.id === combatantId))
-}
-
 function compare(a: Moment, b: Moment): number {
   return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
 }
@@ -31,9 +27,9 @@ const EDGE = { start: 0, end: 1 } as const
  */
 export function boundaryAfter(combat: Combat, combatantId: string, at: TurnEdge, rounds: number): TurnBoundary {
   if (!Number.isInteger(rounds) || rounds < 1) throw new Error('A duration is a whole number of Rounds, 1 or more')
-  const target = turnIndex(combat, combatantId)
+  const target = turnIndexOf(combat, combatantId)
   if (target < 0) throw new Error(`No Combatant with id ${combatantId}`)
-  const active = turnIndex(combat, combat.activeId)
+  const active = turnIndexOf(combat, combat.activeId)
   const first = target > active ? combat.round : combat.round + 1
   return { combatantId, at, round: first + rounds - 1 }
 }
@@ -43,9 +39,9 @@ export function boundaryAfter(combat: Combat, combatantId: string, at: TurnEdge,
  * order. Never, once its Combatant has left the turn order.
  */
 export function isDue(combat: Combat, boundary: TurnBoundary): boolean {
-  const target = turnIndex(combat, boundary.combatantId)
+  const target = turnIndexOf(combat, boundary.combatantId)
   if (target < 0) return false
-  const now: Moment = [combat.round, turnIndex(combat, combat.activeId), 0]
+  const now: Moment = [combat.round, turnIndexOf(combat, combat.activeId), 0]
   return compare([boundary.round, target, EDGE[boundary.at]], now) <= 0
 }
 

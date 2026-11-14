@@ -10,9 +10,10 @@ import {
   previousTurn,
   refreshAtTurnStart,
   sortByInitiative,
-  turnGroups,
+  activeTurn,
   type Combat,
   type Combatant,
+  type HealthDescription,
   type Hp,
   type LairCombatant,
   type MonsterCombatant,
@@ -636,7 +637,7 @@ export class Session {
         const before = combat.activeId
         Object.assign(combat, step(combat, (c) => this.isDead(c)))
         // A turn starting gives back its reaction, legendary actions and lair action; stepping back never does.
-        if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(this.activeTurn(combat))
+        if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(activeTurn(combat))
         this.stepDurations(combat, command.type === 'nextTurn')
         return {}
       }
@@ -867,6 +868,7 @@ export class Session {
     const revealed = new Set(sent.revealedAreaIds)
     const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
     const conditions = this.combatConditions(new Set(tokens.map((t) => t.id)))
+    const tokenViews = tokens.map((t) => this.playerTokenWithMarks(t, sent.calibration))
     return {
       map: this.mapInfo(),
       calibration: { ...sent.calibration },
@@ -878,7 +880,7 @@ export class Session {
         inverse: !!a.inverse,
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
-      tokens: tokens.map((t) => this.playerTokenWithMarks(t, sent.calibration)),
+      tokens: tokenViews,
       // Live (ADR-0013), but only for Tokens players see, so a Condition never gives away a hidden or fogged one.
       combatConditions: conditions,
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
@@ -886,7 +888,7 @@ export class Session {
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
-      combat: this.prep.combat && this.stripView(this.prep.combat, tokens, conditions),
+      combat: this.prep.combat && this.stripView(this.prep.combat, tokenViews, conditions),
     }
   }
 
@@ -894,32 +896,20 @@ export class Session {
    * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
    * seen by players), drawn as Sent. Health Descriptions and `conditions` are live; initiative is never shown.
    */
-  private stripView(combat: Combat, tokens: Token[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
+  private stripView(combat: Combat, tokens: PlayerTokenView[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
     const seen = new Map(tokens.map((t) => [t.id, t]))
-    const activeTurn = turnGroups(combat.combatants, combat.grouped).find((t) => t.some((c) => c.id === combat.activeId)) ?? []
+    const active = activeTurn(combat)
     const combatants: StripCombatantView[] = []
     for (const c of combat.combatants) {
-      const base = { id: c.id, active: activeTurn.includes(c), conditions: conditions[c.id] ?? [] }
-      if (c.kind === 'pc') {
-        combatants.push({ ...base, kind: 'pc', name: this.pc(c.pcId).name, colour: null, imageId: null, health: null, dead: false })
-        continue
-      }
-      if (c.kind === 'lair') {
-        combatants.push({ ...base, kind: 'lair', name: LAIR_NAME, colour: null, imageId: null, health: null, dead: false })
+      const facts = this.combatantFacts(c)
+      const base = { id: c.id, kind: c.kind, active: active.includes(c), conditions: conditions[c.id] ?? [], dead: facts.dead }
+      if (c.kind !== 'monster') {
+        combatants.push({ ...base, name: facts.name, colour: null, imageId: null, health: null })
         continue
       }
       const sentToken = seen.get(c.tokenId)
       if (!sentToken) continue
-      const health = healthDescription(this.tokenHp(this.token(c.tokenId)))
-      combatants.push({
-        ...base,
-        kind: 'monster',
-        name: sentToken.label,
-        colour: sentToken.colour,
-        imageId: sentToken.imageId ?? null,
-        health: c.healthHidden ? null : health,
-        dead: health === 'Dead',
-      })
+      combatants.push({ ...base, name: sentToken.label, colour: sentToken.colour, imageId: sentToken.imageId, health: c.healthHidden ? null : facts.health })
     }
     return { round: combat.round, edge: stripEdgeOf(this.display), combatants }
   }
@@ -1142,7 +1132,7 @@ export class Session {
   private addToCombat(combat: Combat, tokenIds: string[], pcIds: string[]) {
     const tokens = [...new Set(tokenIds)].map((id) => this.token(id))
     const pcs = [...new Set(pcIds)].map((id) => this.pc(id))
-    const inCombat = new Set(combat.combatants.map((c) => (c.kind === 'monster' ? c.tokenId : c.kind === 'pc' ? c.pcId : c.id)))
+    const inCombat = new Set(combat.combatants.flatMap((c) => (c.kind === 'monster' ? [c.tokenId] : c.kind === 'pc' ? [c.pcId] : [])))
     const added: Combatant[] = []
     for (const pc of pcs) {
       if (!inCombat.has(pc.id)) added.push({ id: this.newId('combatant'), kind: 'pc', pcId: pc.id, initiative: null } satisfies PcCombatant)
@@ -1196,11 +1186,6 @@ export class Session {
     const combat = this.prep.combat
     const lair = combat?.combatants.find((c) => c.kind === 'lair')
     if (combat && lair && this.lairGroups(combat).length === 0) this.removeCombatant(lair.id)
-  }
-
-  /** The Combatants whose turn it is: one, or a grouped Stat Block's. */
-  private activeTurn(combat: Combat): Combatant[] {
-    return turnGroups(combat.combatants, combat.grouped).find((t) => t.some((c) => c.id === combat.activeId)) ?? []
   }
 
   /** Puts the turn on the first Combatant alive, or on nobody when there is none. */
@@ -1263,11 +1248,9 @@ export class Session {
   private conditionViews(combat: Combat, combatantId: string): ConditionView[] {
     const nameOf = (id: string) => {
       const c = combat.combatants.find((x) => x.id === id)
-      return c ? this.combatantName(c) : ''
+      return c ? this.combatantFacts(c).name : ''
     }
-    return (combat.conditions ?? [])
-      .filter((c) => c.combatantId === combatantId)
-      .map((c) => ({
+    return conditionsOn(combat, combatantId).map((c) => ({
         id: c.id,
         kind: c.kind,
         name: c.kind === '5e' ? c.condition : c.tag,
@@ -1284,50 +1267,49 @@ export class Session {
     for (const c of [...combat.combatants]) if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) this.removeCombatant(c.id)
   }
 
-  private combatantName(c: Combatant): string {
-    return c.kind === 'pc' ? this.pc(c.pcId).name : c.kind === 'lair' ? LAIR_NAME : this.token(c.tokenId).name
+  /**
+   * What every view of a Combatant starts from: its name (a monster's Token's, a PC's, or "Lair"), and for a monster
+   * its Token, HP and Health Description. Dead only for a monster on 0 HP.
+   */
+  private combatantFacts(c: Combatant): { name: string; token: Token | null; hp: Hp | null; health: HealthDescription | null; dead: boolean } {
+    if (c.kind !== 'monster') return { name: c.kind === 'pc' ? this.pc(c.pcId).name : LAIR_NAME, token: null, hp: null, health: null, dead: false }
+    const token = this.token(c.tokenId)
+    const hp = this.tokenHp(token)
+    const health = healthDescription(hp)
+    return { name: token.name, token, hp, health, dead: health === 'Dead' }
   }
 
   /** The 5e conditions players see, by Combatant: PCs, and monsters whose Token is among `tokenIds`. */
   private combatConditions(tokenIds: Set<string>): Record<string, FiveECondition[]> {
     const combat = this.prep.combat
     const seen: Record<string, FiveECondition[]> = {}
-    for (const c of combat?.conditions ?? []) {
-      if (c.kind !== '5e') continue
-      const combatant = combat!.combatants.find((x) => x.id === c.combatantId)
-      if (combatant?.kind === 'monster' && !tokenIds.has(combatant.tokenId)) continue
-      ;(seen[c.combatantId] ??= []).push(c.condition)
+    for (const c of combat?.combatants ?? []) {
+      if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) continue
+      const fiveE = conditionsOn(combat!, c.id).flatMap((k) => (k.kind === '5e' ? [k.condition] : []))
+      if (fiveE.length) seen[c.id] = fiveE
     }
     return seen
   }
 
   private combatView(combat: Combat): CombatView {
-    const activeTurn = this.activeTurn(combat)
-    const none = { reactionUsed: null, legendary: null, lair: null }
+    const active = activeTurn(combat)
+    const none = { reactionUsed: null, legendary: null }
     return {
       round: combat.round,
       grouped: combat.grouped,
       combatants: combat.combatants.map((c): CombatantView => {
-        const base = { id: c.id, initiative: c.initiative, active: activeTurn.includes(c), conditions: this.conditionViews(combat, c.id) }
-        if (c.kind === 'pc') {
-          return { ...base, ...none, kind: 'pc', name: this.pc(c.pcId).name, tokenId: null, pcId: c.pcId, dead: false, hp: null, health: null, healthHidden: false }
+        const { name, token, hp, health, dead } = this.combatantFacts(c)
+        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: active.includes(c), conditions: this.conditionViews(combat, c.id), dead }
+        if (c.kind !== 'monster' || !token || !hp) {
+          const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
+          return { ...base, ...none, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
         }
-        if (c.kind === 'lair') {
-          const lair = { used: !!c.used, groups: this.lairGroups(combat) }
-          return { ...base, ...none, kind: 'lair', name: LAIR_NAME, tokenId: null, pcId: null, dead: false, hp: null, health: null, healthHidden: false, lair }
-        }
-        const token = this.token(c.tokenId)
         const statBlock = this.statBlockOf(token)
-        const hp = this.tokenHp(token)
-        const health = healthDescription(hp)
         const perRound = legendaryPerRound(statBlock)
         return {
           ...base,
-          kind: 'monster',
-          name: token.name,
           tokenId: token.id,
           pcId: null,
-          dead: health === 'Dead',
           hp: { ...hp },
           health,
           healthHidden: !!c.healthHidden,
@@ -1339,7 +1321,7 @@ export class Session {
       ended: (combat.endedNotice ?? []).flatMap((id): EndedView[] => {
         const c = combat.endedConditions?.find((x) => x.id === id)
         const on = c && combat.combatants.find((x) => x.id === c.combatantId)
-        if (c) return on ? [{ kind: 'condition', label: conditionLabel(c), combatantName: this.combatantName(on) }] : []
+        if (c) return on ? [{ kind: 'condition', label: conditionLabel(c), combatantName: this.combatantFacts(on).name }] : []
         const m = this.prep.endedMarkers?.find((x) => x.id === id)
         return m ? [{ kind: 'effectMarker', label: m.label || 'Effect Marker' }] : []
       }),
@@ -1391,7 +1373,8 @@ export class Session {
   private tokenView(t: Token): TokenView {
     const statBlock = this.statBlockOf(t)
     const hp = this.tokenHp(t)
-    const combatant = this.prep.combat?.combatants.find((c) => c.kind === 'monster' && c.tokenId === t.id)
+    const health = healthDescription(hp)
+    const combatant = this.combatantOfToken(t.id)
     return {
       ...playerTokenView(t, this.prep.calibration),
       name: t.name,
@@ -1400,10 +1383,10 @@ export class Session {
       visibleToPlayers: tokenVisibleToPlayers(t, this.prep.areas, this.revealed),
       statBlock: structuredClone(statBlock),
       hp: { ...hp },
-      health: healthDescription(hp),
+      health,
       combatantId: combatant?.id ?? null,
       ...(combatant && {
-        marks: { active: this.activeTurn(this.prep.combat!).includes(combatant), health: healthDescription(hp) === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
+        marks: { active: activeTurn(this.prep.combat!).includes(combatant), health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
       }),
     }
   }
@@ -1414,12 +1397,11 @@ export class Session {
    */
   private playerTokenWithMarks(t: Token, calibration: Calibration): PlayerTokenView {
     const view = playerTokenView(t, calibration)
-    const live = this.prep.tokens.find((x) => x.id === t.id)
-    const combatant = live && this.prep.combat?.combatants.find((c) => c.kind === 'monster' && c.tokenId === t.id)
-    if (!live || combatant?.kind !== 'monster') return view
-    const health = healthDescription(this.tokenHp(live))
+    const combatant = this.combatantOfToken(t.id)
+    if (!combatant) return view
+    const { health } = this.combatantFacts(combatant)
     const shown = !combatant.healthHidden && (health === 'Bloodied' || health === 'Looking Rough' || health === 'Dead')
-    return { ...view, marks: { active: this.activeTurn(this.prep.combat!).includes(combatant), health: shown ? health : null } }
+    return { ...view, marks: { active: activeTurn(this.prep.combat!).includes(combatant), health: shown ? health : null } }
   }
 
   private marker(id: string): EffectMarker {
@@ -1552,6 +1534,11 @@ export class Session {
 function revertedAreas(live: Area[], sent: Area[]): Area[] {
   const names = new Map(live.map((a) => [a.id, a.name]))
   return sent.map((a) => ({ ...a, name: names.get(a.id) ?? a.name }))
+}
+
+/** The Conditions on one Combatant, in the order added. */
+function conditionsOn(combat: Combat, combatantId: string): Condition[] {
+  return (combat.conditions ?? []).filter((c) => c.combatantId === combatantId)
 }
 
 /** Sets an optional list, or unsets it when empty, so "none" is always stored the same way. */
