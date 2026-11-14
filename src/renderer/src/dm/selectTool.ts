@@ -43,6 +43,25 @@ export function followTurn(combat: CombatView | null, selection: Selection): Sel
   return next ? selectCombatant(next) : selection
 }
 
+/** Which turn a Combat is on: its round and active Combatants. Null outside Combat. */
+export function turnOf(combat: CombatView | null): string | null {
+  if (!combat) return null
+  return `${combat.round}:${combat.combatants
+    .filter((c) => c.active)
+    .map((c) => c.id)
+    .join(',')}`
+}
+
+/**
+ * A model arriving after Next or Previous turn was sent on `turnAtDispatch`: the selection to follow the turn
+ * (see {@link followTurn}) when this model is the turn's own result, its turn having moved; null while the turn has
+ * not moved yet, so an unrelated model arriving first does not take the follow.
+ */
+export function followTurnAfter(turnAtDispatch: string | null, combat: CombatView | null, selection: Selection): Selection | null {
+  if (turnOf(combat) === turnAtDispatch) return null
+  return followTurn(combat, selection)
+}
+
 /** A single click on an Area in the Select tool. Never changes Reveal State. Shift adds/removes it from the selection. */
 export function clickArea(selection: Selection, areaId: string, shift: boolean): Selection {
   if (!shift) return selectAreas([areaId])
