@@ -1,0 +1,47 @@
+// Token Images from the main process (see `Session.tokenImageBytes`), shared by the DM and Player Screens.
+import { api } from '../api'
+
+/** A Project's Token Image as a WebP Blob; rejects when the main process has none by that id. */
+export async function tokenImageBlob(imageId: string): Promise<Blob> {
+  const response = await api.tokenImage(imageId)
+  if (!response.ok) throw new Error(response.error)
+  return new Blob([response.bytes as BlobPart], { type: 'image/webp' })
+}
+
+/**
+ * Object URLs for Token Images, loaded on first use and revoked by `keepOnly` once no longer shown, so a long
+ * Combat does not pile up blob URLs.
+ */
+export class TokenImageUrls {
+  /** By image id; null while loading or after a failed load. */
+  private readonly urls = new Map<string, string | null>()
+
+  /** `onLoad` runs once a URL that was still loading is ready, so the caller can draw again. */
+  constructor(private readonly onLoad: () => void) {}
+
+  /** The Token Image's URL, or null while it loads. */
+  get(imageId: string): string | null {
+    if (this.urls.has(imageId)) return this.urls.get(imageId)!
+    this.urls.set(imageId, null)
+    tokenImageBlob(imageId).then(
+      (blob) => {
+        // Let go of while loading: nothing shows it any more.
+        if (!this.urls.has(imageId)) return
+        this.urls.set(imageId, URL.createObjectURL(blob))
+        this.onLoad()
+      },
+      () => {},
+    )
+    return null
+  }
+
+  /** Revokes and forgets every URL but those of `imageIds`. */
+  keepOnly(imageIds: Iterable<string>) {
+    const keep = new Set(imageIds)
+    for (const [id, url] of this.urls) {
+      if (keep.has(id)) continue
+      if (url) URL.revokeObjectURL(url)
+      this.urls.delete(id)
+    }
+  }
+}

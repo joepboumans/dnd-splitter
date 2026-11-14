@@ -10,6 +10,7 @@ import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './di
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
 import type { Placing } from './tools'
+import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { ContextPanel } from './panels'
 import { LibraryDrawer } from './LibraryDrawer'
 import { shapeCommand } from './contextPanel'
@@ -54,9 +55,9 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'General',
     rows: [
       { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
-      { keys: 'Ctrl+Z', action: 'Undo (prep edits and Revert; never a reveal)' },
+      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal)' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
-      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool or Place Token for Select, clear calibration clicks and the selection. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select, clear calibration clicks and the selection. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
@@ -93,6 +94,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Drag end handle / edge', action: 'Resize and turn an Effect Marker (a Sphere by its edge)' },
       { keys: 'R / Shift+R', action: 'Rotate the selected Effect Marker 15° / -15°' },
+      { keys: 'Place (a Token\'s Stat Block)', action: 'Place an action\'s or spell\'s area as a labelled Effect Marker, coloured by damage type. Cones and lines start at the Token and point at the mouse; spheres and cubes follow it. Click drops it, Esc cancels' },
       { keys: 'Delete / Backspace', action: 'Remove the selected Effect Marker (while drawing a Polygon, Backspace takes back a corner instead)' },
     ],
   },
@@ -104,6 +106,17 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Token (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Delete / Backspace', action: 'Remove the selected Token (while drawing a Polygon, Backspace takes back a corner instead)' },
     ],
+  },
+  {
+    title: 'Combat',
+    rows: [
+      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts)' },
+      { keys: 'Shift+N', action: 'Previous turn' },
+      { keys: 'Click a turn order row', action: 'Select its Token; its row expands to its Stat Block and saves' },
+      { keys: 'Drag a turn order row', action: 'Move it in the turn order, keeping its initiative' },
+      { keys: '-7 / +5 in the HP box, Enter', action: 'Damage (temp HP soaks it first) or heal a monster' },
+    ],
+    notes: ['Tracker changes never wait for Send, and Ctrl+Z undoes them like any other edit.'],
   },
   {
     title: 'View',
@@ -137,6 +150,8 @@ export function App() {
   const [libraryOpen, setLibraryOpen] = useState(false)
   /** The Stat Block the Place Token tool places. */
   const [placing, setPlacing] = useState<Placing | null>(null)
+  /** The area the Place Area tool places, picked from a Token's Stat Block. */
+  const [placingEffect, setPlacingEffect] = useState<PlacingEffect | null>(null)
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
@@ -187,6 +202,11 @@ export function App() {
       onMarkerPlaced(markerId) {
         setSelection(selectMarker(markerId))
       },
+      /** One area per "place" button: the new marker is selected so its duration can be changed at once. */
+      onAreaPlaced(markerId) {
+        setSelection(selectMarker(markerId))
+        setTool('select')
+      },
       onShapeDrawn(shape: ShapeInput) {
         const command = shapeCommand(shape, modelRef.current?.areas ?? [], selectionRef.current.areaIds, newAreaInverseRef.current)
         dispatch(command).then((r) => {
@@ -222,6 +242,17 @@ export function App() {
   }, [tool])
   useEffect(() => viewRef.current?.setSelection(selection), [selection])
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
+  useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
+  // Leaving the Place Area tool drops the picked area.
+  useEffect(() => {
+    if (tool !== 'area') setPlacingEffect(null)
+  }, [tool])
+
+  /** A "place" button on a Token's Stat Block: places that area as an Effect Marker. */
+  const placeEffect = useCallback<PlaceEffect>((effect, casterTokenId) => {
+    setPlacingEffect({ effect, casterTokenId })
+    setTool('area')
+  }, [])
   // Leaving the Place Token tool drops the picked Stat Block.
   useEffect(() => {
     if (tool !== 'token') setPlacing(null)
@@ -283,7 +314,7 @@ export function App() {
         dispatch({ type: 'redo' })
       } else if (e.key === 'Escape') {
         viewRef.current?.cancelDraft()
-        if (isMarkerTool(toolRef.current) || toolRef.current === 'token') setTool('select')
+        if (isMarkerTool(toolRef.current) || toolRef.current === 'token' || toolRef.current === 'area') setTool('select')
         setCalibrationPoints([])
         setSelection(emptySelection)
       } else if (e.key === 'Enter') {
@@ -326,6 +357,9 @@ export function App() {
         toggleHelp()
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
         setLibraryOpen((open) => !open)
+      } else if (e.key.toLowerCase() === 'n' && !ctrl && !e.altKey) {
+        // Combat turns (ADR-0013); does nothing outside Combat.
+        if (m?.combat) dispatch({ type: e.shiftKey ? 'previousTurn' : 'nextTurn' })
       } else if (!ctrl && !e.altKey) {
         const next = toolForKey(e.key, toolRef.current)
         if (next) setTool(next)
@@ -430,6 +464,7 @@ export function App() {
           )}
         </div>
         <aside className="sidebar">
+          <PlaceEffectContext.Provider value={placeEffect}>
           {model && (
             <>
               <ContextPanel
@@ -449,6 +484,7 @@ export function App() {
               />
             </>
           )}
+          </PlaceEffectContext.Provider>
         </aside>
       </main>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onClose={() => setOpenDialog(null)} />}

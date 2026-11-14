@@ -149,6 +149,8 @@ function model(imageId: string, display: Partial<PlayerScreenModel['display']> =
     effectMarkers: [],
     gridOverlay: false,
     backdropColour: null,
+    combat: null,
+    combatConditions: {},
   }
 }
 

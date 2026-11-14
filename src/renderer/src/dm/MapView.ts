@@ -12,6 +12,7 @@ import { loadMapTexture, readMapPixels } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
 import { TokenLayer } from '../render/tokens'
 import { emptySelection, type Selection } from './selectTool'
+import type { PlacingEffect } from './placeEffect'
 import { createTool, markersAsDragged, pastDragThreshold, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import type { Tool } from './tools/rail'
 
@@ -72,6 +73,8 @@ export class MapView {
   private selection: Selection = emptySelection
   /** The Stat Block the Place Token tool places. */
   private placing: Placing | null = null
+  /** What the Place Area tool places. */
+  private placingEffect: PlacingEffect | null = null
   private toolId: Tool = 'select'
   private tool: MapTool
   /** True between a press the active Tool took and its release. */
@@ -95,6 +98,7 @@ export class MapView {
       selection: () => this.selection,
       screenPx: () => 1 / this.world.scale.x,
       placing: () => this.placing,
+      placingEffect: () => this.placingEffect,
       dispatch: api.dispatch,
       callbacks,
       refresh: () => {
@@ -215,6 +219,12 @@ export class MapView {
   /** What the Place Token tool places; null when no Stat Block is picked. */
   setPlacing(placing: Placing | null) {
     this.placing = placing
+    this.drawOverlays()
+  }
+
+  /** What the Place Area tool places; null when nothing is picked. */
+  setPlacingEffect(placing: PlacingEffect | null) {
+    this.placingEffect = placing
     this.drawOverlays()
   }
 

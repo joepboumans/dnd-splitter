@@ -68,6 +68,7 @@ describe('parseLibrary', () => {
       reactions: [{ name: 'Parry', text: '+2 AC.' }],
       legendaryActions: [{ name: 'Detect', text: 'Perception check.' }],
       legendaryActionsPerRound: 2,
+      lairActions: [{ name: 'Tremor', text: 'The ground shakes.' }],
     }
 
     const parsed = parseLibrary(library([full]))
@@ -84,6 +85,7 @@ describe('parseLibrary', () => {
     ['traits that are not a list', { traits: 'Nimble' }],
     ['senses that are not text', { senses: 60 }],
     ['legendary actions per round of 0', { legendaryActionsPerRound: 0 }],
+    ['lair action without text', { lairActions: [{ name: 'Tremor' }] }],
   ])('rejects a %s', (_case, change) => {
     const parsed = parseLibrary(library([{ ...goblin, ...change }]))
 
@@ -109,6 +111,24 @@ describe('parseLibrary', () => {
 
   it.each([['not json', '{'], ['no version', '{"statBlocks":[]}'], ['no list', '{"schemaVersion":1}'], ['a list', '[]']])('refuses %s', (_case, json) => {
     expect(parseLibrary(json).ok).toBe(false)
+  })
+
+  it("reads an action's optional area effect and keeps it", () => {
+    const effect = { shape: 'cylinder', size: 10, damageType: 'fire', duration: 'Instantaneous' }
+    const parsed = parseLibrary(library([{ ...goblin, actions: [{ name: 'Flame Burst', text: 'Burns.', effect }, { name: 'Bite', text: 'Bites.' }] }]))
+
+    expect(parsed.ok && parsed.statBlocks[0].actions).toEqual([{ name: 'Flame Burst', text: 'Burns.', effect }, { name: 'Bite', text: 'Bites.' }])
+  })
+
+  it.each([
+    ['an unknown shape', { shape: 'blob', size: 10 }],
+    ['no size', { shape: 'cone' }],
+    ['an unknown damage type', { shape: 'cone', size: 15, damageType: 'bananas' }],
+    ['a width of 0', { shape: 'line', size: 30, width: 0 }],
+  ])('skips a Stat Block whose area effect has %s', (_case, effect) => {
+    const parsed = parseLibrary(library([{ ...goblin, actions: [{ name: 'Odd', text: '', effect }] }]))
+
+    expect(parsed.ok && parsed.errors[0].message).toContain('"effect"')
   })
 
   it('reads the sample Library without errors', () => {

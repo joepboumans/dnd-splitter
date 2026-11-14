@@ -113,7 +113,10 @@ export function statBlockFromDraft(draft: StatBlockDraft): DraftResult {
     entry.skills = Object.fromEntries(pairs)
   }
   for (const section of FEATURE_SECTIONS) {
-    const features = draft[section].map((f) => ({ name: f.name.trim(), text: f.text.trim() })).filter((f) => f.name || f.text)
+    const features = draft[section]
+      // The editor has no field for an area effect, so it is kept as it was.
+      .map((f) => ({ name: f.name.trim(), text: f.text.trim(), ...(f.effect ? { effect: f.effect } : {}) }))
+      .filter((f) => f.name || f.text)
     if (features.length) entry[section] = features
   }
   if (draft.legendaryActionsPerRound.trim()) entry.legendaryActionsPerRound = number(draft.legendaryActionsPerRound)

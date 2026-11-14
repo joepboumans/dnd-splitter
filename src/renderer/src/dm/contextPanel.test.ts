@@ -31,6 +31,9 @@ const boss: TokenView = {
   hiddenFromPlayers: false,
   visibleToPlayers: true,
   statBlock: { id: 'goblin-boss', name: 'Goblin Boss', size: 'small', ac: 17, hp: 21, speed: '30 ft.' },
+  hp: { current: 21, max: 21, temp: 0 },
+  health: 'Healthy',
+  combatantId: null,
 }
 const model = { areas: [hall, crypt], effectMarkers: [fireball], tokens: [boss] }
 
@@ -77,6 +80,25 @@ describe('what the right panel shows', () => {
     for (const tool of ['viewport', 'polygon', 'rectangle', 'corners', 'sphere', 'cone', 'line', 'cube', 'calibrate'] as const) {
       expect(panelView(model, emptySelection, tool)).toEqual({ kind: 'tool', tool })
     }
+  })
+})
+
+describe('what the right panel shows during Combat', () => {
+  const fighting = { ...model, combat: { round: 1, grouped: false, combatants: [], ended: [] } }
+
+  it('the turn order instead of the lists', () => {
+    expect(panelView(fighting, emptySelection, 'select')).toEqual({ kind: 'combat', token: null })
+  })
+
+  it('the turn order with the selected Token, which expands its row or offers Add to combat', () => {
+    expect(panelView(fighting, selectToken('boss'), 'select')).toEqual({ kind: 'combat', token: boss })
+  })
+
+  it('a selected Area or Effect Marker, and tool options, as outside Combat', () => {
+    expect(panelView(fighting, selectAreas(['hall']), 'select')).toEqual({ kind: 'area', area: hall })
+    expect(panelView(fighting, selectMarker('fireball'), 'select')).toEqual({ kind: 'marker', marker: fireball })
+    expect(panelView(fighting, emptySelection, 'polygon')).toEqual({ kind: 'tool', tool: 'polygon' })
+    expect(panelView(fighting, selectToken('boss'), 'token')).toEqual({ kind: 'tool', tool: 'token' })
   })
 })
 

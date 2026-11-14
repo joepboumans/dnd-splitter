@@ -3,10 +3,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation, TokenChanges, TokenView } from '../../../core/types'
-import { api } from '../api'
+import { tokenImageBlob } from '../render/tokenImage'
 import type { Dispatch } from '../../../shared/api'
+import { CombatPanel, CombatStartPanel, SavesLine } from './CombatPanel'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
+import { MarkerDuration } from './MarkerDuration'
 import { emptySelection, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
 import type { Placing } from './tools'
@@ -80,14 +82,29 @@ export function ContextPanel(props: ContextPanelProps) {
     case 'areas':
       return <AreasSelectionPanel areas={view.areas} dispatch={dispatch} drawTarget={target} onClose={clear} />
     case 'marker':
-      return <EffectMarkerPanel key={view.marker.id} marker={view.marker} dispatch={dispatch} onClose={clear} />
+      return <EffectMarkerPanel key={view.marker.id} marker={view.marker} combat={model.combat} dispatch={dispatch} onClose={clear} />
     case 'token':
-      return <TokenPanel key={view.token.id} model={model} token={view.token} dispatch={dispatch} onClose={clear} />
+      return (
+        <>
+          <TokenPanel key={view.token.id} model={model} token={view.token} dispatch={dispatch} onClose={clear} />
+          <CombatStartPanel model={model} dispatch={dispatch} selectedTokenId={view.token.id} />
+        </>
+      )
+    case 'combat': {
+      const outsider = view.token && !view.token.combatantId ? view.token : null
+      return (
+        <>
+          {outsider && <TokenPanel key={outsider.id} model={model} token={outsider} dispatch={dispatch} onClose={clear} />}
+          <CombatPanel model={model} combat={model.combat!} dispatch={dispatch} token={view.token} setSelection={setSelection} />
+        </>
+      )
+    }
     case 'tool':
       return <ToolPanel {...props} drawTarget={target} />
     case 'lists':
       return (
         <>
+          <CombatStartPanel model={model} dispatch={dispatch} />
           <AreasListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <TokensListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
@@ -439,7 +456,7 @@ function EffectMarkersListPanel({ model, dispatch, setSelection }: { model: DmSc
   )
 }
 
-function EffectMarkerPanel({ marker, dispatch, onClose }: { marker: EffectMarkerView; dispatch: Dispatch; onClose: () => void }) {
+function EffectMarkerPanel({ marker, combat, dispatch, onClose }: { marker: EffectMarkerView; combat: DmScreenModel['combat']; dispatch: Dispatch; onClose: () => void }) {
   const update = (changes: EffectMarkerChanges) => dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes })
   return (
     <Panel title={marker.label || MARKER_NAMES[marker.kind]} label="Selected Effect Marker" onClose={onClose}>
@@ -470,6 +487,7 @@ function EffectMarkerPanel({ marker, dispatch, onClose }: { marker: EffectMarker
         <input type="checkbox" checked={marker.hiddenFromPlayers} onChange={(e) => update({ hiddenFromPlayers: e.target.checked })} />
         Hidden from players
       </label>
+      <MarkerDuration marker={marker} combat={combat} dispatch={dispatch} />
       <div className="row">
         <button className="danger" onClick={() => dispatch({ type: 'removeEffectMarker', markerId: marker.id })}>
           Delete Effect Marker
@@ -569,13 +587,23 @@ function TokenPanel({ model, token, dispatch, onClose }: { model: DmScreenModel;
       </label>
       {reason && <p className="muted small">{reason}.</p>}
       <div className="row">
+        {model.combat && !token.combatantId && (
+          <button className="primary" onClick={() => dispatch({ type: 'addToCombat', tokenIds: [token.id] })} title="Roll its initiative and put it in the turn order">
+            Add to combat
+          </button>
+        )}
         <button className="danger" onClick={() => dispatch({ type: 'removeToken', tokenId: token.id })}>
           Delete Token
         </button>
       </div>
+      <p className="muted small">
+        HP {token.hp.current}/{token.hp.max}
+        {token.hp.temp > 0 && ` +${token.hp.temp} temp`} · {token.health}
+      </p>
       <p className="muted small">Drag it on the Map to move (Shift: Off-Grid). Delete removes it. Players see changes after your next Send.</p>
       <div className="token-stat-block">
-        <StatBlockView statBlock={token.statBlock} imageUrl={imageUrl} />
+        <SavesLine token={token} />
+        <StatBlockView statBlock={token.statBlock} imageUrl={imageUrl} casterTokenId={token.id} />
       </div>
     </Panel>
   )
@@ -588,11 +616,14 @@ function useTokenImageUrl(imageId: string | null): string | null {
     if (!imageId) return
     let objectUrl: string | null = null
     let cancelled = false
-    void api.tokenImage(imageId).then((response) => {
-      if (cancelled || !response.ok) return
-      objectUrl = URL.createObjectURL(new Blob([response.bytes as BlobPart], { type: 'image/webp' }))
-      setUrl(objectUrl)
-    })
+    tokenImageBlob(imageId).then(
+      (blob) => {
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(blob)
+        setUrl(objectUrl)
+      },
+      () => {},
+    )
     return () => {
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)

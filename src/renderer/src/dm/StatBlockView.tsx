@@ -1,4 +1,7 @@
-import { Fragment } from 'react'
+import { Fragment, useContext } from 'react'
+import { Crosshair } from 'lucide-react'
+import { areaEffectsOf, type AreaEffect } from '../../../core/areaEffects'
+import { PlaceEffectContext } from './placeEffect'
 import { ABILITIES, abilityModifier, formatBonus, type FeatureSection, type StatBlock, type StatBlockFeature } from '../../../core/library'
 
 export const SIZE_NAMES: Record<StatBlock['size'], string> = {
@@ -18,10 +21,14 @@ const SECTION_TITLES: Record<Exclude<FeatureSection, 'traits'>, string> = {
   bonusActions: 'Bonus Actions',
   reactions: 'Reactions',
   legendaryActions: 'Legendary Actions',
+  lairActions: 'Lair Actions',
 }
 
-/** A Stat Block laid out as a 5e stat block: header, defences, ability scores, details, then each section. */
-export function StatBlockView({ statBlock, imageUrl }: { statBlock: StatBlock; imageUrl?: string | null }) {
+/**
+ * A Stat Block laid out as a 5e stat block: header, defences, ability scores, details, then each section. Given the
+ * Token it belongs to, each action, trait or spell with an area gets a "place" button (ADR-0013).
+ */
+export function StatBlockView({ statBlock, imageUrl, casterTokenId }: { statBlock: StatBlock; imageUrl?: string | null; casterTokenId?: string }) {
   const s = statBlock
   const saves = s.savingThrows && Object.entries(s.savingThrows)
   const skills = s.skills && Object.entries(s.skills)
@@ -91,10 +98,10 @@ export function StatBlockView({ statBlock, imageUrl }: { statBlock: StatBlock; i
       {s.traits?.length ? (
         <>
           <hr />
-          <Features features={s.traits} section="traits" />
+          <Features features={s.traits} section="traits" casterTokenId={casterTokenId} />
         </>
       ) : null}
-      {(['actions', 'bonusActions', 'reactions', 'legendaryActions'] as const).map((section) =>
+      {(['actions', 'bonusActions', 'reactions', 'legendaryActions', 'lairActions'] as const).map((section) =>
         s[section]?.length ? (
           <section key={section} className={`sb-section sb-${section}`} aria-label={SECTION_TITLES[section]}>
             <h4>{SECTION_TITLES[section]}</h4>
@@ -104,7 +111,7 @@ export function StatBlockView({ statBlock, imageUrl }: { statBlock: StatBlock; i
                 at a time and only at the end of another creature's turn. Spent legendary actions are regained at the start of its turn.
               </p>
             )}
-            <Features features={s[section]!} section={section} />
+            <Features features={s[section]!} section={section} casterTokenId={casterTokenId} />
           </section>
         ) : null,
       )}
@@ -118,6 +125,31 @@ export function StatBlockView({ statBlock, imageUrl }: { statBlock: StatBlock; i
   )
 }
 
+/** One button per area a feature can place: the action itself, or each area spell its Spellcasting lists. */
+function PlaceButtons({ feature, onPlace }: { feature: StatBlockFeature; onPlace: (effect: AreaEffect) => void }) {
+  const effects = areaEffectsOf(feature)
+  if (!effects.length) return null
+  return (
+    <span className="sb-place">
+      {effects.map((effect) => (
+        <button
+          key={effect.label}
+          type="button"
+          className="small"
+          aria-label={`Place ${effect.label}`}
+          title={`Place ${effect.label}: a ${effect.sizeFt} ft ${effect.kind}${effect.damageType ? ` (${effect.damageType})` : ''}. Cones and lines start at this Token and point at the mouse; others follow the mouse. Click to drop, Esc to cancel.`}
+          onClick={(e) => {
+            e.stopPropagation()
+            onPlace(effect)
+          }}
+        >
+          <Crosshair size={12} style={{ color: effect.colour }} /> {/spellcasting/i.test(feature.name) ? effect.label : 'Place'}
+        </button>
+      ))}
+    </span>
+  )
+}
+
 function Line({ label, value }: { label: string; value: string }) {
   return (
     <div className="sb-line">
@@ -127,8 +159,13 @@ function Line({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** A section's features; an attack's "Melee Weapon Attack:" lead-in is set apart so attacks read at a glance. */
-function Features({ features, section }: { features: StatBlockFeature[]; section: FeatureSection }) {
+/**
+ * A section's features; an attack's "Melee Weapon Attack:" lead-in is set apart so attacks read at a glance. Any
+ * section shown through here gets the "place" buttons for areas: from the Token `casterTokenId`, or with null from no
+ * Token (a lair action of the place itself). Without it, no buttons.
+ */
+export function Features({ features, section, casterTokenId }: { features: StatBlockFeature[]; section: FeatureSection; casterTokenId?: string | null }) {
+  const place = useContext(PlaceEffectContext)
   return (
     <>
       {features.map((feature, i) => {
@@ -143,6 +180,7 @@ function Features({ features, section }: { features: StatBlockFeature[]; section
             ) : (
               feature.text
             )}
+            {place && casterTokenId !== undefined && <PlaceButtons feature={feature} onPlace={(effect) => place(effect, casterTokenId)} />}
           </p>
         )
       })}

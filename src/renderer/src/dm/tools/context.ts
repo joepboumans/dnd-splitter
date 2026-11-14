@@ -5,6 +5,7 @@ import { snapToGrid } from '../../../../core/grid'
 import type { StatBlock } from '../../../../core/library'
 import type { Calibration, Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
+import type { PlacingEffect } from '../placeEffect'
 import type { Selection } from '../selectTool'
 
 /** What MapView tells the DM Screen's React state; Tools call these rather than holding that state. */
@@ -19,6 +20,8 @@ export interface MapViewCallbacks {
   onTokenSelect(tokenId: string): void
   onShapeDrawn(shape: ShapeInput): void
   onMarkerPlaced(markerId: string): void
+  /** The Place Area tool dropped its Effect Marker. */
+  onAreaPlaced(markerId: string): void
   onCalibrationPoints(points: Point[]): void
   onError(message: string): void
 }
@@ -38,6 +41,8 @@ export interface ToolContext {
   screenPx(): number
   /** What the Place Token tool places, or null when no Stat Block is picked. */
   placing(): Placing | null
+  /** What the Place Area tool places, or null when nothing is picked. */
+  placingEffect(): PlacingEffect | null
   /** Sends a command to the Session as is; see `run` for one whose failure the DM should hear about. */
   dispatch: Dispatch
   callbacks: MapViewCallbacks

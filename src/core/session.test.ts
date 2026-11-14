@@ -796,7 +796,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(8)
+    expect(json.formatVersion).toBe(9)
     expect(Object.keys(files)).toContain('map.png')
   })
 

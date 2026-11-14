@@ -1,0 +1,241 @@
+// Combat rules (ADR-0013): Health Descriptions, HP changes, initiative order and turns. Pure functions; the Session
+// keeps the state and the Undo history.
+import type { Condition } from './conditions'
+import { ABILITIES, abilityModifier, type Ability, type StatBlock } from './library'
+
+export interface Save {
+  ability: Ability
+  bonus: number
+  /** The Stat Block lists this save, so it is shown bold. */
+  proficient: boolean
+}
+
+/** All six saving throws: the Stat Block's listed save, else the ability modifier (a missing score counts as 10). */
+export function sixSaves(statBlock: Pick<StatBlock, 'abilities' | 'savingThrows'>): Save[] {
+  return ABILITIES.map((ability) => {
+    const listed = statBlock.savingThrows?.[ability]
+    if (listed !== undefined) return { ability, bonus: listed, proficient: true }
+    return { ability, bonus: abilityModifier(statBlock.abilities?.[ability] ?? 10), proficient: false }
+  })
+}
+
+/** The Dex modifier that breaks initiative ties: from the Stat Block's Dex score, 0 without one. */
+export function dexModifier(statBlock: Pick<StatBlock, 'abilities'>): number {
+  return abilityModifier(statBlock.abilities?.dex ?? 10)
+}
+
+/** A monster Combatant: one Token on the Map, whose HP lives on the Token. */
+export interface MonsterCombatant {
+  id: string
+  kind: 'monster'
+  tokenId: string
+  /** The Library Stat Block of its Token, so Tokens of one Stat Block can share a turn. */
+  statBlockId: string
+  initiative: number
+  /** Breaks initiative ties between monsters. */
+  dexMod: number
+  /** Set when the DM hides its Health Description from players. */
+  healthHidden?: true
+  /** Set once it has used its reaction; cleared at the start of its turn. */
+  reactionUsed?: true
+  /** Legendary actions used since its last turn; cleared at the start of its turn. */
+  legendaryUsed?: number
+}
+
+/** A PC Combatant: a name only (see the Project's PCs); players track their own HP. */
+export interface PcCombatant {
+  id: string
+  kind: 'pc'
+  pcId: string
+  /** Typed by the DM; null until then, which sorts last. */
+  initiative: number | null
+}
+
+/** Where the Lair joins the turn order, unless the DM edits it. */
+export const LAIR_INITIATIVE = 20
+/** The Lair's name in the turn order and on the Turn Order Strip. */
+export const LAIR_NAME = 'Lair'
+
+/**
+ * The one Lair Combatant (ADR-0013): it lists the lair actions of every NPC in the Combat that has them, plus the
+ * Project's own. It joins at initiative 20 and loses ties.
+ */
+export interface LairCombatant {
+  id: string
+  kind: 'lair'
+  initiative: number
+  /** Set once a lair action is used this round; cleared at the start of its turn. */
+  used?: true
+}
+
+/** A monster, PC or Lair in the turn order. */
+export type Combatant = MonsterCombatant | PcCombatant | LairCombatant
+
+/** Who wins a tie on initiative: lower goes first. PCs beat monsters; the Lair (ADR-0013) loses every tie. */
+const TIE_RANK: Record<Combatant['kind'], number> = { pc: 0, monster: 1, lair: 2 }
+
+/**
+ * Negative when `a` acts before `b`: higher initiative, then PCs before monsters, then the higher Dex modifier
+ * (monsters only: a PC's is not known). Zero for a full tie, so a stable sort keeps the order given.
+ */
+export function compareInitiative(a: Combatant, b: Combatant): number {
+  const ai = a.initiative ?? -Infinity
+  const bi = b.initiative ?? -Infinity
+  if (ai !== bi) return bi - ai
+  if (a.kind !== b.kind) return TIE_RANK[a.kind] - TIE_RANK[b.kind]
+  if (a.kind === 'monster' && b.kind === 'monster') return b.dexMod - a.dexMod
+  return 0
+}
+
+/** The Combatants in initiative order; full ties keep the order given. */
+export function sortByInitiative<C extends Combatant>(combatants: C[]): C[] {
+  return [...combatants].sort(compareInitiative)
+}
+
+/**
+ * The turn order with `combatant` (new, or with an edited initiative) put back by its initiative: just after the
+ * last Combatant that acts before it. The rest keep their order, even where the DM dragged them out of initiative
+ * order.
+ */
+export function placeByInitiative<C extends Combatant>(order: C[], combatant: C): C[] {
+  const rest = order.filter((c) => c.id !== combatant.id)
+  let at = 0
+  rest.forEach((c, i) => {
+    if (compareInitiative(c, combatant) <= 0) at = i + 1
+  })
+  return [...rest.slice(0, at), combatant, ...rest.slice(at)]
+}
+
+/** A Combat in progress: the turn order, whose turn it is and the Round. */
+export interface Combat {
+  /** Counted from 1 when Combat starts. */
+  round: number
+  /** The Combatant whose turn it is (the first living one of a grouped turn); null with nobody in the turn order. */
+  activeId: string | null
+  /** Whether adjacent Tokens of one Stat Block share one turn. */
+  grouped: boolean
+  /** In turn order. */
+  combatants: Combatant[]
+  /** Conditions on the Combatants, in the order added. Unset: none. */
+  conditions?: Condition[]
+  /** Conditions whose duration ran out, kept so Previous turn can bring them back. Unset: none. */
+  endedConditions?: Condition[]
+  /**
+   * The ids of the Conditions and Effect Markers whose duration ran out on the last Next turn, for the tracker's notice
+   * (instantaneous Effect Markers go without one). Unset: none.
+   */
+  endedNotice?: string[]
+}
+
+export type TurnPosition = Pick<Combat, 'round' | 'activeId'>
+
+/**
+ * The turns of a Round, in order: one Combatant each, or when `grouped`, the adjacent monster Combatants of one Stat
+ * Block together.
+ */
+export function turnGroups<C extends Combatant>(combatants: C[], grouped: boolean): C[][] {
+  const turns: C[][] = []
+  for (const c of combatants) {
+    const last = turns.at(-1)?.[0]
+    if (grouped && last?.kind === 'monster' && c.kind === 'monster' && last.statBlockId === c.statBlockId) turns.at(-1)!.push(c)
+    else turns.push([c])
+  }
+  return turns
+}
+
+/** Where `combatantId`'s turn is in `turnGroups`, or -1 when it is not in the turn order. */
+export function turnIndexOf(combat: Pick<Combat, 'combatants' | 'grouped'>, combatantId: string | null): number {
+  return turnGroups(combat.combatants, combat.grouped).findIndex((t) => t.some((c) => c.id === combatantId))
+}
+
+/** The Combatants whose turn it is: one, or a grouped Stat Block's; none with nobody in the turn order. */
+export function activeTurn(combat: Pick<Combat, 'combatants' | 'grouped' | 'activeId'>): Combatant[] {
+  return turnGroups(combat.combatants, combat.grouped)[turnIndexOf(combat, combat.activeId)] ?? []
+}
+
+/** The turn after the active one, skipping turns whose Combatants are all Dead; past the last turn a new Round starts. */
+export function nextTurn(combat: Combat, isDead: (c: Combatant) => boolean): TurnPosition {
+  return stepTurn(combat, isDead, 1)
+}
+
+/**
+ * Starts the turn of each Combatant given: its reaction, legendary actions or lair action are its own again
+ * (ADR-0013).
+ */
+export function refreshAtTurnStart(combatants: Combatant[]) {
+  for (const c of combatants) {
+    if (c.kind === 'monster') {
+      delete c.reactionUsed
+      delete c.legendaryUsed
+    } else if (c.kind === 'lair') delete c.used
+  }
+}
+
+/** The turn before the active one, skipping Dead ones; before the first turn of Round 1 it stays put. */
+export function previousTurn(combat: Combat, isDead: (c: Combatant) => boolean): TurnPosition {
+  return stepTurn(combat, isDead, -1)
+}
+
+function stepTurn(combat: Combat, isDead: (c: Combatant) => boolean, step: 1 | -1): TurnPosition {
+  const turns = turnGroups(combat.combatants, combat.grouped)
+  const unchanged = { round: combat.round, activeId: combat.activeId }
+  let index = turnIndexOf(combat, combat.activeId)
+  let round = combat.round
+  for (let tries = 0; tries < turns.length; tries++) {
+    index += step
+    if (index >= turns.length) {
+      index = 0
+      round++
+    } else if (index < 0) {
+      if (round === 1) return unchanged
+      index = turns.length - 1
+      round--
+    }
+    const living = turns[index].find((c) => !isDead(c))
+    if (living) return { round, activeId: living.id }
+  }
+  return unchanged
+}
+
+/** A monster Token's hit points. Temp HP soaks damage first. */
+export interface Hp {
+  current: number
+  max: number
+  temp: number
+}
+
+export const HEALTH_DESCRIPTIONS = ['Healthy', 'Hurt', 'Bloodied', 'Looking Rough', 'Dead'] as const
+export type HealthDescription = (typeof HEALTH_DESCRIPTIONS)[number]
+
+/**
+ * The word players see for a monster's HP: Healthy (90% or more), Hurt (below 90%), Bloodied (50% or less), Looking
+ * Rough (20% or less) or Dead (0). Temp HP does not count.
+ */
+export function healthDescription(hp: Hp): HealthDescription {
+  if (hp.current <= 0) return 'Dead'
+  // Compared as whole numbers so 9 of 10 is exactly 90%.
+  const scaled = hp.current * 100
+  if (scaled <= hp.max * 20) return 'Looking Rough'
+  if (scaled <= hp.max * 50) return 'Bloodied'
+  if (scaled < hp.max * 90) return 'Hurt'
+  return 'Healthy'
+}
+
+/** HP after `delta`: negative is damage, which temp HP soaks first; positive is healing, up to the max. */
+export function applyHpChange(hp: Hp, delta: number): Hp {
+  if (delta >= 0) return { ...hp, current: Math.min(hp.max, hp.current + delta) }
+  const damage = -delta
+  const soaked = Math.min(hp.temp, damage)
+  return { ...hp, temp: hp.temp - soaked, current: Math.max(0, hp.current - (damage - soaked)) }
+}
+
+/**
+ * Reads the HP box: `-7` is 7 damage, `+5` heals 5. A bare number is refused, so a typo never heals when the DM meant
+ * damage. Returns null for anything else.
+ */
+export function parseHpChange(text: string): number | null {
+  const match = /^\s*([+-])\s*(\d+)\s*$/.exec(text)
+  if (!match) return null
+  const amount = Number(match[2])
+  return match[1] === '-' ? -amount : amount
+}

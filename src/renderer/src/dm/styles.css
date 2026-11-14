@@ -146,6 +146,8 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .sb-section h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: #e8907c; border-bottom: 1px solid #8a3a2e; padding-bottom: 2px; }
 .sb-feature { margin: 0 0 6px; }
 .sb-feature-name { font-style: italic; }
+.sb-place { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.sb-place button { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; }
 .sb-attack { border-left: 3px solid var(--accent); padding-left: 7px; }
 .sb-attack-kind { color: var(--accent); }
 .sb-legendary, .sb-legendaryActions h4 { color: var(--gold); }
@@ -154,3 +156,57 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .sb-notes { margin: 0; white-space: pre-wrap; }
 .list li.faded { opacity: 0.55; }
 .token-stat-block { border-top: 1px solid var(--line); padding-top: 8px; }
+
+/* The combat tracker (ADR-0013). */
+.turn-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.combatant { border: 1px solid transparent; border-radius: 5px; padding: 2px 4px; }
+.combatant.active { box-shadow: inset 3px 0 0 var(--accent); background: #16303a; }
+.combatant.selected { border-color: var(--gold); }
+.combatant.dead { opacity: 0.5; }
+.combatant.dead .name { text-decoration: line-through; }
+.combatant.dragging { opacity: 0.4; }
+.combatant-line { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; }
+.combatant-line .name { flex: 1 1 90px; min-width: 90px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combatant-line .name.pc { cursor: default; font-style: italic; }
+.drag-handle { cursor: grab; color: var(--muted); display: inline-flex; }
+input.initiative { width: 48px; text-align: center; flex: none; }
+.hp-readout { font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap; }
+.hp-temp { color: var(--accent); }
+.hp-box { width: 52px; }
+.hp-box.invalid { border-color: var(--danger); }
+.health-word { font-size: 11px; padding: 1px 6px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.health-word.hidden { color: var(--muted); text-decoration: line-through; }
+.health-hurt { color: #e8d36a; }
+.health-bloodied { color: #f0a050; }
+.health-looking-rough, .health-dead { color: var(--danger); }
+.combatant-details { padding: 6px 0 4px 20px; display: flex; flex-direction: column; gap: 6px; }
+.condition-chips { list-style: none; margin: 2px 0 0 20px; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
+.condition-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; padding: 0 2px 0 6px; border-radius: 9px; background: #2b3a4a; }
+.condition-chip.tag { background: transparent; border: 1px dashed var(--muted); }
+.condition-ends { opacity: 0.7; }
+.chip-remove { background: none; border: 0; padding: 1px; color: inherit; cursor: pointer; }
+.condition-editor { margin: 4px 0 2px 20px; display: flex; flex-direction: column; gap: 4px; }
+.condition-toggles { display: flex; flex-wrap: wrap; gap: 3px; }
+.condition-toggle.on { background: var(--accent); color: #000; }
+.condition-duration input.rounds { width: 4em; }
+.ended-notice { margin: 4px 0; padding: 4px 6px; border-radius: 4px; background: #4a3b12; border-left: 3px solid var(--gold); font-size: 12px; }
+.hp-fields { gap: 8px; }
+.hp-field { display: flex; flex-direction: column; gap: 2px; }
+.hp-field input { width: 64px; }
+.saves-line strong { color: #e8907c; }
+.pc-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.pc-list .pc-name { flex: 1; min-width: 0; }
+.pc-list .row input { flex: 1; min-width: 0; }
+.combatant-line .name.lair { cursor: default; color: var(--gold); }
+.used-tick { font-size: 11px; gap: 2px; white-space: nowrap; }
+.used-tick.used { color: var(--muted); text-decoration: line-through; }
+.legendary-counter { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; }
+.legendary-counter .pip { width: 11px; height: 11px; min-width: 0; padding: 0; border-radius: 50%; border: 1px solid var(--gold); background: transparent; }
+.legendary-counter .pip.used { background: var(--gold); }
+.lair-list { padding: 0 0 4px 20px; }
+.lair-actions { margin-top: 6px; }
+.lair-actions summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.lair-actions li { display: flex; flex-wrap: wrap; gap: 4px; }
+.lair-actions .lair-action-name { flex: 1; min-width: 0; }
+.lair-actions textarea { flex: 1 1 100%; resize: vertical; }
+.lair-action-new { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }

@@ -1,4 +1,7 @@
-import type { CreatureSize, StatBlock } from './library'
+import type { HealthDescription, Hp } from './combat'
+import type { FiveECondition } from './conditions'
+import type { TurnBoundary, TurnEdge } from './turnExpiry'
+import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
 
 /** A point in Map pixels (the Map image's own pixel space). */
 export interface Point {
@@ -48,7 +51,22 @@ export interface EffectMarkerInput {
   colour?: string
   label?: string
   hiddenFromPlayers?: boolean
+  /**
+   * How long it lasts in Combat (ADR-0013): instantaneous (cleared when the turn moves on), or a number of Rounds,
+   * like a Condition's. Null drops the duration, so it stays until deleted. Ignored outside Combat. Not stored as
+   * given: see `EffectMarkerView.expiry`.
+   */
+  duration?: EffectDuration | null
 }
+
+/**
+ * An Effect Marker's duration: instantaneous, or `rounds` Rounds ending at the start (unless `at` says end) of the turn
+ * of `combatantId`, else of the caster (the Combatant of `tokenId`), else of whoever's turn it is.
+ */
+export type EffectDuration = 'instantaneous' | (Pick<TurnDuration, 'rounds'> & Partial<Pick<TurnDuration, 'combatantId' | 'at'>> & { tokenId?: string })
+
+/** When an Effect Marker placed in Combat is removed; `instantaneous` ones go without a notice. */
+export type EffectMarkerExpiry = TurnBoundary & { instantaneous?: true }
 
 export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind'>>
 
@@ -135,7 +153,7 @@ export type Command =
   | { type: 'zoomPlayerViewport'; zoom: number }
   /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
   | { type: 'fitPlayerViewportToMap' }
-  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number }
+  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
   /** The DM picks the Backdrop colour (`#rrggbb`); undoable. */
   | { type: 'setBackdropColour'; colour: string }
@@ -147,6 +165,51 @@ export type Command =
    * Ignored when `imageId` is not the current Map's.
    */
   | { type: 'provideMapPixels'; imageId: string; pixels: MapPixels }
+  /**
+   * Starts Combat (ADR-0013) at Round 1 with the given Tokens, or else the Tokens players can see, plus every PC of the
+   * Project. Monsters roll d20 + Dex modifier; `grouped` gives the Tokens of one Stat Block one roll and one turn.
+   */
+  | { type: 'startCombat'; tokenIds?: string[]; grouped?: boolean }
+  /** Ends Combat. HP stays on the Tokens and PCs stay in the Project. */
+  | { type: 'endCombat' }
+  /** Adds Tokens (rolling for each) or PCs of the Project to the Combat, placed by initiative. */
+  | { type: 'addToCombat'; tokenIds?: string[]; pcIds?: string[]; /** Brings back a Lair the DM took out. */ lair?: boolean }
+  | { type: 'removeCombatant'; combatantId: string }
+  /** Sets a Combatant's initiative (null: a PC's not typed yet) and moves it to its place in the turn order. */
+  | { type: 'setInitiative'; combatantId: string; initiative: number | null }
+  /** Moves a Combatant to `toIndex` in the turn order, as the DM drags it, keeping its initiative. */
+  | { type: 'moveCombatant'; combatantId: string; toIndex: number }
+  | { type: 'nextTurn' }
+  | { type: 'previousTurn' }
+  /** Damages (negative) or heals (positive) a monster Token; temp HP soaks damage first. */
+  | { type: 'changeHp'; tokenId: string; delta: number }
+  /** Sets a monster Token's current, max or temp HP. */
+  | { type: 'setHp'; tokenId: string; hp: Partial<Hp> }
+  /** Hides a monster Combatant's Health Description from players, or shows it again. */
+  | { type: 'setHealthHidden'; combatantId: string; hidden: boolean }
+  /** Adds a PC to the Project, and to the Combat if one is going on. */
+  | { type: 'addPc'; name: string }
+  | { type: 'renamePc'; pcId: string; name: string }
+  /** Removes a PC from the Project and from the Combat. */
+  | { type: 'removePc'; pcId: string }
+  /** Ticks (or clears) a monster Combatant's "Reaction used"; cleared at the start of its turn. */
+  | { type: 'setReactionUsed'; combatantId: string; used: boolean }
+  /** Sets how many legendary actions a monster Combatant has used since its turn, 0 to its legendaryActionsPerRound. */
+  | { type: 'setLegendaryActionsUsed'; combatantId: string; used: number }
+  /** Ticks (or clears) the Lair's "used this round"; cleared at the start of its turn. */
+  | { type: 'setLairUsed'; used: boolean }
+  /** Adds a lair action of the place itself to the Project; it joins the Lair of every Combat. */
+  | { type: 'addLairAction'; name: string; text: string }
+  | { type: 'updateLairAction'; lairActionId: string; name?: string; text?: string }
+  | { type: 'removeLairAction'; lairActionId: string }
+  /**
+   * Puts a 5e `condition` or a free-text `tag` on a Combatant, optionally ending at the start or end of the chosen
+   * Combatant's turn `rounds` Rounds on (1: its next turn). Returns the Condition's id.
+   */
+  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; tag?: string; ends?: TurnDuration }
+  | { type: 'removeCondition'; conditionId: string }
+  /** Gives a Condition a duration, or (null) takes it off. */
+  | { type: 'setConditionDuration'; conditionId: string; ends: TurnDuration | null }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
   /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
@@ -179,6 +242,8 @@ export interface EffectMarkerView {
   colour: string
   label: string
   hiddenFromPlayers: boolean
+  /** Set when it ends with a turn in Combat (ADR-0013). */
+  expiry?: EffectMarkerExpiry
   /** Sphere only: radius in Map pixels. */
   radiusPx?: number
   /** Outline in Map pixels (cone, line, cube; a sphere gets a circle via radiusPx). */
@@ -196,6 +261,25 @@ export interface PlayerTokenView {
   centre: Point
   /** Across, in Map pixels: its 5e size in Squares (Tiny is half a Square). */
   diameterPx: number
+  /** Its marks while its Token is a Combatant (ADR-0013); unset otherwise. */
+  marks?: TokenMarks
+}
+
+/** The Health Descriptions players see as a mark on a Token. Healthy and Hurt show nothing. */
+export type HealthMark = Extract<HealthDescription, 'Bloodied' | 'Looking Rough' | 'Dead'>
+
+/** What a Combatant's Token shows players: whose turn it is, and its health unless the DM hid it. */
+export interface TokenMarks {
+  /** In the turn being taken. */
+  active: boolean
+  health: HealthMark | null
+}
+
+/** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
+export interface DmTokenMarks extends TokenMarks {
+  hp: Hp
+  /** Its Conditions' labels, 5e ones and tags: one dot each. */
+  conditions: string[]
 }
 
 /** A Token as the DM Screen shows it. */
@@ -207,6 +291,92 @@ export interface TokenView extends PlayerTokenView {
   visibleToPlayers: boolean
   /** The copy of the Stat Block placed with it, without its Library image path. */
   statBlock: Omit<StatBlock, 'image'>
+  /** Its HP, starting at the Stat Block's; kept after Combat ends. */
+  hp: Hp
+  health: HealthDescription
+  /** Its Combatant while it is in the Combat, else null. */
+  combatantId: string | null
+  marks?: DmTokenMarks
+}
+
+/** A Combatant as the DM Screen's turn order shows it. */
+export interface CombatantView {
+  id: string
+  kind: 'monster' | 'pc' | 'lair'
+  /** The Token's name, the PC's, or "Lair". */
+  name: string
+  initiative: number | null
+  /** Monsters only. */
+  tokenId: string | null
+  /** PCs only. */
+  pcId: string | null
+  /** In the turn being taken. */
+  active: boolean
+  /** A monster on 0 HP; its turns are skipped. */
+  dead: boolean
+  /** Monsters only. */
+  hp: Hp | null
+  health: HealthDescription | null
+  healthHidden: boolean
+  /** Whether it has used its reaction; null unless it is a monster whose Stat Block has reactions. */
+  reactionUsed: boolean | null
+  /** Legendary actions used since its turn; null unless it is a monster whose Stat Block has legendary actions. */
+  legendary: { used: number; perRound: number } | null
+  /** The Lair only. */
+  lair: LairView | null
+  /** Its Conditions, in the order added. */
+  conditions: ConditionView[]
+}
+
+/** The Lair Combatant's list and its one "used this round" tick (ADR-0013). */
+export interface LairView {
+  used: boolean
+  /** Per Stat Block in the Combat with lair actions, in turn order and headed by its name, then the Project's own (name null). */
+  groups: { name: string | null; /** A Token of that Stat Block; null for the Project's own. */ tokenId: string | null; actions: StatBlockFeature[] }[]
+}
+
+/** A lair action the DM typed for the place itself, kept in the Project like PCs. */
+export interface LairActionView {
+  id: string
+  name: string
+  text: string
+}
+
+/** When a Condition or Effect Marker ends: at the start or end of a Combatant's turn, `rounds` Rounds on (1: its next turn). */
+export interface TurnDuration {
+  combatantId: string
+  at: TurnEdge
+  rounds: number
+}
+
+export interface ConditionView {
+  id: string
+  kind: '5e' | 'tag'
+  /** The 5e condition id, or the tag text. */
+  name: string
+  /** "Poisoned", or the tag text. */
+  label: string
+  /** At the start or end of that Combatant's turn in that Round; null without a duration. */
+  ends: { combatantId: string; combatantName: string; at: TurnEdge; round: number } | null
+}
+
+export interface CombatView {
+  round: number
+  grouped: boolean
+  /** In turn order. */
+  combatants: CombatantView[]
+  /** The Conditions and Effect Markers that ran out on the last Next turn, for the tracker's notice. */
+  ended: EndedView[]
+}
+
+/** A Condition (on the Combatant named) or Effect Marker (not an instantaneous one) whose duration ran out. */
+export type EndedView = { kind: 'condition'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
+
+/** A player character: a name only, kept in the Project between Combats. */
+export interface PcView {
+  id: string
+  name: string
+  inCombat: boolean
 }
 
 export interface PlayerViewportView {
@@ -227,6 +397,39 @@ export interface DisplaySettings {
   diagonalCm: number
   widthPx: number
   heightPx: number
+  /** The physical edge of the Player Display the Turn Order Strip sits on; unset means a short edge (`stripEdgeOf`). */
+  stripEdge?: StripEdge
+}
+
+/** A physical edge of the Player Display, as its panel pixels run (top is the row at y = 0). */
+export type StripEdge = 'top' | 'bottom' | 'left' | 'right'
+
+/** One Combatant on the Turn Order Strip: what players may see of it, never its initiative (ADR-0013). */
+export interface StripCombatantView {
+  id: string
+  kind: 'monster' | 'pc' | 'lair'
+  /** A monster's Token Label, a PC's name, or "Lair". */
+  name: string
+  /** A monster's Token colour (`#rrggbb`); null for PCs and the Lair. */
+  colour: string | null
+  /** A monster's Token Image (see `Session.tokenImageBytes`), or null. */
+  imageId: string | null
+  /** A monster's Health Description; null for PCs, the Lair, and a monster whose Health Description is hidden. */
+  health: HealthDescription | null
+  /** In the turn being taken. */
+  active: boolean
+  /** A Dead monster, greyed until the DM removes it. */
+  dead: boolean
+  /** The 5e conditions players see as icons; never free-text tags. */
+  conditions: FiveECondition[]
+}
+
+/** The Turn Order Strip (ADR-0013): live, while Combat is going on. */
+export interface TurnOrderStripView {
+  round: number
+  edge: StripEdge
+  /** In turn order, less Combatants whose Token players have not been Sent. */
+  combatants: StripCombatantView[]
 }
 
 export interface PlayerScreenModel {
@@ -250,6 +453,13 @@ export interface PlayerScreenModel {
   gridOverlay: boolean
   /** The Backdrop colour (`#rrggbb`) shown past the Map edge where a revealed Inverse Area reaches; null until sampled. */
   backdropColour: string | null
+  /** The Turn Order Strip while Combat is going on, else null. Live, without Send (ADR-0013). */
+  combat: TurnOrderStripView | null
+  /**
+   * The 5e conditions on each Combatant, by Combatant id, for the Turn Order Strip's icons (live, ADR-0013). Only PCs
+   * and Combatants whose Token players see; free-text tags never. Empty outside Combat.
+   */
+  combatConditions: Record<string, FiveECondition[]>
 }
 
 export interface AreaView {
@@ -281,6 +491,11 @@ export interface DmScreenModel {
   gridOverlay: { dm: boolean; player: boolean }
   /** The Backdrop colour (`#rrggbb`, null until sampled) and whether the DM picked it rather than it being sampled. */
   backdrop: { colour: string | null; custom: boolean }
+  /** The Combat going on, or null (ADR-0013). */
+  combat: CombatView | null
+  pcs: PcView[]
+  /** The Project's own lair actions, which join the Lair of every Combat. */
+  lairActions: LairActionView[]
   /** True while the Session has no pixels for the current Map; the DM Screen then provides them (provideMapPixels). */
   mapPixelsNeeded: boolean
   canUndo: boolean
