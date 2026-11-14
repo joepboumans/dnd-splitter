@@ -5,7 +5,7 @@ import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation, TokenChanges, TokenView } from '../../../core/types'
 import { tokenImageBlob } from '../render/tokenImage'
 import type { Dispatch } from '../../../shared/api'
-import { CombatPanel, CombatStartPanel, SavesLine } from './CombatPanel'
+import { CombatantPanel, CombatStartPanel, SavesLine } from './CombatPanel'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
 import { MarkerDuration } from './MarkerDuration'
@@ -87,24 +87,17 @@ export function ContextPanel(props: ContextPanelProps) {
       return (
         <>
           <TokenPanel key={view.token.id} model={model} token={view.token} dispatch={dispatch} onClose={clear} />
-          <CombatStartPanel model={model} dispatch={dispatch} selectedTokenId={view.token.id} />
+          {!model.combat && <CombatStartPanel model={model} dispatch={dispatch} selectedTokenId={view.token.id} />}
         </>
       )
-    case 'combat': {
-      const outsider = view.token && !view.token.combatantId ? view.token : null
-      return (
-        <>
-          {outsider && <TokenPanel key={outsider.id} model={model} token={outsider} dispatch={dispatch} onClose={clear} />}
-          <CombatPanel model={model} combat={model.combat!} dispatch={dispatch} token={view.token} setSelection={setSelection} />
-        </>
-      )
-    }
+    case 'combatant':
+      return <CombatantPanel key={view.combatant.id} combat={model.combat!} combatant={view.combatant} token={view.token} dispatch={dispatch} onClose={clear} />
     case 'tool':
       return <ToolPanel {...props} drawTarget={target} />
     case 'lists':
       return (
         <>
-          <CombatStartPanel model={model} dispatch={dispatch} />
+          {!model.combat && <CombatStartPanel model={model} dispatch={dispatch} />}
           <AreasListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <TokensListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
@@ -610,7 +603,7 @@ function TokenPanel({ model, token, dispatch, onClose }: { model: DmScreenModel;
 }
 
 /** An object URL for a Token Image of the Project, released when it changes or the panel closes. */
-function useTokenImageUrl(imageId: string | null): string | null {
+export function useTokenImageUrl(imageId: string | null): string | null {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     if (!imageId) return

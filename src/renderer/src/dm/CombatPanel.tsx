@@ -1,14 +1,14 @@
-// The combat tracker in the DM Screen's right panel (ADR-0013): Start combat and the PCs outside Combat, the turn order
-// during it. Every change here is live and undoable.
-import { ChevronLeft, ChevronRight, Eye, EyeOff, GripVertical, Swords, Tag, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+// The combat tracker (ADR-0013, ADR-0014): Start combat and the PCs in the right panel outside Combat; during it the
+// Tracker Bar below the top bar and the selected Combatant's panel on the right. Every change here is live and undoable.
+import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Eye, EyeOff, Swords, Tag, User, UserPlus, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { parseHpChange, sixSaves } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView, PcView, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { ConditionChips, ConditionEditor, EndedNotice } from './ConditionsEditor'
-import { Panel } from './panels'
-import { selectToken, type Selection } from './selectTool'
+import { Panel, useTokenImageUrl } from './panels'
+import { selectCombatant, type Selection } from './selectTool'
 import { Features, StatBlockView } from './StatBlockView'
 
 const SAVE_NAMES = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' } as const
@@ -93,135 +93,220 @@ function PcName({ pc, dispatch }: { pc: { id: string; name: string }; dispatch: 
   )
 }
 
-export interface CombatPanelProps {
+export interface TrackerBarProps {
   model: DmScreenModel
   combat: CombatView
   dispatch: Dispatch
-  /** The selected Token: its row expands to its Stat Block. */
-  token: TokenView | null
+  selection: Selection
   setSelection: (selection: Selection) => void
+  /** Next (1) or Previous (-1) turn, which also selects the new active Combatant (ADR-0014). */
+  onTurn: (step: 1 | -1) => void
 }
 
-/** During Combat: the Round, turn buttons and the turn order. */
-export function CombatPanel({ model, combat, dispatch, token, setSelection }: CombatPanelProps) {
+/**
+ * During Combat, below the top bar (ADR-0014): Round, Previous and Next; one chip per Combatant in turn order; then
+ * Add PC, Lair, the Turn Order Strip's swap-side button and End combat. Every other control is in the Combatant panel.
+ */
+export function TrackerBar({ model, combat, dispatch, selection, setSelection, onTurn }: TrackerBarProps) {
   const [dragged, setDragged] = useState<string | null>(null)
+  const chipsRef = useRef<HTMLOListElement>(null)
+  const activeId = combat.combatants.find((c) => c.active)?.id ?? null
+  // Keep the active chip in view when the chips overflow and the bar scrolls sideways.
+  useEffect(() => {
+    if (!activeId) return
+    chipsRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [activeId, combat.combatants.length])
+  const isSelected = (c: CombatantView) => (c.tokenId ? selection.tokenId === c.tokenId : selection.combatantId === c.id)
   return (
-    <Panel title={`Combat · Round ${combat.round}`} label="Combat">
-      <div className="row wrap">
-        <button onClick={() => dispatch({ type: 'previousTurn' })} title="Previous turn (Shift+N)" aria-label="Previous turn">
-          <ChevronLeft size={14} /> Previous
-        </button>
-        <button className="primary" onClick={() => dispatch({ type: 'nextTurn' })} title="Next turn (N)" aria-label="Next turn">
-          Next turn <ChevronRight size={14} />
-        </button>
-        <button className="danger" onClick={() => confirm('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)') && dispatch({ type: 'endCombat' })}>
-          End combat
-        </button>
+    <section className="tracker" aria-label="Tracker Bar">
+      <div className="tracker-bar">
+        <div className="tracker-turns">
+          <span className="tracker-round">Round {combat.round}</span>
+          <button className="icon" onClick={() => onTurn(-1)} title="Previous turn (Shift+N)" aria-label="Previous turn">
+            <ChevronLeft size={16} />
+          </button>
+          <button className="primary" onClick={() => onTurn(1)} title="Next turn (N)" aria-label="Next turn">
+            Next <ChevronRight size={14} />
+          </button>
+        </div>
+        <ol className="tracker-chips" aria-label="Turn order" ref={chipsRef}>
+          {combat.combatants.length === 0 && <li className="muted small tracker-empty">Nobody is in the turn order. Select a Token and press Add to combat, or add a PC.</li>}
+          {combat.combatants.map((c, index) => (
+            <CombatantChip
+              key={c.id}
+              combatant={c}
+              token={c.tokenId ? (model.tokens.find((t) => t.id === c.tokenId) ?? null) : null}
+              selected={isSelected(c)}
+              dragging={dragged === c.id}
+              onSelect={() => setSelection(selectCombatant(c))}
+              onDragStart={() => setDragged(c.id)}
+              onDragEnd={() => setDragged(null)}
+              onDrop={() => {
+                if (dragged && dragged !== c.id) dispatch({ type: 'moveCombatant', combatantId: dragged, toIndex: index })
+                setDragged(null)
+              }}
+            />
+          ))}
+        </ol>
+        <div className="tracker-actions">
+          <details className="tracker-menu">
+            <summary className="button" title="Add a PC to the turn order">
+              <UserPlus size={14} /> Add PC
+            </summary>
+            <div className="tracker-menu-body">
+              <PcList pcs={model.pcs} dispatch={dispatch} inCombat />
+            </div>
+          </details>
+          <details className="tracker-menu">
+            <summary className="button" title="Lair actions of this place">
+              <Castle size={14} /> Lair
+            </summary>
+            <div className="tracker-menu-body">
+              <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={lairCanBeAdded(model, combat)} open />
+            </div>
+          </details>
+          {/* TODO(#95): swap the Turn Order Strip to the opposite edge of the Player Screen. */}
+          <button className="icon" disabled aria-label="Swap the Turn Order Strip's side" title="Swap the Turn Order Strip to the other side (coming soon)">
+            <ArrowLeftRight size={16} />
+          </button>
+          <button className="danger" onClick={() => confirm('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)') && dispatch({ type: 'endCombat' })}>
+            End combat
+          </button>
+        </div>
       </div>
       <EndedNotice combat={combat} />
-      {combat.combatants.length === 0 && <p className="muted small">Nobody is in the turn order. Select a Token and press Add to combat, or add a PC.</p>}
-      <ol className="turn-order" aria-label="Turn order">
-        {combat.combatants.map((c, index) => (
-          <CombatantRow
-            key={c.id}
-            combatant={c}
-            combat={combat}
-            expanded={!!token && c.tokenId === token.id}
-            token={c.tokenId ? (model.tokens.find((t) => t.id === c.tokenId) ?? null) : null}
-            dispatch={dispatch}
-            onSelect={() => c.tokenId && setSelection(selectToken(c.tokenId))}
-            dragging={dragged === c.id}
-            onDragStart={() => setDragged(c.id)}
-            onDragEnd={() => setDragged(null)}
-            onDrop={() => {
-              if (dragged && dragged !== c.id) dispatch({ type: 'moveCombatant', combatantId: dragged, toIndex: index })
-              setDragged(null)
-            }}
-          />
-        ))}
-      </ol>
-      <PcList pcs={model.pcs} dispatch={dispatch} inCombat />
-      <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={lairCanBeAdded(model, combat)} />
-      <p className="muted small">Drag a row to reorder. Type -7 in a monster's HP box to damage it, +5 to heal. Tracker changes never wait for Send.</p>
-    </Panel>
+    </section>
   )
 }
 
-interface CombatantRowProps {
+interface CombatantChipProps {
   combatant: CombatantView
-  combat: CombatView
-  expanded: boolean
   token: TokenView | null
-  dispatch: Dispatch
-  onSelect: () => void
+  selected: boolean
   dragging: boolean
+  onSelect: () => void
   onDragStart: () => void
   onDragEnd: () => void
   onDrop: () => void
 }
 
-function CombatantRow({ combatant: c, combat, expanded, token, dispatch, onSelect, dragging, onDragStart, onDragEnd, onDrop }: CombatantRowProps) {
-  const [editingConditions, setEditingConditions] = useState(false)
-  const classes = ['combatant', c.active && 'active', c.dead && 'dead', expanded && 'selected', dragging && 'dragging'].filter(Boolean).join(' ')
+/** One Combatant in the Tracker Bar: only its quick readouts (ADR-0014). Click selects it; drag reorders. */
+function CombatantChip({ combatant: c, token, selected, dragging, onSelect, onDragStart, onDragEnd, onDrop }: CombatantChipProps) {
+  const imageUrl = useTokenImageUrl(token?.imageId ?? null)
+  const classes = ['chip', c.kind, c.active && 'active', c.dead && 'dead', selected && 'selected', dragging && 'dragging'].filter(Boolean).join(' ')
   return (
     <li
       className={classes}
       aria-label={c.name}
       aria-current={c.active ? 'step' : undefined}
+      draggable
+      title={`${c.name}${c.dead ? ' (Dead)' : ''}\nClick to select; drag to reorder`}
+      onClick={onSelect}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move'
+        onDragStart()
+      }}
+      onDragEnd={onDragEnd}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
         onDrop()
       }}
     >
-      <div className="combatant-line">
-        <span
-          className="drag-handle"
-          draggable
-          onDragStart={(e) => {
-            e.dataTransfer.effectAllowed = 'move'
-            onDragStart()
-          }}
-          onDragEnd={onDragEnd}
-          title="Drag to reorder"
-        >
-          <GripVertical size={14} />
+      <span className="chip-face" style={token && !imageUrl ? { background: token.colour } : undefined}>
+        {imageUrl ? <img src={imageUrl} alt="" /> : c.kind === 'pc' ? <User size={14} /> : c.kind === 'lair' ? <Castle size={14} /> : null}
+      </span>
+      <span className="chip-name">{c.name}</span>
+      {c.hp && (
+        <span className="hp-readout" title="Current / max HP (+ temp)">
+          {c.hp.current}/{c.hp.max}
+          {c.hp.temp > 0 && <span className="hp-temp"> +{c.hp.temp}</span>}
         </span>
-        <InitiativeField combatant={c} dispatch={dispatch} />
-        <span className={`name${c.kind === 'monster' ? '' : ` ${c.kind}`}`} onClick={onSelect} title={{ monster: 'Click to select its Token', pc: 'PC', lair: 'Lair actions' }[c.kind]}>
-          {c.name}
+      )}
+      {c.conditions.length > 0 && (
+        <span className="condition-dots" aria-label={`Conditions: ${c.conditions.map((k) => k.label).join(', ')}`}>
+          {c.conditions.map((k) => (
+            <span key={k.id} className={`condition-dot ${k.kind === 'tag' ? 'tag' : 'five-e'}`} title={k.label} />
+          ))}
         </span>
-        {c.hp && (
-          <span className="hp-readout" title="Current / max HP (+ temp)">
-            {c.hp.current}/{c.hp.max}
-            {c.hp.temp > 0 && <span className="hp-temp"> +{c.hp.temp}</span>}
-          </span>
-        )}
-        {c.tokenId && <HpBox tokenId={c.tokenId} name={c.name} dispatch={dispatch} />}
-        {c.health && <HealthToggle combatant={c} dispatch={dispatch} />}
-        {c.reactionUsed !== null && (
-          <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
-        )}
-        {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
-        {c.lair && <UsedTick label="Used this round" name={c.name} used={c.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />}
-        <button
-          className={`small${editingConditions ? ' on' : ''}`}
-          aria-label={`Conditions of ${c.name}`}
-          aria-expanded={editingConditions}
-          title="Conditions and tags"
-          onClick={() => setEditingConditions(!editingConditions)}
-        >
-          <Tag size={12} />
-        </button>
-        <button className="small" aria-label={`Take ${c.name} out of combat`} title="Take out of combat" onClick={() => dispatch({ type: 'removeCombatant', combatantId: c.id })}>
-          <X size={12} />
-        </button>
-      </div>
-      <ConditionChips combatant={c} dispatch={dispatch} />
-      {editingConditions && <ConditionEditor combatant={c} combat={combat} dispatch={dispatch} />}
-      {expanded && token && <CombatantDetails token={token} dispatch={dispatch} />}
-      {c.lair && <LairList lair={c.lair} />}
+      )}
     </li>
+  )
+}
+
+export interface CombatantPanelProps {
+  combat: CombatView
+  combatant: CombatantView
+  /** A monster's Token; null for a PC or the Lair, which get no Stat Block. */
+  token: TokenView | null
+  dispatch: Dispatch
+  onClose: () => void
+}
+
+/**
+ * The selected Combatant during Combat (ADR-0014): HP box, initiative, Conditions, counters, health toggle and "take
+ * out of combat" at the top, with the Stat Block below. Replaces the expanding turn-order row.
+ */
+export function CombatantPanel({ combat, combatant: c, token, dispatch, onClose }: CombatantPanelProps) {
+  const [editingConditions, setEditingConditions] = useState(false)
+  const imageUrl = useTokenImageUrl(token?.imageId ?? null)
+  const kind = { monster: '', pc: 'PC', lair: 'Lair' }[c.kind]
+  return (
+    <Panel
+      title={
+        <>
+          {c.name} {kind && <span className="muted small">{kind}</span>} {c.active && <span className="active-tag">Active</span>}
+        </>
+      }
+      label="Combatant"
+      onClose={onClose}
+    >
+      <div className="combatant-controls">
+        <div className="row wrap">
+          <label className="field-inline" title="Initiative">
+            <span className="muted small">Init</span>
+            <InitiativeField combatant={c} dispatch={dispatch} />
+          </label>
+          {c.tokenId && <HpBox tokenId={c.tokenId} name={c.name} dispatch={dispatch} />}
+          {c.health && <HealthToggle combatant={c} dispatch={dispatch} />}
+        </div>
+        {token && (
+          <div className="row hp-fields">
+            {(['current', 'max', 'temp'] as const).map((field) => (
+              <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
+            ))}
+          </div>
+        )}
+        <div className="row wrap">
+          {c.reactionUsed !== null && (
+            <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
+          )}
+          {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
+          {c.lair && <UsedTick label="Used this round" name={c.name} used={c.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />}
+          <button
+            className={`small${editingConditions ? ' on' : ''}`}
+            aria-label={`Conditions of ${c.name}`}
+            aria-expanded={editingConditions}
+            title="Conditions and tags"
+            onClick={() => setEditingConditions(!editingConditions)}
+          >
+            <Tag size={12} /> Conditions
+          </button>
+          <button className="small" aria-label={`Take ${c.name} out of combat`} title="Take out of combat" onClick={() => dispatch({ type: 'removeCombatant', combatantId: c.id })}>
+            <X size={12} /> Out of combat
+          </button>
+        </div>
+        <ConditionChips combatant={c} dispatch={dispatch} />
+        {editingConditions && <ConditionEditor combatant={c} combat={combat} dispatch={dispatch} />}
+      </div>
+      {token && (
+        <div className="token-stat-block">
+          <SavesLine token={token} />
+          <StatBlockView statBlock={token.statBlock} imageUrl={imageUrl} casterTokenId={token.id} />
+        </div>
+      )}
+      {c.lair && <LairList lair={c.lair} />}
+    </Panel>
   )
 }
 
@@ -289,21 +374,6 @@ function HealthToggle({ combatant: c, dispatch }: { combatant: CombatantView; di
     >
       {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {c.health}
     </button>
-  )
-}
-
-/** A selected monster's row, expanded: its HP fields, all six saves and its Stat Block. */
-function CombatantDetails({ token, dispatch }: { token: TokenView; dispatch: Dispatch }) {
-  return (
-    <div className="combatant-details">
-      <div className="row hp-fields">
-        {(['current', 'max', 'temp'] as const).map((field) => (
-          <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
-        ))}
-      </div>
-      <SavesLine token={token} />
-      <StatBlockView statBlock={token.statBlock} casterTokenId={token.id} />
-    </div>
   )
 }
 
@@ -386,7 +456,7 @@ function LairList({ lair }: { lair: LairView }) {
 }
 
 /** The Project's own lair actions, kept between Combats like PCs; they join the Lair of every Combat. */
-function LairActionList({ lairActions, dispatch, canAddLair }: { lairActions: LairActionView[]; dispatch: Dispatch; canAddLair?: boolean }) {
+function LairActionList({ lairActions, dispatch, canAddLair, open }: { lairActions: LairActionView[]; dispatch: Dispatch; canAddLair?: boolean; open?: boolean }) {
   const [name, setName] = useState('')
   const [text, setText] = useState('')
   const add = () => {
@@ -398,7 +468,7 @@ function LairActionList({ lairActions, dispatch, canAddLair }: { lairActions: La
     })
   }
   return (
-    <details className="lair-actions">
+    <details className="lair-actions" open={open}>
       <summary>Lair actions of this place ({lairActions.length})</summary>
       {lairActions.length > 0 && (
         <ul className="list compact" aria-label="Lair actions of this place">

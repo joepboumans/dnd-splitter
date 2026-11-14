@@ -34,8 +34,8 @@ test('Token marks: the DM sees the turn halo, players see Bloodied live until th
     }).toBe(true)
 
     // Damage reaches players at once, without Send.
-    const turnOrder = sidebar.getByRole('region', { name: 'Combat' }).getByRole('list', { name: 'Turn order' })
-    const goblin1 = turnOrder.getByRole('listitem', { name: 'Goblin 1' })
+    await dm.getByRole('region', { name: 'Tracker Bar' }).getByRole('listitem', { name: 'Goblin 1' }).click()
+    const goblin1 = sidebar.getByRole('region', { name: 'Combatant' })
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('-4')
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { AreaView, EffectMarkerView, TokenView } from '../../../core/types'
+import type { AreaView, CombatantView, EffectMarkerView, TokenView } from '../../../core/types'
 import { drawsNewArea, drawTarget, panelView, shapeCommand } from './contextPanel'
-import { emptySelection, selectAreas, selectMarker, selectToken } from './selectTool'
+import { emptySelection, selectAreas, selectCombatant, selectMarker, selectToken } from './selectTool'
 
 const area = (id: string, name: string): AreaView => ({ id, name, revealed: false, inverse: false, shapes: [] })
 const hall = area('hall', 'Entrance hall')
@@ -84,14 +84,52 @@ describe('what the right panel shows', () => {
 })
 
 describe('what the right panel shows during Combat', () => {
-  const fighting = { ...model, combat: { round: 1, grouped: false, combatants: [], ended: [] } }
+  const combatant = (id: string, kind: CombatantView['kind'], tokenId: string | null): CombatantView => ({
+    id,
+    kind,
+    name: id,
+    initiative: 10,
+    tokenId,
+    pcId: kind === 'pc' ? id : null,
+    active: false,
+    dead: false,
+    hp: null,
+    health: null,
+    healthHidden: false,
+    reactionUsed: null,
+    legendary: null,
+    lair: null,
+    conditions: [],
+  })
+  const grukk = combatant('c-grukk', 'monster', 'boss')
+  const mira = combatant('c-mira', 'pc', null)
+  const lair = combatant('c-lair', 'lair', null)
+  const minion: TokenView = { ...boss, id: 'minion', name: 'Snik' }
+  const fighting = {
+    ...model,
+    tokens: [{ ...boss, combatantId: 'c-grukk' }, minion],
+    combat: { round: 1, grouped: false, combatants: [grukk, mira, lair], ended: [] },
+  }
 
-  it('the turn order instead of the lists', () => {
-    expect(panelView(fighting, emptySelection, 'select')).toEqual({ kind: 'combat', token: null })
+  it('the lists with nothing selected: the turn order is in the Tracker Bar, not the right panel', () => {
+    expect(panelView(fighting, emptySelection, 'select')).toEqual({ kind: 'lists' })
   })
 
-  it('the turn order with the selected Token, which expands its row or offers Add to combat', () => {
-    expect(panelView(fighting, selectToken('boss'), 'select')).toEqual({ kind: 'combat', token: boss })
+  it("the Combatant panel for a selected Token in the turn order, with the Token's Stat Block", () => {
+    expect(panelView(fighting, selectToken('boss'), 'select')).toEqual({ kind: 'combatant', combatant: grukk, token: fighting.tokens[0] })
+  })
+
+  it('the Combatant panel without a Token for a selected PC or the Lair', () => {
+    expect(panelView(fighting, selectCombatant(mira), 'select')).toEqual({ kind: 'combatant', combatant: mira, token: null })
+    expect(panelView(fighting, selectCombatant(lair), 'select')).toEqual({ kind: 'combatant', combatant: lair, token: null })
+  })
+
+  it('the Token panel, which offers Add to combat, for a selected Token outside the turn order', () => {
+    expect(panelView(fighting, selectToken('minion'), 'select')).toEqual({ kind: 'token', token: minion })
+  })
+
+  it('the lists when the selected PC is no longer in the turn order', () => {
+    expect(panelView(fighting, { areaIds: [], markerId: null, combatantId: 'gone' }, 'select')).toEqual({ kind: 'lists' })
   })
 
   it('a selected Area or Effect Marker, and tool options, as outside Combat', () => {

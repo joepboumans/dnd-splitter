@@ -8,10 +8,11 @@ import { ToolRail } from './ToolRail'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { toolHelp, type HelpSection } from './help'
-import { clickArea, doubleClickArea, emptySelection, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, followTurn, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
 import type { Placing } from './tools'
 import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { ContextPanel } from './panels'
+import { TrackerBar } from './CombatPanel'
 import { LibraryDrawer } from './LibraryDrawer'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
@@ -57,7 +58,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal)' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
-      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select, clear calibration clicks and the selection. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select, clear calibration clicks and the selection (during Combat, back from the Combatant panel to the lists). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
@@ -110,11 +111,12 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Combat',
     rows: [
-      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts)' },
-      { keys: 'Shift+N', action: 'Previous turn' },
-      { keys: 'Click a turn order row', action: 'Select its Token; its row expands to its Stat Block and saves' },
-      { keys: 'Drag a turn order row', action: 'Move it in the turn order, keeping its initiative' },
-      { keys: '-7 / +5 in the HP box, Enter', action: 'Damage (temp HP soaks it first) or heal a monster' },
+      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). Selects the new active Combatant and opens its Combatant panel' },
+      { keys: 'Shift+N', action: 'Previous turn, selecting that Combatant the same way' },
+      { keys: 'Click a Tracker Bar chip', action: 'Select that Combatant (a monster\'s Token, as a click on the Map) and open its Combatant panel with its Stat Block and saves' },
+      { keys: 'Drag a Tracker Bar chip', action: 'Move it in the turn order, keeping its initiative' },
+      { keys: 'Esc / click empty Map', action: 'Close the Combatant panel and go back to the lists' },
+      { keys: '-7 / +5 in the HP box, Enter', action: 'Damage (temp HP soaks it first) or heal a monster (in its Combatant panel)' },
     ],
     notes: ['Tracker changes never wait for Send, and Ctrl+Z undoes them like any other edit.'],
   },
@@ -222,6 +224,8 @@ export function App() {
     viewRef.current = view
     const unsubscribers = [
       api.onDmModel((m) => {
+        // Current at once, not on the next render: the turn buttons read it as soon as their dispatch resolves.
+        modelRef.current = m
         setModel(m)
         view.setModel(m)
       }),
@@ -276,8 +280,14 @@ export function App() {
     const areaIds = current.areaIds.filter((id) => model.areas.some((a) => a.id === id))
     const markerId = current.markerId && model.effectMarkers.some((m) => m.id === current.markerId) ? current.markerId : null
     const tokenId = current.tokenId && model.tokens.some((t) => t.id === current.tokenId) ? current.tokenId : null
-    if (areaIds.length !== current.areaIds.length || markerId !== current.markerId || tokenId !== (current.tokenId ?? null)) {
-      setSelection({ areaIds, markerId, ...(tokenId ? { tokenId } : {}) })
+    const combatantId = current.combatantId && model.combat?.combatants.some((c) => c.id === current.combatantId) ? current.combatantId : null
+    if (
+      areaIds.length !== current.areaIds.length ||
+      markerId !== current.markerId ||
+      tokenId !== (current.tokenId ?? null) ||
+      combatantId !== (current.combatantId ?? null)
+    ) {
+      setSelection({ areaIds, markerId, ...(tokenId ? { tokenId } : {}), ...(combatantId ? { combatantId } : {}) })
     }
   }, [model, setSelection])
 
@@ -292,6 +302,19 @@ export function App() {
     const changes = `${unsent.count} Unsent Change${unsent.count === 1 ? '' : 's'}`
     if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
   }, [dispatch])
+
+  /**
+   * Next (1) or Previous (-1) turn (ADR-0014): then the new active Combatant is selected and its Combatant panel opens,
+   * whatever was selected. The Session sends the new model before it answers, so it is in `modelRef` by then.
+   */
+  const turn = useCallback(
+    (step: 1 | -1) => {
+      void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }).then((r) => {
+        if (r.ok) setSelection(followTurn(modelRef.current?.combat ?? null, selectionRef.current))
+      })
+    },
+    [dispatch, setSelection],
+  )
 
   const toggleHelp = useCallback(() => setOpenDialog((open) => (open === 'help' ? null : 'help')), [])
 
@@ -359,7 +382,7 @@ export function App() {
         setLibraryOpen((open) => !open)
       } else if (e.key.toLowerCase() === 'n' && !ctrl && !e.altKey) {
         // Combat turns (ADR-0013); does nothing outside Combat.
-        if (m?.combat) dispatch({ type: e.shiftKey ? 'previousTurn' : 'nextTurn' })
+        if (m?.combat) turn(e.shiftKey ? -1 : 1)
       } else if (!ctrl && !e.altKey) {
         const next = toolForKey(e.key, toolRef.current)
         if (next) setTool(next)
@@ -367,7 +390,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, centreOnMyView, send, setSelection, toggleHelp])
+  }, [dispatch, centreOnMyView, send, setSelection, toggleHelp, turn])
 
   useEffect(() => {
     if (!error) return
@@ -449,6 +472,7 @@ export function App() {
           </button>
         </div>
       </header>
+      {model?.combat && <TrackerBar model={model} combat={model.combat} dispatch={dispatch} selection={selection} setSelection={setSelection} onTurn={turn} />}
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
         {libraryOpen && <LibraryDrawer onClose={() => setLibraryOpen(false)} onPlace={(s) => void placeFromLibrary(s)} placingId={placing?.statBlock.id ?? null} />}
