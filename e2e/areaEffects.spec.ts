@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
+import type { StatBlock } from '../src/core/library'
 
 /** Test fixture: the sample Library has no Adult Red Dragon. */
-const adultRedDragon = {
+const adultRedDragon: StatBlock = {
   id: 'adult-red-dragon',
   name: 'Adult Red Dragon',
   size: 'huge',
@@ -12,7 +13,7 @@ const adultRedDragon = {
   speed: '40 ft., fly 80 ft.',
   abilities: { str: 27, dex: 10, con: 25, int: 16, wis: 13, cha: 21 },
   actions: [{ name: 'Fire Breath (Recharge 5–6)', text: 'The dragon exhales fire in a 60-foot cone. Each creature in that area must make a DC 21 Dexterity saving throw, taking 63 (18d6) fire damage on a failed save.' }],
-} as const
+}
 
 test("a Stat Block's place button puts a live Fire Breath cone at the dragon, pointing at the mouse; N clears it", () =>
   withApp(async (app, dm) => {
