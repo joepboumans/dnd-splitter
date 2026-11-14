@@ -111,6 +111,24 @@ describe('parseLibrary', () => {
     expect(parseLibrary(json).ok).toBe(false)
   })
 
+  it("reads an action's optional area effect and keeps it", () => {
+    const effect = { shape: 'cylinder', size: 10, damageType: 'fire', duration: 'Instantaneous' }
+    const parsed = parseLibrary(library([{ ...goblin, actions: [{ name: 'Flame Burst', text: 'Burns.', effect }, { name: 'Bite', text: 'Bites.' }] }]))
+
+    expect(parsed.ok && parsed.statBlocks[0].actions).toEqual([{ name: 'Flame Burst', text: 'Burns.', effect }, { name: 'Bite', text: 'Bites.' }])
+  })
+
+  it.each([
+    ['an unknown shape', { shape: 'blob', size: 10 }],
+    ['no size', { shape: 'cone' }],
+    ['an unknown damage type', { shape: 'cone', size: 15, damageType: 'bananas' }],
+    ['a width of 0', { shape: 'line', size: 30, width: 0 }],
+  ])('skips a Stat Block whose area effect has %s', (_case, effect) => {
+    const parsed = parseLibrary(library([{ ...goblin, actions: [{ name: 'Odd', text: '', effect }] }]))
+
+    expect(parsed.ok && parsed.errors[0].message).toContain('"effect"')
+  })
+
   it('reads the sample Library without errors', () => {
     const parsed = parseLibrary(JSON.stringify(sample))
 

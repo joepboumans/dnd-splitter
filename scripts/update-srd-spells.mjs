@@ -26,8 +26,14 @@ function lineWidth(spell) {
   return match ? Number(match[1]) : 5
 }
 
+/**
+ * Where the source's area disagrees with the spell's own description. Flame Strike gives the cylinder's height (40)
+ * where every other cylinder gives its radius; its text says "10-foot-radius, 40-foot-high cylinder".
+ */
+const CORRECTIONS = { 'Flame Strike': { size: 10 } }
+
 function trim(spell) {
-  const { type, size } = spell.area_of_effect
+  const { type, size } = { ...spell.area_of_effect, ...CORRECTIONS[spell.name] }
   const damageType = Array.isArray(spell.damage) ? spell.damage[0]?.damage_type?.index : spell.damage?.damage_type?.index
   return {
     name: spell.name,

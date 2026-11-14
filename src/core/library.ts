@@ -3,6 +3,8 @@
  * Parsing is lenient per Stat Block: one bad entry is reported and skipped, never hiding the others.
  */
 
+import { AREA_SHAPES, isDamageType, type FeatureEffect } from './areaEffects'
+
 export const LIBRARY_SCHEMA_VERSION = 1
 export const LIBRARY_FILE = 'library.json'
 export const LIBRARY_IMAGES_DIR = 'images'
@@ -18,6 +20,8 @@ export type AbilityScores = Record<Ability, number>
 export interface StatBlockFeature {
   name: string
   text: string
+  /** Its area, for placing an Effect Marker, when the text does not say it plainly (ADR-0013). */
+  effect?: FeatureEffect
 }
 
 /** The sections of named features, in the order a stat block lists them. */
@@ -189,13 +193,41 @@ function readDetails(entry: Record<string, unknown>): Partial<StatBlock> | strin
     if (value === undefined) continue
     if (!Array.isArray(value) || !value.every((f) => isRecord(f) && typeof f.name === 'string' && f.name.trim() && typeof f.text === 'string'))
       return `"${section}" must be a list of { "name", "text" }`
-    details[section] = value.map((f) => ({ name: f.name as string, text: f.text as string }))
+    const features: StatBlockFeature[] = []
+    for (const f of value as Record<string, unknown>[]) {
+      const feature: StatBlockFeature = { name: f.name as string, text: f.text as string }
+      if (f.effect !== undefined) {
+        const effect = readEffect(f.effect)
+        if (typeof effect === 'string') return `"effect" of "${feature.name}": ${effect}`
+        feature.effect = effect
+      }
+      features.push(feature)
+    }
+    details[section] = features
   }
   if (entry.legendaryActionsPerRound !== undefined) {
     if (!isPositiveWhole(entry.legendaryActionsPerRound)) return '"legendaryActionsPerRound" must be a whole number above 0'
     details.legendaryActionsPerRound = entry.legendaryActionsPerRound
   }
   return details
+}
+
+/** A feature's area effect, or what is wrong with it. */
+function readEffect(value: unknown): FeatureEffect | string {
+  if (!isRecord(value)) return 'must be an object with "shape" and "size"'
+  const { shape, size, width, damageType, duration } = value
+  if (!(AREA_SHAPES as readonly unknown[]).includes(shape)) return `"shape" must be one of ${AREA_SHAPES.join(', ')}`
+  if (!isPositiveWhole(size)) return '"size" must be a whole number of feet above 0'
+  if (width !== undefined && !isPositiveWhole(width)) return '"width" must be a whole number of feet above 0'
+  if (damageType !== undefined && !isDamageType(damageType)) return '"damageType" must be a 5e damage type, such as "fire"'
+  if (duration !== undefined && typeof duration !== 'string') return '"duration" must be text, such as "Up to 1 minute"'
+  return {
+    shape: shape as FeatureEffect['shape'],
+    size,
+    ...(width !== undefined ? { width: width as number } : {}),
+    ...(damageType !== undefined ? { damageType } : {}),
+    ...(duration !== undefined ? { duration: duration as string } : {}),
+  }
 }
 
 /** The Stat Block, or what is wrong with it. */

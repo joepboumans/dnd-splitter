@@ -16,6 +16,7 @@ describe('the Stat Block editor draft', () => {
       senses: 'darkvision 60 ft., passive Perception 9',
       challenge: '1/4 (50 XP)',
       traits: [{ name: 'Nimble Escape', text: 'Disengage or Hide as a bonus action.' }],
+      actions: [{ name: 'Flame Burst', text: 'Burns.', effect: { shape: 'sphere' as const, size: 10, damageType: 'fire' as const } }],
       legendaryActions: [{ name: 'Detect', text: 'Perception check.' }],
       legendaryActionsPerRound: 2,
       colour: '#5b8c3a',

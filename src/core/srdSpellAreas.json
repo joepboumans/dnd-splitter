@@ -34,7 +34,7 @@
     {"name":"Fire Shield","shape":"sphere","size":5,"damageType":"fire","duration":"10 minutes"},
     {"name":"Fire Storm","shape":"cube","size":100,"damageType":"fire","duration":"Instantaneous"},
     {"name":"Fireball","shape":"sphere","size":20,"damageType":"fire","duration":"Instantaneous"},
-    {"name":"Flame Strike","shape":"cylinder","size":40,"damageType":"fire","duration":"Instantaneous"},
+    {"name":"Flame Strike","shape":"cylinder","size":10,"damageType":"fire","duration":"Instantaneous"},
     {"name":"Fog Cloud","shape":"sphere","size":20,"duration":"Up to 1 hour"},
     {"name":"Forbiddance","shape":"cube","size":40000,"duration":"24 hours"},
     {"name":"Forcecage","shape":"cube","size":20,"duration":"1 hour"},

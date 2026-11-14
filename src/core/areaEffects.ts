@@ -1,0 +1,254 @@
+// Area effects on a Stat Block (ADR-0013): which actions, traits, lair actions and spells have an area, so the DM
+// can place an Effect Marker straight from them. Pure; the Stat Block view offers a "place" button per area found.
+import { normaliseRotation } from './effectMarkers'
+import { snapToGrid } from './grid'
+import srdSpellAreas from './srdSpellAreas.json'
+import type { Calibration, EffectKind, EffectMarkerInput, Point } from './types'
+
+/** An area's shape as a stat block or spell gives it. Cylinders are drawn as circles (spheres) from above. */
+export const AREA_SHAPES = ['sphere', 'cone', 'line', 'cube', 'cylinder'] as const
+export type AreaShape = (typeof AREA_SHAPES)[number]
+
+export const DAMAGE_TYPES = [
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
+] as const
+export type DamageType = (typeof DAMAGE_TYPES)[number]
+
+/**
+ * The optional per-feature `effect` field of the Library Schema, for when the text does not say the area plainly.
+ * `size` is a sphere's or cylinder's radius, a cone's or line's length, or a cube's side, in feet.
+ */
+export interface FeatureEffect {
+  shape: AreaShape
+  size: number
+  /** Line width in feet; 5 when left out. */
+  width?: number
+  damageType?: DamageType
+  /** As a spell gives it, such as "Up to 1 minute" or "Instantaneous" (the default). */
+  duration?: string
+}
+
+/** An area the DM can place as an Effect Marker. */
+export interface AreaEffect {
+  /** The Effect Marker's label: the action's name (without "(Recharge 5–6)" and the like) or the spell's. */
+  label: string
+  kind: EffectKind
+  sizeFt: number
+  /** Lines only. */
+  widthFt?: number
+  colour: string
+  damageType?: DamageType
+  /**
+   * How many Rounds it lasts: null when instantaneous (cleared when the turn moves on), left out when it has no
+   * duration in Rounds (such as "Until dispelled"), so it stays until the DM deletes it.
+   */
+  durationRounds?: number | null
+}
+
+/** The marker colour without a damage type: the Effect Marker tools' default orange. */
+export const NO_DAMAGE_COLOUR = '#ff7a1a'
+
+const DAMAGE_COLOURS: Record<DamageType, string> = {
+  acid: '#a3c814',
+  bludgeoning: '#9aa0a6',
+  cold: '#3d8bfd',
+  fire: '#e8452c',
+  force: '#d257e8',
+  lightning: '#ffd21f',
+  necrotic: '#6a3fa0',
+  piercing: '#9aa0a6',
+  poison: '#3fae49',
+  psychic: '#ff6fb5',
+  radiant: '#ffe88a',
+  slashing: '#9aa0a6',
+  thunder: '#7d6bf0',
+}
+
+/** The Effect Marker colour for a damage type: fire red, cold blue, poison green and so on. */
+export function damageColour(damageType: DamageType | undefined): string {
+  return damageType ? DAMAGE_COLOURS[damageType] : NO_DAMAGE_COLOUR
+}
+
+export const isDamageType = (value: unknown): value is DamageType => (DAMAGE_TYPES as readonly unknown[]).includes(value)
+
+const FEET = String.raw`\s*-?\s*(?:feet|foot|ft\.?)\s*-?\s*`
+const AREA_PATTERNS: { pattern: RegExp; area: (m: RegExpExecArray) => TextArea }[] = [
+  // "20-foot-radius sphere", "10-foot-radius, 40-foot-high cylinder", "30-ft.-radius sphere"
+  { pattern: new RegExp(String.raw`(\d+)${FEET}radius`, 'i'), area: (m) => ({ kind: 'sphere', sizeFt: Number(m[1]) }) },
+  { pattern: new RegExp(String.raw`(\d+)${FEET}cone`, 'i'), area: (m) => ({ kind: 'cone', sizeFt: Number(m[1]) }) },
+  // "30-foot line that is 5 feet wide"
+  {
+    pattern: new RegExp(String.raw`(\d+)${FEET}line(?:\s+that\s+is\s+(\d+)${FEET}wide)?`, 'i'),
+    area: (m) => ({ kind: 'line', sizeFt: Number(m[1]), widthFt: m[2] ? Number(m[2]) : 5 }),
+  },
+  // "a line 100 feet long and 5 feet wide"
+  {
+    pattern: new RegExp(String.raw`line\s+(\d+)${FEET}long\s+and\s+(\d+)${FEET}wide`, 'i'),
+    area: (m) => ({ kind: 'line', sizeFt: Number(m[1]), widthFt: Number(m[2]) }),
+  },
+  { pattern: new RegExp(String.raw`(\d+)${FEET}cube`, 'i'), area: (m) => ({ kind: 'cube', sizeFt: Number(m[1]) }) },
+]
+
+type TextArea = Pick<AreaEffect, 'kind' | 'sizeFt' | 'widthFt'>
+
+/** The first area a stat block text names, such as "60-foot cone" or "20-foot-radius sphere", or null. */
+export function areaFromText(text: string): TextArea | null {
+  let first: { index: number; area: TextArea } | null = null
+  for (const { pattern, area } of AREA_PATTERNS) {
+    const m = pattern.exec(text)
+    if (m && (!first || m.index < first.index)) first = { index: m.index, area: area(m) }
+  }
+  return first?.area ?? null
+}
+
+const ROUNDS_PER: Record<string, number> = { round: 1, minute: 10, hour: 600, day: 14400 }
+
+/**
+ * A spell duration in Rounds: null for "Instantaneous", 10 for "Up to 1 minute", and undefined when it is not a span
+ * of time ("Until dispelled", "Special").
+ */
+export function durationRounds(text: string): number | null | undefined {
+  if (/instantaneous/i.test(text)) return null
+  const m = /(\d+)\s*(round|minute|hour|day)s?/i.exec(text)
+  return m ? Number(m[1]) * ROUNDS_PER[m[2].toLowerCase()] : undefined
+}
+
+/** The first damage type a text deals, as in "taking 63 (18d6) fire damage". */
+function damageTypeIn(text: string): DamageType | undefined {
+  const pattern = /\b([a-z]+)\s+damage\b/gi
+  for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+    const type = m[1].toLowerCase()
+    if (isDamageType(type)) return type
+  }
+  return undefined
+}
+
+interface SrdSpell {
+  name: string
+  shape: string
+  size: number
+  width?: number
+  damageType?: string
+  duration: string
+}
+
+const SPELLS = (srdSpellAreas.spells as SrdSpell[]).map((s) => ({
+  ...s,
+  // Longest names first, so "delayed blast fireball" is found before "fireball" could take part of it.
+  pattern: new RegExp(String.raw`\b${s.name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\b`, 'i'),
+}))
+SPELLS.sort((a, b) => b.name.length - a.name.length)
+
+function fromShape(label: string, effect: FeatureEffect): AreaEffect {
+  const kind: EffectKind = effect.shape === 'cylinder' ? 'sphere' : effect.shape
+  const rounds = durationRounds(effect.duration ?? 'Instantaneous')
+  return {
+    label,
+    kind,
+    sizeFt: effect.size,
+    ...(kind === 'line' ? { widthFt: effect.width ?? 5 } : {}),
+    colour: damageColour(effect.damageType),
+    ...(effect.damageType ? { damageType: effect.damageType } : {}),
+    ...(rounds === undefined ? {} : { durationRounds: rounds }),
+  }
+}
+
+/** The area spells a Spellcasting text names, in the order it names them, from the built-in SRD 5.1 table. */
+function spellsIn(text: string): AreaEffect[] {
+  let rest = text
+  const found: { index: number; effect: AreaEffect }[] = []
+  for (const spell of SPELLS) {
+    const m = spell.pattern.exec(rest)
+    if (!m) continue
+    // Blank it out so a shorter name inside it ("fireball" in "delayed blast fireball") is not found again.
+    rest = rest.slice(0, m.index) + ' '.repeat(m[0].length) + rest.slice(m.index + m[0].length)
+    const damageType = isDamageType(spell.damageType) ? spell.damageType : undefined
+    const effect = fromShape(spell.name, { shape: spell.shape as AreaShape, size: spell.size, duration: spell.duration, ...(spell.width ? { width: spell.width } : {}), ...(damageType ? { damageType } : {}) })
+    found.push({ index: m.index, effect })
+  }
+  return found.sort((a, b) => a.index - b.index).map((f) => f.effect)
+}
+
+/** A feature's name as an Effect Marker label: "Fire Breath (Recharge 5–6)" is "Fire Breath". */
+function labelOf(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, '').trim() || name
+}
+
+/**
+ * The areas a feature can place, first match wins: its `effect` field, else the area its text names, else (for a
+ * Spellcasting feature) every area spell it lists that the SRD 5.1 table knows. Empty when it has no area.
+ */
+export function areaEffectsOf(feature: { name: string; text: string; effect?: FeatureEffect }): AreaEffect[] {
+  const label = labelOf(feature.name)
+  if (feature.effect) return [fromShape(label, feature.effect)]
+  const area = areaFromText(feature.text)
+  if (area) {
+    const damageType = damageTypeIn(feature.text)
+    return [{ label, ...area, colour: damageColour(damageType), ...(damageType ? { damageType } : {}), durationRounds: null }]
+  }
+  if (/spellcasting/i.test(feature.name)) return spellsIn(feature.text)
+  return []
+}
+
+/** Where an area effect lands: its Origin, its rotation and whether the Origin is kept Off-Grid. */
+export interface AreaPlacement {
+  origin: Point
+  rotation: number
+  offGrid: boolean
+}
+
+/**
+ * Where an area effect lands with the mouse at `pointer`. A cone or line starts at the edge of its caster's Token and
+ * points at the mouse; anything else (or a cone without a caster) is centred on the mouse, snapped to the nearest
+ * Grid intersection unless `offGrid` (Shift).
+ */
+export function placeAreaEffect(
+  effect: Pick<AreaEffect, 'kind'>,
+  pointer: Point,
+  caster: { centre: Point; diameterPx: number } | null,
+  calibration: Calibration,
+  offGrid = false,
+): AreaPlacement {
+  if (caster && (effect.kind === 'cone' || effect.kind === 'line')) {
+    const dx = pointer.x - caster.centre.x
+    const dy = pointer.y - caster.centre.y
+    const angle = dx || dy ? Math.atan2(dy, dx) : 0
+    const radius = caster.diameterPx / 2
+    return {
+      origin: { x: caster.centre.x + Math.cos(angle) * radius, y: caster.centre.y + Math.sin(angle) * radius },
+      rotation: normaliseRotation(Math.round((angle * 180) / Math.PI)),
+      offGrid: true,
+    }
+  }
+  return { origin: offGrid ? pointer : snapToGrid(pointer, calibration), rotation: 0, offGrid }
+}
+
+/** The Effect Marker an area effect places: named after it, coloured by its damage type, lasting as it lasts. */
+export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacement, casterTokenId?: string): EffectMarkerInput {
+  const { durationRounds } = effect
+  const duration: EffectMarkerInput['duration'] =
+    durationRounds === null ? 'instantaneous' : typeof durationRounds === 'number' ? { rounds: durationRounds, ...(casterTokenId ? { tokenId: casterTokenId } : {}) } : undefined
+  return {
+    kind: effect.kind,
+    origin: placement.origin,
+    ...(placement.offGrid ? { offGrid: true } : {}),
+    sizeFt: effect.sizeFt,
+    ...(effect.widthFt ? { widthFt: effect.widthFt } : {}),
+    rotation: placement.rotation,
+    colour: effect.colour,
+    label: effect.label,
+    ...(duration ? { duration } : {}),
+  }
+}
