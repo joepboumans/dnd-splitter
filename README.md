@@ -128,3 +128,10 @@ env GALLIUM_DRIVER=d3d12 LD_LIBRARY_PATH=/usr/lib/wsl/lib npm run dev -- -- --ig
 ```
 
 With more than one GPU, add `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`, or part of your GPU's name, to pick one.
+
+## Licence
+
+DnD Splitter is under the MIT licence (`LICENSE`). The built-in spell areas come from the SRD 5.1 via
+[5e-bits/5e-database](https://github.com/5e-bits/5e-database) (MIT; SRD content under the OGL 1.0a), and the sample
+Library from the SRD 5.1 (CC-BY-4.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); run
+`node scripts/update-srd-spells.mjs` to regenerate the spell table.
