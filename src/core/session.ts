@@ -908,12 +908,12 @@ export class Session {
       const facts = this.combatantFacts(c)
       const base = { id: c.id, kind: c.kind, active: active.includes(c), conditions: conditions[c.id] ?? [], dead: facts.dead }
       if (c.kind !== 'monster') {
-        combatants.push({ ...base, name: facts.name, colour: null, imageId: null, health: null })
+        combatants.push({ ...base, name: facts.name, health: null })
         continue
       }
       const sentToken = seen.get(c.tokenId)
       if (!sentToken) continue
-      combatants.push({ ...base, name: sentToken.label, colour: sentToken.colour, imageId: sentToken.imageId, health: c.healthHidden ? null : facts.health })
+      combatants.push({ ...base, name: sentToken.label, health: c.healthHidden ? null : facts.health })
     }
     return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants }
   }

@@ -69,9 +69,16 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     // Next turn, then Undo: the strip follows at once.
     const activeCard = strip.locator('[aria-current="step"]')
     const first = await activeCard.getAttribute('aria-label')
+    // Mark the card elements, to see that the turn moves the same ones (so the active card slides) rather than new ones.
+    await strip.getByRole('listitem').evaluateAll((els) => els.forEach((el) => ((el as HTMLElement).dataset.marked = el.getAttribute('aria-label')!)))
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect(activeCard).not.toHaveAttribute('aria-label', first!)
+    const marks = await strip.getByRole('listitem').evaluateAll((els) => els.map((el) => [(el as HTMLElement).dataset.marked, el.getAttribute('aria-label')]))
+    expect(marks.every(([mark, label]) => mark === label)).toBe(true)
+    // The newly active card slides out rather than jumping.
+    expect(await activeCard.evaluate((el) => getComputedStyle(el).transitionProperty)).toContain('top')
+    expect(await strip.getByRole('listitem', { name: first! }).getAttribute('aria-current')).toBeNull()
     await dm.keyboard.press('Control+z')
     await expect(activeCard).toHaveAttribute('aria-label', first!)
   }))

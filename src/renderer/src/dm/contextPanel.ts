@@ -1,5 +1,5 @@
 import type { AreaView, CombatantView, Command, DmScreenModel, EffectMarkerView, ShapeInput, TokenView } from '../../../core/types'
-import type { Selection } from './selectTool'
+import { isCombatantSelected, type Selection } from './selectTool'
 import { keepsOwnPanel, type Tool } from './tools/rail'
 
 export type PanelView =
@@ -48,14 +48,10 @@ export function panelView(
 ): PanelView {
   // These tools never act on (or change) the selection, so their options matter more than it does.
   if (keepsOwnPanel(tool)) return { kind: 'tool', tool }
-  const combatants = model.combat?.combatants ?? []
+  const combatant = model.combat?.combatants.find((c) => isCombatantSelected(selection, c))
   const token = selection.tokenId ? model.tokens?.find((t) => t.id === selection.tokenId) : undefined
-  if (token) {
-    const combatant = combatants.find((c) => c.tokenId === token.id)
-    return combatant ? { kind: 'combatant', combatant, token } : { kind: 'token', token }
-  }
-  const combatant = selection.combatantId ? combatants.find((c) => c.id === selection.combatantId) : undefined
-  if (combatant) return { kind: 'combatant', combatant, token: null }
+  if (token) return combatant ? { kind: 'combatant', combatant, token } : { kind: 'token', token }
+  if (combatant && !combatant.tokenId) return { kind: 'combatant', combatant, token: null }
   const marker = model.effectMarkers.find((m) => m.id === selection.markerId)
   if (marker) return { kind: 'marker', marker }
   const areas = model.areas.filter((a) => selection.areaIds.includes(a.id))

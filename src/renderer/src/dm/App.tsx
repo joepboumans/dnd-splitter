@@ -8,7 +8,7 @@ import { ToolRail } from './ToolRail'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { toolHelp, type HelpSection } from './help'
-import { clickArea, doubleClickArea, emptySelection, followTurn, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelection, selectAreas, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
 import type { Placing } from './tools'
 import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { ContextPanel } from './panels'
@@ -165,8 +165,11 @@ export function App() {
   openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
-  /** Set while a Next or Previous turn waits for its model, which may arrive before or after the dispatch answers. */
-  const followTurnRef = useRef(false)
+  /**
+   * While a Next or Previous turn waits for its model (which may arrive before or after the dispatch answers): the
+   * turn it was sent on, so only the model whose turn moved is followed, not an unrelated one arriving first.
+   */
+  const followTurnRef = useRef<{ from: string | null } | null>(null)
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -232,10 +235,13 @@ export function App() {
     const unsubscribers = [
       api.onDmModel((m) => {
         setModel(m)
-        // Next or Previous turn was sent: this is its model, so select its new active Combatant.
+        // Next or Previous turn was sent: once its model arrives, select its new active Combatant.
         if (followTurnRef.current) {
-          followTurnRef.current = false
-          setSelection(followTurn(m.combat ?? null, selectionRef.current))
+          const followed = followTurnAfter(followTurnRef.current.from, m.combat ?? null, selectionRef.current)
+          if (followed) {
+            followTurnRef.current = null
+            setSelection(followed)
+          }
         }
         view.setModel(m)
       }),
@@ -286,19 +292,8 @@ export function App() {
   // Drop selections that no longer exist (after undo, delete or opening another Project).
   useEffect(() => {
     if (!model) return
-    const current = selectionRef.current
-    const areaIds = current.areaIds.filter((id) => model.areas.some((a) => a.id === id))
-    const markerId = current.markerId && model.effectMarkers.some((m) => m.id === current.markerId) ? current.markerId : null
-    const tokenId = current.tokenId && model.tokens.some((t) => t.id === current.tokenId) ? current.tokenId : null
-    const combatantId = current.combatantId && model.combat?.combatants.some((c) => c.id === current.combatantId) ? current.combatantId : null
-    if (
-      areaIds.length !== current.areaIds.length ||
-      markerId !== current.markerId ||
-      tokenId !== (current.tokenId ?? null) ||
-      combatantId !== (current.combatantId ?? null)
-    ) {
-      setSelection({ areaIds, markerId, ...(tokenId ? { tokenId } : {}), ...(combatantId ? { combatantId } : {}) })
-    }
+    const pruned = pruneSelection(selectionRef.current, model)
+    if (pruned !== selectionRef.current) setSelection(pruned)
   }, [model, setSelection])
 
   /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
@@ -319,9 +314,10 @@ export function App() {
    */
   const turn = useCallback(
     (step: 1 | -1) => {
-      followTurnRef.current = true
+      const pending = { from: turnOf(modelRef.current?.combat ?? null) }
+      followTurnRef.current = pending
       void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }).then((r) => {
-        if (!r.ok) followTurnRef.current = false
+        if (!r.ok && followTurnRef.current === pending) followTurnRef.current = null
       })
     },
     [dispatch],

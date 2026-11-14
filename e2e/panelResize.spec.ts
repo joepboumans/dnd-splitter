@@ -51,6 +51,11 @@ test('the right panel and the Library drawer resize by their inner edge, within 
     await expect.poll(async () => (await box(sidebar)).width).toBe(280)
     await dragBy(dm, rightEdge, -120)
     await expect.poll(async () => (await box(sidebar)).width).toBe(400)
+    // The arrow keys move the edge too; the width is remembered once the key is let go.
+    await rightEdge.focus()
+    await dm.keyboard.press('ArrowLeft')
+    await dm.keyboard.press('ArrowLeft')
+    await expect.poll(async () => (await box(sidebar)).width).toBe(440)
 
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     const drawer = dm.getByRole('complementary', { name: 'Library' })
@@ -66,7 +71,7 @@ test('the right panel and the Library drawer resize by their inner edge, within 
     // The widths are app settings: the DM Screen gets them back after a reload, as after a restart.
     await dm.reload()
     await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await expect.poll(async () => (await box(dm.locator('.sidebar'))).width).toBe(400)
+    await expect.poll(async () => (await box(dm.locator('.sidebar'))).width).toBe(440)
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     await expect.poll(async () => (await box(dm.getByRole('complementary', { name: 'Library' }))).width).toBeCloseTo(drawerWidth - 60, 0)
   }))

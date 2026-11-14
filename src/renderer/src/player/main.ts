@@ -1,6 +1,7 @@
 // The Player Screen: display-only. It draws the Player Screen model and has no input handlers at all.
 import 'pixi.js/unsafe-eval'
 import { Application, Container, Graphics, Sprite, type Texture } from 'pixi.js'
+import { pixelsPerInch } from '../../../core/tableScale'
 import type { PlayerScreenModel, Rect } from '../../../core/types'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
@@ -64,7 +65,8 @@ async function start() {
     const width = display.widthPx * fit
     const height = display.heightPx * fit
     const box: Box = { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }
-    strip.draw(model.combat, box, fit, display.squarePx)
+    // Sized in inches at Table Scale, whatever the Player Zoom.
+    strip.draw(model.combat, box, fit, pixelsPerInch(display))
   }
 
   function layout() {

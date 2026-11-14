@@ -89,6 +89,8 @@ export class TurnOrderStrip {
   private readonly round = document.createElement('div')
   private readonly roundFace = face()
   private readonly list = document.createElement('ol')
+  /** Each Combatant's card, by Combatant id, kept from draw to draw. */
+  private cards = new Map<string, Card>()
 
   constructor() {
     const style = document.createElement('style')
@@ -111,6 +113,7 @@ export class TurnOrderStrip {
     this.root.hidden = !strip
     if (!strip) {
       this.list.replaceChildren()
+      this.cards.clear()
       return
     }
     const horizontal = strip.edge === 'top' || strip.edge === 'bottom'
@@ -138,43 +141,53 @@ export class TurnOrderStrip {
     place(this.round, this.roundFace, hand.round.start, hand.round.width, false, 0)
     this.roundFace.textContent = `Round ${strip.round}`
 
-    this.list.replaceChildren(
-      ...strip.combatants.map((c, i) => {
-        const { card, cardFace } = this.card(c)
-        const { start, raised, z } = hand.cards[i]
-        place(card, cardFace, start, width, raised, z)
-        return card
-      }),
-    )
+    // Each Combatant keeps its card element from draw to draw, so a turn moves the cards (and the active one slides
+    // out) rather than replacing them.
+    const cards = new Map<string, Card>()
+    const ordered = strip.combatants.map((c, i) => {
+      const kept = this.cards.get(c.id) ?? { card: document.createElement('li'), cardFace: face() }
+      cards.set(c.id, kept)
+      fill(kept, c)
+      const { start, raised, z } = hand.cards[i]
+      place(kept.card, kept.cardFace, start, width, raised, z)
+      return kept.card
+    })
+    this.cards = cards
+    // Only reorder the list when the turn order changed: moving an element would cut its slide short.
+    const inOrder = ordered.length === this.list.children.length && ordered.every((card, i) => this.list.children[i] === card)
+    if (!inOrder) this.list.replaceChildren(...ordered)
   }
+}
 
-  /** A card shows the name, Health Description and Condition icons, with no image or colour (ADR-0014). */
-  private card(c: StripCombatantView): { card: HTMLLIElement; cardFace: HTMLElement } {
-    const card = document.createElement('li')
-    card.className = 'card'
-    card.setAttribute('aria-label', c.name)
-    if (c.active) card.setAttribute('aria-current', 'step')
-    if (c.dead) card.classList.add('dead')
-    const cardFace = face()
-    const name = document.createElement('span')
-    name.className = 'name'
-    name.textContent = c.name
-    cardFace.append(name)
-    if (c.health) {
-      const health = document.createElement('span')
-      health.className = 'health'
-      health.textContent = c.health
-      cardFace.append(health)
-    }
-    if (c.conditions.length) {
-      const conditions = document.createElement('span')
-      conditions.className = 'conditions'
-      conditions.append(...c.conditions.map(conditionIcon))
-      cardFace.append(conditions)
-    }
-    card.append(cardFace)
-    return { card, cardFace }
+/** A Combatant's card and the part of it on the screen. */
+interface Card {
+  card: HTMLLIElement
+  cardFace: HTMLElement
+}
+
+/** Writes a Combatant's card: the name, Health Description and Condition icons, with no image or colour (ADR-0014). */
+function fill({ card, cardFace }: Card, c: StripCombatantView) {
+  card.className = c.dead ? 'card dead' : 'card'
+  card.setAttribute('aria-label', c.name)
+  if (c.active) card.setAttribute('aria-current', 'step')
+  else card.removeAttribute('aria-current')
+  const name = document.createElement('span')
+  name.className = 'name'
+  name.textContent = c.name
+  cardFace.replaceChildren(name)
+  if (c.health) {
+    const health = document.createElement('span')
+    health.className = 'health'
+    health.textContent = c.health
+    cardFace.append(health)
   }
+  if (c.conditions.length) {
+    const conditions = document.createElement('span')
+    conditions.className = 'conditions'
+    conditions.append(...c.conditions.map(conditionIcon))
+    cardFace.append(conditions)
+  }
+  if (cardFace.parentNode !== card) card.append(cardFace)
 }
 
 /** The part of a card on the screen while it is not raised; it turns 180° when the strip's text is flipped. */

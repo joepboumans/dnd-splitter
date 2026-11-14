@@ -44,4 +44,31 @@ describe('laying out the Turn Order Strip as a hand of cards', () => {
     expect(hand.round).toEqual({ start: 1925, width: 75 })
     expect(starts(hand)).toEqual([1812.5, 1700, 1587.5])
   })
+
+  it('never overlaps two cards so far that less than a quarter inch of one shows', () => {
+    // 25 cards squeezed onto 800 px would step 612.5 / 24 = 25.5 px; 26 would step 24.5, under the 25 px floor.
+    for (const count of [25, 26, 40]) {
+      const hand = handLayout({ count, activeIndex: 0, lengthPx: 800, inchPx: 100, flipped: false })
+      const distinct = [...new Set(starts(hand))].sort((a, b) => a - b)
+      for (let i = 1; i < distinct.length; i++) expect(distinct[i] - distinct[i - 1]).toBeGreaterThanOrEqual(25 - 1e-9)
+    }
+  })
+
+  it('with more Combatants than fit, keeps the active card and its neighbours in full view on the edge', () => {
+    // 40 cards on a 400 px edge: room for only 213.5 / 25 = 8 quarter-inch steps after the first card.
+    for (const activeIndex of [0, 1, 20, 38, 39]) {
+      const hand = handLayout({ count: 40, activeIndex, lengthPx: 400, inchPx: 100, flipped: false })
+      const active = hand.cards[activeIndex]
+      expect(active.start).toBeGreaterThanOrEqual(0)
+      expect(active.start + 125).toBeLessThanOrEqual(400)
+      expect(Math.max(...hand.cards.map((c) => c.z))).toBe(active.z)
+      // Its neighbours each show at least a quarter-inch sliver of their own, a step away.
+      for (const n of [activeIndex - 1, activeIndex + 1].filter((i) => i >= 0 && i < 40)) {
+        expect(Math.abs(hand.cards[n].start - active.start)).toBeGreaterThanOrEqual(25 - 1e-9)
+        const covering = hand.cards.filter((c) => c !== hand.cards[n] && c.start === hand.cards[n].start && c.z > hand.cards[n].z)
+        expect(covering).toEqual([])
+      }
+      for (const c of hand.cards) expect(c.start + 125).toBeLessThanOrEqual(400)
+    }
+  })
 })

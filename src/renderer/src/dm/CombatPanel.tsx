@@ -7,9 +7,10 @@ import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView, PcView, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { ConditionChips, ConditionEditor, EndedNotice } from './ConditionsEditor'
-import { Panel, useTokenImageUrl } from './panels'
-import { selectCombatant, type Selection } from './selectTool'
+import { Panel } from './Panel'
+import { isCombatantSelected, selectCombatant, type Selection } from './selectTool'
 import { Features, StatBlockView } from './StatBlockView'
+import { useTokenImageUrl } from './useTokenImageUrl'
 
 const SAVE_NAMES = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' } as const
 
@@ -116,7 +117,7 @@ export function TrackerBar({ model, combat, dispatch, selection, setSelection, o
     if (!activeId) return
     chipsRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [activeId, combat.combatants.length])
-  const isSelected = (c: CombatantView) => (c.tokenId ? selection.tokenId === c.tokenId : selection.combatantId === c.id)
+  const isSelected = (c: CombatantView) => isCombatantSelected(selection, c)
   return (
     <section className="tracker" aria-label="Tracker Bar">
       <div className="tracker-bar">
@@ -168,7 +169,7 @@ export function TrackerBar({ model, combat, dispatch, selection, setSelection, o
           <button
             className="icon"
             aria-label="Swap the Turn Order Strip's side"
-            title={`Swap side\nMove the Turn Order Strip to the opposite edge of the Player Screen`}
+            title={`Swap side\nMove the Turn Order Strip to the opposite edge of the Player Display`}
             onClick={() => dispatch({ type: 'swapStripSide' })}
           >
             <ArrowLeftRight size={16} />
