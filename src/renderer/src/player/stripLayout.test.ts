@@ -1,55 +1,47 @@
 import { describe, expect, it } from 'vitest'
-import { stripLayout } from './stripLayout'
+import { handLayout } from './stripLayout'
 
-const starts = (cards: { start: number }[]) => cards.map((c) => c.start)
-const fullSize = (cards: { full: boolean }[]) => cards.flatMap((c, i) => (c.full ? [i] : []))
+const starts = (hand: { cards: { start: number }[] }) => hand.cards.map((c) => c.start)
 
-describe('laying out the Turn Order Strip', () => {
-  it('puts every card full-size one after another when they all fit', () => {
-    const cards = stripLayout({ count: 3, activeIndex: 1, lengthPx: 400, cardPx: 100 })
-    expect(starts(cards)).toEqual([0, 100, 200])
-    expect(fullSize(cards)).toEqual([0, 1, 2])
+// At 100 px per inch a card is 125 px wide and 150 px deep, 75 px of it on the screen; the Round card is 75 px wide.
+describe('laying out the Turn Order Strip as a hand of cards', () => {
+  it('sizes every card from Table Scale: 1.25 in wide, 1.5 in deep, half of it showing', () => {
+    expect(handLayout({ count: 3, activeIndex: 0, lengthPx: 2000, inchPx: 100, flipped: false }).card).toEqual({ width: 125, depth: 150, shown: 75 })
+    expect(handLayout({ count: 3, activeIndex: 0, lengthPx: 2000, inchPx: 40, flipped: false }).card).toEqual({ width: 50, depth: 60, shown: 30 })
   })
 
-  it('when full, shows the active card a quarter of the way in, with the one before and the next two full-size', () => {
-    const cards = stripLayout({ count: 12, activeIndex: 5, lengthPx: 800, cardPx: 100 })
+  it('when the hand fits, starts with the Round card and overlaps each card on the one before by 10%', () => {
+    const hand = handLayout({ count: 3, activeIndex: 1, lengthPx: 2000, inchPx: 100, flipped: false })
 
-    expect(fullSize(cards)).toEqual([4, 5, 6, 7])
-    expect(starts(cards).slice(4, 8)).toEqual([100, 200, 300, 400])
+    expect(hand.round).toEqual({ start: 0, width: 75 })
+    // The Round card is overlapped by 10% of a card too: the first card starts 75 - 12.5 in.
+    expect(starts(hand)).toEqual([62.5, 175, 287.5])
+    // Each card lies over the one before it.
+    expect(hand.cards[0].z).toBeLessThan(hand.cards[2].z)
   })
 
-  it('stacks the rest like cards: each overlaps the next, all on the strip, the full-size ones on top', () => {
-    const cards = stripLayout({ count: 12, activeIndex: 5, lengthPx: 800, cardPx: 100 })
+  it('when the hand would overflow the edge, overlaps the cards more so the last one ends at the edge', () => {
+    // 10 cards at the 10% overlap need 62.5 + 9 * 112.5 + 125 = 1200 px; the edge is 800.
+    const hand = handLayout({ count: 10, activeIndex: 0, lengthPx: 800, inchPx: 100, flipped: false })
 
-    // Cards 0-3 share the 100 px before the full-size ones, 25 px of each showing; cards 8-11 share the last 300 px.
-    expect(starts(cards).slice(0, 4)).toEqual([0, 25, 50, 75])
-    expect(starts(cards).slice(8)).toEqual([475, 550, 625, 700])
-    for (const c of cards) {
-      expect(c.start).toBeGreaterThanOrEqual(0)
-      expect(c.start + 100).toBeLessThanOrEqual(800)
-    }
-    const z = cards.map((c) => c.z)
-    // Each stacked card lies under its neighbour nearer the active one; the active card is topmost.
-    expect(z[0]).toBeLessThan(z[3])
-    expect(z[3]).toBeLessThan(z[4])
-    expect(z[11]).toBeLessThan(z[8])
-    expect(z[8]).toBeLessThan(z[7])
-    expect(Math.max(...z)).toBe(z[5])
+    expect(hand.cards[0].start).toBe(62.5)
+    expect(hand.cards[1].start - hand.cards[0].start).toBeCloseTo(612.5 / 9)
+    expect(hand.cards[9].start + 125).toBeCloseTo(800)
   })
 
-  it('starts the full-size cards at the strip start when nothing is before them', () => {
-    const cards = stripLayout({ count: 10, activeIndex: 0, lengthPx: 600, cardPx: 100 })
+  it('slides only the active card out, and draws it over its neighbours', () => {
+    const hand = handLayout({ count: 6, activeIndex: 2, lengthPx: 500, inchPx: 100, flipped: false })
 
-    expect(fullSize(cards)).toEqual([0, 1, 2])
-    expect(starts(cards).slice(0, 3)).toEqual([0, 100, 200])
-    expect(cards.at(-1)!.start).toBeCloseTo(500)
+    expect(hand.cards.map((c) => c.raised)).toEqual([false, false, true, false, false, false])
+    expect(Math.max(...hand.cards.map((c) => c.z))).toBe(hand.cards[2].z)
+    expect(hand.cards[2].z).toBeGreaterThan(hand.cards[3].z)
   })
 
-  it('ends the full-size cards at the strip end on the last turns', () => {
-    const cards = stripLayout({ count: 10, activeIndex: 9, lengthPx: 600, cardPx: 100 })
+  it('flipped, runs from the other end, so it still reads left to right for the far side of the table', () => {
+    const hand = handLayout({ count: 3, activeIndex: 0, lengthPx: 2000, inchPx: 100, flipped: true })
 
-    expect(fullSize(cards)).toEqual([8, 9])
-    expect(starts(cards).slice(8)).toEqual([400, 500])
-    expect(cards[0].start).toBe(0)
+    // Mirrored along the 2000 px edge: the Round card at the right end, then the cards leftwards.
+    expect(hand.round).toEqual({ start: 1925, width: 75 })
+    expect(starts(hand)).toEqual([1812.5, 1700, 1587.5])
   })
 })

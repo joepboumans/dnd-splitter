@@ -178,6 +178,15 @@ export function PlayerScreenDialog({
             </button>
           ))}
         </div>
+        <label className="check" title="Turn the strip's text to read for players on the opposite side of the table. The order then runs from the other end.">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={display.stripFlipped === true}
+            onChange={(e) => dispatch({ type: 'setDisplay', stripFlipped: e.target.checked })}
+          />
+          Flip text
+        </label>
       </div>
       <label className="check">
         <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />
