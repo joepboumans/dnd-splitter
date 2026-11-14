@@ -168,7 +168,7 @@ export function TrackerBar({ model, combat, dispatch, selection, setSelection, o
           <button
             className="icon"
             aria-label="Swap the Turn Order Strip's side"
-            title={`Swap side\nMove the Turn Order Strip to the opposite edge of the Player Screen`}
+            title={`Swap side\nMove the Turn Order Strip to the opposite edge of the Player Display`}
             onClick={() => dispatch({ type: 'swapStripSide' })}
           >
             <ArrowLeftRight size={16} />
