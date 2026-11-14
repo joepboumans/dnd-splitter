@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { DEFAULT_PANEL_WIDTHS, usablePanelWidths, type PanelWidths } from '../shared/panelWidths'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../core/tableScale'
 
 /** Writes via a temp file and rename, so a crash mid-save never leaves a half-written Project. */
@@ -56,10 +57,12 @@ export interface Settings {
   diagonalUnit: DiagonalUnit
   /** The Library folder (ADR-0011), or null before the first use sets up the sample Library. */
   libraryFolder: string | null
+  /** How wide the DM dragged the right panel and the Library drawer (ADR-0014). */
+  panelWidths: PanelWidths
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -73,6 +76,7 @@ export function readSettings(path: string): Settings {
     resolutionOverride: usableResolution(saved.resolutionOverride),
     diagonalUnit: saved.diagonalUnit === 'cm' ? 'cm' : 'in',
     libraryFolder: typeof saved.libraryFolder === 'string' && saved.libraryFolder ? saved.libraryFolder : null,
+    panelWidths: usablePanelWidths(saved.panelWidths),
   }
 }
 

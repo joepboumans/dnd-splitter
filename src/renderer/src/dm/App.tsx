@@ -14,6 +14,8 @@ import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './plac
 import { ContextPanel } from './panels'
 import { TrackerBar } from './CombatPanel'
 import { LibraryDrawer } from './LibraryDrawer'
+import { PanelResizer } from './PanelResizer'
+import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/playerZoom'
@@ -125,6 +127,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Wheel', action: 'Zoom your own view (unless the Player Viewport tool is over the Player Viewport)' },
       { keys: 'Drag empty space / right-drag', action: 'Pan your view' },
+      { keys: 'Drag a panel\'s inner edge', action: 'Make the right panel or the Library wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too' },
     ],
   },
   {
@@ -150,6 +153,8 @@ export function App() {
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'help' | null>(null)
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
+  /** The right panel and Library drawer widths: the app's remembered ones, or the one being dragged. */
+  const [panelWidths, setPanelWidths] = useState<PanelWidths>(DEFAULT_PANEL_WIDTHS)
   /** The Stat Block the Place Token tool places. */
   const [placing, setPlacing] = useState<Placing | null>(null)
   /** The area the Place Area tool places, picked from a Token's Stat Block. */
@@ -404,6 +409,21 @@ export function App() {
     return () => clearTimeout(t)
   }, [error])
 
+  // The remembered widths arrive with the app status; each status is a new object, so follow the numbers only.
+  const savedRight = status?.panelWidths.rightPanel
+  const savedLibrary = status?.panelWidths.libraryDrawer
+  useEffect(() => {
+    if (savedRight !== undefined && savedLibrary !== undefined) setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary })
+  }, [savedRight, savedLibrary])
+  const resizer = (panel: ResizablePanel) => (
+    <PanelResizer
+      panel={panel}
+      width={panelWidths[panel]}
+      onResize={(width) => setPanelWidths((widths) => ({ ...widths, [panel]: width }))}
+      onCommit={(width) => void api.setPanelWidth(panel, width)}
+    />
+  )
+
   // The Player Display went away while the Player Screen was up and there are several monitors left to choose
   // from: open the Player Screen settings so the DM picks one there.
   const needsDisplayPick = status?.needsDisplayPick ?? false
@@ -481,7 +501,12 @@ export function App() {
       {model?.combat && <TrackerBar model={model} combat={model.combat} dispatch={dispatch} selection={selection} setSelection={setSelection} onTurn={turn} />}
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
-        {libraryOpen && <LibraryDrawer onClose={() => setLibraryOpen(false)} onPlace={(s) => void placeFromLibrary(s)} placingId={placing?.statBlock.id ?? null} />}
+        {libraryOpen && (
+          <>
+            <LibraryDrawer onClose={() => setLibraryOpen(false)} onPlace={(s) => void placeFromLibrary(s)} placingId={placing?.statBlock.id ?? null} width={panelWidths.libraryDrawer} />
+            {resizer('libraryDrawer')}
+          </>
+        )}
         <div className="map-host" ref={hostRef}>
           {!model?.map && (
             <div className="empty">
@@ -493,7 +518,8 @@ export function App() {
             </div>
           )}
         </div>
-        <aside className="sidebar">
+        {resizer('rightPanel')}
+        <aside className="sidebar" style={{ width: panelWidths.rightPanel }}>
           <PlaceEffectContext.Provider value={placeEffect}>
           {model && (
             <>
