@@ -132,4 +132,14 @@ describe('Token marks on the DM Screen', () => {
     expect(dmMarks(session, ogre1)?.health).toBe('Dead')
   })
 
+  it('puts one Condition dot per Condition on the Combatant, tags included', () => {
+    const session = arena(10)
+    const ogre1 = place(session, 150)
+    session.dispatch({ type: 'startCombat' })
+    const combatantId = session.dmModel().tokens[0].combatantId!
+    session.dispatch({ type: 'addCondition', combatantId, condition: 'prone' })
+    session.dispatch({ type: 'addCondition', combatantId, tag: 'Hexed' })
+
+    expect(dmMarks(session, ogre1)?.conditions).toEqual(['Prone', 'Hexed'])
+  })
 })

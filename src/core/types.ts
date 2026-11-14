@@ -251,7 +251,7 @@ export interface TokenMarks {
 /** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
 export interface DmTokenMarks extends TokenMarks {
   hp: Hp
-  /** One dot each; empty until Conditions are tracked. */
+  /** Its Conditions' labels, 5e ones and tags: one dot each. */
   conditions: string[]
 }
 

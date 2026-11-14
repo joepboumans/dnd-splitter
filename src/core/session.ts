@@ -1210,7 +1210,7 @@ export class Session {
       health: healthDescription(hp),
       combatantId: combatant?.id ?? null,
       ...(combatant && {
-        marks: { active: this.activeTurn().includes(combatant), health: healthDescription(hp) === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: [] },
+        marks: { active: this.activeTurn().includes(combatant), health: healthDescription(hp) === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
       }),
     }
   }
