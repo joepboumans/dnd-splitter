@@ -21,6 +21,7 @@ const SECTION_TITLES: Record<Exclude<FeatureSection, 'traits'>, string> = {
   bonusActions: 'Bonus Actions',
   reactions: 'Reactions',
   legendaryActions: 'Legendary Actions',
+  lairActions: 'Lair Actions',
 }
 
 /**
@@ -100,7 +101,7 @@ export function StatBlockView({ statBlock, imageUrl, casterTokenId }: { statBloc
           <Features features={s.traits} section="traits" casterTokenId={casterTokenId} />
         </>
       ) : null}
-      {(['actions', 'bonusActions', 'reactions', 'legendaryActions'] as const).map((section) =>
+      {(['actions', 'bonusActions', 'reactions', 'legendaryActions', 'lairActions'] as const).map((section) =>
         s[section]?.length ? (
           <section key={section} className={`sb-section sb-${section}`} aria-label={SECTION_TITLES[section]}>
             <h4>{SECTION_TITLES[section]}</h4>
@@ -160,9 +161,10 @@ function Line({ label, value }: { label: string; value: string }) {
 
 /**
  * A section's features; an attack's "Melee Weapon Attack:" lead-in is set apart so attacks read at a glance. Any
- * section shown through here gets the "place" buttons for areas.
+ * section shown through here gets the "place" buttons for areas: from the Token `casterTokenId`, or with null from no
+ * Token (a lair action of the place itself). Without it, no buttons.
  */
-function Features({ features, section, casterTokenId }: { features: StatBlockFeature[]; section: FeatureSection; casterTokenId?: string }) {
+export function Features({ features, section, casterTokenId }: { features: StatBlockFeature[]; section: FeatureSection; casterTokenId?: string | null }) {
   const place = useContext(PlaceEffectContext)
   return (
     <>
@@ -178,7 +180,7 @@ function Features({ features, section, casterTokenId }: { features: StatBlockFea
             ) : (
               feature.text
             )}
-            {place && casterTokenId && <PlaceButtons feature={feature} onPlace={(effect) => place(effect, casterTokenId)} />}
+            {place && casterTokenId !== undefined && <PlaceButtons feature={feature} onPlace={(effect) => place(effect, casterTokenId)} />}
           </p>
         )
       })}

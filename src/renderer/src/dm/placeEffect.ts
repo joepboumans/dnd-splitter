@@ -3,8 +3,11 @@
 import { createContext } from 'react'
 import type { AreaEffect } from '../../../core/areaEffects'
 
-/** Starts placing `effect` from the Token `casterTokenId`: cones and lines start at that Token. */
-export type PlaceEffect = (effect: AreaEffect, casterTokenId: string) => void
+/**
+ * Starts placing `effect` from the Token `casterTokenId`: cones and lines start at that Token. With null (a lair action
+ * of the place itself) everything follows the mouse.
+ */
+export type PlaceEffect = (effect: AreaEffect, casterTokenId: string | null) => void
 
 export const PlaceEffectContext = createContext<PlaceEffect | null>(null)
 
