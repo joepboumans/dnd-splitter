@@ -44,6 +44,9 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .map-host canvas { display: block; }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
 .sidebar { width: 330px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
+/* A panel's inner edge (ADR-0014): drag it to make the panel wider or narrower. It straddles the panel's border. */
+.panel-resizer { flex: none; width: 7px; margin: 0 -3px; position: relative; z-index: 2; cursor: col-resize; touch-action: none; }
+.panel-resizer:hover, .panel-resizer:focus-visible, .panel-resizer:active { background: var(--gold); opacity: 0.6; outline: none; }
 .panel { border-bottom: 1px solid var(--line); }
 .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; }
 .panel-title h2 { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

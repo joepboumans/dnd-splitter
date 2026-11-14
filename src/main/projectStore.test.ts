@@ -12,11 +12,11 @@ describe('app settings', () => {
   it('defaults to no resolution override and inches when the settings predate them', () => {
     writeFileSync(path, JSON.stringify({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7 }))
 
-    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null })
+    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: { rightPanel: 330, libraryDrawer: 380 } })
   })
 
   it('keeps the resolution override and diagonal unit across a restart', () => {
-    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib' })
+    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib', panelWidths: { rightPanel: 330, libraryDrawer: 380 } })
 
     expect(readSettings(path)).toMatchObject({ resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib' })
   })
@@ -25,5 +25,17 @@ describe('app settings', () => {
     writeFileSync(path, JSON.stringify({ resolutionOverride: { widthPx: -5, heightPx: 'x' }, diagonalUnit: 'furlongs' }))
 
     expect(readSettings(path)).toMatchObject({ resolutionOverride: null, diagonalUnit: 'in' })
+  })
+
+  it('remembers the right panel and Library drawer widths across a restart', () => {
+    writeSettings(path, { ...readSettings(path), panelWidths: { rightPanel: 520, libraryDrawer: 300 } })
+
+    expect(readSettings(path).panelWidths).toEqual({ rightPanel: 520, libraryDrawer: 300 })
+  })
+
+  it('brings a saved panel width it cannot use back within 280 to 700 px, or to the default', () => {
+    writeFileSync(path, JSON.stringify({ panelWidths: { rightPanel: 5000, libraryDrawer: 'wide' } }))
+
+    expect(readSettings(path).panelWidths).toEqual({ rightPanel: 700, libraryDrawer: 380 })
   })
 })

@@ -15,6 +15,7 @@ import { emptySelection, type Selection } from './selectTool'
 import type { PlacingEffect } from './placeEffect'
 import { createTool, markersAsDragged, pastDragThreshold, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import type { Tool } from './tools/rail'
+import { keepViewInPlace, type CanvasOrigin } from './stableView'
 
 export type { MapViewCallbacks }
 
@@ -83,6 +84,8 @@ export class MapView {
   private ready = false
   private destroyed = false
   private resizeObserver: ResizeObserver | null = null
+  /** Where the canvas was on the page at the last resize, to keep the Map in place when it moves. */
+  private canvasOrigin: CanvasOrigin | null = null
   /** What `drawMarkerLayer` last drew, so pointer moves that change nothing do not rebuild it. */
   private drawnMarkersKey: string | null = null
   /** Removes the window and document listeners `init` adds. */
@@ -123,8 +126,10 @@ export class MapView {
       return
     }
     this.host.appendChild(this.app.canvas)
-    // The host also changes size without the window resizing, as when the Library drawer opens or closes.
-    this.resizeObserver = new ResizeObserver(() => this.app.resize())
+    // The host also changes size without the window resizing: the Library drawer opens or closes, the Tracker Bar
+    // comes and goes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.
+    this.canvasOrigin = this.hostOrigin()
+    this.resizeObserver = new ResizeObserver(() => this.onHostResize())
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
@@ -258,6 +263,22 @@ export class MapView {
   /** Whether something is being drawn, dragged or clicked out on the Map, so Enter must not Send over it. */
   hasWorkInProgress(): boolean {
     return this.tool.busy()
+  }
+
+  private hostOrigin(): CanvasOrigin {
+    const { left, top } = this.host.getBoundingClientRect()
+    return { left, top }
+  }
+
+  private onHostResize() {
+    const origin = this.hostOrigin()
+    if (this.canvasOrigin) {
+      const { x, y } = keepViewInPlace(this.world.position, this.canvasOrigin, origin)
+      this.world.position.set(x, y)
+    }
+    this.canvasOrigin = origin
+    this.app.resize()
+    this.drawOverlays()
   }
 
   /** The Map point at the centre of the DM's view. */

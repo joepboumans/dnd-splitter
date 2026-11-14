@@ -18,6 +18,7 @@ const api: DndSplitterApi = {
   identifyDisplays: () => ipcRenderer.invoke(IPC.identifyDisplays),
   setResolutionOverride: (resolution) => ipcRenderer.invoke(IPC.setResolutionOverride, resolution),
   setDiagonalUnit: (unit) => ipcRenderer.invoke(IPC.setDiagonalUnit, unit),
+  setPanelWidth: (panel, width) => ipcRenderer.invoke(IPC.setPanelWidth, panel, width),
   loadLibrary: () => ipcRenderer.invoke(IPC.loadLibrary),
   chooseLibraryFolder: () => ipcRenderer.invoke(IPC.chooseLibraryFolder),
   libraryImageSource: (statBlockId) => ipcRenderer.invoke(IPC.libraryImageSource, statBlockId),
