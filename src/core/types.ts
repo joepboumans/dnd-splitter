@@ -1,5 +1,5 @@
 import type { HealthDescription, Hp } from './combat'
-import type { CreatureSize, StatBlock } from './library'
+import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
 
 /** A point in Map pixels (the Map image's own pixel space). */
 export interface Point {
@@ -156,7 +156,7 @@ export type Command =
   /** Ends Combat. HP stays on the Tokens and PCs stay in the Project. */
   | { type: 'endCombat' }
   /** Adds Tokens (rolling for each) or PCs of the Project to the Combat, placed by initiative. */
-  | { type: 'addToCombat'; tokenIds?: string[]; pcIds?: string[] }
+  | { type: 'addToCombat'; tokenIds?: string[]; pcIds?: string[]; /** Brings back a Lair the DM took out. */ lair?: boolean }
   | { type: 'removeCombatant'; combatantId: string }
   /** Sets a Combatant's initiative (null: a PC's not typed yet) and moves it to its place in the turn order. */
   | { type: 'setInitiative'; combatantId: string; initiative: number | null }
@@ -175,6 +175,16 @@ export type Command =
   | { type: 'renamePc'; pcId: string; name: string }
   /** Removes a PC from the Project and from the Combat. */
   | { type: 'removePc'; pcId: string }
+  /** Ticks (or clears) a monster Combatant's "Reaction used"; cleared at the start of its turn. */
+  | { type: 'setReactionUsed'; combatantId: string; used: boolean }
+  /** Sets how many legendary actions a monster Combatant has used since its turn, 0 to its legendaryActionsPerRound. */
+  | { type: 'setLegendaryActionsUsed'; combatantId: string; used: number }
+  /** Ticks (or clears) the Lair's "used this round"; cleared at the start of its turn. */
+  | { type: 'setLairUsed'; used: boolean }
+  /** Adds a lair action of the place itself to the Project; it joins the Lair of every Combat. */
+  | { type: 'addLairAction'; name: string; text: string }
+  | { type: 'updateLairAction'; lairActionId: string; name?: string; text?: string }
+  | { type: 'removeLairAction'; lairActionId: string }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
   /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
@@ -245,8 +255,8 @@ export interface TokenView extends PlayerTokenView {
 /** A Combatant as the DM Screen's turn order shows it. */
 export interface CombatantView {
   id: string
-  kind: 'monster' | 'pc'
-  /** The Token's name, or the PC's. */
+  kind: 'monster' | 'pc' | 'lair'
+  /** The Token's name, the PC's, or "Lair". */
   name: string
   initiative: number | null
   /** Monsters only. */
@@ -261,6 +271,26 @@ export interface CombatantView {
   hp: Hp | null
   health: HealthDescription | null
   healthHidden: boolean
+  /** Whether it has used its reaction; null unless it is a monster whose Stat Block has reactions. */
+  reactionUsed: boolean | null
+  /** Legendary actions used since its turn; null unless it is a monster whose Stat Block has legendary actions. */
+  legendary: { used: number; perRound: number } | null
+  /** The Lair only. */
+  lair: LairView | null
+}
+
+/** The Lair Combatant's list and its one "used this round" tick (ADR-0013). */
+export interface LairView {
+  used: boolean
+  /** Per Stat Block in the Combat with lair actions, in turn order and headed by its name, then the Project's own (name null). */
+  groups: { name: string | null; /** A Token of that Stat Block; null for the Project's own. */ tokenId: string | null; actions: StatBlockFeature[] }[]
+}
+
+/** A lair action the DM typed for the place itself, kept in the Project like PCs. */
+export interface LairActionView {
+  id: string
+  name: string
+  text: string
 }
 
 export interface CombatView {
@@ -352,6 +382,8 @@ export interface DmScreenModel {
   /** The Combat going on, or null (ADR-0013). */
   combat: CombatView | null
   pcs: PcView[]
+  /** The Project's own lair actions, which join the Lair of every Combat. */
+  lairActions: LairActionView[]
   /** True while the Session has no pixels for the current Map; the DM Screen then provides them (provideMapPixels). */
   mapPixelsNeeded: boolean
   canUndo: boolean

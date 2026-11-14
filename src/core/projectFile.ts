@@ -76,7 +76,7 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
   },
   // Format 9 adds the combat tracker (ADR-0013): the Combat going on, the Project's PCs and monster HP the DM changed.
   // Earlier Projects have none, so every Token is on its Stat Block's HP.
-  8: (state) => ({ ...state, prep: { ...(state.prep as object), combat: null, pcs: [], tokenHp: {} } }),
+  8: (state) => ({ ...state, prep: { ...(state.prep as object), combat: null, pcs: [], lairActions: [], tokenHp: {} } }),
 }
 
 function migrate(state: StoredState, fromVersion: number, hasMap: boolean): StoredState {
