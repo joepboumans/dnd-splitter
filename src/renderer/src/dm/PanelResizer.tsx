@@ -7,7 +7,7 @@ const KEY_STEP = 20
 
 /**
  * The drag handle on a panel's inner edge (ADR-0014). The panel follows the pointer while dragging (`onResize`); the
- * width is remembered once the DM lets go (`onCommit`).
+ * width is remembered once the DM lets go (`onCommit`), of the pointer or of an arrow key.
  */
 export function PanelResizer({ panel, width, onResize, onCommit }: { panel: ResizablePanel; width: number; onResize: (width: number) => void; onCommit: (width: number) => void }) {
   const drag = useRef<{ x: number; width: number; last: number } | null>(null)
@@ -16,6 +16,14 @@ export function PanelResizer({ panel, width, onResize, onCommit }: { panel: Resi
     const { last, width: start } = drag.current
     drag.current = null
     if (last !== start) onCommit(last)
+  }
+  /** The width the arrow keys have moved the edge to, remembered once the key is let go (not on every repeat). */
+  const keyed = useRef<number | null>(null)
+  const endKeys = () => {
+    if (keyed.current === null) return
+    const last = keyed.current
+    keyed.current = null
+    onCommit(last)
   }
   return (
     <div
@@ -49,9 +57,13 @@ export function PanelResizer({ panel, width, onResize, onCommit }: { panel: Resi
         e.preventDefault()
         e.stopPropagation()
         const next = draggedPanelWidth(panel, width, dx)
+        keyed.current = next
         onResize(next)
-        onCommit(next)
       }}
+      onKeyUp={(e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') endKeys()
+      }}
+      onBlur={endKeys}
     />
   )
 }
