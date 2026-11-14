@@ -53,13 +53,17 @@ export interface EffectMarkerInput {
   hiddenFromPlayers?: boolean
   /**
    * How long it lasts in Combat (ADR-0013): instantaneous (cleared when the turn moves on), or a number of Rounds,
-   * ending at the start of the caster's turn (the Combatant of `tokenId`, else whoever's turn it is). Null drops the
-   * duration, so it stays until deleted. Ignored outside Combat. Not stored as given: see `EffectMarkerView.expiry`.
+   * like a Condition's. Null drops the duration, so it stays until deleted. Ignored outside Combat. Not stored as
+   * given: see `EffectMarkerView.expiry`.
    */
   duration?: EffectDuration | null
 }
 
-export type EffectDuration = 'instantaneous' | { rounds: number; tokenId?: string }
+/**
+ * An Effect Marker's duration: instantaneous, or `rounds` Rounds ending at the start (unless `at` says end) of the turn
+ * of `combatantId`, else of the caster (the Combatant of `tokenId`), else of whoever's turn it is.
+ */
+export type EffectDuration = 'instantaneous' | (Pick<TurnDuration, 'rounds'> & Partial<Pick<TurnDuration, 'combatantId' | 'at'>> & { tokenId?: string })
 
 /** When an Effect Marker placed in Combat is removed; `instantaneous` ones go without a notice. */
 export type EffectMarkerExpiry = TurnBoundary & { instantaneous?: true }
@@ -202,10 +206,10 @@ export type Command =
    * Puts a 5e `condition` or a free-text `tag` on a Combatant, optionally ending at the start or end of the chosen
    * Combatant's turn `rounds` Rounds on (1: its next turn). Returns the Condition's id.
    */
-  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; tag?: string; ends?: ConditionDuration }
+  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; tag?: string; ends?: TurnDuration }
   | { type: 'removeCondition'; conditionId: string }
   /** Gives a Condition a duration, or (null) takes it off. */
-  | { type: 'setConditionDuration'; conditionId: string; ends: ConditionDuration | null }
+  | { type: 'setConditionDuration'; conditionId: string; ends: TurnDuration | null }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
   /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
@@ -338,8 +342,8 @@ export interface LairActionView {
   text: string
 }
 
-/** When a Condition ends: at the start or end of a Combatant's turn, `rounds` Rounds on (1: its next turn). */
-export interface ConditionDuration {
+/** When a Condition or Effect Marker ends: at the start or end of a Combatant's turn, `rounds` Rounds on (1: its next turn). */
+export interface TurnDuration {
   combatantId: string
   at: TurnEdge
   rounds: number

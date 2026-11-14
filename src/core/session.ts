@@ -38,7 +38,7 @@ import type {
   CombatView,
   Command,
   LairView,
-  ConditionDuration,
+  TurnDuration,
   ConditionView,
   CommandResult,
   DisplaySettings,
@@ -653,7 +653,7 @@ export class Session {
       }
       case 'setConditionDuration': {
         const condition = this.condition(command.conditionId)
-        if (command.ends) condition.ends = this.conditionEnds(command.ends)
+        if (command.ends) condition.ends = this.turnBoundary(command.ends)
         else delete condition.ends
         return {}
       }
@@ -1090,6 +1090,11 @@ export class Session {
     return c
   }
 
+  /** The monster Combatant of a Token, while it is in the Combat. */
+  private combatantOfToken(tokenId: string): MonsterCombatant | undefined {
+    return this.prep.combat?.combatants.find((c): c is MonsterCombatant => c.kind === 'monster' && c.tokenId === tokenId)
+  }
+
   private lairAction(id: string): LairAction {
     const action = this.prep.lairActions.find((a) => a.id === id)
     if (!action) throw new Error(`No lair action with id ${id}`)
@@ -1234,7 +1239,7 @@ export class Session {
   private addCondition(command: Extract<Command, { type: 'addCondition' }>): string {
     const combat = this.combat()
     const combatantId = this.combatant(command.combatantId).id
-    const ends = command.ends && this.conditionEnds(command.ends)
+    const ends = command.ends && this.turnBoundary(command.ends)
     const base = { id: this.newId('condition'), combatantId, ...(ends ? { ends } : {}) }
     let condition: Condition
     if (command.condition !== undefined) {
@@ -1251,7 +1256,8 @@ export class Session {
     return condition.id
   }
 
-  private conditionEnds(duration: ConditionDuration): TurnBoundary {
+  /** When a Condition or Effect Marker with this duration, set now, ends. */
+  private turnBoundary(duration: TurnDuration): TurnBoundary {
     if (duration.at !== 'start' && duration.at !== 'end') throw new Error('A duration ends at the start or end of a turn')
     return boundaryAfter(this.combat(), this.combatant(duration.combatantId).id, duration.at, duration.rounds)
   }
@@ -1454,8 +1460,8 @@ export class Session {
     if (!combat.activeId) return null
     // Instantaneous: done once the turn it was placed in ends.
     if (duration === 'instantaneous') return { combatantId: combat.activeId, at: 'end', round: combat.round, instantaneous: true }
-    const caster = combat.combatants.find((c) => c.kind === 'monster' && c.tokenId === duration.tokenId)
-    return boundaryAfter(combat, caster?.id ?? combat.activeId, 'start', duration.rounds)
+    const caster = duration.tokenId === undefined ? undefined : this.combatantOfToken(duration.tokenId)
+    return this.turnBoundary({ combatantId: duration.combatantId ?? caster?.id ?? combat.activeId, at: duration.at ?? 'start', rounds: duration.rounds })
   }
 
   /**

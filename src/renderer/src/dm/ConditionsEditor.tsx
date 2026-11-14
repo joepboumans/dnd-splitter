@@ -3,8 +3,9 @@
 import { Bell, X } from 'lucide-react'
 import { useState } from 'react'
 import { FIVE_E_CONDITIONS, fiveELabel } from '../../../core/conditions'
-import type { CombatantView, CombatView, ConditionDuration, ConditionView } from '../../../core/types'
+import type { CombatantView, CombatView, ConditionView, TurnDuration } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
+import { TurnDurationFields, wholeRounds } from './TurnDurationFields'
 
 /** "until the start of Goblin 2's turn, Round 3". */
 function endsText(ends: NonNullable<ConditionView['ends']>): string {
@@ -36,11 +37,9 @@ export function ConditionChips({ combatant: c, dispatch }: { combatant: Combatan
 export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant: CombatantView; combat: CombatView; dispatch: Dispatch }) {
   const [tag, setTag] = useState('')
   const [timed, setTimed] = useState(false)
-  const [until, setUntil] = useState(c.id)
-  const [at, setAt] = useState<'start' | 'end'>('end')
-  const [rounds, setRounds] = useState(1)
-  const target = combat.combatants.some((x) => x.id === until) ? until : c.id
-  const ends: ConditionDuration | undefined = timed ? { combatantId: target, at, rounds: Math.max(1, Math.round(rounds) || 1) } : undefined
+  const [duration, setDuration] = useState<TurnDuration>({ combatantId: c.id, at: 'end', rounds: 1 })
+  const shown = combat.combatants.some((x) => x.id === duration.combatantId) ? duration : { ...duration, combatantId: c.id }
+  const ends: TurnDuration | undefined = timed ? wholeRounds(shown) : undefined
   const addTag = () => {
     if (!tag.trim()) return
     void dispatch({ type: 'addCondition', combatantId: c.id, tag, ...(ends ? { ends } : {}) }).then((r) => r.ok && setTag(''))
@@ -73,21 +72,7 @@ export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant:
           <input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} aria-label="Ends after a duration" />
           Ends at the
         </label>
-        <select value={at} disabled={!timed} aria-label="Start or end of the turn" onChange={(e) => setAt(e.target.value as 'start' | 'end')}>
-          <option value="start">start</option>
-          <option value="end">end</option>
-        </select>
-        <span>of</span>
-        <select value={target} disabled={!timed} aria-label="Whose turn" onChange={(e) => setUntil(e.target.value)}>
-          {combat.combatants.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </select>
-        <span>'s turn after</span>
-        <input className="rounds" type="number" min={1} value={rounds} disabled={!timed} aria-label="Rounds" onChange={(e) => setRounds(Number(e.target.value))} />
-        <span>Round{rounds === 1 ? '' : 's'}</span>
+        <TurnDurationFields value={shown} combat={combat} disabled={!timed} onChange={setDuration} />
       </div>
     </div>
   )

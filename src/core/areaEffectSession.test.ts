@@ -190,6 +190,42 @@ describe('Effect Markers placed in Combat expire', () => {
     expect(markerLabels(session)).toEqual([])
   })
 
+  it("the DM can pick whose turn ends it, and whether at its start or end, like a Condition's", () => {
+    const { session, mageId, dragonId } = arena()
+    session.dispatch({ type: 'startCombat' })
+    const marker = placeFrom(session, mageId, effect(mage, 'Fireball'), { x: 500, y: 500 })
+    const dragon = session.dmModel().combat!.combatants.find((c) => c.tokenId === dragonId)!
+
+    session.dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { duration: { rounds: 1, combatantId: dragon.id, at: 'end' } } })
+
+    // Round 1, the Mage's turn: the dragon's next turn is still this Round.
+    expect(session.dmModel().effectMarkers[0].expiry).toEqual({ combatantId: dragon.id, at: 'end', round: 1 })
+    session.dispatch({ type: 'nextTurn' })
+    expect(markerLabels(session)).toEqual(['Fireball'])
+    session.dispatch({ type: 'nextTurn' })
+    expect(markerLabels(session)).toEqual([])
+  })
+
+  it("a placed one with a duration defaults to the start of its caster's turn", () => {
+    const { session, mageId } = arena()
+    session.dispatch({ type: 'startCombat' })
+    const mageCombatant = session.dmModel().combat!.combatants.find((c) => c.tokenId === mageId)!
+
+    const web = placeFrom(session, mageId, { ...effect(mage, 'Fireball'), label: 'Web', durationRounds: 1 }, { x: 500, y: 500 })
+
+    expect(web.expiry).toEqual({ combatantId: mageCombatant.id, at: 'start', round: 2 })
+  })
+
+  it("a duration read as \"until the end of its next turn\" ends at the end of its caster's next turn", () => {
+    const { session, dragonId } = arena()
+    session.dispatch({ type: 'startCombat' })
+    const dragonCombatant = session.dmModel().combat!.combatants.find((c) => c.tokenId === dragonId)!
+
+    const cloud = placeFrom(session, dragonId, { ...effect(adultRedDragon, 'Fire Breath'), durationRounds: 1, durationAt: 'end' }, { x: 650, y: 150 })
+
+    expect(cloud.expiry).toEqual({ combatantId: dragonCombatant.id, at: 'end', round: 1 })
+  })
+
   it('outside Combat it has no expiry and stays until deleted', () => {
     const { session, mageId } = arena()
 
