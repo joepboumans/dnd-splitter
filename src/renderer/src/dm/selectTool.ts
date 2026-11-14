@@ -1,10 +1,12 @@
-import type { Command } from '../../../core/types'
+import type { CombatantView, CombatView, Command } from '../../../core/types'
 
 export interface Selection {
   areaIds: string[]
   markerId: string | null
   /** The selected Token; left out when none is. */
   tokenId?: string | null
+  /** A selected PC or Lair Combatant, which has no Token (ADR-0014); left out when none is. */
+  combatantId?: string | null
 }
 
 /** Nothing selected. */
@@ -23,6 +25,22 @@ export function selectMarker(markerId: string): Selection {
 /** Only the given Token selected. */
 export function selectToken(tokenId: string): Selection {
   return { areaIds: [], markerId: null, tokenId }
+}
+
+/** A Combatant chosen in the Tracker Bar: a monster's Token, as a click on the Map does; a PC or the Lair itself. */
+export function selectCombatant(combatant: Pick<CombatantView, 'id' | 'tokenId'>): Selection {
+  if (combatant.tokenId) return selectToken(combatant.tokenId)
+  return { areaIds: [], markerId: null, combatantId: combatant.id }
+}
+
+/**
+ * After Next or Previous turn (ADR-0014): the new active Combatant, whatever the DM had selected, so its Combatant
+ * panel opens. In a grouped turn, its first living Combatant. With nobody active the selection stays.
+ */
+export function followTurn(combat: CombatView | null, selection: Selection): Selection {
+  const active = combat?.combatants.filter((c) => c.active) ?? []
+  const next = active.find((c) => !c.dead) ?? active[0]
+  return next ? selectCombatant(next) : selection
 }
 
 /** A single click on an Area in the Select tool. Never changes Reveal State. Shift adds/removes it from the selection. */
