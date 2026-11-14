@@ -7,9 +7,10 @@ import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView, PcView, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { ConditionChips, ConditionEditor, EndedNotice } from './ConditionsEditor'
-import { Panel, useTokenImageUrl } from './panels'
+import { Panel } from './Panel'
 import { isCombatantSelected, selectCombatant, type Selection } from './selectTool'
 import { Features, StatBlockView } from './StatBlockView'
+import { useTokenImageUrl } from './useTokenImageUrl'
 
 const SAVE_NAMES = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' } as const
 
