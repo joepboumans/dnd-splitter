@@ -37,6 +37,14 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     await expect(player.getByText('Round 1')).toBeVisible()
     // Order only: never an initiative number on a card.
     await expect(strip.getByRole('listitem').first()).toHaveText(/^G\d+Healthy$/)
+    // 5e conditions show as icons, live; free-text tags stay with the DM.
+    const firstId = await player.evaluate(() => window.__playerModel!.combat!.combatants[0].id)
+    await dm.evaluate(async (combatantId) => {
+      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, condition: 'poisoned' })
+      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, tag: 'Hexed' })
+    }, firstId)
+    await expect(strip.getByRole('listitem').first().getByRole('img', { name: 'Poisoned' })).toBeVisible()
+    await expect(strip.getByText('Hexed')).toHaveCount(0)
 
     // Default: the left (short) edge of a landscape Player Display, reading upright for players on that side.
     const onLeft = await box(strip)
@@ -85,6 +93,7 @@ test('with more Combatants than fit, the active one, the one before and the next
     for (let i = 0; i < 8; i++) await dm.keyboard.press('n')
     await expect(cards.nth(8)).toHaveAttribute('aria-current', 'step')
 
+    if (process.env.STRIP_SCREENSHOT) await player.screenshot({ path: process.env.STRIP_SCREENSHOT })
     const stripBox = await box(strip)
     const boxes = await Promise.all((await cards.all()).map(box))
     const full = await cards.evaluateAll((els) => els.flatMap((el, i) => (el.getAttribute('data-full') === 'true' ? [i] : [])))

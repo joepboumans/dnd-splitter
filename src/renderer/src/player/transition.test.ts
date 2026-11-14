@@ -150,6 +150,7 @@ function model(imageId: string, display: Partial<PlayerScreenModel['display']> =
     gridOverlay: false,
     backdropColour: null,
     combat: null,
+    combatConditions: {},
   }
 }
 

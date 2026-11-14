@@ -124,4 +124,18 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     const reopened = Session.load(session.save())
     expect(reopened.dmModel().display.stripEdge).toBe('bottom')
   })
+
+  it('shows the 5e conditions on a Combatant, never free-text tags', () => {
+    const session = arena([10])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    const [g1] = strip(session)!.combatants
+
+    session.dispatch({ type: 'addCondition', combatantId: g1.id, condition: 'poisoned' })
+    session.dispatch({ type: 'addCondition', combatantId: g1.id, tag: 'Hexed' })
+    session.dispatch({ type: 'addCondition', combatantId: g1.id, condition: 'prone' })
+
+    expect(strip(session)!.combatants[0].conditions).toEqual(['poisoned', 'prone'])
+  })
 })

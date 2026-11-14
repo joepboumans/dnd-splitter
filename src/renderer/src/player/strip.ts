@@ -1,5 +1,6 @@
 // The Turn Order Strip (ADR-0013): an HTML overlay above the Map, on one physical edge of the Player Display. It sits
 // outside the pixi world, so it neither turns with the Player Viewport nor scales with Table Scale.
+import { fiveELabel, type FiveECondition } from '../../../core/conditions'
 import type { StripCombatantView, StripEdge, TurnOrderStripView } from '../../../core/types'
 import { api } from '../api'
 import { stripLayout } from './stripLayout'
@@ -27,15 +28,32 @@ export function edgeTransform(edge: StripEdge, width: number, height: number, th
   }
 }
 
-/**
- * Where #87's 5e Condition icons go: one element per Condition players see. Shows the Condition's name until
- * icons land.
- */
-function conditionIcon(condition: string): HTMLElement {
+/** A glyph per 5e condition, drawn in a badge; the name is its accessible label and tooltip. */
+const CONDITION_GLYPHS: Record<FiveECondition, string> = {
+  blinded: '◉',
+  charmed: '♥',
+  deafened: '♪',
+  exhaustion: '☾',
+  frightened: '!',
+  grappled: '✊',
+  incapacitated: '✕',
+  invisible: '◌',
+  paralyzed: '⚡',
+  petrified: '◆',
+  poisoned: '☠',
+  prone: '⤓',
+  restrained: '⛓',
+  stunned: '✷',
+  unconscious: 'z',
+}
+
+function conditionIcon(condition: FiveECondition): HTMLElement {
   const icon = document.createElement('span')
   icon.className = 'condition'
-  icon.title = condition
-  icon.textContent = condition
+  icon.setAttribute('role', 'img')
+  icon.setAttribute('aria-label', fiveELabel(condition))
+  icon.title = fiveELabel(condition)
+  icon.textContent = CONDITION_GLYPHS[condition]
   return icon
 }
 
@@ -56,7 +74,9 @@ const STYLE = `
   background-position: center; flex: none; }
 .turn-order-strip .name { font-weight: 700; max-width: 95%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .turn-order-strip .health { font-size: 0.8em; color: #d8c9a3; white-space: nowrap; }
-.turn-order-strip .conditions { display: flex; gap: 0.2em; font-size: 0.6em; }
+.turn-order-strip .conditions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.15em; max-width: 95%; }
+.turn-order-strip .condition { display: inline-flex; align-items: center; justify-content: center; width: 1.1em; height: 1.1em;
+  border-radius: 50%; background: #7a1f1f; color: #fff; font-size: 0.8em; line-height: 1; }
 `
 
 /** Draws the Turn Order Strip into the page; `draw` again on every Player Screen model or layout change. */

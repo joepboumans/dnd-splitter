@@ -1,5 +1,6 @@
 // Combat rules (ADR-0013): Health Descriptions, HP changes, initiative order and turns. Pure functions; the Session
 // keeps the state and the Undo history.
+import type { Condition } from './conditions'
 import { ABILITIES, abilityModifier, type Ability, type StatBlock } from './library'
 
 export interface Save {
@@ -94,6 +95,10 @@ export interface Combat {
   grouped: boolean
   /** In turn order. */
   combatants: Combatant[]
+  /** Conditions on the Combatants, in the order added, with those that ran out kept for Previous turn. Unset: none. */
+  conditions?: Condition[]
+  /** The ids of the Conditions that ended on the last Next turn, for the tracker's notice. */
+  conditionNotice?: string[]
 }
 
 export type TurnPosition = Pick<Combat, 'round' | 'activeId'>

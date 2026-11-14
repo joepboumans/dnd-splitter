@@ -14,11 +14,13 @@ import {
   type MonsterCombatant,
   type PcCombatant,
 } from './combat'
+import { conditionLabel, fiveELabel, isFiveECondition, stepConditions, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
+import { boundaryAfter, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
@@ -31,6 +33,8 @@ import type {
   CombatantView,
   CombatView,
   Command,
+  ConditionDuration,
+  ConditionView,
   CommandResult,
   DisplaySettings,
   DmScreenModel,
@@ -173,6 +177,9 @@ const PREP_EDITS = new Set<Command['type']>([
   'addPc',
   'renamePc',
   'removePc',
+  'addCondition',
+  'removeCondition',
+  'setConditionDuration',
 ])
 
 export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
@@ -597,6 +604,21 @@ export class Session {
         const combat = this.combat()
         const step = command.type === 'nextTurn' ? nextTurn : previousTurn
         Object.assign(combat, step(combat, (c) => this.isDead(c)))
+        stepConditions(combat, command.type === 'nextTurn')
+        return {}
+      }
+      case 'addCondition':
+        return { createdId: this.addCondition(command) }
+      case 'removeCondition': {
+        const combat = this.combat()
+        this.condition(command.conditionId)
+        combat.conditions = combat.conditions!.filter((c) => c.id !== command.conditionId)
+        return {}
+      }
+      case 'setConditionDuration': {
+        const condition = this.condition(command.conditionId)
+        if (command.ends) condition.ends = this.conditionEnds(command.ends)
+        else delete condition.ends
         return {}
       }
       case 'changeHp': {
@@ -771,6 +793,8 @@ export class Session {
     // The display describes the physical Player Display, so it applies at once rather than on Send.
     const squarePx = squarePxFor(this.display)
     const revealed = new Set(sent.revealedAreaIds)
+    const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
+    const conditions = this.combatConditions(new Set(tokens.map((t) => t.id)))
     return {
       map: this.mapInfo(),
       calibration: { ...sent.calibration },
@@ -782,28 +806,28 @@ export class Session {
         inverse: !!a.inverse,
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
-      tokens: sent.tokens
-        .filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
-        .map((t) => playerTokenView(t, sent.calibration)),
+      tokens: tokens.map((t) => playerTokenView(t, sent.calibration)),
+      // Live (ADR-0013), but only for Tokens players see, so a Condition never gives away a hidden or fogged one.
+      combatConditions: conditions,
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
       // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
-      combat: this.prep.combat && this.stripView(this.prep.combat, sent, revealed),
+      combat: this.prep.combat && this.stripView(this.prep.combat, tokens, conditions),
     }
   }
 
   /**
-   * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token players were Sent and can
-   * see, drawn as Sent. Health Descriptions are live unless hidden; initiative is never shown.
+   * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
+   * seen by players), drawn as Sent. Health Descriptions and `conditions` are live; initiative is never shown.
    */
-  private stripView(combat: Combat, sent: SentState, revealed: Set<string>): TurnOrderStripView {
-    const seen = new Map(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed)).map((t) => [t.id, t]))
+  private stripView(combat: Combat, tokens: Token[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
+    const seen = new Map(tokens.map((t) => [t.id, t]))
     const activeTurn = turnGroups(combat.combatants, combat.grouped).find((t) => t.some((c) => c.id === combat.activeId)) ?? []
     const combatants: StripCombatantView[] = []
     for (const c of combat.combatants) {
-      const base = { id: c.id, active: activeTurn.includes(c), conditions: [] }
+      const base = { id: c.id, active: activeTurn.includes(c), conditions: conditions[c.id] ?? [] }
       if (c.kind === 'pc') {
         combatants.push({ ...base, kind: 'pc', name: this.pc(c.pcId).name, colour: null, imageId: null, health: null, dead: false })
         continue
@@ -1066,6 +1090,58 @@ export class Session {
     }
     combat.combatants = combat.combatants.filter((c) => c.id !== id)
     if (!combat.activeId) this.startFromTop(combat)
+    // Its Conditions go with it; durations tied to its turns could never end, so they are dropped.
+    if (combat.conditions) {
+      combat.conditions = combat.conditions.filter((c) => c.combatantId !== id)
+      for (const c of combat.conditions) if (c.ends?.combatantId === id) delete c.ends
+    }
+  }
+
+  private condition(id: string): Condition {
+    const c = this.combat().conditions?.find((x) => x.id === id && !x.ended)
+    if (!c) throw new Error(`No Condition with id ${id}`)
+    return c
+  }
+
+  private addCondition(command: Extract<Command, { type: 'addCondition' }>): string {
+    const combat = this.combat()
+    const combatantId = this.combatant(command.combatantId).id
+    const ends = command.ends && this.conditionEnds(command.ends)
+    const base = { id: this.newId('condition'), combatantId, ...(ends ? { ends } : {}) }
+    let condition: Condition
+    if (command.condition !== undefined) {
+      if (!isFiveECondition(command.condition)) throw new Error(`No 5e condition ${command.condition}`)
+      const has = combat.conditions?.some((c) => !c.ended && c.combatantId === combatantId && c.kind === '5e' && c.condition === command.condition)
+      if (has) throw new Error(`Already ${fiveELabel(command.condition)}`)
+      condition = { ...base, kind: '5e', condition: command.condition }
+    } else {
+      const tag = command.tag?.trim()
+      if (!tag) throw new Error('A tag needs some text')
+      condition = { ...base, kind: 'tag', tag }
+    }
+    combat.conditions = [...(combat.conditions ?? []), condition]
+    return condition.id
+  }
+
+  private conditionEnds(duration: ConditionDuration): TurnBoundary {
+    if (duration.at !== 'start' && duration.at !== 'end') throw new Error('A duration ends at the start or end of a turn')
+    return boundaryAfter(this.combat(), this.combatant(duration.combatantId).id, duration.at, duration.rounds)
+  }
+
+  private conditionViews(combat: Combat, combatantId: string): ConditionView[] {
+    const nameOf = (id: string) => {
+      const c = combat.combatants.find((x) => x.id === id)
+      return c ? this.combatantName(c) : ''
+    }
+    return (combat.conditions ?? [])
+      .filter((c) => !c.ended && c.combatantId === combatantId)
+      .map((c) => ({
+        id: c.id,
+        kind: c.kind,
+        name: c.kind === '5e' ? c.condition : c.tag,
+        label: conditionLabel(c),
+        ends: c.ends ? { ...c.ends, combatantName: nameOf(c.ends.combatantId) } : null,
+      }))
   }
 
   /** Takes out monster Combatants whose Token was deleted (or Reverted away). */
@@ -1076,13 +1152,30 @@ export class Session {
     for (const c of [...combat.combatants]) if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) this.removeCombatant(c.id)
   }
 
+  private combatantName(c: Combatant): string {
+    return c.kind === 'pc' ? this.pc(c.pcId).name : this.token(c.tokenId).name
+  }
+
+  /** The 5e conditions players see, by Combatant: PCs, and monsters whose Token is among `tokenIds`. */
+  private combatConditions(tokenIds: Set<string>): Record<string, FiveECondition[]> {
+    const combat = this.prep.combat
+    const seen: Record<string, FiveECondition[]> = {}
+    for (const c of combat?.conditions ?? []) {
+      if (c.ended || c.kind !== '5e') continue
+      const combatant = combat!.combatants.find((x) => x.id === c.combatantId)
+      if (combatant?.kind === 'monster' && !tokenIds.has(combatant.tokenId)) continue
+      ;(seen[c.combatantId] ??= []).push(c.condition)
+    }
+    return seen
+  }
+
   private combatView(combat: Combat): CombatView {
     const activeTurn = turnGroups(combat.combatants, combat.grouped).find((t) => t.some((c) => c.id === combat.activeId)) ?? []
     return {
       round: combat.round,
       grouped: combat.grouped,
       combatants: combat.combatants.map((c): CombatantView => {
-        const base = { id: c.id, initiative: c.initiative, active: activeTurn.includes(c) }
+        const base = { id: c.id, initiative: c.initiative, active: activeTurn.includes(c), conditions: this.conditionViews(combat, c.id) }
         if (c.kind === 'pc') {
           return { ...base, kind: 'pc', name: this.pc(c.pcId).name, tokenId: null, pcId: c.pcId, dead: false, hp: null, health: null, healthHidden: false }
         }
@@ -1090,6 +1183,11 @@ export class Session {
         const hp = this.tokenHp(token)
         const health = healthDescription(hp)
         return { ...base, kind: 'monster', name: token.name, tokenId: token.id, pcId: null, dead: health === 'Dead', hp: { ...hp }, health, healthHidden: !!c.healthHidden }
+      }),
+      endedConditions: (combat.conditionNotice ?? []).flatMap((id) => {
+        const c = combat.conditions?.find((x) => x.id === id)
+        const on = c && combat.combatants.find((x) => x.id === c.combatantId)
+        return c && on ? [{ label: conditionLabel(c), combatantName: this.combatantName(on) }] : []
       }),
     }
   }
