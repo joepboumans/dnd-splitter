@@ -158,17 +158,40 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .token-stat-block { border-top: 1px solid var(--line); padding-top: 8px; }
 
 /* The combat tracker (ADR-0013). */
-.turn-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.combatant { border: 1px solid transparent; border-radius: 5px; padding: 2px 4px; }
-.combatant.active { box-shadow: inset 3px 0 0 var(--accent); background: #16303a; }
-.combatant.selected { border-color: var(--gold); }
-.combatant.dead { opacity: 0.5; }
-.combatant.dead .name { text-decoration: line-through; }
-.combatant.dragging { opacity: 0.4; }
-.combatant-line { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; }
-.combatant-line .name { flex: 1 1 90px; min-width: 90px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.combatant-line .name.pc { cursor: default; font-style: italic; }
-.drag-handle { cursor: grab; color: var(--muted); display: inline-flex; }
+/* The Tracker Bar (ADR-0014): chips never shrink or stack; the middle scrolls sideways instead. */
+.tracker { border-bottom: 1px solid var(--line); background: var(--panel); }
+.tracker .ended-notice { margin: 0 8px 6px; }
+.tracker-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-width: 0; }
+.tracker-turns, .tracker-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.tracker-round { font-weight: 600; white-space: nowrap; }
+.tracker-chips { list-style: none; margin: 0; padding: 2px; display: flex; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scroll-behavior: smooth; }
+.tracker-empty { align-self: center; white-space: nowrap; }
+.chip {
+  flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border: 1px solid var(--line);
+  border-radius: 16px; background: var(--panel-2); cursor: pointer; white-space: nowrap; user-select: none;
+}
+.chip:hover { border-color: var(--muted); }
+.chip.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: #16303a; }
+.chip.selected { outline: 2px solid var(--gold); outline-offset: 1px; }
+.chip.dead { opacity: 0.5; }
+.chip.dead .chip-name { text-decoration: line-through; }
+.chip.dragging { opacity: 0.4; }
+.chip-face { width: 24px; height: 24px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: #2b3040; color: var(--muted); flex: none; }
+.chip-face img { width: 100%; height: 100%; object-fit: cover; }
+.chip.lair .chip-face, .chip.lair .chip-name { color: var(--gold); }
+.chip.pc .chip-name { font-style: italic; }
+.condition-dots { display: inline-flex; gap: 2px; }
+.condition-dot { width: 7px; height: 7px; border-radius: 50%; background: #7fb2e8; }
+.condition-dot.tag { background: transparent; border: 1px solid var(--muted); }
+.tracker-menu { position: relative; }
+.tracker-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; white-space: nowrap; }
+.tracker-menu > summary::-webkit-details-marker { display: none; }
+.tracker-menu[open] > summary { border-color: var(--muted); }
+.tracker-menu-body { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 300px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+.combatant-controls { display: flex; flex-direction: column; gap: 6px; }
+.combatant-controls .condition-chips, .combatant-controls .condition-editor { margin-left: 0; }
+.field-inline { display: inline-flex; align-items: center; gap: 4px; }
+.active-tag { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); }
 input.initiative { width: 48px; text-align: center; flex: none; }
 .hp-readout { font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap; }
 .hp-temp { color: var(--accent); }
@@ -179,7 +202,6 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .health-hurt { color: #e8d36a; }
 .health-bloodied { color: #f0a050; }
 .health-looking-rough, .health-dead { color: var(--danger); }
-.combatant-details { padding: 6px 0 4px 20px; display: flex; flex-direction: column; gap: 6px; }
 .condition-chips { list-style: none; margin: 2px 0 0 20px; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
 .condition-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; padding: 0 2px 0 6px; border-radius: 9px; background: #2b3a4a; }
 .condition-chip.tag { background: transparent; border: 1px dashed var(--muted); }
@@ -197,7 +219,6 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .pc-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .pc-list .pc-name { flex: 1; min-width: 0; }
 .pc-list .row input { flex: 1; min-width: 0; }
-.combatant-line .name.lair { cursor: default; color: var(--gold); }
 .used-tick { font-size: 11px; gap: 2px; white-space: nowrap; }
 .used-tick.used { color: var(--muted); text-decoration: line-through; }
 .legendary-counter { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; }
