@@ -1,11 +1,12 @@
 // The combat tracker in the DM Screen's right panel (ADR-0013): Start combat and the PCs outside Combat, the turn order
 // during it. Every change here is live and undoable.
-import { ChevronLeft, ChevronRight, Eye, EyeOff, GripVertical, Swords, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, EyeOff, GripVertical, Swords, Tag, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { parseHpChange, sixSaves } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView, PcView, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
+import { ConditionChips, ConditionEditor, ConditionNotice } from './ConditionsEditor'
 import { Panel } from './panels'
 import { selectToken, type Selection } from './selectTool'
 import { StatBlockView } from './StatBlockView'
@@ -117,12 +118,14 @@ export function CombatPanel({ model, combat, dispatch, token, setSelection }: Co
           End combat
         </button>
       </div>
+      <ConditionNotice combat={combat} />
       {combat.combatants.length === 0 && <p className="muted small">Nobody is in the turn order. Select a Token and press Add to combat, or add a PC.</p>}
       <ol className="turn-order" aria-label="Turn order">
         {combat.combatants.map((c, index) => (
           <CombatantRow
             key={c.id}
             combatant={c}
+            combat={combat}
             expanded={!!token && c.tokenId === token.id}
             token={c.tokenId ? (model.tokens.find((t) => t.id === c.tokenId) ?? null) : null}
             dispatch={dispatch}
@@ -146,6 +149,7 @@ export function CombatPanel({ model, combat, dispatch, token, setSelection }: Co
 
 interface CombatantRowProps {
   combatant: CombatantView
+  combat: CombatView
   expanded: boolean
   token: TokenView | null
   dispatch: Dispatch
@@ -156,7 +160,8 @@ interface CombatantRowProps {
   onDrop: () => void
 }
 
-function CombatantRow({ combatant: c, expanded, token, dispatch, onSelect, dragging, onDragStart, onDragEnd, onDrop }: CombatantRowProps) {
+function CombatantRow({ combatant: c, combat, expanded, token, dispatch, onSelect, dragging, onDragStart, onDragEnd, onDrop }: CombatantRowProps) {
+  const [editingConditions, setEditingConditions] = useState(false)
   const classes = ['combatant', c.active && 'active', c.dead && 'dead', expanded && 'selected', dragging && 'dragging'].filter(Boolean).join(' ')
   return (
     <li
@@ -199,10 +204,21 @@ function CombatantRow({ combatant: c, expanded, token, dispatch, onSelect, dragg
         )}
         {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
         {c.lair && <UsedTick label="Used this round" name={c.name} used={c.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />}
+        <button
+          className={`small${editingConditions ? ' on' : ''}`}
+          aria-label={`Conditions of ${c.name}`}
+          aria-expanded={editingConditions}
+          title="Conditions and tags"
+          onClick={() => setEditingConditions(!editingConditions)}
+        >
+          <Tag size={12} />
+        </button>
         <button className="small" aria-label={`Take ${c.name} out of combat`} title="Take out of combat" onClick={() => dispatch({ type: 'removeCombatant', combatantId: c.id })}>
           <X size={12} />
         </button>
       </div>
+      <ConditionChips combatant={c} dispatch={dispatch} />
+      {editingConditions && <ConditionEditor combatant={c} combat={combat} dispatch={dispatch} />}
       {expanded && token && <CombatantDetails token={token} dispatch={dispatch} />}
       {c.lair && <LairList lair={c.lair} />}
     </li>

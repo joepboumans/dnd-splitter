@@ -59,6 +59,49 @@ test('the right panel runs a Combat: Start, N for Next turn, damage in the HP bo
     await expect(sidebar.getByRole('button', { name: 'Start combat' })).toBeVisible()
   }))
 
+test('Conditions: toggle one on with a duration; Next turn ends it with a notice and Previous turn brings it back', () =>
+  withApp(async (_app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
+      if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 245, y: 105 } })
+      await api.dispatch({ type: 'startCombat' })
+    }, png)
+    const combat = dm.locator('.sidebar').getByRole('region', { name: 'Combat' })
+    const turnOrder = combat.getByRole('list', { name: 'Turn order' })
+    await expect(turnOrder.getByRole('listitem')).toHaveCount(2)
+    const active = (await turnOrder.locator('[aria-current="step"]').getAttribute('aria-label'))!
+    const other = active === 'Goblin 1' ? 'Goblin 2' : 'Goblin 1'
+    const row = turnOrder.getByRole('listitem', { name: active })
+
+    // Stunned until the start of the other Goblin's next turn, which comes on the next N. A tag has no duration.
+    await row.getByRole('button', { name: `Conditions of ${active}` }).click()
+    await row.getByRole('textbox', { name: `New tag on ${active}` }).fill('Hexed')
+    await row.getByRole('button', { name: 'Add tag' }).click()
+    await row.getByRole('checkbox', { name: 'Ends after a duration' }).check()
+    await row.getByRole('combobox', { name: 'Start or end of the turn' }).selectOption('start')
+    await row.getByRole('combobox', { name: 'Whose turn' }).selectOption({ label: other })
+    await row.getByRole('button', { name: 'Stunned' }).click()
+    const chips = row.getByRole('list', { name: `Conditions on ${active}` })
+    await expect(chips.getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
+
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await dm.keyboard.press('n')
+    await expect(combat.getByRole('status')).toHaveText(`Ended: Stunned on ${active}`)
+    await expect(chips.getByRole('listitem')).toHaveText([/^Hexed/])
+
+    await dm.keyboard.press('Shift+N')
+    await expect(chips.getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
+    await expect(combat.getByRole('status')).toHaveCount(0)
+  }))
+
 test('reaction ticks, legendary actions and one Lair that two NPCs with lair actions share', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()

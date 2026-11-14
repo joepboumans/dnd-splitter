@@ -178,6 +178,16 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .health-bloodied { color: #f0a050; }
 .health-looking-rough, .health-dead { color: var(--danger); }
 .combatant-details { padding: 6px 0 4px 20px; display: flex; flex-direction: column; gap: 6px; }
+.condition-chips { list-style: none; margin: 2px 0 0 20px; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
+.condition-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; padding: 0 2px 0 6px; border-radius: 9px; background: #2b3a4a; }
+.condition-chip.tag { background: transparent; border: 1px dashed var(--muted); }
+.condition-ends { opacity: 0.7; }
+.chip-remove { background: none; border: 0; padding: 1px; color: inherit; cursor: pointer; }
+.condition-editor { margin: 4px 0 2px 20px; display: flex; flex-direction: column; gap: 4px; }
+.condition-toggles { display: flex; flex-wrap: wrap; gap: 3px; }
+.condition-toggle.on { background: var(--accent); color: #000; }
+.condition-duration input.rounds { width: 4em; }
+.condition-notice { margin: 4px 0; padding: 4px 6px; border-radius: 4px; background: #4a3b12; border-left: 3px solid var(--gold); font-size: 12px; }
 .hp-fields { gap: 8px; }
 .hp-field { display: flex; flex-direction: column; gap: 2px; }
 .hp-field input { width: 64px; }
