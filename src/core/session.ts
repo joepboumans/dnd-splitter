@@ -28,6 +28,7 @@ import { boundaryAfter, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
+import { STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
 import { clearOfFog, DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
@@ -54,8 +55,10 @@ import type {
   Point,
   Rotation,
   ShapeInput,
+  StripCombatantView,
   TokenChanges,
   TokenView,
+  TurnOrderStripView,
   UnsentChanges,
 } from './types'
 
@@ -752,6 +755,10 @@ export class Session {
         if (command.diagonalCm !== undefined) next.diagonalCm = command.diagonalCm
         if (command.widthPx !== undefined) next.widthPx = command.widthPx
         if (command.heightPx !== undefined) next.heightPx = command.heightPx
+        if (command.stripEdge !== undefined) {
+          if (!STRIP_EDGES.includes(command.stripEdge)) throw new Error('The Turn Order Strip goes on the top, right, bottom or left edge')
+          next.stripEdge = command.stripEdge
+        }
         for (const v of [next.diagonalCm, next.widthPx, next.heightPx]) {
           if (!(v > 0) || !Number.isFinite(v)) throw new Error('Display diagonal and resolution must be positive')
         }
@@ -851,6 +858,7 @@ export class Session {
     const squarePx = squarePxFor(this.display)
     const revealed = new Set(sent.revealedAreaIds)
     const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
+    const conditions = this.combatConditions(new Set(tokens.map((t) => t.id)))
     return {
       map: this.mapInfo(),
       calibration: { ...sent.calibration },
@@ -864,13 +872,48 @@ export class Session {
       })),
       tokens: tokens.map((t) => this.playerTokenWithMarks(t, sent.calibration)),
       // Live (ADR-0013), but only for Tokens players see, so a Condition never gives away a hidden or fogged one.
-      combatConditions: this.combatConditions(new Set(tokens.map((t) => t.id))),
+      combatConditions: conditions,
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
       // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
+      combat: this.prep.combat && this.stripView(this.prep.combat, tokens, conditions),
     }
+  }
+
+  /**
+   * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
+   * seen by players), drawn as Sent. Health Descriptions and `conditions` are live; initiative is never shown.
+   */
+  private stripView(combat: Combat, tokens: Token[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
+    const seen = new Map(tokens.map((t) => [t.id, t]))
+    const activeTurn = turnGroups(combat.combatants, combat.grouped).find((t) => t.some((c) => c.id === combat.activeId)) ?? []
+    const combatants: StripCombatantView[] = []
+    for (const c of combat.combatants) {
+      const base = { id: c.id, active: activeTurn.includes(c), conditions: conditions[c.id] ?? [] }
+      if (c.kind === 'pc') {
+        combatants.push({ ...base, kind: 'pc', name: this.pc(c.pcId).name, colour: null, imageId: null, health: null, dead: false })
+        continue
+      }
+      if (c.kind === 'lair') {
+        combatants.push({ ...base, kind: 'lair', name: LAIR_NAME, colour: null, imageId: null, health: null, dead: false })
+        continue
+      }
+      const sentToken = seen.get(c.tokenId)
+      if (!sentToken) continue
+      const health = healthDescription(this.tokenHp(this.token(c.tokenId)))
+      combatants.push({
+        ...base,
+        kind: 'monster',
+        name: sentToken.label,
+        colour: sentToken.colour,
+        imageId: sentToken.imageId ?? null,
+        health: c.healthHidden ? null : health,
+        dead: health === 'Dead',
+      })
+    }
+    return { round: combat.round, edge: stripEdgeOf(this.display), combatants }
   }
 
   /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */

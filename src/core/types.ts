@@ -138,7 +138,7 @@ export type Command =
   | { type: 'zoomPlayerViewport'; zoom: number }
   /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
   | { type: 'fitPlayerViewportToMap' }
-  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number }
+  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
   /** The DM picks the Backdrop colour (`#rrggbb`); undoable. */
   | { type: 'setBackdropColour'; colour: string }
@@ -377,6 +377,39 @@ export interface DisplaySettings {
   diagonalCm: number
   widthPx: number
   heightPx: number
+  /** The physical edge of the Player Display the Turn Order Strip sits on; unset means a short edge (`stripEdgeOf`). */
+  stripEdge?: StripEdge
+}
+
+/** A physical edge of the Player Display, as its panel pixels run (top is the row at y = 0). */
+export type StripEdge = 'top' | 'bottom' | 'left' | 'right'
+
+/** One Combatant on the Turn Order Strip: what players may see of it, never its initiative (ADR-0013). */
+export interface StripCombatantView {
+  id: string
+  kind: 'monster' | 'pc' | 'lair'
+  /** A monster's Token Label, a PC's name, or "Lair". */
+  name: string
+  /** A monster's Token colour (`#rrggbb`); null for PCs and the Lair. */
+  colour: string | null
+  /** A monster's Token Image (see `Session.tokenImageBytes`), or null. */
+  imageId: string | null
+  /** A monster's Health Description; null for PCs, the Lair, and a monster whose Health Description is hidden. */
+  health: HealthDescription | null
+  /** In the turn being taken. */
+  active: boolean
+  /** A Dead monster, greyed until the DM removes it. */
+  dead: boolean
+  /** The 5e conditions players see as icons; never free-text tags. */
+  conditions: FiveECondition[]
+}
+
+/** The Turn Order Strip (ADR-0013): live, while Combat is going on. */
+export interface TurnOrderStripView {
+  round: number
+  edge: StripEdge
+  /** In turn order, less Combatants whose Token players have not been Sent. */
+  combatants: StripCombatantView[]
 }
 
 export interface PlayerScreenModel {
@@ -400,6 +433,8 @@ export interface PlayerScreenModel {
   gridOverlay: boolean
   /** The Backdrop colour (`#rrggbb`) shown past the Map edge where a revealed Inverse Area reaches; null until sampled. */
   backdropColour: string | null
+  /** The Turn Order Strip while Combat is going on, else null. Live, without Send (ADR-0013). */
+  combat: TurnOrderStripView | null
   /**
    * The 5e conditions on each Combatant, by Combatant id, for the Turn Order Strip's icons (live, ADR-0013). Only PCs
    * and Combatants whose Token players see; free-text tags never. Empty outside Combat.

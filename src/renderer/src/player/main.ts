@@ -10,6 +10,7 @@ import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
 import { TokenLayer } from '../render/tokens'
 import { playerFit } from './layout'
+import { TurnOrderStrip } from './strip'
 import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
 
 declare global {
@@ -53,6 +54,17 @@ async function start() {
   // live (ADR 0008).
   const viewport = new ViewportTransition()
   const fades = new MarkerFades()
+  const strip = new TurnOrderStrip()
+
+  /** The Turn Order Strip on its edge of the Player Display, which is letterboxed when Windowed. */
+  function drawStrip() {
+    if (!model) return strip.draw(null, { left: 0, top: 0, width: 0, height: 0 }, 1)
+    const { display } = model
+    const fit = playerFit(app.screen, display)
+    const width = display.widthPx * fit
+    const height = display.heightPx * fit
+    strip.draw(model.combat, { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }, fit)
+  }
 
   function layout() {
     if (!model) return
@@ -100,6 +112,7 @@ async function start() {
     window.__playerModel = model
     // Nothing Sent yet: the Player Screen stays black.
     world.visible = !!model
+    drawStrip()
     if (!model) return
     const map = model.map
     mapSprite.visible = !!(map && texture && imageId === map.imageId)
@@ -153,7 +166,10 @@ async function start() {
       else setMarkerAlphas()
     }
   })
-  window.addEventListener('resize', () => layout())
+  window.addEventListener('resize', () => {
+    layout()
+    drawStrip()
+  })
   api.ready()
 }
 

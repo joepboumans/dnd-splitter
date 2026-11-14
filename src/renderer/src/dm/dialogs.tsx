@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
+import { STRIP_EDGES, stripEdgeOf } from '../../../core/turnOrderStrip'
 import type { DmScreenModel } from '../../../core/types'
 import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
@@ -161,6 +162,23 @@ export function PlayerScreenDialog({
       <p className="muted small" title="Pixels per inch of the Player Display, and the whole Squares it shows at one Square per inch">
         {tableScaleReadout(display, model.map ? { map: model.map, calibration: model.calibration } : undefined)}
       </p>
+      <div className="field">
+        <span title="The edge of the Player Display the Turn Order Strip sits on during Combat. It stays there when the Player Viewport turns.">
+          Turn Order Strip
+        </span>
+        <div className="segmented" role="group" aria-label="Turn Order Strip edge">
+          {STRIP_EDGES.map((edge) => (
+            <button
+              key={edge}
+              className={stripEdgeOf(display) === edge ? 'active' : ''}
+              aria-pressed={stripEdgeOf(display) === edge}
+              onClick={() => dispatch({ type: 'setDisplay', stripEdge: edge })}
+            >
+              {edge[0].toUpperCase() + edge.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
       <label className="check">
         <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />
         Grid on DM Screen
