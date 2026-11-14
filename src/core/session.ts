@@ -15,6 +15,7 @@ import {
   type PcCombatant,
 } from './combat'
 import { parseDd2vtt } from './dd2vtt'
+import { endOfActiveTurn, hasExpired, startOfTurnAfter } from './turnExpiry'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
@@ -33,8 +34,10 @@ import type {
   CommandResult,
   DisplaySettings,
   DmScreenModel,
+  EffectDuration,
   EffectKind,
   EffectMarkerChanges,
+  EffectMarkerExpiry,
   EffectMarkerView,
   InProgressEffectMarker,
   MapInfo,
@@ -78,6 +81,8 @@ interface EffectMarker {
   colour: string
   label: string
   hiddenFromPlayers: boolean
+  /** Set when it ends with a turn in Combat (ADR-0013); saved Projects from before have none. */
+  expiry?: EffectMarkerExpiry
 }
 
 /** A monster or NPC on the Map (ADR-0010). */
@@ -132,6 +137,9 @@ const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
   'importDd2vtt',
   'blackOutPlayerScreen',
 ])
+
+/** Commands after which the tracker's notices of what ended are out of date (`nextTurn` sets new ones). */
+const CLEARS_NOTICES = new Set<Command['type']>(['previousTurn', 'startCombat', 'endCombat', 'undo', 'redo', 'importImageMap', 'importDd2vtt'])
 
 /** Commands that are prep edits and so go through undo/redo. */
 const PREP_EDITS = new Set<Command['type']>([
@@ -309,12 +317,19 @@ export class Session {
    */
   private statBlocks = new Map<string, ProjectStatBlock>()
 
+  /**
+   * What ended when the turn last moved on, such as "Web ended" (ADR-0013). Shown until the turn moves again; not
+   * undoable and never saved.
+   */
+  private notices: string[] = []
+
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
     const result = this.run(command)
+    if (CLEARS_NOTICES.has(command.type)) this.notices = []
     if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
     return result
   }
@@ -594,6 +609,7 @@ export class Session {
         const combat = this.combat()
         const step = command.type === 'nextTurn' ? nextTurn : previousTurn
         Object.assign(combat, step(combat, (c) => this.isDead(c)))
+        if (command.type === 'nextTurn') this.expireMarkers(combat)
         return {}
       }
       case 'changeHp': {
@@ -1043,6 +1059,7 @@ export class Session {
     return {
       round: combat.round,
       grouped: combat.grouped,
+      notices: [...this.notices],
       combatants: combat.combatants.map((c): CombatantView => {
         const base = { id: c.id, initiative: c.initiative, active: activeTurn.includes(c) }
         if (c.kind === 'pc') {
@@ -1138,10 +1155,40 @@ export class Session {
     if (changes.colour !== undefined) marker.colour = changes.colour
     if (changes.label !== undefined) marker.label = changes.label
     if (changes.hiddenFromPlayers !== undefined) marker.hiddenFromPlayers = changes.hiddenFromPlayers
+    if (changes.duration !== undefined) {
+      const expiry = this.markerExpiry(changes.duration)
+      if (expiry) marker.expiry = expiry
+      else delete marker.expiry
+    }
+  }
+
+  /** When an Effect Marker with this duration, placed now, ends; null outside Combat or without a duration. */
+  private markerExpiry(duration: EffectDuration | null): EffectMarkerExpiry | null {
+    const combat = this.prep.combat
+    if (!combat || duration === null) return null
+    if (duration === 'instantaneous') {
+      const end = endOfActiveTurn(combat)
+      return end && { ...end, instantaneous: true }
+    }
+    if (!Number.isInteger(duration.rounds) || duration.rounds < 1) throw new Error('A duration must be a whole number of Rounds, 1 or more')
+    const caster = combat.combatants.find((c) => c.kind === 'monster' && c.tokenId === duration.tokenId)
+    const combatantId = caster?.id ?? combat.activeId
+    return combatantId ? startOfTurnAfter(combat, combatantId, duration.rounds) : null
+  }
+
+  /** Removes the Effect Markers whose turn has come, noting the ones that were not instantaneous. */
+  private expireMarkers(combat: Combat) {
+    this.notices = []
+    const expired = this.prep.markers.filter((m) => m.expiry && hasExpired(m.expiry, combat))
+    if (!expired.length) return
+    this.prep.markers = this.prep.markers.filter((m) => !expired.includes(m))
+    this.notices = expired.filter((m) => !m.expiry!.instantaneous).map((m) => `${m.label || 'Effect Marker'} ended`)
+    // A drag of a marker that just went is over.
+    this.inProgress = null
   }
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
-    return effectMarkerView(m, calibration.pixelsPerSquare)
+    return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}) }
   }
 
   private newId(prefix: string): string {

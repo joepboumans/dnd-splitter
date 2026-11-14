@@ -1,5 +1,6 @@
 import type { HealthDescription, Hp } from './combat'
 import type { CreatureSize, StatBlock } from './library'
+import type { TurnExpiry } from './turnExpiry'
 
 /** A point in Map pixels (the Map image's own pixel space). */
 export interface Point {
@@ -49,7 +50,18 @@ export interface EffectMarkerInput {
   colour?: string
   label?: string
   hiddenFromPlayers?: boolean
+  /**
+   * How long it lasts in Combat (ADR-0013): instantaneous (cleared when the turn moves on), or a number of Rounds,
+   * ending at the start of the caster's turn (the Combatant of `tokenId`, else whoever's turn it is). Null drops the
+   * duration, so it stays until deleted. Ignored outside Combat. Not stored as given: see `EffectMarkerView.expiry`.
+   */
+  duration?: EffectDuration | null
 }
+
+export type EffectDuration = 'instantaneous' | { rounds: number; tokenId?: string }
+
+/** When an Effect Marker placed in Combat is removed; `instantaneous` ones go without a notice. */
+export type EffectMarkerExpiry = TurnExpiry & { instantaneous?: true }
 
 export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind'>>
 
@@ -207,6 +219,8 @@ export interface EffectMarkerView {
   colour: string
   label: string
   hiddenFromPlayers: boolean
+  /** Set when it ends with a turn in Combat (ADR-0013). */
+  expiry?: EffectMarkerExpiry
   /** Sphere only: radius in Map pixels. */
   radiusPx?: number
   /** Outline in Map pixels (cone, line, cube; a sphere gets a circle via radiusPx). */
@@ -266,6 +280,8 @@ export interface CombatantView {
 export interface CombatView {
   round: number
   grouped: boolean
+  /** What ended when the turn last moved on, such as "Web ended", for the tracker to show until the next turn. */
+  notices: string[]
   /** In turn order. */
   combatants: CombatantView[]
 }
