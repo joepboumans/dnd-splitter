@@ -1,5 +1,6 @@
 // Conditions in the turn order (ADR-0013): chips on each Combatant's row, an editor with the 15 5e conditions as toggles
-// plus free-text tags and an optional duration, and the notice when a duration runs out. Live and undoable.
+// plus free-text tags and an optional duration, and the notice when a duration (a Condition's or an Effect Marker's)
+// runs out. Live and undoable.
 import { Bell, X } from 'lucide-react'
 import { useState } from 'react'
 import { FIVE_E_CONDITIONS, fiveELabel } from '../../../core/conditions'
@@ -79,11 +80,11 @@ export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant:
 }
 
 /** Names the Conditions and Effect Markers that ran out on the last Next turn; it stays until the turn moves on. */
-export function ConditionNotice({ combat }: { combat: CombatView }) {
-  const ended = [...combat.endedConditions.map((e) => `${e.label} on ${e.combatantName}`), ...combat.endedEffectMarkers.map((label) => `${label} (Effect Marker removed)`)]
+export function EndedNotice({ combat }: { combat: CombatView }) {
+  const ended = combat.ended.map((e) => (e.kind === 'condition' ? `${e.label} on ${e.combatantName}` : `${e.label} (Effect Marker removed)`))
   if (ended.length === 0) return null
   return (
-    <p className="condition-notice" role="status">
+    <p className="ended-notice" role="status">
       <Bell size={12} /> Ended: {ended.join(', ')}
     </p>
   )

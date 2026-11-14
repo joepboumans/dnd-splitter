@@ -6,7 +6,7 @@ import { parseHpChange, sixSaves } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView, PcView, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { ConditionChips, ConditionEditor, ConditionNotice } from './ConditionsEditor'
+import { ConditionChips, ConditionEditor, EndedNotice } from './ConditionsEditor'
 import { Panel } from './panels'
 import { selectToken, type Selection } from './selectTool'
 import { Features, StatBlockView } from './StatBlockView'
@@ -118,7 +118,7 @@ export function CombatPanel({ model, combat, dispatch, token, setSelection }: Co
           End combat
         </button>
       </div>
-      <ConditionNotice combat={combat} />
+      <EndedNotice combat={combat} />
       {combat.combatants.length === 0 && <p className="muted small">Nobody is in the turn order. Select a Token and press Add to combat, or add a PC.</p>}
       <ol className="turn-order" aria-label="Turn order">
         {combat.combatants.map((c, index) => (

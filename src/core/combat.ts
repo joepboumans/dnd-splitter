@@ -116,10 +116,15 @@ export interface Combat {
   grouped: boolean
   /** In turn order. */
   combatants: Combatant[]
-  /** Conditions on the Combatants, in the order added, with those that ran out kept for Previous turn. Unset: none. */
+  /** Conditions on the Combatants, in the order added. Unset: none. */
   conditions?: Condition[]
-  /** The ids of the Conditions that ended on the last Next turn, for the tracker's notice. */
-  conditionNotice?: string[]
+  /** Conditions whose duration ran out, kept so Previous turn can bring them back. Unset: none. */
+  endedConditions?: Condition[]
+  /**
+   * The ids of the Conditions and Effect Markers whose duration ran out on the last Next turn, for the tracker's notice
+   * (instantaneous Effect Markers go without one). Unset: none.
+   */
+  endedNotice?: string[]
 }
 
 export type TurnPosition = Pick<Combat, 'round' | 'activeId'>

@@ -29,7 +29,7 @@ const conditionsOf = (session: Session, name: string) =>
     .dmModel()
     .combat!.combatants.find((c) => c.name === name)!
     .conditions.map((c) => c.label)
-const notice = (session: Session) => session.dmModel().combat!.endedConditions.map((e) => `${e.label} on ${e.combatantName}`)
+const notice = (session: Session) => session.dmModel().combat!.ended.map((e) => (e.kind === 'condition' ? `${e.label} on ${e.combatantName}` : e.label))
 const activeName = (session: Session) => session.dmModel().combat!.combatants.find((c) => c.active)!.name
 
 describe('Conditions on Combatants', () => {

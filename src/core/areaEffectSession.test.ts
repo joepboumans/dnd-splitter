@@ -65,6 +65,8 @@ function placeFrom(session: Session, tokenId: string, area: AreaEffect, pointer:
 }
 
 const markerLabels = (session: Session) => session.dmModel().effectMarkers.map((m) => m.label)
+/** The Effect Markers the tracker's notice names. */
+const endedMarkerLabels = (session: Session) => session.dmModel().combat!.ended.flatMap((e) => (e.kind === 'effectMarker' ? [e.label] : []))
 
 describe('placing an Effect Marker from a Stat Block', () => {
   it('Fireball makes a 20 ft radius red sphere labelled "Fireball" where the mouse is', () => {
@@ -106,7 +108,7 @@ describe('Effect Markers placed in Combat expire', () => {
     session.dispatch({ type: 'nextTurn' })
 
     expect(markerLabels(session)).toEqual([])
-    expect(session.dmModel().combat!.endedEffectMarkers).toEqual([])
+    expect(endedMarkerLabels(session)).toEqual([])
   })
 
   it('one with a duration ends at the start of its caster\'s turn that many Rounds later, with a notice', () => {
@@ -125,7 +127,7 @@ describe('Effect Markers placed in Combat expire', () => {
 
     expect(session.dmModel().combat!.round).toBe(3)
     expect(markerLabels(session)).toEqual([])
-    expect(session.dmModel().combat!.endedEffectMarkers).toEqual(['Web'])
+    expect(endedMarkerLabels(session)).toEqual(['Web'])
   })
 
   it('follows its caster when the turn order changes', () => {
@@ -156,7 +158,7 @@ describe('Effect Markers placed in Combat expire', () => {
     session.dispatch({ type: 'previousTurn' })
 
     expect(markerLabels(session)).toEqual(['Web'])
-    expect(session.dmModel().combat!.endedEffectMarkers).toEqual([])
+    expect(endedMarkerLabels(session)).toEqual([])
     session.dispatch({ type: 'nextTurn' })
     expect(markerLabels(session)).toEqual([])
   })

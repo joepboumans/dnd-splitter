@@ -1,6 +1,6 @@
 // When something with a duration ends: at the start or end of a chosen Combatant's turn in a given Round (ADR-0013).
-// Pure and shared by Conditions and Effect Markers. A thing whose boundary `isDue` after Next turn has ended; one that
-// ended but is no longer due after Previous turn comes back.
+// Pure and shared by Conditions and Effect Markers: `stepTurnEnds` ends a thing whose boundary `isDue` after Next turn,
+// and brings back one that ended but is no longer due after Previous turn.
 import { turnGroups, type Combat } from './combat'
 
 export type TurnEdge = 'start' | 'end'
@@ -47,4 +47,28 @@ export function isDue(combat: Combat, boundary: TurnBoundary): boolean {
   if (target < 0) return false
   const now: Moment = [combat.round, turnIndex(combat, combat.activeId), 0]
   return compare([boundary.round, target, EDGE[boundary.at]], now) <= 0
+}
+
+/** Things with an optional end: those still going, and those that ended in this Combat, kept for Previous turn. */
+export interface TurnEnds<T> {
+  live: T[]
+  ended: T[]
+}
+
+/**
+ * After Next turn (`forward`), the live things whose end `isDue` end, and are returned as `justEnded` for the
+ * tracker's notice; after Previous turn, ended ones that are no longer due come back. The one rule for Conditions and
+ * Effect Markers alike.
+ */
+export function stepTurnEnds<T>(combat: Combat, forward: boolean, things: TurnEnds<T>, endsOf: (thing: T) => TurnBoundary | undefined): TurnEnds<T> & { justEnded: T[] } {
+  const due = (t: T) => {
+    const ends = endsOf(t)
+    return !!ends && isDue(combat, ends)
+  }
+  if (forward) {
+    const justEnded = things.live.filter(due)
+    return { live: things.live.filter((t) => !justEnded.includes(t)), ended: [...things.ended, ...justEnded], justEnded }
+  }
+  const back = things.ended.filter((t) => !due(t))
+  return { live: [...things.live, ...back], ended: things.ended.filter((t) => !back.includes(t)), justEnded: [] }
 }

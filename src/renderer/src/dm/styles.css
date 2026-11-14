@@ -189,7 +189,7 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .condition-toggles { display: flex; flex-wrap: wrap; gap: 3px; }
 .condition-toggle.on { background: var(--accent); color: #000; }
 .condition-duration input.rounds { width: 4em; }
-.condition-notice { margin: 4px 0; padding: 4px 6px; border-radius: 4px; background: #4a3b12; border-left: 3px solid var(--gold); font-size: 12px; }
+.ended-notice { margin: 4px 0; padding: 4px 6px; border-radius: 4px; background: #4a3b12; border-left: 3px solid var(--gold); font-size: 12px; }
 .hp-fields { gap: 8px; }
 .hp-field { display: flex; flex-direction: column; gap: 2px; }
 .hp-field input { width: 64px; }

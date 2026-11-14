@@ -365,11 +365,12 @@ export interface CombatView {
   grouped: boolean
   /** In turn order. */
   combatants: CombatantView[]
-  /** The Conditions that ran out on the last Next turn, for the tracker's notice. */
-  endedConditions: { label: string; combatantName: string }[]
-  /** The labels of the Effect Markers whose duration ran out on the last Next turn (not instantaneous ones). */
-  endedEffectMarkers: string[]
+  /** The Conditions and Effect Markers that ran out on the last Next turn, for the tracker's notice. */
+  ended: EndedView[]
 }
+
+/** A Condition (on the Combatant named) or Effect Marker (not an instantaneous one) whose duration ran out. */
+export type EndedView = { kind: 'condition'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
 
 /** A player character: a name only, kept in the Project between Combats. */
 export interface PcView {
