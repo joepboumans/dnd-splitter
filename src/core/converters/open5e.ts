@@ -272,6 +272,7 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
     img_main: s.image && isWebUrl(s.image) ? s.image : null,
   }
   if (s.colour) note('Its colour has no Open5e field and is left out')
+  if (s.lairActions?.length) note('Its lair actions are left out')
   if (s.image && !isWebUrl(s.image)) note('Its Token Image is a file in the Library folder and is left out; only web URLs are exported')
   return monster
 }

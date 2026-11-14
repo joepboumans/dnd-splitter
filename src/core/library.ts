@@ -20,8 +20,8 @@ export interface StatBlockFeature {
   text: string
 }
 
-/** The sections of named features, in the order a stat block lists them. */
-export const FEATURE_SECTIONS = ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions'] as const
+/** The sections of named features, in the order a stat block lists them. Lair actions feed the Lair Combatant (ADR-0013). */
+export const FEATURE_SECTIONS = ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions', 'lairActions'] as const
 export type FeatureSection = (typeof FEATURE_SECTIONS)[number]
 
 /** The lines between the ability scores and the traits, in stat block order. */

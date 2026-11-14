@@ -23,6 +23,7 @@ const SECTION_LABELS: Record<FeatureSection, string> = {
   bonusActions: 'Bonus Actions',
   reactions: 'Reactions',
   legendaryActions: 'Legendary Actions',
+  lairActions: 'Lair Actions',
 }
 
 /** A Token Image the DM picked from a file, already shrunk to WebP (ADR-0012), stored once the Stat Block is saved. */

@@ -138,4 +138,17 @@ describe('the Turn Order Strip in the Player Screen model', () => {
 
     expect(strip(session)!.combatants[0].conditions).toEqual(['poisoned', 'prone'])
   })
+
+  it('shows the Lair as "Lair", in its place in the order', () => {
+    const session = arena([10])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'addLairAction', name: 'Falling Rocks', text: 'Rocks fall from the ceiling.' })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+
+    expect(strip(session)!.combatants.map((c) => [c.kind, c.name, c.health, c.colour])).toEqual([
+      ['lair', 'Lair', null, null],
+      ['monster', 'G1', 'Healthy', '#aa3322'],
+    ])
+  })
 })

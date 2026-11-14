@@ -54,7 +54,8 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | `damageVulnerabilities`, `damageResistances`, `damageImmunities`, `conditionImmunities` | no | Text, such as `"poison"`. |
 | `senses`, `languages`, `challenge` | no | Text, such as `"darkvision 60 ft., passive Perception 9"` and `"1/4 (50 XP)"`. |
 | `traits`, `actions`, `bonusActions`, `reactions`, `legendaryActions` | no | Lists of `{ "name", "text" }`, each shown as its own section. An action whose text starts with "Melee Weapon Attack:" or similar is marked as an attack, and a trait named "Legendary …" stands out. |
-| `legendaryActionsPerRound` | no | How many legendary actions it takes; 3 when left out. |
+| `legendaryActionsPerRound` | no | How many legendary actions it takes; 3 when left out. The combat tracker counts them down each round. |
+| `lairActions` | no | A list of `{ "name", "text" }` for the creature's lair, such as `[{ "name": "Magma Eruption", "text": "Magma erupts …" }]`. In Combat they join the Lair's list under the creature's name (ADR-0013). |
 | `colour` | no | `#rrggbb`, the Token's colour when it has no image. |
 | `image` | no | A web URL, or a path inside the Library folder. |
 | `text` | no | Free-text notes that fit no section. Line breaks are kept. |
@@ -98,13 +99,13 @@ plus notes on what the format cannot hold.
 - **5etools**: reads a `{ "monster": [...] }` file, as 5etools homebrew uses. Tagged text such as `{@hit 4}` becomes
   plain text, and spellcasting becomes a trait or action. Fluff, extra sizes, mythic actions, variants and pointers
   to lair actions are folded into `text`. `_copy` entries are skipped, since the monster they copy is not in the file.
-  Export writes a homebrew file with source `DnDSplitter`; `text` goes into the monster's `fluff`, and colour and
-  local images are left out.
+  Export writes a homebrew file with source `DnDSplitter`; `text` goes into the monster's `fluff`, and colour, lair
+  actions and local images are left out.
 - **Open5e**: reads monster records shaped like Open5e's v1 `/monsters/` API, either a bare list or an API page
   (`{ "results": [...] }`). Nothing is fetched from Open5e. `type`, `subtype` and `alignment` become the type line,
   `armor_desc` the AC note, `hit_dice` the HP formula, the speed object (with `hover`) the speed line, and
   `special_abilities` the traits; `img_main` is the Token Image when it is a web URL. `desc` is folded into `text`.
   The standard legendary action intro only sets how many legendary actions per round; any other intro is folded into
   `text`. Export writes an API page (`count`, `next`, `previous`, `results`) with every v1 field, using `""` or `null`
-  where the Stat Block has nothing; `text` goes into `desc`, speeds that are not plain feet are left out, and colour and
-  local images are left out.
+  where the Stat Block has nothing; `text` goes into `desc`, speeds that are not plain feet are left out, and colour,
+  lair actions and local images are left out.
