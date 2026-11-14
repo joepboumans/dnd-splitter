@@ -224,6 +224,25 @@ export interface PlayerTokenView {
   centre: Point
   /** Across, in Map pixels: its 5e size in Squares (Tiny is half a Square). */
   diameterPx: number
+  /** Its marks while its Token is a Combatant (ADR-0013); unset otherwise. */
+  marks?: TokenMarks
+}
+
+/** The Health Descriptions players see as a mark on a Token. Healthy and Hurt show nothing. */
+export type HealthMark = Extract<HealthDescription, 'Bloodied' | 'Looking Rough' | 'Dead'>
+
+/** What a Combatant's Token shows players: whose turn it is, and its health unless the DM hid it. */
+export interface TokenMarks {
+  /** In the turn being taken. */
+  active: boolean
+  health: HealthMark | null
+}
+
+/** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
+export interface DmTokenMarks extends TokenMarks {
+  hp: Hp
+  /** One dot each; empty until Conditions are tracked. */
+  conditions: string[]
 }
 
 /** A Token as the DM Screen shows it. */
@@ -240,6 +259,7 @@ export interface TokenView extends PlayerTokenView {
   health: HealthDescription
   /** Its Combatant while it is in the Combat, else null. */
   combatantId: string | null
+  marks?: DmTokenMarks
 }
 
 /** A Combatant as the DM Screen's turn order shows it. */

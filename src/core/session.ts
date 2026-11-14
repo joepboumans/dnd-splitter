@@ -777,7 +777,7 @@ export class Session {
       })),
       tokens: sent.tokens
         .filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
-        .map((t) => playerTokenView(t, sent.calibration)),
+        .map((t) => this.playerTokenWithMarks(t, sent.calibration)),
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
       // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
@@ -1039,7 +1039,7 @@ export class Session {
   }
 
   private combatView(combat: Combat): CombatView {
-    const activeTurn = turnGroups(combat.combatants, combat.grouped).find((t) => t.some((c) => c.id === combat.activeId)) ?? []
+    const activeTurn = this.activeTurn()
     return {
       round: combat.round,
       grouped: combat.grouped,
@@ -1112,7 +1112,31 @@ export class Session {
       hp: { ...hp },
       health: healthDescription(hp),
       combatantId: combatant?.id ?? null,
+      ...(combatant && {
+        marks: { active: this.activeTurn().includes(combatant), health: healthDescription(hp) === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: [] },
+      }),
     }
+  }
+
+  /**
+   * A Sent Token as players see it, with its marks while it is a Combatant: live, since the tracker is (ADR-0013). Only
+   * Tokens players can see get here, so a mark never gives away a hidden or Fogged one.
+   */
+  private playerTokenWithMarks(t: Token, calibration: Calibration): PlayerTokenView {
+    const view = playerTokenView(t, calibration)
+    const live = this.prep.tokens.find((x) => x.id === t.id)
+    const combatant = live && this.prep.combat?.combatants.find((c) => c.kind === 'monster' && c.tokenId === t.id)
+    if (!live || combatant?.kind !== 'monster') return view
+    const health = healthDescription(this.tokenHp(live))
+    const shown = !combatant.healthHidden && (health === 'Bloodied' || health === 'Looking Rough' || health === 'Dead')
+    return { ...view, marks: { active: this.activeTurn().includes(combatant), health: shown ? health : null } }
+  }
+
+  /** The Combatants of the turn being taken: one, or a grouped Stat Block's. */
+  private activeTurn(): Combatant[] {
+    const combat = this.prep.combat
+    if (!combat) return []
+    return turnGroups(combat.combatants, combat.grouped).find((t) => t.some((c) => c.id === combat.activeId)) ?? []
   }
 
   private marker(id: string): EffectMarker {
@@ -1262,7 +1286,8 @@ function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>): 
   return !t.hiddenFromPlayers && clearOfFog(t.centre, areas.filter((a) => revealed.has(a.id)))
 }
 
-function playerTokenView(t: Token, calibration: Calibration): PlayerTokenView {
+/** A Token's look as players see it, without marks. */
+function playerTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
   return {
     id: t.id,
     label: t.label,
