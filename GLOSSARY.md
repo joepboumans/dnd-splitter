@@ -142,8 +142,8 @@ _Avoid_: Portrait, avatar, artwork
 ## Combat (backlog)
 
 **Combat**:
-The stretch between Start combat and End combat, while the right panel shows the turn order and the Turn Order Strip is
-on the Player Screen. Tracker changes reach players live, without Send (ADR-0013).
+The stretch between Start combat and End combat, while the Tracker Bar shows the turn order and the Turn Order Strip is
+on the Player Screen. Tracker changes reach players live, without Send (ADR-0013, ADR-0014).
 _Avoid_: Encounter, fight mode
 
 **Combatant**:
@@ -171,6 +171,17 @@ turn after a number of Rounds. Players see only the 5e conditions, as icons.
 _Avoid_: Status, effect, buff
 
 **Turn Order Strip**:
-The fixed-width strip on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
-Descriptions and Condition icons while Combat is active. It stays on that edge when the Player Viewport rotates.
+The hand of cards on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
+Descriptions and Condition icons while Combat is active. Cards sit half off the screen and the active one slides out;
+its text can be flipped to face the other side of the table. It stays on that edge when the Player Viewport rotates.
 _Avoid_: Initiative bar, sidebar
+
+**Tracker Bar**:
+The bar below the DM Screen's top bar during Combat, with one chip per Combatant in turn order and the Round, Previous
+and Next controls (ADR-0014).
+_Avoid_: Turn order panel, initiative bar
+
+**Combatant panel**:
+What the right panel shows for the selected Combatant during Combat: its HP box, initiative, Conditions and counters
+above its Stat Block.
+_Avoid_: Expanded row, details panel
