@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test'
+import { withApp } from './electronApp'
+import { solidPng } from './pngFixture'
+
+test('the right panel runs a Combat: Start, N for Next turn, damage in the HP box, Undo', () =>
+  withApp(async (_app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, savingThrows: { dex: 4 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
+      if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 245, y: 105 } })
+    }, png)
+    const sidebar = dm.locator('.sidebar')
+
+    // A PC kept in the Project joins every Combat, with no initiative until the DM types one.
+    await sidebar.getByRole('textbox', { name: 'New PC name' }).fill('Aria')
+    await sidebar.getByRole('button', { name: 'Add PC' }).click()
+    await sidebar.getByRole('button', { name: 'Start combat' }).click()
+
+    const combat = sidebar.getByRole('region', { name: 'Combat' })
+    const turnOrder = combat.getByRole('list', { name: 'Turn order' })
+    await expect(combat.getByRole('heading', { name: 'Combat · Round 1' })).toBeVisible()
+    await expect(turnOrder.getByRole('listitem')).toHaveCount(3)
+    await turnOrder.getByRole('spinbutton', { name: 'Initiative of Aria' }).fill('30')
+    await turnOrder.getByRole('spinbutton', { name: 'Initiative of Aria' }).press('Enter')
+    await expect(turnOrder.getByRole('listitem').first()).toHaveAccessibleName('Aria')
+
+    // Aria now goes first, but the turn stays with whoever had it; N moves it on.
+    const activeName = () => turnOrder.locator('[aria-current="step"]').getAttribute('aria-label')
+    const first = await activeName()
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await dm.keyboard.press('n')
+    await expect.poll(activeName).not.toBe(first)
+
+    // -5 in the HP box damages; Ctrl+Z undoes it.
+    const goblin1 = turnOrder.getByRole('listitem', { name: 'Goblin 1' })
+    await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('-5')
+    await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
+    await expect(goblin1.getByText('2/7')).toBeVisible()
+    await expect(goblin1.getByRole('button', { name: 'Hide the Health Description of Goblin 1' })).toHaveText(/Bloodied/)
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await dm.keyboard.press('Control+z')
+    await expect(goblin1.getByText('7/7')).toBeVisible()
+
+    // Clicking a row selects its Token and expands the row to its saves and Stat Block.
+    await goblin1.getByText('Goblin 1', { exact: true }).click()
+    await expect(goblin1.getByLabel('Saving throws')).toHaveText('Str −1 · Dex +4 · Con +0 · Int +0 · Wis −1 · Cha −1')
+    await expect(goblin1.getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
+    if (process.env.COMBAT_SCREENSHOT) await dm.screenshot({ path: process.env.COMBAT_SCREENSHOT })
+
+    await dm.on('dialog', (d) => d.accept())
+    await combat.getByRole('button', { name: 'End combat' }).click()
+    await expect(sidebar.getByRole('button', { name: 'Start combat' })).toBeVisible()
+  }))

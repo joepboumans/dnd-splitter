@@ -54,7 +54,7 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'General',
     rows: [
       { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
-      { keys: 'Ctrl+Z', action: 'Undo (prep edits and Revert; never a reveal)' },
+      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal)' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool or Place Token for Select, clear calibration clicks and the selection. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
@@ -104,6 +104,17 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Token (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Delete / Backspace', action: 'Remove the selected Token (while drawing a Polygon, Backspace takes back a corner instead)' },
     ],
+  },
+  {
+    title: 'Combat',
+    rows: [
+      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts)' },
+      { keys: 'Shift+N', action: 'Previous turn' },
+      { keys: 'Click a turn order row', action: 'Select its Token; its row expands to its Stat Block and saves' },
+      { keys: 'Drag a turn order row', action: 'Move it in the turn order, keeping its initiative' },
+      { keys: '-7 / +5 in the HP box, Enter', action: 'Damage (temp HP soaks it first) or heal a monster' },
+    ],
+    notes: ['Tracker changes never wait for Send, and Ctrl+Z undoes them like any other edit.'],
   },
   {
     title: 'View',
@@ -326,6 +337,9 @@ export function App() {
         toggleHelp()
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
         setLibraryOpen((open) => !open)
+      } else if (e.key.toLowerCase() === 'n' && !ctrl && !e.altKey) {
+        // Combat turns (ADR-0013); does nothing outside Combat.
+        if (m?.combat) dispatch({ type: e.shiftKey ? 'previousTurn' : 'nextTurn' })
       } else if (!ctrl && !e.altKey) {
         const next = toolForKey(e.key, toolRef.current)
         if (next) setTool(next)

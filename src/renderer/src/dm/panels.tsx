@@ -5,6 +5,7 @@ import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation, TokenChanges, TokenView } from '../../../core/types'
 import { api } from '../api'
 import type { Dispatch } from '../../../shared/api'
+import { CombatPanel, CombatStartPanel, SavesLine } from './CombatPanel'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
 import { emptySelection, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
@@ -82,12 +83,27 @@ export function ContextPanel(props: ContextPanelProps) {
     case 'marker':
       return <EffectMarkerPanel key={view.marker.id} marker={view.marker} dispatch={dispatch} onClose={clear} />
     case 'token':
-      return <TokenPanel key={view.token.id} model={model} token={view.token} dispatch={dispatch} onClose={clear} />
+      return (
+        <>
+          <TokenPanel key={view.token.id} model={model} token={view.token} dispatch={dispatch} onClose={clear} />
+          <CombatStartPanel model={model} dispatch={dispatch} selectedTokenId={view.token.id} />
+        </>
+      )
+    case 'combat': {
+      const outsider = view.token && !view.token.combatantId ? view.token : null
+      return (
+        <>
+          {outsider && <TokenPanel key={outsider.id} model={model} token={outsider} dispatch={dispatch} onClose={clear} />}
+          <CombatPanel model={model} combat={model.combat!} dispatch={dispatch} token={view.token} setSelection={setSelection} />
+        </>
+      )
+    }
     case 'tool':
       return <ToolPanel {...props} drawTarget={target} />
     case 'lists':
       return (
         <>
+          <CombatStartPanel model={model} dispatch={dispatch} />
           <AreasListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <TokensListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
@@ -569,12 +585,22 @@ function TokenPanel({ model, token, dispatch, onClose }: { model: DmScreenModel;
       </label>
       {reason && <p className="muted small">{reason}.</p>}
       <div className="row">
+        {model.combat && !token.combatantId && (
+          <button className="primary" onClick={() => dispatch({ type: 'addToCombat', tokenIds: [token.id] })} title="Roll its initiative and put it in the turn order">
+            Add to combat
+          </button>
+        )}
         <button className="danger" onClick={() => dispatch({ type: 'removeToken', tokenId: token.id })}>
           Delete Token
         </button>
       </div>
+      <p className="muted small">
+        HP {token.hp.current}/{token.hp.max}
+        {token.hp.temp > 0 && ` +${token.hp.temp} temp`} · {token.health}
+      </p>
       <p className="muted small">Drag it on the Map to move (Shift: Off-Grid). Delete removes it. Players see changes after your next Send.</p>
       <div className="token-stat-block">
+        <SavesLine token={token} />
         <StatBlockView statBlock={token.statBlock} imageUrl={imageUrl} />
       </div>
     </Panel>
