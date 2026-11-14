@@ -22,12 +22,15 @@ test('Token marks: the DM sees the turn halo, players see Bloodied live until th
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
     const marks = () => player.evaluate(() => window.__playerModel?.tokens[0]?.marks ?? null)
 
+    // The Map was fitted to the canvas before Combat; the Tracker Bar then pushes the canvas down without a refit.
+    const { onCanvas } = await mapFit(dm)
     const sidebar = dm.locator('.sidebar')
     await sidebar.getByRole('button', { name: 'Start combat' }).click()
     await expect.poll(marks).toEqual({ active: true, health: null })
 
     // On its turn the Token has a gold halo outside its HP ring (a Small Token is 70 Map pixels across).
-    const { onPage } = await mapFit(dm)
+    const canvas = await dm.locator('.map-host canvas').boundingBox()
+    const onPage = (x: number, y: number) => ({ x: canvas!.x + onCanvas(x, y).x, y: canvas!.y + onCanvas(x, y).y })
     await expect.poll(async () => {
       const [r, g, b] = await dmPixel(dm, onPage(315 + 46, 315))
       return r > 200 && g > 150 && b < 120

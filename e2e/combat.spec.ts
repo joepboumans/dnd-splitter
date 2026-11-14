@@ -43,7 +43,7 @@ test('the Tracker Bar runs a Combat: Start, N follows the turn, damage in the Co
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect.poll(activeName).not.toBe(first)
-    await expect(panel.getByRole('heading')).toContainText((await activeName())!)
+    await expect(panel.getByRole('heading', { level: 2 })).toContainText((await activeName())!)
 
     // -5 in the HP box damages, and the chip shows it; Ctrl+Z undoes it.
     const goblin1 = turnOrder.getByRole('listitem', { name: 'Goblin 1' })
@@ -112,12 +112,12 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect(bar.getByRole('status')).toHaveText(`Ended: Stunned on ${active}`)
-    await expect(row.getByRole('heading')).toContainText(other)
+    await expect(row.getByRole('heading', { level: 2 })).toContainText(other)
     await expect(turnOrder.getByRole('listitem', { name: active }).getByLabel('Conditions: Hexed')).toBeVisible()
 
     // Previous follows the turn back, with the Condition restored.
     await dm.keyboard.press('Shift+N')
-    await expect(row.getByRole('heading')).toContainText(active)
+    await expect(row.getByRole('heading', { level: 2 })).toContainText(active)
     await expect(chips.getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
     await expect(bar.getByRole('status')).toHaveCount(0)
   }))
@@ -159,14 +159,14 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' }).check()
     await expect(panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' })).toBeChecked()
     await turnOrder.getByRole('listitem', { name: 'Lich 1' }).click()
-    await expect(panel.getByRole('heading')).toContainText('Lich 1')
+    await expect(panel.getByRole('heading', { level: 2 })).toContainText('Lich 1')
     await expect(panel.getByRole('checkbox')).toHaveCount(0)
     await turnOrder.getByRole('listitem', { name: 'Dragon 1' }).click()
     await panel.getByRole('button', { name: 'Legendary action 2' }).click()
     await expect(panel.getByRole('group', { name: 'Legendary actions used by Dragon 1: 2 of 3' })).toBeVisible()
 
     // A lair action typed for the place, from the Tracker Bar's Lair menu, joins the same Lair.
-    await bar.getByText('Lair', { exact: true }).click()
+    await bar.getByTitle('Lair actions of this place').click()
     await bar.getByRole('textbox', { name: 'New lair action name' }).fill('Falling Rocks')
     await bar.getByRole('textbox', { name: 'New lair action text' }).fill('Rocks fall.')
     await bar.getByRole('button', { name: 'Add lair action' }).click()

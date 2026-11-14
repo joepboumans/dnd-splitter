@@ -160,6 +160,8 @@ export function App() {
   openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
+  /** Set while a Next or Previous turn waits for its model, which may arrive before or after the dispatch answers. */
+  const followTurnRef = useRef(false)
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -224,9 +226,12 @@ export function App() {
     viewRef.current = view
     const unsubscribers = [
       api.onDmModel((m) => {
-        // Current at once, not on the next render: the turn buttons read it as soon as their dispatch resolves.
-        modelRef.current = m
         setModel(m)
+        // Next or Previous turn was sent: this is its model, so select its new active Combatant.
+        if (followTurnRef.current) {
+          followTurnRef.current = false
+          setSelection(followTurn(m.combat ?? null, selectionRef.current))
+        }
         view.setModel(m)
       }),
       api.onMapImage((image) => view.setMapImage(image)),
@@ -305,15 +310,16 @@ export function App() {
 
   /**
    * Next (1) or Previous (-1) turn (ADR-0014): then the new active Combatant is selected and its Combatant panel opens,
-   * whatever was selected. The Session sends the new model before it answers, so it is in `modelRef` by then.
+   * whatever was selected. The selection follows when the turn's model arrives; a refused turn sends none.
    */
   const turn = useCallback(
     (step: 1 | -1) => {
+      followTurnRef.current = true
       void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }).then((r) => {
-        if (r.ok) setSelection(followTurn(modelRef.current?.combat ?? null, selectionRef.current))
+        if (!r.ok) followTurnRef.current = false
       })
     },
-    [dispatch, setSelection],
+    [dispatch],
   )
 
   const toggleHelp = useCallback(() => setOpenDialog((open) => (open === 'help' ? null : 'help')), [])

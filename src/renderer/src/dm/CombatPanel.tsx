@@ -165,8 +165,12 @@ export function TrackerBar({ model, combat, dispatch, selection, setSelection, o
               <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={lairCanBeAdded(model, combat)} open />
             </div>
           </details>
-          {/* TODO(#95): swap the Turn Order Strip to the opposite edge of the Player Screen. */}
-          <button className="icon" disabled aria-label="Swap the Turn Order Strip's side" title="Swap the Turn Order Strip to the other side (coming soon)">
+          <button
+            className="icon"
+            aria-label="Swap the Turn Order Strip's side"
+            title={`Swap side\nMove the Turn Order Strip to the opposite edge of the Player Screen`}
+            onClick={() => dispatch({ type: 'swapStripSide' })}
+          >
             <ArrowLeftRight size={16} />
           </button>
           <button className="danger" onClick={() => confirm('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)') && dispatch({ type: 'endCombat' })}>
