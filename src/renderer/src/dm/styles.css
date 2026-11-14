@@ -146,7 +146,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .sb-section h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: #e8907c; border-bottom: 1px solid #8a3a2e; padding-bottom: 2px; }
 .sb-feature { margin: 0 0 6px; }
 .sb-feature-name { font-style: italic; }
-.sb-place { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.sb-place { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-right: 6px; vertical-align: middle; }
 .sb-place button { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; }
 .sb-attack { border-left: 3px solid var(--accent); padding-left: 7px; }
 .sb-attack-kind { color: var(--accent); }

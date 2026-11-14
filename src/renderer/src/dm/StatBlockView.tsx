@@ -172,6 +172,7 @@ export function Features({ features, section, casterTokenId }: { features: StatB
         const attack = /^((?:Melee|Ranged)(?: or Ranged)? (?:Weapon|Spell) Attack:)\s*(.*)$/s.exec(feature.text)
         return (
           <p key={i} className={`sb-feature sb-feature-${section}${attack ? ' sb-attack' : ''}${/^Legendary/i.test(feature.name) ? ' sb-legendary' : ''}`}>
+            {place && casterTokenId !== undefined && <PlaceButtons feature={feature} onPlace={(effect) => place(effect, casterTokenId)} />}
             <strong className="sb-feature-name">{feature.name}.</strong>{' '}
             {attack ? (
               <Fragment>
@@ -180,7 +181,6 @@ export function Features({ features, section, casterTokenId }: { features: StatB
             ) : (
               feature.text
             )}
-            {place && casterTokenId !== undefined && <PlaceButtons feature={feature} onPlace={(effect) => place(effect, casterTokenId)} />}
           </p>
         )
       })}

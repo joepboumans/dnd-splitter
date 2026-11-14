@@ -29,7 +29,7 @@ import { boundaryAfter, stepTurnEnds, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
-import { STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
+import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
 import { clearOfFog, DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
@@ -768,12 +768,16 @@ export class Session {
           if (!STRIP_EDGES.includes(command.stripEdge)) throw new Error('The Turn Order Strip goes on the top, right, bottom or left edge')
           next.stripEdge = command.stripEdge
         }
+        if (command.stripFlipped !== undefined) next.stripFlipped = command.stripFlipped === true
         for (const v of [next.diagonalCm, next.widthPx, next.heightPx]) {
           if (!(v > 0) || !Number.isFinite(v)) throw new Error('Display diagonal and resolution must be positive')
         }
         this.display = next
         return {}
       }
+      case 'swapStripSide':
+        this.display = { ...this.display, stripEdge: oppositeEdge(stripEdgeOf(this.display)) }
+        return {}
       case 'setGridOverlay':
         this.gridOverlay[command.screen] = command.visible
         return {}
@@ -911,7 +915,7 @@ export class Session {
       if (!sentToken) continue
       combatants.push({ ...base, name: sentToken.label, colour: sentToken.colour, imageId: sentToken.imageId, health: c.healthHidden ? null : facts.health })
     }
-    return { round: combat.round, edge: stripEdgeOf(this.display), combatants }
+    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants }
   }
 
   /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */

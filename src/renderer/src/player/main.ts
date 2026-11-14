@@ -58,13 +58,13 @@ async function start() {
 
   /** The Turn Order Strip on its edge of the Player Display, which is letterboxed when Windowed. */
   function drawStrip() {
-    if (!model) return strip.draw(null, { left: 0, top: 0, width: 0, height: 0 }, 1)
+    if (!model) return strip.draw(null, { left: 0, top: 0, width: 0, height: 0 }, 1, 1)
     const { display } = model
     const fit = playerFit(app.screen, display)
     const width = display.widthPx * fit
     const height = display.heightPx * fit
     const box: Box = { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }
-    strip.draw(model.combat, box, fit)
+    strip.draw(model.combat, box, fit, display.squarePx)
   }
 
   function layout() {
