@@ -2,8 +2,16 @@
 // outside the pixi world, so it neither turns with the Player Viewport nor scales with Table Scale.
 import { fiveELabel, type FiveECondition } from '../../../core/conditions'
 import type { StripCombatantView, StripEdge, TurnOrderStripView } from '../../../core/types'
-import { api } from '../api'
+import { TokenImageUrls } from '../render/tokenImage'
 import { stripLayout } from './stripLayout'
+
+/** A rectangle on the page, in CSS pixels. */
+export interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
 
 /** Sizes in Player Display pixels; the Windowed letterbox shrinks them with the Map. */
 const THICKNESS_PX = 150
@@ -84,9 +92,9 @@ export class TurnOrderStrip {
   private readonly root = document.createElement('div')
   private readonly heading = document.createElement('div')
   private readonly list = document.createElement('ol')
-  /** Token Images as blob URLs, by image id; null while loading or after a failed load. */
-  private readonly images = new Map<string, string | null>()
-  private last: { strip: TurnOrderStripView | null; box: { left: number; top: number; width: number; height: number }; scale: number } | null = null
+  /** The strip redraws once a Token Image has loaded. */
+  private readonly images = new TokenImageUrls(() => this.last && this.draw(this.last.strip, this.last.box, this.last.scale))
+  private last: { strip: TurnOrderStripView | null; box: Box; scale: number } | null = null
 
   constructor() {
     const style = document.createElement('style')
@@ -104,8 +112,10 @@ export class TurnOrderStrip {
    * Shows `strip` (or nothing while there is no Combat) on its edge of `box`, the Player Display's rectangle in CSS
    * pixels; `scale` is CSS pixels per Player Display pixel.
    */
-  draw(strip: TurnOrderStripView | null, box: { left: number; top: number; width: number; height: number }, scale: number) {
+  draw(strip: TurnOrderStripView | null, box: Box, scale: number) {
     this.last = { strip, box, scale }
+    // Token Images no Combatant on the strip shows any more are let go of.
+    this.images.keepOnly(strip?.combatants.flatMap((c) => (c.imageId ? [c.imageId] : [])) ?? [])
     this.root.hidden = !strip
     if (!strip) {
       this.list.replaceChildren()
@@ -147,7 +157,7 @@ export class TurnOrderStrip {
       const disc = document.createElement('span')
       disc.className = 'disc'
       disc.style.backgroundColor = c.colour ?? '#888888'
-      const url = c.imageId ? this.image(c.imageId) : null
+      const url = c.imageId ? this.images.get(c.imageId) : null
       if (url) disc.style.backgroundImage = `url("${url}")`
       card.append(disc)
     }
@@ -168,17 +178,5 @@ export class TurnOrderStrip {
       card.append(conditions)
     }
     return card
-  }
-
-  /** The Token Image's blob URL, or null while it loads (the strip redraws once it has). */
-  private image(imageId: string): string | null {
-    if (this.images.has(imageId)) return this.images.get(imageId)!
-    this.images.set(imageId, null)
-    void api.tokenImage(imageId).then((response) => {
-      if (!response.ok) return
-      this.images.set(imageId, URL.createObjectURL(new Blob([response.bytes as BlobPart], { type: 'image/webp' })))
-      if (this.last) this.draw(this.last.strip, this.last.box, this.last.scale)
-    })
-    return null
   }
 }

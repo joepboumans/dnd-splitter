@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation, TokenChanges, TokenView } from '../../../core/types'
-import { api } from '../api'
+import { tokenImageBlob } from '../render/tokenImage'
 import type { Dispatch } from '../../../shared/api'
 import { CombatPanel, CombatStartPanel, SavesLine } from './CombatPanel'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
@@ -616,11 +616,14 @@ function useTokenImageUrl(imageId: string | null): string | null {
     if (!imageId) return
     let objectUrl: string | null = null
     let cancelled = false
-    void api.tokenImage(imageId).then((response) => {
-      if (cancelled || !response.ok) return
-      objectUrl = URL.createObjectURL(new Blob([response.bytes as BlobPart], { type: 'image/webp' }))
-      setUrl(objectUrl)
-    })
+    tokenImageBlob(imageId).then(
+      (blob) => {
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(blob)
+        setUrl(objectUrl)
+      },
+      () => {},
+    )
     return () => {
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)

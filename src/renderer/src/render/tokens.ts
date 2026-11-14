@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
 import type { DmTokenMarks, PlayerTokenView, TokenMarks } from '../../../core/types'
-import { api } from '../api'
+import { tokenImageBlob } from './tokenImage'
 
 /** A Token as drawn; the DM Screen fades the ones players cannot see, and adds the HP ring to its marks. */
 export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; marks?: TokenMarks | DmTokenMarks }
@@ -175,8 +175,6 @@ function healthBadge(drops: 1 | 2, r: number): Graphics {
 }
 
 async function loadTokenTexture(imageId: string): Promise<Texture> {
-  const response = await api.tokenImage(imageId)
-  if (!response.ok) throw new Error(response.error)
-  const bitmap = await createImageBitmap(new Blob([response.bytes as BlobPart], { type: 'image/webp' }))
+  const bitmap = await createImageBitmap(await tokenImageBlob(imageId))
   return Texture.from(bitmap)
 }

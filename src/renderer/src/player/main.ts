@@ -10,7 +10,7 @@ import { loadMapTexture } from '../render/mapImage'
 import { drawMarkers } from '../render/markers'
 import { TokenLayer } from '../render/tokens'
 import { playerFit } from './layout'
-import { TurnOrderStrip } from './strip'
+import { TurnOrderStrip, type Box } from './strip'
 import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
 
 declare global {
@@ -63,7 +63,8 @@ async function start() {
     const fit = playerFit(app.screen, display)
     const width = display.widthPx * fit
     const height = display.heightPx * fit
-    strip.draw(model.combat, { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }, fit)
+    const box: Box = { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }
+    strip.draw(model.combat, box, fit)
   }
 
   function layout() {
