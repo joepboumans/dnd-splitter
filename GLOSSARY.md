@@ -141,14 +141,36 @@ _Avoid_: Portrait, avatar, artwork
 
 ## Combat (backlog)
 
+**Combat**:
+The stretch between Start combat and End combat, while the right panel shows the turn order and the Turn Order Strip is
+on the Player Screen. Tracker changes reach players live, without Send (ADR-0013).
+_Avoid_: Encounter, fight mode
+
 **Combatant**:
-A monster or character in the combat tracker's turn order. A monster Combatant links to its Token.
+A monster, PC or Lair in the turn order. A monster Combatant links to its Token. A PC Combatant is a name only, kept in
+the Project between fights.
 _Avoid_: Creature, entity, unit
 
+**Lair**:
+The one Combatant at initiative 20 that lists the lair actions of every NPC in the fight that has them, plus any the DM
+typed for the place itself.
+_Avoid_: Lair action entry, environment
+
+**Round**:
+One pass through the turn order, counted from 1 when Combat starts.
+_Avoid_: Turn (which is one Combatant's part of a Round)
+
 **Health Description**:
-The coarse wording players see for an enemy's HP: Healthy, Hurt, Bloodied, Defeated.
-_Avoid_: HP bar, health status
+The word players see for a monster's HP: Healthy (90% or more), Hurt (below 90%), Bloodied (50% or less), Looking Rough
+(20% or less) or Dead (0). PCs have none, and the DM can hide it per monster.
+_Avoid_: HP bar, health status, Defeated
+
+**Condition**:
+One of the 15 5e conditions, or a free-text tag, on a Combatant. It can end at the start or end of a chosen Combatant's
+turn after a number of Rounds. Players see only the 5e conditions, as icons.
+_Avoid_: Status, effect, buff
 
 **Turn Order Strip**:
-The strip along one edge of the Player Screen that shows turn order and Health Descriptions while combat is active.
+The fixed-width strip on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
+Descriptions and Condition icons while Combat is active. It stays on that edge when the Player Viewport rotates.
 _Avoid_: Initiative bar, sidebar
