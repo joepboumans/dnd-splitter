@@ -1,4 +1,5 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
+import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { LibraryEntryError, StatBlock } from '../core/library'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { ConverterExport, ImportReport } from '../core/converters/converter'
@@ -42,6 +43,8 @@ export interface AppStatus {
   resolutionOverride: Resolution | null
   /** The unit the DM types the Player Display's diagonal in. */
   diagonalUnit: DiagonalUnit
+  /** How wide the DM dragged the right panel and the Library drawer; the same for every Project. */
+  panelWidths: PanelWidths
 }
 
 /**
@@ -97,6 +100,8 @@ export interface DndSplitterApi {
   /** Types the Player Display's resolution for Table Scale; null goes back to the detected one. */
   setResolutionOverride(resolution: Resolution | null): Promise<void>
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
+  /** Remembers how wide the DM dragged a panel, clamped to about 280-700 px, for every Project. */
+  setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
   /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */
   loadLibrary(): Promise<LibraryResponse>
   /** Lets the DM pick another Library folder; an empty folder gets an empty `library.json`. */
@@ -142,6 +147,7 @@ export const IPC = {
   identifyDisplays: 'dm:identify-displays',
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',
+  setPanelWidth: 'dm:set-panel-width',
   loadLibrary: 'library:load',
   chooseLibraryFolder: 'library:choose-folder',
   libraryImageSource: 'library:image-source',

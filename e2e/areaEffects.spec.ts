@@ -39,9 +39,8 @@ async function placeFireBreath(app: ElectronApplication, dm: Page) {
 
   const sidebar = dm.locator('.sidebar')
   await sidebar.getByRole('button', { name: 'Start combat' }).click()
-  const dragonRow = sidebar.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Adult Red Dragon 1' })
-  await dragonRow.getByText('Adult Red Dragon 1', { exact: true }).click()
-  await dragonRow.getByRole('button', { name: 'Place Fire Breath' }).click()
+  await dm.getByRole('region', { name: 'Tracker Bar' }).getByRole('listitem', { name: 'Adult Red Dragon 1' }).click()
+  await sidebar.getByRole('region', { name: 'Combatant' }).getByRole('button', { name: 'Place Fire Breath' }).click()
 
   // Straight above the dragon: the cone points up, and players watch it before it is dropped.
   const above = onPage(385, 100)

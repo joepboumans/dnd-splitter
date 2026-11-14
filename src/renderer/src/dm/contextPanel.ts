@@ -1,5 +1,5 @@
-import type { AreaView, Command, DmScreenModel, EffectMarkerView, ShapeInput, TokenView } from '../../../core/types'
-import type { Selection } from './selectTool'
+import type { AreaView, CombatantView, Command, DmScreenModel, EffectMarkerView, ShapeInput, TokenView } from '../../../core/types'
+import { isCombatantSelected, type Selection } from './selectTool'
 import { keepsOwnPanel, type Tool } from './tools/rail'
 
 export type PanelView =
@@ -7,8 +7,8 @@ export type PanelView =
   | { kind: 'areas'; areas: AreaView[] }
   | { kind: 'marker'; marker: EffectMarkerView }
   | { kind: 'token'; token: TokenView }
-  /** The turn order during Combat, with the selected Token: its row expands, or it is offered for Add to combat. */
-  | { kind: 'combat'; token: TokenView | null }
+  /** During Combat, the selected Combatant (ADR-0014): its controls, and its Token's Stat Block for a monster. */
+  | { kind: 'combatant'; combatant: CombatantView; token: TokenView | null }
   | { kind: 'tool'; tool: Tool }
   | { kind: 'lists' }
 
@@ -38,7 +38,8 @@ export function shapeCommand(shape: ShapeInput, areas: { id: string }[], selecte
 /**
  * What the DM Screen's right panel shows: the selection if there is one, else the active tool's options, else (in
  * the Select tool) the Areas and Effect Markers lists. Calibrate and Player Viewport always show their options. During
- * Combat the turn order takes the place of the lists and of the selected Token's panel.
+ * Combat a selected Combatant (its Token, or a PC or the Lair) shows its Combatant panel; the turn order itself is in
+ * the Tracker Bar (ADR-0014).
  */
 export function panelView(
   model: Pick<DmScreenModel, 'areas' | 'effectMarkers'> & { tokens?: TokenView[]; combat?: DmScreenModel['combat'] },
@@ -47,13 +48,15 @@ export function panelView(
 ): PanelView {
   // These tools never act on (or change) the selection, so their options matter more than it does.
   if (keepsOwnPanel(tool)) return { kind: 'tool', tool }
+  const combatant = model.combat?.combatants.find((c) => isCombatantSelected(selection, c))
   const token = selection.tokenId ? model.tokens?.find((t) => t.id === selection.tokenId) : undefined
-  if (token) return model.combat ? { kind: 'combat', token } : { kind: 'token', token }
+  if (token) return combatant ? { kind: 'combatant', combatant, token } : { kind: 'token', token }
+  if (combatant && !combatant.tokenId) return { kind: 'combatant', combatant, token: null }
   const marker = model.effectMarkers.find((m) => m.id === selection.markerId)
   if (marker) return { kind: 'marker', marker }
   const areas = model.areas.filter((a) => selection.areaIds.includes(a.id))
   if (areas.length === 1) return { kind: 'area', area: areas[0] }
   if (areas.length > 1) return { kind: 'areas', areas }
   if (tool !== 'select') return { kind: 'tool', tool }
-  return model.combat ? { kind: 'combat', token: null } : { kind: 'lists' }
+  return { kind: 'lists' }
 }

@@ -1,3 +1,4 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
@@ -42,10 +43,11 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     expect(strip(session)).toEqual({
       round: 1,
       edge: 'left',
+      flipped: false,
       combatants: [
-        { id: expect.any(String), kind: 'monster', name: 'G1', colour: '#aa3322', imageId: null, health: 'Healthy', active: true, dead: false, conditions: [] },
-        { id: expect.any(String), kind: 'monster', name: 'O1', colour: expect.any(String), imageId: null, health: 'Healthy', active: false, dead: false, conditions: [] },
-        { id: expect.any(String), kind: 'pc', name: 'Aria', colour: null, imageId: null, health: null, active: false, dead: false, conditions: [] },
+        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [] },
+        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [] },
+        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [] },
       ],
     })
     session.dispatch({ type: 'endCombat' })
@@ -125,6 +127,46 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     expect(reopened.dmModel().display.stripEdge).toBe('bottom')
   })
 
+  it('flips its text to face the far side of the table, live, and keeps the flip in the Project', () => {
+    const session = arena([5])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    expect(strip(session)!.flipped).toBe(false)
+
+    session.dispatch({ type: 'setDisplay', stripFlipped: true })
+
+    expect(strip(session)!.flipped).toBe(true)
+    expect(session.dmModel().display.stripFlipped).toBe(true)
+    expect(Session.load(session.save()).dmModel().display.stripFlipped).toBe(true)
+  })
+
+  it('writes format 10 and opens a format 9 Project unflipped', () => {
+    const session = arena()
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    expect(json.formatVersion).toBe(10)
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 9 }))
+
+    expect(Session.load(zipSync(files)).dmModel().display.stripFlipped ?? false).toBe(false)
+  })
+
+  it('swaps to the opposite edge, keeping the flip', () => {
+    const session = arena([5])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'setDisplay', stripFlipped: true })
+
+    session.dispatch({ type: 'swapStripSide' })
+    expect(strip(session)).toMatchObject({ edge: 'right', flipped: true })
+    session.dispatch({ type: 'setDisplay', stripEdge: 'top' })
+    session.dispatch({ type: 'swapStripSide' })
+    expect(strip(session)!.edge).toBe('bottom')
+    session.dispatch({ type: 'swapStripSide' })
+    expect(strip(session)!.edge).toBe('top')
+  })
+
   it('shows the 5e conditions on a Combatant, never free-text tags', () => {
     const session = arena([10])
     place(session, goblin, 150)
@@ -146,9 +188,9 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'startCombat' })
 
-    expect(strip(session)!.combatants.map((c) => [c.kind, c.name, c.health, c.colour])).toEqual([
-      ['lair', 'Lair', null, null],
-      ['monster', 'G1', 'Healthy', '#aa3322'],
+    expect(strip(session)!.combatants.map((c) => [c.kind, c.name, c.health])).toEqual([
+      ['lair', 'Lair', null],
+      ['monster', 'G1', 'Healthy'],
     ])
   })
 })

@@ -1,40 +1,61 @@
-/** Where one card sits along the Turn Order Strip. */
-export interface StripCard {
-  /** Pixels from the strip start (after the Round heading) to the card's leading edge. */
+/** The Turn Order Strip's cards as a hand (ADR-0014), in Player Display pixels along the strip. */
+export interface HandLayout {
+  /** Every card's size: `depth` across the strip, of which `shown` is on the screen unless the card is raised. */
+  card: { width: number; depth: number; shown: number }
+  /** The small Round card at the start of the hand. */
+  round: { start: number; width: number }
+  /** One per Combatant, in turn order. */
+  cards: HandCard[]
+}
+
+export interface HandCard {
+  /** Pixels from the strip's left end, as the strip lies on the bottom edge, to the card's left edge. */
   start: number
-  /** Shown whole; else it is stacked, partly under its neighbour nearer the active card. */
-  full: boolean
+  /** The active card, slid out to show in full. */
+  raised: boolean
   /** Stacking order: higher draws on top. */
   z: number
 }
 
+const CARD_WIDTH_IN = 1.25
+const CARD_DEPTH_IN = 1.5
+const ROUND_WIDTH_IN = 0.75
+/** How much of a card the next one covers when the hand fits. */
+const OVERLAP = 0.1
+/** The least of each card the next one leaves showing, however many Combatants there are. */
+const MIN_STEP_IN = 0.25
+
 /**
- * Lays out the Turn Order Strip's cards (ADR-0013). When they all fit they sit one after another. When not, the active
- * card, the one before it and the next two are full-size, with the active one a quarter of the way in, and the rest
- * overlap like stacked cards in the room left before and after them. The order is not cyclic: on the first turns the
- * full-size cards start at the strip start, and on the last turns they end at its end.
+ * Lays out the Turn Order Strip as a hand of cards (ADR-0014), sized at Table Scale (`inchPx` Player Display pixels per
+ * inch). The Round card comes first, then the Combatants in turn order, each overlapping the one before by 10%, or by
+ * more when that would run past the edge's `lengthPx`, but always leaving a quarter-inch sliver of a card showing. The
+ * active card slides out and lies on top. `flipped` means the text faces the far side of the table, so the hand runs
+ * from the other end of the strip to read left to right there.
  */
-export function stripLayout({ count, activeIndex, lengthPx, cardPx }: { count: number; activeIndex: number; lengthPx: number; cardPx: number }): StripCard[] {
-  const active = Math.min(Math.max(activeIndex, 0), Math.max(count - 1, 0))
-  const z = (i: number, full: boolean) => count - Math.abs(i - active) + (full ? count : 0)
-  if (count * cardPx <= lengthPx) return Array.from({ length: count }, (_, i) => ({ start: i * cardPx, full: true, z: z(i, true) }))
-
-  const first = Math.max(0, active - 1)
-  const last = Math.min(count - 1, active + 2)
-  const before = first
-  const after = count - 1 - last
-  const block = (last - first + 1) * cardPx
-  let blockStart = lengthPx / 4 - (active - first) * cardPx
-  if (before === 0) blockStart = 0
-  else if (after === 0) blockStart = lengthPx - block
-  blockStart = Math.max(0, Math.min(blockStart, lengthPx - block))
-  const blockEnd = blockStart + block
-
-  const beforeStep = before ? Math.min(cardPx, blockStart / before) : 0
-  const afterStep = after ? Math.min(cardPx, (lengthPx - blockEnd) / after) : 0
-  return Array.from({ length: count }, (_, i): StripCard => {
-    if (i < first) return { start: blockStart - (first - i) * beforeStep, full: false, z: z(i, false) }
-    if (i > last) return { start: blockEnd + (i - last) * afterStep - cardPx, full: false, z: z(i, false) }
-    return { start: blockStart + (i - first) * cardPx, full: true, z: z(i, true) }
-  })
+export function handLayout({ count, activeIndex, lengthPx, inchPx, flipped }: { count: number; activeIndex: number; lengthPx: number; inchPx: number; flipped: boolean }): HandLayout {
+  const width = CARD_WIDTH_IN * inchPx
+  const depth = CARD_DEPTH_IN * inchPx
+  const roundWidth = ROUND_WIDTH_IN * inchPx
+  const first = roundWidth - width * OVERLAP
+  // Past the fitting overlap, the cards share whatever room the edge has left after the first one, down to a sliver each.
+  const room = lengthPx - first - width
+  const step = Math.max(MIN_STEP_IN * inchPx, Math.min(width * (1 - OVERLAP), count > 1 ? room / (count - 1) : Infinity))
+  // When even slivers would run past the edge, only `steps + 1` cards get a place of their own: a window of the turn
+  // order around the active card, so it and its neighbours stay in full view. The cards before the window lie hidden
+  // under its first card and those after it under its last. This keeps the whole hand, and the Round card, on the
+  // screen and in turn order, rather than scrolling part of it off the edge.
+  const steps = Math.max(0, Math.min(count - 1, Math.floor(room / step + 1e-9)))
+  const lo = Math.max(0, Math.min(Math.max(activeIndex, 0) - Math.floor(steps / 2), count - 1 - steps))
+  const hi = lo + steps
+  const along = (start: number, w: number) => (flipped ? lengthPx - start - w : start)
+  return {
+    card: { width, depth, shown: depth / 2 },
+    round: { start: along(0, roundWidth), width: roundWidth },
+    cards: Array.from({ length: count }, (_, i) => ({
+      start: along(first + (Math.min(Math.max(i, lo), hi) - lo) * step, width),
+      raised: i === activeIndex,
+      // The cards piled past the window lie beneath everything, so the window's last card shows on top of them.
+      z: i === activeIndex ? count + 1 : i > hi ? 0 : i + 1,
+    })),
+  }
 }

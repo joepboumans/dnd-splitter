@@ -16,6 +16,7 @@ import { converterById } from '../core/converters'
 import sampleLibrary from '../core/sampleLibrary.json'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
+import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { ensureLibraryFolder, LibraryStore } from './libraryStore'
@@ -138,6 +139,7 @@ function status(): AppStatus {
     detectedResolution: detectedResolution(),
     resolutionOverride: settings.resolutionOverride,
     diagonalUnit: settings.diagonalUnit,
+    panelWidths: settings.panelWidths,
   }
 }
 
@@ -446,6 +448,12 @@ function registerIpc() {
 
   ipcMain.handle(IPC.setDiagonalUnit, (_event, unit: Settings['diagonalUnit']) => {
     settings.diagonalUnit = unit === 'cm' ? 'cm' : 'in'
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
+
+  ipcMain.handle(IPC.setPanelWidth, (_event, panel: ResizablePanel, width: number) => {
+    settings.panelWidths = usablePanelWidths({ ...settings.panelWidths, [panel]: width })
     writeSettings(settingsPath(), settings)
     sendStatus()
   })

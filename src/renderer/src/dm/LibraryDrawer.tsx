@@ -14,7 +14,18 @@ const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop
  * The Library (ADR-0011) in a drawer on the left of the DM Screen: its Stat Blocks, searchable, with Reload and the
  * choice of folder. Place starts placing Tokens of a Stat Block on the Map. The right panel stays for what is on the Map.
  */
-export function LibraryDrawer({ onClose, onPlace, placingId }: { onClose: () => void; onPlace: (statBlock: LibraryStatBlockView) => void; placingId: string | null }) {
+export function LibraryDrawer({
+  onClose,
+  onPlace,
+  placingId,
+  width,
+}: {
+  onClose: () => void
+  onPlace: (statBlock: LibraryStatBlockView) => void
+  placingId: string | null
+  /** How wide the DM dragged the drawer (ADR-0014). */
+  width: number
+}) {
   const [library, setLibrary] = useState<LibraryView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -88,7 +99,7 @@ export function LibraryDrawer({ onClose, onPlace, placingId }: { onClose: () => 
   if (library && !library.error && editing) {
     const statBlock = editing === 'new' ? null : (library.statBlocks.find((s) => s.id === editing) ?? null)
     return (
-      <aside className="library-drawer" aria-label="Library">
+      <aside className="library-drawer" aria-label="Library" style={{ width }}>
         <header className="panel-title">
           <h2>Library</h2>
           <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
@@ -103,7 +114,7 @@ export function LibraryDrawer({ onClose, onPlace, placingId }: { onClose: () => 
   }
 
   return (
-    <aside className="library-drawer" aria-label="Library">
+    <aside className="library-drawer" aria-label="Library" style={{ width }}>
       <header className="panel-title">
         <h2>{`Library${library ? ` (${library.statBlocks.length})` : ''}`}</h2>
         <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">

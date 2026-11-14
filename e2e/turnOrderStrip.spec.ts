@@ -69,14 +69,21 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     // Next turn, then Undo: the strip follows at once.
     const activeCard = strip.locator('[aria-current="step"]')
     const first = await activeCard.getAttribute('aria-label')
+    // Mark the card elements, to see that the turn moves the same ones (so the active card slides) rather than new ones.
+    await strip.getByRole('listitem').evaluateAll((els) => els.forEach((el) => ((el as HTMLElement).dataset.marked = el.getAttribute('aria-label')!)))
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect(activeCard).not.toHaveAttribute('aria-label', first!)
+    const marks = await strip.getByRole('listitem').evaluateAll((els) => els.map((el) => [(el as HTMLElement).dataset.marked, el.getAttribute('aria-label')]))
+    expect(marks.every(([mark, label]) => mark === label)).toBe(true)
+    // The newly active card slides out rather than jumping.
+    expect(await activeCard.evaluate((el) => getComputedStyle(el).transitionProperty)).toContain('top')
+    expect(await strip.getByRole('listitem', { name: first! }).getAttribute('aria-current')).toBeNull()
     await dm.keyboard.press('Control+z')
     await expect(activeCard).toHaveAttribute('aria-label', first!)
   }))
 
-test('with more Combatants than fit, the active one, the one before and the next two are full-size and the rest stack', () =>
+test('with more Combatants than fit, the hand overlaps more, the active card slides out in full and the rest sit half off the screen', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await arenaWithGoblins(dm, 24)
@@ -94,23 +101,31 @@ test('with more Combatants than fit, the active one, the one before and the next
     await expect(cards.nth(8)).toHaveAttribute('aria-current', 'step')
 
     if (process.env.STRIP_SCREENSHOT) await player.screenshot({ path: process.env.STRIP_SCREENSHOT })
-    const stripBox = await box(strip)
+    const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     const boxes = await Promise.all((await cards.all()).map(box))
-    const full = await cards.evaluateAll((els) => els.flatMap((el, i) => (el.getAttribute('data-full') === 'true' ? [i] : [])))
-    expect(full).toEqual([7, 8, 9, 10])
-    // Every card stays on the strip.
+    // Every card is the same size. On the left edge a card's depth runs across the screen, its width along the edge.
     for (const b of boxes) {
-      expect(b.y).toBeGreaterThanOrEqual(stripBox.y - 1)
-      expect(b.y + b.height).toBeLessThanOrEqual(stripBox.y + stripBox.height + 1)
+      expect(b.width).toBeCloseTo(boxes[0].width, 0)
+      expect(b.height).toBeCloseTo(boxes[0].height, 0)
     }
-    // Full-size cards sit one after another; stacked ones overlap their neighbours.
-    for (const i of [7, 8, 9]) expect(boxes[i + 1].y).toBeCloseTo(boxes[i].y + boxes[i].height, 0)
-    expect(boxes[1].y - boxes[0].y).toBeLessThan(boxes[0].height)
-    expect(boxes[20].y - boxes[19].y).toBeLessThan(boxes[19].height)
-    // The active card is about a quarter of the way along the strip.
-    const quarter = (boxes[8].y - stripBox.y) / stripBox.height
-    expect(quarter).toBeGreaterThan(0.15)
-    expect(quarter).toBeLessThan(0.35)
+    const { width: depth, height: width } = boxes[0]
+    // The active card shows in full; every other card sits half off the screen.
+    boxes.forEach((b, i) => {
+      if (i === 8) {
+        expect(b.x).toBeGreaterThanOrEqual(-1)
+        expect(b.x + b.width).toBeCloseTo(depth, 0)
+      } else {
+        expect(b.x).toBeCloseTo(-depth / 2, 0)
+      }
+    })
+    // In turn order along the edge, overlapping by more than the usual 10% so the whole hand stays on the screen.
+    for (let i = 1; i < boxes.length; i++) {
+      const step = boxes[i].y - boxes[i - 1].y
+      expect(step).toBeGreaterThan(0)
+      expect(step).toBeLessThan(width * 0.9)
+    }
+    expect(boxes[0].y).toBeGreaterThanOrEqual(-1)
+    expect(boxes[23].y + width).toBeLessThanOrEqual(screen.height + 1)
     // The active card is drawn on top of every other.
     const z = await cards.evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).zIndex)))
     expect(Math.max(...z)).toBe(z[8])

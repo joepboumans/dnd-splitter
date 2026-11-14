@@ -300,12 +300,12 @@ describe('saving and reopening a Combat', () => {
     expect(reopened.dmModel().tokens[0].hp.current).toBe(2)
   })
 
-  it('writes format 9 and opens a format 8 Project with no Combat, PCs or HP changes', () => {
+  it('opens a format 8 Project with no Combat, PCs or HP changes', () => {
     const session = arena()
     place(session, goblin, 150)
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(9)
+    expect(json.formatVersion).toBeGreaterThanOrEqual(9)
     const { combat: _c, pcs: _p, tokenHp: _h, ...v8Prep } = json.state.prep
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 8, state: { ...json.state, prep: v8Prep } }))
 

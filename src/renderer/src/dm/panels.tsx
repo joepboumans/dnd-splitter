@@ -1,35 +1,19 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation, TokenChanges, TokenView } from '../../../core/types'
-import { tokenImageBlob } from '../render/tokenImage'
 import type { Dispatch } from '../../../shared/api'
-import { CombatPanel, CombatStartPanel, SavesLine } from './CombatPanel'
+import { CombatantPanel, CombatStartPanel, SavesLine } from './CombatPanel'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
 import { MarkerDuration } from './MarkerDuration'
+import { Panel } from './Panel'
 import { emptySelection, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
 import type { Placing } from './tools'
 import { drawsShape, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
-
-/** One section of the right panel. `onClose` adds a button that clears the selection. */
-export function Panel({ title, label, onClose, children }: { title: ReactNode; label: string; onClose?: () => void; children: ReactNode }) {
-  return (
-    <section className="panel" aria-label={label}>
-      <header className="panel-title">
-        <h2>{title}</h2>
-        {onClose && (
-          <button className="small" onClick={onClose} title="Clear the selection (Esc)" aria-label="Clear selection">
-            ✕
-          </button>
-        )}
-      </header>
-      <div className="panel-body">{children}</div>
-    </section>
-  )
-}
+import { useTokenImageUrl } from './useTokenImageUrl'
 
 /** Marks a sidebar item whose changes players will only see after the next Send. */
 function UnsentTag() {
@@ -87,24 +71,17 @@ export function ContextPanel(props: ContextPanelProps) {
       return (
         <>
           <TokenPanel key={view.token.id} model={model} token={view.token} dispatch={dispatch} onClose={clear} />
-          <CombatStartPanel model={model} dispatch={dispatch} selectedTokenId={view.token.id} />
+          {!model.combat && <CombatStartPanel model={model} dispatch={dispatch} selectedTokenId={view.token.id} />}
         </>
       )
-    case 'combat': {
-      const outsider = view.token && !view.token.combatantId ? view.token : null
-      return (
-        <>
-          {outsider && <TokenPanel key={outsider.id} model={model} token={outsider} dispatch={dispatch} onClose={clear} />}
-          <CombatPanel model={model} combat={model.combat!} dispatch={dispatch} token={view.token} setSelection={setSelection} />
-        </>
-      )
-    }
+    case 'combatant':
+      return <CombatantPanel key={view.combatant.id} combat={model.combat!} combatant={view.combatant} token={view.token} dispatch={dispatch} onClose={clear} />
     case 'tool':
       return <ToolPanel {...props} drawTarget={target} />
     case 'lists':
       return (
         <>
-          <CombatStartPanel model={model} dispatch={dispatch} />
+          {!model.combat && <CombatStartPanel model={model} dispatch={dispatch} />}
           <AreasListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <TokensListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
@@ -607,28 +584,4 @@ function TokenPanel({ model, token, dispatch, onClose }: { model: DmScreenModel;
       </div>
     </Panel>
   )
-}
-
-/** An object URL for a Token Image of the Project, released when it changes or the panel closes. */
-function useTokenImageUrl(imageId: string | null): string | null {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    if (!imageId) return
-    let objectUrl: string | null = null
-    let cancelled = false
-    tokenImageBlob(imageId).then(
-      (blob) => {
-        if (cancelled) return
-        objectUrl = URL.createObjectURL(blob)
-        setUrl(objectUrl)
-      },
-      () => {},
-    )
-    return () => {
-      cancelled = true
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-      setUrl(null)
-    }
-  }, [imageId])
-  return url
 }

@@ -153,7 +153,9 @@ export type Command =
   | { type: 'zoomPlayerViewport'; zoom: number }
   /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
   | { type: 'fitPlayerViewportToMap' }
-  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge }
+  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean }
+  /** Moves the Turn Order Strip to the opposite edge of the Player Display (ADR-0014), keeping its flip. */
+  | { type: 'swapStripSide' }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
   /** The DM picks the Backdrop colour (`#rrggbb`); undoable. */
   | { type: 'setBackdropColour'; colour: string }
@@ -399,6 +401,8 @@ export interface DisplaySettings {
   heightPx: number
   /** The physical edge of the Player Display the Turn Order Strip sits on; unset means a short edge (`stripEdgeOf`). */
   stripEdge?: StripEdge
+  /** The Turn Order Strip's text turned 180° to read for the far side of the table (ADR-0014); unset means not. */
+  stripFlipped?: boolean
 }
 
 /** A physical edge of the Player Display, as its panel pixels run (top is the row at y = 0). */
@@ -410,10 +414,6 @@ export interface StripCombatantView {
   kind: 'monster' | 'pc' | 'lair'
   /** A monster's Token Label, a PC's name, or "Lair". */
   name: string
-  /** A monster's Token colour (`#rrggbb`); null for PCs and the Lair. */
-  colour: string | null
-  /** A monster's Token Image (see `Session.tokenImageBytes`), or null. */
-  imageId: string | null
   /** A monster's Health Description; null for PCs, the Lair, and a monster whose Health Description is hidden. */
   health: HealthDescription | null
   /** In the turn being taken. */
@@ -428,6 +428,8 @@ export interface StripCombatantView {
 export interface TurnOrderStripView {
   round: number
   edge: StripEdge
+  /** Its text faces the far side of the table, so the order also runs from the other end. */
+  flipped: boolean
   /** In turn order, less Combatants whose Token players have not been Sent. */
   combatants: StripCombatantView[]
 }

@@ -1,10 +1,12 @@
-import type { Command } from '../../../core/types'
+import type { CombatantView, CombatView, Command } from '../../../core/types'
 
 export interface Selection {
   areaIds: string[]
   markerId: string | null
   /** The selected Token; left out when none is. */
   tokenId?: string | null
+  /** A selected PC or Lair Combatant, which has no Token (ADR-0014); left out when none is. */
+  combatantId?: string | null
 }
 
 /** Nothing selected. */
@@ -23,6 +25,73 @@ export function selectMarker(markerId: string): Selection {
 /** Only the given Token selected. */
 export function selectToken(tokenId: string): Selection {
   return { areaIds: [], markerId: null, tokenId }
+}
+
+/** A Combatant chosen in the Tracker Bar: a monster's Token, as a click on the Map does; a PC or the Lair itself. */
+export function selectCombatant(combatant: Pick<CombatantView, 'id' | 'tokenId'>): Selection {
+  if (combatant.tokenId) return selectToken(combatant.tokenId)
+  return { areaIds: [], markerId: null, combatantId: combatant.id }
+}
+
+/** Whether a Combatant is selected: a monster through its Token, a PC or the Lair itself (see {@link selectCombatant}). */
+export function isCombatantSelected(selection: Selection, combatant: Pick<CombatantView, 'id' | 'tokenId'>): boolean {
+  return combatant.tokenId ? selection.tokenId === combatant.tokenId : selection.combatantId === combatant.id
+}
+
+/**
+ * The selection without the Areas, Effect Marker, Token and Combatant that no longer exist in `model` (after undo,
+ * delete or opening another Project); the very same selection when nothing was dropped.
+ */
+export function pruneSelection(
+  selection: Selection,
+  model: {
+    areas: { id: string }[]
+    effectMarkers: { id: string }[]
+    tokens: { id: string }[]
+    combat?: { combatants: { id: string }[] } | null
+  },
+): Selection {
+  const has = (items: { id: string }[] | undefined, id: string | null | undefined) => !!id && !!items?.some((x) => x.id === id)
+  const areaIds = selection.areaIds.filter((id) => has(model.areas, id))
+  const markerId = has(model.effectMarkers, selection.markerId) ? selection.markerId : null
+  const tokenId = has(model.tokens, selection.tokenId) ? selection.tokenId! : null
+  const combatantId = has(model.combat?.combatants, selection.combatantId) ? selection.combatantId! : null
+  const unchanged =
+    areaIds.length === selection.areaIds.length &&
+    markerId === selection.markerId &&
+    tokenId === (selection.tokenId ?? null) &&
+    combatantId === (selection.combatantId ?? null)
+  if (unchanged) return selection
+  return { areaIds, markerId, ...(tokenId ? { tokenId } : {}), ...(combatantId ? { combatantId } : {}) }
+}
+
+/**
+ * After Next or Previous turn (ADR-0014): the new active Combatant, whatever the DM had selected, so its Combatant
+ * panel opens. In a grouped turn, its first living Combatant. With nobody active the selection stays.
+ */
+export function followTurn(combat: CombatView | null, selection: Selection): Selection {
+  const active = combat?.combatants.filter((c) => c.active) ?? []
+  const next = active.find((c) => !c.dead) ?? active[0]
+  return next ? selectCombatant(next) : selection
+}
+
+/** Which turn a Combat is on: its round and active Combatants. Null outside Combat. */
+export function turnOf(combat: CombatView | null): string | null {
+  if (!combat) return null
+  return `${combat.round}:${combat.combatants
+    .filter((c) => c.active)
+    .map((c) => c.id)
+    .join(',')}`
+}
+
+/**
+ * A model arriving after Next or Previous turn was sent on `turnAtDispatch`: the selection to follow the turn
+ * (see {@link followTurn}) when this model is the turn's own result, its turn having moved; null while the turn has
+ * not moved yet, so an unrelated model arriving first does not take the follow.
+ */
+export function followTurnAfter(turnAtDispatch: string | null, combat: CombatView | null, selection: Selection): Selection | null {
+  if (turnOf(combat) === turnAtDispatch) return null
+  return followTurn(combat, selection)
 }
 
 /** A single click on an Area in the Select tool. Never changes Reveal State. Shift adds/removes it from the selection. */
