@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clickArea, doubleClickArea, emptySelection as nothing } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection as nothing, isCombatantSelected, pruneSelection, selectAreas, selectMarker, selectToken } from './selectTool'
 
 describe('Select tool', () => {
   it('a click on an Area selects only that Area', () => {
@@ -31,5 +31,44 @@ describe('Select tool', () => {
 
   it('a double-click selects the Area if it was not selected', () => {
     expect(doubleClickArea(nothing, { id: 'a', revealed: false }).selection).toEqual({ areaIds: ['a'], markerId: null })
+  })
+})
+
+describe('whether a Combatant is selected', () => {
+  const goblin = { id: 'goblin', tokenId: 'token-goblin' }
+  const mira = { id: 'mira', tokenId: null }
+
+  it("is its Token being selected, for a monster", () => {
+    expect(isCombatantSelected(selectToken('token-goblin'), goblin)).toBe(true)
+    expect(isCombatantSelected(selectToken('token-other'), goblin)).toBe(false)
+    expect(isCombatantSelected({ areaIds: [], markerId: null, combatantId: 'goblin' }, goblin)).toBe(false)
+  })
+
+  it('is the Combatant itself being selected, for a PC or the Lair', () => {
+    expect(isCombatantSelected({ areaIds: [], markerId: null, combatantId: 'mira' }, mira)).toBe(true)
+    expect(isCombatantSelected(selectToken('token-goblin'), mira)).toBe(false)
+    expect(isCombatantSelected(nothing, mira)).toBe(false)
+  })
+})
+
+describe('dropping what no longer exists from the selection', () => {
+  const model = {
+    areas: [{ id: 'hall' }, { id: 'cellar' }],
+    effectMarkers: [{ id: 'fireball' }],
+    tokens: [{ id: 'token-goblin' }],
+    combat: { combatants: [{ id: 'mira' }] },
+  }
+
+  it('keeps the very same selection when everything in it still exists', () => {
+    for (const selection of [nothing, selectAreas(['hall', 'cellar']), selectMarker('fireball'), selectToken('token-goblin'), { areaIds: [], markerId: null, combatantId: 'mira' }]) {
+      expect(pruneSelection(selection, model)).toBe(selection)
+    }
+  })
+
+  it('drops Areas, Effect Markers, Tokens and Combatants that are gone', () => {
+    expect(pruneSelection(selectAreas(['hall', 'gone']), model)).toEqual(selectAreas(['hall']))
+    expect(pruneSelection(selectMarker('gone'), model)).toEqual(nothing)
+    expect(pruneSelection(selectToken('gone'), model)).toEqual(nothing)
+    expect(pruneSelection({ areaIds: [], markerId: null, combatantId: 'mira' }, { ...model, combat: null })).toEqual(nothing)
   })
 })

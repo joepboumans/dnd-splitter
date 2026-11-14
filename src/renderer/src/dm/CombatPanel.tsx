@@ -8,7 +8,7 @@ import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView
 import type { Dispatch } from '../../../shared/api'
 import { ConditionChips, ConditionEditor, EndedNotice } from './ConditionsEditor'
 import { Panel, useTokenImageUrl } from './panels'
-import { selectCombatant, type Selection } from './selectTool'
+import { isCombatantSelected, selectCombatant, type Selection } from './selectTool'
 import { Features, StatBlockView } from './StatBlockView'
 
 const SAVE_NAMES = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' } as const
@@ -116,7 +116,7 @@ export function TrackerBar({ model, combat, dispatch, selection, setSelection, o
     if (!activeId) return
     chipsRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [activeId, combat.combatants.length])
-  const isSelected = (c: CombatantView) => (c.tokenId ? selection.tokenId === c.tokenId : selection.combatantId === c.id)
+  const isSelected = (c: CombatantView) => isCombatantSelected(selection, c)
   return (
     <section className="tracker" aria-label="Tracker Bar">
       <div className="tracker-bar">

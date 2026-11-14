@@ -8,7 +8,7 @@ import { ToolRail } from './ToolRail'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { toolHelp, type HelpSection } from './help'
-import { clickArea, doubleClickArea, emptySelection, followTurnAfter, selectAreas, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelection, selectAreas, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
 import type { Placing } from './tools'
 import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { ContextPanel } from './panels'
@@ -292,19 +292,8 @@ export function App() {
   // Drop selections that no longer exist (after undo, delete or opening another Project).
   useEffect(() => {
     if (!model) return
-    const current = selectionRef.current
-    const areaIds = current.areaIds.filter((id) => model.areas.some((a) => a.id === id))
-    const markerId = current.markerId && model.effectMarkers.some((m) => m.id === current.markerId) ? current.markerId : null
-    const tokenId = current.tokenId && model.tokens.some((t) => t.id === current.tokenId) ? current.tokenId : null
-    const combatantId = current.combatantId && model.combat?.combatants.some((c) => c.id === current.combatantId) ? current.combatantId : null
-    if (
-      areaIds.length !== current.areaIds.length ||
-      markerId !== current.markerId ||
-      tokenId !== (current.tokenId ?? null) ||
-      combatantId !== (current.combatantId ?? null)
-    ) {
-      setSelection({ areaIds, markerId, ...(tokenId ? { tokenId } : {}), ...(combatantId ? { combatantId } : {}) })
-    }
+    const pruned = pruneSelection(selectionRef.current, model)
+    if (pruned !== selectionRef.current) setSelection(pruned)
   }, [model, setSelection])
 
   /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
