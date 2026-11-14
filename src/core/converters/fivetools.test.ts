@@ -302,10 +302,11 @@ describe('5etools export', () => {
   })
 
   it('notes what 5etools cannot hold', () => {
-    const blob: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: 'as fast as the wind', colour: '#aa3300', image: 'images/blob.webp' }
+    const blob: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: 'as fast as the wind', colour: '#aa3300', image: 'images/blob.webp', lairActions: [{ name: 'Ooze', text: 'Slime spreads.' }] }
     expect(fivetools.exportFile([blob]).notes).toEqual([
       { label: 'Blob', message: 'Its speed "as fast as the wind" is not in feet, so it is written as 0 ft.' },
       { label: 'Blob', message: 'Its colour has no 5etools field and is left out' },
+      { label: 'Blob', message: 'Its lair actions are left out' },
       { label: 'Blob', message: 'Its Token Image is a file in the Library folder and is left out; only web URLs are exported' },
     ])
   })

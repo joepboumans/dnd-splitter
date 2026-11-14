@@ -18,6 +18,7 @@ const SECTION_TITLES: Record<Exclude<FeatureSection, 'traits'>, string> = {
   bonusActions: 'Bonus Actions',
   reactions: 'Reactions',
   legendaryActions: 'Legendary Actions',
+  lairActions: 'Lair Actions',
 }
 
 /** A Stat Block laid out as a 5e stat block: header, defences, ability scores, details, then each section. */
@@ -94,7 +95,7 @@ export function StatBlockView({ statBlock, imageUrl }: { statBlock: StatBlock; i
           <Features features={s.traits} section="traits" />
         </>
       ) : null}
-      {(['actions', 'bonusActions', 'reactions', 'legendaryActions'] as const).map((section) =>
+      {(['actions', 'bonusActions', 'reactions', 'legendaryActions', 'lairActions'] as const).map((section) =>
         s[section]?.length ? (
           <section key={section} className={`sb-section sb-${section}`} aria-label={SECTION_TITLES[section]}>
             <h4>{SECTION_TITLES[section]}</h4>

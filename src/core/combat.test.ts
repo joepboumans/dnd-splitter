@@ -93,6 +93,11 @@ describe('initiative order', () => {
     expect(ids(sortByInitiative([monster('m', 14, 5), pc('p', 14)]))).toEqual(['p', 'm'])
   })
 
+  it('puts the Lair, at initiative 20, after PCs and monsters it ties with', () => {
+    const lair: Combatant = { id: 'lair', kind: 'lair', initiative: 20 }
+    expect(ids(sortByInitiative([lair, monster('m', 20, -2), pc('p', 20), monster('fast', 21, 0), monster('slow', 19, 5)]))).toEqual(['fast', 'p', 'm', 'lair', 'slow'])
+  })
+
   it('keeps the given order for a full tie', () => {
     expect(ids(sortByInitiative([monster('a', 10, 1), monster('b', 10, 1), pc('c', 10), pc('d', 10)]))).toEqual(['c', 'd', 'a', 'b'])
   })

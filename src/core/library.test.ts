@@ -68,6 +68,7 @@ describe('parseLibrary', () => {
       reactions: [{ name: 'Parry', text: '+2 AC.' }],
       legendaryActions: [{ name: 'Detect', text: 'Perception check.' }],
       legendaryActionsPerRound: 2,
+      lairActions: [{ name: 'Tremor', text: 'The ground shakes.' }],
     }
 
     const parsed = parseLibrary(library([full]))
@@ -84,6 +85,7 @@ describe('parseLibrary', () => {
     ['traits that are not a list', { traits: 'Nimble' }],
     ['senses that are not text', { senses: 60 }],
     ['legendary actions per round of 0', { legendaryActionsPerRound: 0 }],
+    ['lair action without text', { lairActions: [{ name: 'Tremor' }] }],
   ])('rejects a %s', (_case, change) => {
     const parsed = parseLibrary(library([{ ...goblin, ...change }]))
 

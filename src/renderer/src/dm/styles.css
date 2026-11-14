@@ -195,3 +195,16 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .pc-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .pc-list .pc-name { flex: 1; min-width: 0; }
 .pc-list .row input { flex: 1; min-width: 0; }
+.combatant-line .name.lair { cursor: default; color: var(--gold); }
+.used-tick { font-size: 11px; gap: 2px; white-space: nowrap; }
+.used-tick.used { color: var(--muted); text-decoration: line-through; }
+.legendary-counter { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; }
+.legendary-counter .pip { width: 11px; height: 11px; min-width: 0; padding: 0; border-radius: 50%; border: 1px solid var(--gold); background: transparent; }
+.legendary-counter .pip.used { background: var(--gold); }
+.lair-list { padding: 0 0 4px 20px; }
+.lair-actions { margin-top: 6px; }
+.lair-actions summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.lair-actions li { display: flex; flex-wrap: wrap; gap: 4px; }
+.lair-actions .lair-action-name { flex: 1; min-width: 0; }
+.lair-actions textarea { flex: 1 1 100%; resize: vertical; }
+.lair-action-new { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }

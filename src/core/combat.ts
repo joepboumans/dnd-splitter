@@ -36,6 +36,10 @@ export interface MonsterCombatant {
   dexMod: number
   /** Set when the DM hides its Health Description from players. */
   healthHidden?: true
+  /** Set once it has used its reaction; cleared at the start of its turn. */
+  reactionUsed?: true
+  /** Legendary actions used since its last turn; cleared at the start of its turn. */
+  legendaryUsed?: number
 }
 
 /** A PC Combatant: a name only (see the Project's PCs); players track their own HP. */
@@ -47,11 +51,28 @@ export interface PcCombatant {
   initiative: number | null
 }
 
-/** A monster, PC or (later) Lair in the turn order. */
-export type Combatant = MonsterCombatant | PcCombatant
+/** Where the Lair joins the turn order, unless the DM edits it. */
+export const LAIR_INITIATIVE = 20
+/** The Lair's name in the turn order and on the Turn Order Strip. */
+export const LAIR_NAME = 'Lair'
 
-/** Who wins a tie on initiative: lower goes first. PCs beat monsters; the Lair (ADR-0013) will lose every tie. */
-const TIE_RANK: Record<Combatant['kind'], number> = { pc: 0, monster: 1 }
+/**
+ * The one Lair Combatant (ADR-0013): it lists the lair actions of every NPC in the Combat that has them, plus the
+ * Project's own. It joins at initiative 20 and loses ties.
+ */
+export interface LairCombatant {
+  id: string
+  kind: 'lair'
+  initiative: number
+  /** Set once a lair action is used this round; cleared at the start of its turn. */
+  used?: true
+}
+
+/** A monster, PC or Lair in the turn order. */
+export type Combatant = MonsterCombatant | PcCombatant | LairCombatant
+
+/** Who wins a tie on initiative: lower goes first. PCs beat monsters; the Lair (ADR-0013) loses every tie. */
+const TIE_RANK: Record<Combatant['kind'], number> = { pc: 0, monster: 1, lair: 2 }
 
 /**
  * Negative when `a` acts before `b`: higher initiative, then PCs before monsters, then the higher Dex modifier
@@ -120,6 +141,19 @@ export function turnGroups<C extends Combatant>(combatants: C[], grouped: boolea
 /** The turn after the active one, skipping turns whose Combatants are all Dead; past the last turn a new Round starts. */
 export function nextTurn(combat: Combat, isDead: (c: Combatant) => boolean): TurnPosition {
   return stepTurn(combat, isDead, 1)
+}
+
+/**
+ * Starts the turn of each Combatant given: its reaction, legendary actions or lair action are its own again
+ * (ADR-0013).
+ */
+export function refreshAtTurnStart(combatants: Combatant[]) {
+  for (const c of combatants) {
+    if (c.kind === 'monster') {
+      delete c.reactionUsed
+      delete c.legendaryUsed
+    } else if (c.kind === 'lair') delete c.used
+  }
 }
 
 /** The turn before the active one, skipping Dead ones; before the first turn of Round 1 it stays put. */

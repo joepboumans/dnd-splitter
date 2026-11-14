@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Eye, EyeOff, GripVertical, Swords, Tag, X } 
 import { useEffect, useState } from 'react'
 import { parseHpChange, sixSaves } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
-import type { CombatantView, CombatView, DmScreenModel, PcView, TokenView } from '../../../core/types'
+import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView, PcView, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { ConditionChips, ConditionEditor, ConditionNotice } from './ConditionsEditor'
 import { Panel } from './panels'
@@ -33,6 +33,7 @@ export function CombatStartPanel({ model, dispatch, selectedTokenId }: { model: 
         </label>
       </div>
       <PcList pcs={model.pcs} dispatch={dispatch} inCombat={false} />
+      <LairActionList lairActions={model.lairActions} dispatch={dispatch} />
     </Panel>
   )
 }
@@ -140,6 +141,7 @@ export function CombatPanel({ model, combat, dispatch, token, setSelection }: Co
         ))}
       </ol>
       <PcList pcs={model.pcs} dispatch={dispatch} inCombat />
+      <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={lairCanBeAdded(model, combat)} />
       <p className="muted small">Drag a row to reorder. Type -7 in a monster's HP box to damage it, +5 to heal. Tracker changes never wait for Send.</p>
     </Panel>
   )
@@ -186,7 +188,7 @@ function CombatantRow({ combatant: c, combat, expanded, token, dispatch, onSelec
           <GripVertical size={14} />
         </span>
         <InitiativeField combatant={c} dispatch={dispatch} />
-        <span className={`name${c.kind === 'monster' ? '' : ' pc'}`} onClick={onSelect} title={c.kind === 'monster' ? 'Click to select its Token' : 'PC'}>
+        <span className={`name${c.kind === 'monster' ? '' : ` ${c.kind}`}`} onClick={onSelect} title={{ monster: 'Click to select its Token', pc: 'PC', lair: 'Lair actions' }[c.kind]}>
           {c.name}
         </span>
         {c.hp && (
@@ -197,6 +199,11 @@ function CombatantRow({ combatant: c, combat, expanded, token, dispatch, onSelec
         )}
         {c.tokenId && <HpBox tokenId={c.tokenId} name={c.name} dispatch={dispatch} />}
         {c.health && <HealthToggle combatant={c} dispatch={dispatch} />}
+        {c.reactionUsed !== null && (
+          <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
+        )}
+        {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
+        {c.lair && <UsedTick label="Used this round" name={c.name} used={c.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />}
         <button
           className={`small${editingConditions ? ' on' : ''}`}
           aria-label={`Conditions of ${c.name}`}
@@ -213,6 +220,7 @@ function CombatantRow({ combatant: c, combat, expanded, token, dispatch, onSelec
       <ConditionChips combatant={c} dispatch={dispatch} />
       {editingConditions && <ConditionEditor combatant={c} combat={combat} dispatch={dispatch} />}
       {expanded && token && <CombatantDetails token={token} dispatch={dispatch} />}
+      {c.lair && <LairList lair={c.lair} />}
     </li>
   )
 }
@@ -326,5 +334,117 @@ export function SavesLine({ token }: { token: TokenView }) {
         </span>
       ))}
     </p>
+  )
+}
+
+/** The DM took the Lair out, yet the Project or an NPC in the Combat has lair actions for it. */
+function lairCanBeAdded(model: DmScreenModel, combat: CombatView): boolean {
+  if (combat.combatants.some((c) => c.kind === 'lair')) return false
+  return model.lairActions.length > 0 || model.tokens.some((t) => t.combatantId && t.statBlock.lairActions?.length)
+}
+
+/** A "used" tick: a monster's reaction or the Lair's lair action, given back at the start of its turn. */
+function UsedTick({ label, name, used, onChange }: { label: string; name: string; used: boolean; onChange: (used: boolean) => void }) {
+  return (
+    <label className={`check used-tick${used ? ' used' : ''}`} title={`${label}; given back at the start of its turn`}>
+      <input type="checkbox" checked={used} aria-label={`${label}: ${name}`} onChange={(e) => onChange(e.target.checked)} />
+      {label === 'Reaction used' ? 'R' : 'Used'}
+    </label>
+  )
+}
+
+/** One pip per legendary action: filled when used. Clicking the last used pip gives it back. */
+function LegendaryCounter({ combatant: c, legendary, dispatch }: { combatant: CombatantView; legendary: { used: number; perRound: number }; dispatch: Dispatch }) {
+  return (
+    <span className="legendary-counter" role="group" aria-label={`Legendary actions used by ${c.name}: ${legendary.used} of ${legendary.perRound}`} title="Legendary actions used; given back at the start of its turn">
+      L
+      {Array.from({ length: legendary.perRound }, (_, i) => (
+        <button
+          key={i}
+          className={`pip${i < legendary.used ? ' used' : ''}`}
+          aria-label={`Legendary action ${i + 1}`}
+          aria-pressed={i < legendary.used}
+          onClick={() => dispatch({ type: 'setLegendaryActionsUsed', combatantId: c.id, used: i + 1 === legendary.used ? i : i + 1 })}
+        />
+      ))}
+    </span>
+  )
+}
+
+/** The Lair's list: each NPC's lair actions under its name, then the ones typed for the place. */
+function LairList({ lair }: { lair: LairView }) {
+  return (
+    <div className="lair-list" aria-label="Lair actions">
+      {lair.groups.map((g) => (
+        <section key={g.name ?? ''} className="sb-section">
+          <h4>{g.name ?? 'This place'}</h4>
+          {g.actions.map((a, i) => (
+            <p key={i} className="sb-feature">
+              <strong>{a.name}.</strong> {a.text}
+            </p>
+          ))}
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/** The Project's own lair actions, kept between Combats like PCs; they join the Lair of every Combat. */
+function LairActionList({ lairActions, dispatch, canAddLair }: { lairActions: LairActionView[]; dispatch: Dispatch; canAddLair?: boolean }) {
+  const [name, setName] = useState('')
+  const [text, setText] = useState('')
+  const add = () => {
+    if (!name.trim()) return
+    void dispatch({ type: 'addLairAction', name, text }).then((r) => {
+      if (!r.ok) return
+      setName('')
+      setText('')
+    })
+  }
+  return (
+    <details className="lair-actions">
+      <summary>Lair actions of this place ({lairActions.length})</summary>
+      {lairActions.length > 0 && (
+        <ul className="list compact" aria-label="Lair actions of this place">
+          {lairActions.map((a) => (
+            <li key={a.id}>
+              <input
+                key={a.name}
+                className="lair-action-name"
+                defaultValue={a.name}
+                aria-label={`Lair action name ${a.name}`}
+                onBlur={(e) => {
+                  const value = e.target.value.trim()
+                  if (!value) e.target.value = a.name
+                  else if (value !== a.name) dispatch({ type: 'updateLairAction', lairActionId: a.id, name: value })
+                }}
+              />
+              <textarea
+                key={a.text}
+                rows={2}
+                defaultValue={a.text}
+                aria-label={`Lair action text ${a.name}`}
+                onBlur={(e) => e.target.value !== a.text && dispatch({ type: 'updateLairAction', lairActionId: a.id, text: e.target.value })}
+              />
+              <button className="small danger" aria-label={`Remove lair action ${a.name}`} onClick={() => dispatch({ type: 'removeLairAction', lairActionId: a.id })}>
+                <X size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="lair-action-new">
+        <input value={name} placeholder="Lair action name" aria-label="New lair action name" onChange={(e) => setName(e.target.value)} />
+        <textarea value={text} rows={2} placeholder="What happens" aria-label="New lair action text" onChange={(e) => setText(e.target.value)} />
+        <button onClick={add} disabled={!name.trim()}>
+          Add lair action
+        </button>
+      </div>
+      {canAddLair && (
+        <button className="small" onClick={() => dispatch({ type: 'addToCombat', lair: true })}>
+          Add the Lair to combat
+        </button>
+      )}
+    </details>
   )
 }
