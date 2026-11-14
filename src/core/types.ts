@@ -1,4 +1,6 @@
 import type { HealthDescription, Hp } from './combat'
+import type { FiveECondition } from './conditions'
+import type { TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock } from './library'
 
 /** A point in Map pixels (the Map image's own pixel space). */
@@ -175,6 +177,14 @@ export type Command =
   | { type: 'renamePc'; pcId: string; name: string }
   /** Removes a PC from the Project and from the Combat. */
   | { type: 'removePc'; pcId: string }
+  /**
+   * Puts a 5e `condition` or a free-text `tag` on a Combatant, optionally ending at the start or end of the chosen
+   * Combatant's turn `rounds` Rounds on (1: its next turn). Returns the Condition's id.
+   */
+  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; tag?: string; ends?: ConditionDuration }
+  | { type: 'removeCondition'; conditionId: string }
+  /** Gives a Condition a duration, or (null) takes it off. */
+  | { type: 'setConditionDuration'; conditionId: string; ends: ConditionDuration | null }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
   /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
@@ -281,6 +291,26 @@ export interface CombatantView {
   hp: Hp | null
   health: HealthDescription | null
   healthHidden: boolean
+  /** Its Conditions, in the order added. */
+  conditions: ConditionView[]
+}
+
+/** When a Condition ends: at the start or end of a Combatant's turn, `rounds` Rounds on (1: its next turn). */
+export interface ConditionDuration {
+  combatantId: string
+  at: TurnEdge
+  rounds: number
+}
+
+export interface ConditionView {
+  id: string
+  kind: '5e' | 'tag'
+  /** The 5e condition id, or the tag text. */
+  name: string
+  /** "Poisoned", or the tag text. */
+  label: string
+  /** At the start or end of that Combatant's turn in that Round; null without a duration. */
+  ends: { combatantId: string; combatantName: string; at: TurnEdge; round: number } | null
 }
 
 export interface CombatView {
@@ -288,6 +318,8 @@ export interface CombatView {
   grouped: boolean
   /** In turn order. */
   combatants: CombatantView[]
+  /** The Conditions that ran out on the last Next turn, for the tracker's notice. */
+  endedConditions: { label: string; combatantName: string }[]
 }
 
 /** A player character: a name only, kept in the Project between Combats. */
@@ -338,6 +370,11 @@ export interface PlayerScreenModel {
   gridOverlay: boolean
   /** The Backdrop colour (`#rrggbb`) shown past the Map edge where a revealed Inverse Area reaches; null until sampled. */
   backdropColour: string | null
+  /**
+   * The 5e conditions on each Combatant, by Combatant id, for the Turn Order Strip's icons (live, ADR-0013). Only PCs
+   * and Combatants whose Token players see; free-text tags never. Empty outside Combat.
+   */
+  combatConditions: Record<string, FiveECondition[]>
 }
 
 export interface AreaView {

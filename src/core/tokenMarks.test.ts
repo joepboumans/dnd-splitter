@@ -131,4 +131,5 @@ describe('Token marks on the DM Screen', () => {
     session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -20 })
     expect(dmMarks(session, ogre1)?.health).toBe('Dead')
   })
+
 })
