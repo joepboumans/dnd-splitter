@@ -45,9 +45,9 @@ describe('the Turn Order Strip in the Player Screen model', () => {
       edge: 'left',
       flipped: false,
       combatants: [
-        { id: expect.any(String), kind: 'monster', name: 'G1', colour: '#aa3322', imageId: null, health: 'Healthy', active: true, dead: false, conditions: [] },
-        { id: expect.any(String), kind: 'monster', name: 'O1', colour: expect.any(String), imageId: null, health: 'Healthy', active: false, dead: false, conditions: [] },
-        { id: expect.any(String), kind: 'pc', name: 'Aria', colour: null, imageId: null, health: null, active: false, dead: false, conditions: [] },
+        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [] },
+        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [] },
+        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [] },
       ],
     })
     session.dispatch({ type: 'endCombat' })
@@ -188,9 +188,9 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'startCombat' })
 
-    expect(strip(session)!.combatants.map((c) => [c.kind, c.name, c.health, c.colour])).toEqual([
-      ['lair', 'Lair', null, null],
-      ['monster', 'G1', 'Healthy', '#aa3322'],
+    expect(strip(session)!.combatants.map((c) => [c.kind, c.name, c.health])).toEqual([
+      ['lair', 'Lair', null],
+      ['monster', 'G1', 'Healthy'],
     ])
   })
 })

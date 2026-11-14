@@ -414,10 +414,6 @@ export interface StripCombatantView {
   kind: 'monster' | 'pc' | 'lair'
   /** A monster's Token Label, a PC's name, or "Lair". */
   name: string
-  /** A monster's Token colour (`#rrggbb`); null for PCs and the Lair. */
-  colour: string | null
-  /** A monster's Token Image (see `Session.tokenImageBytes`), or null. */
-  imageId: string | null
   /** A monster's Health Description; null for PCs, the Lair, and a monster whose Health Description is hidden. */
   health: HealthDescription | null
   /** In the turn being taken. */
