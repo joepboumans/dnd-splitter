@@ -106,7 +106,7 @@ describe('Effect Markers placed in Combat expire', () => {
     session.dispatch({ type: 'nextTurn' })
 
     expect(markerLabels(session)).toEqual([])
-    expect(session.dmModel().combat!.notices).toEqual([])
+    expect(session.dmModel().combat!.endedEffectMarkers).toEqual([])
   })
 
   it('one with a duration ends at the start of its caster\'s turn that many Rounds later, with a notice', () => {
@@ -125,7 +125,7 @@ describe('Effect Markers placed in Combat expire', () => {
 
     expect(session.dmModel().combat!.round).toBe(3)
     expect(markerLabels(session)).toEqual([])
-    expect(session.dmModel().combat!.notices).toEqual(['Web ended'])
+    expect(session.dmModel().combat!.endedEffectMarkers).toEqual(['Web'])
   })
 
   it('follows its caster when the turn order changes', () => {
@@ -141,6 +141,22 @@ describe('Effect Markers placed in Combat expire', () => {
     expect(session.dmModel().combat!.round).toBe(2)
     expect(markerLabels(session)).toEqual(['Web'])
 
+    session.dispatch({ type: 'nextTurn' })
+    expect(markerLabels(session)).toEqual([])
+  })
+
+  it('Previous turn brings back one that just ended, and its notice goes', () => {
+    const { session, mageId } = arena()
+    session.dispatch({ type: 'startCombat' })
+    placeFrom(session, mageId, { ...effect(mage, 'Fireball'), label: 'Web', durationRounds: 1 }, { x: 500, y: 500 })
+    session.dispatch({ type: 'nextTurn' })
+    session.dispatch({ type: 'nextTurn' })
+    expect(markerLabels(session)).toEqual([])
+
+    session.dispatch({ type: 'previousTurn' })
+
+    expect(markerLabels(session)).toEqual(['Web'])
+    expect(session.dmModel().combat!.endedEffectMarkers).toEqual([])
     session.dispatch({ type: 'nextTurn' })
     expect(markerLabels(session)).toEqual([])
   })

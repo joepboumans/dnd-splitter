@@ -14,12 +14,13 @@ import {
   type MonsterCombatant,
   type PcCombatant,
 } from './combat'
+import { conditionLabel, fiveELabel, isFiveECondition, stepConditions, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
-import { endOfActiveTurn, hasExpired, startOfTurnAfter } from './turnExpiry'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
+import { boundaryAfter, isDue, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
@@ -31,6 +32,8 @@ import type {
   CombatantView,
   CombatView,
   Command,
+  ConditionDuration,
+  ConditionView,
   CommandResult,
   DisplaySettings,
   DmScreenModel,
@@ -138,9 +141,6 @@ const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
   'blackOutPlayerScreen',
 ])
 
-/** Commands after which the tracker's notices of what ended are out of date (`nextTurn` sets new ones). */
-const CLEARS_NOTICES = new Set<Command['type']>(['previousTurn', 'startCombat', 'endCombat', 'undo', 'redo', 'importImageMap', 'importDd2vtt'])
-
 /** Commands that are prep edits and so go through undo/redo. */
 const PREP_EDITS = new Set<Command['type']>([
   'setCalibration',
@@ -178,6 +178,9 @@ const PREP_EDITS = new Set<Command['type']>([
   'addPc',
   'renamePc',
   'removePc',
+  'addCondition',
+  'removeCondition',
+  'setConditionDuration',
 ])
 
 export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
@@ -216,6 +219,11 @@ interface PrepState {
    * apart from `tokens` because the tracker is live: Send and Revert never touch it.
    */
   tokenHp: Record<string, Hp>
+  /**
+   * Effect Markers whose duration ran out in this Combat, kept so Previous turn can bring them back (ADR-0013), and
+   * whether each ended on the last Next turn, for the tracker's notice. Unset: none.
+   */
+  endedMarkers?: { marker: EffectMarker; justEnded?: true }[]
 }
 
 /**
@@ -317,19 +325,12 @@ export class Session {
    */
   private statBlocks = new Map<string, ProjectStatBlock>()
 
-  /**
-   * What ended when the turn last moved on, such as "Web ended" (ADR-0013). Shown until the turn moves again; not
-   * undoable and never saved.
-   */
-  private notices: string[] = []
-
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
     const result = this.run(command)
-    if (CLEARS_NOTICES.has(command.type)) this.notices = []
     if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
     return result
   }
@@ -581,6 +582,7 @@ export class Session {
       case 'endCombat':
         this.combat()
         this.prep.combat = null
+        delete this.prep.endedMarkers
         return {}
       case 'addToCombat':
         this.addToCombat(this.combat(), command.tokenIds ?? [], command.pcIds ?? [])
@@ -609,7 +611,22 @@ export class Session {
         const combat = this.combat()
         const step = command.type === 'nextTurn' ? nextTurn : previousTurn
         Object.assign(combat, step(combat, (c) => this.isDead(c)))
-        if (command.type === 'nextTurn') this.expireMarkers(combat)
+        stepConditions(combat, command.type === 'nextTurn')
+        this.stepMarkers(combat, command.type === 'nextTurn')
+        return {}
+      }
+      case 'addCondition':
+        return { createdId: this.addCondition(command) }
+      case 'removeCondition': {
+        const combat = this.combat()
+        this.condition(command.conditionId)
+        combat.conditions = combat.conditions!.filter((c) => c.id !== command.conditionId)
+        return {}
+      }
+      case 'setConditionDuration': {
+        const condition = this.condition(command.conditionId)
+        if (command.ends) condition.ends = this.conditionEnds(command.ends)
+        else delete condition.ends
         return {}
       }
       case 'changeHp': {
@@ -780,6 +797,7 @@ export class Session {
     // The display describes the physical Player Display, so it applies at once rather than on Send.
     const squarePx = squarePxFor(this.display)
     const revealed = new Set(sent.revealedAreaIds)
+    const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
     return {
       map: this.mapInfo(),
       calibration: { ...sent.calibration },
@@ -791,9 +809,9 @@ export class Session {
         inverse: !!a.inverse,
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
-      tokens: sent.tokens
-        .filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
-        .map((t) => playerTokenView(t, sent.calibration)),
+      tokens: tokens.map((t) => playerTokenView(t, sent.calibration)),
+      // Live (ADR-0013), but only for Tokens players see, so a Condition never gives away a hidden or fogged one.
+      combatConditions: this.combatConditions(new Set(tokens.map((t) => t.id))),
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
       // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
@@ -1044,6 +1062,58 @@ export class Session {
     }
     combat.combatants = combat.combatants.filter((c) => c.id !== id)
     if (!combat.activeId) this.startFromTop(combat)
+    // Its Conditions go with it; durations tied to its turns could never end, so they are dropped.
+    if (combat.conditions) {
+      combat.conditions = combat.conditions.filter((c) => c.combatantId !== id)
+      for (const c of combat.conditions) if (c.ends?.combatantId === id) delete c.ends
+    }
+  }
+
+  private condition(id: string): Condition {
+    const c = this.combat().conditions?.find((x) => x.id === id && !x.ended)
+    if (!c) throw new Error(`No Condition with id ${id}`)
+    return c
+  }
+
+  private addCondition(command: Extract<Command, { type: 'addCondition' }>): string {
+    const combat = this.combat()
+    const combatantId = this.combatant(command.combatantId).id
+    const ends = command.ends && this.conditionEnds(command.ends)
+    const base = { id: this.newId('condition'), combatantId, ...(ends ? { ends } : {}) }
+    let condition: Condition
+    if (command.condition !== undefined) {
+      if (!isFiveECondition(command.condition)) throw new Error(`No 5e condition ${command.condition}`)
+      const has = combat.conditions?.some((c) => !c.ended && c.combatantId === combatantId && c.kind === '5e' && c.condition === command.condition)
+      if (has) throw new Error(`Already ${fiveELabel(command.condition)}`)
+      condition = { ...base, kind: '5e', condition: command.condition }
+    } else {
+      const tag = command.tag?.trim()
+      if (!tag) throw new Error('A tag needs some text')
+      condition = { ...base, kind: 'tag', tag }
+    }
+    combat.conditions = [...(combat.conditions ?? []), condition]
+    return condition.id
+  }
+
+  private conditionEnds(duration: ConditionDuration): TurnBoundary {
+    if (duration.at !== 'start' && duration.at !== 'end') throw new Error('A duration ends at the start or end of a turn')
+    return boundaryAfter(this.combat(), this.combatant(duration.combatantId).id, duration.at, duration.rounds)
+  }
+
+  private conditionViews(combat: Combat, combatantId: string): ConditionView[] {
+    const nameOf = (id: string) => {
+      const c = combat.combatants.find((x) => x.id === id)
+      return c ? this.combatantName(c) : ''
+    }
+    return (combat.conditions ?? [])
+      .filter((c) => !c.ended && c.combatantId === combatantId)
+      .map((c) => ({
+        id: c.id,
+        kind: c.kind,
+        name: c.kind === '5e' ? c.condition : c.tag,
+        label: conditionLabel(c),
+        ends: c.ends ? { ...c.ends, combatantName: nameOf(c.ends.combatantId) } : null,
+      }))
   }
 
   /** Takes out monster Combatants whose Token was deleted (or Reverted away). */
@@ -1054,14 +1124,30 @@ export class Session {
     for (const c of [...combat.combatants]) if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) this.removeCombatant(c.id)
   }
 
+  private combatantName(c: Combatant): string {
+    return c.kind === 'pc' ? this.pc(c.pcId).name : this.token(c.tokenId).name
+  }
+
+  /** The 5e conditions players see, by Combatant: PCs, and monsters whose Token is among `tokenIds`. */
+  private combatConditions(tokenIds: Set<string>): Record<string, FiveECondition[]> {
+    const combat = this.prep.combat
+    const seen: Record<string, FiveECondition[]> = {}
+    for (const c of combat?.conditions ?? []) {
+      if (c.ended || c.kind !== '5e') continue
+      const combatant = combat!.combatants.find((x) => x.id === c.combatantId)
+      if (combatant?.kind === 'monster' && !tokenIds.has(combatant.tokenId)) continue
+      ;(seen[c.combatantId] ??= []).push(c.condition)
+    }
+    return seen
+  }
+
   private combatView(combat: Combat): CombatView {
     const activeTurn = turnGroups(combat.combatants, combat.grouped).find((t) => t.some((c) => c.id === combat.activeId)) ?? []
     return {
       round: combat.round,
       grouped: combat.grouped,
-      notices: [...this.notices],
       combatants: combat.combatants.map((c): CombatantView => {
-        const base = { id: c.id, initiative: c.initiative, active: activeTurn.includes(c) }
+        const base = { id: c.id, initiative: c.initiative, active: activeTurn.includes(c), conditions: this.conditionViews(combat, c.id) }
         if (c.kind === 'pc') {
           return { ...base, kind: 'pc', name: this.pc(c.pcId).name, tokenId: null, pcId: c.pcId, dead: false, hp: null, health: null, healthHidden: false }
         }
@@ -1070,6 +1156,12 @@ export class Session {
         const health = healthDescription(hp)
         return { ...base, kind: 'monster', name: token.name, tokenId: token.id, pcId: null, dead: health === 'Dead', hp: { ...hp }, health, healthHidden: !!c.healthHidden }
       }),
+      endedConditions: (combat.conditionNotice ?? []).flatMap((id) => {
+        const c = combat.conditions?.find((x) => x.id === id)
+        const on = c && combat.combatants.find((x) => x.id === c.combatantId)
+        return c && on ? [{ label: conditionLabel(c), combatantName: this.combatantName(on) }] : []
+      }),
+      endedEffectMarkers: (this.prep.endedMarkers ?? []).filter((e) => e.justEnded && !e.marker.expiry?.instantaneous).map((e) => e.marker.label || 'Effect Marker'),
     }
   }
 
@@ -1166,25 +1258,32 @@ export class Session {
   private markerExpiry(duration: EffectDuration | null): EffectMarkerExpiry | null {
     const combat = this.prep.combat
     if (!combat || duration === null) return null
-    if (duration === 'instantaneous') {
-      const end = endOfActiveTurn(combat)
-      return end && { ...end, instantaneous: true }
-    }
-    if (!Number.isInteger(duration.rounds) || duration.rounds < 1) throw new Error('A duration must be a whole number of Rounds, 1 or more')
+    if (!combat.activeId) return null
+    // Instantaneous: done once the turn it was placed in ends.
+    if (duration === 'instantaneous') return { combatantId: combat.activeId, at: 'end', round: combat.round, instantaneous: true }
     const caster = combat.combatants.find((c) => c.kind === 'monster' && c.tokenId === duration.tokenId)
-    const combatantId = caster?.id ?? combat.activeId
-    return combatantId ? startOfTurnAfter(combat, combatantId, duration.rounds) : null
+    return boundaryAfter(combat, caster?.id ?? combat.activeId, 'start', duration.rounds)
   }
 
-  /** Removes the Effect Markers whose turn has come, noting the ones that were not instantaneous. */
-  private expireMarkers(combat: Combat) {
-    this.notices = []
-    const expired = this.prep.markers.filter((m) => m.expiry && hasExpired(m.expiry, combat))
-    if (!expired.length) return
-    this.prep.markers = this.prep.markers.filter((m) => !expired.includes(m))
-    this.notices = expired.filter((m) => !m.expiry!.instantaneous).map((m) => `${m.label || 'Effect Marker'} ended`)
-    // A drag of a marker that just went is over.
-    this.inProgress = null
+  /**
+   * After Next turn, removes the Effect Markers whose duration has run out (the same rule as Conditions); after
+   * Previous turn, brings back those that are no longer due.
+   */
+  private stepMarkers(combat: Combat, forward: boolean) {
+    const ended = (this.prep.endedMarkers ?? []).map(({ marker }) => ({ marker }) as { marker: EffectMarker; justEnded?: true })
+    if (forward) {
+      const due = this.prep.markers.filter((m) => m.expiry && isDue(combat, m.expiry))
+      this.prep.markers = this.prep.markers.filter((m) => !due.includes(m))
+      ended.push(...due.map((marker) => ({ marker, justEnded: true as const })))
+      // A drag of a marker that just went is over.
+      if (due.length) this.inProgress = null
+    } else {
+      const back = ended.filter((e) => !isDue(combat, e.marker.expiry!))
+      this.prep.markers.push(...back.map((e) => e.marker))
+      ended.splice(0, ended.length, ...ended.filter((e) => !back.includes(e)))
+    }
+    if (ended.length) this.prep.endedMarkers = ended
+    else delete this.prep.endedMarkers
   }
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {

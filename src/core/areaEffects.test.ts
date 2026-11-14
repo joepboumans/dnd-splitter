@@ -68,7 +68,7 @@ describe('areaEffectsOf', () => {
   })
 
   it('lets the schema field win over the text', () => {
-    const feature = { name: 'Odd Breath', text: 'A 30-foot cone of frost.', effect: { shape: 'line' as const, size: 40, width: 10, damageType: 'cold' } }
+    const feature = { name: 'Odd Breath', text: 'A 30-foot cone of frost.', effect: { shape: 'line' as const, size: 40, width: 10, damageType: 'cold' as const } }
     expect(areaEffectsOf(feature)).toEqual([{ label: 'Odd Breath', kind: 'line', sizeFt: 40, widthFt: 10, colour: damageColour('cold'), damageType: 'cold', durationRounds: null }])
   })
 

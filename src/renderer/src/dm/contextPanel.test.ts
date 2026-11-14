@@ -84,7 +84,7 @@ describe('what the right panel shows', () => {
 })
 
 describe('what the right panel shows during Combat', () => {
-  const fighting = { ...model, combat: { round: 1, grouped: false, combatants: [] } }
+  const fighting = { ...model, combat: { round: 1, grouped: false, combatants: [], endedConditions: [], endedEffectMarkers: [] } }
 
   it('the turn order instead of the lists', () => {
     expect(panelView(fighting, emptySelection, 'select')).toEqual({ kind: 'combat', token: null })
