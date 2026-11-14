@@ -326,13 +326,14 @@ describe('Open5e export', () => {
   })
 
   it('notes what Open5e cannot hold', () => {
-    const blob: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: 'as fast as the wind', colour: '#aa3300', image: 'images/blob.webp' }
+    const blob: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: 'as fast as the wind', colour: '#aa3300', image: 'images/blob.webp', lairActions: [{ name: 'Ooze', text: 'Slime spreads.' }] }
     expect(open5e.exportFile([blob]).notes).toEqual([
       { label: 'Blob', message: 'Its speed "as fast as the wind" is not in feet, so it is written as 0 ft.' },
       { label: 'Blob', message: 'Its colour has no Open5e field and is left out' },
+      { label: 'Blob', message: 'Its lair actions are left out' },
       { label: 'Blob', message: 'Its Token Image is a file in the Library folder and is left out; only web URLs are exported' },
     ])
-    expect(open5e.exportFile([{ ...blob, speed: '30 ft. (60 ft. in wolf form), fly 30 ft.', colour: undefined, image: undefined }]).notes).toEqual([
+    expect(open5e.exportFile([{ ...blob, speed: '30 ft. (60 ft. in wolf form), fly 30 ft.', colour: undefined, image: undefined, lairActions: undefined }]).notes).toEqual([
       { label: 'Blob', message: 'Part of its speed, "30 ft. (60 ft. in wolf form)", is left out' },
     ])
   })

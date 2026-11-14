@@ -78,6 +78,16 @@ describe('updateStatBlock', () => {
     expect(parseLibrary(updated).ok).toBe(true)
   })
 
+  it('round-trips lair actions through library.json', () => {
+    const lairActions = [{ name: 'Magma Eruption', text: 'Magma erupts from a point on the ground.' }]
+
+    const updated = updateStatBlock(library([goblin]), 'goblin', { ...goblin, lairActions })
+
+    expect(JSON.parse(updated).statBlocks[0].lairActions).toEqual(lairActions)
+    const parsed = parseLibrary(updated)
+    expect(parsed.ok && parsed.statBlocks[0].lairActions).toEqual(lairActions)
+  })
+
   it('refuses an invalid edit with the message loading gives, and a Stat Block that is not there', () => {
     const json = library([goblin])
 
