@@ -3,8 +3,15 @@ import type { CombatantView, CombatView, Command } from '../../../core/types'
 export interface Selection {
   areaIds: string[]
   markerId: string | null
-  /** The selected Token; left out when none is. */
+  /** The selected Token, the one the detail window shows; left out when none is. */
   tokenId?: string | null
+  /**
+   * Two or more Tokens selected together with Ctrl/Shift-click on Combat Tracker rows (ADR-0015), `tokenId` among them;
+   * left out when only one is.
+   */
+  tokenIds?: string[]
+  /** The Token row Shift-click selects from (the last one clicked without Shift); left out when none is. */
+  anchorTokenId?: string
   /** A selected PC, in or out of Combat (ADR-0015); left out when none is. */
   pcId?: string | null
   /** The selected Lair Combatant, which has no Token or PC; left out when none is. */
@@ -71,14 +78,26 @@ export function pruneSelection(
   const tokenId = has(model.tokens, selection.tokenId) ? selection.tokenId! : null
   const pcId = has(model.pcs, selection.pcId) ? selection.pcId! : null
   const combatantId = has(model.combat?.combatants, selection.combatantId) ? selection.combatantId! : null
+  const tokenIds = selection.tokenIds?.filter((id) => has(model.tokens, id))
+  const anchorTokenId = has(model.tokens, selection.anchorTokenId) ? selection.anchorTokenId : undefined
   const unchanged =
+    (tokenIds?.length ?? 0) === (selection.tokenIds?.length ?? 0) &&
+    anchorTokenId === selection.anchorTokenId &&
     areaIds.length === selection.areaIds.length &&
     markerId === selection.markerId &&
     tokenId === (selection.tokenId ?? null) &&
     pcId === (selection.pcId ?? null) &&
     combatantId === (selection.combatantId ?? null)
   if (unchanged) return selection
-  return { areaIds, markerId, ...(tokenId ? { tokenId } : {}), ...(pcId ? { pcId } : {}), ...(combatantId ? { combatantId } : {}) }
+  return {
+    areaIds,
+    markerId,
+    ...(tokenId ? { tokenId } : {}),
+    ...(tokenIds && tokenIds.length > 1 ? { tokenIds } : {}),
+    ...(anchorTokenId ? { anchorTokenId } : {}),
+    ...(pcId ? { pcId } : {}),
+    ...(combatantId ? { combatantId } : {}),
+  }
 }
 
 /**

@@ -1,8 +1,9 @@
 // The Combat Tracker's rules (ADR-0015): when it is open, what its rows show, and how the detail window sits beside
 // it. The components in CombatTracker.tsx and DetailWindow.tsx only draw what these say.
 import { sixSaves, type Hp, type Save } from '../../../core/combat'
-import type { CombatantView, DmScreenModel, PcView, TokenView } from '../../../core/types'
-import { isCombatantSelected, selectCombatant, type Selection } from './selectTool'
+import type { CombatantView, Command, DmScreenModel, GroupView, PcView, TokenView } from '../../../core/types'
+import { clickToSelect, type ClickModifiers } from './multiSelect'
+import { isCombatantSelected, selectCombatant, selectToken, type Selection } from './selectTool'
 
 /** Whether the Combat Tracker is open, and whether the DM closed it, which keeps it closed until they open it again. */
 export interface TrackerVisibility {
@@ -47,7 +48,14 @@ export interface TrackerRow {
   combatant: CombatantView | null
   /** Shown during Combat only: null outside it and for rows not in the turn order. */
   initiative: number | null
+  /** Its turn is being taken. */
   active: boolean
+  /** Highlighted as the turn being taken: its own, or its Group's (ADR-0015). */
+  inActiveTurn: boolean
+  /** The Group it is in during Combat, else null. */
+  group: GroupView | null
+  /** The first member of its Group, which the Group's header row goes above. */
+  firstInGroup: boolean
   dead: boolean
   /** A monster's; null for PCs and the Lair, whose numbers the app does not keep. */
   ac: number | null
@@ -58,8 +66,15 @@ export interface TrackerRow {
 /** What the Combat Tracker lists from a DM Screen model. */
 export type TrackerModel = Pick<DmScreenModel, 'tokens' | 'pcs' | 'combat'>
 
-function tokenRow(token: TokenView, combatant: CombatantView | null): TrackerRow {
+/** Where a row stands in the Groups: its Group, whether it opens it, and whether its turn (or its Group's) is on. */
+function groupFacts(combatant: CombatantView | null, groups: GroupView[]): Pick<TrackerRow, 'group' | 'firstInGroup' | 'inActiveTurn'> {
+  const group = groups.find((g) => g.id === combatant?.groupId) ?? null
+  return { group, firstInGroup: !!group && group.memberIds[0] === combatant?.id, inActiveTurn: !!combatant?.active || !!group?.active }
+}
+
+function tokenRow(token: TokenView, combatant: CombatantView | null, groups: GroupView[] = []): TrackerRow {
   return {
+    ...groupFacts(combatant, groups),
     key: `token:${token.id}`,
     kind: 'monster',
     name: token.name,
@@ -78,6 +93,7 @@ function tokenRow(token: TokenView, combatant: CombatantView | null): TrackerRow
 
 function otherRow(key: string, kind: TrackerRow['kind'], name: string, pcId: string | null, combatant: CombatantView | null): TrackerRow {
   return {
+    ...groupFacts(combatant, []),
     key,
     kind,
     name,
@@ -109,23 +125,56 @@ export function trackerRows(model: TrackerModel): { rows: TrackerRow[]; notInCom
       return [pc ? pcRow(pc, c) : otherRow(`pc:${c.pcId}`, 'pc', c.name, c.pcId, c)]
     }
     const token = model.tokens.find((t) => t.id === c.tokenId)
-    return token ? [tokenRow(token, c)] : []
+    return token ? [tokenRow(token, c, combat.groups)] : []
   })
   const notInCombat = [...model.tokens.filter((t) => !t.combatantId).map((t) => tokenRow(t, null)), ...model.pcs.filter((p) => !p.inCombat).map((p) => pcRow(p, null))]
   return { rows, notInCombat }
 }
 
 /**
- * A click on a row: selects its Token (as a click on the Map does), its PC, or the Lair. One row at a time for now;
- * Groups (ADR-0015) will add Ctrl/Shift-click for several.
+ * A click on a row: selects its Token (as a click on the Map does), its PC, or the Lair. Ctrl/Shift-click on a monster
+ * row (ADR-0015) selects several monster rows, from `selection`, over `rows` (in their order), to Group them; the
+ * detail window shows the row clicked.
  */
-export function selectRow(row: TrackerRow): Selection {
-  return selectCombatant({ id: row.combatant?.id ?? '', tokenId: row.tokenId, pcId: row.pcId })
+export function selectRow(row: TrackerRow, selection?: Selection, rows: TrackerRow[] = [], modifiers?: ClickModifiers): Selection {
+  const single = selectCombatant({ id: row.combatant?.id ?? '', tokenId: row.tokenId, pcId: row.pcId })
+  if (!row.tokenId || !selection || !modifiers || (!modifiers.toggle && !modifiers.range)) return single
+  const before = { keys: selection.tokenIds ?? (selection.tokenId ? [selection.tokenId] : []), anchor: selection.anchorTokenId ?? selection.tokenId ?? null }
+  const order = rows.flatMap((r) => (r.tokenId ? [r.tokenId] : []))
+  const { keys, anchor } = clickToSelect(before, row.tokenId, order, modifiers)
+  const shown = keys.includes(row.tokenId) || keys.length === 0 ? row.tokenId : keys.at(-1)!
+  return { ...selectToken(shown), ...(keys.length > 1 ? { tokenIds: keys } : {}), ...(anchor ? { anchorTokenId: anchor } : {}) }
 }
 
-/** Whether a row is the selected one: its Token, its PC, or the Lair Combatant selected. */
+/** Whether a row is selected: its Token (one of several, too), its PC, or the Lair Combatant. */
 export function isRowSelected(selection: Selection, row: TrackerRow): boolean {
+  if (row.tokenId && selection.tokenIds?.includes(row.tokenId)) return true
   return isCombatantSelected(selection, { id: row.combatant?.id ?? '', tokenId: row.tokenId, pcId: row.pcId })
+}
+
+/**
+ * The monster Combatants the Group button (G) would join, in turn order: those of the selected Tokens, when two or more
+ * are selected during Combat; else none.
+ */
+export function groupableCombatants(model: TrackerModel, selection: Selection): string[] {
+  const tokenIds = new Set(selection.tokenIds ?? [])
+  const ids = (model.combat?.combatants ?? []).filter((c) => c.kind === 'monster' && c.tokenId && tokenIds.has(c.tokenId)).map((c) => c.id)
+  return ids.length >= 2 ? ids : []
+}
+
+/** Where a dragged row is dropped: on a Group's header row, or on a row at `index` in the turn order. */
+export type DropTarget = { group: GroupView } | { row: TrackerRow; index: number }
+
+/**
+ * What dropping a dragged turn-order row does (ADR-0015): a monster dropped on a Group's header, or on a member of a
+ * Group it is not in, joins that Group; anything else moves to the row's place, where a member dragged away from its
+ * Group leaves it. Null when the drop changes nothing.
+ */
+export function dropCommand(dragged: CombatantView, target: DropTarget): Command | null {
+  const group = 'group' in target ? target.group : target.row.group
+  if (dragged.kind === 'monster' && group && group.id !== dragged.groupId) return { type: 'joinGroup', groupId: group.id, combatantId: dragged.id }
+  if (!('row' in target) || target.row.combatant?.id === dragged.id) return null
+  return { type: 'moveCombatant', combatantId: dragged.id, toIndex: target.index }
 }
 
 /** What the detail window shows: the selected Token, PC or Lair, with its Combatant during Combat. */
