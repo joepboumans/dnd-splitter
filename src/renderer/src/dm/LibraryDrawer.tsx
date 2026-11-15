@@ -11,8 +11,9 @@ import { prepareTokenImage } from './tokenImage'
 const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
 /**
- * The Library (ADR-0011) in a drawer on the left of the DM Screen: its Stat Blocks, searchable, with Reload and the
- * choice of folder. Place starts placing Tokens of a Stat Block on the Map. The right panel stays for what is on the Map.
+ * The Library (ADR-0011) in a drawer on the right of the DM Screen, over the right panel (ADR-0015), so placed Tokens
+ * show up in the Combat Tracker as they land: its Stat Blocks, searchable, with Reload and the
+ * choice of folder. Place starts placing Tokens of a Stat Block on the Map.
  */
 export function LibraryDrawer({
   onClose,

@@ -1,7 +1,7 @@
 // The Combat Tracker's rules (ADR-0015): when it is open, what its rows show, and how the detail window sits beside
 // it. The components in CombatTracker.tsx and DetailWindow.tsx only draw what these say.
-import { sixSaves, type Save } from '../../../core/combat'
-import type { CombatantView, DmScreenModel, Hp, PcView, TokenView } from '../../../core/types'
+import { sixSaves, type Hp, type Save } from '../../../core/combat'
+import type { CombatantView, DmScreenModel, PcView, TokenView } from '../../../core/types'
 import { isCombatantSelected, selectCombatant, type Selection } from './selectTool'
 
 /** Whether the Combat Tracker is open, and whether the DM closed it, which keeps it closed until they open it again. */
