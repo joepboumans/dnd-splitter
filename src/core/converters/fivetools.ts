@@ -5,6 +5,7 @@
  */
 import {
   ABILITIES,
+  abilityModifier,
   type Ability,
   capitalise,
   type CreatureSize,
@@ -18,6 +19,8 @@ import {
 import type { ConvertedEntry, ConverterExport, ConverterImport, LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
+
+const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value)
 
 const SIZES: Record<string, CreatureSize> = { T: 'tiny', S: 'small', M: 'medium', L: 'large', H: 'huge', G: 'gargantuan' }
 
@@ -249,6 +252,29 @@ function challengeOf(cr: unknown): string | undefined {
   return xp === undefined ? value : `${value} (${xp.toLocaleString('en-US')} XP)`
 }
 
+/** A CR such as "1/4" or "5" as a number, or undefined when it is not one. */
+function crNumber(cr: unknown): number | undefined {
+  const value = isRecord(cr) ? cr.cr : cr
+  if (typeof value !== 'string') return undefined
+  const match = /^(\d+)(?:\/(\d+))?$/.exec(value.trim())
+  return match ? Number(match[1]) / Number(match[2] ?? 1) : undefined
+}
+
+/**
+ * A 2024 monster's initiative bonus: a plain number, `{ initiative }`, or `{ proficiency }` (1, or 2 for expertise)
+ * meaning Dex modifier plus that many times the proficiency bonus of its CR. Undefined when it gives none.
+ */
+function initiativeOf(monster: Json): number | undefined {
+  const initiative = monster.initiative
+  if (isWhole(initiative)) return initiative
+  if (!isRecord(initiative)) return undefined
+  if (isWhole(initiative.initiative)) return initiative.initiative
+  const cr = crNumber(monster.cr)
+  if (!isWhole(initiative.proficiency) || cr === undefined) return undefined
+  const proficiencyBonus = Math.max(2, Math.ceil(cr / 4) + 1)
+  return abilityModifier(typeof monster.dex === 'number' ? monster.dex : 10) + initiative.proficiency * proficiencyBonus
+}
+
 function textList(value: unknown): string | undefined {
   if (typeof value === 'string') return untag(value)
   if (!Array.isArray(value) || value.length === 0) return undefined
@@ -392,6 +418,8 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
   }
   const challenge = challengeOf(monster.cr)
   if (challenge) statBlock.challenge = challenge
+  const initiativeBonus = initiativeOf(monster)
+  if (initiativeBonus !== undefined) statBlock.initiativeBonus = initiativeBonus
   for (const [key, section] of [
     ['trait', 'traits'],
     ['action', 'actions'],
@@ -522,6 +550,7 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
     speed: speed.speed,
   }
   if (s.abilities) Object.assign(monster, s.abilities)
+  if (s.initiativeBonus !== undefined) monster.initiative = s.initiativeBonus
   if (s.savingThrows) monster.save = Object.fromEntries(Object.entries(s.savingThrows).map(([a, b]) => [a, signedBonus(b!)]))
   if (s.skills) monster.skill = Object.fromEntries(Object.entries(s.skills).map(([name, b]) => [name.toLowerCase(), signedBonus(b)]))
   if (s.senses) {

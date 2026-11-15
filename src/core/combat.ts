@@ -24,6 +24,14 @@ export function dexModifier(statBlock: Pick<StatBlock, 'abilities'>): number {
   return abilityModifier(statBlock.abilities?.dex ?? 10)
 }
 
+/**
+ * What a monster adds to its d20 initiative roll: the Stat Block's own initiative bonus when it has one (2024 stat
+ * blocks print it, ADR-0015), else its Dex modifier. Ties are still broken by `dexModifier`.
+ */
+export function initiativeModifier(statBlock: Pick<StatBlock, 'abilities' | 'initiativeBonus'>): number {
+  return statBlock.initiativeBonus ?? dexModifier(statBlock)
+}
+
 /** A monster Combatant: one Token on the Map, whose HP lives on the Token. */
 export interface MonsterCombatant {
   id: string

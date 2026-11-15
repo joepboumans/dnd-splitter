@@ -20,7 +20,7 @@ import {
 /** A Stat Block's own fields: everything but the id, which the Library gives it. */
 export type StatBlockFields = Omit<StatBlock, 'id'>
 
-type TextField = 'name' | 'type' | 'ac' | 'acNote' | 'hp' | 'hpFormula' | 'speed' | 'savingThrows' | 'skills' | 'legendaryActionsPerRound' | 'colour' | 'image' | 'text' | DetailLine
+type TextField = 'name' | 'type' | 'ac' | 'acNote' | 'hp' | 'hpFormula' | 'speed' | 'savingThrows' | 'skills' | 'legendaryActionsPerRound' | 'initiativeBonus' | 'colour' | 'image' | 'text' | DetailLine
 
 export type StatBlockDraft = Record<TextField, string> &
   Record<FeatureSection, StatBlockFeature[]> & {
@@ -40,6 +40,7 @@ export function blankDraft(): StatBlockDraft {
     savingThrows: '',
     skills: '',
     legendaryActionsPerRound: '',
+    initiativeBonus: '',
     colour: '',
     abilities: Object.fromEntries(ABILITIES.map((a) => [a, ''])),
   } as Partial<StatBlockDraft>
@@ -66,6 +67,7 @@ export function draftFromStatBlock(statBlock: StatBlockFields): StatBlockDraft {
     .join(', ')
   for (const section of FEATURE_SECTIONS) draft[section] = (statBlock[section] ?? []).map((f) => ({ ...f }))
   draft.legendaryActionsPerRound = statBlock.legendaryActionsPerRound === undefined ? '' : String(statBlock.legendaryActionsPerRound)
+  draft.initiativeBonus = statBlock.initiativeBonus === undefined ? '' : signedBonus(statBlock.initiativeBonus)
   draft.colour = statBlock.colour ?? ''
   return draft
 }
@@ -87,6 +89,12 @@ function readBonuses(text: string): [string, number][] | null {
 
 /** A typed whole number, or what the DM typed when it is not one, so the loading checks name the field. */
 const number = (text: string): number | string => (/^\s*-?\d+\s*$/.test(text) ? Number(text) : text.trim())
+
+/** A typed bonus such as "+5", "5" or "-1" (a typographic minus too) as a number, else as typed, like `number`. */
+const bonus = (text: string): number | string => {
+  const match = /^\s*([+\-\u2212]?)\s*(\d+)\s*$/.exec(text)
+  return match ? (match[1] === '-' || match[1] === '\u2212' ? -1 : 1) * Number(match[2]) : text.trim()
+}
 
 export type DraftResult = { ok: true; statBlock: StatBlockFields } | { ok: false; error: string }
 
@@ -120,6 +128,7 @@ export function statBlockFromDraft(draft: StatBlockDraft): DraftResult {
     if (features.length) entry[section] = features
   }
   if (draft.legendaryActionsPerRound.trim()) entry.legendaryActionsPerRound = number(draft.legendaryActionsPerRound)
+  if (draft.initiativeBonus.trim()) entry.initiativeBonus = bonus(draft.initiativeBonus)
   if (draft.colour.trim()) entry.colour = draft.colour.trim()
 
   const checked = validateStatBlock(entry)

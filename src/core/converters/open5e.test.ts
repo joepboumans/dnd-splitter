@@ -318,6 +318,8 @@ describe('Open5e export', () => {
     ['an odd challenge', { challenge: '1/4 (60 XP)' }],
     ['legendary actions per round', { legendaryActions: [{ name: 'Move', text: 'It moves.' }], legendaryActionsPerRound: 2 }],
     ['saving throws', { savingThrows: { dex: 4, wis: -1 } }],
+    ['an initiative bonus', { initiativeBonus: 5 }],
+    ['a negative initiative bonus', { initiativeBonus: -1 }],
     ['multi-word skills', { skills: { 'Sleight of Hand': 4, Perception: 5 } }],
     ['a web URL image', { image: 'https://example.com/blob.png' }],
   ])('keeps %s through a round trip', (_, change) => {
@@ -336,5 +338,28 @@ describe('Open5e export', () => {
     expect(open5e.exportFile([{ ...blob, speed: '30 ft. (60 ft. in wolf form), fly 30 ft.', colour: undefined, image: undefined, lairActions: undefined }]).notes).toEqual([
       { label: 'Blob', message: 'Part of its speed, "30 ft. (60 ft. in wolf form)", is left out' },
     ])
+  })
+})
+
+describe('Open5e initiative (ADR-0015)', () => {
+  const imported = (monster: object) => {
+    const result = open5e.importFile(file({ ...goblin, ...monster }))
+    return result.ok ? result.entries[0]?.statBlock?.initiativeBonus : undefined
+  }
+  const blob: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: '20 ft.' }
+  const exported = (statBlock: StatBlock) => JSON.parse(open5e.exportFile([statBlock]).text).results[0]
+
+  it('reads initiative_bonus, as Open5e v2 records carry it', () => {
+    expect(imported({ initiative_bonus: 6 })).toBe(6)
+  })
+
+  it('leaves the bonus out for a v1 record, which has none, so the Dex modifier is used', () => {
+    expect(imported({})).toBeUndefined()
+    expect(imported({ initiative_bonus: null })).toBeUndefined()
+  })
+
+  it('writes initiative_bonus only when the Stat Block has one, keeping the v1 shape otherwise', () => {
+    expect(exported({ ...blob, initiativeBonus: 5 }).initiative_bonus).toBe(5)
+    expect(exported(blob)).not.toHaveProperty('initiative_bonus')
   })
 })

@@ -121,7 +121,10 @@ export function StatBlockEditor({
         {text('HP', 'hp')}
         {text('Hit Dice', 'hpFormula', '2d6')}
       </div>
-      {text('Speed', 'speed', '30 ft., climb 20 ft.')}
+      <div className="editor-pair">
+        {text('Speed', 'speed', '30 ft., climb 20 ft.')}
+        {text('Initiative bonus', 'initiativeBonus', 'Dex modifier')}
+      </div>
 
       <fieldset className="editor-abilities">
         <legend>Ability scores (all six, or none)</legend>
