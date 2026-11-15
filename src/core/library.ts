@@ -62,6 +62,8 @@ export interface StatBlock extends Partial<Record<FeatureSection, StatBlockFeatu
   skills?: Record<string, number>
   /** How many legendary actions it takes per round; 3 when left out. */
   legendaryActionsPerRound?: number
+  /** The initiative bonus a 2024 stat block prints, when it differs from the Dex modifier (ADR-0015). */
+  initiativeBonus?: number
   /** `#rrggbb`. */
   colour?: string
   /** A path inside the Library folder, or a web URL still to be downloaded. */
@@ -208,6 +210,10 @@ function readDetails(entry: Record<string, unknown>): Partial<StatBlock> | strin
   if (entry.legendaryActionsPerRound !== undefined) {
     if (!isPositiveWhole(entry.legendaryActionsPerRound)) return '"legendaryActionsPerRound" must be a whole number above 0'
     details.legendaryActionsPerRound = entry.legendaryActionsPerRound
+  }
+  if (entry.initiativeBonus !== undefined) {
+    if (!isWhole(entry.initiativeBonus)) return '"initiativeBonus" must be a whole number'
+    details.initiativeBonus = entry.initiativeBonus
   }
   return details
 }
@@ -413,6 +419,7 @@ const SCHEMA_FIELDS: readonly string[] = [
   ...DETAIL_LINES,
   ...FEATURE_SECTIONS,
   'legendaryActionsPerRound',
+  'initiativeBonus',
   'colour',
   'image',
   'text',
