@@ -171,9 +171,11 @@ export type Command =
    * Starts Combat (ADR-0013) at Round 1 with the given Tokens, or else every Token (ADR-0015), and the given PCs, or
    * else every PC of the Project. The Lair joins when it has lair actions, unless `lair` is false. Monsters use their initiative from `initiatives` (by Token or PC id, as the Start combat screen set them),
    * else roll d20 + initiative bonus, else Dex modifier. Each of `groups` becomes a Group (ADR-0015) that rolls once
-   * unless it has an initiative; its Tokens join the Combat even when left out of `tokenIds`.
+   * unless it has an initiative; its Tokens join the Combat even when left out of `tokenIds`. `order` (Token and PC
+   * ids, and `LAIR_ORDER_KEY` for the Lair, top to bottom) is the turn order the Start combat screen showed, kept as the DM
+   * dragged it (ADR-0016); anyone joining that it leaves out is placed by initiative. Unset: by initiative.
    */
-  | { type: 'startCombat'; tokenIds?: string[]; pcIds?: string[]; groups?: GroupSpec[]; initiatives?: Record<string, number | null>; lair?: boolean }
+  | { type: 'startCombat'; tokenIds?: string[]; pcIds?: string[]; groups?: GroupSpec[]; initiatives?: Record<string, number | null>; lair?: boolean; order?: string[] }
   /** Ends Combat. HP stays on the Tokens and PCs stay in the Project. */
   | { type: 'endCombat' }
   /** Adds Tokens (rolling for each) or PCs of the Project to the Combat, placed by initiative. */
@@ -512,7 +514,7 @@ export interface PlayerScreenModel {
    * the Map outside its polygons rather than inside them.
    */
   areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][] }[]
-  /** Tokens players may see: Sent, not hidden from players, and with their centre in a revealed Area. */
+  /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area (ADR-0016). */
   tokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
   gridOverlay: boolean

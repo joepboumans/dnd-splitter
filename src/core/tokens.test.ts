@@ -231,13 +231,40 @@ describe('Tokens under Fog', () => {
     expect(playerSees(session).tokens.map((t) => t.label)).toEqual(['G1'])
   })
 
-  it('goes by the Token centre: a Large Token reaching into a revealed Area stays hidden while its centre is fogged', () => {
+  it('shows a Token whose centre is under Fog once any part of it overlaps a revealed Area, unfaded on the DM Screen', () => {
+    const session = sessionWith100pxGrid()
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [room] }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    const id = session.dispatch({ type: 'addToken', statBlock: { ...goblin, size: 'large' }, at: { x: 600, y: 300 } }).createdId!
+    session.dispatch({ type: 'moveToken', tokenId: id, to: { x: 560, y: 250 }, offGrid: true })
+
+    expect(playerSees(session).tokens.map((t) => t.label)).toEqual(['G1'])
+    expect(session.dmModel().tokens[0].visibleToPlayers).toBe(true)
+  })
+
+  it('hides a Token wholly under Fog, even one whose edge only touches a revealed Area', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [room] }).createdId!
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
     session.dispatch({ type: 'addToken', statBlock: { ...goblin, size: 'large' }, at: { x: 620, y: 620 } })
+    session.dispatch({ type: 'addToken', statBlock: { ...goblin, size: 'large' }, at: { x: 600, y: 300 } })
 
     expect(playerSees(session).tokens).toEqual([])
+    expect(session.dmModel().tokens.map((t) => t.visibleToPlayers)).toEqual([false, false])
+  })
+
+  it('shows a Token that reaches into a revealed Area through a tilted edge of a polygon Shape', () => {
+    const session = sessionWith100pxGrid()
+    const slope = { kind: 'polygon' as const, points: [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 0, y: 1000 }] }
+    const hall = session.dispatch({ type: 'addArea', name: 'Slope', shapes: [slope] }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    // The edge x + y = 1000 is about 42 px from (530, 530), so a Large Token there pokes in and a Tiny one does not.
+    const large = session.dispatch({ type: 'addToken', statBlock: { ...goblin, size: 'large' }, at: { x: 600, y: 600 } }).createdId!
+    const tiny = session.dispatch({ type: 'addToken', statBlock: { ...goblin, size: 'tiny' }, at: { x: 600, y: 600 } }).createdId!
+    session.dispatch({ type: 'moveToken', tokenId: large, to: { x: 530, y: 530 }, offGrid: true })
+    session.dispatch({ type: 'moveToken', tokenId: tiny, to: { x: 530, y: 530 }, offGrid: true })
+
+    expect(playerSees(session).tokens.map((t) => t.label)).toEqual(['G1'])
   })
 
   it('shows a Token outside the Shapes of a revealed Inverse Area, and hides one inside them', () => {
@@ -248,6 +275,26 @@ describe('Tokens under Fog', () => {
     session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 850, y: 850 } })
 
     expect(playerSees(session).tokens.map((t) => t.label)).toEqual(['G2'])
+  })
+
+  it('shows a Token partly outside the Shapes of a revealed Inverse Area, though its centre is inside', () => {
+    const session = sessionWith100pxGrid()
+    const outside = session.dispatch({ type: 'addArea', name: 'Outside', shapes: [room], inverse: true }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [outside], revealed: true })
+    const id = session.dispatch({ type: 'addToken', statBlock: { ...goblin, size: 'large' }, at: { x: 400, y: 300 } }).createdId!
+    session.dispatch({ type: 'moveToken', tokenId: id, to: { x: 440, y: 250 }, offGrid: true })
+
+    expect(playerSees(session).tokens.map((t) => t.label)).toEqual(['G1'])
+  })
+
+  it('hides a Token that two touching Shapes of a revealed Inverse Area cover between them', () => {
+    const session = sessionWith100pxGrid()
+    const right = { kind: 'rectangle' as const, from: { x: 500, y: 0 }, to: { x: 1000, y: 500 } }
+    const outside = session.dispatch({ type: 'addArea', name: 'Outside', shapes: [room, right], inverse: true }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [outside], revealed: true })
+    session.dispatch({ type: 'addToken', statBlock: { ...goblin, size: 'large' }, at: { x: 500, y: 200 } })
+
+    expect(playerSees(session).tokens).toEqual([])
   })
 
   it('hides a single Token from players in a revealed Area, and shows it faded on the DM Screen', () => {

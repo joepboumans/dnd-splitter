@@ -1,26 +1,31 @@
-// The Start combat screen (ADR-0015): who takes part, initiatives (monsters pre-rolled, PCs typed), Groups and the
-// Lair. The rules are in core/combatSetup.ts; this only draws them and dispatches `startCombat` on Begin.
-import { Dices, EyeOff, Group, Swords, Ungroup, User } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+// The Start combat screen (ADR-0015, ADR-0016): who takes part, initiatives (monsters pre-rolled, PCs typed) sorted
+// highest first, Groups, the Lair and Add PC. The rules are in core/combatSetup.ts; this only draws them, dispatches
+// `addPc` from its Add PC box and `startCombat` on Begin.
+import { Castle, Dices, EyeOff, Group, Swords, Ungroup, User, UserPlus } from 'lucide-react'
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import {
+  addSetupPc,
+  dropSetupRow,
   groupSetupRows,
+  leaveSetupBox,
   newCombatSetup,
   renameSetupGroup,
   rerollSetup,
   setSetupInitiative,
-  setSetupLair,
   setTakesPart,
-  setupLairShown,
   setupLines,
+  setupPcsWithoutInitiative,
   startCombatCommand,
   ungroupSetup,
   type CombatSetup,
   type SetupGroupView,
   type SetupRow,
 } from '../../../core/combatSetup'
+import type { DropOn } from '../../../core/dragOrder'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { Dialog } from './dialogs'
+import { DragGrip } from './DragGrip'
 import { clickModifiers, clickToSelect, type MultiSelection } from './multiSelect'
 
 const rollD20 = () => 1 + Math.floor(Math.random() * 20)
@@ -36,6 +41,13 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
   const [picked, setPicked] = useState<MultiSelection>({ keys: [], anchor: null })
   const [error, setError] = useState<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
+  // A PC just added here, whose initiative box takes focus once its row is drawn.
+  const [focusId, setFocusId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!focusId) return
+    bodyRef.current?.querySelector<HTMLInputElement>(`li[data-row-id="${CSS.escape(focusId)}"] input.setup-init`)?.focus()
+    setFocusId(null)
+  }, [focusId, setup])
   const change = (next: (s: CombatSetup) => CombatSetup) => {
     try {
       setSetup(next(setup))
@@ -68,6 +80,25 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
+  const addPc = (name: string) =>
+    dispatch({ type: 'addPc', name }).then((r) => {
+      if (!r.ok || !r.result.createdId) {
+        if (!r.ok) setError(r.error)
+        return false
+      }
+      const id = r.result.createdId
+      setSetup((s) => addSetupPc(s, { id, name: name.trim() }))
+      setFocusId(id)
+      setError(null)
+      return true
+    })
+  // The row being dragged by its grip (ADR-0016); dropping it calls `dropSetupRow`.
+  const [dragged, setDragged] = useState<string | null>(null)
+  const drop = (on: DropOn) => {
+    if (dragged) change((s) => dropSetupRow(s, dragged, on))
+    setDragged(null)
+  }
+  const missing = setupPcsWithoutInitiative(setup)
   const begin = () =>
     void dispatch(startCombatCommand(setup)).then((r) => {
       if (r.ok) {
@@ -90,7 +121,8 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
     <Dialog title="Start combat" onClose={onClose} className="start-combat">
       <div ref={bodyRef} className="start-combat-body">
         <p className="muted small">
-          Untick who sits this fight out; they wait under Not in combat. Ctrl- or Shift-click monster names, then Group (G), to give them one initiative roll.
+          Untick who sits this fight out; they wait under Not in combat. A row moves to its place by initiative when you leave its box; drag its grip (⋮⋮) to put it anywhere, and Begin keeps this order. Ctrl- or Shift-click
+          monster names, then Group (G), to give them one initiative roll.
         </p>
         <ul className="setup-rows" aria-label="Combatants">
           {lines.map((l) =>
@@ -99,10 +131,12 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 key={`group:${l.group.id}`}
                 group={l.group}
                 onInitiative={(n) => change((s) => setSetupInitiative(s, l.group.memberIds[0], n))}
+                onLeave={(before) => change((s) => leaveSetupBox(s, l.group.memberIds[0], before))}
                 onReroll={() => change((s) => rerollSetup(s, l.group.memberIds[0], rollD20))}
                 onRename={(name) => change((s) => renameSetupGroup(s, l.group.id, name))}
                 onUngroup={() => change((s) => ungroupSetup(s, l.group.id))}
                 onTab={tabBetweenBoxes}
+                onDrop={() => drop({ groupId: l.group.id })}
               />
             ) : (
               <SetupRowItem
@@ -115,18 +149,19 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 onPick={(e) => l.row.kind === 'monster' && l.row.takesPart && setPicked(clickToSelect(picked, l.row.id, pickable, clickModifiers(e)))}
                 onTakesPart={(on) => change((s) => setTakesPart(s, l.row.id, on))}
                 onInitiative={(n) => change((s) => setSetupInitiative(s, l.row.id, n))}
+                onLeave={(before) => change((s) => leaveSetupBox(s, l.row.id, before))}
                 onReroll={() => change((s) => rerollSetup(s, l.row.id, rollD20))}
                 onTab={tabBetweenBoxes}
+                dragging={dragged === l.row.id}
+                onDragStart={() => setDragged(l.row.id)}
+                onDragEnd={() => setDragged(null)}
+                onDrop={() => drop({ rowId: l.row.id })}
               />
             ),
           )}
+          <AddPcRow onAdd={addPc} />
         </ul>
         {lines.length === 0 && <p className="muted small">No Tokens or PCs yet: place Tokens from the Library (L) or add a PC.</p>}
-        {setupLairShown(setup) && (
-          <label className="check">
-            <input type="checkbox" checked={setup.lair} onChange={(e) => change((s) => setSetupLair(s, e.target.checked))} /> Lair (initiative 20)
-          </label>
-        )}
         {error && (
           <p className="error small" role="alert">
             {error}
@@ -138,8 +173,8 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
           </button>
           <span className="spacer" />
           <button onClick={onClose}>Cancel</button>
-          <button className="primary" onClick={begin} title="Start Round 1 with everyone ticked">
-            <Swords size={14} /> Begin
+          <button className="primary" onClick={begin} title={missing ? 'Start Round 1 with everyone ticked; PCs without initiative go last until you type one in the tracker' : 'Start Round 1 with everyone ticked'}>
+            <Swords size={14} /> {missing ? `Begin (${missing} PC${missing === 1 ? '' : 's'} without initiative)` : 'Begin'}
           </button>
         </div>
       </div>
@@ -147,29 +182,40 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
   )
 }
 
-/** A whole-number box; empty is null when `allowEmpty` (a PC's not typed yet). */
+/**
+ * A whole-number box; empty is null when `allowEmpty` (a PC's not typed yet), and marked when `missing`. Leaving it
+ * (Tab, Enter or a click elsewhere) calls `onLeave` with the value it held on getting focus, so the row moves to its
+ * place only if that changed (`leaveSetupBox`, ADR-0016).
+ */
 function InitiativeBox({
   value,
   label,
   allowEmpty,
+  missing,
   disabled,
   onSet,
+  onLeave,
   onTab,
 }: {
   value: number | null
   label: string
   allowEmpty: boolean
+  missing?: boolean
   disabled?: boolean
   onSet: (n: number | null) => void
+  onLeave: (initiativeOnEntering: number | null) => void
   onTab: (e: KeyboardEvent<HTMLInputElement>) => void
 }) {
   const [text, setText] = useState(value === null ? '' : String(value))
+  const onEntering = useRef(value)
   useEffect(() => setText(value === null ? '' : String(value)), [value])
   return (
     <input
-      className="setup-init"
+      className={`setup-init${missing ? ' missing' : ''}`}
       inputMode="numeric"
       aria-label={label}
+      aria-invalid={missing || undefined}
+      title={missing ? 'No initiative yet: this PC goes last until you type one' : undefined}
       value={text}
       disabled={disabled}
       placeholder={allowEmpty ? '–' : undefined}
@@ -179,9 +225,18 @@ function InitiativeBox({
         if (/^-?\d+$/.test(t)) onSet(Number(t))
         else if (t === '' && allowEmpty) onSet(null)
       }}
-      onBlur={() => setText(value === null ? '' : String(value))}
-      onFocus={(e) => e.target.select()}
-      onKeyDown={onTab}
+      onBlur={() => {
+        setText(value === null ? '' : String(value))
+        onLeave(onEntering.current)
+      }}
+      onFocus={(e) => {
+        onEntering.current = value
+        e.target.select()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        else onTab(e)
+      }}
     />
   )
 }
@@ -195,8 +250,13 @@ function SetupRowItem({
   onPick,
   onTakesPart,
   onInitiative,
+  onLeave,
   onReroll,
   onTab,
+  dragging,
+  onDragStart,
+  onDragEnd,
+  onDrop,
 }: {
   row: SetupRow
   inGroup: boolean
@@ -206,17 +266,36 @@ function SetupRowItem({
   onPick: (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => void
   onTakesPart: (on: boolean) => void
   onInitiative: (n: number | null) => void
+  onLeave: (initiativeOnEntering: number | null) => void
   onReroll: () => void
   onTab: (e: KeyboardEvent<HTMLInputElement>) => void
+  dragging: boolean
+  onDragStart: () => void
+  onDragEnd: () => void
+  onDrop: () => void
 }) {
-  const classes = ['setup-row', r.kind, inGroup && 'in-group', !r.takesPart && 'sits-out', picked && 'selected'].filter(Boolean).join(' ')
+  const classes = ['setup-row', r.kind, inGroup && 'in-group', !r.takesPart && 'sits-out', picked && 'selected', dragging && 'dragging'].filter(Boolean).join(' ')
   return (
-    <li className={classes} aria-label={r.name}>
+    <li className={classes} aria-label={r.name} data-row-id={r.id} {...dropZone(onDrop)}>
+      <DragGrip name={r.name} onDragStart={onDragStart} onDragEnd={onDragEnd} />
       <input type="checkbox" checked={r.takesPart} aria-label={`${r.name} takes part`} title="Takes part" onChange={(e) => onTakesPart(e.target.checked)} />
       {inGroup ? (
         <span className="setup-init-gap" />
+      ) : r.kind === 'lair' ? (
+        <span className="setup-init-gap setup-lair-init" aria-label={`Initiative of ${r.name}`} title="The Lair joins at initiative 20 and loses every tie">
+          {r.initiative}
+        </span>
       ) : (
-        <InitiativeBox value={r.initiative} label={`Initiative of ${r.name}`} allowEmpty={r.kind === 'pc'} disabled={!r.takesPart} onSet={onInitiative} onTab={onTab} />
+        <InitiativeBox
+          value={r.initiative}
+          label={`Initiative of ${r.name}`}
+          allowEmpty={r.kind === 'pc'}
+          missing={r.kind === 'pc' && r.takesPart && r.initiative === null}
+          disabled={!r.takesPart}
+          onSet={onInitiative}
+          onLeave={onLeave}
+          onTab={onTab}
+        />
       )}
       {r.kind === 'monster' && !inGroup ? (
         <button className="icon small" aria-label={`Reroll ${r.name}`} title={`Reroll: d20 ${signed(r.modifier ?? 0)}`} disabled={!r.takesPart} onClick={onReroll}>
@@ -226,7 +305,7 @@ function SetupRowItem({
         <span className="setup-reroll-gap" />
       )}
       <span className="chip-face" style={colour ? { background: colour } : undefined}>
-        {r.kind === 'pc' && <User size={14} />}
+        {r.kind === 'pc' ? <User size={14} /> : r.kind === 'lair' ? <Castle size={14} /> : null}
       </span>
       <span
         className="row-name"
@@ -247,23 +326,33 @@ function SetupRowItem({
 function SetupGroupHeader({
   group,
   onInitiative,
+  onLeave,
   onReroll,
   onRename,
   onUngroup,
   onTab,
+  onDrop,
 }: {
   group: SetupGroupView
   onInitiative: (n: number | null) => void
+  onLeave: (initiativeOnEntering: number | null) => void
   onReroll: () => void
   onRename: (name: string) => void
   onUngroup: () => void
   onTab: (e: KeyboardEvent<HTMLInputElement>) => void
+  onDrop: () => void
 }) {
   const [name, setName] = useState(group.name === group.defaultName ? '' : group.name)
   return (
-    <li className="group-header setup-group" aria-label={`Group ${group.name}`}>
+    <li
+      className="group-header setup-group"
+      aria-label={`Group ${group.name}`}
+      title="Drop a monster here to add it to the Group; a PC dropped here lands above it"
+      {...dropZone(onDrop)}
+    >
+      <span className="drag-grip-gap" />
       <span className="setup-check-gap" />
-      <InitiativeBox value={group.initiative} label={`Initiative of ${group.name}`} allowEmpty={false} onSet={onInitiative} onTab={onTab} />
+      <InitiativeBox value={group.initiative} label={`Initiative of ${group.name}`} allowEmpty={false} onSet={onInitiative} onLeave={onLeave} onTab={onTab} />
       <button className="icon small" aria-label={`Reroll ${group.name}`} title="Reroll: d20 + the members’ average modifier, rounded up" onClick={onReroll}>
         <Dices size={14} />
       </button>
@@ -283,6 +372,42 @@ function SetupGroupHeader({
       </button>
     </li>
   )
+}
+
+/** The Add PC box at the bottom of the list (ADR-0016): the PC joins the Project, ticked, its initiative box focused. */
+function AddPcRow({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
+  const [name, setName] = useState('')
+  const add = () => {
+    if (!name.trim()) return
+    void onAdd(name).then((added) => added && setName(''))
+  }
+  return (
+    <li className="setup-row setup-add-pc">
+      <UserPlus size={14} />
+      <input
+        value={name}
+        placeholder="PC name"
+        aria-label="New PC name"
+        title="Adds a PC to the Project; it stays for the next fight"
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && add()}
+      />
+      <button className="small" onClick={add} disabled={!name.trim()}>
+        Add PC
+      </button>
+    </li>
+  )
+}
+
+/** Lets a dragged row be dropped on this line. */
+function dropZone(onDrop: () => void) {
+  return {
+    onDragOver: (e: DragEvent) => e.preventDefault(),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault()
+      onDrop()
+    },
+  }
 }
 
 function signed(n: number): string {

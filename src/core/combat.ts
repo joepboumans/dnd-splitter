@@ -87,16 +87,49 @@ export type Combatant = MonsterCombatant | PcCombatant | LairCombatant
 const TIE_RANK: Record<Combatant['kind'], number> = { pc: 0, monster: 1, lair: 2 }
 
 /**
- * Negative when `a` acts before `b`: higher initiative, then PCs before monsters, then the higher Dex modifier
- * (monsters only: a PC's is not known). Zero for a full tie, so a stable sort keeps the order given.
+ * What decides who acts first, of a Combatant or a Start combat row (ADR-0016): its initiative (none sorts last), its
+ * kind for ties, then its initiative modifier (0 where none is known: a PC's, the Lair's).
  */
-export function compareInitiative(a: Combatant, b: Combatant): number {
+export interface InitiativeKey {
+  initiative: number | null
+  kind: Combatant['kind']
+  modifier: number
+}
+
+/**
+ * Negative when `a` acts before `b`: higher initiative, then PCs before monsters, then the higher initiative modifier.
+ * Zero for a full tie.
+ */
+export function compareInitiativeKeys(a: InitiativeKey, b: InitiativeKey): number {
   const ai = a.initiative ?? -Infinity
   const bi = b.initiative ?? -Infinity
   if (ai !== bi) return bi - ai
   if (a.kind !== b.kind) return TIE_RANK[a.kind] - TIE_RANK[b.kind]
-  if (a.kind === 'monster' && b.kind === 'monster') return b.dexMod - a.dexMod
-  return 0
+  return b.modifier - a.modifier
+}
+
+/**
+ * Negative when `a` acts before `b` (`compareInitiativeKeys`), a monster's Dex modifier breaking ties (a PC's is not
+ * known). Zero for a full tie, so a stable sort keeps the order given.
+ */
+export function compareInitiative(a: Combatant, b: Combatant): number {
+  return compareInitiativeKeys(initiativeKey(a), initiativeKey(b))
+}
+
+function initiativeKey(c: Combatant): InitiativeKey {
+  return { initiative: c.initiative, kind: c.kind, modifier: c.kind === 'monster' ? c.dexMod : 0 }
+}
+
+/**
+ * `rest` with `moved` put in just after the last entry `goesAbove` holds for, or at the top when it holds for none:
+ * how a placed Combatant, Group or Start combat row leaves everyone else in their order.
+ */
+export function insertAfterLast<T>(rest: T[], moved: T[], goesAbove: (item: T) => boolean): T[] {
+  let at = 0
+  rest.forEach((item, i) => {
+    if (goesAbove(item)) at = i + 1
+  })
+  return [...rest.slice(0, at), ...moved, ...rest.slice(at)]
 }
 
 /** The Combatants in initiative order; full ties keep the order given. */
@@ -111,11 +144,21 @@ export function sortByInitiative<C extends Combatant>(combatants: C[]): C[] {
  */
 export function placeByInitiative<C extends Combatant>(order: C[], combatant: C): C[] {
   const rest = order.filter((c) => c.id !== combatant.id)
-  let at = 0
-  rest.forEach((c, i) => {
-    if (compareInitiative(c, combatant) <= 0) at = i + 1
-  })
-  return [...rest.slice(0, at), combatant, ...rest.slice(at)]
+  return insertAfterLast(rest, [combatant], (c) => compareInitiative(c, combatant) <= 0)
+}
+
+/** How `order` names the Lair Combatant, beside Token and PC ids (the `startCombat` command's `order`). */
+export const LAIR_ORDER_KEY = 'lair'
+
+/**
+ * The Combatants in `order` (Token ids, PC ids and {@link LAIR_ORDER_KEY}), as the Start combat screen showed them
+ * (ADR-0016); those it leaves out are then placed by initiative.
+ */
+export function inGivenOrder<C extends Combatant>(combatants: C[], order: string[]): C[] {
+  const key = (c: C) => (c.kind === 'monster' ? c.tokenId : c.kind === 'pc' ? c.pcId : LAIR_ORDER_KEY)
+  const at = new Map(order.map((k, i) => [k, i]))
+  const listed = combatants.filter((c) => at.has(key(c))).sort((a, b) => at.get(key(a))! - at.get(key(b))!)
+  return combatants.filter((c) => !at.has(key(c))).reduce((out, c) => placeByInitiative(out, c), listed)
 }
 
 /**

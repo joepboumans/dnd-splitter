@@ -7,6 +7,7 @@ import {
   LAIR_INITIATIVE,
   LAIR_NAME,
   nextTurn,
+  inGivenOrder,
   placeByInitiative,
   previousTurn,
   refreshAtTurnStart,
@@ -21,6 +22,7 @@ import {
   type MonsterCombatant,
   type PcCombatant,
 } from './combat'
+import { moveInOrder } from './dragOrder'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
@@ -33,7 +35,7 @@ import { calibrationFromMapSize } from './mapSize'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
 import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
-import { clearOfFog, DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenLabel, tokenSquares } from './tokens'
+import { DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
   AreaView,
@@ -532,7 +534,7 @@ export class Session {
     const sent = this.sent
     if (!combat || !sent) return
     const revealed = new Set(sent.revealedAreaIds)
-    const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed)).map((t) => t.id))
+    const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration)).map((t) => t.id))
     const shown = new Set(combat.shownIds ?? [])
     const before = shown.size
     for (const c of combat.combatants) if (c.kind === 'monster' && seen.has(c.tokenId)) shown.add(c.id)
@@ -689,18 +691,12 @@ export class Session {
       case 'moveCombatant': {
         const combat = this.combat()
         const c = this.combatant(command.combatantId)
-        const rest = combat.combatants.filter((x) => x !== c)
-        const at = Math.max(0, Math.min(rest.length, Math.round(command.toIndex)))
-        combat.combatants = [...rest.slice(0, at), c, ...rest.slice(at)]
+        const { order, left } = moveInOrder(combat.combatants, c.id, command.toIndex, (x) => (x.kind === 'monster' ? (x.groupId ?? null) : null))
+        combat.combatants = order
         // Dragged away from the rest of its Group, it leaves it and goes right after it (ADR-0015).
-        if (c.kind === 'monster' && c.groupId) {
-          const groupId = c.groupId
-          const i = combat.combatants.indexOf(c)
-          const beside = [combat.combatants[i - 1], combat.combatants[i + 1]]
-          if (!beside.some((x) => x?.kind === 'monster' && x.groupId === groupId)) {
-            delete c.groupId
-            combat.combatants = placeAfterGroup(combat.combatants, groupId, c.id)
-          }
+        if (left && c.kind === 'monster') {
+          delete c.groupId
+          combat.combatants = placeAfterGroup(combat.combatants, left, c.id)
         }
         tidyGroups(combat)
         return {}
@@ -983,7 +979,7 @@ export class Session {
     // The display describes the physical Player Display, so it applies at once rather than on Send.
     const squarePx = squarePxFor(this.display)
     const revealed = new Set(sent.revealedAreaIds)
-    const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
+    const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration))
     const conditions = this.combatConditions(new Set(tokens.map((t) => t.id)))
     const tokenViews = tokens.map((t) => this.playerTokenWithMarks(t, sent.calibration))
     return {
@@ -1282,6 +1278,8 @@ export class Session {
     this.addToCombat(combat, [...ids, ...groups.flatMap((g) => g.tokenIds)], pcIds, { groups, initiatives: command.initiatives })
     // The Project's own lair actions bring in the Lair even when no Token has any; it may take the first turn.
     this.joinLair(combat)
+    if (command.order) combat.combatants = inGivenOrder(combat.combatants, command.order)
+    tidyGroups(combat)
     this.startFromTop(combat)
     return {}
   }
@@ -1570,7 +1568,7 @@ export class Session {
       name: t.name,
       size: t.size,
       hiddenFromPlayers: t.hiddenFromPlayers,
-      visibleToPlayers: tokenVisibleToPlayers(t, this.prep.areas, this.revealed),
+      visibleToPlayers: tokenVisibleToPlayers(t, this.prep.areas, this.revealed, this.prep.calibration),
       statBlock: structuredClone(statBlock),
       hp: { ...hp },
       health,
@@ -1832,9 +1830,13 @@ function applyTokenChanges(token: Token, changes: TokenChanges) {
   if (changes.hiddenFromPlayers !== undefined) token.hiddenFromPlayers = changes.hiddenFromPlayers
 }
 
-/** Players see a Token unless it is hidden from them or its centre is under Fog (ADR-0010). */
-function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>): boolean {
-  return !t.hiddenFromPlayers && clearOfFog(t.centre, areas.filter((a) => revealed.has(a.id)))
+/**
+ * Players see a Token unless it is hidden from them or all of it is under Fog (ADR-0016). This one rule decides the
+ * Player Screen drawing, the Turn Order Strip cards, the DM Screen fading and the Start combat screen's eye-off mark.
+ */
+function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, calibration: Calibration): boolean {
+  const diameter = tokenSquares(t.size) * calibration.pixelsPerSquare
+  return !t.hiddenFromPlayers && tokenClearOfFog(t.centre, diameter, areas.filter((a) => revealed.has(a.id)))
 }
 
 /** A Token's look as players see it, without marks. */

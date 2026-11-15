@@ -122,26 +122,27 @@ describe('selecting several rows (ADR-0015)', () => {
   })
 })
 
-describe('dropping a dragged row (ADR-0015)', () => {
+describe('dropping a dragged row (ADR-0015, ADR-0016)', () => {
   it('onto a Group’s header or a member of another Group: joins that Group', () => {
-    expect(dropCommand(w1.combatant!, { group: pack })).toEqual({ type: 'joinGroup', groupId: 'G', combatantId: 'c-w1' })
-    expect(dropCommand(w1.combatant!, { row: g2, index: 2 })).toEqual({ type: 'joinGroup', groupId: 'G', combatantId: 'c-w1' })
+    expect(dropCommand(rows, w1.combatant!, { group: pack })).toEqual({ type: 'joinGroup', groupId: 'G', combatantId: 'c-w1' })
+    expect(dropCommand(rows, w1.combatant!, { row: g2 })).toEqual({ type: 'joinGroup', groupId: 'G', combatantId: 'c-w1' })
   })
 
   it('a member onto a row of its own Group: reorders it within the Group', () => {
-    expect(dropCommand(g2.combatant!, { row: g1, index: 1 })).toEqual({ type: 'moveCombatant', combatantId: 'c-g2', toIndex: 1 })
+    expect(dropCommand(rows, g2.combatant!, { row: g1 })).toEqual({ type: 'moveCombatant', combatantId: 'c-g2', toIndex: 1 })
   })
 
   it('onto a row outside any Group: moves it there (a member leaves its Group)', () => {
-    expect(dropCommand(g1.combatant!, { row: w1, index: 3 })).toEqual({ type: 'moveCombatant', combatantId: 'c-g1', toIndex: 3 })
+    expect(dropCommand(rows, g1.combatant!, { row: w1 })).toEqual({ type: 'moveCombatant', combatantId: 'c-g1', toIndex: 3 })
   })
 
-  it('a PC onto a Group: moves it, as only monsters join Groups', () => {
-    expect(dropCommand(mira.combatant!, { row: g2, index: 2 })).toEqual({ type: 'moveCombatant', combatantId: 'c-mira', toIndex: 2 })
-    expect(dropCommand(mira.combatant!, { group: pack })).toBeNull()
+  it('a PC onto a member moves there, as only monsters join Groups; onto a header it lands above the Group', () => {
+    expect(dropCommand(rows, mira.combatant!, { row: g2 })).toEqual({ type: 'moveCombatant', combatantId: 'c-mira', toIndex: 2 })
+    expect(dropCommand(rows, mira.combatant!, { group: pack })).toEqual({ type: 'moveCombatant', combatantId: 'c-mira', toIndex: 0 })
+    expect(dropCommand([g1, g2, w1, mira], mira.combatant!, { group: pack })).toEqual({ type: 'moveCombatant', combatantId: 'c-mira', toIndex: 0 })
   })
 
   it('onto itself: nothing', () => {
-    expect(dropCommand(w1.combatant!, { row: w1, index: 3 })).toBeNull()
+    expect(dropCommand(rows, w1.combatant!, { row: w1 })).toBeNull()
   })
 })
