@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { LAIR_ORDER_KEY } from './combat'
 import {
   addSetupPc,
   dropSetupRow,
   groupSetupRows,
+  leaveSetupBox,
   newCombatSetup,
   placeSetupRow,
   rerollSetup,
   setSetupInitiative,
-  SETUP_LAIR_ID,
   setTakesPart,
   setupLairShown,
   startCombatCommand,
@@ -103,9 +104,9 @@ describe('the Start combat screen (ADR-0015)', () => {
   })
 
   it('unticking the Lair starts Combat without it', () => {
-    const setup = setTakesPart(newCombatSetup({ ...input, projectLairActions: 1 }, dice(1, 1, 1)), SETUP_LAIR_ID, false)
+    const setup = setTakesPart(newCombatSetup({ ...input, projectLairActions: 1 }, dice(1, 1, 1)), LAIR_ORDER_KEY, false)
     expect(startCombatCommand(setup)).toMatchObject({ lair: false, tokenIds: ['t3', 't1', 't2'], pcIds: ['p1'] })
-    expect(startCombatCommand(setup).initiatives).not.toHaveProperty(SETUP_LAIR_ID)
+    expect(startCombatCommand(setup).initiatives).not.toHaveProperty(LAIR_ORDER_KEY)
   })
 })
 
@@ -243,6 +244,19 @@ describe('dragging rows on the Start combat screen (ADR-0016)', () => {
     expect(lines(setup)).toEqual(['Aria 13', 'Captain 1 12', 'Goblin 1 12', 'Goblin 2 5'])
   })
 
+  it('leaving a box whose initiative did not change keeps the dragged order; a changed one moves its row', () => {
+    let setup = dropSetupRow(opened(), 't2', { rowId: 't3' })
+    // Tabbing through Goblin 2's box (5 on entering, 5 on leaving) and Aria's empty one moves nothing.
+    setup = leaveSetupBox(setup, 't2', 5)
+    setup = leaveSetupBox(setup, 'p1', null)
+    expect(lines(setup)).toEqual(['Goblin 2 5', 'Captain 1 12', 'Goblin 1 12', 'Aria null'])
+    // Typed and typed back is no change either.
+    setup = leaveSetupBox(setSetupInitiative(setSetupInitiative(setup, 't2', 9), 't2', 5), 't2', 5)
+    expect(lines(setup)).toEqual(['Goblin 2 5', 'Captain 1 12', 'Goblin 1 12', 'Aria null'])
+    setup = leaveSetupBox(setSetupInitiative(setup, 't2', 6), 't2', 5)
+    expect(lines(setup)).toEqual(['Captain 1 12', 'Goblin 1 12', 'Goblin 2 6', 'Aria null'])
+  })
+
   it('a monster dropped on a Group header, or on a member, joins that Group with its initiative', () => {
     const grouped = groupSetupRows(opened(), ['t1', 't2'], dice(9))
     const groupId = grouped.groups[0].id
@@ -270,17 +284,17 @@ describe('dragging rows on the Start combat screen (ADR-0016)', () => {
   it('the Lair can be dragged too', () => {
     const setup = newCombatSetup({ ...input, projectLairActions: 1 }, dice(10, 3, 7))
     expect(lines(setup)[0]).toBe('Lair 20')
-    expect(lines(dropSetupRow(setup, SETUP_LAIR_ID, { rowId: 't2' }))).toEqual(['Captain 1 12', 'Goblin 1 12', 'Goblin 2 5', 'Lair 20', 'Aria null'])
+    expect(lines(dropSetupRow(setup, LAIR_ORDER_KEY, { rowId: 't2' }))).toEqual(['Captain 1 12', 'Goblin 1 12', 'Goblin 2 5', 'Lair 20', 'Aria null'])
   })
 })
 
 describe('Begin keeps the order on the Start combat screen (ADR-0016)', () => {
   it('sends the ticked rows top to bottom, the Lair at its place', () => {
     let setup = newCombatSetup({ ...input, projectLairActions: 1 }, dice(10, 3, 7))
-    setup = dropSetupRow(setup, SETUP_LAIR_ID, { rowId: 't2' })
+    setup = dropSetupRow(setup, LAIR_ORDER_KEY, { rowId: 't2' })
     setup = dropSetupRow(setup, 'p1', { rowId: 't3' })
     setup = setTakesPart(setup, 't1', false)
-    expect(startCombatCommand(setup).order).toEqual(['p1', 't3', 't2', SETUP_LAIR_ID])
+    expect(startCombatCommand(setup).order).toEqual(['p1', 't3', 't2', LAIR_ORDER_KEY])
   })
 
   it('leaves out the Lair when it does not join', () => {

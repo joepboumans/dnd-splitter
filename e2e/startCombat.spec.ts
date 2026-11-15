@@ -147,6 +147,13 @@ test('dragging rows by their grip on the Start combat screen and in the tracker 
     expect(await names()).toEqual(['Aria', 'Goblin 1', 'Goblin 2'])
     await expect(screen.getByRole('textbox', { name: 'Initiative of Aria' })).toHaveValue('5')
 
+    // Tabbing through the boxes, or clicking in and out of one, changes no initiative, so the dragged order stays.
+    await screen.getByRole('textbox', { name: 'Initiative of Aria' }).click()
+    await dm.keyboard.press('Tab')
+    await dm.keyboard.press('Tab')
+    await dm.keyboard.press('Enter')
+    expect(await names()).toEqual(['Aria', 'Goblin 1', 'Goblin 2'])
+
     // Begin keeps the order on the screen, though Aria's 5 is the lowest.
     await screen.getByRole('button', { name: 'Begin', exact: true }).click()
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })

@@ -117,8 +117,9 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'Combat',
     rows: [
       { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat (from its header, or the toolbar while it is closed); once you close it, it stays closed' },
-      { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed; a Lair checkbox when there are lair actions. Begin starts Round 1; the unticked wait under Not in combat, each with Add to combat' },
-      { keys: 'Tab / Shift+Tab (Start combat)', action: 'Move down / up the initiative boxes' },
+      { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked, sorted highest initiative first; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed. The Lair is a row at 20 (losing ties) when there are lair actions; untick it to leave it out. Add PC at the bottom adds a PC to the Project, ticked. Begin starts Round 1 in the order shown; the unticked wait under Not in combat, each with Add to combat' },
+      { keys: 'Tab / Shift+Tab (Start combat)', action: 'Move down / up the initiative boxes; leaving a box moves its row to its place only if you changed its initiative' },
+      { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
       { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). Selects the new active Combatant and opens its detail window' },

@@ -1,9 +1,9 @@
 // The Start combat screen (ADR-0015, ADR-0016): who takes part, their initiatives (monsters pre-rolled, PCs typed),
 // Groups and the Lair, in initiative order, set up before Begin turns it into one `startCombat` command. Pure rules; the
 // dialog keeps the state.
-import { initiativeModifier, LAIR_INITIATIVE, LAIR_NAME, LAIR_ORDER_KEY } from './combat'
+import { compareInitiativeKeys, initiativeModifier, insertAfterLast, LAIR_INITIATIVE, LAIR_NAME, LAIR_ORDER_KEY, type InitiativeKey } from './combat'
 import { dropAction, moveInOrder, type DropOn } from './dragOrder'
-import { groupInitiativeModifier, groupMembers, groupsKept, groupSummary, rollGroupInitiative, type GroupSummary } from './groups'
+import { groupInitiativeModifier, groupMembers, groupsKept, groupSummary, placeAfterGroup, rollGroupInitiative, type GroupSummary } from './groups'
 import type { StatBlock } from './library'
 import type { Command } from './types'
 
@@ -22,12 +22,9 @@ export interface CombatSetupInput {
   projectLairActions: number
 }
 
-/** The Lair's row id, which is also how Begin's `order` names it. */
-export const SETUP_LAIR_ID = LAIR_ORDER_KEY
-
 export interface SetupRow {
   kind: 'monster' | 'pc' | 'lair'
-  /** The Token's or PC's id; `SETUP_LAIR_ID` for the Lair. */
+  /** The Token's or PC's id; `LAIR_ORDER_KEY` for the Lair, which is also how Begin's `order` names it. */
   id: string
   name: string
   takesPart: boolean
@@ -83,7 +80,7 @@ export function newCombatSetup(input: CombatSetupInput, rollD20: Roll): CombatSe
         return { ...monster, initiative: rollD20() + modifier, modifier, hasLairActions: !!t.statBlock.lairActions?.length, groupId: null }
       }),
       ...input.pcs.map(pcRow),
-    { kind: 'lair', id: SETUP_LAIR_ID, name: LAIR_NAME, takesPart: true, initiative: LAIR_INITIATIVE, modifier: null, statBlockName: null, hasLairActions: false, groupId: null },
+    { kind: 'lair', id: LAIR_ORDER_KEY, name: LAIR_NAME, takesPart: true, initiative: LAIR_INITIATIVE, modifier: null, statBlockName: null, hasLairActions: false, groupId: null },
   ]
   return {
     rows: [...rows].sort((a, b) => compareBlocks([a], [b])),
@@ -97,20 +94,17 @@ function pcRow(p: { id: string; name: string }): SetupRow {
   return { kind: 'pc', id: p.id, name: p.name, takesPart: true, initiative: null, modifier: null, statBlockName: null, hasLairActions: false, groupId: null }
 }
 
-/** Who wins a tie on initiative: lower goes first. PCs beat monsters; the Lair loses every tie (ADR-0016). */
-const TIE_RANK: Record<SetupRow['kind'], number> = { pc: 0, monster: 1, lair: 2 }
-
 /**
- * Negative when block `a` (a row alone, or a Group's members) goes above `b`: higher initiative (none sorts last),
- * then PCs before monsters, then the higher initiative modifier (a Group's: its members' average, as it rolled). Zero
- * for a full tie.
+ * Negative when block `a` (a row alone, or a Group's members) goes above `b`, by `compareInitiativeKeys`: higher
+ * initiative (none sorts last), then PCs before monsters (the Lair loses every tie), then the higher initiative
+ * modifier (a Group's: its members' average, as it rolled). Zero for a full tie.
  */
 function compareBlocks(a: SetupRow[], b: SetupRow[]): number {
-  const ai = a[0].initiative ?? -Infinity
-  const bi = b[0].initiative ?? -Infinity
-  if (ai !== bi) return bi - ai
-  if (a[0].kind !== b[0].kind) return TIE_RANK[a[0].kind] - TIE_RANK[b[0].kind]
-  return blockModifier(b) - blockModifier(a)
+  return compareInitiativeKeys(blockKey(a), blockKey(b))
+}
+
+function blockKey(block: SetupRow[]): InitiativeKey {
+  return { initiative: block[0].initiative, kind: block[0].kind, modifier: blockModifier(block) }
 }
 
 function blockModifier(block: SetupRow[]): number {
@@ -141,11 +135,16 @@ export function placeSetupRow(setup: CombatSetup, id: string): CombatSetup {
   const all = blocks(setup.rows)
   const moved = all.find((b) => b.some((r) => r.id === id) || (groupId !== null && b[0].groupId === groupId))!
   const rest = all.filter((b) => b !== moved)
-  let at = 0
-  rest.forEach((b, i) => {
-    if (compareBlocks(b, moved) <= 0) at = i + 1
-  })
-  return { ...setup, rows: [...rest.slice(0, at), moved, ...rest.slice(at)].flat() }
+  return { ...setup, rows: insertAfterLast(rest, [moved], (b) => compareBlocks(b, moved) <= 0).flat() }
+}
+
+/**
+ * The DM leaves row `id`'s initiative box (Tab, Enter or a click elsewhere), which held `initiativeOnEntering` when it
+ * got focus: the row moves to its place (`placeSetupRow`) only if its initiative changed since, so passing through a
+ * box keeps a dragged order (ADR-0016).
+ */
+export function leaveSetupBox(setup: CombatSetup, id: string, initiativeOnEntering: number | null): CombatSetup {
+  return row(setup, id).initiative === initiativeOnEntering ? setup : placeSetupRow(setup, id)
 }
 
 function row(setup: CombatSetup, id: string): SetupRow {
@@ -243,23 +242,12 @@ export function dropSetupRow(setup: CombatSetup, id: string, on: DropOn): Combat
   if ('join' in action) {
     const initiative = groupMembers(setup.rows, action.join)[0].initiative
     const joined = setup.rows.map((r) => (r.id === id ? { ...r, groupId: action.join, initiative } : r))
-    return tidy({ ...setup, rows: afterGroup(joined, action.join, id) })
+    return tidy({ ...setup, rows: placeAfterGroup(joined, action.join, id) })
   }
   const { order, left } = moveInOrder(setup.rows, id, action.moveTo, (r) => r.groupId)
   if (!left) return { ...setup, rows: blocks(order).flat() }
   const out = order.map((r) => (r.id === id ? { ...r, groupId: null } : r))
-  return tidy({ ...setup, rows: afterGroup(out, left, id) })
-}
-
-/** `rows` with row `id` moved to right after Group `groupId`'s last other member. */
-function afterGroup(rows: SetupRow[], groupId: string, id: string): SetupRow[] {
-  const moved = rows.find((r) => r.id === id)!
-  const rest = rows.filter((r) => r !== moved)
-  let last = -1
-  rest.forEach((r, i) => {
-    if (r.groupId === groupId) last = i
-  })
-  return [...rest.slice(0, last + 1), moved, ...rest.slice(last + 1)]
+  return tidy({ ...setup, rows: placeAfterGroup(out, left, id) })
 }
 
 /** Ends a Group; its members keep its initiative. */
@@ -308,7 +296,7 @@ export function setupPcsWithoutInitiative(setup: CombatSetup): number {
 
 /**
  * What Begin dispatches: the ticked Tokens and PCs with their initiatives, the Groups and the Lair, and `order`: the
- * ticked rows top to bottom as the screen shows them (the Lair's as `'lair'`, while it joins), so Combat starts in the
+ * ticked rows top to bottom as the screen shows them (the Lair's as `LAIR_ORDER_KEY`, while it joins), so Combat starts in the
  * order the DM dragged them into (ADR-0016).
  */
 export function startCombatCommand(setup: CombatSetup): Extract<Command, { type: 'startCombat' }> {
@@ -326,7 +314,7 @@ export function startCombatCommand(setup: CombatSetup): Extract<Command, { type:
     pcIds: ticked.filter((r) => r.kind === 'pc').map((r) => r.id),
     groups,
     initiatives,
-    lair: row(setup, SETUP_LAIR_ID).takesPart,
+    lair: row(setup, LAIR_ORDER_KEY).takesPart,
     order: setupLines(setup).flatMap((l) => (l.kind === 'row' && l.row.takesPart ? [l.row.id] : [])),
   }
 }

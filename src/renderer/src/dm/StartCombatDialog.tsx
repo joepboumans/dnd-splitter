@@ -7,8 +7,8 @@ import {
   addSetupPc,
   dropSetupRow,
   groupSetupRows,
+  leaveSetupBox,
   newCombatSetup,
-  placeSetupRow,
   renameSetupGroup,
   rerollSetup,
   setSetupInitiative,
@@ -131,7 +131,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 key={`group:${l.group.id}`}
                 group={l.group}
                 onInitiative={(n) => change((s) => setSetupInitiative(s, l.group.memberIds[0], n))}
-                onLeave={() => change((s) => placeSetupRow(s, l.group.memberIds[0]))}
+                onLeave={(before) => change((s) => leaveSetupBox(s, l.group.memberIds[0], before))}
                 onReroll={() => change((s) => rerollSetup(s, l.group.memberIds[0], rollD20))}
                 onRename={(name) => change((s) => renameSetupGroup(s, l.group.id, name))}
                 onUngroup={() => change((s) => ungroupSetup(s, l.group.id))}
@@ -149,7 +149,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 onPick={(e) => l.row.kind === 'monster' && l.row.takesPart && setPicked(clickToSelect(picked, l.row.id, pickable, clickModifiers(e)))}
                 onTakesPart={(on) => change((s) => setTakesPart(s, l.row.id, on))}
                 onInitiative={(n) => change((s) => setSetupInitiative(s, l.row.id, n))}
-                onLeave={() => change((s) => placeSetupRow(s, l.row.id))}
+                onLeave={(before) => change((s) => leaveSetupBox(s, l.row.id, before))}
                 onReroll={() => change((s) => rerollSetup(s, l.row.id, rollD20))}
                 onTab={tabBetweenBoxes}
                 dragging={dragged === l.row.id}
@@ -184,7 +184,8 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
 
 /**
  * A whole-number box; empty is null when `allowEmpty` (a PC's not typed yet), and marked when `missing`. Leaving it
- * (Tab, Enter or a click elsewhere) calls `onLeave`, which moves the row to its place (ADR-0016).
+ * (Tab, Enter or a click elsewhere) calls `onLeave` with the value it held on getting focus, so the row moves to its
+ * place only if that changed (`leaveSetupBox`, ADR-0016).
  */
 function InitiativeBox({
   value,
@@ -202,10 +203,11 @@ function InitiativeBox({
   missing?: boolean
   disabled?: boolean
   onSet: (n: number | null) => void
-  onLeave: () => void
+  onLeave: (initiativeOnEntering: number | null) => void
   onTab: (e: KeyboardEvent<HTMLInputElement>) => void
 }) {
   const [text, setText] = useState(value === null ? '' : String(value))
+  const onEntering = useRef(value)
   useEffect(() => setText(value === null ? '' : String(value)), [value])
   return (
     <input
@@ -225,9 +227,12 @@ function InitiativeBox({
       }}
       onBlur={() => {
         setText(value === null ? '' : String(value))
-        onLeave()
+        onLeave(onEntering.current)
       }}
-      onFocus={(e) => e.target.select()}
+      onFocus={(e) => {
+        onEntering.current = value
+        e.target.select()
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur()
         else onTab(e)
@@ -261,7 +266,7 @@ function SetupRowItem({
   onPick: (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => void
   onTakesPart: (on: boolean) => void
   onInitiative: (n: number | null) => void
-  onLeave: () => void
+  onLeave: (initiativeOnEntering: number | null) => void
   onReroll: () => void
   onTab: (e: KeyboardEvent<HTMLInputElement>) => void
   dragging: boolean
@@ -330,7 +335,7 @@ function SetupGroupHeader({
 }: {
   group: SetupGroupView
   onInitiative: (n: number | null) => void
-  onLeave: () => void
+  onLeave: (initiativeOnEntering: number | null) => void
   onReroll: () => void
   onRename: (name: string) => void
   onUngroup: () => void
