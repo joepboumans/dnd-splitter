@@ -65,6 +65,7 @@ import type {
   Rotation,
   ShapeInput,
   StripCombatantView,
+  StripGroupView,
   TokenChanges,
   TokenView,
   TurnOrderStripView,
@@ -364,6 +365,7 @@ export class Session {
   dispatch(command: Command): CommandResult {
     const result = this.run(command)
     if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
+    this.markShownCards()
     return result
   }
 
@@ -492,6 +494,7 @@ export class Session {
       // A Token whose image is missing from the file is drawn as a plain circle.
       if (t.imageId && !session.tokenImages.has(t.imageId)) delete t.imageId
     }
+    session.markShownCards()
     return session
   }
 
@@ -509,9 +512,29 @@ export class Session {
     const target = from.pop()
     if (target) {
       to.push({ prep: this.prep, ...(target.live ? { live: this.liveState() } : {}) })
+      const shown = this.prep.combat?.shownIds ?? []
       this.restore(target)
+      // Undo never takes a card off the Turn Order Strip while its Combatant fights on: players have seen it.
+      const combat = this.prep.combat
+      if (combat && shown.length) {
+        const kept = shown.filter((id) => combat.combatants.some((c) => c.id === id))
+        combat.shownIds = [...new Set([...(combat.shownIds ?? []), ...kept])]
+      }
     }
     return {}
+  }
+
+  /** Marks the cards players can see now as shown (ADR-0015): monster Combatants whose Sent Token they see. */
+  private markShownCards() {
+    const combat = this.prep.combat
+    const sent = this.sent
+    if (!combat || !sent) return
+    const revealed = new Set(sent.revealedAreaIds)
+    const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed)).map((t) => t.id))
+    const shown = new Set(combat.shownIds ?? [])
+    const before = shown.size
+    for (const c of combat.combatants) if (c.kind === 'monster' && seen.has(c.tokenId)) shown.add(c.id)
+    if (shown.size !== before) combat.shownIds = [...shown]
   }
 
   private apply(command: Command): CommandResult {
@@ -972,7 +995,7 @@ export class Session {
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
-      combat: this.prep.combat && this.stripView(this.prep.combat, tokenViews, conditions),
+      combat: this.prep.combat && this.stripView(this.prep.combat, sent.tokens, this.combatConditions(new Set(this.prep.tokens.map((t) => t.id)))),
     }
   }
 
@@ -980,22 +1003,31 @@ export class Session {
    * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
    * seen by players), drawn as Sent. Health Descriptions and `conditions` are live; initiative is never shown.
    */
-  private stripView(combat: Combat, tokens: PlayerTokenView[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
-    const seen = new Map(tokens.map((t) => [t.id, t]))
+  private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
+    const sent = new Map(sentTokens.map((t) => [t.id, t]))
+    const shown = new Set(combat.shownIds ?? [])
     const active = activeTurn(combat)
     const combatants: StripCombatantView[] = []
     for (const c of combat.combatants) {
+      if (c.kind === 'monster' && !shown.has(c.id)) continue
       const facts = this.combatantFacts(c)
-      const base = { id: c.id, kind: c.kind, active: active.includes(c), conditions: conditions[c.id] ?? [], dead: facts.dead }
+      const groupId = (c.kind === 'monster' && c.groupId) || null
+      const base = { id: c.id, kind: c.kind, active: active.includes(c), conditions: conditions[c.id] ?? [], dead: facts.dead, groupId }
       if (c.kind !== 'monster') {
         combatants.push({ ...base, name: facts.name, health: null })
         continue
       }
-      const sentToken = seen.get(c.tokenId)
-      if (!sentToken) continue
-      combatants.push({ ...base, name: sentToken.label, health: c.healthHidden ? null : facts.health })
+      // Drawn as Sent, like the Map: the Token Label players last saw.
+      const label = sent.get(c.tokenId)?.label ?? facts.token!.label
+      combatants.push({ ...base, name: label, health: c.healthHidden ? null : facts.health })
     }
-    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants }
+    const groups = (combat.groups ?? []).flatMap((g): StripGroupView[] => {
+      const seen = groupMembers(combat.combatants, g.id).filter((m) => shown.has(m.id))
+      if (!seen.length) return []
+      // A default name only from the members players have seen, so it never gives away one they have not.
+      return [{ id: g.id, name: g.name ?? defaultGroupName(seen.map((m) => this.statBlockOf(this.token(m.tokenId)).name)) }]
+    })
+    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants, groups }
   }
 
   /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */

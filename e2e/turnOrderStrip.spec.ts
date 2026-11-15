@@ -2,10 +2,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-/** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it, Sent. */
-async function arenaWithGoblins(dm: Page, count: number) {
+/** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it; returns the Area's id. */
+async function arenaWithGoblins(dm: Page, count: number): Promise<string> {
   const png = [...solidPng(700, 700, [60, 90, 60])]
-  await dm.evaluate(
+  return dm.evaluate(
     async ({ bytes, count }) => {
       const api = window.dndSplitter
       const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
@@ -14,6 +14,7 @@ async function arenaWithGoblins(dm: Page, count: number) {
       const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
       for (let i = 0; i < count; i++) await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 35 + 70 * (i % 10), y: 35 + 70 * Math.floor(i / 10) } })
+      return area.ok ? area.result.createdId! : ''
     },
     { bytes: png, count },
   )
@@ -81,6 +82,47 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     expect(await strip.getByRole('listitem', { name: first! }).getAttribute('aria-current')).toBeNull()
     await dm.keyboard.press('Control+z')
     await expect(activeCard).toHaveAttribute('aria-label', first!)
+  }))
+
+test('a Group has one card with a line per member, and a card once shown stays when its Token goes under Fog', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const areaId = await arenaWithGoblins(dm, 3)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('button', { name: 'Start combat' }).click()
+    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    await expect(strip.getByRole('listitem')).toHaveCount(3)
+
+    // Group the first two in the turn order: one card, a line per member, Token Label and Health Description.
+    const combat = () => player.evaluate(() => window.__playerModel!.combat!)
+    const ids = (await combat()).combatants.map((c) => c.id)
+    await dm.evaluate((combatantIds) => window.dndSplitter.dispatch({ type: 'groupCombatants', combatantIds }), ids.slice(0, 2))
+    await expect(strip.getByRole('listitem')).toHaveCount(2)
+    const group = strip.getByRole('listitem', { name: 'Goblins' })
+    const lines = group.locator('.member')
+    await expect(lines).toHaveCount(2)
+    await expect(lines.first()).toHaveText(/^G\d Healthy$/)
+
+    // The member taking its turn has its line highlighted, and the Group's card slides out.
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    while (!(await combat()).combatants.find((c) => c.active)?.groupId) await dm.keyboard.press('n')
+    const active = (await combat()).combatants.find((c) => c.active)!
+    await expect(group).toHaveAttribute('aria-current', 'step')
+    await expect(group.locator('.member.active')).toHaveAttribute('data-combatant-id', active.id)
+
+    // A Dead member stays, crossed out.
+    const member = (await combat()).combatants.find((c) => c.id === ids[1])!
+    const tokenId = await player.evaluate((label) => window.__playerModel!.tokens.find((t) => t.label === label)!.id, member.name)
+    await dm.evaluate((tokenId) => window.dndSplitter.dispatch({ type: 'changeHp', tokenId, delta: -20 }), tokenId)
+    await expect(group.locator('.member s')).toHaveText(`${member.name} Dead`)
+
+    // Fog everything and Send: no Tokens on the Map, but the cards stay.
+    await dm.evaluate((areaId) => window.dndSplitter.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: false }), areaId)
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await expect.poll(() => player.evaluate(() => window.__playerModel!.tokens.length)).toBe(0)
+    await expect(strip.getByRole('listitem')).toHaveCount(2)
   }))
 
 test('with more Combatants than fit, the hand overlaps more, the active card slides out in full and the rest sit half off the screen', () =>

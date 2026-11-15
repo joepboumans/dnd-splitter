@@ -148,6 +148,12 @@ export interface Combat {
    * (instantaneous Effect Markers go without one). Unset: none.
    */
   endedNotice?: string[]
+  /**
+   * The monster Combatants whose card players have seen on the Turn Order Strip (ADR-0015): once its Token was Sent
+   * where players could see it, a card stays until End combat, so a card vanishing never gives away where the monster
+   * went. Unset: none.
+   */
+  shownIds?: string[]
 }
 
 export type TurnPosition = Pick<Combat, 'round' | 'activeId'>

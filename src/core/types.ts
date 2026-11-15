@@ -474,6 +474,15 @@ export interface StripCombatantView {
   dead: boolean
   /** The 5e conditions players see as icons; never free-text tags. */
   conditions: FiveECondition[]
+  /** The Group (ADR-0015) it is in, one of `TurnOrderStripView.groups`; null outside any. */
+  groupId: string | null
+}
+
+/** A Group on the Turn Order Strip, drawn as one card (ADR-0015). */
+export interface StripGroupView {
+  id: string
+  /** The DM's name for it, else the default name made from the members players have seen. */
+  name: string
 }
 
 /** The Turn Order Strip (ADR-0013): live, while Combat is going on. */
@@ -482,8 +491,10 @@ export interface TurnOrderStripView {
   edge: StripEdge
   /** Its text faces the far side of the table, so the order also runs from the other end. */
   flipped: boolean
-  /** In turn order, less Combatants whose Token players have not been Sent. */
+  /** In turn order, only those players have seen (ADR-0015): PCs, the Lair, and monsters once their Token was Sent where players could see it. */
   combatants: StripCombatantView[]
+  /** The Groups with at least one Combatant in `combatants`, in the order made. */
+  groups: StripGroupView[]
 }
 
 export interface PlayerScreenModel {
