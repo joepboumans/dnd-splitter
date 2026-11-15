@@ -108,6 +108,21 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     expect(names(session)).toEqual(['G1', 'O1'])
   })
 
+  it('shows a card for a Token whose centre is under Fog but whose edge lies in a revealed Area', () => {
+    const session = new Session({ rollD20: dice(10, 3) })
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000), name: 'Arena' })
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 } })
+    const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 500, y: 1000 } }] }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
+    const o1 = place(session, ogre, 600)
+    session.dispatch({ type: 'moveToken', tokenId: o1, to: { x: 560, y: 150 }, offGrid: true })
+    place(session, goblin, 850)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+
+    expect(names(session)).toEqual(['O1'])
+  })
+
   it('keeps cards shown through Undo of an earlier step and brings them back with Undo of End combat', () => {
     const session = arena([10, 3])
     place(session, goblin, 150)

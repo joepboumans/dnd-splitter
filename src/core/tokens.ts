@@ -1,5 +1,5 @@
 // Token geometry and naming (ADR-0010): how big a Token is, where it snaps, what it is called, and whether Fog hides it.
-import { pointInPolygon } from './geometry'
+import { circleOutsidePolygons, circleOverlapsPolygon } from './geometry'
 import { fromSquares, toSquares } from './grid'
 import type { CreatureSize } from './library'
 import type { Calibration, Point } from './types'
@@ -36,12 +36,12 @@ export function tokenLabel(name: string, number: number): string {
 }
 
 /**
- * Whether Fog leaves a point clear: it lies in a revealed Area, that is inside one of its Shapes, or for an Inverse
- * Area outside all of them. Everywhere else is under Fog.
+ * Whether Fog leaves some part of a Token's circle clear (ADR-0016): it overlaps a Shape of a revealed Area, or for an
+ * Inverse Area some of it lies outside all of its Shapes. A circle that only touches a Shape's edge stays under Fog.
  */
-export function clearOfFog(p: Point, revealedAreas: { inverse?: boolean; shapes: { points: Point[] }[] }[]): boolean {
-  return revealedAreas.some((area) => {
-    const inShape = area.shapes.some((s) => pointInPolygon(p, s.points))
-    return area.inverse ? !inShape : inShape
-  })
+export function tokenClearOfFog(centre: Point, diameter: number, revealedAreas: { inverse?: boolean; shapes: { points: Point[] }[] }[]): boolean {
+  const radius = diameter / 2
+  return revealedAreas.some((area) =>
+    area.inverse ? circleOutsidePolygons(centre, radius, area.shapes.map((s) => s.points)) : area.shapes.some((s) => circleOverlapsPolygon(centre, radius, s.points)),
+  )
 }

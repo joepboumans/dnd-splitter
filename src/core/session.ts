@@ -33,7 +33,7 @@ import { calibrationFromMapSize } from './mapSize'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
 import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
-import { clearOfFog, DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenLabel, tokenSquares } from './tokens'
+import { DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
   AreaView,
@@ -532,7 +532,7 @@ export class Session {
     const sent = this.sent
     if (!combat || !sent) return
     const revealed = new Set(sent.revealedAreaIds)
-    const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed)).map((t) => t.id))
+    const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration)).map((t) => t.id))
     const shown = new Set(combat.shownIds ?? [])
     const before = shown.size
     for (const c of combat.combatants) if (c.kind === 'monster' && seen.has(c.tokenId)) shown.add(c.id)
@@ -983,7 +983,7 @@ export class Session {
     // The display describes the physical Player Display, so it applies at once rather than on Send.
     const squarePx = squarePxFor(this.display)
     const revealed = new Set(sent.revealedAreaIds)
-    const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed))
+    const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration))
     const conditions = this.combatConditions(new Set(tokens.map((t) => t.id)))
     const tokenViews = tokens.map((t) => this.playerTokenWithMarks(t, sent.calibration))
     return {
@@ -1570,7 +1570,7 @@ export class Session {
       name: t.name,
       size: t.size,
       hiddenFromPlayers: t.hiddenFromPlayers,
-      visibleToPlayers: tokenVisibleToPlayers(t, this.prep.areas, this.revealed),
+      visibleToPlayers: tokenVisibleToPlayers(t, this.prep.areas, this.revealed, this.prep.calibration),
       statBlock: structuredClone(statBlock),
       hp: { ...hp },
       health,
@@ -1832,9 +1832,13 @@ function applyTokenChanges(token: Token, changes: TokenChanges) {
   if (changes.hiddenFromPlayers !== undefined) token.hiddenFromPlayers = changes.hiddenFromPlayers
 }
 
-/** Players see a Token unless it is hidden from them or its centre is under Fog (ADR-0010). */
-function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>): boolean {
-  return !t.hiddenFromPlayers && clearOfFog(t.centre, areas.filter((a) => revealed.has(a.id)))
+/**
+ * Players see a Token unless it is hidden from them or all of it is under Fog (ADR-0016). This one rule decides the
+ * Player Screen drawing, the Turn Order Strip cards, the DM Screen fading and the Start combat screen's eye-off mark.
+ */
+function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, calibration: Calibration): boolean {
+  const diameter = tokenSquares(t.size) * calibration.pixelsPerSquare
+  return !t.hiddenFromPlayers && tokenClearOfFog(t.centre, diameter, areas.filter((a) => revealed.has(a.id)))
 }
 
 /** A Token's look as players see it, without marks. */
