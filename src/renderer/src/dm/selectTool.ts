@@ -5,7 +5,9 @@ export interface Selection {
   markerId: string | null
   /** The selected Token; left out when none is. */
   tokenId?: string | null
-  /** A selected PC or Lair Combatant, which has no Token (ADR-0014); left out when none is. */
+  /** A selected PC, in or out of Combat (ADR-0015); left out when none is. */
+  pcId?: string | null
+  /** The selected Lair Combatant, which has no Token or PC; left out when none is. */
   combatantId?: string | null
 }
 
@@ -27,19 +29,30 @@ export function selectToken(tokenId: string): Selection {
   return { areaIds: [], markerId: null, tokenId }
 }
 
-/** A Combatant chosen in the Tracker Bar: a monster's Token, as a click on the Map does; a PC or the Lair itself. */
-export function selectCombatant(combatant: Pick<CombatantView, 'id' | 'tokenId'>): Selection {
-  if (combatant.tokenId) return selectToken(combatant.tokenId)
-  return { areaIds: [], markerId: null, combatantId: combatant.id }
-}
-
-/** Whether a Combatant is selected: a monster through its Token, a PC or the Lair itself (see {@link selectCombatant}). */
-export function isCombatantSelected(selection: Selection, combatant: Pick<CombatantView, 'id' | 'tokenId'>): boolean {
-  return combatant.tokenId ? selection.tokenId === combatant.tokenId : selection.combatantId === combatant.id
+/** Only the given PC selected. */
+export function selectPc(pcId: string): Selection {
+  return { areaIds: [], markerId: null, pcId }
 }
 
 /**
- * The selection without the Areas, Effect Marker, Token and Combatant that no longer exist in `model` (after undo,
+ * A Combatant chosen in the Combat Tracker: a monster's Token, as a click on the Map does; a PC by its PC, so its row
+ * stays selected when it joins or leaves Combat; the Lair itself.
+ */
+export function selectCombatant(combatant: Pick<CombatantView, 'id' | 'tokenId'> & { pcId?: string | null }): Selection {
+  if (combatant.tokenId) return selectToken(combatant.tokenId)
+  if (combatant.pcId) return selectPc(combatant.pcId)
+  return { areaIds: [], markerId: null, combatantId: combatant.id }
+}
+
+/** Whether a Combatant is selected: a monster through its Token, a PC through its PC, the Lair itself (see {@link selectCombatant}). */
+export function isCombatantSelected(selection: Selection, combatant: Pick<CombatantView, 'id' | 'tokenId'> & { pcId?: string | null }): boolean {
+  if (combatant.tokenId) return selection.tokenId === combatant.tokenId
+  if (combatant.pcId) return selection.pcId === combatant.pcId
+  return selection.combatantId === combatant.id
+}
+
+/**
+ * The selection without the Areas, Effect Marker, Token, PC and Combatant that no longer exist in `model` (after undo,
  * delete or opening another Project); the very same selection when nothing was dropped.
  */
 export function pruneSelection(
@@ -48,6 +61,7 @@ export function pruneSelection(
     areas: { id: string }[]
     effectMarkers: { id: string }[]
     tokens: { id: string }[]
+    pcs?: { id: string }[]
     combat?: { combatants: { id: string }[] } | null
   },
 ): Selection {
@@ -55,14 +69,16 @@ export function pruneSelection(
   const areaIds = selection.areaIds.filter((id) => has(model.areas, id))
   const markerId = has(model.effectMarkers, selection.markerId) ? selection.markerId : null
   const tokenId = has(model.tokens, selection.tokenId) ? selection.tokenId! : null
+  const pcId = has(model.pcs, selection.pcId) ? selection.pcId! : null
   const combatantId = has(model.combat?.combatants, selection.combatantId) ? selection.combatantId! : null
   const unchanged =
     areaIds.length === selection.areaIds.length &&
     markerId === selection.markerId &&
     tokenId === (selection.tokenId ?? null) &&
+    pcId === (selection.pcId ?? null) &&
     combatantId === (selection.combatantId ?? null)
   if (unchanged) return selection
-  return { areaIds, markerId, ...(tokenId ? { tokenId } : {}), ...(combatantId ? { combatantId } : {}) }
+  return { areaIds, markerId, ...(tokenId ? { tokenId } : {}), ...(pcId ? { pcId } : {}), ...(combatantId ? { combatantId } : {}) }
 }
 
 /**
