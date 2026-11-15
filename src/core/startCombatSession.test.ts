@@ -136,4 +136,36 @@ describe('Tokens placed during Combat (ADR-0015)', () => {
     place(session, goblin, 150)
     expect(session.dmModel().combat).toBeNull()
   })
+
+  it.each([
+    ['setting its initiative', (s: Session, id: string) => s.dispatch({ type: 'setInitiative', combatantId: id, initiative: 15 })],
+    ['dragging it in the turn order', (s: Session, id: string) => s.dispatch({ type: 'moveCombatant', combatantId: id, toIndex: 0 })],
+    ['damaging it', (s: Session, _id: string, tokenId: string) => s.dispatch({ type: 'changeHp', tokenId, delta: -3 })],
+    ['giving it a Condition', (s: Session, id: string) => s.dispatch({ type: 'addCondition', combatantId: id, condition: 'prone' })],
+    ['renaming its Token', (s: Session, _id: string, tokenId: string) => s.dispatch({ type: 'updateToken', tokenId, changes: { name: 'Big Ogre' } })],
+  ])('lose the "new" mark once the DM changes them: %s', (_what, change) => {
+    const session = arena([10, 5])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'startCombat' })
+    const o1 = place(session, ogre, 450)
+    const id = view(session, 'Ogre 1').id
+
+    change(session, id, o1)
+
+    expect(session.dmModel().combat!.combatants.find((c) => c.id === id)!.isNew).toBe(false)
+  })
+
+  it('keep the "new" mark when only moved on the Map, and Undo of a change brings the mark back', () => {
+    const session = arena([10, 5])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'startCombat' })
+    const o1 = place(session, ogre, 450)
+    session.dispatch({ type: 'moveToken', tokenId: o1, to: { x: 650, y: 150 } })
+    expect(view(session, 'Ogre 1').isNew).toBe(true)
+
+    session.dispatch({ type: 'setInitiative', combatantId: view(session, 'Ogre 1').id, initiative: 15 })
+    session.dispatch({ type: 'undo' })
+
+    expect(view(session, 'Ogre 1').isNew).toBe(true)
+  })
 })

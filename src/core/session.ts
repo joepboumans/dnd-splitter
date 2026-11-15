@@ -376,6 +376,7 @@ export class Session {
     const before = structuredClone(this.prep)
     let result: CommandResult
     try {
+      this.clearNewMarks(command)
       result = this.apply(command)
     } catch (error) {
       this.prep = before
@@ -383,6 +384,14 @@ export class Session {
     }
     this.pushUndo({ prep: before })
     return result
+  }
+
+  /** A monster that joined by itself (ADR-0015) stops being marked new once the DM changes it or its Token. */
+  private clearNewMarks(command: Command) {
+    const { combatantIds, tokenIds } = changedCombatants(command)
+    for (const c of this.prep.combat?.combatants ?? []) {
+      if (c.kind === 'monster' && c.isNew && (combatantIds.includes(c.id) || tokenIds.includes(c.tokenId))) delete c.isNew
+    }
   }
 
   private pushUndo(step: HistoryStep) {
@@ -1690,6 +1699,32 @@ function emptyPrep(calibration: Calibration): PrepState {
 /** How many legendary actions a Stat Block takes per round (3 when left out), or null without legendary actions. */
 function legendaryPerRound(statBlock: Pick<StatBlock, 'legendaryActions' | 'legendaryActionsPerRound'>): number | null {
   return statBlock.legendaryActions?.length ? (statBlock.legendaryActionsPerRound ?? 3) : null
+}
+
+/**
+ * The Combatants and Tokens a command changes, for clearing the "new" mark (ADR-0015). Moving a Token on the Map does
+ * not count: the DM may shuffle it without having looked at its turn.
+ */
+function changedCombatants(command: Command): { combatantIds: string[]; tokenIds: string[] } {
+  switch (command.type) {
+    case 'setInitiative':
+    case 'moveCombatant':
+    case 'joinGroup':
+    case 'leaveGroup':
+    case 'setHealthHidden':
+    case 'setReactionUsed':
+    case 'setLegendaryActionsUsed':
+    case 'addCondition':
+      return { combatantIds: [command.combatantId], tokenIds: [] }
+    case 'groupCombatants':
+      return { combatantIds: command.combatantIds, tokenIds: [] }
+    case 'changeHp':
+    case 'setHp':
+    case 'updateToken':
+      return { combatantIds: [], tokenIds: [command.tokenId] }
+    default:
+      return { combatantIds: [], tokenIds: [] }
+  }
 }
 
 /** A whole-number initiative the DM gave, else null. */
