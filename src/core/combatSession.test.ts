@@ -71,8 +71,8 @@ describe('starting and ending Combat', () => {
     ])
   })
 
-  it('Start combat with nothing selected adds the Tokens players can see', () => {
-    const session = arena([5, 5])
+  it('Start combat with no Tokens named adds every Token, even ones players cannot see (ADR-0015)', () => {
+    const session = arena([5, 5, 5])
     place(session, goblin, 150)
     const hidden = place(session, goblin, 250)
     place(session, ogre, 450)
@@ -80,7 +80,7 @@ describe('starting and ending Combat', () => {
 
     session.dispatch({ type: 'startCombat' })
 
-    expect(order(session)).toEqual(['Goblin 1', 'Ogre 1'])
+    expect(order(session)).toEqual(['Goblin 1', 'Goblin 2', 'Ogre 1'])
   })
 
   it('End combat clears the turn order but keeps HP on the Tokens and the PCs in the Project', () => {

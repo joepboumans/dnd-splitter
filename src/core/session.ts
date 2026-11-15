@@ -1206,10 +1206,10 @@ export class Session {
     return c.kind === 'monster' && this.tokenHp(this.token(c.tokenId)).current <= 0
   }
 
-  /** Starts Combat with the given Tokens (else those players can see) and every PC, on the top living turn of Round 1. */
+  /** Starts Combat with the given Tokens (else every Token, ADR-0015) and every PC, on the top living turn of Round 1. */
   private startCombat(tokenIds: string[] | undefined, groups: GroupSpec[]): CommandResult {
     if (this.prep.combat) throw new Error('Combat is already going on; End combat first')
-    const ids = tokenIds ?? this.prep.tokens.filter((t) => tokenVisibleToPlayers(t, this.prep.areas, this.revealed)).map((t) => t.id)
+    const ids = tokenIds ?? this.prep.tokens.map((t) => t.id)
     const combat: Combat = { round: 1, activeId: null, combatants: [] }
     this.prep.combat = combat
     this.addToCombat(combat, [...ids, ...groups.flatMap((g) => g.tokenIds)], this.prep.pcs.map((p) => p.id), groups)
