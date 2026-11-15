@@ -222,7 +222,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .setup-init-gap { width: 3.5em; flex: none; }
 .setup-init.missing { border-color: var(--gold); border-style: dashed; }
 .setup-lair-init { text-align: center; }
-.setup-row.lair .row-name { font-style: italic; }
+.setup-row.lair .chip-face, .setup-row.lair .row-name { color: var(--gold); }
 .setup-add-pc { border-style: dashed; background: transparent; }
 .setup-add-pc input { flex: 1; min-width: 0; }
 .setup-reroll-gap { width: 26px; flex: none; }

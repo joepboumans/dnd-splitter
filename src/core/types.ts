@@ -172,7 +172,7 @@ export type Command =
    * else every PC of the Project. The Lair joins when it has lair actions, unless `lair` is false. Monsters use their initiative from `initiatives` (by Token or PC id, as the Start combat screen set them),
    * else roll d20 + initiative bonus, else Dex modifier. Each of `groups` becomes a Group (ADR-0015) that rolls once
    * unless it has an initiative; its Tokens join the Combat even when left out of `tokenIds`. `order` (Token and PC
-   * ids, and `'lair'` for the Lair, top to bottom) is the turn order the Start combat screen showed, kept as the DM
+   * ids, and `LAIR_ORDER_KEY` for the Lair, top to bottom) is the turn order the Start combat screen showed, kept as the DM
    * dragged it (ADR-0016); anyone joining that it leaves out is placed by initiative. Unset: by initiative.
    */
   | { type: 'startCombat'; tokenIds?: string[]; pcIds?: string[]; groups?: GroupSpec[]; initiatives?: Record<string, number | null>; lair?: boolean; order?: string[] }

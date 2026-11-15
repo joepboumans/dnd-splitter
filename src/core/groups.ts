@@ -1,6 +1,6 @@
 // Groups (ADR-0015): monster Combatants the DM joined by hand to share one initiative roll. Pure rules; the Session keeps
 // the state and the Undo history.
-import { compareInitiative, type Combat, type CombatGroup, type Combatant } from './combat'
+import { compareInitiative, insertAfterLast, type Combat, type CombatGroup, type Combatant } from './combat'
 
 /**
  * What a Group adds to its one d20 roll: the average of its members' initiative modifiers (each `initiativeModifier`),
@@ -125,23 +125,19 @@ export function placeGroupByInitiative<C extends Combatant>(combatants: C[], gro
   const members: C[] = groupMembers(combatants, groupId)
   if (members.length === 0) return combatants
   const rest = combatants.filter((c) => !members.includes(c))
-  let at = 0
-  rest.forEach((c, i) => {
-    if (compareInitiative(c, members[0]) <= 0) at = i + 1
-  })
-  return [...rest.slice(0, at), ...members, ...rest.slice(at)]
+  return insertAfterLast<C>(rest, members, (c) => compareInitiative(c, members[0]) <= 0)
 }
 
-/** The turn order with Combatant `id` moved to right after Group `groupId`'s last member. */
-export function placeAfterGroup<C extends Combatant>(combatants: C[], groupId: string, id: string): C[] {
-  const moved = combatants.find((c) => c.id === id)
-  if (!moved) return combatants
-  const rest = combatants.filter((c) => c !== moved)
-  let last = -1
-  rest.forEach((c, i) => {
-    if (c.kind === 'monster' && c.groupId === groupId) last = i
-  })
-  return [...rest.slice(0, last + 1), moved, ...rest.slice(last + 1)]
+/**
+ * The turn order (or the Start combat screen's rows) with `id` moved to right after Group `groupId`'s last other
+ * member.
+ */
+export function placeAfterGroup<C extends { id: string }>(items: C[], groupId: string, id: string): C[] {
+  const moved = items.find((c) => c.id === id)
+  if (!moved) return items
+  const rest = items.filter((c) => c !== moved)
+  const members = new Set<object>(groupMembers(rest, groupId))
+  return insertAfterLast(rest, [moved], (c) => members.has(c))
 }
 
 /**
