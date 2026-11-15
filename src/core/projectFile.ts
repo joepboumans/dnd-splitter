@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 10
+export const FORMAT_VERSION = 11
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -80,6 +80,30 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
   // Format 10 can flip the Turn Order Strip's text (ADR-0014). Earlier Projects are unflipped, so nothing changes; the
   // bump stops older versions from dropping a flip they do not know.
   9: (state) => state,
+  // Format 11 replaces the "group by Stat Block" switch with Groups made by hand (ADR-0015). A grouped Combat's runs of
+  // adjacent monsters of one Stat Block, which shared a turn, become Groups, so the turn order and rolls stay as saved.
+  10: (state) => {
+    const prep = state.prep as { combat: Record<string, unknown> | null }
+    if (!prep.combat) return state
+    const { grouped, ...combat } = prep.combat
+    const combatants = structuredClone(combat.combatants) as { kind: string; statBlockId?: string; groupId?: string }[]
+    let idCounter = state.idCounter as number
+    const groups: { id: string }[] = []
+    if (grouped) {
+      for (let i = 0; i < combatants.length; ) {
+        let end = i + 1
+        const first = combatants[i]
+        while (first.kind === 'monster' && end < combatants.length && combatants[end].kind === 'monster' && combatants[end].statBlockId === first.statBlockId) end++
+        if (end - i >= 2) {
+          const id = `group-${++idCounter}`
+          groups.push({ id })
+          for (const c of combatants.slice(i, end)) c.groupId = id
+        }
+        i = end
+      }
+    }
+    return { ...state, idCounter, prep: { ...prep, combat: { ...combat, combatants, ...(groups.length ? { groups } : {}) } } }
+  },
 }
 
 function migrate(state: StoredState, fromVersion: number, hasMap: boolean): StoredState {

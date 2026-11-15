@@ -18,9 +18,10 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
   legendary: null,
   lair: null,
   conditions: [],
+  groupId: null,
   ...extra,
 })
-const combat = (combatants: CombatantView[]): CombatView => ({ round: 2, grouped: false, combatants, ended: [] })
+const combat = (combatants: CombatantView[]): CombatView => ({ round: 2, groups: [], combatants, ended: [] })
 
 describe('choosing a Combatant in the Combat Tracker', () => {
   it("selects a monster's Token, as a click on the Map does", () => {
@@ -47,15 +48,6 @@ describe('following the turn on Next and Previous', () => {
   it('selects an active PC or the Lair itself', () => {
     expect(followTurn(combat([combatant('mira', 'pc', { active: true })]), selectToken('token-x'))).toEqual(selectPc('pc-mira'))
     expect(followTurn(combat([combatant('lair', 'lair', { active: true })]), selectAreas([]))).toEqual({ areaIds: [], markerId: null, combatantId: 'lair' })
-  })
-
-  it('selects the first living Token of a grouped turn', () => {
-    const now = combat([
-      combatant('g1', 'monster', { active: true, dead: true }),
-      combatant('g2', 'monster', { active: true }),
-      combatant('g3', 'monster', { active: true }),
-    ])
-    expect(followTurn(now, selectAreas([]))).toEqual(selectToken('token-g2'))
   })
 
   it('keeps the selection with nobody in the turn order, or outside Combat', () => {

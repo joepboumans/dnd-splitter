@@ -37,7 +37,7 @@ export interface MonsterCombatant {
   id: string
   kind: 'monster'
   tokenId: string
-  /** The Library Stat Block of its Token, so Tokens of one Stat Block can share a turn. */
+  /** The Library Stat Block of its Token. */
   statBlockId: string
   initiative: number
   /** Breaks initiative ties between monsters. */
@@ -48,6 +48,8 @@ export interface MonsterCombatant {
   reactionUsed?: true
   /** Legendary actions used since its last turn; cleared at the start of its turn. */
   legendaryUsed?: number
+  /** The Group it is in (ADR-0015); unset: none. */
+  groupId?: string
 }
 
 /** A PC Combatant: a name only (see the Project's PCs); players track their own HP. */
@@ -114,16 +116,27 @@ export function placeByInitiative<C extends Combatant>(order: C[], combatant: C)
   return [...rest.slice(0, at), combatant, ...rest.slice(at)]
 }
 
+/**
+ * Monster Combatants the DM joined by hand (ADR-0015): one initiative roll, one card on the Turn Order Strip, but each
+ * member still takes its own turn. Its members are the monster Combatants with its `groupId`; they stand together in
+ * the turn order and share one initiative. Groups end with Combat.
+ */
+export interface CombatGroup {
+  id: string
+  /** The name the DM gave it; unset: named after its members' Stat Blocks (`defaultGroupName`). */
+  name?: string
+}
+
 /** A Combat in progress: the turn order, whose turn it is and the Round. */
 export interface Combat {
   /** Counted from 1 when Combat starts. */
   round: number
-  /** The Combatant whose turn it is (the first living one of a grouped turn); null with nobody in the turn order. */
+  /** The Combatant whose turn it is; null with nobody in the turn order. */
   activeId: string | null
-  /** Whether adjacent Tokens of one Stat Block share one turn. */
-  grouped: boolean
   /** In turn order. */
   combatants: Combatant[]
+  /** The Groups (ADR-0015), in the order made. Unset: none. */
+  groups?: CombatGroup[]
   /** Conditions on the Combatants, in the order added. Unset: none. */
   conditions?: Condition[]
   /** Conditions whose duration ran out, kept so Previous turn can bring them back. Unset: none. */
@@ -137,31 +150,20 @@ export interface Combat {
 
 export type TurnPosition = Pick<Combat, 'round' | 'activeId'>
 
+/** Where `combatantId`'s turn is in the turn order, or -1 when it is not in it. Each Combatant, Group members too, has its own turn. */
+export function turnIndexOf(combat: Pick<Combat, 'combatants'>, combatantId: string | null): number {
+  return combat.combatants.findIndex((c) => c.id === combatantId)
+}
+
+/** The Combatant whose turn it is, as a list: none with nobody in the turn order. */
+export function activeTurn(combat: Pick<Combat, 'combatants' | 'activeId'>): Combatant[] {
+  return combat.combatants.filter((c) => c.id === combat.activeId)
+}
+
 /**
- * The turns of a Round, in order: one Combatant each, or when `grouped`, the adjacent monster Combatants of one Stat
- * Block together.
+ * The turn after the active one, skipping Dead Combatants; past the last turn a new Round starts. A Group's members
+ * stand together, so this walks through the Group's living members and then on to the next Combatant (ADR-0015).
  */
-export function turnGroups<C extends Combatant>(combatants: C[], grouped: boolean): C[][] {
-  const turns: C[][] = []
-  for (const c of combatants) {
-    const last = turns.at(-1)?.[0]
-    if (grouped && last?.kind === 'monster' && c.kind === 'monster' && last.statBlockId === c.statBlockId) turns.at(-1)!.push(c)
-    else turns.push([c])
-  }
-  return turns
-}
-
-/** Where `combatantId`'s turn is in `turnGroups`, or -1 when it is not in the turn order. */
-export function turnIndexOf(combat: Pick<Combat, 'combatants' | 'grouped'>, combatantId: string | null): number {
-  return turnGroups(combat.combatants, combat.grouped).findIndex((t) => t.some((c) => c.id === combatantId))
-}
-
-/** The Combatants whose turn it is: one, or a grouped Stat Block's; none with nobody in the turn order. */
-export function activeTurn(combat: Pick<Combat, 'combatants' | 'grouped' | 'activeId'>): Combatant[] {
-  return turnGroups(combat.combatants, combat.grouped)[turnIndexOf(combat, combat.activeId)] ?? []
-}
-
-/** The turn after the active one, skipping turns whose Combatants are all Dead; past the last turn a new Round starts. */
 export function nextTurn(combat: Combat, isDead: (c: Combatant) => boolean): TurnPosition {
   return stepTurn(combat, isDead, 1)
 }
@@ -185,7 +187,7 @@ export function previousTurn(combat: Combat, isDead: (c: Combatant) => boolean):
 }
 
 function stepTurn(combat: Combat, isDead: (c: Combatant) => boolean, step: 1 | -1): TurnPosition {
-  const turns = turnGroups(combat.combatants, combat.grouped)
+  const turns = combat.combatants
   const unchanged = { round: combat.round, activeId: combat.activeId }
   let index = turnIndexOf(combat, combat.activeId)
   let round = combat.round
@@ -199,8 +201,7 @@ function stepTurn(combat: Combat, isDead: (c: Combatant) => boolean, step: 1 | -
       index = turns.length - 1
       round--
     }
-    const living = turns[index].find((c) => !isDead(c))
-    if (living) return { round, activeId: living.id }
+    if (!isDead(turns[index])) return { round, activeId: turns[index].id }
   }
   return unchanged
 }

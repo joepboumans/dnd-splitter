@@ -75,6 +75,7 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
   legendary: null,
   lair: null,
   conditions: [],
+  groupId: null,
   ...extra,
 })
 
@@ -118,7 +119,7 @@ describe('the rows of the Combat Tracker', () => {
       ],
       combat: {
         round: 1,
-        grouped: false,
+        groups: [],
         ended: [],
         combatants: [
           combatant('c-mira', 'pc', { name: 'Mira', pcId: 'pc-mira', initiative: 18, active: true }),
@@ -147,7 +148,7 @@ describe('selecting a row', () => {
     pcs: [{ id: 'pc-mira', name: 'Mira', inCombat: true }],
     combat: {
       round: 1,
-      grouped: false,
+      groups: [],
       ended: [],
       combatants: [
         combatant('c-mira', 'pc', { name: 'Mira', pcId: 'pc-mira' }),
