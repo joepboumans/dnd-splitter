@@ -168,11 +168,12 @@ export type Command =
    */
   | { type: 'provideMapPixels'; imageId: string; pixels: MapPixels }
   /**
-   * Starts Combat (ADR-0013) at Round 1 with the given Tokens, or else the Tokens players can see, plus every PC of the
-   * Project. Monsters roll d20 + initiative bonus, else Dex modifier. Each of `groups` becomes a Group (ADR-0015) that
-   * rolls once; its Tokens join the Combat even when left out of `tokenIds`.
+   * Starts Combat (ADR-0013) at Round 1 with the given Tokens, or else every Token (ADR-0015), and the given PCs, or
+   * else every PC of the Project. The Lair joins when it has lair actions, unless `lair` is false. Monsters use their initiative from `initiatives` (by Token or PC id, as the Start combat screen set them),
+   * else roll d20 + initiative bonus, else Dex modifier. Each of `groups` becomes a Group (ADR-0015) that rolls once
+   * unless it has an initiative; its Tokens join the Combat even when left out of `tokenIds`.
    */
-  | { type: 'startCombat'; tokenIds?: string[]; groups?: GroupSpec[] }
+  | { type: 'startCombat'; tokenIds?: string[]; pcIds?: string[]; groups?: GroupSpec[]; initiatives?: Record<string, number | null>; lair?: boolean }
   /** Ends Combat. HP stays on the Tokens and PCs stay in the Project. */
   | { type: 'endCombat' }
   /** Adds Tokens (rolling for each) or PCs of the Project to the Combat, placed by initiative. */
@@ -242,10 +243,14 @@ export type Command =
   | { type: 'undo' }
   | { type: 'redo' }
 
-/** A Group to make as Combat starts (ADR-0015): its Tokens, and a name (unset: made from their Stat Blocks). */
+/**
+ * A Group to make as Combat starts (ADR-0015): its Tokens, a name (unset: made from their Stat Blocks) and its
+ * initiative (unset: rolled once for the Group).
+ */
 export interface GroupSpec {
   tokenIds: string[]
   name?: string
+  initiative?: number
 }
 
 export interface CommandResult {
@@ -357,6 +362,8 @@ export interface CombatantView {
   conditions: ConditionView[]
   /** The Group it is in (see `CombatView.groups`), else null. Monsters only. */
   groupId: string | null
+  /** Its Token was placed during Combat and joined by itself; the DM has not changed it since (ADR-0015). */
+  isNew: boolean
 }
 
 /** A Group (ADR-0015) as the DM Screen shows it: a header row above its members' rows. */

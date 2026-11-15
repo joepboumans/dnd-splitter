@@ -101,6 +101,7 @@ describe('what the right panel shows during Combat', () => {
     lair: null,
     conditions: [],
     groupId: null,
+    isNew: false,
   })
   const grukk = combatant('c-grukk', 'monster', 'boss')
   const mira = combatant('c-mira', 'pc', null)

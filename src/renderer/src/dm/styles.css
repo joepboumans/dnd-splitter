@@ -198,6 +198,27 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .tracker-row .saves-line { margin: 2px 0 0; color: var(--muted); }
 .tracker-row .condition-chips { margin-left: 0; }
 .tracker-row-main { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tracker-row.new { border-color: var(--gold); }
+.row-new { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #111; background: var(--gold); border-radius: 4px; padding: 0 4px; }
+
+/* The Start combat screen (ADR-0015). */
+.modal.start-combat { max-width: 560px; width: 92vw; max-height: 85vh; display: flex; flex-direction: column; }
+.modal.start-combat .modal-body { min-height: 0; align-items: stretch; }
+.start-combat-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.setup-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; max-height: 55vh; }
+.setup-row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.setup-row.in-group { margin-left: 16px; }
+.setup-row.sits-out { opacity: 0.55; }
+.setup-row.selected { outline: 2px solid var(--gold); outline-offset: 1px; }
+.setup-row.monster .row-name { cursor: pointer; user-select: none; }
+.setup-row.pc .row-name { font-style: italic; }
+.setup-row .row-name { flex: 1; min-width: 0; }
+.setup-init { width: 3.5em; text-align: center; }
+.setup-init-gap { width: 3.5em; flex: none; }
+.setup-reroll-gap { width: 26px; flex: none; }
+.setup-check-gap { width: 13px; flex: none; }
+.start-combat-actions { align-items: center; }
+.start-combat-actions .spacer { flex: 1; }
 .row-init { width: 24px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
 .row-name { flex: 1 1 80px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-ac { font-size: 12px; white-space: nowrap; color: var(--muted); }

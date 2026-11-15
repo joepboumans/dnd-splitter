@@ -37,6 +37,7 @@ const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantVie
   lair: null,
   conditions: [],
   groupId: null,
+  isNew: false,
   ...extra,
 })
 

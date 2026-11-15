@@ -19,6 +19,7 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
   lair: null,
   conditions: [],
   groupId: null,
+  isNew: false,
   ...extra,
 })
 const combat = (combatants: CombatantView[]): CombatView => ({ round: 2, groups: [], combatants, ended: [] })

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { withApp } from './electronApp'
+import { startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('Groups: Ctrl-click two monster rows, G groups them under a header; rename it, then Ungroup', () =>
@@ -19,7 +19,7 @@ test('Groups: Ctrl-click two monster rows, G groups them under a header; rename 
       await api.dispatch({ type: 'addToken', statBlock: wolf, at: { x: 385, y: 105 } })
     }, png)
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
-    await tracker.getByRole('button', { name: 'Start combat' }).click()
+    await startCombat(dm)
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
     const row = (name: string) => turnOrder.getByRole('listitem', { name, exact: true }).locator('.row-name')
     const groupButton = tracker.getByRole('button', { name: 'Group (G)' })
