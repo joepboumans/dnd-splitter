@@ -2,6 +2,7 @@
 // drawn as a hand of cards sized at Table Scale. It sits outside the pixi world, so it does not turn with the Player
 // Viewport, and keeps Table Scale whatever the Player Zoom.
 import { fiveELabel, type FiveECondition } from '../../../core/conditions'
+import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripEdge, TurnOrderStripView } from '../../../core/types'
 import { handLayout } from './stripLayout'
 
@@ -79,6 +80,12 @@ const STYLE = `
 .turn-order-strip .name { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .turn-order-strip .health { font-size: 0.85em; color: #d8c9a3; white-space: nowrap; }
 .turn-order-strip .conditions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.15em; max-width: 100%; }
+.turn-order-strip .members { display: flex; flex-direction: column; align-items: stretch; gap: 0.05em; max-width: 100%;
+  font-size: 0.85em; line-height: 1.1; }
+.turn-order-strip .member { display: flex; align-items: center; justify-content: center; gap: 0.25em; padding: 0 0.2em;
+  border-radius: 0.3em; white-space: nowrap; overflow: hidden; }
+.turn-order-strip .member.active { background: #ffd34d; color: #1c1812; font-weight: 700; }
+.turn-order-strip .member s { opacity: 0.6; }
 .turn-order-strip .condition { display: inline-flex; align-items: center; justify-content: center; width: 1.1em; height: 1.1em;
   border-radius: 50%; background: #7a1f1f; color: #fff; font-size: 0.8em; line-height: 1; }
 `
@@ -89,7 +96,7 @@ export class TurnOrderStrip {
   private readonly round = document.createElement('div')
   private readonly roundFace = face()
   private readonly list = document.createElement('ol')
-  /** Each Combatant's card, by Combatant id, kept from draw to draw. */
+  /** Each card, by Combatant or Group id, kept from draw to draw. */
   private cards = new Map<string, Card>()
 
   constructor() {
@@ -118,9 +125,10 @@ export class TurnOrderStrip {
     }
     const horizontal = strip.edge === 'top' || strip.edge === 'bottom'
     const length = (horizontal ? box.width : box.height) / scale
+    const stripCardList = stripCards(strip)
     const hand = handLayout({
-      count: strip.combatants.length,
-      activeIndex: strip.combatants.findIndex((c) => c.active),
+      count: stripCardList.length,
+      activeIndex: stripCardList.findIndex((c) => c.active),
       lengthPx: length,
       inchPx,
       flipped: strip.flipped,
@@ -141,10 +149,10 @@ export class TurnOrderStrip {
     place(this.round, this.roundFace, hand.round.start, hand.round.width, false, 0)
     this.roundFace.textContent = `Round ${strip.round}`
 
-    // Each Combatant keeps its card element from draw to draw, so a turn moves the cards (and the active one slides
-    // out) rather than replacing them.
+    // Each Combatant, and each Group, keeps its card element from draw to draw, so a turn moves the cards (and the
+    // active one slides out) rather than replacing them.
     const cards = new Map<string, Card>()
-    const ordered = strip.combatants.map((c, i) => {
+    const ordered = stripCardList.map((c, i) => {
       const kept = this.cards.get(c.id) ?? { card: document.createElement('li'), cardFace: face() }
       cards.set(c.id, kept)
       fill(kept, c)
@@ -165,29 +173,58 @@ interface Card {
   cardFace: HTMLElement
 }
 
-/** Writes a Combatant's card: the name, Health Description and Condition icons, with no image or colour (ADR-0014). */
-function fill({ card, cardFace }: Card, c: StripCombatantView) {
-  card.className = c.dead ? 'card dead' : 'card'
-  card.setAttribute('aria-label', c.name)
+/** Writes a card: a Combatant's name, Health Description and Condition icons, or a Group's name and one line per member. No image or colour (ADR-0014). */
+function fill({ card, cardFace }: Card, c: StripCard) {
+  const dead = c.kind === 'group' ? c.dead : c.combatant.dead
+  card.className = [c.kind === 'group' ? 'card group' : 'card', dead ? 'dead' : ''].join(' ').trim()
+  card.setAttribute('aria-label', c.kind === 'group' ? c.name : c.combatant.name)
   if (c.active) card.setAttribute('aria-current', 'step')
   else card.removeAttribute('aria-current')
-  const name = document.createElement('span')
-  name.className = 'name'
-  name.textContent = c.name
-  cardFace.replaceChildren(name)
-  if (c.health) {
-    const health = document.createElement('span')
-    health.className = 'health'
-    health.textContent = c.health
-    cardFace.append(health)
-  }
-  if (c.conditions.length) {
-    const conditions = document.createElement('span')
-    conditions.className = 'conditions'
-    conditions.append(...c.conditions.map(conditionIcon))
-    cardFace.append(conditions)
-  }
+  if (c.kind === 'group') fillGroup(cardFace, c.name, c.members)
+  else fillCombatant(cardFace, c.combatant)
   if (cardFace.parentNode !== card) card.append(cardFace)
+}
+
+function fillCombatant(cardFace: HTMLElement, c: StripCombatantView) {
+  cardFace.replaceChildren(span('name', c.name))
+  if (c.health) cardFace.append(span('health', c.health))
+  if (c.conditions.length) cardFace.append(conditionIcons(c.conditions))
+}
+
+/** A Group's card (ADR-0015): its name, then each member's Token Label and Health Description ("G1 Hurt"). The member taking its turn is highlighted; a Dead one is crossed out. */
+function fillGroup(cardFace: HTMLElement, name: string, members: StripCombatantView[]) {
+  const lines = document.createElement('div')
+  lines.className = 'members'
+  lines.append(
+    ...members.map((m) => {
+      const line = document.createElement('div')
+      line.className = m.active ? 'member active' : 'member'
+      line.dataset.combatantId = m.id
+      const text = [m.name, m.health].filter(Boolean).join(' ')
+      if (m.dead) {
+        const struck = document.createElement('s')
+        struck.textContent = text
+        line.append(struck)
+      } else line.textContent = text
+      if (m.conditions.length) line.append(conditionIcons(m.conditions))
+      return line
+    }),
+  )
+  cardFace.replaceChildren(span('name', name), lines)
+}
+
+function span(className: string, text: string): HTMLSpanElement {
+  const el = document.createElement('span')
+  el.className = className
+  el.textContent = text
+  return el
+}
+
+function conditionIcons(conditions: FiveECondition[]): HTMLElement {
+  const icons = document.createElement('span')
+  icons.className = 'conditions'
+  icons.append(...conditions.map(conditionIcon))
+  return icons
 }
 
 /** The part of a card on the screen while it is not raised; it turns 180° when the strip's text is flipped. */
