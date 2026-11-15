@@ -55,8 +55,12 @@ One saved Map together with its Grid, Areas, Reveal State, Effect Markers and To
 _Avoid_: Scene, encounter, save, campaign
 
 **Map**:
-The imported battlemap image a Project is built on.
+The battlemap a Project is built on, made of one or more Map Pieces laid on one Grid. Its edge is the bounding rectangle of its Map Pieces.
 _Avoid_: Battlemap, background, level
+
+**Map Piece**:
+One imported image that forms part of the Map, with its own Calibration. It is scaled so its Squares match the Grid and placed in whole Squares, turned in steps of 90°. Map Pieces may overlap, and the newest is drawn on top unless the DM reorders them. Adding, moving and removing a Map Piece are Unsent Changes.
+_Avoid_: Tile, section, map image, layer
 
 **Grid**:
 The 5 ft Squares laid over the Map.
@@ -70,7 +74,7 @@ One 5 ft by 5 ft cell of the Grid.
 _Avoid_: Tile, cell, hex
 
 **Calibration**:
-The fit of the Grid to the Map image, as pixels per Square plus an offset. The app reads it from a `.dd2vtt` file, or the DM sets it.
+The fit of the Grid to one Map Piece's image, as pixels per Square plus an offset. The app reads it from a `.dd2vtt` file, or the DM sets it.
 _Avoid_: Alignment, grid setup
 
 ## Visibility
@@ -88,7 +92,7 @@ An Area that covers the Map outside the union of its Shapes instead of inside th
 _Avoid_: Outside area, negative area, inverted mask
 
 **Backdrop**:
-The flat colour shown beyond the Map edge, with the Grid continuing over it, where a revealed Inverse Area reaches past the Map. Defaults to the average colour of the Map's outermost Squares.
+The flat colour shown beyond the Map edge, with the Grid continuing over it, where a revealed Inverse Area reaches past the Map, and in gaps inside the Map edge that no Map Piece covers. Defaults to the average colour of the Map's outermost Squares.
 _Avoid_: Background (reserved for the app's own window colours), border, padding
 
 **Reveal State**:
