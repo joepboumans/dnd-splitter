@@ -101,8 +101,8 @@ export function pruneSelection(
 }
 
 /**
- * After Next or Previous turn (ADR-0014): the new active Combatant, whatever the DM had selected, so its Combatant
- * panel opens. In a Group's turn, the member taking it (ADR-0015). With nobody active the selection stays.
+ * After Next or Previous turn (ADR-0014): the new active Combatant, whatever the DM had selected, so its detail
+ * window opens. In a Group's turn, the member taking it (ADR-0015). With nobody active the selection stays.
  */
 export function followTurn(combat: CombatView | null, selection: Selection): Selection {
   const next = combat?.combatants.find((c) => c.active)

@@ -66,7 +66,6 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select, clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
       { keys: 'L', action: 'Open or close the Library' },
-      { keys: 'T', action: 'Open or close the Combat Tracker' },
       { keys: '?', action: 'Open or close this help' },
     ],
   },
