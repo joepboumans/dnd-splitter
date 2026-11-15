@@ -118,6 +118,20 @@ export function placeByInitiative<C extends Combatant>(order: C[], combatant: C)
   return [...rest.slice(0, at), combatant, ...rest.slice(at)]
 }
 
+/** How `order` names the Lair Combatant, beside Token and PC ids (the `startCombat` command's `order`). */
+export const LAIR_ORDER_KEY = 'lair'
+
+/**
+ * The Combatants in `order` (Token ids, PC ids and {@link LAIR_ORDER_KEY}), as the Start combat screen showed them
+ * (ADR-0016); those it leaves out are then placed by initiative.
+ */
+export function inGivenOrder<C extends Combatant>(combatants: C[], order: string[]): C[] {
+  const key = (c: C) => (c.kind === 'monster' ? c.tokenId : c.kind === 'pc' ? c.pcId : LAIR_ORDER_KEY)
+  const at = new Map(order.map((k, i) => [k, i]))
+  const listed = combatants.filter((c) => at.has(key(c))).sort((a, b) => at.get(key(a))! - at.get(key(b))!)
+  return combatants.filter((c) => !at.has(key(c))).reduce((out, c) => placeByInitiative(out, c), listed)
+}
+
 /**
  * Monster Combatants the DM joined by hand (ADR-0015): one initiative roll, one card on the Turn Order Strip, but each
  * member still takes its own turn. Its members are the monster Combatants with its `groupId`; they stand together in

@@ -118,3 +118,43 @@ test('with the Combat Tracker closed, Start combat is in the toolbar and Begin o
     await expect(toolbarStart).toHaveCount(0)
     await expect(tracker).toHaveCount(0)
   }))
+
+test('dragging rows by their grip on the Start combat screen and in the tracker keeps initiatives, and Begin keeps the order', () =>
+  withApp(async (_app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      for (const x of [105, 245]) await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x, y: 105 } })
+      await api.dispatch({ type: 'addPc', name: 'Aria' })
+    }, png)
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    await tracker.getByRole('button', { name: 'Start combat' }).click()
+    const screen = dm.getByRole('dialog', { name: 'Start combat' })
+    const rows = screen.getByRole('list', { name: 'Combatants' })
+    const names = () => rows.getByRole('listitem').evaluateAll((items) => items.flatMap((i) => (i.getAttribute('aria-label') ? [i.getAttribute('aria-label')] : [])))
+    for (const [name, initiative] of [['Goblin 1', '15'], ['Goblin 2', '10'], ['Aria', '5']]) {
+      await screen.getByRole('textbox', { name: `Initiative of ${name}` }).fill(initiative)
+      await screen.getByRole('textbox', { name: `Initiative of ${name}` }).press('Enter')
+    }
+    expect(await names()).toEqual(['Goblin 1', 'Goblin 2', 'Aria'])
+
+    // Aria dragged by her grip to the top: only the order changes.
+    await rows.getByRole('button', { name: 'Drag Aria' }).dragTo(rows.getByRole('listitem', { name: 'Goblin 1', exact: true }))
+    expect(await names()).toEqual(['Aria', 'Goblin 1', 'Goblin 2'])
+    await expect(screen.getByRole('textbox', { name: 'Initiative of Aria' })).toHaveValue('5')
+
+    // Begin keeps the order on the screen, though Aria's 5 is the lowest.
+    await screen.getByRole('button', { name: 'Begin', exact: true }).click()
+    const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
+    const order = () => turnOrder.getByRole('listitem').evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')))
+    expect(await order()).toEqual(['Aria', 'Goblin 1', 'Goblin 2'])
+
+    // In the tracker too: Goblin 2 dragged above Goblin 1 keeps its 10.
+    await turnOrder.getByRole('button', { name: 'Drag Goblin 2' }).dragTo(turnOrder.getByRole('listitem', { name: 'Goblin 1', exact: true }))
+    expect(await order()).toEqual(['Aria', 'Goblin 2', 'Goblin 1'])
+    await expect(turnOrder.getByRole('listitem', { name: 'Goblin 2', exact: true }).locator('.row-init')).toHaveText('10')
+  }))

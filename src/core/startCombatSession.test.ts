@@ -119,6 +119,50 @@ describe('Start combat with the set-up from the Start combat screen', () => {
   })
 })
 
+describe('Begin keeps the order the DM dragged on the Start combat screen (ADR-0016)', () => {
+  it('starts the turn order as given, the Lair and a Group included, keeping every initiative', () => {
+    const session = arena([])
+    const d1 = place(session, dragon, 150)
+    const g1 = place(session, goblin, 250)
+    const g2 = place(session, goblin, 350)
+    const aria = pc(session, 'Aria')
+    const bram = pc(session, 'Bram')
+
+    session.dispatch({
+      type: 'startCombat',
+      tokenIds: [d1],
+      pcIds: [aria, bram],
+      groups: [{ tokenIds: [g1, g2], initiative: 15 }],
+      initiatives: { [d1]: 18, [aria]: 3 },
+      order: [aria, g1, g2, 'lair', d1, bram],
+    })
+
+    expect(initiatives(session)).toEqual([
+      ['Aria', 3],
+      ['Goblin 1', 15],
+      ['Goblin 2', 15],
+      ['Lair', 20],
+      ['Dragon 1', 18],
+      ['Bram', null],
+    ])
+    expect(session.dmModel().combat!.combatants.find((c) => c.active)?.name).toBe('Aria')
+  })
+
+  it('places anyone the order leaves out by initiative', () => {
+    const session = arena([])
+    const d1 = place(session, dragon, 150)
+    const o1 = place(session, ogre, 450)
+
+    session.dispatch({ type: 'startCombat', tokenIds: [d1, o1], initiatives: { [d1]: 5, [o1]: 25 }, order: [d1, o1] })
+
+    expect(initiatives(session)).toEqual([
+      ['Dragon 1', 5],
+      ['Ogre 1', 25],
+      ['Lair', 20],
+    ])
+  })
+})
+
 describe('Tokens placed during Combat (ADR-0015)', () => {
   it('join at once with a rolled initiative and a "new" mark', () => {
     const session = arena([10, 5])
