@@ -65,6 +65,7 @@ import type {
   Rotation,
   ShapeInput,
   StripCombatantView,
+  StripGroupView,
   TokenChanges,
   TokenView,
   TurnOrderStripView,
@@ -992,7 +993,8 @@ export class Session {
     for (const c of combat.combatants) {
       if (c.kind === 'monster' && !shown.has(c.id)) continue
       const facts = this.combatantFacts(c)
-      const base = { id: c.id, kind: c.kind, active: active.includes(c), conditions: conditions[c.id] ?? [], dead: facts.dead }
+      const groupId = (c.kind === 'monster' && c.groupId) || null
+      const base = { id: c.id, kind: c.kind, active: active.includes(c), conditions: conditions[c.id] ?? [], dead: facts.dead, groupId }
       if (c.kind !== 'monster') {
         combatants.push({ ...base, name: facts.name, health: null })
         continue
@@ -1001,7 +1003,13 @@ export class Session {
       const label = sent.get(c.tokenId)?.label ?? facts.token!.label
       combatants.push({ ...base, name: label, health: c.healthHidden ? null : facts.health })
     }
-    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants }
+    const groups = (combat.groups ?? []).flatMap((g): StripGroupView[] => {
+      const seen = groupMembers(combat.combatants, g.id).filter((m) => shown.has(m.id))
+      if (!seen.length) return []
+      // A default name only from the members players have seen, so it never gives away one they have not.
+      return [{ id: g.id, name: g.name ?? defaultGroupName(seen.map((m) => this.statBlockOf(this.token(m.tokenId)).name)) }]
+    })
+    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants, groups }
   }
 
   /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */

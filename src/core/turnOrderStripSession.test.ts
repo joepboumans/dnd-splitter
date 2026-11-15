@@ -45,10 +45,11 @@ describe('the Turn Order Strip in the Player Screen model', () => {
       edge: 'left',
       flipped: false,
       combatants: [
-        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [] },
-        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [] },
-        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [] },
+        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [], groupId: null },
+        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [], groupId: null },
+        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [], groupId: null },
       ],
+      groups: [],
     })
     session.dispatch({ type: 'endCombat' })
     expect(strip(session)).toBeNull()
@@ -135,6 +136,40 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     session.dispatch({ type: 'send' })
 
     expect(names(Session.load(session.save()))).toEqual(['G1', 'O1'])
+  })
+
+  it('tells which Group each card belongs to, named from the members players have seen unless the DM renamed it', () => {
+    const session = arena([10, 3, 12, 15])
+    place(session, goblin, 150)
+    place(session, goblin, 250)
+    const o1 = place(session, ogre, 450)
+    session.dispatch({ type: 'updateToken', tokenId: o1, changes: { hiddenFromPlayers: true } })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+    const ids = session.dmModel().combat!.combatants.map((c) => c.id)
+    const groupId = session.dispatch({ type: 'groupCombatants', combatantIds: ids }).createdId!
+
+    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Goblins' }])
+    expect(strip(session)!.combatants.map((c) => [c.name, c.groupId])).toEqual([
+      ['G1', groupId],
+      ['G2', groupId],
+    ])
+    session.dispatch({ type: 'renameGroup', groupId, name: 'Ambush' })
+    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Ambush' }])
+  })
+
+  it('leaves out a Group none of whose members players have seen', () => {
+    const session = arena([10, 3, 5, 8])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'send' })
+    place(session, ogre, 450)
+    place(session, ogre, 550)
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+    const ogres = session.dmModel().combat!.combatants.filter((c) => c.name.startsWith('Ogre')).map((c) => c.id)
+    session.dispatch({ type: 'groupCombatants', combatantIds: ogres })
+
+    expect(strip(session)!.groups).toEqual([])
+    expect(strip(session)!.combatants.map((c) => [c.name, c.groupId])).toEqual([['G1', null]])
   })
 
   it('shows Health Descriptions live unless hidden, and greys a Dead monster until it is removed', () => {
