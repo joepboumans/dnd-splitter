@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { startCombat, withApp } from './electronApp'
+import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('Groups: Ctrl-click two monster rows, G groups them under a header; rename it, then Ungroup', () =>
@@ -19,7 +19,14 @@ test('Groups: Ctrl-click two monster rows, G groups them under a header; rename 
       await api.dispatch({ type: 'addToken', statBlock: wolf, at: { x: 385, y: 105 } })
     }, png)
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
-    await startCombat(dm)
+    // Initiatives typed rather than rolled, so the Goblins' order in their Group is known: members keep their turn order.
+    await tracker.getByRole('button', { name: 'Start combat' }).click()
+    const screen = dm.getByRole('dialog', { name: 'Start combat' })
+    for (const [name, initiative] of [['Goblin 1', '15'], ['Goblin 2', '10'], ['Wolf 1', '5']]) {
+      await screen.getByRole('textbox', { name: `Initiative of ${name}` }).fill(initiative)
+    }
+    await screen.getByRole('button', { name: 'Begin' }).click()
+    await expect(screen).toHaveCount(0)
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
     const row = (name: string) => turnOrder.getByRole('listitem', { name, exact: true }).locator('.row-name')
     const groupButton = tracker.getByRole('button', { name: 'Group (G)' })
