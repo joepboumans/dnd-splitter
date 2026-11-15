@@ -122,8 +122,8 @@ plus notes on what the format cannot hold.
 - **Open5e**: reads monster records shaped like Open5e's v1 `/monsters/` API, either a bare list or an API page
   (`{ "results": [...] }`). Nothing is fetched from Open5e. `type`, `subtype` and `alignment` become the type line,
   `armor_desc` the AC note, `hit_dice` the HP formula, the speed object (with `hover`) the speed line, and
-  `special_abilities` the traits; `img_main` is the Token Image when it is a web URL. `desc` is folded into `text`.
+  `special_abilities` the traits, and `initiative_bonus` (a field of Open5e v2 records) the initiative bonus; `img_main` is the Token Image when it is a web URL. `desc` is folded into `text`.
   The standard legendary action intro only sets how many legendary actions per round; any other intro is folded into
   `text`. Export writes an API page (`count`, `next`, `previous`, `results`) with every v1 field, using `""` or `null`
-  where the Stat Block has nothing; `text` goes into `desc`, speeds that are not plain feet are left out, and colour,
+  where the Stat Block has nothing, plus `initiative_bonus` when the Stat Block has one; `text` goes into `desc`, speeds that are not plain feet are left out, and colour,
   lair actions and local images are left out.

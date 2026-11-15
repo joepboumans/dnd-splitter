@@ -103,6 +103,8 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
   }
   const challenge = challengeOf(monster)
   if (challenge) statBlock.challenge = challenge
+  // Open5e v1 has no initiative; v2 records carry `initiative_bonus`.
+  if (typeof monster.initiative_bonus === 'number' && Number.isInteger(monster.initiative_bonus)) statBlock.initiativeBonus = monster.initiative_bonus
   for (const [key, section] of SECTIONS) {
     const list = features(monster[key])
     if (list) statBlock[section] = list
@@ -271,6 +273,7 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
     legendary_actions: exportFeatures(s.legendaryActions),
     img_main: s.image && isWebUrl(s.image) ? s.image : null,
   }
+  if (s.initiativeBonus !== undefined) monster.initiative_bonus = s.initiativeBonus
   if (s.colour) note('Its colour has no Open5e field and is left out')
   if (s.lairActions?.length) note('Its lair actions are left out')
   if (s.image && !isWebUrl(s.image)) note('Its Token Image is a file in the Library folder and is left out; only web URLs are exported')
