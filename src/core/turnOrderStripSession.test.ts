@@ -88,7 +88,8 @@ describe('the Turn Order Strip in the Player Screen model', () => {
 
     session.dispatch({ type: 'endCombat' })
     session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
-    expect(names(session)).toEqual([])
+    // A new Combat starts afresh: only the Tokens players see now.
+    expect(names(session)).toEqual(['O1'])
   })
 
   it('shows a card only once its Token is Sent, revealed and not hidden from players', () => {
