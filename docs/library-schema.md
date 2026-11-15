@@ -114,8 +114,10 @@ plus notes on what the format cannot hold.
 - Image web URLs in an imported file are kept, and the next Reload downloads and shrinks them like any Token Image.
 - **5etools**: reads a `{ "monster": [...] }` file, as 5etools homebrew uses. Tagged text such as `{@hit 4}` becomes
   plain text, and spellcasting becomes a trait or action. Fluff, extra sizes, mythic actions, variants and pointers
-  to lair actions are folded into `text`. `_copy` entries are skipped, since the monster they copy is not in the file.
-  Export writes a homebrew file with source `DnDSplitter`; `text` goes into the monster's `fluff`, and colour, lair
+  to lair actions are folded into `text`. A 2024 monster's `initiative` becomes `initiativeBonus`: a number as it is,
+  `{ "initiative": n }` as `n`, and `{ "proficiency": 1 }` (or `2` for expertise) as the Dex modifier plus that many
+  times the proficiency bonus of its CR. `_copy` entries are skipped, since the monster they copy is not in the file.
+  Export writes a homebrew file with source `DnDSplitter`, with `initiativeBonus` as a plain `initiative` number; `text` goes into the monster's `fluff`, and colour, lair
   actions and local images are left out.
 - **Open5e**: reads monster records shaped like Open5e's v1 `/monsters/` API, either a bare list or an API page
   (`{ "results": [...] }`). Nothing is fetched from Open5e. `type`, `subtype` and `alignment` become the type line,
