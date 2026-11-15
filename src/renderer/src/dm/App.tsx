@@ -7,6 +7,7 @@ import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { StartCombatDialog } from './StartCombatDialog'
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelection, selectAreas, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
 import type { Placing } from './tools'
@@ -117,6 +118,10 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'Combat',
     rows: [
       { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when Combat starts; once you close it, it stays closed' },
+      { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed; a Lair checkbox when there are lair actions. Begin starts Round 1; the unticked wait under Not in combat, each with Add to combat' },
+      { keys: 'Tab / Shift+Tab (Start combat)', action: 'Move down / up the initiative boxes' },
+      { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
+      { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
       { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). Selects the new active Combatant and opens its detail window' },
       { keys: 'Shift+N', action: 'Previous turn, selecting that Combatant the same way' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
@@ -157,7 +162,7 @@ export function App() {
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'help' | null>(null)
+  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'help' | 'startCombat' | null>(null)
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   /** Whether the Combat Tracker is open, and whether the DM closed it (ADR-0015). */
@@ -359,6 +364,8 @@ export function App() {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement
       if (target.closest('input, textarea, select')) return
+      // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
+      if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
       const m = modelRef.current
       if (ctrl && e.key.toLowerCase() === 'z') {
@@ -472,8 +479,8 @@ export function App() {
   const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
-  /** Start combat, from the Combat Tracker's header. */
-  const startCombat = useCallback(() => void dispatch({ type: 'startCombat' }), [dispatch])
+  /** Start combat, from the Combat Tracker's header: opens the Start combat screen (ADR-0015). */
+  const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
 
   return (
     <div className="app">
@@ -628,6 +635,7 @@ export function App() {
           onClose={() => setOpenDialog(null)}
         />
       )}
+      {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'help' && <HelpDialog sections={HELP_SECTIONS} onClose={() => setOpenDialog(null)} />}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>

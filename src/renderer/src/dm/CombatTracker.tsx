@@ -161,7 +161,7 @@ function TrackerHeader({
             End combat
           </button>
         ) : (
-          <button className="primary" onClick={onStartCombat} title="Start combat with the Tokens players can see and the PCs">
+          <button className="primary" onClick={onStartCombat} title="Start combat: pick who takes part, set initiatives and Groups, then Begin">
             <Swords size={14} /> Start combat
           </button>
         )}
@@ -273,7 +273,7 @@ interface TrackerRowItemProps {
 function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSelect, onDragStart, onDragEnd, onDrop }: TrackerRowItemProps) {
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
-  const classes = ['tracker-row', r.kind, r.group && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', selected && 'selected', dragging && 'dragging']
+  const classes = ['tracker-row', r.kind, r.group && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', dragging && 'dragging']
     .filter(Boolean)
     .join(' ')
   return (
@@ -311,6 +311,11 @@ function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSele
           {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <User size={14} /> : r.kind === 'lair' ? <Castle size={14} /> : null}
         </span>
         <span className="row-name">{r.name}</span>
+        {c?.isNew && (
+          <span className="row-new" title="Placed during Combat, so it joined by itself with a rolled initiative. Goes once you change it">
+            new
+          </span>
+        )}
         {r.ac !== null && (
           <span className="row-ac" title="Armour Class">
             AC {r.ac}
@@ -336,6 +341,7 @@ function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSele
         {inCombat && !c && (
           <button
             className="small"
+            title={r.tokenId ? 'Roll its initiative and put it in the turn order' : 'Put it in the turn order; type its initiative'}
             onClick={() => dispatch(r.tokenId ? { type: 'addToCombat', tokenIds: [r.tokenId] } : { type: 'addToCombat', pcIds: [r.pcId!] })}
           >
             Add to combat
