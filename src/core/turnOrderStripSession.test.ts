@@ -45,10 +45,11 @@ describe('the Turn Order Strip in the Player Screen model', () => {
       edge: 'left',
       flipped: false,
       combatants: [
-        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [] },
-        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [] },
-        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [] },
+        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [], groupId: null },
+        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [], groupId: null },
+        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [], groupId: null },
       ],
+      groups: [],
     })
     session.dispatch({ type: 'endCombat' })
     expect(strip(session)).toBeNull()
@@ -64,6 +65,111 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     expect(names(session)).toEqual(['G1'])
     session.dispatch({ type: 'send' })
     expect(names(session)).toEqual(['G1', 'O1'])
+  })
+
+  it('keeps a card once shown until End combat, even when its Token goes back under Fog or is hidden', () => {
+    const session = arena([10, 3, 10, 3])
+    const g1 = place(session, goblin, 150)
+    place(session, ogre, 450)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+
+    const areaId = session.dmModel().areas[0].id
+    session.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: false })
+    session.dispatch({ type: 'send' })
+    expect(session.playerModel()!.tokens).toEqual([])
+    expect(names(session)).toEqual(['G1', 'O1'])
+    session.dispatch({ type: 'changeHp', tokenId: g1, delta: -4 })
+    expect(strip(session)!.combatants[0]).toMatchObject({ name: 'G1', health: 'Bloodied' })
+    session.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: true })
+    session.dispatch({ type: 'updateToken', tokenId: g1, changes: { hiddenFromPlayers: true } })
+    session.dispatch({ type: 'send' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+
+    session.dispatch({ type: 'endCombat' })
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+    // A new Combat starts afresh: only the Tokens players see now.
+    expect(names(session)).toEqual(['O1'])
+  })
+
+  it('shows a card only once its Token is Sent, revealed and not hidden from players', () => {
+    const session = arena([10, 3])
+    place(session, goblin, 150)
+    const o1 = place(session, ogre, 450)
+    session.dispatch({ type: 'updateToken', tokenId: o1, changes: { hiddenFromPlayers: true } })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+    expect(names(session)).toEqual(['G1'])
+
+    session.dispatch({ type: 'updateToken', tokenId: o1, changes: { hiddenFromPlayers: false } })
+    expect(names(session)).toEqual(['G1'])
+    session.dispatch({ type: 'send' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+  })
+
+  it('keeps cards shown through Undo of an earlier step and brings them back with Undo of End combat', () => {
+    const session = arena([10, 3])
+    place(session, goblin, 150)
+    place(session, ogre, 450)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'nextTurn' })
+    const areaId = session.dmModel().areas[0].id
+    session.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: false })
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'undo' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+    session.dispatch({ type: 'endCombat' })
+    session.dispatch({ type: 'undo' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+  })
+
+  it('keeps the shown cards in the saved Project', () => {
+    const session = arena([10, 3])
+    place(session, goblin, 150)
+    place(session, ogre, 450)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'setRevealed', areaIds: [session.dmModel().areas[0].id], revealed: false })
+    session.dispatch({ type: 'send' })
+
+    expect(names(Session.load(session.save()))).toEqual(['G1', 'O1'])
+  })
+
+  it('tells which Group each card belongs to, named from the members players have seen unless the DM renamed it', () => {
+    const session = arena([10, 3, 12, 15])
+    place(session, goblin, 150)
+    place(session, goblin, 250)
+    const o1 = place(session, ogre, 450)
+    session.dispatch({ type: 'updateToken', tokenId: o1, changes: { hiddenFromPlayers: true } })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+    const ids = session.dmModel().combat!.combatants.map((c) => c.id)
+    const groupId = session.dispatch({ type: 'groupCombatants', combatantIds: ids }).createdId!
+
+    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Goblins' }])
+    expect(strip(session)!.combatants.map((c) => [c.name, c.groupId])).toEqual([
+      ['G1', groupId],
+      ['G2', groupId],
+    ])
+    session.dispatch({ type: 'renameGroup', groupId, name: 'Ambush' })
+    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Ambush' }])
+  })
+
+  it('leaves out a Group none of whose members players have seen', () => {
+    const session = arena([10, 3, 5, 8])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'send' })
+    place(session, ogre, 450)
+    place(session, ogre, 550)
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+    const ogres = session.dmModel().combat!.combatants.filter((c) => c.name.startsWith('Ogre')).map((c) => c.id)
+    session.dispatch({ type: 'groupCombatants', combatantIds: ogres })
+
+    expect(strip(session)!.groups).toEqual([])
+    expect(strip(session)!.combatants.map((c) => [c.name, c.groupId])).toEqual([['G1', null]])
   })
 
   it('shows Health Descriptions live unless hidden, and greys a Dead monster until it is removed', () => {
