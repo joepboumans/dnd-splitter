@@ -192,10 +192,16 @@ _Avoid_: Combatant panel, expanded row
 
 **Start combat screen**:
 The dialog Start combat opens: who takes part, initiatives sorted highest first (monsters pre-rolled, PCs typed, the
-Lair at 20), Groups, and Add PC. Rows can be dragged to change the order (ADR-0015, ADR-0016).
+Lair at 20), Groups, and Add PC. Rows can be dragged to change the order (ADR-0015, ADR-0016, ADR-0018).
 _Avoid_: Initiative dialog, setup screen
 
 **Group**:
 Monster Combatants the DM joined by hand to share one initiative roll and one card on the Turn Order Strip. Each member
 still takes its own turn, one after the other. Groups end with Combat.
 _Avoid_: Pack, squad, grouped turn
+
+**Grip**:
+The ⋮⋮ handle at the start of a row or Group header on the Start combat screen and in the Combat Tracker; the only
+place a drag starts. A drag changes the order, never an initiative, and joins or leaves a Group by where the row lands
+(ADR-0018).
+_Avoid_: Drag handle, handle
