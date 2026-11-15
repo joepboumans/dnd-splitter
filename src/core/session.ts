@@ -390,8 +390,10 @@ export class Session {
 
   /** A monster that joined by itself (ADR-0015) stops being marked new once the DM changes it or its Token. */
   private clearNewMarks(command: Command) {
-    const { combatantIds, tokenIds } = changedCombatants(command)
-    for (const c of this.prep.combat?.combatants ?? []) {
+    const combat = this.prep.combat
+    if (!combat) return
+    const { combatantIds, tokenIds } = changedCombatants(command, combat)
+    for (const c of combat.combatants) {
       if (c.kind === 'monster' && c.isNew && (combatantIds.includes(c.id) || tokenIds.includes(c.tokenId))) delete c.isNew
     }
   }
@@ -1741,9 +1743,18 @@ function legendaryPerRound(statBlock: Pick<StatBlock, 'legendaryActions' | 'lege
  * The Combatants and Tokens a command changes, for clearing the "new" mark (ADR-0015). Moving a Token on the Map does
  * not count: the DM may shuffle it without having looked at its turn.
  */
-function changedCombatants(command: Command): { combatantIds: string[]; tokenIds: string[] } {
+function changedCombatants(command: Command, combat: Combat): { combatantIds: string[]; tokenIds: string[] } {
+  const ids = (combatantIds: string[]) => ({ combatantIds, tokenIds: [] })
+  const membersOf = (groupId: string) => groupMembers(combat.combatants, groupId).map((m) => m.id)
+  /** A Group member's change reaches the whole Group (one initiative, one place in the order). */
+  const withGroup = (combatantId: string) => {
+    const c = combat.combatants.find((x) => x.id === combatantId)
+    return c?.kind === 'monster' && c.groupId ? membersOf(c.groupId) : [combatantId]
+  }
+  const conditionOwner = (conditionId: string) => combat.conditions?.find((x) => x.id === conditionId)?.combatantId
   switch (command.type) {
     case 'setInitiative':
+      return ids(withGroup(command.combatantId))
     case 'moveCombatant':
     case 'joinGroup':
     case 'leaveGroup':
@@ -1751,15 +1762,23 @@ function changedCombatants(command: Command): { combatantIds: string[]; tokenIds
     case 'setReactionUsed':
     case 'setLegendaryActionsUsed':
     case 'addCondition':
-      return { combatantIds: [command.combatantId], tokenIds: [] }
+      return ids([command.combatantId])
+    case 'removeCondition':
+    case 'setConditionDuration': {
+      const owner = conditionOwner(command.conditionId)
+      return ids(owner ? [owner] : [])
+    }
     case 'groupCombatants':
-      return { combatantIds: command.combatantIds, tokenIds: [] }
+      return ids(command.combatantIds)
+    case 'ungroup':
+    case 'renameGroup':
+      return ids(membersOf(command.groupId))
     case 'changeHp':
     case 'setHp':
     case 'updateToken':
       return { combatantIds: [], tokenIds: [command.tokenId] }
     default:
-      return { combatantIds: [], tokenIds: [] }
+      return ids([])
   }
 }
 

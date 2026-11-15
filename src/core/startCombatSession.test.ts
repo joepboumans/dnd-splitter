@@ -1,5 +1,6 @@
 // The Start combat screen's command (ADR-0015): who takes part, initiatives set up front, the Lair, and Tokens placed
 // during Combat joining by themselves with a "new" mark.
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
@@ -167,5 +168,40 @@ describe('Tokens placed during Combat (ADR-0015)', () => {
     session.dispatch({ type: 'undo' })
 
     expect(view(session, 'Ogre 1').isNew).toBe(true)
+  })
+
+  /**
+   * Ogre 1 and Ogre 2 in a Group, Ogre 1 with a Prone Condition, both still marked new. Set up through a saved Project,
+   * since the DM's own grouping and Conditions clear the mark.
+   */
+  function newGroupedOgres() {
+    const session = arena([10, 5, 6, 7])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'startCombat' })
+    place(session, ogre, 450)
+    place(session, ogre, 650)
+    session.dispatch({ type: 'groupCombatants', combatantIds: [view(session, 'Ogre 1').id, view(session, 'Ogre 2').id] })
+    session.dispatch({ type: 'addCondition', combatantId: view(session, 'Ogre 1').id, condition: 'prone' })
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    for (const c of json.state.prep.combat.combatants) if (c.groupId) c.isNew = true
+    files['project.json'] = strToU8(JSON.stringify(json))
+    const loaded = Session.load(zipSync(files))
+    expect([view(loaded, 'Ogre 1').isNew, view(loaded, 'Ogre 2').isNew]).toEqual([true, true])
+    return loaded
+  }
+  const conditionId = (session: Session) => view(session, 'Ogre 1').conditions[0].id
+  const groupId = (session: Session) => session.dmModel().combat!.groups[0].id
+
+  it.each([
+    ['taking a Condition off', (s: Session) => s.dispatch({ type: 'removeCondition', conditionId: conditionId(s) }), ['Ogre 1']],
+    ['giving a Condition a duration', (s: Session) => s.dispatch({ type: 'setConditionDuration', conditionId: conditionId(s), ends: { combatantId: view(s, 'Goblin 1').id, at: 'end', rounds: 1 } }), ['Ogre 1']],
+    ['ungrouping its Group', (s: Session) => s.dispatch({ type: 'ungroup', groupId: groupId(s) }), ['Ogre 1', 'Ogre 2']],
+    ['renaming its Group', (s: Session) => s.dispatch({ type: 'renameGroup', groupId: groupId(s), name: 'Brutes' }), ['Ogre 1', 'Ogre 2']],
+    ['setting its Group’s initiative', (s: Session) => s.dispatch({ type: 'setInitiative', combatantId: view(s, 'Ogre 1').id, initiative: 18 }), ['Ogre 1', 'Ogre 2']],
+  ])('lose the "new" mark once the DM changes them: %s', (_what, change, cleared) => {
+    const session = newGroupedOgres()
+    change(session)
+    expect(['Ogre 1', 'Ogre 2'].filter((name) => !view(session, name).isNew)).toEqual(cleared)
   })
 })
