@@ -75,42 +75,31 @@ function groupFacts(combatant: CombatantView | null, groups: GroupView[]): Pick<
   return { group, firstInGroup: !!group && group.memberIds[0] === combatant?.id, inActiveTurn: !!combatant?.active || !!group?.active }
 }
 
-function tokenRow(token: TokenView, combatant: CombatantView | null, groups: GroupView[] = []): TrackerRow {
+/** A row: a monster's (with its Token) or a PC's or the Lair's (`token` null, so no AC, HP or saves). */
+function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<TrackerRow, 'tokenId' | 'pcId'>, token: TokenView | null, combatant: CombatantView | null, groups: GroupView[] = []): TrackerRow {
   return {
     ...groupFacts(combatant, groups),
-    key: `token:${token.id}`,
-    kind: 'monster',
-    name: token.name,
-    tokenId: token.id,
-    pcId: null,
+    key,
+    kind,
+    name,
+    ...ids,
     token,
     combatant,
     initiative: combatant?.initiative ?? null,
     active: combatant?.active ?? false,
     dead: combatant?.dead ?? false,
-    ac: token.statBlock.ac,
-    hp: token.hp,
-    saves: sixSaves(token.statBlock),
+    ac: token?.statBlock.ac ?? null,
+    hp: token?.hp ?? null,
+    saves: token ? sixSaves(token.statBlock) : null,
   }
 }
 
+function tokenRow(token: TokenView, combatant: CombatantView | null, groups: GroupView[] = []): TrackerRow {
+  return row(`token:${token.id}`, 'monster', token.name, { tokenId: token.id, pcId: null }, token, combatant, groups)
+}
+
 function otherRow(key: string, kind: TrackerRow['kind'], name: string, pcId: string | null, combatant: CombatantView | null): TrackerRow {
-  return {
-    ...groupFacts(combatant, []),
-    key,
-    kind,
-    name,
-    tokenId: null,
-    pcId,
-    token: null,
-    combatant,
-    initiative: combatant?.initiative ?? null,
-    active: combatant?.active ?? false,
-    dead: combatant?.dead ?? false,
-    ac: null,
-    hp: null,
-    saves: null,
-  }
+  return row(key, kind, name, { tokenId: null, pcId }, null, combatant)
 }
 
 /**
