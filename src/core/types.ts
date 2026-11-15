@@ -362,6 +362,8 @@ export interface CombatantView {
   conditions: ConditionView[]
   /** The Group it is in (see `CombatView.groups`), else null. Monsters only. */
   groupId: string | null
+  /** Its Token was placed during Combat and joined by itself; the DM has not changed it since (ADR-0015). */
+  isNew: boolean
 }
 
 /** A Group (ADR-0015) as the DM Screen shows it: a header row above its members' rows. */

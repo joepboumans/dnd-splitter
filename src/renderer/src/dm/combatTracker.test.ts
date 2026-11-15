@@ -76,6 +76,7 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
   lair: null,
   conditions: [],
   groupId: null,
+  isNew: false,
   ...extra,
 })
 

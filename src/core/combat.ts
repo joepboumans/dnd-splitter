@@ -50,6 +50,8 @@ export interface MonsterCombatant {
   legendaryUsed?: number
   /** The Group it is in (ADR-0015); unset: none. */
   groupId?: string
+  /** Set when its Token was placed during Combat and joined by itself (ADR-0015); cleared once the DM changes it. */
+  isNew?: true
 }
 
 /** A PC Combatant: a name only (see the Project's PCs); players track their own HP. */

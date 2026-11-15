@@ -594,8 +594,17 @@ export class Session {
         this.marker(command.markerId)
         this.prep.markers = this.prep.markers.filter((m) => m.id !== command.markerId)
         return {}
-      case 'addToken':
-        return { createdId: this.addToken(command.statBlock, command.tokenImage, command.at, command.offGrid) }
+      case 'addToken': {
+        const tokenId = this.addToken(command.statBlock, command.tokenImage, command.at, command.offGrid)
+        // During Combat it joins at once (ADR-0015), marked new until the DM changes it.
+        const combat = this.prep.combat
+        if (combat) {
+          this.addToCombat(combat, [tokenId], [])
+          const joined = combat.combatants.find((c) => c.kind === 'monster' && c.tokenId === tokenId)
+          if (joined?.kind === 'monster') joined.isNew = true
+        }
+        return { createdId: tokenId }
+      }
       case 'moveToken': {
         const token = this.token(command.tokenId)
         token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.prep.calibration)
@@ -1425,7 +1434,8 @@ export class Session {
       combatants: combat.combatants.map((c): CombatantView => {
         const { name, token, hp, health, dead } = this.combatantFacts(c)
         const groupId = (c.kind === 'monster' && c.groupId) || null
-        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: active.includes(c), conditions: this.conditionViews(combat, c.id), dead, groupId }
+        const isNew = c.kind === 'monster' && !!c.isNew
+        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: active.includes(c), conditions: this.conditionViews(combat, c.id), dead, groupId, isNew }
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
           return { ...base, ...none, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }

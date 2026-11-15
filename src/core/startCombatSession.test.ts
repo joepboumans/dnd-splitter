@@ -102,3 +102,38 @@ describe('Start combat with the set-up from the Start combat screen', () => {
     ])
   })
 })
+
+describe('Tokens placed during Combat (ADR-0015)', () => {
+  it('join at once with a rolled initiative and a "new" mark', () => {
+    const session = arena([10, 5])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'startCombat' })
+
+    place(session, ogre, 450)
+
+    expect(initiatives(session)).toEqual([
+      ['Goblin 1', 12],
+      ['Ogre 1', 4],
+    ])
+    expect(view(session, 'Ogre 1').isNew).toBe(true)
+    expect(view(session, 'Goblin 1').isNew).toBe(false)
+  })
+
+  it('Undo takes the Token and its joining back together', () => {
+    const session = arena([10, 5])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'startCombat' })
+    place(session, ogre, 450)
+
+    session.dispatch({ type: 'undo' })
+
+    expect(initiatives(session)).toEqual([['Goblin 1', 12]])
+    expect(session.dmModel().tokens).toHaveLength(1)
+  })
+
+  it('outside Combat, a placed Token joins nothing', () => {
+    const session = arena([])
+    place(session, goblin, 150)
+    expect(session.dmModel().combat).toBeNull()
+  })
+})
