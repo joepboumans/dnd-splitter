@@ -1,7 +1,8 @@
 # The Combat Tracker moves to the left, with a detail window beside it, and Groups are made by hand
 
 _Amends ADR-0013 (combat tracker is live) and replaces ADR-0014's DM Screen part (Tracker Bar, Combatant panel).
-ADR-0014's Player Screen part (edge, flip text, hand of cards), resizable panels and the Place button stay._
+ADR-0014's Player Screen part (edge, flip text, hand of cards), resizable panels and the Place button stay.
+ADR-0016 amends the Start combat screen and the reveal rule._
 
 The Tracker Bar made the DM Screen tidy, but it showed too little in play: no initiative, no saves, and the DM had to
 open each monster to see anything. The DM needs to see whose turn it is, the turn order and every monster's key numbers
