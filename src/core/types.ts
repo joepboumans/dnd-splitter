@@ -169,7 +169,7 @@ export type Command =
   | { type: 'provideMapPixels'; imageId: string; pixels: MapPixels }
   /**
    * Starts Combat (ADR-0013) at Round 1 with the given Tokens, or else the Tokens players can see, plus every PC of the
-   * Project. Monsters roll d20 + Dex modifier; `grouped` gives the Tokens of one Stat Block one roll and one turn.
+   * Project. Monsters roll d20 + initiative bonus, else Dex modifier; `grouped` gives the Tokens of one Stat Block one roll and one turn.
    */
   | { type: 'startCombat'; tokenIds?: string[]; grouped?: boolean }
   /** Ends Combat. HP stays on the Tokens and PCs stay in the Project. */

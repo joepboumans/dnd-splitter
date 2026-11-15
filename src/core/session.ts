@@ -2,6 +2,7 @@ import { edgeColour, isBackdropColour } from './backdrop'
 import {
   applyHpChange,
   dexModifier,
+  initiativeModifier,
   healthDescription,
   LAIR_INITIATIVE,
   LAIR_NAME,
@@ -1130,7 +1131,7 @@ export class Session {
   }
 
   /**
-   * Adds Tokens, each rolling d20 + Dex modifier, and PCs, each placed by initiative. In a grouped Combat the Tokens of
+   * Adds Tokens, each rolling d20 + initiative modifier (bonus, else Dex), and PCs, each placed by initiative. In a grouped Combat the Tokens of
    * one Stat Block share a roll, joining that Stat Block's turn if it has one. Ones already in the Combat are left out.
    */
   private addToCombat(combat: Combat, tokenIds: string[], pcIds: string[]) {
@@ -1147,10 +1148,11 @@ export class Session {
     const ordered = combat.grouped ? groupedByStatBlock(tokens) : tokens
     for (const t of ordered) {
       if (inCombat.has(t.id)) continue
-      const dexMod = dexModifier(this.statBlockOf(t))
+      const statBlock = this.statBlockOf(t)
+      const dexMod = dexModifier(statBlock)
       let initiative = combat.grouped ? groupRolls.get(t.statBlockId) : undefined
       if (initiative === undefined) {
-        initiative = this.rollD20() + dexMod
+        initiative = this.rollD20() + initiativeModifier(statBlock)
         if (combat.grouped) groupRolls.set(t.statBlockId, initiative)
       }
       added.push({ id: this.newId('combatant'), kind: 'monster', tokenId: t.id, statBlockId: t.statBlockId, initiative, dexMod } satisfies MonsterCombatant)

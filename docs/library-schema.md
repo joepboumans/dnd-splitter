@@ -55,6 +55,7 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | `senses`, `languages`, `challenge` | no | Text, such as `"darkvision 60 ft., passive Perception 9"` and `"1/4 (50 XP)"`. |
 | `traits`, `actions`, `bonusActions`, `reactions`, `legendaryActions` | no | Lists of `{ "name", "text" }`, each shown as its own section. An action whose text starts with "Melee Weapon Attack:" or similar is marked as an attack, and a trait named "Legendary …" stands out. |
 | `effect` (on any feature) | no | The feature's area, for its "place" button, when the text does not say it plainly: `{ "shape", "size", "width", "damageType", "duration" }`. `shape` is `sphere`, `cone`, `line`, `cube` or `cylinder` (drawn as a circle); `size` is the radius, length or side in feet; `width` is a line's width (5 when left out); `damageType` is a 5e damage type such as `"fire"`, which picks the colour; `duration` is written like a spell's, such as `"Up to 1 minute"` (instantaneous when left out). The editor keeps it as it is. |
+| `initiativeBonus` | no | A whole number, such as `5` or `-1`: the initiative bonus a 2024 stat block prints. Initiative rolls use it instead of the Dex modifier; ties are still broken by Dex (ADR-0015). Left out, the Dex modifier is used. |
 | `legendaryActionsPerRound` | no | How many legendary actions it takes; 3 when left out. The combat tracker counts them down each round. |
 | `lairActions` | no | A list of `{ "name", "text" }` for the Stat Block's lair, such as `[{ "name": "Magma Eruption", "text": "Magma erupts …" }]`. In Combat they join the Lair's list under the NPC's name (ADR-0013). |
 | `colour` | no | `#rrggbb`, the Token's colour when it has no image. |
@@ -113,14 +114,16 @@ plus notes on what the format cannot hold.
 - Image web URLs in an imported file are kept, and the next Reload downloads and shrinks them like any Token Image.
 - **5etools**: reads a `{ "monster": [...] }` file, as 5etools homebrew uses. Tagged text such as `{@hit 4}` becomes
   plain text, and spellcasting becomes a trait or action. Fluff, extra sizes, mythic actions, variants and pointers
-  to lair actions are folded into `text`. `_copy` entries are skipped, since the monster they copy is not in the file.
-  Export writes a homebrew file with source `DnDSplitter`; `text` goes into the monster's `fluff`, and colour, lair
+  to lair actions are folded into `text`. A 2024 monster's `initiative` becomes `initiativeBonus`: a number as it is,
+  `{ "initiative": n }` as `n`, and `{ "proficiency": 1 }` (or `2` for expertise) as the Dex modifier plus that many
+  times the proficiency bonus of its CR. `_copy` entries are skipped, since the monster they copy is not in the file.
+  Export writes a homebrew file with source `DnDSplitter`, with `initiativeBonus` as a plain `initiative` number; `text` goes into the monster's `fluff`, and colour, lair
   actions and local images are left out.
 - **Open5e**: reads monster records shaped like Open5e's v1 `/monsters/` API, either a bare list or an API page
   (`{ "results": [...] }`). Nothing is fetched from Open5e. `type`, `subtype` and `alignment` become the type line,
   `armor_desc` the AC note, `hit_dice` the HP formula, the speed object (with `hover`) the speed line, and
-  `special_abilities` the traits; `img_main` is the Token Image when it is a web URL. `desc` is folded into `text`.
+  `special_abilities` the traits, and `initiative_bonus` (a field of Open5e v2 records) the initiative bonus; `img_main` is the Token Image when it is a web URL. `desc` is folded into `text`.
   The standard legendary action intro only sets how many legendary actions per round; any other intro is folded into
   `text`. Export writes an API page (`count`, `next`, `previous`, `results`) with every v1 field, using `""` or `null`
-  where the Stat Block has nothing; `text` goes into `desc`, speeds that are not plain feet are left out, and colour,
+  where the Stat Block has nothing, plus `initiative_bonus` when the Stat Block has one; `text` goes into `desc`, speeds that are not plain feet are left out, and colour,
   lair actions and local images are left out.

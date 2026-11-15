@@ -295,6 +295,8 @@ describe('5etools export', () => {
     ['defences with notes', { damageResistances: 'cold; bludgeoning, piercing, and slashing from nonmagical attacks', conditionImmunities: 'charmed, frightened' }],
     ['legendary actions per round', { legendaryActions: [{ name: 'Move', text: 'It moves.' }], legendaryActionsPerRound: 2 }],
     ['saving throws', { savingThrows: { dex: 4, wis: -1 } }],
+    ['an initiative bonus', { initiativeBonus: 5 }],
+    ['a negative initiative bonus', { initiativeBonus: -1 }],
     ['a web URL image', { image: 'https://example.com/blob.png' }],
   ])('keeps %s through a round trip', (_, change) => {
     const statBlock: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: '20 ft.', ...change }
@@ -309,5 +311,35 @@ describe('5etools export', () => {
       { label: 'Blob', message: 'Its lair actions are left out' },
       { label: 'Blob', message: 'Its Token Image is a file in the Library folder and is left out; only web URLs are exported' },
     ])
+  })
+})
+
+describe('5etools initiative (ADR-0015)', () => {
+  const imported = (monster: object) => {
+    const result = fivetools.importFile(file({ ...goblin, ...monster }))
+    return result.ok ? result.entries[0]?.statBlock?.initiativeBonus : undefined
+  }
+
+  it('reads a printed initiative bonus', () => {
+    expect(imported({ initiative: 7 })).toBe(7)
+  })
+
+  it('reads an initiative object that gives the bonus', () => {
+    expect(imported({ initiative: { initiative: 3 } })).toBe(3)
+  })
+
+  it('works out initiative proficiency: Dex modifier plus the proficiency bonus of its CR, doubled for expertise', () => {
+    // The goblin has Dex 14 (+2); CR 1/4 gives proficiency +2, CR 5 gives +3.
+    expect(imported({ initiative: { proficiency: 1 } })).toBe(4)
+    expect(imported({ initiative: { proficiency: 2 }, cr: '5' })).toBe(8)
+  })
+
+  it('leaves the bonus out when the monster gives none, so the Dex modifier is used', () => {
+    expect(imported({})).toBeUndefined()
+  })
+
+  it('writes the bonus as a plain number', () => {
+    const statBlock: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: '20 ft.', initiativeBonus: 5 }
+    expect(JSON.parse(fivetools.exportFile([statBlock]).text).monster[0].initiative).toBe(5)
   })
 })

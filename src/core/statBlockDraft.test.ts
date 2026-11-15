@@ -19,6 +19,7 @@ describe('the Stat Block editor draft', () => {
       actions: [{ name: 'Flame Burst', text: 'Burns.', effect: { shape: 'sphere' as const, size: 10, damageType: 'fire' as const } }],
       legendaryActions: [{ name: 'Detect', text: 'Perception check.' }],
       legendaryActionsPerRound: 2,
+      initiativeBonus: 5,
       colour: '#5b8c3a',
       image: 'images/goblin.webp',
       text: 'Line one.\nLine two.',
@@ -29,7 +30,26 @@ describe('the Stat Block editor draft', () => {
     expect(draft.savingThrows).toBe('Dex +4, Wis -1')
     expect(draft.skills).toBe('Stealth +6, Sleight of Hand +4')
     expect(draft.ac).toBe('15')
+    expect(draft.initiativeBonus).toBe('+5')
     expect(statBlockFromDraft(draft)).toEqual({ ok: true, statBlock: full })
+  })
+
+  it.each([
+    ['+5', 5],
+    ['5', 5],
+    ['-1', -1],
+    ['\u22121', -1],
+    [' +0 ', 0],
+  ])('reads an initiative bonus typed as %s', (typed, bonus) => {
+    const draft = { ...blankDraft(), name: 'Wolf', ac: '13', hp: '11', initiativeBonus: typed }
+
+    expect(statBlockFromDraft(draft)).toMatchObject({ ok: true, statBlock: { initiativeBonus: bonus } })
+  })
+
+  it('flags an initiative bonus that is not a whole number', () => {
+    const draft = { ...blankDraft(), name: 'Wolf', ac: '13', hp: '11', initiativeBonus: 'fast' }
+
+    expect(statBlockFromDraft(draft)).toMatchObject({ ok: false })
   })
 
   it('leaves out what was left blank', () => {
