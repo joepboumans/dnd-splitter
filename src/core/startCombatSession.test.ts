@@ -91,6 +91,21 @@ describe('Start combat with the set-up from the Start combat screen', () => {
     expect(initiatives(session)).toEqual([['Dragon 1', 9]])
   })
 
+  it('keeps a Lair left out at Begin out when Tokens with lair actions join later, until the DM brings it in', () => {
+    const session = arena([10, 4, 6])
+    const d1 = place(session, dragon, 150)
+    const d2 = place(session, dragon, 350)
+    session.dispatch({ type: 'startCombat', tokenIds: [d1], lair: false })
+
+    session.dispatch({ type: 'addToCombat', tokenIds: [d2] })
+    place(session, dragon, 550)
+    session.dispatch({ type: 'addLairAction', name: 'Fog', text: 'Fog fills the cave.' })
+    expect(initiatives(session).map(([name]) => name)).not.toContain('Lair')
+
+    session.dispatch({ type: 'addToCombat', lair: true })
+    expect(initiatives(session)[0]).toEqual(['Lair', 20])
+  })
+
   it('brings in the Lair by default when a Token brings lair actions', () => {
     const session = arena([10])
     place(session, dragon, 150)

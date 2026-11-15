@@ -661,13 +661,17 @@ export class Session {
         delete this.prep.endedMarkers
         return {}
       case 'addToCombat':
+        if (command.lair) delete this.combat().lairOut
         this.addToCombat(this.combat(), command.tokenIds ?? [], command.pcIds ?? [])
         if (command.lair) this.joinLair(this.combat())
         tidyGroups(this.combat())
         return {}
-      case 'removeCombatant':
-        this.removeCombatant(this.combatant(command.combatantId).id)
+      case 'removeCombatant': {
+        const c = this.combatant(command.combatantId)
+        if (c.kind === 'lair') this.combat().lairOut = true
+        this.removeCombatant(c.id)
         return {}
+      }
       case 'setInitiative': {
         const combat = this.combat()
         const c = this.combatant(command.combatantId)
@@ -1267,13 +1271,12 @@ export class Session {
     if (this.prep.combat) throw new Error('Combat is already going on; End combat first')
     const groups = command.groups ?? []
     const ids = command.tokenIds ?? this.prep.tokens.map((t) => t.id)
-    const combat: Combat = { round: 1, activeId: null, combatants: [] }
+    const combat: Combat = { round: 1, activeId: null, combatants: [], ...(command.lair === false ? { lairOut: true } : {}) }
     this.prep.combat = combat
-    const lair = command.lair ?? true
     const pcIds = command.pcIds ?? this.prep.pcs.map((p) => p.id)
-    this.addToCombat(combat, [...ids, ...groups.flatMap((g) => g.tokenIds)], pcIds, { groups, initiatives: command.initiatives, lair })
+    this.addToCombat(combat, [...ids, ...groups.flatMap((g) => g.tokenIds)], pcIds, { groups, initiatives: command.initiatives })
     // The Project's own lair actions bring in the Lair even when no Token has any; it may take the first turn.
-    if (lair) this.joinLair(combat)
+    this.joinLair(combat)
     this.startFromTop(combat)
     return {}
   }
@@ -1281,13 +1284,13 @@ export class Session {
   /**
    * Adds Tokens, each rolling d20 + initiative modifier (bonus, else Dex), and PCs, each placed by initiative. The Tokens
    * of each of `groups` become a Group that rolls once (ADR-0015), and `initiatives` (by Token or PC id) are used instead
-   * of rolls. Ones already in the Combat are left out. Unless `lair` is false, a Token with lair actions brings in the Lair.
+   * of rolls. Ones already in the Combat are left out. A Token with lair actions brings in the Lair (`joinLair`).
    */
   private addToCombat(
     combat: Combat,
     tokenIds: string[],
     pcIds: string[],
-    { groups = [], initiatives = {}, lair = true }: { groups?: GroupSpec[]; initiatives?: Record<string, number | null>; lair?: boolean } = {},
+    { groups = [], initiatives = {} }: { groups?: GroupSpec[]; initiatives?: Record<string, number | null> } = {},
   ) {
     const tokens = [...new Set(tokenIds)].map((id) => this.token(id))
     const pcs = [...new Set(pcIds)].map((id) => this.pc(id))
@@ -1330,7 +1333,7 @@ export class Session {
     else for (const c of added) combat.combatants = placeByInitiative(combat.combatants, c)
     tidyGroups(combat)
     // A Token that brings lair actions brings in the Lair, or extends the one there.
-    if (lair && added.some((c) => c.kind === 'monster' && this.statBlockOf(this.token(c.tokenId)).lairActions?.length)) this.joinLair(combat)
+    if (added.some((c) => c.kind === 'monster' && this.statBlockOf(this.token(c.tokenId)).lairActions?.length)) this.joinLair(combat)
     if (!combat.activeId) this.startFromTop(combat)
   }
 
@@ -1350,9 +1353,9 @@ export class Session {
     return [...groups.values(), ...(own.length ? [{ name: null, tokenId: null, actions: own }] : [])]
   }
 
-  /** Adds the one Lair at initiative 20 when it has lair actions to list and is not in the Combat yet. */
+  /** Adds the one Lair at initiative 20 when it has lair actions to list, is not in the Combat yet and not left out. */
   private joinLair(combat: Combat) {
-    if (combat.combatants.some((c) => c.kind === 'lair') || this.lairGroups(combat).length === 0) return
+    if (combat.lairOut || combat.combatants.some((c) => c.kind === 'lair') || this.lairGroups(combat).length === 0) return
     const lair: LairCombatant = { id: this.newId('combatant'), kind: 'lair', initiative: LAIR_INITIATIVE }
     combat.combatants = placeByInitiative(combat.combatants, lair)
   }

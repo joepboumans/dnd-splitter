@@ -137,6 +137,11 @@ export interface Combat {
   activeId: string | null
   /** In turn order. */
   combatants: Combatant[]
+  /**
+   * The DM left the Lair out (unticked at Begin, or took it out): Tokens with lair actions joining later do not bring it
+   * in, only the DM's own Add to combat of the Lair does (ADR-0015). Unset: the Lair joins by itself.
+   */
+  lairOut?: true
   /** The Groups (ADR-0015), in the order made. Unset: none. */
   groups?: CombatGroup[]
   /** Conditions on the Combatants, in the order added. Unset: none. */
