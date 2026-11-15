@@ -2,6 +2,8 @@
 
 _Amends ADR-0015 (Start combat screen, revealing) and ADR-0010 (when the Player Screen draws a Token)._
 
+_ADR-0018 amends Drag to reorder: the row moves with the pointer, and joining a Group depends on where it lands._
+
 In play the Start combat screen got in the way. A PC row appeared only for PCs added beforehand with Add PC, a
 drop-down hidden in the Combat Tracker's header, so with none added there was nowhere to type the party's initiative.
 Rows stayed in the order the Tokens were placed, and there was no way to put them in the order the DM wanted before
