@@ -91,7 +91,7 @@ test('a Group has one card with a line per member, and a card once shown stays w
     await showPlayerScreen(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
-    await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('button', { name: 'Start combat' }).click()
+    await startCombat(dm)
     const strip = player.getByRole('list', { name: 'Turn Order Strip' })
     await expect(strip.getByRole('listitem')).toHaveCount(3)
 
