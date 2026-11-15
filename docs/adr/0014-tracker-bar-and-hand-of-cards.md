@@ -2,6 +2,9 @@
 
 _Amends ADR-0013 (combat tracker is live). Everything there still holds except where this ADR says otherwise._
 
+_The DM Screen part (Tracker Bar, Combatant panel, following the turn in the right panel) is replaced by ADR-0015. The
+Player Screen part, resizable panels and the Place button still hold._
+
 The first tracker kept the whole turn order in the DM Screen's right panel, and selecting a Token expanded its row to a
 full Stat Block. In play that panel was too cluttered to read at a glance. On the Player Screen the cards were too big,
 it was hard to find how to pick the strip's edge, and players on the other side of the table could not read it.

@@ -142,13 +142,13 @@ _Avoid_: Portrait, avatar, artwork
 ## Combat (backlog)
 
 **Combat**:
-The stretch between Start combat and End combat, while the Tracker Bar shows the turn order and the Turn Order Strip is
-on the Player Screen. Tracker changes reach players live, without Send (ADR-0013, ADR-0014).
+The stretch between Start combat and End combat, while the Combat Tracker shows the turn order and the Turn Order Strip
+is on the Player Screen. Tracker changes reach players live, without Send (ADR-0013, ADR-0015).
 _Avoid_: Encounter, fight mode
 
 **Combatant**:
-A monster, PC or Lair in the turn order. A monster Combatant links to its Token. A PC Combatant is a name only, kept in
-the Project between fights.
+A monster, PC or Lair in the turn order. A monster Combatant links to its Token and may belong to a Group. A PC
+Combatant is a name only, kept in the Project between fights.
 _Avoid_: Creature, entity, unit
 
 **Lair**:
@@ -176,12 +176,17 @@ Descriptions and Condition icons while Combat is active. Cards sit half off the 
 its text can be flipped to face the other side of the table. It stays on that edge when the Player Viewport rotates.
 _Avoid_: Initiative bar, sidebar
 
-**Tracker Bar**:
-The bar below the DM Screen's top bar during Combat, with one chip per Combatant in turn order and the Round, Previous
-and Next controls (ADR-0014).
-_Avoid_: Turn order panel, initiative bar
+**Combat Tracker**:
+The list on the left of the DM Screen with a row for every Token and PC, at all times. During Combat it is the turn
+order, with Round, Previous and Next in its header (ADR-0015).
+_Avoid_: Tracker Bar, initiative list, Tokens list
 
-**Combatant panel**:
-What the right panel shows for the selected Combatant during Combat: its HP box, initiative, Conditions and counters
-above its Stat Block.
-_Avoid_: Expanded row, details panel
+**Detail window**:
+The window that opens right of the Combat Tracker for the selected Combatant or Token: its full Stat Block and the
+controls a row has no room for.
+_Avoid_: Combatant panel, expanded row
+
+**Group**:
+Monster Combatants the DM joined by hand to share one initiative roll and one card on the Turn Order Strip. Each member
+still takes its own turn, one after the other. Groups end with Combat.
+_Avoid_: Pack, squad, grouped turn
