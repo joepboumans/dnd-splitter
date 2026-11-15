@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the Start combat screen: untick, type a PC initiative with Tab, Group, Begin; Add to combat; a placed Token joins as new', () =>
+test('the Start combat screen: sorted by initiative, untick, type a PC initiative with Tab, Add PC, Group, Begin; Add to combat; a placed Token joins as new', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -24,7 +24,18 @@ test('the Start combat screen: untick, type a PC initiative with Tab, Group, Beg
     for (const box of await rows.getByRole('checkbox').all()) await expect(box).toBeChecked()
     // Monsters come pre-rolled (1-20 + 2); the PC's box is empty.
     expect(Number(await screen.getByRole('textbox', { name: 'Initiative of Goblin 1' }).inputValue())).toBeGreaterThanOrEqual(3)
+    // The PC's box is empty and marked; Begin still works and says so.
     await expect(screen.getByRole('textbox', { name: 'Initiative of Aria' })).toHaveValue('')
+    await expect(screen.getByRole('textbox', { name: 'Initiative of Aria' })).toHaveAttribute('aria-invalid', 'true')
+    await expect(screen.getByRole('button', { name: 'Begin (1 PC without initiative)' })).toBeVisible()
+
+    // A typed initiative moves its row once the DM leaves the box (Enter here), highest first.
+    const names = () => rows.getByRole('listitem').evaluateAll((items) => items.flatMap((i) => (i.getAttribute('aria-label') ? [i.getAttribute('aria-label')] : [])))
+    for (const [name, initiative] of [['Goblin 1', '5'], ['Goblin 2', '4'], ['Goblin 3', '3']]) {
+      await screen.getByRole('textbox', { name: `Initiative of ${name}` }).fill(initiative)
+      await screen.getByRole('textbox', { name: `Initiative of ${name}` }).press('Enter')
+    }
+    expect(await names()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Aria'])
 
     // Goblin 3 sits this one out; Tab from Goblin 2's box skips its disabled one to Aria's.
     await screen.getByRole('checkbox', { name: 'Goblin 3 takes part' }).uncheck()
@@ -32,6 +43,16 @@ test('the Start combat screen: untick, type a PC initiative with Tab, Group, Beg
     await dm.keyboard.press('Tab')
     await expect(screen.getByRole('textbox', { name: 'Initiative of Aria' })).toBeFocused()
     await dm.keyboard.type('30')
+    await dm.keyboard.press('Tab')
+    expect(await names()).toEqual(['Aria', 'Goblin 1', 'Goblin 2', 'Goblin 3'])
+    await expect(screen.getByRole('button', { name: 'Begin', exact: true })).toBeVisible()
+
+    // Add PC at the bottom: the PC joins ticked, at the bottom, its box focused.
+    await screen.getByRole('textbox', { name: 'New PC name' }).fill('Bram')
+    await screen.getByRole('button', { name: 'Add PC' }).click()
+    await expect(screen.getByRole('textbox', { name: 'Initiative of Bram' })).toBeFocused()
+    await expect(screen.getByRole('checkbox', { name: 'Bram takes part' })).toBeChecked()
+    expect(await names()).toEqual(['Aria', 'Goblin 1', 'Goblin 2', 'Goblin 3', 'Bram'])
 
     // Ctrl-click two names and G: one Group, one initiative box.
     await rows.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
@@ -41,14 +62,14 @@ test('the Start combat screen: untick, type a PC initiative with Tab, Group, Beg
     await expect(screen.getByRole('textbox', { name: 'Initiative of Goblin 1' })).toHaveCount(0)
     await screen.getByRole('textbox', { name: 'Initiative of Goblins' }).fill('12')
 
-    await screen.getByRole('button', { name: 'Begin' }).click()
+    await screen.getByRole('button', { name: 'Begin (1 PC without initiative)' }).click()
     await expect(screen).toHaveCount(0)
 
-    // Round 1: Aria (30), then the Group (12); Goblin 3 waits under Not in combat.
+    // Round 1: Aria (30), then the Group (12), then Bram with none yet; Goblin 3 waits under Not in combat.
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
     await expect(tracker.getByText('Round 1')).toBeVisible()
-    const names = () => turnOrder.getByRole('listitem').evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')))
-    expect(await names()).toEqual(['Aria', 'Group Goblins', 'Goblin 1', 'Goblin 2'])
+    const order = () => turnOrder.getByRole('listitem').evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')))
+    expect(await order()).toEqual(['Aria', 'Group Goblins', 'Goblin 1', 'Goblin 2', 'Bram'])
     await tracker.getByText('Not in combat (1)').click()
     await tracker.getByRole('list', { name: 'Not in combat' }).getByRole('button', { name: 'Add to combat' }).click()
     await expect(turnOrder.getByRole('listitem', { name: 'Goblin 3', exact: true })).toBeVisible()
