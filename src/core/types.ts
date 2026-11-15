@@ -512,7 +512,7 @@ export interface PlayerScreenModel {
    * the Map outside its polygons rather than inside them.
    */
   areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][] }[]
-  /** Tokens players may see: Sent, not hidden from players, and with their centre in a revealed Area. */
+  /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area (ADR-0016). */
   tokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
   gridOverlay: boolean
