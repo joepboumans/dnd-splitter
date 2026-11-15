@@ -83,24 +83,6 @@ describe('starting and ending Combat', () => {
     expect(order(session)).toEqual(['Goblin 1', 'Ogre 1'])
   })
 
-  it('can group the Tokens of one Stat Block into one turn with one roll', () => {
-    const session = arena([9, 4])
-    place(session, goblin, 150)
-    place(session, ogre, 450)
-    place(session, goblin, 250)
-
-    session.dispatch({ type: 'startCombat', grouped: true })
-
-    expect(session.dmModel().combat!.combatants.map((c) => [c.name, c.initiative])).toEqual([
-      ['Goblin 1', 11],
-      ['Goblin 2', 11],
-      ['Ogre 1', 3],
-    ])
-    expect(active(session)).toEqual(['Goblin 1', 'Goblin 2'])
-    session.dispatch({ type: 'nextTurn' })
-    expect(active(session)).toEqual(['Ogre 1'])
-  })
-
   it('End combat clears the turn order but keeps HP on the Tokens and the PCs in the Project', () => {
     const session = arena([10])
     const g1 = place(session, goblin, 150)

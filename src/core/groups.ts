@@ -1,6 +1,6 @@
 // Groups (ADR-0015): monster Combatants the DM joined by hand to share one initiative roll. Pure rules; the Session keeps
 // the state and the Undo history.
-import type { Combatant, MonsterCombatant } from './combat'
+import { compareInitiative, type Combat, type Combatant, type MonsterCombatant } from './combat'
 
 /**
  * What a Group adds to its one d20 roll: the average of its members' initiative modifiers (each `initiativeModifier`),
@@ -87,4 +87,46 @@ export function keepGroupsTogether<C extends Combatant>(combatants: C[]): C[] {
     }
   }
   return order
+}
+
+/**
+ * The turn order with Group `groupId` put back by its (shared) initiative, as one block: just after the last Combatant
+ * that acts before its first member. The rest keep their order.
+ */
+export function placeGroupByInitiative<C extends Combatant>(combatants: C[], groupId: string): C[] {
+  const members: C[] = groupMembers(combatants, groupId)
+  if (members.length === 0) return combatants
+  const rest = combatants.filter((c) => !members.includes(c))
+  let at = 0
+  rest.forEach((c, i) => {
+    if (compareInitiative(c, members[0]) <= 0) at = i + 1
+  })
+  return [...rest.slice(0, at), ...members, ...rest.slice(at)]
+}
+
+/** The turn order with Combatant `id` moved to right after Group `groupId`'s last member. */
+export function placeAfterGroup<C extends Combatant>(combatants: C[], groupId: string, id: string): C[] {
+  const moved = combatants.find((c) => c.id === id)
+  if (!moved) return combatants
+  const rest = combatants.filter((c) => c !== moved)
+  let last = -1
+  rest.forEach((c, i) => {
+    if (c.kind === 'monster' && c.groupId === groupId) last = i
+  })
+  return [...rest.slice(0, last + 1), moved, ...rest.slice(last + 1)]
+}
+
+/**
+ * Tidies a Combat's Groups after a change: members of a Group that is gone leave it, a Group left with fewer than two
+ * members ends, and each Group's members stand together (`keepGroupsTogether`).
+ */
+export function tidyGroups(combat: Pick<Combat, 'combatants' | 'groups'>) {
+  const counts = new Map<string, number>()
+  for (const c of combat.combatants) if (c.kind === 'monster' && c.groupId) counts.set(c.groupId, (counts.get(c.groupId) ?? 0) + 1)
+  const kept = (combat.groups ?? []).filter((g) => (counts.get(g.id) ?? 0) >= 2)
+  const keptIds = new Set(kept.map((g) => g.id))
+  for (const c of combat.combatants) if (c.kind === 'monster' && c.groupId && !keptIds.has(c.groupId)) delete c.groupId
+  if (kept.length) combat.groups = kept
+  else delete combat.groups
+  combat.combatants = keepGroupsTogether(combat.combatants)
 }

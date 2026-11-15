@@ -8,7 +8,6 @@ import {
   previousTurn,
   sixSaves,
   sortByInitiative,
-  turnGroups,
   type Combat,
   type Combatant,
 } from './combat'
@@ -145,7 +144,7 @@ describe('the six saves', () => {
 })
 
 describe('turns and Rounds', () => {
-  const combat = (combatants: Combatant[], activeId: string, round = 1, grouped = false): Combat => ({ round, activeId, grouped, combatants })
+  const combat = (combatants: Combatant[], activeId: string, round = 1): Combat => ({ round, activeId, combatants })
   const alive = () => false
   const three = [pc('a', 20), monster('b', 15, 0), pc('c', 10)]
 
@@ -182,24 +181,24 @@ describe('turns and Rounds', () => {
     expect(nextTurn(combat(order, 'm', 3), () => true)).toEqual({ round: 3, activeId: 'm' })
   })
 
-  describe('grouped by Stat Block', () => {
-    const order = [pc('a', 20), monster('g1', 12, 2), monster('g2', 12, 2), monster('w1', 12, 2, 'wolf'), pc('b', 5)]
+  describe('a Group (ADR-0015)', () => {
+    const order = [pc('a', 20), { ...monster('g1', 12, 2), groupId: 'G' }, { ...monster('g2', 12, 2), groupId: 'G' }, { ...monster('w1', 12, 2, 'wolf'), groupId: 'G' }, pc('b', 5)]
 
-    it('gives the adjacent Tokens of one Stat Block one turn, named by its first Combatant', () => {
-      expect(turnGroups(order, true).map(ids)).toEqual([['a'], ['g1', 'g2'], ['w1'], ['b']])
-      expect(nextTurn(combat(order, 'a', 1, true), alive)).toEqual({ round: 1, activeId: 'g1' })
-      expect(nextTurn(combat(order, 'g1', 1, true), alive)).toEqual({ round: 1, activeId: 'w1' })
+    it('gives each member its own turn: Next walks through the members, then on to the next Combatant', () => {
+      expect(nextTurn(combat(order, 'a'), alive)).toEqual({ round: 1, activeId: 'g1' })
+      expect(nextTurn(combat(order, 'g1'), alive)).toEqual({ round: 1, activeId: 'g2' })
+      expect(nextTurn(combat(order, 'w1'), alive)).toEqual({ round: 1, activeId: 'b' })
     })
 
-    it('skips a group only when all of it is Dead, and names its turn by a living member', () => {
+    it('Previous walks back the same way', () => {
+      expect(previousTurn(combat(order, 'b'), alive)).toEqual({ round: 1, activeId: 'w1' })
+      expect(previousTurn(combat(order, 'g2'), alive)).toEqual({ round: 1, activeId: 'g1' })
+    })
+
+    it('skips Dead members: the first living member is active when the Group’s turn comes', () => {
       const g1Dead = (c: Combatant) => c.id === 'g1'
-      expect(nextTurn(combat(order, 'a', 1, true), g1Dead)).toEqual({ round: 1, activeId: 'g2' })
-      const bothDead = (c: Combatant) => c.id === 'g1' || c.id === 'g2'
-      expect(nextTurn(combat(order, 'a', 1, true), bothDead)).toEqual({ round: 1, activeId: 'w1' })
-    })
-
-    it('gives each Token its own turn when not grouped', () => {
-      expect(turnGroups(order, false).map(ids)).toEqual([['a'], ['g1'], ['g2'], ['w1'], ['b']])
+      expect(nextTurn(combat(order, 'a'), g1Dead)).toEqual({ round: 1, activeId: 'g2' })
+      expect(previousTurn(combat(order, 'g2'), g1Dead)).toEqual({ round: 1, activeId: 'a' })
     })
   })
 })
