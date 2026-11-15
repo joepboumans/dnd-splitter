@@ -11,7 +11,7 @@ import {
   previousTurn,
   refreshAtTurnStart,
   sortByInitiative,
-  activeTurn,
+  activeCombatant,
   type Combat,
   type Combatant,
   type CombatGroup,
@@ -750,7 +750,7 @@ export class Session {
         const before = combat.activeId
         Object.assign(combat, step(combat, (c) => this.isDead(c)))
         // A turn starting gives back its reaction, legendary actions and lair action; stepping back never does.
-        if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(activeTurn(combat))
+        if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(activeCombatant(combat))
         this.stepDurations(combat, command.type === 'nextTurn')
         return {}
       }
@@ -1016,13 +1016,13 @@ export class Session {
   private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
     const sent = new Map(sentTokens.map((t) => [t.id, t]))
     const shown = new Set(combat.shownIds ?? [])
-    const active = activeTurn(combat)
+    const active = activeCombatant(combat)
     const combatants: StripCombatantView[] = []
     for (const c of combat.combatants) {
       if (c.kind === 'monster' && !shown.has(c.id)) continue
       const facts = this.combatantFacts(c)
       const groupId = (c.kind === 'monster' && c.groupId) || null
-      const base = { id: c.id, kind: c.kind, active: active.includes(c), conditions: conditions[c.id] ?? [], dead: facts.dead, groupId }
+      const base = { id: c.id, kind: c.kind, active: c === active, conditions: conditions[c.id] ?? [], dead: facts.dead, groupId }
       if (c.kind !== 'monster') {
         combatants.push({ ...base, name: facts.name, health: null })
         continue
@@ -1477,19 +1477,19 @@ export class Session {
   }
 
   private combatView(combat: Combat): CombatView {
-    const active = activeTurn(combat)
+    const active = activeCombatant(combat)
     const none = { reactionUsed: null, legendary: null }
     return {
       round: combat.round,
       groups: (combat.groups ?? []).map((g): GroupView => {
         const members = groupMembers(combat.combatants, g.id)
-        return { ...groupSummary(g, members, (m) => this.statBlockOfCombatant(m).name), active: members.some((m) => active.includes(m)) }
+        return { ...groupSummary(g, members, (m) => this.statBlockOfCombatant(m).name), active: members.some((m) => m === active) }
       }),
       combatants: combat.combatants.map((c): CombatantView => {
         const { name, token, hp, health, dead } = this.combatantFacts(c)
         const groupId = (c.kind === 'monster' && c.groupId) || null
         const isNew = c.kind === 'monster' && !!c.isNew
-        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: active.includes(c), conditions: this.conditionViews(combat, c.id), dead, groupId, isNew }
+        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: c === active, conditions: this.conditionViews(combat, c.id), dead, groupId, isNew }
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
           return { ...base, ...none, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
@@ -1576,7 +1576,7 @@ export class Session {
       health,
       combatantId: combatant?.id ?? null,
       ...(combatant && {
-        marks: { active: activeTurn(this.prep.combat!).includes(combatant), health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
+        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
       }),
     }
   }
@@ -1591,7 +1591,7 @@ export class Session {
     if (!combatant) return view
     const { health } = this.combatantFacts(combatant)
     const shown = !combatant.healthHidden && (health === 'Bloodied' || health === 'Looking Rough' || health === 'Dead')
-    return { ...view, marks: { active: activeTurn(this.prep.combat!).includes(combatant), health: shown ? health : null } }
+    return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null } }
   }
 
   private marker(id: string): EffectMarker {
