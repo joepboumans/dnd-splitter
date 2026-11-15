@@ -127,3 +127,16 @@ plus notes on what the format cannot hold.
   `text`. Export writes an API page (`count`, `next`, `previous`, `results`) with every v1 field, using `""` or `null`
   where the Stat Block has nothing, plus `initiative_bonus` when the Stat Block has one; `text` goes into `desc`, speeds that are not plain feet are left out, and colour,
   lair actions and local images are left out.
+- **Improved Initiative**: reads the app's "export all data" file, taking only its creatures (`Creatures.<id>`, or the
+  older `ImprovedInitiative.Creatures.<id>` holding a JSON string) and leaving out player characters, encounters,
+  spells and settings. A plain list of Improved Initiative stat blocks, or a single one, also imports. The size comes
+  from the start of `Type` and the rest is the type line; a type line with no size (some exports write `undefined`)
+  makes the creature Medium, with a note. The brackets around the `AC` and `HP` notes are dropped, list fields
+  (speed, senses, languages, damage types) are joined with commas, and a feature's `Usage` is added to its name, such
+  as "Plague Breath (Recharge 5-6)". `InitiativeModifier`, when not 0, gives `initiativeBonus` as the Dex modifier plus
+  it, as Improved Initiative rolls it. A description paragraph that is only the legendary action intro sets how many
+  legendary actions per round; the rest of `Description`, mythic actions, conditions, custom fields and initiative
+  advantage are folded into `text`. A creature with 0 HP is skipped, and ability scores outside 1 to 30 are left out.
+  Export writes the shape of Improved Initiative's own export, a `Creatures` id list plus one `Creatures.<id>` stat
+  block each, with the standard legendary action intro in `Description`; colour, lair actions and local images are
+  left out, and a Stat Block without ability scores gets 10 in each.

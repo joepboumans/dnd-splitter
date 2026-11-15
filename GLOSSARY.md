@@ -120,7 +120,7 @@ The DM's collection of Stat Blocks, kept in one folder outside any Project: a `l
 _Avoid_: Bestiary, compendium, database, monster list
 
 **Library Schema**:
-DnD Splitter's own versioned JSON format for the Library. Other formats, such as 5etools and Open5e, are converted to and from it.
+DnD Splitter's own versioned JSON format for the Library. Other formats, such as 5etools, Open5e and Improved Initiative, are converted to and from it.
 _Avoid_: Library format, import format
 
 **Stat Block**:
