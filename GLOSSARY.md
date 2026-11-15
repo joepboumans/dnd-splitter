@@ -131,6 +131,10 @@ _Avoid_: Library format, import format
 One kind of monster or NPC in the Library: its name, size, AC, HP, speed, optional colour and Token Image, and free-text rules. Placing a Token copies its Stat Block into the Project; each Token keeps the copy it was placed with, and Tokens placed from the same unchanged Stat Block share one copy.
 _Avoid_: Creature, monster entry, template
 
+**Source**:
+Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks are identical (ADR-0021).
+_Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
+
 **Token**:
 A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area, unless it is hidden on its own (ADR-0016).
 _Avoid_: Mini, piece, figure, monster (for the thing on the Map)

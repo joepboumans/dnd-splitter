@@ -58,6 +58,7 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | `initiativeBonus` | no | A whole number, such as `5` or `-1`: the initiative bonus a 2024 stat block prints. Initiative rolls use it instead of the Dex modifier; ties are still broken by Dex (ADR-0015). Left out, the Dex modifier is used. |
 | `legendaryActionsPerRound` | no | How many legendary actions it takes; 3 when left out. The combat tracker counts them down each round. |
 | `lairActions` | no | A list of `{ "name", "text" }` for the Stat Block's lair, such as `[{ "name": "Magma Eruption", "text": "Magma erupts …" }]`. In Combat they join the Lair's list under the NPC's name (ADR-0013). |
+| `source` | no | Where the Stat Block came from, such as `"SRD 5.1 · CC-BY-4.0, via Open5e"`. Shown small under the name. Imports fill it when the format says (ADR-0021); it is left out when deciding whether two Stat Blocks are identical. |
 | `colour` | no | `#rrggbb`, the Token's colour when it has no image. |
 | `image` | no | A web URL, or a path inside the Library folder. |
 | `text` | no | Free-text notes that fit no section. Line breaks are kept. |
