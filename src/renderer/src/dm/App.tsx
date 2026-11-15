@@ -14,7 +14,7 @@ import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './plac
 import { ContextPanel } from './panels'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
-import { closeTracker, detailView, detailWindowFloats, initialTrackerVisibility, toggleTracker, trackerAfterModel, type TrackerModelFacts } from './combatTracker'
+import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, toggleTracker, trackerAfterModel, type TrackerModelFacts } from './combatTracker'
 import { LibraryDrawer } from './LibraryDrawer'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
@@ -121,7 +121,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Shift+N', action: 'Previous turn, selecting that Combatant the same way' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
       { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
-      { keys: 'Drag a Combat Tracker row', action: 'Move it in the turn order, keeping its initiative' },
+      { keys: 'Drag a Combat Tracker row', action: 'Move it in the turn order, keeping its initiative. Onto a Group (its header or a member) it joins that Group; a member dragged out of its Group leaves it' },
+      { keys: 'Ctrl-click / Shift-click a row', action: 'Select several monster rows (Shift: every row between); the detail window shows the one clicked' },
+      { keys: 'G', action: 'Group: join the selected monsters into a Group, which rolls initiative once (d20 + their average modifier). Each member still takes its own turn; Ungroup on its header splits it. Groups end with Combat' },
       { keys: 'Esc / click empty Map', action: 'Close the detail window' },
       { keys: '-7 / +5 in the HP box, Enter', action: 'Damage (temp HP soaks it first) or heal a monster, on its row or in its detail window; in or out of Combat' },
     ],
@@ -339,6 +341,13 @@ export function App() {
     [dispatch],
   )
 
+  /** The Group button and G (ADR-0015): joins the selected monster rows in Combat into a Group. */
+  const groupSelected = useCallback(() => {
+    const m = modelRef.current
+    const ids = m ? groupableCombatants(m, selectionRef.current) : []
+    if (ids.length >= 2) dispatch({ type: 'groupCombatants', combatantIds: ids })
+  }, [dispatch])
+
   const toggleHelp = useCallback(() => setOpenDialog((open) => (open === 'help' ? null : 'help')), [])
 
   const send = useCallback(() => {
@@ -405,6 +414,9 @@ export function App() {
         setLibraryOpen((open) => !open)
       } else if (e.key.toLowerCase() === 't' && !ctrl && !e.altKey) {
         setTracker(toggleTracker)
+      } else if (e.key.toLowerCase() === 'g' && !ctrl && !e.altKey) {
+        // Groups (ADR-0015): the selected monster rows; does nothing with fewer than two.
+        groupSelected()
       } else if (e.key.toLowerCase() === 'n' && !ctrl && !e.altKey) {
         // Combat turns (ADR-0013); does nothing outside Combat.
         if (m?.combat) turn(e.shiftKey ? -1 : 1)
@@ -415,7 +427,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, centreOnMyView, send, setSelection, toggleHelp, turn])
+  }, [dispatch, centreOnMyView, send, setSelection, toggleHelp, turn, groupSelected])
 
   useEffect(() => {
     if (!error) return
@@ -539,6 +551,8 @@ export function App() {
               setSelection={setSelection}
               onTurn={turn}
               onStartCombat={startCombat}
+              onGroup={groupSelected}
+              canGroup={groupableCombatants(model, selection).length >= 2}
               onClose={() => setTracker(closeTracker())}
               width={panelWidths.combatTracker}
             />

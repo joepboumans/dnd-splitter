@@ -183,6 +183,13 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .tracker-row:hover { border-color: var(--muted); }
 .tracker-row.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: #16303a; }
 .tracker-row.selected { outline: 2px solid var(--gold); outline-offset: 1px; }
+.tracker-row.turn:not(.active) { border-color: var(--accent); }
+.tracker-row.in-group { margin-left: 12px; }
+.group-header { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); }
+.group-header.turn { border-color: var(--accent); color: var(--text); }
+.group-header .group-name { flex: 1; min-width: 0; background: transparent; border: 1px solid transparent; font-weight: 600; color: inherit; }
+.group-header .group-name:hover, .group-header .group-name:focus { border-color: var(--line); }
+.group-header .row-init .initiative { width: 3.2em; }
 .tracker-row.dead { opacity: 0.5; }
 .tracker-row.dead .row-name { text-decoration: line-through; }
 .tracker-row.dragging { opacity: 0.4; }

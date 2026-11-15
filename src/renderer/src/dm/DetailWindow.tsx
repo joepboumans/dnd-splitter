@@ -75,6 +75,11 @@ function CombatantControls({ combat, combatant: c, dispatch }: { combat: CombatV
         >
           <Tag size={12} /> Conditions
         </button>
+        {c.groupId && (
+          <button className="small" aria-label={`Take ${c.name} out of its Group`} title="Leave the Group: it keeps its initiative and goes right after the Group" onClick={() => dispatch({ type: 'leaveGroup', combatantId: c.id })}>
+            Leave Group
+          </button>
+        )}
         <button className="small" aria-label={`Take ${c.name} out of combat`} title="Take out of combat" onClick={() => dispatch({ type: 'removeCombatant', combatantId: c.id })}>
           <X size={12} /> Out of combat
         </button>
