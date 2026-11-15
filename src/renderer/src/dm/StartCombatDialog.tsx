@@ -2,9 +2,10 @@
 // highest first, Groups, the Lair and Add PC. The rules are in core/combatSetup.ts; this only draws them, dispatches
 // `addPc` from its Add PC box and `startCombat` on Begin.
 import { Castle, Dices, EyeOff, Group, Swords, Ungroup, User, UserPlus } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import {
   addSetupPc,
+  dropSetupRow,
   groupSetupRows,
   newCombatSetup,
   placeSetupRow,
@@ -20,9 +21,11 @@ import {
   type SetupGroupView,
   type SetupRow,
 } from '../../../core/combatSetup'
+import type { DropOn } from '../../../core/dragOrder'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { Dialog } from './dialogs'
+import { DragGrip } from './DragGrip'
 import { clickModifiers, clickToSelect, type MultiSelection } from './multiSelect'
 
 const rollD20 = () => 1 + Math.floor(Math.random() * 20)
@@ -89,6 +92,12 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
       setError(null)
       return true
     })
+  // The row being dragged by its grip (ADR-0016); dropping it calls `dropSetupRow`.
+  const [dragged, setDragged] = useState<string | null>(null)
+  const drop = (on: DropOn) => {
+    if (dragged) change((s) => dropSetupRow(s, dragged, on))
+    setDragged(null)
+  }
   const missing = setupPcsWithoutInitiative(setup)
   const begin = () =>
     void dispatch(startCombatCommand(setup)).then((r) => {
@@ -112,7 +121,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
     <Dialog title="Start combat" onClose={onClose} className="start-combat">
       <div ref={bodyRef} className="start-combat-body">
         <p className="muted small">
-          Untick who sits this fight out; they wait under Not in combat. A row moves to its place by initiative when you leave its box. Ctrl- or Shift-click
+          Untick who sits this fight out; they wait under Not in combat. A row moves to its place by initiative when you leave its box; drag its grip (⋮⋮) to put it anywhere, and Begin keeps this order. Ctrl- or Shift-click
           monster names, then Group (G), to give them one initiative roll.
         </p>
         <ul className="setup-rows" aria-label="Combatants">
@@ -127,6 +136,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 onRename={(name) => change((s) => renameSetupGroup(s, l.group.id, name))}
                 onUngroup={() => change((s) => ungroupSetup(s, l.group.id))}
                 onTab={tabBetweenBoxes}
+                onDrop={() => drop({ groupId: l.group.id })}
               />
             ) : (
               <SetupRowItem
@@ -142,6 +152,10 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 onLeave={() => change((s) => placeSetupRow(s, l.row.id))}
                 onReroll={() => change((s) => rerollSetup(s, l.row.id, rollD20))}
                 onTab={tabBetweenBoxes}
+                dragging={dragged === l.row.id}
+                onDragStart={() => setDragged(l.row.id)}
+                onDragEnd={() => setDragged(null)}
+                onDrop={() => drop({ rowId: l.row.id })}
               />
             ),
           )}
@@ -234,6 +248,10 @@ function SetupRowItem({
   onLeave,
   onReroll,
   onTab,
+  dragging,
+  onDragStart,
+  onDragEnd,
+  onDrop,
 }: {
   row: SetupRow
   inGroup: boolean
@@ -246,10 +264,15 @@ function SetupRowItem({
   onLeave: () => void
   onReroll: () => void
   onTab: (e: KeyboardEvent<HTMLInputElement>) => void
+  dragging: boolean
+  onDragStart: () => void
+  onDragEnd: () => void
+  onDrop: () => void
 }) {
-  const classes = ['setup-row', r.kind, inGroup && 'in-group', !r.takesPart && 'sits-out', picked && 'selected'].filter(Boolean).join(' ')
+  const classes = ['setup-row', r.kind, inGroup && 'in-group', !r.takesPart && 'sits-out', picked && 'selected', dragging && 'dragging'].filter(Boolean).join(' ')
   return (
-    <li className={classes} aria-label={r.name} data-row-id={r.id}>
+    <li className={classes} aria-label={r.name} data-row-id={r.id} {...dropZone(onDrop)}>
+      <DragGrip name={r.name} onDragStart={onDragStart} onDragEnd={onDragEnd} />
       <input type="checkbox" checked={r.takesPart} aria-label={`${r.name} takes part`} title="Takes part" onChange={(e) => onTakesPart(e.target.checked)} />
       {inGroup ? (
         <span className="setup-init-gap" />
@@ -303,6 +326,7 @@ function SetupGroupHeader({
   onRename,
   onUngroup,
   onTab,
+  onDrop,
 }: {
   group: SetupGroupView
   onInitiative: (n: number | null) => void
@@ -311,10 +335,17 @@ function SetupGroupHeader({
   onRename: (name: string) => void
   onUngroup: () => void
   onTab: (e: KeyboardEvent<HTMLInputElement>) => void
+  onDrop: () => void
 }) {
   const [name, setName] = useState(group.name === group.defaultName ? '' : group.name)
   return (
-    <li className="group-header setup-group" aria-label={`Group ${group.name}`}>
+    <li
+      className="group-header setup-group"
+      aria-label={`Group ${group.name}`}
+      title="Drop a monster here to add it to the Group; a PC dropped here lands above it"
+      {...dropZone(onDrop)}
+    >
+      <span className="drag-grip-gap" />
       <span className="setup-check-gap" />
       <InitiativeBox value={group.initiative} label={`Initiative of ${group.name}`} allowEmpty={false} onSet={onInitiative} onLeave={onLeave} onTab={onTab} />
       <button className="icon small" aria-label={`Reroll ${group.name}`} title="Reroll: d20 + the members’ average modifier, rounded up" onClick={onReroll}>
@@ -361,6 +392,17 @@ function AddPcRow({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
       </button>
     </li>
   )
+}
+
+/** Lets a dragged row be dropped on this line. */
+function dropZone(onDrop: () => void) {
+  return {
+    onDragOver: (e: DragEvent) => e.preventDefault(),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault()
+      onDrop()
+    },
+  }
 }
 
 function signed(n: number): string {

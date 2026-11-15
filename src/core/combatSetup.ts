@@ -1,7 +1,8 @@
 // The Start combat screen (ADR-0015, ADR-0016): who takes part, their initiatives (monsters pre-rolled, PCs typed),
 // Groups and the Lair, in initiative order, set up before Begin turns it into one `startCombat` command. Pure rules; the
 // dialog keeps the state.
-import { initiativeModifier, LAIR_INITIATIVE, LAIR_NAME } from './combat'
+import { initiativeModifier, LAIR_INITIATIVE, LAIR_NAME, LAIR_ORDER_KEY } from './combat'
+import { dropAction, moveInOrder, type DropOn } from './dragOrder'
 import { groupInitiativeModifier, groupMembers, groupsKept, groupSummary, rollGroupInitiative, type GroupSummary } from './groups'
 import type { StatBlock } from './library'
 import type { Command } from './types'
@@ -21,8 +22,8 @@ export interface CombatSetupInput {
   projectLairActions: number
 }
 
-/** The Lair's row id. */
-export const SETUP_LAIR_ID = 'lair'
+/** The Lair's row id, which is also how Begin's `order` names it. */
+export const SETUP_LAIR_ID = LAIR_ORDER_KEY
 
 export interface SetupRow {
   kind: 'monster' | 'pc' | 'lair'
@@ -231,6 +232,36 @@ export function groupSetupRows(setup: CombatSetup, ids: string[], rollD20: Roll)
   return placeSetupRow(grouped, members[0].id)
 }
 
+/**
+ * Drops row `id` where the DM let go of it (ADR-0016), by the drag rule shared with the Combat Tracker (`dropAction`):
+ * only the order changes, never an initiative, except that a monster joining a Group takes the Group's. A member dragged
+ * out of its Group leaves it and goes right after it.
+ */
+export function dropSetupRow(setup: CombatSetup, id: string, on: DropOn): CombatSetup {
+  const action = dropAction(setup.rows, id, on)
+  if (!action) return setup
+  if ('join' in action) {
+    const initiative = groupMembers(setup.rows, action.join)[0].initiative
+    const joined = setup.rows.map((r) => (r.id === id ? { ...r, groupId: action.join, initiative } : r))
+    return tidy({ ...setup, rows: afterGroup(joined, action.join, id) })
+  }
+  const { order, left } = moveInOrder(setup.rows, id, action.moveTo, (r) => r.groupId)
+  if (!left) return { ...setup, rows: blocks(order).flat() }
+  const out = order.map((r) => (r.id === id ? { ...r, groupId: null } : r))
+  return tidy({ ...setup, rows: afterGroup(out, left, id) })
+}
+
+/** `rows` with row `id` moved to right after Group `groupId`'s last other member. */
+function afterGroup(rows: SetupRow[], groupId: string, id: string): SetupRow[] {
+  const moved = rows.find((r) => r.id === id)!
+  const rest = rows.filter((r) => r !== moved)
+  let last = -1
+  rest.forEach((r, i) => {
+    if (r.groupId === groupId) last = i
+  })
+  return [...rest.slice(0, last + 1), moved, ...rest.slice(last + 1)]
+}
+
 /** Ends a Group; its members keep its initiative. */
 export function ungroupSetup(setup: CombatSetup, groupId: string): CombatSetup {
   return {
@@ -275,7 +306,11 @@ export function setupPcsWithoutInitiative(setup: CombatSetup): number {
   return setup.rows.filter((r) => r.kind === 'pc' && r.takesPart && r.initiative === null).length
 }
 
-/** What Begin dispatches: the ticked Tokens and PCs with their initiatives, the Groups and the Lair. */
+/**
+ * What Begin dispatches: the ticked Tokens and PCs with their initiatives, the Groups and the Lair, and `order`: the
+ * ticked rows top to bottom as the screen shows them (the Lair's as `'lair'`, while it joins), so Combat starts in the
+ * order the DM dragged them into (ADR-0016).
+ */
 export function startCombatCommand(setup: CombatSetup): Extract<Command, { type: 'startCombat' }> {
   const ticked = setup.rows.filter((r) => r.takesPart)
   const alone = ticked.filter((r) => !r.groupId)
@@ -292,5 +327,6 @@ export function startCombatCommand(setup: CombatSetup): Extract<Command, { type:
     groups,
     initiatives,
     lair: row(setup, SETUP_LAIR_ID).takesPart,
+    order: setupLines(setup).flatMap((l) => (l.kind === 'row' && l.row.takesPart ? [l.row.id] : [])),
   }
 }

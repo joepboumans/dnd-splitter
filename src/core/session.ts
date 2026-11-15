@@ -7,6 +7,7 @@ import {
   LAIR_INITIATIVE,
   LAIR_NAME,
   nextTurn,
+  inGivenOrder,
   placeByInitiative,
   previousTurn,
   refreshAtTurnStart,
@@ -21,6 +22,7 @@ import {
   type MonsterCombatant,
   type PcCombatant,
 } from './combat'
+import { moveInOrder } from './dragOrder'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
@@ -689,18 +691,12 @@ export class Session {
       case 'moveCombatant': {
         const combat = this.combat()
         const c = this.combatant(command.combatantId)
-        const rest = combat.combatants.filter((x) => x !== c)
-        const at = Math.max(0, Math.min(rest.length, Math.round(command.toIndex)))
-        combat.combatants = [...rest.slice(0, at), c, ...rest.slice(at)]
+        const { order, left } = moveInOrder(combat.combatants, c.id, command.toIndex, (x) => (x.kind === 'monster' ? (x.groupId ?? null) : null))
+        combat.combatants = order
         // Dragged away from the rest of its Group, it leaves it and goes right after it (ADR-0015).
-        if (c.kind === 'monster' && c.groupId) {
-          const groupId = c.groupId
-          const i = combat.combatants.indexOf(c)
-          const beside = [combat.combatants[i - 1], combat.combatants[i + 1]]
-          if (!beside.some((x) => x?.kind === 'monster' && x.groupId === groupId)) {
-            delete c.groupId
-            combat.combatants = placeAfterGroup(combat.combatants, groupId, c.id)
-          }
+        if (left && c.kind === 'monster') {
+          delete c.groupId
+          combat.combatants = placeAfterGroup(combat.combatants, left, c.id)
         }
         tidyGroups(combat)
         return {}
@@ -1282,6 +1278,8 @@ export class Session {
     this.addToCombat(combat, [...ids, ...groups.flatMap((g) => g.tokenIds)], pcIds, { groups, initiatives: command.initiatives })
     // The Project's own lair actions bring in the Lair even when no Token has any; it may take the first turn.
     this.joinLair(combat)
+    if (command.order) combat.combatants = inGivenOrder(combat.combatants, command.order)
+    tidyGroups(combat)
     this.startFromTop(combat)
     return {}
   }

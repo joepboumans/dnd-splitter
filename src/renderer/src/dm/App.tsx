@@ -125,7 +125,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Shift+N', action: 'Previous turn, selecting that Combatant the same way' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
       { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
-      { keys: 'Drag a Combat Tracker row', action: 'Move it in the turn order, keeping its initiative. Onto a Group (its header or a member) it joins that Group; a member dragged out of its Group leaves it' },
+      { keys: 'Drag a row\'s grip (⋮⋮)', action: 'On the Start combat screen and in the Combat Tracker during Combat: move it in the order, keeping its initiative (typing a new one later moves it by initiative again). A monster dropped on a Group (its header or a member) joins it; a PC or the Lair dropped on a header lands above the Group; a member dragged out of its Group leaves it. Begin keeps the order of the Start combat screen' },
       { keys: 'Ctrl-click / Shift-click a row', action: 'Select several monster rows (Shift: every row between); the detail window shows the one clicked' },
       { keys: 'G', action: 'Group: join the selected monsters into a Group, which rolls initiative once (d20 + their average modifier). Each member still takes its own turn; Ungroup on its header splits it. Groups end with Combat' },
       { keys: 'Esc / click empty Map', action: 'Close the detail window' },

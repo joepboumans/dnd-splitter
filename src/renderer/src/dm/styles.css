@@ -192,7 +192,12 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .group-header .row-init .initiative { width: 3.2em; }
 .tracker-row.dead { opacity: 0.5; }
 .tracker-row.dead .row-name { text-decoration: line-through; }
-.tracker-row.dragging { opacity: 0.4; }
+.tracker-row.dragging, .setup-row.dragging { opacity: 0.4; }
+/* The grip a row is dragged by (ADR-0016). */
+.drag-grip { flex: none; width: 1em; cursor: grab; color: var(--muted); user-select: none; text-align: center; letter-spacing: -0.3em; }
+.drag-grip:hover { color: inherit; }
+.drag-grip:active { cursor: grabbing; }
+.drag-grip-gap { flex: none; width: 1em; }
 .tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--gold); }
 .tracker-row.pc .row-name { font-style: italic; }
 .tracker-row .saves-line { margin: 2px 0 0; color: var(--muted); }

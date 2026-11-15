@@ -9,6 +9,7 @@ import { HpBox, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounte
 import { dropCommand, isRowSelected, selectRow, trackerRows, type DropTarget, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConditionChips, EndedNotice } from './ConditionsEditor'
+import { DragGrip } from './DragGrip'
 import type { Selection } from './selectTool'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
@@ -37,7 +38,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
   const { rows, notInCombat } = trackerRows(model)
   const [dragged, setDragged] = useState<CombatantView | null>(null)
   const drop = (target: DropTarget) => {
-    const command = dragged && dropCommand(dragged, target)
+    const command = dragged && dropCommand(rows, dragged, target)
     if (command) dispatch(command)
     setDragged(null)
   }
@@ -59,7 +60,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
       onSelect={(e) => setSelection(selectRow(r, selection, list, clickModifiers(e)))}
       onDragStart={index === null || !r.combatant ? undefined : () => setDragged(r.combatant)}
       onDragEnd={() => setDragged(null)}
-      onDrop={index === null ? undefined : () => drop({ row: r, index })}
+      onDrop={index === null ? undefined : () => drop({ row: r })}
     />
   )
   // During Combat a Group's header row goes above its first member (ADR-0015).
@@ -224,7 +225,7 @@ function GroupHeader({ group, first, dispatch, onDrop }: { group: GroupView; fir
     <li
       className={`group-header${group.active ? ' turn' : ''}`}
       aria-label={`Group ${group.name}`}
-      title={`${group.name}: one initiative roll, each member takes its own turn.\nDrop a monster here to add it; drag a member out to take it out`}
+      title={`${group.name}: one initiative roll, each member takes its own turn.\nDrop a monster here to add it (a PC lands above the Group); drag a member out to take it out`}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
@@ -281,17 +282,8 @@ function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSele
       className={classes}
       aria-label={r.name}
       aria-current={r.active ? 'step' : undefined}
-      draggable={!!onDragStart}
-      title={`${r.name}${r.dead ? ' (Dead)' : ''}\nClick to open its details${r.tokenId ? '; Ctrl- or Shift-click to select several to Group' : ''}${onDragStart ? '; drag to reorder, onto a Group to add it' : ''}`}
+      title={`${r.name}${r.dead ? ' (Dead)' : ''}\nClick to open its details${r.tokenId ? '; Ctrl- or Shift-click to select several to Group' : ''}${onDragStart ? '; drag its grip (⋮⋮) to reorder, onto a Group to add it' : ''}`}
       onClick={onSelect}
-      onDragStart={
-        onDragStart &&
-        ((e) => {
-          e.dataTransfer.effectAllowed = 'move'
-          onDragStart()
-        })
-      }
-      onDragEnd={onDragEnd}
       onDragOver={onDrop && ((e) => e.preventDefault())}
       onDrop={
         onDrop &&
@@ -302,6 +294,7 @@ function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSele
       }
     >
       <div className="tracker-row-main">
+        {onDragStart && <DragGrip name={r.name} onDragStart={onDragStart} onDragEnd={onDragEnd} />}
         {inCombat && (
           <span className="row-init" title="Initiative">
             {r.initiative ?? '–'}
