@@ -129,7 +129,19 @@ _Avoid_: Library format, import format
 
 **Stat Block**:
 One kind of monster or NPC in the Library: its name, size, AC, HP, speed, optional colour and Token Image, and free-text rules. Placing a Token copies its Stat Block into the Project; each Token keeps the copy it was placed with, and Tokens placed from the same unchanged Stat Block share one copy.
-_Avoid_: Creature, monster entry, template
+_Avoid_: Creature, monster entry, template (that is a Feature Template)
+
+**Feature**:
+One named entry in a section of a Stat Block, such as a trait, an action, a bonus action, a reaction, a legendary action
+or a lair action: its name and text, and optionally its area and its Feature Template.
+_Avoid_: Ability (that is Str, Dex and so on), entry, power
+
+**Feature Template**:
+A Feature's wording with placeholders, such as `{atk:dex}` or `{dmg:1d6+str}`, that the app fills in from a Stat
+Block's ability scores, challenge and name, and fills in again when they change (ADR-0019). Some are worked out from the
+Features already in the Library, others are written by the DM and kept in the Library. A Stat Block keeps its own copy
+of each one it uses.
+_Avoid_: Ability template, macro, linked ability
 
 **Token**:
 A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area, unless it is hidden on its own (ADR-0016).
