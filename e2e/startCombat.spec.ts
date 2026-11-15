@@ -64,3 +64,36 @@ test('the Start combat screen: untick, type a PC initiative with Tab, Group, Beg
     await goblin4.getByRole('textbox', { name: 'Damage or heal Goblin 4' }).press('Enter')
     await expect(goblin4.getByText('new', { exact: true })).toHaveCount(0)
   }))
+
+test('with the Combat Tracker closed, Start combat is in the toolbar and Begin opens the tracker; Undo of End combat leaves it closed', () =>
+  withApp(async (_app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
+    }, png)
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    const toolbarStart = dm.locator('header.toolbar').getByRole('button', { name: 'Start combat' })
+    await expect(toolbarStart).toHaveCount(0)
+    await tracker.getByRole('button', { name: 'Close the Combat Tracker' }).click()
+    await expect(tracker).toHaveCount(0)
+
+    await toolbarStart.click()
+    await dm.getByRole('dialog', { name: 'Start combat' }).getByRole('button', { name: 'Begin' }).click()
+    await expect(tracker.getByText('Round 1')).toBeVisible()
+    await expect(toolbarStart).toHaveCount(0)
+
+    dm.once('dialog', (d) => void d.accept())
+    await tracker.getByRole('button', { name: 'End combat' }).click()
+    await expect(tracker.getByText('Round 1')).toHaveCount(0)
+    await tracker.getByRole('button', { name: 'Close the Combat Tracker' }).click()
+    await dm.getByRole('button', { name: 'Undo' }).click()
+    // Combat is back, but only Start combat reopens the tracker.
+    await expect(dm.getByRole('button', { name: 'Redo' })).toBeEnabled()
+    await expect(toolbarStart).toHaveCount(0)
+    await expect(tracker).toHaveCount(0)
+  }))

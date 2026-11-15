@@ -25,8 +25,11 @@ import { clickModifiers, clickToSelect, type MultiSelection } from './multiSelec
 
 const rollD20 = () => 1 + Math.floor(Math.random() * 20)
 
-/** The dialog Start combat opens. Begin starts Round 1 and closes it; Esc or Cancel leaves Combat unstarted. */
-export function StartCombatDialog({ model, dispatch, onClose }: { model: DmScreenModel; dispatch: Dispatch; onClose: () => void }) {
+/**
+ * The dialog Start combat opens. Begin starts Round 1, calls `onBegun` and closes it; Esc or Cancel leaves Combat
+ * unstarted.
+ */
+export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model: DmScreenModel; dispatch: Dispatch; onBegun: () => void; onClose: () => void }) {
   const [setup, setSetup] = useState<CombatSetup>(() =>
     newCombatSetup({ tokens: model.tokens, pcs: model.pcs, projectLairActions: model.lairActions.length }, rollD20),
   )
@@ -67,8 +70,10 @@ export function StartCombatDialog({ model, dispatch, onClose }: { model: DmScree
   }, [])
   const begin = () =>
     void dispatch(startCombatCommand(setup)).then((r) => {
-      if (r.ok) onClose()
-      else setError(r.error)
+      if (r.ok) {
+        onBegun()
+        onClose()
+      } else setError(r.error)
     })
   // Tab and Shift+Tab move between the initiative boxes, top to bottom.
   const tabBetweenBoxes = (e: KeyboardEvent<HTMLInputElement>) => {

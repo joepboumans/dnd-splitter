@@ -14,19 +14,22 @@ export interface TrackerVisibility {
 /** What the open/close rules look at in a DM Screen model. */
 export interface TrackerModelFacts {
   tokenCount: number
-  inCombat: boolean
 }
 
 export const initialTrackerVisibility: TrackerVisibility = { open: false, closedByDm: false }
 
 /**
- * The Combat Tracker after a new model (`before` is the last one, null for the first): Combat starting always opens
- * it; otherwise it opens by itself once there is a Token, unless the DM closed it.
+ * The Combat Tracker after a new model: it opens by itself once there is a Token, unless the DM closed it. Combat
+ * coming back by Undo or Redo does not open it; only Start combat does ({@link openTracker}).
  */
-export function trackerAfterModel(state: TrackerVisibility, before: TrackerModelFacts | null, now: TrackerModelFacts): TrackerVisibility {
-  if (now.inCombat && !before?.inCombat) return { open: true, closedByDm: false }
-  if (!state.open && !state.closedByDm && now.tokenCount > 0) return { open: true, closedByDm: false }
+export function trackerAfterModel(state: TrackerVisibility, now: TrackerModelFacts): TrackerVisibility {
+  if (!state.open && !state.closedByDm && now.tokenCount > 0) return openTracker()
   return state
+}
+
+/** Opens the Combat Tracker: T on a closed one, and Start combat, which opens it even after the DM closed it. */
+export function openTracker(): TrackerVisibility {
+  return { open: true, closedByDm: false }
 }
 
 /** The close button. */
@@ -207,5 +210,5 @@ export function detailWindowFloats(space: number, detailWidth: number): boolean 
 
 /** T: opens a closed Combat Tracker, closes an open one as its close button does. */
 export function toggleTracker(state: TrackerVisibility): TrackerVisibility {
-  return state.open ? closeTracker() : { open: true, closedByDm: false }
+  return state.open ? closeTracker() : openTracker()
 }

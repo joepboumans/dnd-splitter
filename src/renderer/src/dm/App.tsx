@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Command, DmScreenModel, Point, ShapeInput, UnsentChanges } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
@@ -15,7 +15,7 @@ import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './plac
 import { ContextPanel } from './panels'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
-import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, toggleTracker, trackerAfterModel, type TrackerModelFacts } from './combatTracker'
+import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTracker'
 import { LibraryDrawer } from './LibraryDrawer'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
@@ -117,7 +117,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Combat',
     rows: [
-      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when Combat starts; once you close it, it stays closed' },
+      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat (from its header, or the toolbar while it is closed); once you close it, it stays closed' },
       { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed; a Lair checkbox when there are lair actions. Begin starts Round 1; the unticked wait under Not in combat, each with Add to combat' },
       { keys: 'Tab / Shift+Tab (Start combat)', action: 'Move down / up the initiative boxes' },
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
@@ -167,8 +167,6 @@ export function App() {
   const [libraryOpen, setLibraryOpen] = useState(false)
   /** Whether the Combat Tracker is open, and whether the DM closed it (ADR-0015). */
   const [tracker, setTracker] = useState(initialTrackerVisibility)
-  /** What the tracker's open/close rules saw in the last model. */
-  const trackerFactsRef = useRef<TrackerModelFacts | null>(null)
   /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
   const [mapAreaWidth, setMapAreaWidth] = useState(0)
   const mapAreaRef = useRef<HTMLDivElement>(null)
@@ -254,10 +252,7 @@ export function App() {
     const unsubscribers = [
       api.onDmModel((m) => {
         setModel(m)
-        const before = trackerFactsRef.current
-        const facts = { tokenCount: m.tokens.length, inCombat: !!m.combat }
-        trackerFactsRef.current = facts
-        setTracker((state) => trackerAfterModel(state, before, facts))
+        setTracker((state) => trackerAfterModel(state, { tokenCount: m.tokens.length }))
         // Next or Previous turn was sent: once its model arrives, select its new active Combatant.
         if (followTurnRef.current) {
           const followed = followTurnAfter(followTurnRef.current.from, m.combat ?? null, selectionRef.current)
@@ -479,7 +474,7 @@ export function App() {
   const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
-  /** Start combat, from the Combat Tracker's header: opens the Start combat screen (ADR-0015). */
+  /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
 
   return (
@@ -528,6 +523,12 @@ export function App() {
           >
             <Locate size={18} />
           </button>
+          {!tracker.open && model && !model.combat && (
+            // With the tracker closed its header's Start combat is out of reach; Begin opens the tracker (ADR-0015).
+            <button className="icon" aria-label="Start combat" onClick={startCombat} title={`Start combat\nPick who takes part, set initiatives and Groups, then Begin. Opens the Combat Tracker.`}>
+              <Swords size={18} />
+            </button>
+          )}
           {warning && (
             <button className="zoom-badge" onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="The Player Screen is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
               {warning}
@@ -635,7 +636,7 @@ export function App() {
           onClose={() => setOpenDialog(null)}
         />
       )}
-      {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => setTracker(openTracker())} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'help' && <HelpDialog sections={HELP_SECTIONS} onClose={() => setOpenDialog(null)} />}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
