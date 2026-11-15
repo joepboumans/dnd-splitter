@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 import type { StatBlock } from '../src/core/library'
 
@@ -39,7 +39,7 @@ async function placeFireBreath(app: ElectronApplication, dm: Page) {
   const { onPage } = await mapFit(dm)
 
   const sidebar = dm.locator('.sidebar')
-  await tracker.getByRole('button', { name: 'Start combat' }).click()
+  await startCombat(dm)
   await tracker.getByRole('listitem', { name: 'Adult Red Dragon 1', exact: true }).locator('.row-name').click()
   await dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Place Fire Breath' }).click()
 

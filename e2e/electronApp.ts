@@ -86,6 +86,14 @@ export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
   return tracker
 }
 
+/** Start combat from the Combat Tracker's header and Begin on the Start combat screen as it opens (ADR-0015). */
+export async function startCombat(dm: Page): Promise<void> {
+  await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('button', { name: 'Start combat' }).click()
+  const screen = dm.getByRole('dialog', { name: 'Start combat' })
+  await screen.getByRole('button', { name: 'Begin' }).click()
+  await expect(screen).toHaveCount(0)
+}
+
 /**
  * Where points of a `width` x `height` Map are on the DM Screen while the Map is fitted to the view (at 95%, centred),
  * as it is once it arrives: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page

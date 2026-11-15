@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { playerScreenSettings, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it, Sent. */
@@ -31,7 +31,7 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
 
     const strip = player.getByRole('list', { name: 'Turn Order Strip' })
     await expect(strip).toHaveCount(0)
-    await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('button', { name: 'Start combat' }).click()
+    await startCombat(dm)
     // Live: no Send needed.
     await expect(strip.getByRole('listitem')).toHaveCount(3)
     await expect(player.getByText('Round 1')).toBeVisible()
@@ -90,7 +90,7 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     await showPlayerScreen(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
-    await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('button', { name: 'Start combat' }).click()
+    await startCombat(dm)
 
     const strip = player.getByRole('list', { name: 'Turn Order Strip' })
     const cards = strip.getByRole('listitem')

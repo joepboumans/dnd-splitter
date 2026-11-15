@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { withApp } from './electronApp'
+import { startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the Combat Tracker runs a Combat: Start, N follows the turn, damage in the detail window, Undo, Esc', () =>
@@ -27,7 +27,7 @@ test('the Combat Tracker runs a Combat: Start, N follows the turn, damage in the
     await tracker.getByTitle('Add a PC to the Project; during Combat they join it').click()
     await tracker.getByRole('textbox', { name: 'New PC name' }).fill('Aria')
     await tracker.getByRole('textbox', { name: 'New PC name' }).press('Enter')
-    await tracker.getByRole('button', { name: 'Start combat' }).click()
+    await startCombat(dm)
 
     // During Combat the rows are the turn order.
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })

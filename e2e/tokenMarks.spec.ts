@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -25,7 +25,7 @@ test('Token marks: the DM sees the turn halo, players see Bloodied live until th
 
     // The Map was fitted to the canvas beside the open Combat Tracker.
     const { onPage } = await mapFit(dm)
-    await tracker.getByRole('button', { name: 'Start combat' }).click()
+    await startCombat(dm)
     await expect.poll(marks).toEqual({ active: true, health: null })
 
     // On its turn the Token has a gold halo outside its HP ring (a Small Token is 70 Map pixels across).
