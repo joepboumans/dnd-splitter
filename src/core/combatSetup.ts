@@ -1,7 +1,7 @@
 // The Start combat screen (ADR-0015): who takes part, their initiatives (monsters pre-rolled, PCs typed), Groups and the
 // Lair, set up before Begin turns it into one `startCombat` command. Pure rules; the dialog keeps the state.
 import { initiativeModifier } from './combat'
-import { defaultGroupName, groupInitiativeModifier } from './groups'
+import { groupMembers, groupsKept, groupSummary, rollGroupInitiative, type GroupSummary } from './groups'
 import type { StatBlock } from './library'
 import type { Command } from './types'
 
@@ -57,13 +57,7 @@ export interface CombatSetup {
 }
 
 /** A Group as the screen shows it. */
-export interface SetupGroupView {
-  id: string
-  name: string
-  defaultName: string
-  initiative: number
-  memberIds: string[]
-}
+export type SetupGroupView = GroupSummary
 
 /** One line of the screen: a Group header, its members just below it, then the rows not in a Group, in row order. */
 export type SetupLine = { kind: 'group'; group: SetupGroupView } | { kind: 'row'; row: SetupRow; inGroup: boolean }
@@ -102,13 +96,10 @@ function withRowOrGroup(setup: CombatSetup, id: string, change: Partial<SetupRow
 
 /** Ends the Groups left with fewer than two members; their last member keeps the initiative. */
 function tidy(setup: CombatSetup): CombatSetup {
-  const ended = setup.groups.filter((g) => setup.rows.filter((r) => r.groupId === g.id).length < 2).map((g) => g.id)
-  if (ended.length === 0) return setup
-  return {
-    ...setup,
-    groups: setup.groups.filter((g) => !ended.includes(g.id)),
-    rows: setup.rows.map((r) => (r.groupId && ended.includes(r.groupId) ? { ...r, groupId: null } : r)),
-  }
+  const kept = groupsKept(setup.groups, setup.rows)
+  if (kept.length === setup.groups.length) return setup
+  const keptIds = new Set(kept.map((g) => g.id))
+  return { ...setup, groups: kept, rows: setup.rows.map((r) => (r.groupId && !keptIds.has(r.groupId) ? { ...r, groupId: null } : r)) }
 }
 
 /** Ticks or unticks "takes part". An unticked monster leaves its Group. */
@@ -128,13 +119,12 @@ export function setSetupInitiative(setup: CombatSetup, id: string, initiative: n
 export function rerollSetup(setup: CombatSetup, id: string, rollD20: Roll): CombatSetup {
   const r = row(setup, id)
   if (r.modifier === null) throw new Error('Only a monster is rolled')
-  const members = r.groupId ? setup.rows.filter((x) => x.groupId === r.groupId) : [r]
-  return withRowOrGroup(setup, id, { initiative: rollD20() + groupOrOwnModifier(members) })
+  const members = r.groupId ? groupMembers(setup.rows, r.groupId) : [r]
+  return withRowOrGroup(setup, id, { initiative: rollGroupInitiative(modifiers(members), rollD20) })
 }
 
-function groupOrOwnModifier(members: SetupRow[]): number {
-  const mods = members.map((m) => m.modifier ?? 0)
-  return mods.length === 1 ? mods[0] : groupInitiativeModifier(mods)
+function modifiers(members: SetupRow[]): number[] {
+  return members.map((m) => m.modifier ?? 0)
 }
 
 /**
@@ -147,8 +137,8 @@ export function groupSetupRows(setup: CombatSetup, ids: string[], rollD20: Roll)
   if (members.some((m) => !m.takesPart)) throw new Error('Only monsters that take part go in a Group')
   if (members.length < 2) throw new Error('A Group needs two or more monsters')
   const groupCount = setup.groupCount + 1
-  const group: SetupGroup = { id: `setup-group-${groupCount}`}
-  const initiative = rollD20() + groupOrOwnModifier(members)
+  const group: SetupGroup = { id: `setup-group-${groupCount}` }
+  const initiative = rollGroupInitiative(modifiers(members), rollD20)
   const memberIds = new Set(members.map((m) => m.id))
   return tidy({
     ...setup,
@@ -174,9 +164,7 @@ export function renameSetupGroup(setup: CombatSetup, groupId: string, name: stri
 }
 
 function groupView(setup: CombatSetup, group: SetupGroup): SetupGroupView {
-  const members = setup.rows.filter((r) => r.groupId === group.id)
-  const defaultName = defaultGroupName(members.map((m) => m.statBlockName ?? m.name))
-  return { id: group.id, name: group.name ?? defaultName, defaultName, initiative: members[0].initiative ?? 0, memberIds: members.map((m) => m.id) }
+  return groupSummary(group, groupMembers(setup.rows, group.id), (m) => m.statBlockName ?? m.name)
 }
 
 /** The screen's lines: each Group's header at its first member's place, with its members below it. */
@@ -189,7 +177,7 @@ export function setupLines(setup: CombatSetup): SetupLine[] {
       shown.add(r.groupId)
       const group = groupView(setup, setup.groups.find((g) => g.id === r.groupId)!)
       lines.push({ kind: 'group', group })
-      for (const m of setup.rows.filter((x) => x.groupId === r.groupId)) lines.push({ kind: 'row', row: m, inGroup: true })
+      for (const m of groupMembers(setup.rows, r.groupId)) lines.push({ kind: 'row', row: m, inGroup: true })
     }
   }
   return lines

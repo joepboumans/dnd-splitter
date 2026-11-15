@@ -27,7 +27,7 @@ import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMar
 import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
-import { defaultGroupName, groupInitiativeModifier, groupMembers, placeAfterGroup, placeGroupByInitiative, tidyGroups } from './groups'
+import { groupMembers, groupSummary, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from './groups'
 import { boundaryAfter, stepTurnEnds, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
@@ -805,14 +805,14 @@ export class Session {
       }
       case 'setReactionUsed': {
         const c = this.combatant(command.combatantId)
-        if (c.kind !== 'monster' || !this.statBlockOf(this.token(c.tokenId)).reactions?.length) throw new Error('Only a monster with reactions has a reaction to tick')
+        if (c.kind !== 'monster' || !this.statBlockOfCombatant(c).reactions?.length) throw new Error('Only a monster with reactions has a reaction to tick')
         if (command.used) c.reactionUsed = true
         else delete c.reactionUsed
         return {}
       }
       case 'setLegendaryActionsUsed': {
         const c = this.combatant(command.combatantId)
-        const perRound = c.kind === 'monster' ? legendaryPerRound(this.statBlockOf(this.token(c.tokenId))) : null
+        const perRound = c.kind === 'monster' ? legendaryPerRound(this.statBlockOfCombatant(c)) : null
         if (c.kind !== 'monster' || perRound === null) throw new Error('Only a monster with legendary actions has legendary actions to count')
         if (!Number.isInteger(command.used) || command.used < 0 || command.used > perRound) throw new Error(`Legendary actions used must be 0 to ${perRound}`)
         if (command.used) c.legendaryUsed = command.used
@@ -1035,7 +1035,7 @@ export class Session {
       const seen = groupMembers(combat.combatants, g.id).filter((m) => shown.has(m.id))
       if (!seen.length) return []
       // A default name only from the members players have seen, so it never gives away one they have not.
-      return [{ id: g.id, name: g.name ?? defaultGroupName(seen.map((m) => this.statBlockOf(this.token(m.tokenId)).name)) }]
+      return [{ id: g.id, name: groupSummary(g, seen, (m) => this.statBlockOfCombatant(m).name).name }]
     })
     return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants, groups }
   }
@@ -1207,14 +1207,14 @@ export class Session {
    * Makes a Group (ADR-0015) of monster Combatants, taking them out of their old Groups: one roll of d20 + the average
    * of their initiative modifiers, and they go together in the turn order, in the order they had. Returns its id.
    */
-  private groupCombatants(combatantIds: string[], name?: string): string {
+  private groupCombatants(combatantIds: string[]): string {
     const combat = this.combat()
     const picked = new Set([...new Set(combatantIds)].map((id) => this.combatant(id)))
     if (picked.size < 2) throw new Error('A Group needs two or more Combatants')
     const members = combat.combatants.filter((c) => picked.has(c))
     if (!members.every((c): c is MonsterCombatant => c.kind === 'monster')) throw new Error('Only monsters can be grouped')
-    const group: CombatGroup = { id: this.newId('group'), ...(name?.trim() ? { name: name.trim() } : {}) }
-    const initiative = this.rollD20() + groupInitiativeModifier(members.map((m) => initiativeModifier(this.statBlockOf(this.token(m.tokenId)))))
+    const group: CombatGroup = { id: this.newId('group') }
+    const initiative = rollGroupInitiative(members.map((m) => initiativeModifier(this.statBlockOfCombatant(m))), this.rollD20)
     for (const m of members) {
       m.groupId = group.id
       m.initiative = initiative
@@ -1259,6 +1259,11 @@ export class Session {
     const statBlock = this.statBlocks.get(t.statBlockCopyId)
     if (!statBlock) throw new Error(`No Stat Block for the Token ${t.name}`)
     return statBlock
+  }
+
+  /** A monster Combatant's Stat Block, through its Token. */
+  private statBlockOfCombatant(c: MonsterCombatant): StatBlock {
+    return this.statBlockOf(this.token(c.tokenId))
   }
 
   /** A monster on 0 HP: still on the Map, but its turns are skipped. */
@@ -1321,7 +1326,7 @@ export class Session {
           const name = entry.spec.name?.trim()
           entry.group = { id: this.newId('group'), ...(name ? { name } : {}) }
           entry.initiative =
-            wholeOrNull(entry.spec.initiative) ?? this.rollD20() + groupInitiativeModifier(entry.tokens.map((m) => initiativeModifier(this.statBlockOf(m))))
+            wholeOrNull(entry.spec.initiative) ?? rollGroupInitiative(entry.tokens.map((m) => initiativeModifier(this.statBlockOf(m))), this.rollD20)
           combat.groups = [...(combat.groups ?? []), entry.group]
         }
         groupId = entry.group.id
@@ -1333,7 +1338,7 @@ export class Session {
     else for (const c of added) combat.combatants = placeByInitiative(combat.combatants, c)
     tidyGroups(combat)
     // A Token that brings lair actions brings in the Lair, or extends the one there.
-    if (added.some((c) => c.kind === 'monster' && this.statBlockOf(this.token(c.tokenId)).lairActions?.length)) this.joinLair(combat)
+    if (added.some((c) => c.kind === 'monster' && this.statBlockOfCombatant(c).lairActions?.length)) this.joinLair(combat)
     if (!combat.activeId) this.startFromTop(combat)
   }
 
@@ -1478,8 +1483,7 @@ export class Session {
       round: combat.round,
       groups: (combat.groups ?? []).map((g): GroupView => {
         const members = groupMembers(combat.combatants, g.id)
-        const defaultName = defaultGroupName(members.map((m) => this.statBlockOf(this.token(m.tokenId)).name))
-        return { id: g.id, name: g.name ?? defaultName, defaultName, initiative: members[0].initiative, memberIds: members.map((m) => m.id), active: members.some((m) => active.includes(m)) }
+        return { ...groupSummary(g, members, (m) => this.statBlockOfCombatant(m).name), active: members.some((m) => active.includes(m)) }
       }),
       combatants: combat.combatants.map((c): CombatantView => {
         const { name, token, hp, health, dead } = this.combatantFacts(c)
