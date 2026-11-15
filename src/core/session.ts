@@ -686,11 +686,15 @@ export class Session {
         const rest = combat.combatants.filter((x) => x !== c)
         const at = Math.max(0, Math.min(rest.length, Math.round(command.toIndex)))
         combat.combatants = [...rest.slice(0, at), c, ...rest.slice(at)]
-        // Dragged away from the rest of its Group, it leaves it.
+        // Dragged away from the rest of its Group, it leaves it and goes right after it (ADR-0015).
         if (c.kind === 'monster' && c.groupId) {
+          const groupId = c.groupId
           const i = combat.combatants.indexOf(c)
           const beside = [combat.combatants[i - 1], combat.combatants[i + 1]]
-          if (!beside.some((x) => x?.kind === 'monster' && x.groupId === c.groupId)) delete c.groupId
+          if (!beside.some((x) => x?.kind === 'monster' && x.groupId === groupId)) {
+            delete c.groupId
+            combat.combatants = placeAfterGroup(combat.combatants, groupId, c.id)
+          }
         }
         tidyGroups(combat)
         return {}
