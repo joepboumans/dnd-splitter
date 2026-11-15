@@ -241,6 +241,18 @@ describe('the Lair Combatant', () => {
     expect(order(session)).toEqual(['Lair', 'Goblin 1', 'Adult Red Dragon 1'])
   })
 
+  it('a Lair the DM took out stays out when another NPC with lair actions joins', () => {
+    const session = arena([10, 3, 5])
+    place(session, goblin, 150)
+    place(session, dragon, 450)
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'removeCombatant', combatantId: combatant(session, 'Lair').id })
+
+    place(session, dragon, 650)
+
+    expect(lairOf(session)).toEqual([])
+  })
+
   it('has one "used this round" tick, cleared at the start of its turn', () => {
     const session = arena([10, 3])
     place(session, goblin, 150)

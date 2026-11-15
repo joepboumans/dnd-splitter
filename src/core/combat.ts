@@ -137,6 +137,11 @@ export interface Combat {
   activeId: string | null
   /** In turn order. */
   combatants: Combatant[]
+  /**
+   * The DM left the Lair out (unticked at Begin, or took it out): Tokens with lair actions joining later do not bring it
+   * in, only the DM's own Add to combat of the Lair does (ADR-0015). Unset: the Lair joins by itself.
+   */
+  lairOut?: true
   /** The Groups (ADR-0015), in the order made. Unset: none. */
   groups?: CombatGroup[]
   /** Conditions on the Combatants, in the order added. Unset: none. */
@@ -163,9 +168,9 @@ export function turnIndexOf(combat: Pick<Combat, 'combatants'>, combatantId: str
   return combat.combatants.findIndex((c) => c.id === combatantId)
 }
 
-/** The Combatant whose turn it is, as a list: none with nobody in the turn order. */
-export function activeTurn(combat: Pick<Combat, 'combatants' | 'activeId'>): Combatant[] {
-  return combat.combatants.filter((c) => c.id === combat.activeId)
+/** The Combatant whose turn it is; null with nobody in the turn order. */
+export function activeCombatant(combat: Pick<Combat, 'combatants' | 'activeId'>): Combatant | null {
+  return combat.combatants.find((c) => c.id === combat.activeId) ?? null
 }
 
 /**
@@ -176,17 +181,12 @@ export function nextTurn(combat: Combat, isDead: (c: Combatant) => boolean): Tur
   return stepTurn(combat, isDead, 1)
 }
 
-/**
- * Starts the turn of each Combatant given: its reaction, legendary actions or lair action are its own again
- * (ADR-0013).
- */
-export function refreshAtTurnStart(combatants: Combatant[]) {
-  for (const c of combatants) {
-    if (c.kind === 'monster') {
-      delete c.reactionUsed
-      delete c.legendaryUsed
-    } else if (c.kind === 'lair') delete c.used
-  }
+/** Starts a Combatant's turn: its reaction, legendary actions or lair action are its own again (ADR-0013). */
+export function refreshAtTurnStart(c: Combatant | null) {
+  if (c?.kind === 'monster') {
+    delete c.reactionUsed
+    delete c.legendaryUsed
+  } else if (c?.kind === 'lair') delete c.used
 }
 
 /** The turn before the active one, skipping Dead ones; before the first turn of Round 1 it stays put. */
@@ -195,21 +195,21 @@ export function previousTurn(combat: Combat, isDead: (c: Combatant) => boolean):
 }
 
 function stepTurn(combat: Combat, isDead: (c: Combatant) => boolean, step: 1 | -1): TurnPosition {
-  const turns = combat.combatants
+  const order = combat.combatants
   const unchanged = { round: combat.round, activeId: combat.activeId }
   let index = turnIndexOf(combat, combat.activeId)
   let round = combat.round
-  for (let tries = 0; tries < turns.length; tries++) {
+  for (let tries = 0; tries < order.length; tries++) {
     index += step
-    if (index >= turns.length) {
+    if (index >= order.length) {
       index = 0
       round++
     } else if (index < 0) {
       if (round === 1) return unchanged
-      index = turns.length - 1
+      index = order.length - 1
       round--
     }
-    if (!isDead(turns[index])) return { round, activeId: turns[index].id }
+    if (!isDead(order[index])) return { round, activeId: order[index].id }
   }
   return unchanged
 }

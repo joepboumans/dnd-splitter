@@ -14,19 +14,22 @@ export interface TrackerVisibility {
 /** What the open/close rules look at in a DM Screen model. */
 export interface TrackerModelFacts {
   tokenCount: number
-  inCombat: boolean
 }
 
 export const initialTrackerVisibility: TrackerVisibility = { open: false, closedByDm: false }
 
 /**
- * The Combat Tracker after a new model (`before` is the last one, null for the first): Combat starting always opens
- * it; otherwise it opens by itself once there is a Token, unless the DM closed it.
+ * The Combat Tracker after a new model: it opens by itself once there is a Token, unless the DM closed it. Combat
+ * coming back by Undo or Redo does not open it; only Start combat does ({@link openTracker}).
  */
-export function trackerAfterModel(state: TrackerVisibility, before: TrackerModelFacts | null, now: TrackerModelFacts): TrackerVisibility {
-  if (now.inCombat && !before?.inCombat) return { open: true, closedByDm: false }
-  if (!state.open && !state.closedByDm && now.tokenCount > 0) return { open: true, closedByDm: false }
+export function trackerAfterModel(state: TrackerVisibility, now: TrackerModelFacts): TrackerVisibility {
+  if (!state.open && !state.closedByDm && now.tokenCount > 0) return openTracker()
   return state
+}
+
+/** Opens the Combat Tracker: T on a closed one, and Start combat, which opens it even after the DM closed it. */
+export function openTracker(): TrackerVisibility {
+  return { open: true, closedByDm: false }
 }
 
 /** The close button. */
@@ -72,42 +75,31 @@ function groupFacts(combatant: CombatantView | null, groups: GroupView[]): Pick<
   return { group, firstInGroup: !!group && group.memberIds[0] === combatant?.id, inActiveTurn: !!combatant?.active || !!group?.active }
 }
 
-function tokenRow(token: TokenView, combatant: CombatantView | null, groups: GroupView[] = []): TrackerRow {
+/** A row: a monster's (with its Token) or a PC's or the Lair's (`token` null, so no AC, HP or saves). */
+function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<TrackerRow, 'tokenId' | 'pcId'>, token: TokenView | null, combatant: CombatantView | null, groups: GroupView[] = []): TrackerRow {
   return {
     ...groupFacts(combatant, groups),
-    key: `token:${token.id}`,
-    kind: 'monster',
-    name: token.name,
-    tokenId: token.id,
-    pcId: null,
+    key,
+    kind,
+    name,
+    ...ids,
     token,
     combatant,
     initiative: combatant?.initiative ?? null,
     active: combatant?.active ?? false,
     dead: combatant?.dead ?? false,
-    ac: token.statBlock.ac,
-    hp: token.hp,
-    saves: sixSaves(token.statBlock),
+    ac: token?.statBlock.ac ?? null,
+    hp: token?.hp ?? null,
+    saves: token ? sixSaves(token.statBlock) : null,
   }
 }
 
+function tokenRow(token: TokenView, combatant: CombatantView | null, groups: GroupView[] = []): TrackerRow {
+  return row(`token:${token.id}`, 'monster', token.name, { tokenId: token.id, pcId: null }, token, combatant, groups)
+}
+
 function otherRow(key: string, kind: TrackerRow['kind'], name: string, pcId: string | null, combatant: CombatantView | null): TrackerRow {
-  return {
-    ...groupFacts(combatant, []),
-    key,
-    kind,
-    name,
-    tokenId: null,
-    pcId,
-    token: null,
-    combatant,
-    initiative: combatant?.initiative ?? null,
-    active: combatant?.active ?? false,
-    dead: combatant?.dead ?? false,
-    ac: null,
-    hp: null,
-    saves: null,
-  }
+  return row(key, kind, name, { tokenId: null, pcId }, null, combatant)
 }
 
 /**
@@ -207,5 +199,5 @@ export function detailWindowFloats(space: number, detailWidth: number): boolean 
 
 /** T: opens a closed Combat Tracker, closes an open one as its close button does. */
 export function toggleTracker(state: TrackerVisibility): TrackerVisibility {
-  return state.open ? closeTracker() : { open: true, closedByDm: false }
+  return state.open ? closeTracker() : openTracker()
 }

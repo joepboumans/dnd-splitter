@@ -1,6 +1,6 @@
 // Groups (ADR-0015): monster Combatants the DM joined by hand to share one initiative roll. Pure rules; the Session keeps
 // the state and the Undo history.
-import { compareInitiative, type Combat, type Combatant, type MonsterCombatant } from './combat'
+import { compareInitiative, type Combat, type CombatGroup, type Combatant } from './combat'
 
 /**
  * What a Group adds to its one d20 roll: the average of its members' initiative modifiers (each `initiativeModifier`),
@@ -11,6 +11,11 @@ export function groupInitiativeModifier(modifiers: number[]): number {
   const average = Math.ceil(modifiers.reduce((sum, m) => sum + m, 0) / modifiers.length)
   // Math.ceil(-0.5) is -0, which prints as 0 but is not Object.is 0.
   return average === 0 ? 0 : average
+}
+
+/** A Group's one roll (ADR-0015): d20 + {@link groupInitiativeModifier} of its members' modifiers. One member: its own. */
+export function rollGroupInitiative(modifiers: number[], rollD20: () => number): number {
+  return rollD20() + groupInitiativeModifier(modifiers)
 }
 
 /** Words whose plural is not made by a rule. */
@@ -65,9 +70,32 @@ export function defaultGroupName(memberStatBlockNames: string[]): string {
   return `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`
 }
 
-/** The members of Group `groupId`, in turn order. */
-export function groupMembers<C extends Combatant>(combatants: C[], groupId: string): (C & MonsterCombatant)[] {
-  return combatants.filter((c): c is C & MonsterCombatant => c.kind === 'monster' && c.groupId === groupId)
+/** What can be in a Group: of a list of Combatants (or rows) the ones with a `groupId`, monster Combatants only. */
+export type GroupMember<C> = C extends { groupId?: unknown } ? C : never
+
+/** The members of Group `groupId` among `items` (Combatants, their views or Start combat rows), in their order. */
+export function groupMembers<C extends object>(items: C[], groupId: string): GroupMember<C>[] {
+  return items.filter((c): c is GroupMember<C> => 'groupId' in c && c.groupId === groupId)
+}
+
+/** The Groups that still have two or more members among `items`; the others end (ADR-0015). */
+export function groupsKept<G extends { id: string }>(groups: G[], items: object[]): G[] {
+  return groups.filter((g) => groupMembers(items, g.id).length >= 2)
+}
+
+/** A Group as the DM sees it: its name (the DM's, else made from its Stat Blocks), initiative and members. */
+export interface GroupSummary {
+  id: string
+  name: string
+  defaultName: string
+  initiative: number
+  memberIds: string[]
+}
+
+/** Sums up Group `group` with `members` (in order), each named for the default name by `statBlockName`. */
+export function groupSummary<M extends { id: string; initiative: number | null }>(group: CombatGroup, members: M[], statBlockName: (member: M) => string): GroupSummary {
+  const defaultName = defaultGroupName(members.map(statBlockName))
+  return { id: group.id, name: group.name ?? defaultName, defaultName, initiative: members[0]?.initiative ?? 0, memberIds: members.map((m) => m.id) }
 }
 
 /**
@@ -121,9 +149,7 @@ export function placeAfterGroup<C extends Combatant>(combatants: C[], groupId: s
  * members ends, and each Group's members stand together (`keepGroupsTogether`).
  */
 export function tidyGroups(combat: Pick<Combat, 'combatants' | 'groups'>) {
-  const counts = new Map<string, number>()
-  for (const c of combat.combatants) if (c.kind === 'monster' && c.groupId) counts.set(c.groupId, (counts.get(c.groupId) ?? 0) + 1)
-  const kept = (combat.groups ?? []).filter((g) => (counts.get(g.id) ?? 0) >= 2)
+  const kept = groupsKept(combat.groups ?? [], combat.combatants)
   const keptIds = new Set(kept.map((g) => g.id))
   for (const c of combat.combatants) if (c.kind === 'monster' && c.groupId && !keptIds.has(c.groupId)) delete c.groupId
   if (kept.length) combat.groups = kept

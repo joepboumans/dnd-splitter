@@ -210,13 +210,17 @@ describe("a Group's members (ADR-0015)", () => {
     expect(combat(session).combatants.every((c) => c.groupId === null)).toBe(true)
   })
 
-  it('dragging a member away from the rest takes it out; dropping another Combatant between members puts it after the Group', () => {
+  it('dragging a member away from the rest takes it out and puts it right after the Group, wherever it was dropped', () => {
     const session = groupedFight()
     session.dispatch({ type: 'moveCombatant', combatantId: id(session, 'Goblin 1'), toIndex: 4 })
-    expect(order(session)).toEqual(['Wolf 1', 'Goblin 2', 'Ogre 1', 'Aria', 'Goblin 1'])
+    expect(order(session)).toEqual(['Wolf 1', 'Goblin 2', 'Goblin 1', 'Ogre 1', 'Aria'])
     expect(groups(session)[0].members).toEqual(['Wolf 1', 'Goblin 2'])
+  })
+
+  it('dropping another Combatant between members puts it after the Group', () => {
+    const session = groupedFight()
     session.dispatch({ type: 'moveCombatant', combatantId: id(session, 'Aria'), toIndex: 1 })
-    expect(order(session)).toEqual(['Wolf 1', 'Goblin 2', 'Aria', 'Ogre 1', 'Goblin 1'])
+    expect(order(session)).toEqual(['Goblin 1', 'Wolf 1', 'Goblin 2', 'Aria', 'Ogre 1'])
   })
 
   it('reordering members within the Group keeps them in it', () => {
