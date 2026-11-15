@@ -15,7 +15,7 @@ import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './plac
 import { ContextPanel } from './panels'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
-import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTracker'
+import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer } from './LibraryDrawer'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'

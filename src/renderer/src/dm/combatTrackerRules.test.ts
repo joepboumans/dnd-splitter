@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CombatantView, TokenView } from '../../../core/types'
-import { closeTracker, detailWindowFloats, initialTrackerVisibility, isRowSelected, detailView, openTracker, selectRow, toggleTracker, trackerAfterModel, trackerRows } from './combatTracker'
+import { closeTracker, detailWindowFloats, initialTrackerVisibility, isRowSelected, detailView, openTracker, selectRow, toggleTracker, trackerAfterModel, trackerRows } from './combatTrackerRules'
 import { emptySelection, selectAreas, selectPc, selectToken } from './selectTool'
 
 const noTokens = { tokenCount: 0 }

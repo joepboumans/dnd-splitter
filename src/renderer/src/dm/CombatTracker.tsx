@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 import type { CombatantView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { HpBox, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, SavesLine, UsedTick } from './combatControls'
-import { dropCommand, isRowSelected, selectRow, trackerRows, type DropTarget, type TrackerRow } from './combatTracker'
+import { dropCommand, isRowSelected, selectRow, trackerRows, type DropTarget, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConditionChips, EndedNotice } from './ConditionsEditor'
 import type { Selection } from './selectTool'

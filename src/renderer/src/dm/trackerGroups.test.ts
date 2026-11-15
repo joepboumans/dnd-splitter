@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CombatantView, GroupView, TokenView } from '../../../core/types'
-import { detailView, dropCommand, groupableCombatants, isRowSelected, selectRow, trackerRows } from './combatTracker'
+import { detailView, dropCommand, groupableCombatants, isRowSelected, selectRow, trackerRows } from './combatTrackerRules'
 import { pruneSelection, selectPc, selectToken } from './selectTool'
 
 const token = (id: string): TokenView => ({
