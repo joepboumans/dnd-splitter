@@ -117,10 +117,18 @@ _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 The point an Effect Marker is measured from: the centre of a sphere, the tip of a cone, the start of a line, the face-centre of a cube.
 _Avoid_: Anchor, pivot
 
+**Spell**:
+A named area effect the DM can find with the Spell search and place as an Effect Marker: a built-in SRD 5.1 spell, or one of the DM's own kept in the Library. A Library Spell with the same name as an SRD spell replaces it.
+_Avoid_: Custom effect, preset, template
+
+**Spell search**:
+The fuzzy search in the side panel while an Effect Marker tool is active. Picking a Spell starts placing it, from the selected Token or, in Combat, from the Token whose turn it is.
+_Avoid_: Spell picker, spell browser, quick find
+
 ## Tokens
 
 **Library**:
-The DM's collection of Stat Blocks, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
+The DM's collection of Stat Blocks and Spells, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
 _Avoid_: Bestiary, compendium, database, monster list
 
 **Library Schema**:
