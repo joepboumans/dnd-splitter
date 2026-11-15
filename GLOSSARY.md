@@ -128,7 +128,7 @@ One kind of monster or NPC in the Library: its name, size, AC, HP, speed, option
 _Avoid_: Creature, monster entry, template
 
 **Token**:
-A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send.
+A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area, unless it is hidden on its own (ADR-0016).
 _Avoid_: Mini, piece, figure, monster (for the thing on the Map)
 
 **Token Label**:
@@ -185,6 +185,11 @@ _Avoid_: Tracker Bar, initiative list, Tokens list
 The window that opens right of the Combat Tracker for the selected Combatant or Token: its full Stat Block and the
 controls a row has no room for.
 _Avoid_: Combatant panel, expanded row
+
+**Start combat screen**:
+The dialog Start combat opens: who takes part, initiatives sorted highest first (monsters pre-rolled, PCs typed, the
+Lair at 20), Groups, and Add PC. Rows can be dragged to change the order (ADR-0015, ADR-0016).
+_Avoid_: Initiative dialog, setup screen
 
 **Group**:
 Monster Combatants the DM joined by hand to share one initiative roll and one card on the Turn Order Strip. Each member
