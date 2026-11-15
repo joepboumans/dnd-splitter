@@ -2,6 +2,7 @@ import { edgeColour, isBackdropColour } from './backdrop'
 import {
   applyHpChange,
   dexModifier,
+  initiativeModifier,
   healthDescription,
   LAIR_INITIATIVE,
   LAIR_NAME,
@@ -10,9 +11,10 @@ import {
   previousTurn,
   refreshAtTurnStart,
   sortByInitiative,
-  activeTurn,
+  activeCombatant,
   type Combat,
   type Combatant,
+  type CombatGroup,
   type HealthDescription,
   type Hp,
   type LairCombatant,
@@ -25,6 +27,7 @@ import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMar
 import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
+import { groupMembers, groupSummary, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from './groups'
 import { boundaryAfter, stepTurnEnds, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
@@ -37,6 +40,8 @@ import type {
   Calibration,
   CombatantView,
   CombatView,
+  GroupSpec,
+  GroupView,
   EndedView,
   Command,
   LairView,
@@ -60,6 +65,7 @@ import type {
   Rotation,
   ShapeInput,
   StripCombatantView,
+  StripGroupView,
   TokenChanges,
   TokenView,
   TurnOrderStripView,
@@ -182,6 +188,11 @@ const PREP_EDITS = new Set<Command['type']>([
   'moveCombatant',
   'nextTurn',
   'previousTurn',
+  'groupCombatants',
+  'joinGroup',
+  'leaveGroup',
+  'ungroup',
+  'renameGroup',
   'changeHp',
   'setHp',
   'setHealthHidden',
@@ -354,6 +365,7 @@ export class Session {
   dispatch(command: Command): CommandResult {
     const result = this.run(command)
     if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
+    this.markShownCards()
     return result
   }
 
@@ -366,6 +378,7 @@ export class Session {
     const before = structuredClone(this.prep)
     let result: CommandResult
     try {
+      this.clearNewMarks(command)
       result = this.apply(command)
     } catch (error) {
       this.prep = before
@@ -373,6 +386,16 @@ export class Session {
     }
     this.pushUndo({ prep: before })
     return result
+  }
+
+  /** A monster that joined by itself (ADR-0015) stops being marked new once the DM changes it or its Token. */
+  private clearNewMarks(command: Command) {
+    const combat = this.prep.combat
+    if (!combat) return
+    const { combatantIds, tokenIds } = changedCombatants(command, combat)
+    for (const c of combat.combatants) {
+      if (c.kind === 'monster' && c.isNew && (combatantIds.includes(c.id) || tokenIds.includes(c.tokenId))) delete c.isNew
+    }
   }
 
   private pushUndo(step: HistoryStep) {
@@ -473,6 +496,7 @@ export class Session {
       // A Token whose image is missing from the file is drawn as a plain circle.
       if (t.imageId && !session.tokenImages.has(t.imageId)) delete t.imageId
     }
+    session.markShownCards()
     return session
   }
 
@@ -490,9 +514,29 @@ export class Session {
     const target = from.pop()
     if (target) {
       to.push({ prep: this.prep, ...(target.live ? { live: this.liveState() } : {}) })
+      const shown = this.prep.combat?.shownIds ?? []
       this.restore(target)
+      // Undo never takes a card off the Turn Order Strip while its Combatant fights on: players have seen it.
+      const combat = this.prep.combat
+      if (combat && shown.length) {
+        const kept = shown.filter((id) => combat.combatants.some((c) => c.id === id))
+        combat.shownIds = [...new Set([...(combat.shownIds ?? []), ...kept])]
+      }
     }
     return {}
+  }
+
+  /** Marks the cards players can see now as shown (ADR-0015): monster Combatants whose Sent Token they see. */
+  private markShownCards() {
+    const combat = this.prep.combat
+    const sent = this.sent
+    if (!combat || !sent) return
+    const revealed = new Set(sent.revealedAreaIds)
+    const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed)).map((t) => t.id))
+    const shown = new Set(combat.shownIds ?? [])
+    const before = shown.size
+    for (const c of combat.combatants) if (c.kind === 'monster' && seen.has(c.tokenId)) shown.add(c.id)
+    if (shown.size !== before) combat.shownIds = [...shown]
   }
 
   private apply(command: Command): CommandResult {
@@ -584,8 +628,17 @@ export class Session {
         this.marker(command.markerId)
         this.prep.markers = this.prep.markers.filter((m) => m.id !== command.markerId)
         return {}
-      case 'addToken':
-        return { createdId: this.addToken(command.statBlock, command.tokenImage, command.at, command.offGrid) }
+      case 'addToken': {
+        const tokenId = this.addToken(command.statBlock, command.tokenImage, command.at, command.offGrid)
+        // During Combat it joins at once (ADR-0015), marked new until the DM changes it.
+        const combat = this.prep.combat
+        if (combat) {
+          this.addToCombat(combat, [tokenId], [])
+          const joined = combat.combatants.find((c) => c.kind === 'monster' && c.tokenId === tokenId)
+          if (joined?.kind === 'monster') joined.isNew = true
+        }
+        return { createdId: tokenId }
+      }
       case 'moveToken': {
         const token = this.token(command.tokenId)
         token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.prep.calibration)
@@ -601,25 +654,36 @@ export class Session {
         delete this.prep.tokenHp[command.tokenId]
         return {}
       case 'startCombat':
-        return this.startCombat(command.tokenIds, !!command.grouped)
+        return this.startCombat(command)
       case 'endCombat':
         this.combat()
         this.prep.combat = null
         delete this.prep.endedMarkers
         return {}
       case 'addToCombat':
+        if (command.lair) delete this.combat().lairOut
         this.addToCombat(this.combat(), command.tokenIds ?? [], command.pcIds ?? [])
         if (command.lair) this.joinLair(this.combat())
+        tidyGroups(this.combat())
         return {}
-      case 'removeCombatant':
-        this.removeCombatant(this.combatant(command.combatantId).id)
+      case 'removeCombatant': {
+        const c = this.combatant(command.combatantId)
+        if (c.kind === 'lair') this.combat().lairOut = true
+        this.removeCombatant(c.id)
         return {}
+      }
       case 'setInitiative': {
         const combat = this.combat()
         const c = this.combatant(command.combatantId)
         if (command.initiative === null ? c.kind !== 'pc' : !Number.isInteger(command.initiative)) throw new Error('Initiative must be a whole number')
-        c.initiative = command.initiative as number
-        combat.combatants = placeByInitiative(combat.combatants, c)
+        if (c.kind === 'monster' && c.groupId) {
+          for (const m of groupMembers(combat.combatants, c.groupId)) m.initiative = command.initiative as number
+          combat.combatants = placeGroupByInitiative(combat.combatants, c.groupId)
+        } else {
+          c.initiative = command.initiative as number
+          combat.combatants = placeByInitiative(combat.combatants, c)
+        }
+        tidyGroups(combat)
         return {}
       }
       case 'moveCombatant': {
@@ -628,6 +692,55 @@ export class Session {
         const rest = combat.combatants.filter((x) => x !== c)
         const at = Math.max(0, Math.min(rest.length, Math.round(command.toIndex)))
         combat.combatants = [...rest.slice(0, at), c, ...rest.slice(at)]
+        // Dragged away from the rest of its Group, it leaves it and goes right after it (ADR-0015).
+        if (c.kind === 'monster' && c.groupId) {
+          const groupId = c.groupId
+          const i = combat.combatants.indexOf(c)
+          const beside = [combat.combatants[i - 1], combat.combatants[i + 1]]
+          if (!beside.some((x) => x?.kind === 'monster' && x.groupId === groupId)) {
+            delete c.groupId
+            combat.combatants = placeAfterGroup(combat.combatants, groupId, c.id)
+          }
+        }
+        tidyGroups(combat)
+        return {}
+      }
+      case 'groupCombatants':
+        return { createdId: this.groupCombatants(command.combatantIds) }
+      case 'joinGroup': {
+        const combat = this.combat()
+        const group = this.group(command.groupId)
+        const c = this.combatant(command.combatantId)
+        if (c.kind !== 'monster') throw new Error('Only monsters join a Group')
+        if (c.groupId === group.id) return {}
+        c.initiative = groupMembers(combat.combatants, group.id)[0].initiative
+        c.groupId = group.id
+        combat.combatants = placeAfterGroup(combat.combatants, group.id, c.id)
+        tidyGroups(combat)
+        return {}
+      }
+      case 'leaveGroup': {
+        const combat = this.combat()
+        const c = this.combatant(command.combatantId)
+        if (c.kind !== 'monster' || !c.groupId) throw new Error('Not in a Group')
+        const groupId = c.groupId
+        delete c.groupId
+        combat.combatants = placeAfterGroup(combat.combatants, groupId, c.id)
+        tidyGroups(combat)
+        return {}
+      }
+      case 'ungroup': {
+        const combat = this.combat()
+        const group = this.group(command.groupId)
+        for (const m of groupMembers(combat.combatants, group.id)) delete m.groupId
+        tidyGroups(combat)
+        return {}
+      }
+      case 'renameGroup': {
+        const group = this.group(command.groupId)
+        const name = command.name.trim()
+        if (name) group.name = name
+        else delete group.name
         return {}
       }
       case 'nextTurn':
@@ -637,7 +750,7 @@ export class Session {
         const before = combat.activeId
         Object.assign(combat, step(combat, (c) => this.isDead(c)))
         // A turn starting gives back its reaction, legendary actions and lair action; stepping back never does.
-        if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(activeTurn(combat))
+        if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(activeCombatant(combat))
         this.stepDurations(combat, command.type === 'nextTurn')
         return {}
       }
@@ -692,14 +805,14 @@ export class Session {
       }
       case 'setReactionUsed': {
         const c = this.combatant(command.combatantId)
-        if (c.kind !== 'monster' || !this.statBlockOf(this.token(c.tokenId)).reactions?.length) throw new Error('Only a monster with reactions has a reaction to tick')
+        if (c.kind !== 'monster' || !this.statBlockOfCombatant(c).reactions?.length) throw new Error('Only a monster with reactions has a reaction to tick')
         if (command.used) c.reactionUsed = true
         else delete c.reactionUsed
         return {}
       }
       case 'setLegendaryActionsUsed': {
         const c = this.combatant(command.combatantId)
-        const perRound = c.kind === 'monster' ? legendaryPerRound(this.statBlockOf(this.token(c.tokenId))) : null
+        const perRound = c.kind === 'monster' ? legendaryPerRound(this.statBlockOfCombatant(c)) : null
         if (c.kind !== 'monster' || perRound === null) throw new Error('Only a monster with legendary actions has legendary actions to count')
         if (!Number.isInteger(command.used) || command.used < 0 || command.used > perRound) throw new Error(`Legendary actions used must be 0 to ${perRound}`)
         if (command.used) c.legendaryUsed = command.used
@@ -892,7 +1005,7 @@ export class Session {
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
-      combat: this.prep.combat && this.stripView(this.prep.combat, tokenViews, conditions),
+      combat: this.prep.combat && this.stripView(this.prep.combat, sent.tokens, this.combatConditions(new Set(this.prep.tokens.map((t) => t.id)))),
     }
   }
 
@@ -900,22 +1013,31 @@ export class Session {
    * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
    * seen by players), drawn as Sent. Health Descriptions and `conditions` are live; initiative is never shown.
    */
-  private stripView(combat: Combat, tokens: PlayerTokenView[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
-    const seen = new Map(tokens.map((t) => [t.id, t]))
-    const active = activeTurn(combat)
+  private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
+    const sent = new Map(sentTokens.map((t) => [t.id, t]))
+    const shown = new Set(combat.shownIds ?? [])
+    const active = activeCombatant(combat)
     const combatants: StripCombatantView[] = []
     for (const c of combat.combatants) {
+      if (c.kind === 'monster' && !shown.has(c.id)) continue
       const facts = this.combatantFacts(c)
-      const base = { id: c.id, kind: c.kind, active: active.includes(c), conditions: conditions[c.id] ?? [], dead: facts.dead }
+      const groupId = (c.kind === 'monster' && c.groupId) || null
+      const base = { id: c.id, kind: c.kind, active: c === active, conditions: conditions[c.id] ?? [], dead: facts.dead, groupId }
       if (c.kind !== 'monster') {
         combatants.push({ ...base, name: facts.name, health: null })
         continue
       }
-      const sentToken = seen.get(c.tokenId)
-      if (!sentToken) continue
-      combatants.push({ ...base, name: sentToken.label, health: c.healthHidden ? null : facts.health })
+      // Drawn as Sent, like the Map: the Token Label players last saw.
+      const label = sent.get(c.tokenId)?.label ?? facts.token!.label
+      combatants.push({ ...base, name: label, health: c.healthHidden ? null : facts.health })
     }
-    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants }
+    const groups = (combat.groups ?? []).flatMap((g): StripGroupView[] => {
+      const seen = groupMembers(combat.combatants, g.id).filter((m) => shown.has(m.id))
+      if (!seen.length) return []
+      // A default name only from the members players have seen, so it never gives away one they have not.
+      return [{ id: g.id, name: groupSummary(g, seen, (m) => this.statBlockOfCombatant(m).name).name }]
+    })
+    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants, groups }
   }
 
   /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */
@@ -1075,6 +1197,34 @@ export class Session {
     return this.prep.combat
   }
 
+  private group(id: string): CombatGroup {
+    const group = this.combat().groups?.find((g) => g.id === id)
+    if (!group) throw new Error(`No Group with id ${id}`)
+    return group
+  }
+
+  /**
+   * Makes a Group (ADR-0015) of monster Combatants, taking them out of their old Groups: one roll of d20 + the average
+   * of their initiative modifiers, and they go together in the turn order, in the order they had. Returns its id.
+   */
+  private groupCombatants(combatantIds: string[]): string {
+    const combat = this.combat()
+    const picked = new Set([...new Set(combatantIds)].map((id) => this.combatant(id)))
+    if (picked.size < 2) throw new Error('A Group needs two or more Combatants')
+    const members = combat.combatants.filter((c) => picked.has(c))
+    if (!members.every((c): c is MonsterCombatant => c.kind === 'monster')) throw new Error('Only monsters can be grouped')
+    const group: CombatGroup = { id: this.newId('group') }
+    const initiative = rollGroupInitiative(members.map((m) => initiativeModifier(this.statBlockOfCombatant(m))), this.rollD20)
+    for (const m of members) {
+      m.groupId = group.id
+      m.initiative = initiative
+    }
+    combat.groups = [...(combat.groups ?? []), group]
+    combat.combatants = placeGroupByInitiative(combat.combatants, group.id)
+    tidyGroups(combat)
+    return group.id
+  }
+
   private combatant(id: string): Combatant {
     const c = this.combat().combatants.find((x) => x.id === id)
     if (!c) throw new Error(`No Combatant with id ${id}`)
@@ -1111,18 +1261,25 @@ export class Session {
     return statBlock
   }
 
+  /** A monster Combatant's Stat Block, through its Token. */
+  private statBlockOfCombatant(c: MonsterCombatant): StatBlock {
+    return this.statBlockOf(this.token(c.tokenId))
+  }
+
   /** A monster on 0 HP: still on the Map, but its turns are skipped. */
   private isDead(c: Combatant): boolean {
     return c.kind === 'monster' && this.tokenHp(this.token(c.tokenId)).current <= 0
   }
 
-  /** Starts Combat with the given Tokens (else those players can see) and every PC, on the top living turn of Round 1. */
-  private startCombat(tokenIds: string[] | undefined, grouped: boolean): CommandResult {
+  /** Starts Combat with the given Tokens (else every Token, ADR-0015) and every PC, on the top living turn of Round 1. */
+  private startCombat(command: Extract<Command, { type: 'startCombat' }>): CommandResult {
     if (this.prep.combat) throw new Error('Combat is already going on; End combat first')
-    const ids = tokenIds ?? this.prep.tokens.filter((t) => tokenVisibleToPlayers(t, this.prep.areas, this.revealed)).map((t) => t.id)
-    const combat: Combat = { round: 1, activeId: null, grouped, combatants: [] }
+    const groups = command.groups ?? []
+    const ids = command.tokenIds ?? this.prep.tokens.map((t) => t.id)
+    const combat: Combat = { round: 1, activeId: null, combatants: [], ...(command.lair === false ? { lairOut: true } : {}) }
     this.prep.combat = combat
-    this.addToCombat(combat, ids, this.prep.pcs.map((p) => p.id))
+    const pcIds = command.pcIds ?? this.prep.pcs.map((p) => p.id)
+    this.addToCombat(combat, [...ids, ...groups.flatMap((g) => g.tokenIds)], pcIds, { groups, initiatives: command.initiatives })
     // The Project's own lair actions bring in the Lair even when no Token has any; it may take the first turn.
     this.joinLair(combat)
     this.startFromTop(combat)
@@ -1130,35 +1287,58 @@ export class Session {
   }
 
   /**
-   * Adds Tokens, each rolling d20 + Dex modifier, and PCs, each placed by initiative. In a grouped Combat the Tokens of
-   * one Stat Block share a roll, joining that Stat Block's turn if it has one. Ones already in the Combat are left out.
+   * Adds Tokens, each rolling d20 + initiative modifier (bonus, else Dex), and PCs, each placed by initiative. The Tokens
+   * of each of `groups` become a Group that rolls once (ADR-0015), and `initiatives` (by Token or PC id) are used instead
+   * of rolls. Ones already in the Combat are left out. A Token with lair actions brings in the Lair (`joinLair`).
    */
-  private addToCombat(combat: Combat, tokenIds: string[], pcIds: string[]) {
+  private addToCombat(
+    combat: Combat,
+    tokenIds: string[],
+    pcIds: string[],
+    { groups = [], initiatives = {} }: { groups?: GroupSpec[]; initiatives?: Record<string, number | null> } = {},
+  ) {
     const tokens = [...new Set(tokenIds)].map((id) => this.token(id))
     const pcs = [...new Set(pcIds)].map((id) => this.pc(id))
     const inCombat = new Set(combat.combatants.flatMap((c) => (c.kind === 'monster' ? [c.tokenId] : c.kind === 'pc' ? [c.pcId] : [])))
     const added: Combatant[] = []
     for (const pc of pcs) {
-      if (!inCombat.has(pc.id)) added.push({ id: this.newId('combatant'), kind: 'pc', pcId: pc.id, initiative: null } satisfies PcCombatant)
+      if (!inCombat.has(pc.id)) added.push({ id: this.newId('combatant'), kind: 'pc', pcId: pc.id, initiative: wholeOrNull(initiatives[pc.id]) } satisfies PcCombatant)
     }
-    const groupRolls = new Map<string, number>()
-    if (combat.grouped) for (const c of combat.combatants) if (c.kind === 'monster') groupRolls.set(c.statBlockId, c.initiative)
-    // Grouped Tokens are added Stat Block by Stat Block, so a full tie keeps each group together.
-    const ordered = combat.grouped ? groupedByStatBlock(tokens) : tokens
-    for (const t of ordered) {
-      if (inCombat.has(t.id)) continue
-      const dexMod = dexModifier(this.statBlockOf(t))
-      let initiative = combat.grouped ? groupRolls.get(t.statBlockId) : undefined
-      if (initiative === undefined) {
-        initiative = this.rollD20() + dexMod
-        if (combat.grouped) groupRolls.set(t.statBlockId, initiative)
+    // Each Group to make, by its Tokens that join now: its id and its one roll, made when its first Token comes.
+    const groupOf = new Map<string, { spec: GroupSpec; tokens: Token[]; group?: CombatGroup; initiative?: number }>()
+    for (const spec of groups) {
+      const entry = { spec, tokens: [...new Set(spec.tokenIds)].filter((id) => !inCombat.has(id)).map((id) => this.token(id)) }
+      if (entry.tokens.length < 2) throw new Error('A Group needs two or more Tokens')
+      for (const t of entry.tokens) {
+        if (groupOf.has(t.id)) throw new Error(`${t.name} is in two Groups`)
+        groupOf.set(t.id, entry)
       }
-      added.push({ id: this.newId('combatant'), kind: 'monster', tokenId: t.id, statBlockId: t.statBlockId, initiative, dexMod } satisfies MonsterCombatant)
+    }
+    for (const t of tokens) {
+      if (inCombat.has(t.id)) continue
+      const statBlock = this.statBlockOf(t)
+      const dexMod = dexModifier(statBlock)
+      const entry = groupOf.get(t.id)
+      let groupId: string | undefined
+      let initiative: number
+      if (entry) {
+        if (!entry.group) {
+          const name = entry.spec.name?.trim()
+          entry.group = { id: this.newId('group'), ...(name ? { name } : {}) }
+          entry.initiative =
+            wholeOrNull(entry.spec.initiative) ?? rollGroupInitiative(entry.tokens.map((m) => initiativeModifier(this.statBlockOf(m))), this.rollD20)
+          combat.groups = [...(combat.groups ?? []), entry.group]
+        }
+        groupId = entry.group.id
+        initiative = entry.initiative!
+      } else initiative = wholeOrNull(initiatives[t.id]) ?? this.rollD20() + initiativeModifier(statBlock)
+      added.push({ id: this.newId('combatant'), kind: 'monster', tokenId: t.id, statBlockId: t.statBlockId, initiative, dexMod, ...(groupId ? { groupId } : {}) } satisfies MonsterCombatant)
     }
     if (combat.combatants.length === 0) combat.combatants = sortByInitiative(added)
     else for (const c of added) combat.combatants = placeByInitiative(combat.combatants, c)
+    tidyGroups(combat)
     // A Token that brings lair actions brings in the Lair, or extends the one there.
-    if (added.some((c) => c.kind === 'monster' && this.statBlockOf(this.token(c.tokenId)).lairActions?.length)) this.joinLair(combat)
+    if (added.some((c) => c.kind === 'monster' && this.statBlockOfCombatant(c).lairActions?.length)) this.joinLair(combat)
     if (!combat.activeId) this.startFromTop(combat)
   }
 
@@ -1178,9 +1358,9 @@ export class Session {
     return [...groups.values(), ...(own.length ? [{ name: null, tokenId: null, actions: own }] : [])]
   }
 
-  /** Adds the one Lair at initiative 20 when it has lair actions to list and is not in the Combat yet. */
+  /** Adds the one Lair at initiative 20 when it has lair actions to list, is not in the Combat yet and not left out. */
   private joinLair(combat: Combat) {
-    if (combat.combatants.some((c) => c.kind === 'lair') || this.lairGroups(combat).length === 0) return
+    if (combat.lairOut || combat.combatants.some((c) => c.kind === 'lair') || this.lairGroups(combat).length === 0) return
     const lair: LairCombatant = { id: this.newId('combatant'), kind: 'lair', initiative: LAIR_INITIATIVE }
     combat.combatants = placeByInitiative(combat.combatants, lair)
   }
@@ -1207,6 +1387,7 @@ export class Session {
       Object.assign(combat, next.activeId === id ? { activeId: null } : next)
     }
     combat.combatants = combat.combatants.filter((c) => c.id !== id)
+    tidyGroups(combat)
     if (!combat.activeId) this.startFromTop(combat)
     if (wasMonster) this.dropEmptyLair()
     // Its Conditions go with it; durations tied to its turns could never end, so they are dropped.
@@ -1296,14 +1477,19 @@ export class Session {
   }
 
   private combatView(combat: Combat): CombatView {
-    const active = activeTurn(combat)
+    const active = activeCombatant(combat)
     const none = { reactionUsed: null, legendary: null }
     return {
       round: combat.round,
-      grouped: combat.grouped,
+      groups: (combat.groups ?? []).map((g): GroupView => {
+        const members = groupMembers(combat.combatants, g.id)
+        return { ...groupSummary(g, members, (m) => this.statBlockOfCombatant(m).name), active: members.some((m) => m === active) }
+      }),
       combatants: combat.combatants.map((c): CombatantView => {
         const { name, token, hp, health, dead } = this.combatantFacts(c)
-        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: active.includes(c), conditions: this.conditionViews(combat, c.id), dead }
+        const groupId = (c.kind === 'monster' && c.groupId) || null
+        const isNew = c.kind === 'monster' && !!c.isNew
+        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: c === active, conditions: this.conditionViews(combat, c.id), dead, groupId, isNew }
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
           return { ...base, ...none, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
@@ -1390,7 +1576,7 @@ export class Session {
       health,
       combatantId: combatant?.id ?? null,
       ...(combatant && {
-        marks: { active: activeTurn(this.prep.combat!).includes(combatant), health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
+        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
       }),
     }
   }
@@ -1405,7 +1591,7 @@ export class Session {
     if (!combatant) return view
     const { health } = this.combatantFacts(combatant)
     const shown = !combatant.healthHidden && (health === 'Bloodied' || health === 'Looking Rough' || health === 'Dead')
-    return { ...view, marks: { active: activeTurn(this.prep.combat!).includes(combatant), health: shown ? health : null } }
+    return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null } }
   }
 
   private marker(id: string): EffectMarker {
@@ -1560,6 +1746,54 @@ function legendaryPerRound(statBlock: Pick<StatBlock, 'legendaryActions' | 'lege
   return statBlock.legendaryActions?.length ? (statBlock.legendaryActionsPerRound ?? 3) : null
 }
 
+/**
+ * The Combatants and Tokens a command changes, for clearing the "new" mark (ADR-0015). Moving a Token on the Map does
+ * not count: the DM may shuffle it without having looked at its turn.
+ */
+function changedCombatants(command: Command, combat: Combat): { combatantIds: string[]; tokenIds: string[] } {
+  const ids = (combatantIds: string[]) => ({ combatantIds, tokenIds: [] })
+  const membersOf = (groupId: string) => groupMembers(combat.combatants, groupId).map((m) => m.id)
+  /** A Group member's change reaches the whole Group (one initiative, one place in the order). */
+  const withGroup = (combatantId: string) => {
+    const c = combat.combatants.find((x) => x.id === combatantId)
+    return c?.kind === 'monster' && c.groupId ? membersOf(c.groupId) : [combatantId]
+  }
+  const conditionOwner = (conditionId: string) => combat.conditions?.find((x) => x.id === conditionId)?.combatantId
+  switch (command.type) {
+    case 'setInitiative':
+      return ids(withGroup(command.combatantId))
+    case 'moveCombatant':
+    case 'joinGroup':
+    case 'leaveGroup':
+    case 'setHealthHidden':
+    case 'setReactionUsed':
+    case 'setLegendaryActionsUsed':
+    case 'addCondition':
+      return ids([command.combatantId])
+    case 'removeCondition':
+    case 'setConditionDuration': {
+      const owner = conditionOwner(command.conditionId)
+      return ids(owner ? [owner] : [])
+    }
+    case 'groupCombatants':
+      return ids(command.combatantIds)
+    case 'ungroup':
+    case 'renameGroup':
+      return ids(membersOf(command.groupId))
+    case 'changeHp':
+    case 'setHp':
+    case 'updateToken':
+      return { combatantIds: [], tokenIds: [command.tokenId] }
+    default:
+      return ids([])
+  }
+}
+
+/** A whole-number initiative the DM gave, else null. */
+function wholeOrNull(n: number | null | undefined): number | null {
+  return typeof n === 'number' && Number.isFinite(n) ? Math.round(n) : null
+}
+
 function lairActionText(name: string, text: string): { name: string; text: string } {
   if (!name.trim()) throw new Error('A lair action needs a name')
   return { name: name.trim(), text }
@@ -1568,13 +1802,6 @@ function lairActionText(name: string, text: string): { name: string; text: strin
 function pcName(name: string): string {
   if (!name.trim()) throw new Error('A PC needs a name')
   return name.trim()
-}
-
-/** The Tokens in the order given, but with the Tokens of each Stat Block together, in order of first appearance. */
-function groupedByStatBlock(tokens: Token[]): Token[] {
-  const groups = new Map<string, Token[]>()
-  for (const t of tokens) groups.set(t.statBlockId, [...(groups.get(t.statBlockId) ?? []), t])
-  return [...groups.values()].flat()
 }
 
 /** The Tokens players were Sent, under the names the DM has given them since: names never reach players. */

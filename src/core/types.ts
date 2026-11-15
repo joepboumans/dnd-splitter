@@ -168,21 +168,43 @@ export type Command =
    */
   | { type: 'provideMapPixels'; imageId: string; pixels: MapPixels }
   /**
-   * Starts Combat (ADR-0013) at Round 1 with the given Tokens, or else the Tokens players can see, plus every PC of the
-   * Project. Monsters roll d20 + Dex modifier; `grouped` gives the Tokens of one Stat Block one roll and one turn.
+   * Starts Combat (ADR-0013) at Round 1 with the given Tokens, or else every Token (ADR-0015), and the given PCs, or
+   * else every PC of the Project. The Lair joins when it has lair actions, unless `lair` is false. Monsters use their initiative from `initiatives` (by Token or PC id, as the Start combat screen set them),
+   * else roll d20 + initiative bonus, else Dex modifier. Each of `groups` becomes a Group (ADR-0015) that rolls once
+   * unless it has an initiative; its Tokens join the Combat even when left out of `tokenIds`.
    */
-  | { type: 'startCombat'; tokenIds?: string[]; grouped?: boolean }
+  | { type: 'startCombat'; tokenIds?: string[]; pcIds?: string[]; groups?: GroupSpec[]; initiatives?: Record<string, number | null>; lair?: boolean }
   /** Ends Combat. HP stays on the Tokens and PCs stay in the Project. */
   | { type: 'endCombat' }
   /** Adds Tokens (rolling for each) or PCs of the Project to the Combat, placed by initiative. */
   | { type: 'addToCombat'; tokenIds?: string[]; pcIds?: string[]; /** Brings back a Lair the DM took out. */ lair?: boolean }
   | { type: 'removeCombatant'; combatantId: string }
-  /** Sets a Combatant's initiative (null: a PC's not typed yet) and moves it to its place in the turn order. */
+  /**
+   * Sets a Combatant's initiative (null: a PC's not typed yet) and moves it to its place in the turn order. A Group
+   * member's sets its whole Group's, which moves together.
+   */
   | { type: 'setInitiative'; combatantId: string; initiative: number | null }
-  /** Moves a Combatant to `toIndex` in the turn order, as the DM drags it, keeping its initiative. */
+  /**
+   * Moves a Combatant to `toIndex` in the turn order, as the DM drags it, keeping its initiative. A Group member dragged
+   * away from the rest of its Group leaves it; a Combatant dropped between members goes right after the Group.
+   */
   | { type: 'moveCombatant'; combatantId: string; toIndex: number }
   | { type: 'nextTurn' }
   | { type: 'previousTurn' }
+  /**
+   * Joins two or more monster Combatants into a new Group (ADR-0015), taking them out of any Group they were in. The
+   * Group rolls once (d20 + the average of their initiative modifiers, rounded up) and its members go together in the
+   * turn order, in the order they had. Returns the Group's id.
+   */
+  | { type: 'groupCombatants'; combatantIds: string[] }
+  /** Adds a monster Combatant to a Group: it takes the Group's initiative and goes after its last member. */
+  | { type: 'joinGroup'; groupId: string; combatantId: string }
+  /** Takes a member out of its Group: it keeps its initiative and goes right after the Group. A Group left with one member ends. */
+  | { type: 'leaveGroup'; combatantId: string }
+  /** Ends a Group; its members keep their initiative and places. */
+  | { type: 'ungroup'; groupId: string }
+  /** Names a Group; an empty name goes back to the one made from its Stat Blocks. */
+  | { type: 'renameGroup'; groupId: string; name: string }
   /** Damages (negative) or heals (positive) a monster Token; temp HP soaks damage first. */
   | { type: 'changeHp'; tokenId: string; delta: number }
   /** Sets a monster Token's current, max or temp HP. */
@@ -220,6 +242,16 @@ export type Command =
   | { type: 'revert' }
   | { type: 'undo' }
   | { type: 'redo' }
+
+/**
+ * A Group to make as Combat starts (ADR-0015): its Tokens, a name (unset: made from their Stat Blocks) and its
+ * initiative (unset: rolled once for the Group).
+ */
+export interface GroupSpec {
+  tokenIds: string[]
+  name?: string
+  initiative?: number
+}
 
 export interface CommandResult {
   /** Id of the Area, Shape or Effect Marker the command created, if any. */
@@ -312,7 +344,7 @@ export interface CombatantView {
   tokenId: string | null
   /** PCs only. */
   pcId: string | null
-  /** In the turn being taken. */
+  /** Its turn is being taken. In a Group's turn only the member taking it; see `GroupView.active` for the rest. */
   active: boolean
   /** A monster on 0 HP; its turns are skipped. */
   dead: boolean
@@ -328,6 +360,25 @@ export interface CombatantView {
   lair: LairView | null
   /** Its Conditions, in the order added. */
   conditions: ConditionView[]
+  /** The Group it is in (see `CombatView.groups`), else null. Monsters only. */
+  groupId: string | null
+  /** Its Token was placed during Combat and joined by itself; the DM has not changed it since (ADR-0015). */
+  isNew: boolean
+}
+
+/** A Group (ADR-0015) as the DM Screen shows it: a header row above its members' rows. */
+export interface GroupView {
+  id: string
+  /** The DM's name for it, else `defaultName`. Players see it. */
+  name: string
+  /** Made from its members' Stat Blocks: "Goblins", "Goblins & Wolves". */
+  defaultName: string
+  /** Shared by every member. */
+  initiative: number
+  /** Its members' Combatant ids, in turn order; they stand together in `CombatView.combatants`. */
+  memberIds: string[]
+  /** Its turn is going on: one of its members is the active Combatant. */
+  active: boolean
 }
 
 /** The Lair Combatant's list and its one "used this round" tick (ADR-0013). */
@@ -364,9 +415,10 @@ export interface ConditionView {
 
 export interface CombatView {
   round: number
-  grouped: boolean
   /** In turn order. */
   combatants: CombatantView[]
+  /** The Groups, in the order made. */
+  groups: GroupView[]
   /** The Conditions and Effect Markers that ran out on the last Next turn, for the tracker's notice. */
   ended: EndedView[]
 }
@@ -422,6 +474,15 @@ export interface StripCombatantView {
   dead: boolean
   /** The 5e conditions players see as icons; never free-text tags. */
   conditions: FiveECondition[]
+  /** The Group (ADR-0015) it is in, one of `TurnOrderStripView.groups`; null outside any. */
+  groupId: string | null
+}
+
+/** A Group on the Turn Order Strip, drawn as one card (ADR-0015). */
+export interface StripGroupView {
+  id: string
+  /** The DM's name for it, else the default name made from the members players have seen. */
+  name: string
 }
 
 /** The Turn Order Strip (ADR-0013): live, while Combat is going on. */
@@ -430,8 +491,10 @@ export interface TurnOrderStripView {
   edge: StripEdge
   /** Its text faces the far side of the table, so the order also runs from the other end. */
   flipped: boolean
-  /** In turn order, less Combatants whose Token players have not been Sent. */
+  /** In turn order, only those players have seen (ADR-0015): PCs, the Lair, and monsters once their Token was Sent where players could see it. */
   combatants: StripCombatantView[]
+  /** The Groups with at least one Combatant in `combatants`, in the order made. */
+  groups: StripGroupView[]
 }
 
 export interface PlayerScreenModel {

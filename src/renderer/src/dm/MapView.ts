@@ -126,8 +126,8 @@ export class MapView {
       return
     }
     this.host.appendChild(this.app.canvas)
-    // The host also changes size without the window resizing: the Library drawer opens or closes, the Tracker Bar
-    // comes and goes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.
+    // The host also changes size without the window resizing: the Combat Tracker or a docked detail window opens or
+    // closes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.
     this.canvasOrigin = this.hostOrigin()
     this.resizeObserver = new ResizeObserver(() => this.onHostResize())
     this.resizeObserver.observe(this.host)

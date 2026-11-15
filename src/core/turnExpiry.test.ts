@@ -6,7 +6,7 @@ const monster = (id: string, initiative: number, statBlockId = id): Combatant =>
 
 /** A, B, C, D in that order, Round 1, on A's turn. */
 function fight(): Combat {
-  return { round: 1, activeId: 'a', grouped: false, combatants: [monster('a', 20), monster('b', 15), monster('c', 10), monster('d', 5)] }
+  return { round: 1, activeId: 'a', combatants: [monster('a', 20), monster('b', 15), monster('c', 10), monster('d', 5)] }
 }
 
 const alive = () => false
@@ -90,11 +90,12 @@ describe('turn-boundary expiry', () => {
     expect(isDue(combat, boundary)).toBe(true)
   })
 
-  it('counts a grouped turn as one turn', () => {
-    const combat: Combat = { round: 1, activeId: 'a', grouped: true, combatants: [monster('a', 20), monster('g1', 15, 'gob'), monster('g2', 15, 'gob'), monster('d', 5)] }
-    expect(whenDue(combat, boundaryAfter(combat, 'g2', 'start', 1))).toBe('1:g1')
+  it('counts each Group member’s turn on its own (ADR-0015)', () => {
+    const member = (id: string): Combatant => ({ id, kind: 'monster', tokenId: `t-${id}`, statBlockId: 'gob', initiative: 15, dexMod: 0, groupId: 'G' })
+    const combat: Combat = { round: 1, activeId: 'a', combatants: [monster('a', 20), member('g1'), member('g2'), monster('d', 5)] }
+    expect(whenDue(combat, boundaryAfter(combat, 'g2', 'start', 1))).toBe('1:g2')
     const end: Combat = { ...combat, round: 1, activeId: 'a' }
-    expect(whenDue(end, boundaryAfter(end, 'g2', 'end', 1))).toBe('1:d')
+    expect(whenDue(end, boundaryAfter(end, 'g1', 'end', 1))).toBe('1:g2')
   })
 
   it('never comes once its Combatant has left the turn order', () => {

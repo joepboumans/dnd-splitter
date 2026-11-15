@@ -56,8 +56,23 @@ describe('starting and ending Combat', () => {
     expect(active(session)).toEqual(['Goblin 1'])
   })
 
-  it('Start combat with nothing selected adds the Tokens players can see', () => {
-    const session = arena([5, 5])
+  it("rolls d20 + a Stat Block's own initiative bonus instead of its Dex modifier, and still breaks ties on Dex (ADR-0015)", () => {
+    const captain: StatBlock = { ...ogre, id: 'captain', name: 'Captain', abilities: { ...ogre.abilities!, dex: 10 }, initiativeBonus: 5 }
+    const session = arena([10, 7])
+    const g1 = place(session, goblin, 150)
+    const c1 = place(session, captain, 450)
+
+    session.dispatch({ type: 'startCombat', tokenIds: [g1, c1] })
+
+    // Captain rolls 7 + 5 = 12 (not 7 + 0); Goblin 1 rolls 10 + 2 = 12 and wins the tie on its higher Dex.
+    expect(session.dmModel().combat!.combatants.map((c) => [c.name, c.initiative])).toEqual([
+      ['Goblin 1', 12],
+      ['Captain 1', 12],
+    ])
+  })
+
+  it('Start combat with no Tokens named adds every Token, even ones players cannot see (ADR-0015)', () => {
+    const session = arena([5, 5, 5])
     place(session, goblin, 150)
     const hidden = place(session, goblin, 250)
     place(session, ogre, 450)
@@ -65,25 +80,7 @@ describe('starting and ending Combat', () => {
 
     session.dispatch({ type: 'startCombat' })
 
-    expect(order(session)).toEqual(['Goblin 1', 'Ogre 1'])
-  })
-
-  it('can group the Tokens of one Stat Block into one turn with one roll', () => {
-    const session = arena([9, 4])
-    place(session, goblin, 150)
-    place(session, ogre, 450)
-    place(session, goblin, 250)
-
-    session.dispatch({ type: 'startCombat', grouped: true })
-
-    expect(session.dmModel().combat!.combatants.map((c) => [c.name, c.initiative])).toEqual([
-      ['Goblin 1', 11],
-      ['Goblin 2', 11],
-      ['Ogre 1', 3],
-    ])
-    expect(active(session)).toEqual(['Goblin 1', 'Goblin 2'])
-    session.dispatch({ type: 'nextTurn' })
-    expect(active(session)).toEqual(['Ogre 1'])
+    expect(order(session)).toEqual(['Goblin 1', 'Goblin 2', 'Ogre 1'])
   })
 
   it('End combat clears the turn order but keeps HP on the Tokens and the PCs in the Project', () => {

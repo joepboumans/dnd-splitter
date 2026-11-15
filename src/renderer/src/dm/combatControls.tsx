@@ -1,0 +1,234 @@
+// The small controls the Combat Tracker's rows and the detail window share (ADR-0013, ADR-0015): HP box, initiative,
+// health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
+import { Eye, EyeOff, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { parseHpChange, type Save } from '../../../core/combat'
+import { formatBonus } from '../../../core/library'
+import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
+import type { Dispatch } from '../../../shared/api'
+import { Features } from './StatBlockView'
+
+const SAVE_NAMES = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' } as const
+
+/** A PC's name, edited in place. */
+export function PcName({ pc, dispatch }: { pc: { id: string; name: string }; dispatch: Dispatch }) {
+  return (
+    <input
+      key={pc.name}
+      className="pc-name"
+      defaultValue={pc.name}
+      aria-label={`PC name ${pc.name}`}
+      onBlur={(e) => {
+        const name = e.target.value.trim()
+        if (!name) e.target.value = pc.name
+        else if (name !== pc.name) dispatch({ type: 'renamePc', pcId: pc.id, name })
+      }}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+    />
+  )
+}
+
+export function InitiativeField({ combatant: c, dispatch }: { combatant: CombatantView; dispatch: Dispatch }) {
+  const shown = c.initiative === null ? '' : String(c.initiative)
+  const [text, setText] = useState(shown)
+  useEffect(() => setText(shown), [shown])
+  const commit = () => {
+    const value = text.trim() === '' ? null : Number(text)
+    if (value === c.initiative) return
+    if (value === null && c.kind !== 'pc') return setText(shown)
+    if (value !== null && !Number.isInteger(value)) return setText(shown)
+    void dispatch({ type: 'setInitiative', combatantId: c.id, initiative: value })
+  }
+  return (
+    <input
+      className="initiative"
+      type="number"
+      value={text}
+      placeholder="–"
+      aria-label={`Initiative of ${c.name}`}
+      title="Initiative"
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+    />
+  )
+}
+
+/** One box for damage and healing: `-7` damages, `+5` heals. */
+export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: string; dispatch: Dispatch }) {
+  const [text, setText] = useState('')
+  const [bad, setBad] = useState(false)
+  const apply = () => {
+    if (!text.trim()) return
+    const delta = parseHpChange(text)
+    if (delta === null) return setBad(true)
+    void dispatch({ type: 'changeHp', tokenId, delta }).then((r) => r.ok && setText(''))
+  }
+  return (
+    <input
+      className={`hp-box${bad ? ' invalid' : ''}`}
+      value={text}
+      placeholder="±HP"
+      aria-label={`Damage or heal ${name}`}
+      title="-7 damages, +5 heals; temp HP soaks damage first. Enter applies."
+      onChange={(e) => {
+        setText(e.target.value)
+        setBad(false)
+      }}
+      onKeyDown={(e) => e.key === 'Enter' && apply()}
+    />
+  )
+}
+
+/** The Health Description, with an eye to hide it from players (shown by default). */
+export function HealthToggle({ combatant: c, dispatch }: { combatant: CombatantView; dispatch: Dispatch }) {
+  const hidden = c.healthHidden
+  return (
+    <button
+      className={`health-word health-${c.health!.toLowerCase().replace(' ', '-')}${hidden ? ' hidden' : ''}`}
+      title={hidden ? 'Health Description hidden from players: click to show' : 'Players see this Health Description: click to hide'}
+      aria-label={hidden ? `Show the Health Description of ${c.name}` : `Hide the Health Description of ${c.name}`}
+      onClick={() => dispatch({ type: 'setHealthHidden', combatantId: c.id, hidden: !hidden })}
+    >
+      {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {c.health}
+    </button>
+  )
+}
+
+export function HpField({ label, value, onCommit }: { label: string; value: number; onCommit: (value: number) => void }) {
+  const [text, setText] = useState(String(value))
+  useEffect(() => setText(String(value)), [value])
+  const commit = () => {
+    const v = Number(text)
+    if (text.trim() !== '' && Number.isInteger(v) && v !== value) onCommit(v)
+    else setText(String(value))
+  }
+  return (
+    <label className="hp-field">
+      <span className="muted small">{label}</span>
+      <input type="number" min={0} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+    </label>
+  )
+}
+
+/** All six saves: the listed save (proficient, bold), else the ability modifier. */
+export function SavesLine({ saves }: { saves: Save[] }) {
+  return (
+    <p className="saves-line small" aria-label="Saving throws">
+      {saves.map((s, i) => (
+        <span key={s.ability}>
+          {i > 0 && ' · '}
+          {s.proficient ? <strong>{`${SAVE_NAMES[s.ability]} ${formatBonus(s.bonus)}`}</strong> : `${SAVE_NAMES[s.ability]} ${formatBonus(s.bonus)}`}
+        </span>
+      ))}
+    </p>
+  )
+}
+
+/** The DM took the Lair out, yet the Project or an NPC in the Combat has lair actions for it. */
+export function lairCanBeAdded(model: DmScreenModel, combat: CombatView): boolean {
+  if (combat.combatants.some((c) => c.kind === 'lair')) return false
+  return model.lairActions.length > 0 || model.tokens.some((t) => t.combatantId && t.statBlock.lairActions?.length)
+}
+
+/** A "used" tick: a monster's reaction or the Lair's lair action, given back at the start of its turn. */
+export function UsedTick({ label, name, used, onChange }: { label: string; name: string; used: boolean; onChange: (used: boolean) => void }) {
+  return (
+    <label className={`check used-tick${used ? ' used' : ''}`} title={`${label}; given back at the start of its turn`}>
+      <input type="checkbox" checked={used} aria-label={`${label}: ${name}`} onChange={(e) => onChange(e.target.checked)} />
+      {label === 'Reaction used' ? 'R' : 'Used'}
+    </label>
+  )
+}
+
+/** One pip per legendary action: filled when used. Clicking the last used pip gives it back. */
+export function LegendaryCounter({ combatant: c, legendary, dispatch }: { combatant: CombatantView; legendary: { used: number; perRound: number }; dispatch: Dispatch }) {
+  return (
+    <span className="legendary-counter" role="group" aria-label={`Legendary actions used by ${c.name}: ${legendary.used} of ${legendary.perRound}`} title="Legendary actions used; given back at the start of its turn">
+      L
+      {Array.from({ length: legendary.perRound }, (_, i) => (
+        <button
+          key={i}
+          className={`pip${i < legendary.used ? ' used' : ''}`}
+          aria-label={`Legendary action ${i + 1}`}
+          aria-pressed={i < legendary.used}
+          onClick={() => dispatch({ type: 'setLegendaryActionsUsed', combatantId: c.id, used: i + 1 === legendary.used ? i : i + 1 })}
+        />
+      ))}
+    </span>
+  )
+}
+
+/** The Lair's list: each NPC's lair actions under its name, then the ones typed for the place. */
+export function LairList({ lair }: { lair: LairView }) {
+  return (
+    <div className="lair-list" aria-label="Lair actions">
+      {lair.groups.map((g) => (
+        <section key={g.name ?? ''} className="sb-section">
+          <h4>{g.name ?? 'This place'}</h4>
+          <Features features={g.actions} section="lairActions" casterTokenId={g.tokenId} />
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/** The Project's own lair actions, kept between Combats like PCs; they join the Lair of every Combat. */
+export function LairActionList({ lairActions, dispatch, canAddLair, open }: { lairActions: LairActionView[]; dispatch: Dispatch; canAddLair?: boolean; open?: boolean }) {
+  const [name, setName] = useState('')
+  const [text, setText] = useState('')
+  const add = () => {
+    if (!name.trim()) return
+    void dispatch({ type: 'addLairAction', name, text }).then((r) => {
+      if (!r.ok) return
+      setName('')
+      setText('')
+    })
+  }
+  return (
+    <details className="lair-actions" open={open}>
+      <summary>Lair actions of this place ({lairActions.length})</summary>
+      {lairActions.length > 0 && (
+        <ul className="list compact" aria-label="Lair actions of this place">
+          {lairActions.map((a) => (
+            <li key={a.id}>
+              <input
+                key={a.name}
+                className="lair-action-name"
+                defaultValue={a.name}
+                aria-label={`Lair action name ${a.name}`}
+                onBlur={(e) => {
+                  const value = e.target.value.trim()
+                  if (!value) e.target.value = a.name
+                  else if (value !== a.name) dispatch({ type: 'updateLairAction', lairActionId: a.id, name: value })
+                }}
+              />
+              <textarea
+                key={a.text}
+                rows={2}
+                defaultValue={a.text}
+                aria-label={`Lair action text ${a.name}`}
+                onBlur={(e) => e.target.value !== a.text && dispatch({ type: 'updateLairAction', lairActionId: a.id, text: e.target.value })}
+              />
+              <button className="small danger" aria-label={`Remove lair action ${a.name}`} onClick={() => dispatch({ type: 'removeLairAction', lairActionId: a.id })}>
+                <X size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="lair-action-new">
+        <input value={name} placeholder="Lair action name" aria-label="New lair action name" onChange={(e) => setName(e.target.value)} />
+        <textarea value={text} rows={2} placeholder="What happens" aria-label="New lair action text" onChange={(e) => setText(e.target.value)} />
+        <button onClick={add} disabled={!name.trim()}>
+          Add lair action
+        </button>
+      </div>
+      {canAddLair && (
+        <button className="small" onClick={() => dispatch({ type: 'addToCombat', lair: true })}>
+          Add the Lair to combat
+        </button>
+      )}
+    </details>
+  )
+}
