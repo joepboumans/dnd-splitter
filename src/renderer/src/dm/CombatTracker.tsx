@@ -2,7 +2,7 @@
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
 import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Swords, User, UserPlus, X } from 'lucide-react'
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { HpBox, LairActionList, lairCanBeAdded, LegendaryCounter, SavesLine, UsedTick } from './combatControls'
@@ -103,22 +103,26 @@ function TrackerHeader({ model, dispatch, onTurn, onStartCombat, onClose }: Pick
         </div>
       )}
       <div className="tracker-actions">
-        <details className="tracker-menu">
-          <summary className="button" title="Add a PC to the Project; during Combat they join it">
-            <UserPlus size={14} /> Add PC
-          </summary>
-          <div className="tracker-menu-body">
-            <AddPc dispatch={dispatch} />
-          </div>
-        </details>
-        <details className="tracker-menu">
-          <summary className="button" title="Lair actions of this place">
-            <Castle size={14} /> Lair
-          </summary>
-          <div className="tracker-menu-body">
-            <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
-          </div>
-        </details>
+        <TrackerMenu
+          summary={
+            <>
+              <UserPlus size={14} /> Add PC
+            </>
+          }
+          title="Add a PC to the Project; during Combat they join it"
+        >
+          <AddPc dispatch={dispatch} />
+        </TrackerMenu>
+        <TrackerMenu
+          summary={
+            <>
+              <Castle size={14} /> Lair
+            </>
+          }
+          title="Lair actions of this place"
+        >
+          <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
+        </TrackerMenu>
         <button
           className="icon"
           aria-label="Swap the Turn Order Strip's side"
@@ -141,6 +145,26 @@ function TrackerHeader({ model, dispatch, onTurn, onStartCombat, onClose }: Pick
         <X size={16} />
       </button>
     </header>
+  )
+}
+
+/** A header button that drops a menu over the rows; a click anywhere else closes it. */
+function TrackerMenu({ summary, title, children }: { summary: ReactNode; title: string; children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const close = (e: PointerEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [])
+  return (
+    <details className="tracker-menu" ref={ref}>
+      <summary className="button" title={title}>
+        {summary}
+      </summary>
+      <div className="tracker-menu-body">{children}</div>
+    </details>
   )
 }
 
@@ -175,15 +199,13 @@ interface TrackerRowItemProps {
 }
 
 /**
- * One row: initiative (Combat only), image or colour and name, AC, HP with its `-7`/`+5` box, the six saves, Condition
+ * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its `-7`/`+5` box, the six saves, Condition
  * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
  */
 function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSelect, onDragStart, onDragEnd, onDrop }: TrackerRowItemProps) {
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
   const classes = ['tracker-row', r.kind, r.active && 'active', r.dead && 'dead', selected && 'selected', dragging && 'dragging'].filter(Boolean).join(' ')
-  /** Clicks on a row's own controls act on them only, not select the row. */
-  const own = (e: SyntheticEvent) => e.stopPropagation()
   return (
     <li
       className={classes}
@@ -231,12 +253,10 @@ function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSele
           </span>
         )}
         {r.tokenId && (
-          <span onClick={own}>
-            <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
-          </span>
+          <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
         )}
         {c && (c.reactionUsed !== null || c.legendary) && (
-          <span className="row-pips" onClick={own}>
+          <span className="row-pips">
             {c.reactionUsed !== null && (
               <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
             )}
@@ -246,10 +266,7 @@ function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSele
         {inCombat && !c && (
           <button
             className="small"
-            onClick={(e) => {
-              own(e)
-              dispatch(r.tokenId ? { type: 'addToCombat', tokenIds: [r.tokenId] } : { type: 'addToCombat', pcIds: [r.pcId!] })
-            }}
+            onClick={() => dispatch(r.tokenId ? { type: 'addToCombat', tokenIds: [r.tokenId] } : { type: 'addToCombat', pcIds: [r.pcId!] })}
           >
             Add to combat
           </button>
@@ -257,9 +274,7 @@ function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSele
       </div>
       {r.saves && <SavesLine saves={r.saves} />}
       {c && c.conditions.length > 0 && (
-        <div onClick={own}>
-          <ConditionChips combatant={c} dispatch={dispatch} />
-        </div>
+        <ConditionChips combatant={c} dispatch={dispatch} />
       )}
     </li>
   )

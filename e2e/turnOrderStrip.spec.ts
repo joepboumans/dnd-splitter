@@ -31,7 +31,7 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
 
     const strip = player.getByRole('list', { name: 'Turn Order Strip' })
     await expect(strip).toHaveCount(0)
-    await dm.locator('.sidebar').getByRole('button', { name: 'Start combat' }).click()
+    await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('button', { name: 'Start combat' }).click()
     // Live: no Send needed.
     await expect(strip.getByRole('listitem')).toHaveCount(3)
     await expect(player.getByText('Round 1')).toBeVisible()
@@ -90,7 +90,7 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     await showPlayerScreen(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
-    await dm.locator('.sidebar').getByRole('button', { name: 'Start combat' }).click()
+    await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('button', { name: 'Start combat' }).click()
 
     const strip = player.getByRole('list', { name: 'Turn Order Strip' })
     const cards = strip.getByRole('listitem')

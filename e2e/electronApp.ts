@@ -68,6 +68,25 @@ export async function showPlayerScreen(dm: Page, on = 'Windowed'): Promise<void>
 }
 
 /**
+ * Opens the Combat Tracker (ADR-0015), with it and the detail window at their narrowest, before a Map arrives: the Map
+ * is then fitted to a canvas that placing or selecting a Token no longer narrows by the tracker's width, and the detail
+ * window docks beside the Map instead of floating over it. Call it before `mapFit`.
+ */
+export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
+  await dm.evaluate(async () => {
+    await window.dndSplitter.setPanelWidth('combatTracker', 280)
+    await window.dndSplitter.setPanelWidth('detailWindow', 280)
+  })
+  const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+  if (!(await tracker.isVisible())) {
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await dm.keyboard.press('t')
+  }
+  await expect(tracker).toHaveCSS('width', '280px')
+  return tracker
+}
+
+/**
  * Where points of a `width` x `height` Map are on the DM Screen while the Map is fitted to the view (at 95%, centred),
  * as it is once it arrives: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
  * coordinates (`dm.mouse`). Measured once, when called.

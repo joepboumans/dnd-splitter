@@ -15,6 +15,7 @@ test('the help opens from the rail and with ?, and ? closes it again', () =>
     }
     await expect(help.getByRole('row', { name: /^C Calibrate/ })).toBeVisible()
     await expect(help.getByRole('row', { name: /^N Next turn/ })).toBeVisible()
+    await expect(help.getByRole('row', { name: /^T Open or close the Combat Tracker/ }).first()).toBeVisible()
     await dm.mouse.click(5, 300)
     await expect(help).toBeHidden()
 

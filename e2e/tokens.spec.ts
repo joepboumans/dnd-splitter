@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, openNarrowCombatTracker, showPlayerScreen, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('a Token placed from the Library in a hidden Area reaches the Player Screen only after reveal and Send', () =>
   withApp(async (app, dm) => {
-    // The Map is fitted to the view when it arrives, so let the view come up, with the Library open, first.
+    // The Map is fitted to the view when it arrives, so let the view come up, with the Combat Tracker and Library open, first.
     await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const tracker = await openNarrowCombatTracker(dm)
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     const library = dm.getByRole('complementary', { name: 'Library' })
     await expect(library.getByRole('searchbox', { name: 'Search the Library' })).toBeVisible()
@@ -25,9 +26,12 @@ test('a Token placed from the Library in a hidden Area reaches the Player Screen
     await dm.locator('.map-host canvas').click({ position: onCanvas(250, 260) })
     await dm.keyboard.press('Escape')
 
+    // The Token is listed in the Combat Tracker; the right panel has no Tokens list.
     const sidebar = dm.locator('.sidebar')
-    const tokens = sidebar.getByRole('region', { name: 'Tokens' })
-    await expect(tokens.getByText('Goblin 1', { exact: true })).toBeVisible()
+    const tokens = tracker.getByRole('list', { name: 'Tokens and PCs' })
+    await expect(tokens.getByRole('listitem', { name: 'Goblin 1', exact: true })).toBeVisible()
+    await expect(sidebar.getByRole('region', { name: 'Tokens' })).toHaveCount(0)
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
 
     // Sent while the Den is hidden: players see no Token.
     await showPlayerScreen(dm)
@@ -45,7 +49,7 @@ test('a Token placed from the Library in a hidden Area reaches the Player Screen
       .toEqual([{ id: expect.any(String), label: 'G1', colour: '#5b8c3a', imageId: null, centre: { x: 245, y: 245 }, diameterPx: 70 }])
 
     if (process.env.TOKENS_SCREENSHOT) {
-      await tokens.getByText('Goblin 1', { exact: true }).click()
+      await tokens.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
       await dm.screenshot({ path: `${process.env.TOKENS_SCREENSHOT}-dm.png` })
       await player.screenshot({ path: `${process.env.TOKENS_SCREENSHOT}-player.png` })
     }
@@ -54,6 +58,7 @@ test('a Token placed from the Library in a hidden Area reaches the Player Screen
 test('a Token placed from a new Stat Block keeps its copy when the Stat Block is edited afterwards', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const tracker = await openNarrowCombatTracker(dm)
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     const library = dm.getByRole('complementary', { name: 'Library' })
     await expect(library.getByRole('searchbox', { name: 'Search the Library' })).toBeVisible()
@@ -77,12 +82,12 @@ test('a Token placed from a new Stat Block keeps its copy when the Stat Block is
     // Place a Token from it.
     await library.getByRole('searchbox', { name: 'Search the Library' }).fill('troll')
     await library.getByRole('button', { name: 'Place Cave Troll', exact: true }).click()
-    const { onCanvas } = await mapFit(dm)
-    await dm.locator('.map-host canvas').click({ position: onCanvas(210, 210) })
+    const { onPage } = await mapFit(dm)
+    await dm.mouse.click(onPage(210, 210).x, onPage(210, 210).y)
     await dm.keyboard.press('Escape')
-    const sidebar = dm.locator('.sidebar')
-    const tokens = sidebar.getByRole('region', { name: 'Tokens' })
-    await expect(tokens.getByText('Cave Troll 1', { exact: true })).toBeVisible()
+    const tokens = tracker.getByRole('list', { name: 'Tokens and PCs' })
+    const row = (name: string) => tokens.getByRole('listitem', { name, exact: true })
+    await expect(row('Cave Troll 1')).toBeVisible()
 
     // Editing the Stat Block changes the next Token placed, not the one already on the Map.
     await library.getByRole('button', { name: 'Edit Cave Troll' }).click()
@@ -91,14 +96,15 @@ test('a Token placed from a new Stat Block keeps its copy when the Stat Block is
     await edit.getByRole('button', { name: 'Save' }).click()
     await expect(library.getByLabel('Cave Troll Stat Block')).toContainText('Hit Points100')
     await library.getByRole('button', { name: 'Place Cave Troll', exact: true }).click()
-    await dm.locator('.map-host canvas').click({ position: onCanvas(490, 490) })
+    await dm.mouse.click(onPage(490, 490).x, onPage(490, 490).y)
     await dm.keyboard.press('Escape')
-    await expect(tokens.getByText('Cave Troll 2', { exact: true })).toBeVisible()
+    await expect(row('Cave Troll 2')).toBeVisible()
 
-    const selected = sidebar.getByRole('region', { name: 'Selected Token' })
-    await tokens.getByText('Cave Troll 1', { exact: true }).click()
+    // A row, or the Token on the Map, opens the detail window with the Token's own copy of the Stat Block.
+    const selected = dm.getByRole('region', { name: 'Detail window' })
+    await row('Cave Troll 1').locator('.row-name').click()
     await expect(selected).toContainText('Hit Points84')
-    await dm.locator('.map-host canvas').click({ position: onCanvas(490, 490) })
+    await dm.mouse.click(onPage(490, 490).x, onPage(490, 490).y)
     await expect(selected).toContainText('Cave Troll 2')
     await expect(selected).toContainText('Hit Points100')
   }))
