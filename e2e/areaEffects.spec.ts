@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, openNarrowCombatTracker, showPlayerScreen, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 import type { StatBlock } from '../src/core/library'
 
@@ -18,6 +18,7 @@ const adultRedDragon: StatBlock = {
 /** Puts the dragon on a revealed Map, Sends it, starts Combat and places Fire Breath straight above it. */
 async function placeFireBreath(app: ElectronApplication, dm: Page) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
+  const tracker = await openNarrowCombatTracker(dm)
   const png = [...solidPng(700, 700, [60, 90, 60])]
   await dm.evaluate(
     async ({ bytes, dragon }) => {
@@ -38,9 +39,9 @@ async function placeFireBreath(app: ElectronApplication, dm: Page) {
   const { onPage } = await mapFit(dm)
 
   const sidebar = dm.locator('.sidebar')
-  await sidebar.getByRole('button', { name: 'Start combat' }).click()
-  await dm.getByRole('region', { name: 'Tracker Bar' }).getByRole('listitem', { name: 'Adult Red Dragon 1' }).click()
-  await sidebar.getByRole('region', { name: 'Combatant' }).getByRole('button', { name: 'Place Fire Breath' }).click()
+  await tracker.getByRole('button', { name: 'Start combat' }).click()
+  await tracker.getByRole('listitem', { name: 'Adult Red Dragon 1', exact: true }).locator('.row-name').click()
+  await dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Place Fire Breath' }).click()
 
   // Straight above the dragon: the cone points up, and players watch it before it is dropped.
   const above = onPage(385, 100)

@@ -40,7 +40,16 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .rail button.icon { width: 36px; height: 36px; }
 .diagonal { transform: rotate(-45deg); }
 .workspace { flex: 1; display: flex; min-height: 0; }
-.map-host { flex: 1; position: relative; overflow: hidden; }
+.map-host { flex: 1; position: relative; overflow: hidden; min-width: 0; }
+/* The Map and the detail window docked at its left (ADR-0015). The window floats over the Map when docking would leave
+   the Map narrower than about 400 px (combatTracker.ts). */
+.map-area { flex: 1; display: flex; position: relative; min-width: 0; }
+.detail-dock { display: flex; flex: none; min-height: 0; }
+.detail-dock.floating { position: absolute; top: 0; bottom: 0; left: 0; z-index: 5; box-shadow: 6px 0 20px rgba(0, 0, 0, 0.5); }
+.detail-window { flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
+/* The right panel, with the Library drawer over it while open. */
+.right-side { flex: none; position: relative; display: flex; min-height: 0; }
+.library-overlay { position: absolute; top: 0; bottom: 0; right: 0; z-index: 6; display: flex; box-shadow: -6px 0 20px rgba(0, 0, 0, 0.5); }
 .map-host canvas { display: block; }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
 .sidebar { width: 330px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
@@ -101,7 +110,7 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .save-status { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-size span, .map-size button { white-space: nowrap; }
 .map-size input { min-width: 0; flex: 1; }
-.library-drawer { width: 380px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); min-height: 0; }
+.library-drawer { width: 380px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
 .library-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 .library-folder { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-list { max-height: 40vh; overflow-y: auto; flex: none; }
@@ -161,36 +170,40 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .token-stat-block { border-top: 1px solid var(--line); padding-top: 8px; }
 
 /* The combat tracker (ADR-0013). */
-/* The Tracker Bar (ADR-0014): chips never shrink or stack; the middle scrolls sideways instead. */
-.tracker { border-bottom: 1px solid var(--line); background: var(--panel); }
-.tracker .ended-notice { margin: 0 8px 6px; }
-.tracker-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-width: 0; }
-.tracker-turns, .tracker-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+/* The Combat Tracker (ADR-0015): left of the Map; one row per Token and PC, the turn order during Combat. */
+.combat-tracker { flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
+.combat-tracker .ended-notice { margin: 0 8px 6px; }
+.tracker-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; background: var(--panel); }
+.tracker-turns, .tracker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tracker-close { margin-left: auto; }
 .tracker-round { font-weight: 600; white-space: nowrap; }
-.tracker-chips { list-style: none; margin: 0; padding: 2px; display: flex; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scroll-behavior: smooth; }
-.tracker-empty { align-self: center; white-space: nowrap; }
-.chip {
-  flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border: 1px solid var(--line);
-  border-radius: 16px; background: var(--panel-2); cursor: pointer; white-space: nowrap; user-select: none;
-}
-.chip:hover { border-color: var(--muted); }
-.chip.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: #16303a; }
-.chip.selected { outline: 2px solid var(--gold); outline-offset: 1px; }
-.chip.dead { opacity: 0.5; }
-.chip.dead .chip-name { text-decoration: line-through; }
-.chip.dragging { opacity: 0.4; }
+.tracker-rows { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 3px; }
+.tracker-empty { margin: 8px; }
+.tracker-row { padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; user-select: none; }
+.tracker-row:hover { border-color: var(--muted); }
+.tracker-row.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: #16303a; }
+.tracker-row.selected { outline: 2px solid var(--gold); outline-offset: 1px; }
+.tracker-row.dead { opacity: 0.5; }
+.tracker-row.dead .row-name { text-decoration: line-through; }
+.tracker-row.dragging { opacity: 0.4; }
+.tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--gold); }
+.tracker-row.pc .row-name { font-style: italic; }
+.tracker-row .saves-line { margin: 2px 0 0; color: var(--muted); }
+.tracker-row .condition-chips { margin-left: 0; }
+.tracker-row-main { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.row-init { width: 24px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+.row-name { flex: 1 1 80px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-ac { font-size: 12px; white-space: nowrap; color: var(--muted); }
+.row-pips { display: inline-flex; align-items: center; gap: 4px; }
+.not-in-combat { border-top: 1px solid var(--line); }
+.not-in-combat > summary { cursor: pointer; padding: 6px 8px; color: var(--muted); font-size: 12px; }
 .chip-face { width: 24px; height: 24px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: #2b3040; color: var(--muted); flex: none; }
 .chip-face img { width: 100%; height: 100%; object-fit: cover; }
-.chip.lair .chip-face, .chip.lair .chip-name { color: var(--gold); }
-.chip.pc .chip-name { font-style: italic; }
-.condition-dots { display: inline-flex; gap: 2px; }
-.condition-dot { width: 7px; height: 7px; border-radius: 50%; background: #7fb2e8; }
-.condition-dot.tag { background: transparent; border: 1px solid var(--muted); }
 .tracker-menu { position: relative; }
 .tracker-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; white-space: nowrap; }
 .tracker-menu > summary::-webkit-details-marker { display: none; }
 .tracker-menu[open] > summary { border-color: var(--muted); }
-.tracker-menu-body { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 300px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+.tracker-menu-body { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; width: 300px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
 .combatant-controls { display: flex; flex-direction: column; gap: 6px; }
 .combatant-controls .condition-chips, .combatant-controls .condition-editor { margin-left: 0; }
 .field-inline { display: inline-flex; align-items: center; gap: 4px; }
@@ -219,9 +232,6 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .hp-field { display: flex; flex-direction: column; gap: 2px; }
 .hp-field input { width: 64px; }
 .saves-line strong { color: #e8907c; }
-.pc-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.pc-list .pc-name { flex: 1; min-width: 0; }
-.pc-list .row input { flex: 1; min-width: 0; }
 .used-tick { font-size: 11px; gap: 2px; white-space: nowrap; }
 .used-tick.used { color: var(--muted); text-decoration: line-through; }
 .legendary-counter { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; }

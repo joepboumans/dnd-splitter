@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CombatantView, CombatView } from '../../../core/types'
-import { followTurn, followTurnAfter, selectAreas, selectCombatant, selectMarker, selectToken, turnOf } from './selectTool'
+import { followTurn, followTurnAfter, selectAreas, selectCombatant, selectMarker, selectPc, selectToken, turnOf } from './selectTool'
 
 const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<CombatantView> = {}): CombatantView => ({
   id,
@@ -22,13 +22,16 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
 })
 const combat = (combatants: CombatantView[]): CombatView => ({ round: 2, grouped: false, combatants, ended: [] })
 
-describe('choosing a Combatant in the Tracker Bar', () => {
+describe('choosing a Combatant in the Combat Tracker', () => {
   it("selects a monster's Token, as a click on the Map does", () => {
     expect(selectCombatant(combatant('goblin', 'monster'))).toEqual(selectToken('token-goblin'))
   })
 
-  it('selects a PC or the Lair itself, as they have no Token', () => {
-    expect(selectCombatant(combatant('mira', 'pc'))).toEqual({ areaIds: [], markerId: null, combatantId: 'mira' })
+  it('selects a PC by its PC, so the same row stays selected in and out of Combat', () => {
+    expect(selectCombatant(combatant('mira', 'pc'))).toEqual(selectPc('pc-mira'))
+  })
+
+  it('selects the Lair itself, as it has no Token or PC', () => {
     expect(selectCombatant(combatant('lair', 'lair'))).toEqual({ areaIds: [], markerId: null, combatantId: 'lair' })
   })
 })
@@ -42,7 +45,7 @@ describe('following the turn on Next and Previous', () => {
   })
 
   it('selects an active PC or the Lair itself', () => {
-    expect(followTurn(combat([combatant('mira', 'pc', { active: true })]), selectToken('token-x'))).toEqual({ areaIds: [], markerId: null, combatantId: 'mira' })
+    expect(followTurn(combat([combatant('mira', 'pc', { active: true })]), selectToken('token-x'))).toEqual(selectPc('pc-mira'))
     expect(followTurn(combat([combatant('lair', 'lair', { active: true })]), selectAreas([]))).toEqual({ areaIds: [], markerId: null, combatantId: 'lair' })
   })
 
@@ -78,7 +81,7 @@ describe("following only the turn's own result", () => {
 
   it('follows a new round with the same Combatant still active', () => {
     const alone = combat([combatant('mira', 'pc', { active: true })])
-    expect(followTurnAfter(turnOf(alone), { ...alone, round: 3 }, selected)).toEqual({ areaIds: [], markerId: null, combatantId: 'mira' })
+    expect(followTurnAfter(turnOf(alone), { ...alone, round: 3 }, selected)).toEqual(selectPc('pc-mira'))
   })
 
   it('keeps the selection when Combat ended meanwhile', () => {

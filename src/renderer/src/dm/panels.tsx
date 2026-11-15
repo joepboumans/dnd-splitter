@@ -2,18 +2,16 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
-import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation, TokenChanges, TokenView } from '../../../core/types'
+import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { CombatantPanel, CombatStartPanel, SavesLine } from './CombatPanel'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
 import { MarkerDuration } from './MarkerDuration'
 import { Panel } from './Panel'
-import { emptySelection, selectAreas, selectMarker, selectToken, type Selection } from './selectTool'
-import { SIZE_NAMES, StatBlockView } from './StatBlockView'
+import { emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
+import { SIZE_NAMES } from './StatBlockView'
 import type { Placing } from './tools'
 import { drawsShape, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
-import { useTokenImageUrl } from './useTokenImageUrl'
 
 /** Marks a sidebar item whose changes players will only see after the next Send. */
 function UnsentTag() {
@@ -47,7 +45,10 @@ interface DrawTargetInfo {
   setInverse: (inverse: boolean) => void
 }
 
-/** The DM Screen's right panel: the selection, else the active tool's options, else the Areas and Effect Markers lists. */
+/**
+ * The DM Screen's right panel: the selected Areas or Effect Marker, else the active tool's options, else the Areas and
+ * Effect Markers lists. Tokens and PCs are in the Combat Tracker and its detail window (ADR-0015).
+ */
 export function ContextPanel(props: ContextPanelProps) {
   const { model, dispatch, tool, selection, setSelection } = props
   const view = panelView(model, selection, tool)
@@ -67,23 +68,12 @@ export function ContextPanel(props: ContextPanelProps) {
       return <AreasSelectionPanel areas={view.areas} dispatch={dispatch} drawTarget={target} onClose={clear} />
     case 'marker':
       return <EffectMarkerPanel key={view.marker.id} marker={view.marker} combat={model.combat} dispatch={dispatch} onClose={clear} />
-    case 'token':
-      return (
-        <>
-          <TokenPanel key={view.token.id} model={model} token={view.token} dispatch={dispatch} onClose={clear} />
-          {!model.combat && <CombatStartPanel model={model} dispatch={dispatch} selectedTokenId={view.token.id} />}
-        </>
-      )
-    case 'combatant':
-      return <CombatantPanel key={view.combatant.id} combat={model.combat!} combatant={view.combatant} token={view.token} dispatch={dispatch} onClose={clear} />
     case 'tool':
       return <ToolPanel {...props} drawTarget={target} />
     case 'lists':
       return (
         <>
-          {!model.combat && <CombatStartPanel model={model} dispatch={dispatch} />}
           <AreasListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
-          <TokensListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           {model.map && <BackdropPanel model={model} dispatch={dispatch} />}
         </>
@@ -471,117 +461,6 @@ function EffectMarkerPanel({ marker, combat, dispatch, onClose }: { marker: Effe
         </button>
       </div>
       <p className="muted small">Drag it on the Map to move. R / Shift+R rotates 15°. Delete removes it.</p>
-    </Panel>
-  )
-}
-
-/**
- * Eye / eye-off toggle for a Token's "hidden from players", like the Effect Markers' one. Stops the click so toggling
- * from the list leaves the selection alone.
- */
-function TokenHiddenToggle({ token, dispatch }: { token: TokenView; dispatch: Dispatch }) {
-  const hidden = token.hiddenFromPlayers
-  return (
-    <button
-      className={`player-visibility ${hidden ? 'hidden' : ''}`}
-      title={hidden ? 'Hidden from players: click to show' : 'Shown to players unless under Fog: click to hide'}
-      aria-label={hidden ? `Show ${token.name} to players` : `Hide ${token.name} from players`}
-      onClick={(e) => {
-        e.stopPropagation()
-        dispatch({ type: 'updateToken', tokenId: token.id, changes: { hiddenFromPlayers: !hidden } })
-      }}
-    >
-      {hidden ? <EyeOff size={16} /> : <Eye size={16} />}
-    </button>
-  )
-}
-
-/** Why players cannot see a Token, or null when they can (once Sent). */
-function tokenHiddenReason(token: TokenView): string | null {
-  if (token.hiddenFromPlayers) return 'Hidden from players'
-  if (!token.visibleToPlayers) return 'Under Fog: players see it once its Area is revealed'
-  return null
-}
-
-function TokensListPanel({ model, dispatch, setSelection }: { model: DmScreenModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
-  return (
-    <Panel title={`Tokens (${model.tokens.length})`} label="Tokens">
-      {model.tokens.length === 0 && <p className="muted small">Open the Library (L) and press Place on a Stat Block to put its Tokens on the Map.</p>}
-      <ul className="list">
-        {model.tokens.map((t) => (
-          <li key={t.id} onClick={() => setSelection(selectToken(t.id))} className={t.visibleToPlayers ? undefined : 'faded'} title={tokenHiddenReason(t) ?? undefined}>
-            <TokenHiddenToggle token={t} dispatch={dispatch} />
-            <span className="token-swatch" style={{ background: t.colour }} />
-            <span className="name">{t.name}</span>
-            <span className="muted small">{t.label}</span>
-            {model.unsent.tokenIds.includes(t.id) && <UnsentTag />}
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  )
-}
-
-/** The selected Token: its name, Token Label, colour and visibility, and the copy of its Stat Block. */
-function TokenPanel({ model, token, dispatch, onClose }: { model: DmScreenModel; token: TokenView; dispatch: Dispatch; onClose: () => void }) {
-  const update = (changes: TokenChanges) => dispatch({ type: 'updateToken', tokenId: token.id, changes })
-  const imageUrl = useTokenImageUrl(token.imageId)
-  const reason = tokenHiddenReason(token)
-  return (
-    <Panel title={<>{token.name} {model.unsent.tokenIds.includes(token.id) && <UnsentTag />}</>} label="Selected Token" onClose={onClose}>
-      <label className="field">
-        <span>Name</span>
-        <input
-          key={`name-${token.name}`}
-          defaultValue={token.name}
-          aria-label="Token name"
-          onBlur={(e) => e.target.value.trim() && e.target.value !== token.name && update({ name: e.target.value })}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        />
-      </label>
-      <label className="field" title="The short name players see on the Token">
-        <span>Token Label</span>
-        <input
-          key={`label-${token.label}`}
-          defaultValue={token.label}
-          aria-label="Token Label"
-          maxLength={6}
-          onBlur={(e) => {
-            const label = e.target.value.trim()
-            if (!label) e.target.value = token.label
-            else if (label !== token.label) update({ label })
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        />
-      </label>
-      <label className="field">
-        <span>Colour</span>
-        <ColourField value={token.colour} onCommit={(colour) => update({ colour })} />
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={token.hiddenFromPlayers} onChange={(e) => update({ hiddenFromPlayers: e.target.checked })} />
-        Hidden from players
-      </label>
-      {reason && <p className="muted small">{reason}.</p>}
-      <div className="row">
-        {model.combat && !token.combatantId && (
-          <button className="primary" onClick={() => dispatch({ type: 'addToCombat', tokenIds: [token.id] })} title="Roll its initiative and put it in the turn order">
-            Add to combat
-          </button>
-        )}
-        <button className="danger" onClick={() => dispatch({ type: 'removeToken', tokenId: token.id })}>
-          Delete Token
-        </button>
-      </div>
-      <p className="muted small">
-        HP {token.hp.current}/{token.hp.max}
-        {token.hp.temp > 0 && ` +${token.hp.temp} temp`} · {token.health}
-      </p>
-      <p className="muted small">Drag it on the Map to move (Shift: Off-Grid). Delete removes it. Players see changes after your next Send.</p>
-      <div className="token-stat-block">
-        <SavesLine token={token} />
-        <StatBlockView statBlock={token.statBlock} imageUrl={imageUrl} casterTokenId={token.id} />
-      </div>
     </Panel>
   )
 }

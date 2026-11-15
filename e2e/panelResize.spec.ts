@@ -16,7 +16,7 @@ async function dragBy(dm: Page, handle: Locator, dx: number) {
   await dm.mouse.up()
 }
 
-test('the right panel and the Library drawer resize by their inner edge, within 280-700 px, and the app remembers it', () =>
+test('the right panel, the Library drawer and the Combat Tracker resize by their inner edge, within 280-700 px, and the app remembers it', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -60,12 +60,22 @@ test('the right panel and the Library drawer resize by their inner edge, within 
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     const drawer = dm.getByRole('complementary', { name: 'Library' })
     await expect(drawer).toBeVisible()
-    // Opening the drawer pushes the canvas right; the Map stays where it was on screen.
+    // The drawer opens on the right, over the right panel; the Map stays where it was on screen.
     await expect.poll(mapInPlace).toBe(true)
     const libraryEdge = dm.getByRole('separator', { name: 'Resize the Library' })
     const drawerWidth = (await box(drawer)).width
-    await dragBy(dm, libraryEdge, -60)
+    // Its inner edge is its left one: dragged right, it gets narrower.
+    await dragBy(dm, libraryEdge, 60)
     await expect.poll(async () => (await box(drawer)).width).toBeCloseTo(drawerWidth - 60, 0)
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+
+    // The Combat Tracker, left of the Map, gets wider when its right edge is dragged right.
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await dm.keyboard.press('t')
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    const trackerWidth = (await box(tracker)).width
+    await dragBy(dm, dm.getByRole('separator', { name: 'Resize the Combat Tracker' }), 100)
+    await expect.poll(async () => (await box(tracker)).width).toBeCloseTo(trackerWidth + 100, 0)
     await expect.poll(mapInPlace).toBe(true)
 
     // The widths are app settings: the DM Screen gets them back after a reload, as after a restart.
@@ -74,4 +84,7 @@ test('the right panel and the Library drawer resize by their inner edge, within 
     await expect.poll(async () => (await box(dm.locator('.sidebar'))).width).toBe(440)
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     await expect.poll(async () => (await box(dm.getByRole('complementary', { name: 'Library' }))).width).toBeCloseTo(drawerWidth - 60, 0)
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await dm.keyboard.press('t')
+    await expect.poll(async () => (await box(dm.getByRole('complementary', { name: 'Combat Tracker' }))).width).toBeCloseTo(trackerWidth + 100, 0)
   }))

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, openNarrowCombatTracker, showPlayerScreen, windowFor, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
 test('Token marks: the DM sees the turn halo, players see Bloodied live until the DM hides it', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const tracker = await openNarrowCombatTracker(dm)
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
       const api = window.dndSplitter
@@ -22,10 +23,9 @@ test('Token marks: the DM sees the turn halo, players see Bloodied live until th
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
     const marks = () => player.evaluate(() => window.__playerModel?.tokens[0]?.marks ?? null)
 
-    // The Map was fitted to the canvas before Combat; the Tracker Bar then pushes the canvas down, and the Map stays put.
+    // The Map was fitted to the canvas beside the open Combat Tracker.
     const { onPage } = await mapFit(dm)
-    const sidebar = dm.locator('.sidebar')
-    await sidebar.getByRole('button', { name: 'Start combat' }).click()
+    await tracker.getByRole('button', { name: 'Start combat' }).click()
     await expect.poll(marks).toEqual({ active: true, health: null })
 
     // On its turn the Token has a gold halo outside its HP ring (a Small Token is 70 Map pixels across).
@@ -35,8 +35,8 @@ test('Token marks: the DM sees the turn halo, players see Bloodied live until th
     }).toBe(true)
 
     // Damage reaches players at once, without Send.
-    await dm.getByRole('region', { name: 'Tracker Bar' }).getByRole('listitem', { name: 'Goblin 1' }).click()
-    const goblin1 = sidebar.getByRole('region', { name: 'Combatant' })
+    await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
+    const goblin1 = dm.getByRole('region', { name: 'Detail window' })
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('-4')
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })

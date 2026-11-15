@@ -12,7 +12,9 @@ import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelec
 import type { Placing } from './tools'
 import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { ContextPanel } from './panels'
-import { TrackerBar } from './CombatPanel'
+import { CombatTracker } from './CombatTracker'
+import { DetailWindow } from './DetailWindow'
+import { closeTracker, detailView, detailWindowFloats, initialTrackerVisibility, toggleTracker, trackerAfterModel, type TrackerModelFacts } from './combatTracker'
 import { LibraryDrawer } from './LibraryDrawer'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
@@ -60,9 +62,10 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal)' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
-      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select, clear calibration clicks and the selection (during Combat, back from the Combatant panel to the lists). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select, clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
       { keys: 'L', action: 'Open or close the Library' },
+      { keys: 'T', action: 'Open or close the Combat Tracker' },
       { keys: '?', action: 'Open or close this help' },
     ],
   },
@@ -113,12 +116,14 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Combat',
     rows: [
-      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). Selects the new active Combatant and opens its Combatant panel' },
+      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when Combat starts; once you close it, it stays closed' },
+      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). Selects the new active Combatant and opens its detail window' },
       { keys: 'Shift+N', action: 'Previous turn, selecting that Combatant the same way' },
-      { keys: 'Click a Tracker Bar chip', action: 'Select that Combatant (a monster\'s Token, as a click on the Map) and open its Combatant panel with its Stat Block and saves' },
-      { keys: 'Drag a Tracker Bar chip', action: 'Move it in the turn order, keeping its initiative' },
-      { keys: 'Esc / click empty Map', action: 'Close the Combatant panel and go back to the lists' },
-      { keys: '-7 / +5 in the HP box, Enter', action: 'Damage (temp HP soaks it first) or heal a monster (in its Combatant panel)' },
+      { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
+      { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
+      { keys: 'Drag a Combat Tracker row', action: 'Move it in the turn order, keeping its initiative' },
+      { keys: 'Esc / click empty Map', action: 'Close the detail window' },
+      { keys: '-7 / +5 in the HP box, Enter', action: 'Damage (temp HP soaks it first) or heal a monster, on its row or in its detail window; in or out of Combat' },
     ],
     notes: ['Tracker changes never wait for Send, and Ctrl+Z undoes them like any other edit.'],
   },
@@ -127,7 +132,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Wheel', action: 'Zoom your own view (unless the Player Viewport tool is over the Player Viewport)' },
       { keys: 'Drag empty space / right-drag', action: 'Pan your view' },
-      { keys: 'Drag a panel\'s inner edge', action: 'Make the right panel or the Library wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too' },
+      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat Tracker, detail window, right panel or Library wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too. The detail window floats over the Map when the Map would get narrower than 400 px' },
     ],
   },
   {
@@ -153,7 +158,14 @@ export function App() {
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'help' | null>(null)
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
-  /** The right panel and Library drawer widths: the app's remembered ones, or the one being dragged. */
+  /** Whether the Combat Tracker is open, and whether the DM closed it (ADR-0015). */
+  const [tracker, setTracker] = useState(initialTrackerVisibility)
+  /** What the tracker's open/close rules saw in the last model. */
+  const trackerFactsRef = useRef<TrackerModelFacts | null>(null)
+  /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
+  const [mapAreaWidth, setMapAreaWidth] = useState(0)
+  const mapAreaRef = useRef<HTMLDivElement>(null)
+  /** The side panels' widths: the app's remembered ones, or the one being dragged. */
   const [panelWidths, setPanelWidths] = useState<PanelWidths>(DEFAULT_PANEL_WIDTHS)
   /** The Stat Block the Place Token tool places. */
   const [placing, setPlacing] = useState<Placing | null>(null)
@@ -235,6 +247,10 @@ export function App() {
     const unsubscribers = [
       api.onDmModel((m) => {
         setModel(m)
+        const before = trackerFactsRef.current
+        const facts = { tokenCount: m.tokens.length, inCombat: !!m.combat }
+        trackerFactsRef.current = facts
+        setTracker((state) => trackerAfterModel(state, before, facts))
         // Next or Previous turn was sent: once its model arrives, select its new active Combatant.
         if (followTurnRef.current) {
           const followed = followTurnAfter(followTurnRef.current.from, m.combat ?? null, selectionRef.current)
@@ -309,7 +325,7 @@ export function App() {
   }, [dispatch])
 
   /**
-   * Next (1) or Previous (-1) turn (ADR-0014): then the new active Combatant is selected and its Combatant panel opens,
+   * Next (1) or Previous (-1) turn (ADR-0014): then the new active Combatant is selected and its detail window opens,
    * whatever was selected. The selection follows when the turn's model arrives; a refused turn sends none.
    */
   const turn = useCallback(
@@ -387,6 +403,8 @@ export function App() {
         toggleHelp()
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
         setLibraryOpen((open) => !open)
+      } else if (e.key.toLowerCase() === 't' && !ctrl && !e.altKey) {
+        setTracker(toggleTracker)
       } else if (e.key.toLowerCase() === 'n' && !ctrl && !e.altKey) {
         // Combat turns (ADR-0013); does nothing outside Combat.
         if (m?.combat) turn(e.shiftKey ? -1 : 1)
@@ -408,9 +426,21 @@ export function App() {
   // The remembered widths arrive with the app status; each status is a new object, so follow the numbers only.
   const savedRight = status?.panelWidths.rightPanel
   const savedLibrary = status?.panelWidths.libraryDrawer
+  const savedTracker = status?.panelWidths.combatTracker
+  const savedDetail = status?.panelWidths.detailWindow
   useEffect(() => {
-    if (savedRight !== undefined && savedLibrary !== undefined) setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary })
-  }, [savedRight, savedLibrary])
+    if (savedRight === undefined || savedLibrary === undefined || savedTracker === undefined || savedDetail === undefined) return
+    setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary, combatTracker: savedTracker, detailWindow: savedDetail })
+  }, [savedRight, savedLibrary, savedTracker, savedDetail])
+  // Follow the width the Map and a docked detail window share.
+  useEffect(() => {
+    const area = mapAreaRef.current
+    if (!area) return
+    const observer = new ResizeObserver(() => setMapAreaWidth(area.clientWidth))
+    observer.observe(area)
+    setMapAreaWidth(area.clientWidth)
+    return () => observer.disconnect()
+  }, [])
   const resizer = (panel: ResizablePanel) => (
     <PanelResizer
       panel={panel}
@@ -428,6 +458,10 @@ export function App() {
   }, [needsDisplayPick])
 
   const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
+  const detail = model ? detailView(model, selection) : null
+  const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
+  /** Start combat, from the Combat Tracker's header. */
+  const startCombat = useCallback(() => void dispatch({ type: 'startCombat' }), [dispatch])
 
   return (
     <div className="app">
@@ -494,50 +528,82 @@ export function App() {
           </button>
         </div>
       </header>
-      {model?.combat && <TrackerBar model={model} combat={model.combat} dispatch={dispatch} selection={selection} setSelection={setSelection} onTurn={turn} />}
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
-        {libraryOpen && (
+        {tracker.open && model && (
           <>
-            <LibraryDrawer onClose={() => setLibraryOpen(false)} onPlace={(s) => void placeFromLibrary(s)} placingId={placing?.statBlock.id ?? null} width={panelWidths.libraryDrawer} />
-            {resizer('libraryDrawer')}
+            <CombatTracker
+              model={model}
+              dispatch={dispatch}
+              selection={selection}
+              setSelection={setSelection}
+              onTurn={turn}
+              onStartCombat={startCombat}
+              onClose={() => setTracker(closeTracker())}
+              width={panelWidths.combatTracker}
+            />
+            {resizer('combatTracker')}
           </>
         )}
-        <div className="map-host" ref={hostRef}>
-          {!model?.map && (
-            <div className="empty">
-              <p>No Map yet.</p>
-              <button className="primary" onClick={() => api.importMap().then(report)}>
-                Import a Map (PNG, JPG or .dd2vtt)
-              </button>
-              <button onClick={() => api.openProject().then(report)}>Open a Project</button>
+        <div className="map-area" ref={mapAreaRef}>
+          {detail && model && (
+            <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
+              <div className="detail-window" style={{ width: panelWidths.detailWindow }}>
+                <PlaceEffectContext.Provider value={placeEffect}>
+                  <DetailWindow
+                    key={detail.kind === 'token' ? detail.token.id : detail.kind === 'pc' ? detail.pc.id : detail.combatant.id}
+                    model={model}
+                    view={detail}
+                    dispatch={dispatch}
+                    onClose={() => setSelection(emptySelection)}
+                  />
+                </PlaceEffectContext.Provider>
+              </div>
+              {resizer('detailWindow')}
+            </div>
+          )}
+          <div className="map-host" ref={hostRef}>
+            {!model?.map && (
+              <div className="empty">
+                <p>No Map yet.</p>
+                <button className="primary" onClick={() => api.importMap().then(report)}>
+                  Import a Map (PNG, JPG or .dd2vtt)
+                </button>
+                <button onClick={() => api.openProject().then(report)}>Open a Project</button>
+              </div>
+            )}
+          </div>
+        </div>
+        {resizer('rightPanel')}
+        <div className="right-side">
+          <aside className="sidebar" style={{ width: panelWidths.rightPanel }}>
+            <PlaceEffectContext.Provider value={placeEffect}>
+              {model && (
+                <ContextPanel
+                  model={model}
+                  dispatch={dispatch}
+                  tool={tool}
+                  selection={selection}
+                  setSelection={setSelection}
+                  calibrationPoints={calibrationPoints}
+                  placing={placing}
+                  newAreaInverse={newAreaInverse}
+                  setNewAreaInverse={setNewAreaInverse}
+                  onCalibrated={() => {
+                    setCalibrationPoints([])
+                    setTool('select')
+                  }}
+                />
+              )}
+            </PlaceEffectContext.Provider>
+          </aside>
+          {libraryOpen && (
+            <div className="library-overlay">
+              {resizer('libraryDrawer')}
+              <LibraryDrawer onClose={() => setLibraryOpen(false)} onPlace={(s) => void placeFromLibrary(s)} placingId={placing?.statBlock.id ?? null} width={panelWidths.libraryDrawer} />
             </div>
           )}
         </div>
-        {resizer('rightPanel')}
-        <aside className="sidebar" style={{ width: panelWidths.rightPanel }}>
-          <PlaceEffectContext.Provider value={placeEffect}>
-          {model && (
-            <>
-              <ContextPanel
-                model={model}
-                dispatch={dispatch}
-                tool={tool}
-                selection={selection}
-                setSelection={setSelection}
-                calibrationPoints={calibrationPoints}
-                placing={placing}
-                newAreaInverse={newAreaInverse}
-                setNewAreaInverse={setNewAreaInverse}
-                onCalibrated={() => {
-                  setCalibrationPoints([])
-                  setTool('select')
-                }}
-              />
-            </>
-          )}
-          </PlaceEffectContext.Provider>
-        </aside>
       </main>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (

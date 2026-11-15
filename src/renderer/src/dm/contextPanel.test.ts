@@ -57,8 +57,8 @@ describe('what the right panel shows', () => {
     expect(panelView(model, selectMarker('fireball'), 'sphere')).toEqual({ kind: 'marker', marker: fireball })
   })
 
-  it('the selected Token, with its Stat Block', () => {
-    expect(panelView(model, selectToken('boss'), 'select')).toEqual({ kind: 'token', token: boss })
+  it('the lists for a selected Token, whose details are in the detail window beside the Combat Tracker', () => {
+    expect(panelView(model, selectToken('boss'), 'select')).toEqual({ kind: 'lists' })
   })
 
   it('the Place Token options while placing, even with a Token selected', () => {
@@ -111,25 +111,14 @@ describe('what the right panel shows during Combat', () => {
     combat: { round: 1, grouped: false, combatants: [grukk, mira, lair], ended: [] },
   }
 
-  it('the lists with nothing selected: the turn order is in the Tracker Bar, not the right panel', () => {
+  it('the lists with nothing selected: the turn order is in the Combat Tracker, not the right panel', () => {
     expect(panelView(fighting, emptySelection, 'select')).toEqual({ kind: 'lists' })
   })
 
-  it("the Combatant panel for a selected Token in the turn order, with the Token's Stat Block", () => {
-    expect(panelView(fighting, selectToken('boss'), 'select')).toEqual({ kind: 'combatant', combatant: grukk, token: fighting.tokens[0] })
-  })
-
-  it('the Combatant panel without a Token for a selected PC or the Lair', () => {
-    expect(panelView(fighting, selectCombatant(mira), 'select')).toEqual({ kind: 'combatant', combatant: mira, token: null })
-    expect(panelView(fighting, selectCombatant(lair), 'select')).toEqual({ kind: 'combatant', combatant: lair, token: null })
-  })
-
-  it('the Token panel, which offers Add to combat, for a selected Token outside the turn order', () => {
-    expect(panelView(fighting, selectToken('minion'), 'select')).toEqual({ kind: 'token', token: minion })
-  })
-
-  it('the lists when the selected PC is no longer in the turn order', () => {
-    expect(panelView(fighting, { areaIds: [], markerId: null, combatantId: 'gone' }, 'select')).toEqual({ kind: 'lists' })
+  it('the lists for a selected Token, PC or the Lair: they open the detail window instead', () => {
+    for (const selection of [selectToken('boss'), selectToken('minion'), selectCombatant(mira), selectCombatant(lair)]) {
+      expect(panelView(fighting, selection, 'select')).toEqual({ kind: 'lists' })
+    }
   })
 
   it('a selected Area or Effect Marker, and tool options, as outside Combat', () => {

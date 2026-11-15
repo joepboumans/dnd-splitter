@@ -1,14 +1,11 @@
-import type { AreaView, CombatantView, Command, DmScreenModel, EffectMarkerView, ShapeInput, TokenView } from '../../../core/types'
-import { isCombatantSelected, type Selection } from './selectTool'
+import type { AreaView, Command, DmScreenModel, EffectMarkerView, ShapeInput } from '../../../core/types'
+import type { Selection } from './selectTool'
 import { keepsOwnPanel, type Tool } from './tools/rail'
 
 export type PanelView =
   | { kind: 'area'; area: AreaView }
   | { kind: 'areas'; areas: AreaView[] }
   | { kind: 'marker'; marker: EffectMarkerView }
-  | { kind: 'token'; token: TokenView }
-  /** During Combat, the selected Combatant (ADR-0014): its controls, and its Token's Stat Block for a monster. */
-  | { kind: 'combatant'; combatant: CombatantView; token: TokenView | null }
   | { kind: 'tool'; tool: Tool }
   | { kind: 'lists' }
 
@@ -37,21 +34,16 @@ export function shapeCommand(shape: ShapeInput, areas: { id: string }[], selecte
 
 /**
  * What the DM Screen's right panel shows: the selection if there is one, else the active tool's options, else (in
- * the Select tool) the Areas and Effect Markers lists. Calibrate and Player Viewport always show their options. During
- * Combat a selected Combatant (its Token, or a PC or the Lair) shows its Combatant panel; the turn order itself is in
- * the Tracker Bar (ADR-0014).
+ * the Select tool) the Areas and Effect Markers lists. Calibrate and Player Viewport always show their options. A
+ * selected Token, PC or Lair is shown in the detail window beside the Combat Tracker instead (ADR-0015, `detailView`).
  */
 export function panelView(
-  model: Pick<DmScreenModel, 'areas' | 'effectMarkers'> & { tokens?: TokenView[]; combat?: DmScreenModel['combat'] },
+  model: Pick<DmScreenModel, 'areas' | 'effectMarkers'>,
   selection: Selection,
   tool: Tool,
 ): PanelView {
   // These tools never act on (or change) the selection, so their options matter more than it does.
   if (keepsOwnPanel(tool)) return { kind: 'tool', tool }
-  const combatant = model.combat?.combatants.find((c) => isCombatantSelected(selection, c))
-  const token = selection.tokenId ? model.tokens?.find((t) => t.id === selection.tokenId) : undefined
-  if (token) return combatant ? { kind: 'combatant', combatant, token } : { kind: 'token', token }
-  if (combatant && !combatant.tokenId) return { kind: 'combatant', combatant, token: null }
   const marker = model.effectMarkers.find((m) => m.id === selection.markerId)
   if (marker) return { kind: 'marker', marker }
   const areas = model.areas.filter((a) => selection.areaIds.includes(a.id))
