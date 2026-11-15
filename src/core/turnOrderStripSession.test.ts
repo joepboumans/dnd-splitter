@@ -66,6 +66,76 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     expect(names(session)).toEqual(['G1', 'O1'])
   })
 
+  it('keeps a card once shown until End combat, even when its Token goes back under Fog or is hidden', () => {
+    const session = arena([10, 3, 10, 3])
+    const g1 = place(session, goblin, 150)
+    place(session, ogre, 450)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+
+    const areaId = session.dmModel().areas[0].id
+    session.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: false })
+    session.dispatch({ type: 'send' })
+    expect(session.playerModel()!.tokens).toEqual([])
+    expect(names(session)).toEqual(['G1', 'O1'])
+    session.dispatch({ type: 'changeHp', tokenId: g1, delta: -4 })
+    expect(strip(session)!.combatants[0]).toMatchObject({ name: 'G1', health: 'Bloodied' })
+    session.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: true })
+    session.dispatch({ type: 'updateToken', tokenId: g1, changes: { hiddenFromPlayers: true } })
+    session.dispatch({ type: 'send' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+
+    session.dispatch({ type: 'endCombat' })
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+    expect(names(session)).toEqual([])
+  })
+
+  it('shows a card only once its Token is Sent, revealed and not hidden from players', () => {
+    const session = arena([10, 3])
+    place(session, goblin, 150)
+    const o1 = place(session, ogre, 450)
+    session.dispatch({ type: 'updateToken', tokenId: o1, changes: { hiddenFromPlayers: true } })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+    expect(names(session)).toEqual(['G1'])
+
+    session.dispatch({ type: 'updateToken', tokenId: o1, changes: { hiddenFromPlayers: false } })
+    expect(names(session)).toEqual(['G1'])
+    session.dispatch({ type: 'send' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+  })
+
+  it('keeps cards shown through Undo of an earlier step and brings them back with Undo of End combat', () => {
+    const session = arena([10, 3])
+    place(session, goblin, 150)
+    place(session, ogre, 450)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'nextTurn' })
+    const areaId = session.dmModel().areas[0].id
+    session.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: false })
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'undo' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+    session.dispatch({ type: 'endCombat' })
+    session.dispatch({ type: 'undo' })
+    expect(names(session)).toEqual(['G1', 'O1'])
+  })
+
+  it('keeps the shown cards in the saved Project', () => {
+    const session = arena([10, 3])
+    place(session, goblin, 150)
+    place(session, ogre, 450)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'setRevealed', areaIds: [session.dmModel().areas[0].id], revealed: false })
+    session.dispatch({ type: 'send' })
+
+    expect(names(Session.load(session.save()))).toEqual(['G1', 'O1'])
+  })
+
   it('shows Health Descriptions live unless hidden, and greys a Dead monster until it is removed', () => {
     const session = arena([10, 3])
     const g1 = place(session, goblin, 150)
