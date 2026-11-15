@@ -1,0 +1,90 @@
+// Groups (ADR-0015): monster Combatants the DM joined by hand to share one initiative roll. Pure rules; the Session keeps
+// the state and the Undo history.
+import type { Combatant, MonsterCombatant } from './combat'
+
+/**
+ * What a Group adds to its one d20 roll: the average of its members' initiative modifiers (each `initiativeModifier`),
+ * rounded up, so -0.5 is 0.
+ */
+export function groupInitiativeModifier(modifiers: number[]): number {
+  if (modifiers.length === 0) return 0
+  const average = Math.ceil(modifiers.reduce((sum, m) => sum + m, 0) / modifiers.length)
+  // Math.ceil(-0.5) is -0, which prints as 0 but is not Object.is 0.
+  return average === 0 ? 0 : average
+}
+
+/** Words whose plural is not made by a rule. */
+const IRREGULAR: Record<string, string> = {
+  man: 'men',
+  woman: 'women',
+  child: 'children',
+  mouse: 'mice',
+  louse: 'lice',
+  goose: 'geese',
+  foot: 'feet',
+  tooth: 'teeth',
+  ox: 'oxen',
+  sheep: 'sheep',
+  deer: 'deer',
+  fish: 'fish',
+}
+
+function pluralWord(word: string): string {
+  const lower = word.toLowerCase()
+  const irregular = IRREGULAR[lower]
+  if (irregular) return word[0] + irregular.slice(1)
+  if (lower.endsWith('folk')) return word
+  if (/(?:[lr])f$/.test(lower)) return `${word.slice(0, -1)}ves`
+  if (/[^aeiou]y$/.test(lower)) return `${word.slice(0, -1)}ies`
+  if (/(?:s|x|z|ch|sh)$/.test(lower)) return `${word}es`
+  return `${word}s`
+}
+
+/**
+ * A Stat Block name made plural for a Group's name: "Goblin" is "Goblins", "Wolf" "Wolves", "Swarm of Rats" "Swarms
+ * of Rats". English rules good enough for monster names; the DM renames a Group whose name comes out wrong.
+ */
+export function pluralName(name: string): string {
+  const of = / of /i.exec(name)
+  const head = of ? name.slice(0, of.index) : name
+  const tail = of ? name.slice(of.index) : ''
+  const words = head.split(' ')
+  words[words.length - 1] = pluralWord(words[words.length - 1])
+  return words.join(' ') + tail
+}
+
+/**
+ * A Group's name until the DM gives it one (ADR-0015): each of its members' Stat Block names once, in the order the
+ * members come, plural when more than one member has it, joined as "Goblins & Wolves" or "Goblin, Wolves & Orc".
+ */
+export function defaultGroupName(memberStatBlockNames: string[]): string {
+  const counts = new Map<string, number>()
+  for (const name of memberStatBlockNames) counts.set(name, (counts.get(name) ?? 0) + 1)
+  const names = [...counts].map(([name, count]) => (count > 1 ? pluralName(name) : name))
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`
+}
+
+/** The members of Group `groupId`, in turn order. */
+export function groupMembers<C extends Combatant>(combatants: C[], groupId: string): (C & MonsterCombatant)[] {
+  return combatants.filter((c): c is C & MonsterCombatant => c.kind === 'monster' && c.groupId === groupId)
+}
+
+/**
+ * The turn order with each Group's members together, gathered at its first member. Whatever stood between them goes
+ * right after the Group, keeping its order. The rest keep their order.
+ */
+export function keepGroupsTogether<C extends Combatant>(combatants: C[]): C[] {
+  const placed = new Set<C>()
+  const order: C[] = []
+  for (const c of combatants) {
+    if (placed.has(c)) continue
+    const group = c.kind === 'monster' ? c.groupId : undefined
+    const run = group ? groupMembers(combatants, group) : [c]
+    for (const member of run) {
+      order.push(member)
+      placed.add(member)
+    }
+  }
+  return order
+}

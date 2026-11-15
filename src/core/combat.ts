@@ -48,6 +48,8 @@ export interface MonsterCombatant {
   reactionUsed?: true
   /** Legendary actions used since its last turn; cleared at the start of its turn. */
   legendaryUsed?: number
+  /** The Group it is in (ADR-0015); unset: none. */
+  groupId?: string
 }
 
 /** A PC Combatant: a name only (see the Project's PCs); players track their own HP. */
@@ -114,6 +116,17 @@ export function placeByInitiative<C extends Combatant>(order: C[], combatant: C)
   return [...rest.slice(0, at), combatant, ...rest.slice(at)]
 }
 
+/**
+ * Monster Combatants the DM joined by hand (ADR-0015): one initiative roll, one card on the Turn Order Strip, but each
+ * member still takes its own turn. Its members are the monster Combatants with its `groupId`; they stand together in
+ * the turn order and share one initiative. Groups end with Combat.
+ */
+export interface CombatGroup {
+  id: string
+  /** The name the DM gave it; unset: named after its members' Stat Blocks (`defaultGroupName`). */
+  name?: string
+}
+
 /** A Combat in progress: the turn order, whose turn it is and the Round. */
 export interface Combat {
   /** Counted from 1 when Combat starts. */
@@ -124,6 +137,8 @@ export interface Combat {
   grouped: boolean
   /** In turn order. */
   combatants: Combatant[]
+  /** The Groups (ADR-0015), in the order made. Unset: none. */
+  groups?: CombatGroup[]
   /** Conditions on the Combatants, in the order added. Unset: none. */
   conditions?: Condition[]
   /** Conditions whose duration ran out, kept so Previous turn can bring them back. Unset: none. */
