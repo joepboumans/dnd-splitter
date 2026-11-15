@@ -61,6 +61,7 @@ export function StatBlockView({ statBlock, imageUrl, casterTokenId }: { statBloc
         <Line label="Armor Class" value={`${s.ac}${s.acNote ? ` (${s.acNote})` : ''}`} />
         <Line label="Hit Points" value={`${s.hp}${s.hpFormula ? ` (${s.hpFormula})` : ''}`} />
         <Line label="Speed" value={s.speed} />
+        {s.initiativeBonus !== undefined && <Line label="Initiative" value={`${formatBonus(s.initiativeBonus)} (${10 + s.initiativeBonus})`} />}
       </dl>
       {s.abilities && (
         <>
