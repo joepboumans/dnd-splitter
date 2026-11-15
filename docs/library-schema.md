@@ -54,6 +54,7 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | `damageVulnerabilities`, `damageResistances`, `damageImmunities`, `conditionImmunities` | no | Text, such as `"poison"`. |
 | `senses`, `languages`, `challenge` | no | Text, such as `"darkvision 60 ft., passive Perception 9"` and `"1/4 (50 XP)"`. |
 | `traits`, `actions`, `bonusActions`, `reactions`, `legendaryActions` | no | Lists of `{ "name", "text" }`, each shown as its own section. An action whose text starts with "Melee Weapon Attack:" or similar is marked as an attack, and a trait named "Legendary …" stands out. |
+| `template` (on any feature) | no | The feature's Feature Template, with placeholders the app fills in from this Stat Block's ability scores, challenge and name (ADR-0019), such as `"Melee Weapon Attack: {atk:dex} to hit, reach 5 ft., one target. Hit: {dmg:1d6+dex} slashing damage."`. The app rewrites `text` from it whenever those change, so `text` is always the finished wording; everything else reads `text`. Placeholders: `{atk:x}`, `{mod:x}`, `{dc:x}`, `{dmg:<dice>+x}`, `{pb}` and `{name}`, where `x` is an ability or `finesse` (the higher of Str and Dex). |
 | `effect` (on any feature) | no | The feature's area, for its "place" button, when the text does not say it plainly: `{ "shape", "size", "width", "damageType", "duration" }`. `shape` is `sphere`, `cone`, `line`, `cube` or `cylinder` (drawn as a circle); `size` is the radius, length or side in feet; `width` is a line's width (5 when left out); `damageType` is a 5e damage type such as `"fire"`, which picks the colour; `duration` is written like a spell's, such as `"Up to 1 minute"` (instantaneous when left out). The editor keeps it as it is. |
 | `initiativeBonus` | no | A whole number, such as `5` or `-1`: the initiative bonus a 2024 stat block prints. Initiative rolls use it instead of the Dex modifier; ties are still broken by Dex (ADR-0015). Left out, the Dex modifier is used. |
 | `legendaryActionsPerRound` | no | How many legendary actions it takes; 3 when left out. The combat tracker counts them down each round. |
@@ -64,6 +65,19 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | `text` | no | Free-text notes that fit no section. Line breaks are kept. |
 
 Other fields are allowed and kept when the app rewrites the file.
+
+## Feature Templates
+
+Next to the `statBlocks` list, `library.json` may hold a `featureTemplates` list of the DM's own Feature Templates
+(ADR-0019), each `{ "name", "section", "template", "effect"? }`. `section` is one of `traits`, `actions`,
+`bonusActions`, `reactions`, `legendaryActions` or `lairActions`, the section it is offered for first. For example:
+
+```json
+{ "name": "Bite", "section": "actions", "template": "Melee Weapon Attack: {atk:str} to hit, reach 5 ft., one target. Hit: {dmg:1d8+str} piercing damage." }
+```
+
+The Stat Block editor's "Add from Library…" lists these together with templates worked out from the Features of every
+Stat Block in the Library. Adding one copies its template into the Feature's `template` field.
 
 ## Area effects
 
