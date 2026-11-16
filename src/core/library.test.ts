@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { abilityModifier, emptyLibraryJson, formatBonus, fitWithin, imageNeedsPreparing, parseLibrary, preparedImagePath, searchStatBlocks, withStatBlockImage } from './library'
+import {
+  abilityModifier,
+  activeFilterCount,
+  challengeRating,
+  filterOptions,
+  filterStatBlocks,
+  type LibraryFilters,
+  NO_FILTERS,
+  CR_VALUES,
+  crLabel,
+  creatureType,
+  emptyLibraryJson,
+  formatBonus,
+  fitWithin,
+  imageNeedsPreparing,
+  parseLibrary,
+  preparedImagePath,
+  searchStatBlocks,
+  sourceGroup,
+  withStatBlockImage,
+} from './library'
 import sample from './sampleLibrary.json'
 
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.' }
@@ -201,5 +221,114 @@ describe('searchStatBlocks', () => {
     expect(searchStatBlocks(blocks, 'gob').map((s) => s.name)).toEqual(['Goblin', 'Goblin Boss'])
     expect(searchStatBlocks(blocks, 'BOSS gob').map((s) => s.name)).toEqual(['Goblin Boss'])
     expect(searchStatBlocks(blocks, '').map((s) => s.name)).toEqual(['Goblin', 'Goblin Boss', 'Orc'])
+  })
+
+  it('also matches the type line, so subtypes are found (ADR-0023)', () => {
+    const typed = [
+      { ...goblin, type: 'humanoid (goblinoid), neutral evil' },
+      { ...goblin, id: 'v', name: 'Vrock', type: 'fiend (demon), chaotic evil' },
+    ]
+    expect(searchStatBlocks(typed, 'goblinoid').map((s) => s.name)).toEqual(['Goblin'])
+    expect(searchStatBlocks(typed, 'demon vro').map((s) => s.name)).toEqual(['Vrock'])
+  })
+})
+
+describe('creatureType', () => {
+  it.each([
+    ['humanoid (goblinoid), neutral evil', 'humanoid'],
+    ['Dwarf Humanoid, lawful good', 'humanoid'],
+    ['swarm of Tiny beasts, unaligned', 'beast'],
+    ['Monstrosities, unaligned', 'monstrosity'],
+    ['undead, lawful evil', 'undead'],
+    ['humanoid (dragonborn), neutral', 'humanoid'],
+    ['shapechanger, neutral (fiend)', 'Other'],
+    ['', 'Other'],
+    [undefined, 'Other'],
+  ])('reads %j as %s', (type, expected) => {
+    expect(creatureType({ ...goblin, type })).toBe(expected)
+  })
+})
+
+describe('challengeRating and sourceGroup', () => {
+  it('reads the CR from the start of challenge, fractions included', () => {
+    expect(['0 (10 XP)', '1/8 (25 XP)', '1/4', '1/2 (100 XP)', '5 (1,800 XP)', ' 30'].map((challenge) => challengeRating({ challenge }))).toEqual([
+      0, 0.125, 0.25, 0.5, 5, 30,
+    ])
+  })
+
+  it('cannot read a CR that is missing or not a 5e CR', () => {
+    expect([undefined, '', '—', 'varies', '1/3', '31'].map((challenge) => challengeRating({ challenge }))).toEqual([null, null, null, null, null, null])
+  })
+
+  it('names CRs as stat blocks print them', () => {
+    expect(CR_VALUES.slice(0, 6).map(crLabel)).toEqual(['0', '1/8', '1/4', '1/2', '1', '2'])
+    expect(CR_VALUES.at(-1)).toBe(30)
+  })
+
+  it('groups a source by the part before the first " · ", and has none for an empty one', () => {
+    expect(sourceGroup({ source: 'SRD 5.1 · CC-BY-4.0, via Open5e' })).toBe('SRD 5.1')
+    expect(sourceGroup({ source: 'MM · p. 42 · extra' })).toBe('MM')
+    expect(sourceGroup({ source: 'Tome of Beasts' })).toBe('Tome of Beasts')
+    expect(sourceGroup({ source: '  ' })).toBeNull()
+    expect(sourceGroup({})).toBeNull()
+  })
+})
+
+describe('Library filters', () => {
+  const blocks = [
+    { ...goblin, type: 'humanoid (goblinoid), neutral evil', challenge: '1/4 (50 XP)', source: 'MM · p. 166' },
+    { ...goblin, id: 'z', name: 'Zombie', size: 'medium' as const, type: 'undead, neutral evil', challenge: '1/4 (50 XP)', source: 'SRD 5.1 · CC-BY-4.0' },
+    { ...goblin, id: 'w', name: 'Wight', size: 'medium' as const, type: 'undead, neutral evil', challenge: '3 (700 XP)', source: 'Tome of Beasts' },
+    { ...goblin, id: 'v', name: 'Vrock', size: 'large' as const, type: 'fiend (demon), chaotic evil', challenge: '6 (2,300 XP)', source: 'SRD 5.1' },
+    { ...goblin, id: 'm', name: 'Mystery', size: 'medium' as const, type: 'shapechanger' },
+  ]
+  const names = (filters: Partial<LibraryFilters>, query = '') => filterStatBlocks(searchStatBlocks(blocks, query), { ...NO_FILTERS, ...filters }).map((s) => s.name)
+
+  it('shows everything with no filter on', () => {
+    expect(names({})).toEqual(['Goblin', 'Mystery', 'Vrock', 'Wight', 'Zombie'])
+    expect(activeFilterCount(NO_FILTERS)).toBe(0)
+  })
+
+  it('ORs the picks within one filter', () => {
+    expect(names({ types: ['undead', 'fiend'] })).toEqual(['Vrock', 'Wight', 'Zombie'])
+    expect(names({ types: ['Other'] })).toEqual(['Mystery'])
+    expect(names({ sizes: ['small', 'large'] })).toEqual(['Goblin', 'Vrock'])
+    expect(names({ sources: ['SRD 5.1', null] })).toEqual(['Mystery', 'Vrock', 'Zombie'])
+  })
+
+  it('ANDs the filters together and with the search', () => {
+    const filters = { types: ['undead' as const, 'fiend' as const], sources: ['SRD 5.1'] }
+    expect(names(filters)).toEqual(['Vrock', 'Zombie'])
+    expect(names(filters, 'demon')).toEqual(['Vrock'])
+    expect(activeFilterCount({ ...NO_FILTERS, ...filters })).toBe(2)
+  })
+
+  it('keeps a CR range inclusive, either end open, and hides an unreadable CR only while a range is set', () => {
+    expect(names({ crMin: 0.25, crMax: 3 })).toEqual(['Goblin', 'Wight', 'Zombie'])
+    expect(names({ crMin: 3 })).toEqual(['Vrock', 'Wight'])
+    expect(names({ crMax: 0.25 })).toEqual(['Goblin', 'Zombie'])
+    expect(activeFilterCount({ ...NO_FILTERS, crMin: 3, crMax: 5 })).toBe(1)
+  })
+
+  it('offers the types and sources in the Library with counts: types A to Z, sources most used first, Other and No source last', () => {
+    const more = [
+      ...blocks,
+      { ...goblin, id: 'g2', name: 'Goblin Boss', type: 'humanoid (goblinoid)', source: 'MM' },
+      { ...goblin, id: 'n', name: 'Nameless', type: 'Odd thing' },
+    ]
+    expect(filterOptions(more)).toEqual({
+      types: [
+        { value: 'fiend', count: 1 },
+        { value: 'humanoid', count: 2 },
+        { value: 'undead', count: 2 },
+        { value: 'Other', count: 2 },
+      ],
+      sources: [
+        { value: 'MM', count: 2 },
+        { value: 'SRD 5.1', count: 2 },
+        { value: 'Tome of Beasts', count: 1 },
+        { value: null, count: 2 },
+      ],
+    })
   })
 })
