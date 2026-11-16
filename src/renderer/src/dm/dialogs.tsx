@@ -44,10 +44,13 @@ export function FileDialog({
   model,
   status,
   report,
+  onAddMapPiece,
   onClose,
 }: {
   model: DmScreenModel | null
   status: AppStatus | null
+  /** Add Map Piece (ADR-0017): another image or `.dd2vtt` onto the Map. */
+  onAddMapPiece: () => Promise<DispatchResponse>
   report: (r: DispatchResponse) => DispatchResponse
   onClose: () => void
 }) {
@@ -64,7 +67,12 @@ export function FileDialog({
         {saveStatusText(status)}
       </p>
       <div className="row wrap">
-        <button onClick={run(api.importMap)}>Import Map…</button>
+        <button onClick={run(api.importMap)} title="Start a new Project from one image or .dd2vtt">
+          Import Map…
+        </button>
+        <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
+          Add Map Piece…
+        </button>
         <button onClick={run(api.openProject)}>Open…</button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
       </div>

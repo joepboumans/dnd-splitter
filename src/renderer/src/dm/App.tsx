@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Spell } from '../../../core/library'
-import type { Command, DmScreenModel, Point, ShapeInput, UnsentChanges } from '../../../core/types'
+import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView } from '../../../shared/api'
 import { api } from '../api'
 import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
@@ -10,7 +10,7 @@ import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
 import { toolHelp, type HelpSection } from './help'
-import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelection, selectAreas, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
 import type { Placing } from './tools'
 import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { pickSpell, recentSpellCommand, spellCaster, toolAfterEscape } from './spellSearch'
@@ -23,8 +23,10 @@ import { PanelResizer } from './PanelResizer'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
+import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
+import { describeUnsent } from './unsentText'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -34,23 +36,6 @@ function sendLabel(count: number): string {
 /** Whether there is something to Send: Unsent Changes, and a Player Screen shown to Send them to. */
 function canSend(model: DmScreenModel | null, status: AppStatus | null): boolean {
   return !!model?.map && !!status?.playerScreenShown && model.unsent.count > 0
-}
-
-function describeUnsent(u: UnsentChanges): string {
-  if (u.count === 0) return 'Players already see everything on your screen.'
-  if (u.nothingSent) return 'Nothing has been Sent yet: the Player Screen is black.'
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-  const parts = [
-    u.areaIds.length > 0 && plural(u.areaIds.length, 'Area'),
-    u.removed > 0 && `${u.removed} deleted`,
-    u.tokenIds.length > 0 && plural(u.tokenIds.length, 'Token'),
-    u.removedTokens > 0 && `${u.removedTokens} Token${u.removedTokens === 1 ? '' : 's'} deleted`,
-    u.playerViewport && 'Player Viewport',
-    u.gridOverlay && 'grid overlay',
-    u.calibration && 'Calibration',
-    u.backdrop && 'Backdrop colour',
-  ].filter(Boolean)
-  return `Unsent: ${parts.join(', ')}.`
 }
 
 /**
@@ -79,6 +64,17 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: '0', action: 'Back to Table Scale (1×)' },
       { keys: 'Wheel (Player Viewport tool)', action: 'Over the Player Viewport: change its Player Zoom, snapping to notches; hold Shift for no snapping' },
       { keys: 'Drag (Player Viewport tool)', action: 'Move it; snaps to whole Squares at Table Scale' },
+    ],
+  },
+  {
+    title: 'Map Pieces',
+    rows: [
+      { keys: 'Add Map Piece (File, or the Map Pieces tool)', action: 'Add another image or .dd2vtt to the Map, just right of it; players see it after Send' },
+      { keys: 'Click (Map Pieces)', action: 'Select a Map Piece; the front one where they overlap' },
+      { keys: 'Drag (Map Pieces)', action: 'Move a Map Piece in whole Squares; Areas, Tokens and Effect Markers stay where they are' },
+      { keys: 'R / Shift+R (Map Pieces)', action: 'Turn the selected Map Piece 90° clockwise / anticlockwise' },
+      { keys: 'Delete / Backspace (Map Pieces)', action: 'Remove the selected Map Piece (a Map keeps at least one)' },
+      { keys: 'Click two corners (Calibrate)', action: 'Calibrate the selected Map Piece, else the one under the first corner' },
     ],
   },
   {
@@ -259,6 +255,9 @@ export function App() {
           if (r.result.createdId) setSelection(selectAreas([r.result.createdId]))
         })
       },
+      onMapPieceSelect(mapPieceId) {
+        setSelection(selectMapPiece(mapPieceId))
+      },
       onCalibrationPoints: setCalibrationPoints,
       onError: setError,
     })
@@ -277,7 +276,6 @@ export function App() {
         }
         view.setModel(m)
       }),
-      api.onMapImage((image) => view.setMapImage(image)),
       api.onStatus(setStatus),
     ]
     view.init().then(() => api.ready())
@@ -347,6 +345,20 @@ export function App() {
     const pruned = pruneSelection(selectionRef.current, model)
     if (pruned !== selectionRef.current) setSelection(pruned)
   }, [model, setSelection])
+
+  /** Add Map Piece (ADR-0017): picks a file, then selects the new Map Piece in the Map Pieces tool to drag into place. */
+  const addMapPiece = useCallback(
+    () =>
+      api.addMapPiece().then((r) => {
+        report(r)
+        if (r.ok && r.result.createdId) {
+          setTool('pieces')
+          setSelection(selectMapPiece(r.result.createdId))
+        }
+        return r
+      }),
+    [report, setSelection],
+  )
 
   /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
   const centreOnMyView = useCallback(() => {
@@ -422,6 +434,12 @@ export function App() {
         if (view?.finishPolygon()) return
         if (view?.hasWorkInProgress()) return
         send()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && toolRef.current === 'pieces' && selectionRef.current.mapPieceId) {
+        dispatch({ type: 'removeMapPiece', mapPieceId: selectionRef.current.mapPieceId })
+      } else if (e.key.toLowerCase() === 'r' && !ctrl && !e.altKey && toolRef.current === 'pieces' && selectionRef.current.mapPieceId && m?.map) {
+        // This R branch comes before the Effect Marker one below; that is safe because a Selection never holds both.
+        const piece = m.map.pieces.find((p) => p.id === selectionRef.current.mapPieceId)
+        if (piece) dispatch({ type: 'turnMapPiece', mapPieceId: piece.id, rotation: turnedBy(piece.rotation, e.shiftKey ? -90 : 90) })
       } else if (e.key === 'Backspace' && viewRef.current?.takeBack()) {
         // A Polygon being drawn takes Backspace for its last corner, so the selected Effect Marker is kept.
         e.preventDefault()
@@ -648,6 +666,7 @@ export function App() {
                   setNewAreaInverse={setNewAreaInverse}
                   librarySpells={librarySpells}
                   onPickSpell={placeSpell}
+                  onAddMapPiece={addMapPiece}
                   onCalibrated={() => {
                     setCalibrationPoints([])
                     setTool('select')
@@ -665,7 +684,7 @@ export function App() {
         </div>
       </main>
       </LibrarySpellsContext.Provider>
-      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (
         <PlayerScreenDialog
           model={model}

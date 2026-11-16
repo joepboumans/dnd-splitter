@@ -140,7 +140,7 @@ describe('Effect Markers fading on the Player Screen', () => {
 
 function model(imageId: string, display: Partial<PlayerScreenModel['display']> = {}): PlayerScreenModel {
   return {
-    map: { imageId, width: 1000, height: 800, mime: 'image/png' },
+    map: { id: imageId, x: 0, y: 0, width: 1000, height: 800, pieces: [] },
     calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 },
     viewport: { mapRect: { x: 0, y: 0, width: 500, height: 300 }, rotation: 0, square: { col: 0, row: 0 }, squaresAcross: 10, squaresDown: 6, zoom: 1 },
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080, squarePx: 40, scale: 0.5, ...display },

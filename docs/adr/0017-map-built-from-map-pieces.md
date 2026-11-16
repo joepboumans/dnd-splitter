@@ -31,3 +31,22 @@ Table Scale and the Grid stay exact and lining up two exports is one drag.
   or a `.dd2vtt` and places it just right of the Map, top-aligned, for the DM to drag into place.
 - The `.dndsplit` file stores every Map Piece's image. A Project saved before this change opens as a Map with one Map
   Piece.
+
+## Choices made while building it
+
+- Map pixels stay the Grid's space: Areas, Tokens and Effect Markers are stored in it as before, and the first Map Piece
+  of an older Project lies on it pixel for pixel. Each Map Piece keeps its Calibration in its own image's pixels plus a
+  whole-Square position (where its Calibration offset lands), a turn and its place in the drawing order; it is drawn
+  scaled by the Grid's pixels per Square over its own.
+- Calibrate acts on the selected Map Piece, else the one under the first clicked corner, else the only one. On a Map of
+  one Map Piece the Grid is fitted to it, exactly as before; with several, the Grid stays and the piece is scaled to
+  it, keeping its middle in place as near as whole Squares allow, so nothing else on the Map moves.
+- An added image (not a `.dd2vtt`) starts with the Grid's pixels per Square, which fits a second export made with the
+  same settings; otherwise the DM calibrates it.
+- Turning a Map Piece keeps its middle in place, to whole Squares.
+- Map Pieces added, moved, turned, reordered or removed count as one Unsent Change; a Map Piece's Calibration counts as
+  calibration. A Map keeps at least one Map Piece.
+- The DM works on Map Pieces with a Map Pieces tool (I): click to select, drag to move, R to turn, Delete to remove;
+  its panel has Add Map Piece, Bring to front and Send to back. Add Map Piece is also in the File dialog.
+- Gaps inside the Map edge are filled with the Backdrop colour under the Map Pieces, so the Grid and Fog draw over them
+  as over any part of the Map.

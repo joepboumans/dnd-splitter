@@ -3,7 +3,10 @@ import type { FiveECondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
 
-/** A point in Map pixels (the Map image's own pixel space). */
+/**
+ * A point in Map pixels: the Grid's space, in which the Map's first Map Piece lies pixel for pixel unless moved
+ * (ADR-0017). Areas, Tokens and Effect Markers are stored in it.
+ */
 export interface Point {
   x: number
   y: number
@@ -16,10 +19,10 @@ export interface Rect {
   height: number
 }
 
-/** The fit of the Grid to the Map image. */
+/** The fit of the Grid to an image: a Map Piece's, in its own pixels, or the Grid's own in Map pixels. */
 export interface Calibration {
   pixelsPerSquare: number
-  /** Map-pixel position of one Grid intersection, in [0, pixelsPerSquare). */
+  /** Pixel position of one Grid intersection, in [0, pixelsPerSquare). */
   offsetX: number
   offsetY: number
 }
@@ -92,8 +95,8 @@ export interface TokenChanges {
 export type GridScreen = 'dm' | 'player'
 
 /**
- * A downscaled copy of the Map image's pixels, which the DM Screen decodes and hands to the Session so it can
- * sample the Backdrop colour. RGBA, row by row, `width` by `height` pixels; it covers the whole Map.
+ * A downscaled copy of a Map Piece image's pixels, which the DM Screen decodes and hands to the Session so it can
+ * sample the Backdrop colour. RGBA, row by row, `width` by `height` pixels; it covers the whole image.
  */
 export interface MapPixels {
   width: number
@@ -104,11 +107,31 @@ export interface MapPixels {
 export type Command =
   | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
   | { type: 'importDd2vtt'; bytes: Uint8Array; name?: string }
-  | { type: 'setCalibration'; calibration: Calibration }
-  /** Two clicked Grid corners that are `squares` Squares apart (horizontally, vertically or diagonally). */
-  | { type: 'calibrateFromCorners'; a: Point; b: Point; squares: number }
-  /** The Map is `a` by `b` Squares (larger number on the image's longer side); fits the Grid to the image. */
-  | { type: 'calibrateFromMapSize'; a: number; b: number }
+  /**
+   * Adds an image or `.dd2vtt` as a Map Piece (ADR-0017), just right of the Map and level with its top. An image takes
+   * the Grid's pixels per Square until calibrated; a `.dd2vtt` brings its own Calibration. Returns its id.
+   */
+  | { type: 'addMapPiece'; bytes: Uint8Array; format: 'image' | 'dd2vtt'; name?: string }
+  /** Moves a Map Piece so its Calibration offset lands on Grid intersection (col, row): whole Squares. */
+  | { type: 'moveMapPiece'; mapPieceId: string; col: number; row: number }
+  /** Turns a Map Piece to a rotation, keeping its middle in place as near as whole Squares allow. */
+  | { type: 'turnMapPiece'; mapPieceId: string; rotation: Rotation }
+  /** Bring to front or Send to back: the front Map Piece is drawn over the others. */
+  | { type: 'reorderMapPiece'; mapPieceId: string; to: 'front' | 'back' }
+  /** Removes a Map Piece; the Map keeps at least one. */
+  | { type: 'removeMapPiece'; mapPieceId: string }
+  /**
+   * Calibrates a Map Piece (`calibration` in its image's pixels); left out on a Map of one Map Piece, that one. On a
+   * Map of one Map Piece the Grid is fitted to it, as before Map Pieces; otherwise the piece is scaled to the Grid.
+   */
+  | { type: 'setCalibration'; calibration: Calibration; mapPieceId?: string }
+  /**
+   * Two clicked Grid corners (Map pixels) that are `squares` Squares apart (horizontally, vertically or diagonally) on
+   * a Map Piece: `mapPieceId`, else the front one under the first corner.
+   */
+  | { type: 'calibrateFromCorners'; a: Point; b: Point; squares: number; mapPieceId?: string }
+  /** The Map Piece is `a` by `b` Squares (larger number on the image's longer side); fits its Calibration to its image. */
+  | { type: 'calibrateFromMapSize'; a: number; b: number; mapPieceId?: string }
   /** `inverse` makes it an Inverse Area: it covers everything outside its Shapes. */
   | { type: 'addArea'; name: string; shapes: ShapeInput[]; inverse?: boolean }
   | { type: 'renameArea'; areaId: string; name: string }
@@ -167,9 +190,10 @@ export type Command =
   /** Samples the default Backdrop colour from the Map edge again; undoable. */
   | { type: 'resetBackdropColour' }
   /**
-   * The Map image's pixels, decoded by the DM Screen, so the Session can sample the Backdrop colour. Not a change to
-   * the Project: a Map with no Backdrop colour yet (just imported, or from an older Project file) gets one sampled.
-   * Ignored when `imageId` is not the current Map's.
+   * A Map Piece image's pixels, decoded by the DM Screen, so the Session can sample the Backdrop colour. Not a change
+   * to the Project: once it has every Map Piece's pixels, a sampled Backdrop colour is sampled again (the same colour
+   * unless a Map Piece was added) and a missing one (just imported, or an older Project file) is filled in. Ignored
+   * when no Map Piece shows `imageId`.
    */
   | { type: 'provideMapPixels'; imageId: string; pixels: MapPixels }
   /**
@@ -268,12 +292,39 @@ export interface CommandResult {
   createdId?: string
 }
 
-export interface MapInfo {
-  /** Changes whenever a new Map image is imported. */
+/** The Map (ADR-0017): its edge, the bounding rectangle of its Map Pieces in Map pixels, and the pieces. */
+export interface MapInfo extends Rect {
+  /** Changes whenever a new Map is imported. */
+  id: string
+  /** In drawing order: the last is drawn on top. */
+  pieces: MapPieceView[]
+}
+
+/**
+ * A Map Piece as both screens draw it: its image (see `Session.mapImageBytes`) with the Grid intersection at its
+ * Calibration offset put at `origin`, scaled by `scale` and turned `rotation` clockwise about that point.
+ */
+export interface MapPieceView {
+  id: string
+  /** The file it was imported from. */
+  name: string
   imageId: string
   mime: string
-  width: number
-  height: number
+  /** The image's own size in pixels. */
+  imageWidth: number
+  imageHeight: number
+  /** In the image's own pixels. */
+  calibration: Calibration
+  /** The Grid intersection, in Squares, its Calibration offset is on. */
+  col: number
+  row: number
+  rotation: Rotation
+  /** Map pixels. */
+  origin: Point
+  /** Map pixels per image pixel. */
+  scale: number
+  /** The rectangle it covers, in Map pixels. */
+  bounds: Rect
 }
 
 export interface EffectMarkerView {
@@ -573,8 +624,8 @@ export interface DmScreenModel {
   lairActions: LairActionView[]
   /** The names of the Spells most recently placed from the Spell search in this Project, most recent first (ADR-0022). */
   recentSpells: string[]
-  /** True while the Session has no pixels for the current Map; the DM Screen then provides them (provideMapPixels). */
-  mapPixelsNeeded: boolean
+  /** The Map Piece images the Session has no pixels for yet; the DM Screen then provides them (provideMapPixels). */
+  mapPixelsNeeded: string[]
   canUndo: boolean
   canRedo: boolean
   unsent: UnsentChanges
@@ -594,7 +645,10 @@ export interface UnsentChanges {
   tokenIds: string[]
   /** Tokens deleted since the last Send. */
   removedTokens: number
+  /** The Grid, or a Map Piece's Calibration. */
   calibration: boolean
+  /** Map Pieces added, moved, turned, reordered or removed: one change. */
+  mapPieces: boolean
   /** Position, rotation or Player Zoom; one change, since rotating and zooming re-centre the Player Viewport. */
   playerViewport: boolean
   gridOverlay: boolean

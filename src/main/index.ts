@@ -1,6 +1,6 @@
 import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
 import {
   IPC,
@@ -54,8 +54,6 @@ let needsDisplayPick = false
 /** False while the Player Screen is Hidden: at startup, so prep happens out of the players' sight, and after the DM hides it. */
 let playerScreenShown = false
 let quitting = false
-/** Which Map image each window has been sent, so the bytes go over IPC only when they change. */
-const imageSent = new Map<number, string | null>()
 
 const userDataFile = (name: string) => join(app.getPath('userData'), name)
 const unsavedDir = () => userDataFile('unsaved')
@@ -92,18 +90,8 @@ function rememberProject(path: string) {
 
 // ---------------------------------------------------------------- sync to windows
 
-function sendMapImage(contents: WebContents) {
-  const map = session.dmModel().map
-  const bytes = session.mapImageBytes()
-  const imageId = map?.imageId ?? null
-  if (imageSent.get(contents.id) === imageId) return
-  imageSent.set(contents.id, imageId)
-  if (map && bytes) contents.send(IPC.mapImage, { imageId: map.imageId, mime: map.mime, bytes })
-}
-
 function broadcast() {
   if (dmWindow && !dmWindow.isDestroyed()) {
-    sendMapImage(dmWindow.webContents)
     dmWindow.webContents.send(IPC.dmModel, session.dmModel())
   }
   sendPlayerModel()
@@ -112,7 +100,6 @@ function broadcast() {
 
 function sendPlayerModel() {
   if (playerWindow && !playerWindow.isDestroyed()) {
-    sendMapImage(playerWindow.webContents)
     playerWindow.webContents.send(IPC.playerModel, session.playerModel())
   }
 }
@@ -247,7 +234,6 @@ function openPlayerWindow(display: Display | null) {
     playerWindow = null
     if (!quitting) markPlayerScreenHidden()
   })
-  win.webContents.on('did-start-loading', () => imageSent.delete(win.webContents.id))
   playerWindow = win
   loadPage(win, 'player')
   syncDisplayResolution()
@@ -389,6 +375,27 @@ function registerIpc() {
   )
 
   ipcMain.handle(
+    IPC.addMapPiece,
+    respond(async () => {
+      const picked = await dialog.showOpenDialog(dmWindow!, {
+        title: 'Add Map Piece',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Maps', extensions: ['png', 'jpg', 'jpeg', 'webp', 'dd2vtt'] },
+          { name: 'All files', extensions: ['*'] },
+        ],
+      })
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      const source = picked.filePaths[0]
+      const bytes = new Uint8Array(readFileSync(source))
+      const format = extname(source).toLowerCase() === '.dd2vtt' ? 'dd2vtt' : 'image'
+      const result = session.dispatch({ type: 'addMapPiece', bytes, format, name: basename(source, extname(source)) })
+      changed()
+      return { ok: true, result }
+    }),
+  )
+
+  ipcMain.handle(
     IPC.openProject,
     respond(async () => {
       const picked = await dialog.showOpenDialog(dmWindow!, {
@@ -463,8 +470,7 @@ function registerIpc() {
 
   ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
-  ipcMain.on(IPC.ready, (event) => {
-    imageSent.delete(event.sender.id)
+  ipcMain.on(IPC.ready, () => {
     broadcast()
   })
 }
@@ -535,6 +541,13 @@ function registerLibraryIpc() {
     }),
   )
 
+  ipcMain.handle(IPC.mapImage, (_event, imageId: string) =>
+    bytesCall(() => {
+      const bytes = session.mapImageBytes(imageId)
+      if (!bytes) throw new Error(`No Map Piece image ${imageId} in this Project`)
+      return bytes
+    }),
+  )
   ipcMain.handle(IPC.tokenImage, (_event, imageId: string) =>
     bytesCall(() => {
       const bytes = session.tokenImageBytes(imageId)

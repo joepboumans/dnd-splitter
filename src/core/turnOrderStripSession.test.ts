@@ -1,8 +1,8 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng } from './testing'
+import { fakePng, format11Files } from './testing'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#aa3322', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
 const ogre: StatBlock = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 59, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } }
@@ -264,9 +264,9 @@ describe('the Turn Order Strip in the Player Screen model', () => {
 
   it('opens a format 9 Project unflipped', () => {
     const session = arena()
-    const files = unzipSync(session.save())
+    const files = format11Files(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(12)
+    expect(json.formatVersion).toBe(11)
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 9 }))
 
     expect(Session.load(zipSync(files)).dmModel().display.stripFlipped ?? false).toBe(false)

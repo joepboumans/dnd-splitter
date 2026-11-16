@@ -10,6 +10,7 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 const api: DndSplitterApi = {
   dispatch: (command) => ipcRenderer.invoke(IPC.dispatch, command),
   importMap: () => ipcRenderer.invoke(IPC.importMap),
+  addMapPiece: () => ipcRenderer.invoke(IPC.addMapPiece),
   openProject: () => ipcRenderer.invoke(IPC.openProject),
   saveProjectAs: () => ipcRenderer.invoke(IPC.saveProjectAs),
   choosePlayerDisplay: (displayId) => ipcRenderer.invoke(IPC.choosePlayerDisplay, displayId),
@@ -35,7 +36,7 @@ const api: DndSplitterApi = {
   exportLibrary: (format, statBlockIds) => ipcRenderer.invoke(IPC.exportLibrary, format, statBlockIds),
   onDmModel: (listener) => subscribe(IPC.dmModel, listener),
   onStatus: (listener) => subscribe(IPC.status, listener),
-  onMapImage: (listener) => subscribe(IPC.mapImage, listener),
+  mapImage: (imageId) => ipcRenderer.invoke(IPC.mapImage, imageId),
   tokenImage: (imageId) => ipcRenderer.invoke(IPC.tokenImage, imageId),
   onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
   ready: () => ipcRenderer.send(IPC.ready),

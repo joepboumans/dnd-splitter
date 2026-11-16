@@ -77,8 +77,10 @@ export class FogLayer {
   private dirty = true
   private readonly mist: MistFilter | null
   private elapsed = 0
-  private mapWidth = 0
-  private mapHeight = 0
+  /** The Map edge, in Map pixels: the bounding rectangle of the Map Pieces (ADR-0017). */
+  private mapRect: Rect = { x: 0, y: 0, width: 0, height: 0 }
+  /** The Map the Fog was last shown over (see `showMap`). */
+  private mapId: string | null = null
 
   // Past the Map edge.
   private extent: Rect | null = null
@@ -127,9 +129,24 @@ export class FogLayer {
     this.showOutside()
   }
 
-  setMapSize(width: number, height: number) {
-    this.mapWidth = width
-    this.mapHeight = height
+  /**
+   * Shows the Fog over a Map: a different Map starts afresh (`reset`), and the Map edge is set again only when Map
+   * Pieces moved it. True when the Map is a different one, so the caller forgets what it kept for the old one.
+   */
+  showMap(map: Rect & { id: string }): boolean {
+    const isNew = map.id !== this.mapId
+    if (isNew) {
+      this.mapId = map.id
+      this.reset()
+    }
+    if (isNew || !sameRect(map, this.mapRect)) this.setMapRect(map)
+    return isNew
+  }
+
+  /** The Map edge, in Map pixels; the Fog over the Map covers this rectangle, gaps between Map Pieces included. */
+  setMapRect(rect: Rect) {
+    const { x, y, width, height } = rect
+    this.mapRect = { x, y, width, height }
     this.maskScale = Math.min(1, MAX_MASK_SIZE / Math.max(width, height))
     this.maskTexture?.destroy(true)
     this.maskTexture = RenderTexture.create({
@@ -137,12 +154,18 @@ export class FogLayer {
       height: Math.ceil(height * this.maskScale),
     })
     this.maskScene.scale.set(this.maskScale)
-    this.cover.clear().rect(0, 0, width, height).fill(0xffffff)
+    this.maskScene.position.set(-x * this.maskScale, -y * this.maskScale)
+    this.cover.clear().rect(x, y, width, height).fill(0xffffff)
     this.mapFog.texture = this.maskTexture
+    this.mapFog.position.set(x, y)
     this.mapFog.scale.set(1 / this.maskScale)
     for (const hole of this.holes.values()) this.drawInverse(hole)
     this.updateSoftEdge()
     this.dirty = true
+    // Past the Map edge is drawn with the Map cut out of it, so that is redrawn for the new edge.
+    const extent = this.extent
+    this.extent = null
+    if (extent) this.setExtent(extent)
   }
 
   /** The Grid's Map pixels per Square, so the Soft Edge covers the same part of a Square at any Map resolution. */
@@ -198,7 +221,7 @@ export class FogLayer {
     const inset = 1 / this.outsideScale
     this.mapCut
       .clear()
-      .rect(inset, inset, Math.max(0, this.mapWidth - 2 * inset), Math.max(0, this.mapHeight - 2 * inset))
+      .rect(this.mapRect.x + inset, this.mapRect.y + inset, Math.max(0, this.mapRect.width - 2 * inset), Math.max(0, this.mapRect.height - 2 * inset))
       .fill(0xffffff)
     for (const hole of this.holes.values()) this.drawInverse(hole)
     this.updateSoftEdge()
@@ -294,7 +317,7 @@ export class FogLayer {
 
   /** An Inverse Area's hole: the Map outside its Shapes at the mask's resolution, and the same past the Map edge. */
   private drawInverse(hole: AreaHole) {
-    hole.region?.draw(hole.polygons, { x: 0, y: 0, width: this.mapWidth, height: this.mapHeight }, this.maskScale, this.softEdgePx)
+    hole.region?.draw(hole.polygons, this.mapRect, this.maskScale, this.softEdgePx)
     const outside = hole.outside
     if (!outside || !this.extent) return
     outside.region.draw(hole.polygons, this.extent, this.outsideScale, this.softEdgePx)

@@ -1,13 +1,13 @@
 // The Player Screen: display-only. It draws the Player Screen model and has no input handlers at all.
 import 'pixi.js/unsafe-eval'
-import { Application, Container, Graphics, Sprite, type Texture } from 'pixi.js'
+import { Application, Container, Graphics } from 'pixi.js'
 import { pixelsPerInch } from '../../../core/tableScale'
 import type { PlayerScreenModel, Rect } from '../../../core/types'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { drawGrid } from '../render/grid'
-import { loadMapTexture } from '../render/mapImage'
+import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { TokenLayer } from '../render/tokens'
 import { playerFit } from './layout'
@@ -35,21 +35,18 @@ async function start() {
   stage.appendChild(app.canvas)
 
   const world = new Container()
-  const mapSprite = new Sprite()
+  const pieces = new MapPieceLayer()
   const grid = new Graphics()
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
   const tokens = new TokenLayer()
   const clip = new Graphics()
-  // Drawing order (ADR-0010): Map, Tokens, Fog, Effect Markers.
-  world.addChild(fog.backdrop, mapSprite, grid, tokens.view, fog.view, markers)
+  // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers.
+  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers)
   world.mask = clip
   app.stage.addChild(world, clip)
 
   let model: PlayerScreenModel | null = null
-  let texture: Texture | null = null
-  let imageId: string | null = null
-  let loadedSize = ''
   let extent: Rect | null = null
   // After a Send the Player Viewport eases to its new place (ADR 0006); Effect Markers fade as they come and go,
   // live (ADR 0008).
@@ -118,22 +115,17 @@ async function start() {
     drawStrip()
     if (!model) return
     const map = model.map
-    mapSprite.visible = !!(map && texture && imageId === map.imageId)
+    // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
+    pieces.draw(map, model.backdropColour)
     if (map) {
-      const size = `${map.imageId}:${map.width}x${map.height}`
-      if (size !== loadedSize) {
-        loadedSize = size
-        fog.reset()
-        fog.setMapSize(map.width, map.height)
-        extent = null
-      }
+      if (fog.showMap(map)) extent = null
       // Past the Map edge, enough to cover the Player Viewport at any rotation it may turn through.
       extent = grownExtent(extent, map, anyRotation(model.viewport.mapRect))
       fog.setExtent(extent)
       fog.setSquareSize(model.calibration.pixelsPerSquare)
       fog.update(model.areas)
       grid.visible = model.gridOverlay
-      if (model.gridOverlay) drawGrid(grid, model.calibration, { x: 0, y: 0, width: map.width, height: map.height }, 0xffffff, 0.35)
+      if (model.gridOverlay) drawGrid(grid, model.calibration, map, 0xffffff, 0.35)
       fog.setBackdrop(model.backdropColour, model.gridOverlay ? { calibration: model.calibration, colour: 0xffffff, alpha: 0.35 } : null)
     }
     fog.view.visible = !!map
@@ -143,14 +135,6 @@ async function start() {
     layout()
   }
 
-  api.onMapImage(async (image) => {
-    const next = await loadMapTexture(image)
-    texture?.destroy(true)
-    texture = next
-    imageId = image.imageId
-    mapSprite.texture = next
-    render()
-  })
   api.onPlayerModel((next) => {
     receive(next)
     render()

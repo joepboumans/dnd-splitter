@@ -6,6 +6,7 @@ import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, ImportReport } from '../core/converters/converter'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
+/** A Map Piece image as the screens decode it. */
 export interface MapImage {
   imageId: string
   mime: string
@@ -93,6 +94,8 @@ export interface DndSplitterApi {
   // DM Screen
   dispatch(command: Command): Promise<DispatchResponse>
   importMap(): Promise<DispatchResponse>
+  /** Lets the DM pick an image or `.dd2vtt` and adds it to the Map as a Map Piece (ADR-0017); its id is `createdId`. */
+  addMapPiece(): Promise<DispatchResponse>
   openProject(): Promise<DispatchResponse>
   saveProjectAs(): Promise<DispatchResponse>
   choosePlayerDisplay(displayId: number | null): Promise<void>
@@ -136,19 +139,21 @@ export interface DndSplitterApi {
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
-  onMapImage(listener: (image: MapImage) => void): () => void
+  /** A Map Piece image of the open Project, by the id a Map Piece in either screen's model names. */
+  mapImage(imageId: string): Promise<BytesResponse>
   /** A Token Image of the open Project (WebP), by the id a Token in either screen's model names. */
   tokenImage(imageId: string): Promise<BytesResponse>
   // Player Screen
   /** Null means black: nothing has been Sent yet. */
   onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
-  /** Asks the main process to send the current models and Map image again. */
+  /** Asks the main process to send the current models again. */
   ready(): void
 }
 
 export const IPC = {
   dispatch: 'dm:dispatch',
   importMap: 'dm:import-map',
+  addMapPiece: 'dm:add-map-piece',
   openProject: 'dm:open-project',
   saveProjectAs: 'dm:save-project-as',
   choosePlayerDisplay: 'dm:choose-player-display',

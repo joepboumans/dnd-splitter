@@ -22,6 +22,8 @@ export interface MapViewCallbacks {
   onMarkerPlaced(markerId: string): void
   /** The Place Area tool dropped its Effect Marker. */
   onAreaPlaced(markerId: string): void
+  /** A press on a Map Piece in the Map Pieces tool. */
+  onMapPieceSelect(mapPieceId: string): void
   onCalibrationPoints(points: Point[]): void
   onError(message: string): void
 }

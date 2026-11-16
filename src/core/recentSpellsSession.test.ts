@@ -36,8 +36,8 @@ describe('Recent Spells', () => {
   it('an older Project without them loads with none', () => {
     const files = unzipSync(new Session().save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    const { recentSpells: _gone, ...v11State } = json.state
-    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 11, state: v11State }))
+    const { recentSpells: _gone, ...v12State } = json.state
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 12, state: v12State }))
     expect(recent(Session.load(zipSync(files)))).toEqual([])
   })
 })

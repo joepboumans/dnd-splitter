@@ -65,10 +65,11 @@ describe('dropping what no longer exists from the selection', () => {
     tokens: [{ id: 'token-goblin' }],
     pcs: [{ id: 'pc-mira' }],
     combat: { combatants: [{ id: 'mira' }] },
+    map: { pieces: [{ id: 'yard' }] },
   }
 
   it('keeps the very same selection when everything in it still exists', () => {
-    for (const selection of [nothing, selectAreas(['hall', 'cellar']), selectMarker('fireball'), selectToken('token-goblin'), selectPc('pc-mira'), { areaIds: [], markerId: null, combatantId: 'mira' }]) {
+    for (const selection of [nothing, selectAreas(['hall', 'cellar']), selectMarker('fireball'), selectToken('token-goblin'), selectPc('pc-mira'), { areaIds: [], markerId: null, combatantId: 'mira' }, { areaIds: [], markerId: null, mapPieceId: 'yard' }]) {
       expect(pruneSelection(selection, model)).toBe(selection)
     }
   })
@@ -79,5 +80,6 @@ describe('dropping what no longer exists from the selection', () => {
     expect(pruneSelection(selectToken('gone'), model)).toEqual(nothing)
     expect(pruneSelection({ areaIds: [], markerId: null, combatantId: 'mira' }, { ...model, combat: null })).toEqual(nothing)
     expect(pruneSelection(selectPc('pc-mira'), { ...model, pcs: [] })).toEqual(nothing)
+    expect(pruneSelection({ areaIds: [], markerId: null, mapPieceId: 'yard' }, { ...model, map: { pieces: [] } })).toEqual(nothing)
   })
 })

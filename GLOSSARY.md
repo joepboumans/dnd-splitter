@@ -59,7 +59,7 @@ The battlemap a Project is built on, made of one or more Map Pieces laid on one 
 _Avoid_: Battlemap, background, level
 
 **Map Piece**:
-One imported image that forms part of the Map, with its own Calibration. It is scaled so its Squares match the Grid and placed in whole Squares, turned in steps of 90°. Map Pieces may overlap, and the newest is drawn on top unless the DM reorders them. Adding, moving and removing a Map Piece are Unsent Changes.
+One imported image that forms part of the Map, with its own Calibration. It is scaled so its Squares match the Grid and placed in whole Squares, turned in steps of 90°. Map Pieces may overlap, and the newest is drawn on top unless the DM reorders them. Adding, moving, turning, reordering and removing a Map Piece are Unsent Changes.
 _Avoid_: Tile, section, map image, layer
 
 **Grid**:
@@ -159,8 +159,12 @@ _Avoid_: Monster type, category, kind
 The Filters panel under the Library drawer's search: Creature Type, CR range, size and Source. Picks within one filter are OR, filters together are AND. They last until the app restarts (ADR-0023).
 _Avoid_: Facets, tags
 
+**Identical Stat Block**:
+Two Stat Blocks that describe the same monster: equal once their id, Source and Token Image are left out. An import skips an entry identical to a Stat Block already in the Library and reports it as "Already in the Library"; a same-named entry that is not identical is added as a copy (ADR-0020).
+_Avoid_: Duplicate (a duplicate is a copy the DM makes on purpose), same name
+
 **Source**:
-Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks are identical (ADR-0021). The Library filters group it by the part before the first " · " (ADR-0023).
+Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks are identical (ADR-0020, ADR-0021). The Library filters group it by the part before the first " · " (ADR-0023).
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
 **Token**:
