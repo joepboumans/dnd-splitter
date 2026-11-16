@@ -39,6 +39,16 @@ describe('Map Pieces (ADR-0017)', () => {
     expect(player.display.scale * added.scale * 50).toBeCloseTo(player.display.squarePx)
     expect(player.display.scale * crypt.scale * 100).toBeCloseTo(player.display.squarePx)
   })
+  it('puts a new Map Piece’s top edge level with the Map’s top, or as little above it as whole Squares allow, never below', () => {
+    const session = new Session()
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(2000, 2000), name: 'Crypt' })
+    // Grid lines 40 px below the Map top: the nearest one is below it, the next is 60 px above.
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 40, offsetY: 40 } })
+    session.dispatch({ type: 'addMapPiece', format: 'image', bytes: fakeWebp(1000, 1000), name: 'Yard' })
+
+    const yard = session.dmModel().map!.pieces[1]
+    expect(yard.bounds).toMatchObject({ x: 2040, y: -60 })
+  })
   it('keeps a new Map Piece from players until Send, as one Unsent Change, and Revert takes it away', () => {
     const session = cryptWith100pxGrid()
     session.dispatch({ type: 'send' })

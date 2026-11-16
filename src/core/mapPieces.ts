@@ -19,7 +19,7 @@ export interface ImageSize {
 }
 
 /** Map pixels per image pixel: the Grid's pixels per Square over the piece's. */
-export function pieceScale(piece: PiecePlacement, grid: Calibration): number {
+export function pieceScale(piece: Pick<PiecePlacement, 'calibration'>, grid: Calibration): number {
   return grid.pixelsPerSquare / piece.calibration.pixelsPerSquare
 }
 
@@ -71,7 +71,7 @@ export function pieceBounds(piece: PiecePlacement, size: ImageSize, grid: Calibr
 
 /** The whole-Square position that puts the middle of the piece's image as near `centre` as the Grid allows. */
 export function placeCentredAt(piece: Omit<PiecePlacement, 'col' | 'row'>, size: ImageSize, grid: Calibration, centre: Point): { col: number; row: number } {
-  const s = grid.pixelsPerSquare / piece.calibration.pixelsPerSquare
+  const s = pieceScale(piece, grid)
   const v = turn({ x: size.width / 2 - piece.calibration.offsetX, y: size.height / 2 - piece.calibration.offsetY }, piece.rotation)
   return {
     col: Math.round((centre.x - s * v.x - grid.offsetX) / grid.pixelsPerSquare),
@@ -80,15 +80,16 @@ export function placeCentredAt(piece: Omit<PiecePlacement, 'col' | 'row'>, size:
 }
 
 /**
- * Where a new piece goes: just right of the Map edge, its top level with the Map's, on whole Squares. Unturned, its
- * left edge is on the first Grid line at or past the Map's right edge.
+ * Where a new piece goes: just right of the Map edge, on whole Squares. Unturned, its left edge is on the first Grid
+ * line at or past the Map's right edge, and its top edge on the last Grid line at or above the Map's top: level with
+ * it when the Grid allows, otherwise less than a Square above it, never below.
  */
 export function placeRightOf(map: Rect, piece: Pick<PiecePlacement, 'calibration'>, grid: Calibration): { col: number; row: number } {
-  const s = grid.pixelsPerSquare / piece.calibration.pixelsPerSquare
+  const s = pieceScale(piece, grid)
   const pps = grid.pixelsPerSquare
   return {
     col: Math.ceil((map.x + map.width + s * piece.calibration.offsetX - grid.offsetX) / pps - 1e-9),
-    row: Math.round((map.y + s * piece.calibration.offsetY - grid.offsetY) / pps),
+    row: Math.floor((map.y + s * piece.calibration.offsetY - grid.offsetY) / pps + 1e-9),
   }
 }
 
