@@ -48,6 +48,10 @@ describe('filling a Feature Template from a Stat Block', () => {
     expect(fillTemplate('{name} can take the Hide action. If {name} surprises', bugbear)).toBe('The bugbear can take the Hide action. If the bugbear surprises')
   })
 
+  it('leaves a placeholder it cannot read as written', () => {
+    expect(fillTemplate('{atk:de} to hit, {dmg:str}, {atk}', ogre)).toBe('{atk:de} to hit, {dmg:str}, {atk}')
+  })
+
   it('gives nothing without ability scores or a readable challenge', () => {
     expect(fillTemplate('{atk:str}', { name: 'Blob', challenge: '1' })).toBeNull()
     expect(fillTemplate('{atk:str}', { ...ogre, challenge: '' })).toBeNull()

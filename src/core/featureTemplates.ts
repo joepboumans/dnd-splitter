@@ -2,7 +2,8 @@
  * Feature Templates (ADR-0019): a Feature's wording with placeholders for the numbers that depend on the monster,
  * filled in from a Stat Block's ability scores, challenge and name.
  */
-import type { Ability, AbilityScores } from './library'
+import type { Ability, AbilityScores, FeatureSection } from './library'
+import type { StatBlockDraft } from './statBlockDraft'
 
 /** What a Feature Template is filled in from: the parts of a Stat Block that scale it. */
 export interface ScalingSource {
@@ -40,6 +41,8 @@ export function fillTemplate(template: string, source: ScalingSource): string | 
     return ability === 'finesse' ? Math.max(modifier(abilities.str), modifier(abilities.dex)) : modifier(abilities[ability as Ability])
   }
   return template.replace(PLACEHOLDER, (whole, kind: string, arg: string | undefined, offset: number) => {
+    // A placeholder still being typed, such as "{atk:de", stays as written.
+    if ((kind === 'atk' || kind === 'mod' || kind === 'dc') && !ABILITY_ARGS.includes(arg?.trim().toLowerCase() ?? '')) return whole
     switch (kind) {
       case 'name': {
         const the = startsSentence(template, offset) ? 'The' : 'the'
@@ -214,4 +217,41 @@ function withName(text: string, name: string): string {
   const trimmed = name.trim()
   if (!trimmed) return text
   return text.replace(new RegExp(`\\bthe ${escapeRegExp(trimmed)}\\b`, 'gi'), '{name}')
+}
+
+// ---------------------------------------------------------------- the Stat Block editor
+
+const FEATURE_SECTION_KEYS: readonly FeatureSection[] = ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions', 'lairActions']
+
+/** What the editor's form scales with: its name, its six ability scores once all are whole numbers from 1 to 30, its challenge. */
+export function scalingSourceOfDraft(draft: StatBlockDraft): ScalingSource {
+  const scores = SIX.map((a) => draft.abilities[a].trim())
+  const complete = scores.every((s) => /^\d+$/.test(s) && Number(s) >= 1 && Number(s) <= 30)
+  return {
+    name: draft.name,
+    challenge: draft.challenge,
+    ...(complete ? { abilities: Object.fromEntries(SIX.map((a, i) => [a, Number(scores[i])])) as AbilityScores } : {}),
+  }
+}
+
+/** Whether the form has what scaling needs: all six ability scores and a readable challenge. */
+export function canScale(source: ScalingSource): boolean {
+  return !!source.abilities && challengeRating(source.challenge) !== null
+}
+
+/**
+ * The draft with the text of every templated Feature filled in again from its name, ability scores and challenge
+ * (ADR-0019). Without those, each keeps its last filled-in text. Plain Features are never touched.
+ */
+export function rescaleDraft(draft: StatBlockDraft): StatBlockDraft {
+  const source = scalingSourceOfDraft(draft)
+  if (!canScale(source)) return draft
+  const next = { ...draft }
+  for (const section of FEATURE_SECTION_KEYS)
+    next[section] = draft[section].map((f) => {
+      if (!f.template) return f
+      const text = fillTemplate(f.template, source)
+      return text === null || text === f.text ? f : { ...f, text }
+    })
+  return next
 }

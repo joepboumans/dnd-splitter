@@ -1,6 +1,7 @@
 import { ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
+import { canScale, rescaleDraft, scalingSourceOfDraft } from '../../../core/featureTemplates'
 import { blankDraft, draftFromStatBlock, statBlockFromDraft, type StatBlockDraft } from '../../../core/statBlockDraft'
 import type { LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -26,6 +27,9 @@ const SECTION_LABELS: Record<FeatureSection, string> = {
   lairActions: 'Lair Actions',
 }
 
+/** Shown while templated Features cannot be filled in (ADR-0019). */
+export const SCALE_HINT = 'Fill in ability scores and challenge to scale'
+
 /** A Token Image the DM picked from a file, already shrunk to WebP (ADR-0012), stored once the Stat Block is saved. */
 interface PickedImage {
   fileName: string
@@ -50,8 +54,12 @@ export function StatBlockEditor({
   const [picked, setPicked] = useState<PickedImage | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const set = (patch: Partial<StatBlockDraft>) => setDraft((d) => ({ ...d, ...patch }))
+  // Every change fills templated Features in again from the name, ability scores and challenge (ADR-0019).
+  const set = (patch: Partial<StatBlockDraft>) => setDraft((d) => rescaleDraft({ ...d, ...patch }))
   const result = statBlockFromDraft(draft)
+  const scaling = scalingSourceOfDraft(draft)
+  const scalable = canScale(scaling)
+  const templated = FEATURE_SECTIONS.some((section) => draft[section].some((f) => f.template))
 
   const pickFile = async (file: File | undefined) => {
     if (!file) return
@@ -147,6 +155,11 @@ export function StatBlockEditor({
         <span key={line}>{text(DETAIL_LABELS[line], line)}</span>
       ))}
 
+      {templated && !scalable && (
+        <p className="muted small" role="status">
+          {SCALE_HINT}
+        </p>
+      )}
       {FEATURE_SECTIONS.map((section) => (
         <FeatureList
           key={section}
