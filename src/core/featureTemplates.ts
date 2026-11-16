@@ -246,6 +246,15 @@ export function scalingSourceOfDraft(draft: StatBlockDraft): ScalingSource {
   }
 }
 
+/**
+ * The template "Make template" gives a plain Feature: worked out from its own Stat Block when its numbers add up,
+ * otherwise its text as written, for the DM to put placeholders in.
+ */
+export function templateOf(text: string, source: ScalingSource): string {
+  const parsed = parseFeature(text, source)
+  return parsed.kind === 'scaled' ? parsed.template : text
+}
+
 /** Whether the form has what scaling needs: all six ability scores and a readable challenge. */
 export function canScale(source: ScalingSource): boolean {
   return !!source.abilities && challengeRating(source.challenge) !== null

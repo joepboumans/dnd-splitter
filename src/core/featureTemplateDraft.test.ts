@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rescaleDraft } from './featureTemplates'
+import { rescaleDraft, scalingSourceOfDraft, templateOf } from './featureTemplates'
 import { blankDraft, statBlockFromDraft, type StatBlockDraft } from './statBlockDraft'
 
 const scimitar = {
@@ -37,6 +37,13 @@ describe('rescaling a Stat Block draft', () => {
 
     expect(rescaleDraft(noChallenge).actions[0].text).toBe('last')
     expect(rescaleDraft(halfScores).actions[0].text).toBe('last')
+  })
+
+  it('makes a template of a plain Feature from its own Stat Block, or of its text as written', () => {
+    const source = scalingSourceOfDraft(goblinDraft())
+    expect(templateOf('Melee Weapon Attack: +4 to hit. Hit: 5 (1d6 + 2) slashing damage.', source)).toBe(scimitar.template)
+    expect(templateOf('Melee Weapon Attack: +9 to hit.', source)).toBe('Melee Weapon Attack: +9 to hit.')
+    expect(templateOf('Keen smell.', source)).toBe('Keen smell.')
   })
 
   it('saves the template with the Feature', () => {

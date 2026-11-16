@@ -210,3 +210,87 @@ test('the DM creates, edits, duplicates and deletes Stat Blocks in the Library',
     expect(existsSync(join(folder, 'images', 'cave-troll-copy.webp'))).toBe(false)
     expect(existsSync(join(folder, 'images', 'cave-troll.webp'))).toBe(true)
   }))
+
+test('the DM adds Features from the Library, scaled to the monster, and keeps Feature Templates of their own', () =>
+  withApp(async (app, dm) => {
+    const library = await openLibrary(dm)
+    const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
+    const saved = () => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8'))
+    const wolfRider = () => saved().statBlocks.find((s: { id: string }) => s.id === 'wolf-rider')
+
+    await library.getByRole('button', { name: 'New Stat Block' }).click()
+    const editor = library.getByRole('form', { name: 'New Stat Block' })
+    await editor.getByLabel('Name', { exact: true }).fill('Wolf Rider')
+    await editor.getByLabel('AC', { exact: true }).fill('13')
+    await editor.getByLabel('HP', { exact: true }).fill('30')
+    for (const [ability, score] of Object.entries({ STR: '16', DEX: '12', CON: '10', INT: '10', WIS: '10', CHA: '10' }))
+      await editor.getByLabel(ability, { exact: true }).fill(score)
+    await editor.getByLabel('Challenge').fill('3 (700 XP)')
+
+    // Pick two Features, previewed scaled to the Wolf Rider, added in the order ticked.
+    await editor.getByRole('button', { name: 'Add Actions from Library' }).click()
+    const picker = editor.getByRole('dialog', { name: 'Add Actions from Library' })
+    await picker.getByRole('searchbox', { name: 'Search Features' }).fill('scimitar')
+    await picker.getByText('Scimitar · 1d6 slashing · 2 monsters').click()
+    await expect(picker.getByLabel('Preview')).toContainText('+3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) slashing damage.')
+    await picker.getByLabel('Pick Scimitar · 1d6 slashing · 2 monsters').check()
+    await picker.getByRole('searchbox', { name: 'Search Features' }).fill('nimble')
+    await picker.getByLabel(/^Pick Nimble Escape/).check()
+    await picker.getByRole('button', { name: 'Add 2' }).click()
+    await expect(picker).toBeHidden()
+    await expect(editor.getByLabel('Actions 1 name')).toHaveValue('Scimitar')
+    await expect(editor.getByLabel('Actions 1 text')).toHaveText('Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) slashing damage.')
+    await expect(editor.getByLabel('Actions 2 text')).toHaveText('The wolf rider can take the Disengage or Hide action as a bonus action on each of its turns.')
+
+    // Changing a score rescales; a missing one keeps the last wording and says why.
+    await editor.getByLabel('DEX', { exact: true }).fill('18')
+    await expect(editor.getByLabel('Actions 1 text')).toHaveText('Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 7 (1d6 + 4) slashing damage.')
+    await editor.getByLabel('CHA', { exact: true }).fill('')
+    await expect(editor.getByRole('status')).toHaveText('Fill in ability scores and challenge to scale')
+    await editor.getByLabel('CHA', { exact: true }).fill('10')
+    await expect(editor.getByRole('status')).toBeHidden()
+
+    // Detach makes it plain text; Make template turns it back into one.
+    await editor.getByRole('button', { name: 'Detach Actions 2' }).click()
+    await expect(editor.getByLabel('Actions 2 text')).toHaveValue('The wolf rider can take the Disengage or Hide action as a bonus action on each of its turns.')
+    await editor.getByRole('button', { name: 'Make template of Actions 2' }).click()
+    await expect(editor.getByLabel('Actions 2 template')).toHaveValue('{name} can take the Disengage or Hide action as a bonus action on each of its turns.')
+    await editor.getByRole('button', { name: 'Save' }).click()
+    await expect(library.getByLabel('Wolf Rider Stat Block')).toContainText('+6 to hit')
+    expect(wolfRider().actions[0]).toEqual({
+      name: 'Scimitar',
+      text: 'Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 7 (1d6 + 4) slashing damage.',
+      template: 'Melee Weapon Attack: {atk:dex} to hit, reach 5 ft., one target. Hit: {dmg:1d6+dex} slashing damage.',
+    })
+
+    // "Save as template" keeps a worked-out one, which the drawer's Feature Templates part edits and deletes.
+    await library.getByRole('button', { name: 'Edit Wolf Rider' }).click()
+    const edit = library.getByRole('form', { name: 'Edit Wolf Rider' })
+    await edit.getByRole('button', { name: 'Add Traits from Library' }).click()
+    const traits = edit.getByRole('dialog', { name: 'Add Traits from Library' })
+    await traits.getByRole('searchbox', { name: 'Search Features' }).fill('pack tactics')
+    await traits.getByText(/^Pack Tactics · The wolf has/).click()
+    await traits.getByRole('button', { name: 'Save as template' }).click()
+    await expect(traits).toContainText('Saved "Pack Tactics" as a template')
+    await traits.getByRole('button', { name: 'Cancel' }).click()
+    await edit.getByRole('button', { name: 'Cancel' }).click()
+    const templates = library.getByRole('region', { name: 'Feature Templates' })
+    await expect(templates.getByRole('heading')).toHaveText('Feature Templates (1)')
+    expect(saved().featureTemplates).toEqual([{ name: 'Pack Tactics', section: 'traits', template: expect.stringMatching(/^\{name\} has advantage/) }])
+
+    await templates.getByText('Pack Tactics').click()
+    await templates.getByRole('button', { name: 'Edit Pack Tactics template' }).click()
+    const form = templates.getByRole('form', { name: 'Edit Pack Tactics template' })
+    await form.getByLabel('Template text').fill('{name} hits at {atk:strength}.')
+    await expect(form.getByRole('alert')).toContainText('needs an ability')
+    await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await form.getByLabel('Template text').fill('{name} hits at {atk:str}.')
+    await expect(form.getByLabel('Template preview')).toContainText('The monster hits at +5.')
+    await form.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(() => saved().featureTemplates[0].template).toBe('{name} hits at {atk:str}.')
+    await templates.getByRole('button', { name: 'Delete Pack Tactics template' }).click()
+    await templates.getByRole('button', { name: 'Delete Pack Tactics', exact: true }).click()
+    await expect(templates.getByRole('heading')).toHaveText('Feature Templates (0)')
+    // The Wolf Rider kept its own copies.
+    expect(wolfRider().actions[1].template).toMatch(/^\{name\} can take/)
+  }))

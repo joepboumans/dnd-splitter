@@ -320,3 +320,4 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .feature-picker-list .name { flex: 1; cursor: pointer; }
 .feature-picker-preview { font-size: 12px; background: #111318; border: 1px solid var(--line); border-radius: 5px; padding: 6px; }
 .feature-preview { font-size: 12px; margin: 0; }
+.editor-feature > button.small { align-self: flex-start; }

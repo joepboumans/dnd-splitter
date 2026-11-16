@@ -2,7 +2,7 @@ import { ImagePlus, Library, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FeaturePicker } from './FeaturePicker'
 import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
-import { canScale, rescaleDraft, scalingSourceOfDraft } from '../../../core/featureTemplates'
+import { canScale, rescaleDraft, scalingSourceOfDraft, templateOf, type ScalingSource } from '../../../core/featureTemplates'
 import { blankDraft, draftFromStatBlock, statBlockFromDraft, type StatBlockDraft } from '../../../core/statBlockDraft'
 import type { LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -176,6 +176,7 @@ export function StatBlockEditor({
           features={draft[section]}
           onChange={(features) => set({ [section]: features } as Partial<StatBlockDraft>)}
           onPick={() => setPicking(picking === section ? null : section)}
+          source={scaling}
         >
           {picking === section && (
             <FeaturePicker
@@ -273,9 +274,12 @@ function FeatureList({
   features,
   onChange,
   onPick,
+  source,
   children,
 }: {
   label: string
+  /** The monster being edited, which "Make template" works a plain Feature's template out from. */
+  source: ScalingSource
   features: StatBlockDraft['traits']
   onChange: (features: StatBlockDraft['traits']) => void
   /** Opens "Add from Library…" for this section. */
@@ -300,7 +304,43 @@ function FeatureList({
               <Trash2 size={14} />
             </button>
           </div>
-          <textarea aria-label={`${label} ${index + 1} text`} rows={2} value={feature.text} onChange={(e) => change(index, { text: e.target.value })} />
+          {feature.template !== undefined ? (
+            <>
+              <textarea
+                aria-label={`${label} ${index + 1} template`}
+                rows={2}
+                value={feature.template}
+                onChange={(e) => change(index, { template: e.target.value })}
+              />
+              <p className="feature-preview muted" aria-label={`${label} ${index + 1} text`}>
+                {feature.text}
+              </p>
+              <button
+                type="button"
+                className="small"
+                aria-label={`Detach ${label} ${index + 1}`}
+                title="Keep this wording as plain text, no longer scaled"
+                onClick={() => change(index, { template: undefined })}
+              >
+                Detach
+              </button>
+            </>
+          ) : (
+            <>
+              <textarea aria-label={`${label} ${index + 1} text`} rows={2} value={feature.text} onChange={(e) => change(index, { text: e.target.value })} />
+              {feature.text.trim() && (
+                <button
+                  type="button"
+                  className="small"
+                  aria-label={`Make template of ${label} ${index + 1}`}
+                  title="Scale this Feature with the ability scores, challenge and name"
+                  onClick={() => change(index, { template: templateOf(feature.text, source) })}
+                >
+                  Make template
+                </button>
+              )}
+            </>
+          )}
         </div>
       ))}
       <div className="row">
