@@ -126,22 +126,43 @@ plus notes on what the format cannot hold.
 - Imported Stat Blocks are added to `library.json` the same way the editor adds them: written safely and checked
   like loading, with a taken name added as a copy, "Goblin (copy)", then "Goblin (copy 2)", so nothing is
   overwritten. An entry that fails the check is listed as skipped.
+- Duplicates (ADR-0020): an entry identical to a Stat Block already in the Library, or to one added earlier in the
+  same import, is skipped and reported as "Already in the Library". Identical means every field the same apart from
+  `id`, `source` and `image`, with names matched ignoring case and a "(copy)" suffix, so importing the same file
+  again adds nothing and never a second copy. An identical entry fills in the `source` of a Stat Block that has none.
 - Image web URLs in an imported file are kept, and the next Reload downloads and shrinks them like any Token Image.
 - **5etools**: reads a `{ "monster": [...] }` file, as 5etools homebrew uses. Tagged text such as `{@hit 4}` becomes
   plain text, and spellcasting becomes a trait or action. Fluff, extra sizes, mythic actions, variants and pointers
   to lair actions are folded into `text`. A 2024 monster's `initiative` becomes `initiativeBonus`: a number as it is,
   `{ "initiative": n }` as `n`, and `{ "proficiency": 1 }` (or `2` for expertise) as the Dex modifier plus that many
-  times the proficiency bonus of its CR. `_copy` entries are skipped, since the monster they copy is not in the file.
+  times the proficiency bonus of its CR. `_copy` entries are skipped, since the monster they copy is not in the file. `source` and `page` become
+  `source`, such as `"MM · p. 166"`.
   Export writes a homebrew file with source `DnDSplitter`, with `initiativeBonus` as a plain `initiative` number; `text` goes into the monster's `fluff`, and colour, lair
-  actions and local images are left out.
-- **Open5e**: reads monster records shaped like Open5e's v1 `/monsters/` API, either a bare list or an API page
-  (`{ "results": [...] }`). Nothing is fetched from Open5e. `type`, `subtype` and `alignment` become the type line,
+  actions, local images and `source` are left out (a homebrew file names its own source).
+- **Open5e**: reads monster records shaped like Open5e's v1 `/monsters/` API or its v2 `/creatures/` API (both may
+  be in one file), either a bare list or an API page (`{ "results": [...] }`). For v1 records: `type`, `subtype` and `alignment` become the type line,
   `armor_desc` the AC note, `hit_dice` the HP formula, the speed object (with `hover`) the speed line, and
-  `special_abilities` the traits, and `initiative_bonus` (a field of Open5e v2 records) the initiative bonus; `img_main` is the Token Image when it is a web URL. `desc` is folded into `text`.
+  `special_abilities` the traits, and `initiative_bonus` the initiative bonus; `img_main` is the Token Image when it is a web URL, and `document__title` the `source`. `desc` is folded into `text`.
   The standard legendary action intro only sets how many legendary actions per round; any other intro is folded into
   `text`. Export writes an API page (`count`, `next`, `previous`, `results`) with every v1 field, using `""` or `null`
-  where the Stat Block has nothing, plus `initiative_bonus` when the Stat Block has one; `text` goes into `desc`, speeds that are not plain feet are left out, and colour,
-  lair actions and local images are left out.
+  where the Stat Block has nothing, plus `initiative_bonus` when the Stat Block has one; `text` goes into `desc`,
+  `source` into `document__title`, speeds that are not plain feet are left out, and colour, lair actions and local
+  images are left out.
+  For v2 records: the size and type objects, `armor_detail`, `ability_scores`, `saving_throws`, `skill_bonuses`, the
+  `_display` defence texts and `languages.as_string` fill their fields; senses are built from the range fields and
+  `passive_perception`; the numeric `challenge_rating` gives the challenge with its XP. `initiative_bonus` is kept
+  only when it differs from the Dex modifier. Actions are put in `order_in_statblock` order and sorted by
+  `action_type` into actions, bonus actions, reactions and legendary actions (unknown types are actions); a usage
+  limit (`(3/Day)`, `(Recharge 5-6)`) or a legendary cost above 1 (`(Costs 2 Actions)`) is added to the name unless
+  it already has a bracket. v2 has no legendary intro, so the per-round count is left at 3. A relative illustration
+  URL is made absolute on `https://api.open5e.com` and becomes the Token Image, and the `document` gives `source`
+  ("SRD 5.1", "SRD 5.2", or the document's name).
+- **From Open5e on the web** (ADR-0021): "From Open5e…" lists every Open5e document that holds creatures, with its
+  creature count, publisher and licence, SRD 5.1 first and preselected, SRD 5.2 second, then the rest A-Z. The
+  chosen document is downloaded whole through the v2 API (in pages of 100, with progress and Cancel) and goes through
+  the Open5e converter and the duplicate rule like a file import. The Library is written once, at the end: a failed
+  page or Cancel adds nothing and offers Retry. Every Stat Block gets a `source` such as
+  `"SRD 5.1 · CC-BY-4.0, via Open5e"`.
 - **Improved Initiative**: reads the app's "export all data" file, taking only its creatures (`Creatures.<id>`, or the
   older `ImprovedInitiative.Creatures.<id>` holding a JSON string) and leaving out player characters, encounters,
   spells and settings. A plain list of Improved Initiative stat blocks, or a single one, also imports. The size comes
