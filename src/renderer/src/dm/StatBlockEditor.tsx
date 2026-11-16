@@ -19,7 +19,7 @@ const DETAIL_LABELS: Record<DetailLine, string> = {
   challenge: 'Challenge',
 }
 
-const SECTION_LABELS: Record<FeatureSection, string> = {
+export const SECTION_LABELS: Record<FeatureSection, string> = {
   traits: 'Traits',
   actions: 'Actions',
   bonusActions: 'Bonus Actions',

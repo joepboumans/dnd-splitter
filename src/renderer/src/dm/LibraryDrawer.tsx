@@ -8,6 +8,7 @@ import { api } from '../api'
 import { SpellEditor } from './SpellEditor'
 import { spellSummary } from './spellSearch'
 import { StatBlockEditor } from './StatBlockEditor'
+import { FeatureTemplatesSection } from './FeatureTemplates'
 import { LibraryTransfer } from './LibraryTransfer'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
 import { prepareTokenImage } from './tokenImage'
@@ -254,6 +255,7 @@ export function LibraryDrawer({
                 ))}
               </ul>
             </section>
+            <FeatureTemplatesSection library={library} onChanged={(changed) => show({ ok: true, library: changed })} />
           </>
         )}
         {library && library.entryErrors.length > 0 && (
