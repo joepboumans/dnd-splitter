@@ -1,11 +1,12 @@
 import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { damageColour } from '../../../core/areaEffects'
-import { capitalise, searchStatBlocks, type Spell } from '../../../core/library'
+import { searchStatBlocks, type Spell } from '../../../core/library'
 import { searchSpells } from '../../../core/spells'
 import type { LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { SpellEditor } from './SpellEditor'
+import { spellSummary } from './spellSearch'
 import { StatBlockEditor } from './StatBlockEditor'
 import { LibraryTransfer } from './LibraryTransfer'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
@@ -21,10 +22,13 @@ const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop
 export function LibraryDrawer({
   onClose,
   onPlace,
+  onLibraryChange,
   placingId,
   width,
 }: {
   onClose: () => void
+  /** Each Library the drawer loads or changes, so Spells added, edited or deleted here are searched at once (ADR-0022). */
+  onLibraryChange: (library: LibraryView) => void
   onPlace: (statBlock: LibraryStatBlockView) => void
   placingId: string | null
   /** How wide the DM dragged the drawer (ADR-0014). */
@@ -45,6 +49,9 @@ export function LibraryDrawer({
   const [selectedSpellId, setSelectedSpellId] = useState<string | null>(null)
   /** Bumped on every Reload, so an older Reload's image preparing stops. */
   const loadRound = useRef(0)
+  useEffect(() => {
+    if (library) onLibraryChange(library)
+  }, [library, onLibraryChange])
 
   const prepareImages = useCallback(async (view: LibraryView, round: number) => {
     for (const statBlock of view.statBlocks.filter((s) => s.imageState === 'pending')) {
@@ -287,12 +294,6 @@ export function LibraryDrawer({
       </div>
     </aside>
   )
-}
-
-/** "Cone 15 ft · fire": the Spell's shape, size and damage type, as the list shows it. */
-function spellSummary(spell: Spell): string {
-  const size = spell.shape === 'line' ? `${spell.size} × ${spell.width ?? 5} ft` : `${spell.size} ft`
-  return [`${capitalise(spell.shape)} ${size}`, spell.damageType].filter(Boolean).join(' · ')
 }
 
 function SpellDetails({ spell, onEdit, onDelete }: { spell: Spell; onEdit: () => void; onDelete: () => void }) {

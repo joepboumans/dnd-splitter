@@ -213,7 +213,8 @@ export function StatBlockEditor({
   )
 }
 
-function EditorField({ label, children }: { label: string; children: ReactNode }) {
+/** One labelled field of a Library editor (a Stat Block's or a Spell's). */
+export function EditorField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="field editor-field">
       <span>{label}</span>

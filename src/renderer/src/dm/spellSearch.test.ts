@@ -3,7 +3,7 @@ import { areaEffectOfSpell, damageColour, spellCatalogue } from '../../../core/a
 import type { CombatantView, CombatView } from '../../../core/types'
 import { emptySelection, selectMarker, selectPc, selectToken } from './selectTool'
 import type { Spell } from '../../../core/library'
-import { pickSpell, recentSpellCommand, spellCaster, spellShapeText, toolAfterEscape } from './spellSearch'
+import { pickSpell, recentSpellCommand, spellCaster, spellSummary, afterEscape } from './spellSearch'
 
 const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantView => ({
   id,
@@ -60,8 +60,7 @@ describe('placing a Spell from the Spell search', () => {
     expect(pickSpell(burningHands, 'token-mage', 'cone')).toEqual({
       effect: { label: 'Burning Hands', kind: 'cone', sizeFt: 15, colour: damageColour('fire'), damageType: 'fire', durationRounds: null },
       casterTokenId: 'token-mage',
-      spellName: 'Burning Hands',
-      returnTo: 'cone',
+      spell: { name: 'Burning Hands', returnTo: 'cone' },
     })
   })
 
@@ -78,35 +77,40 @@ describe('a Spell search result', () => {
   const spell = (shape: Spell['shape'], size: number, width?: number): Spell => ({ id: 'x', name: 'X', shape, size, ...(width ? { width } : {}) })
 
   it('shows its shape and size', () => {
-    expect(spellShapeText(spell('cone', 15))).toBe('Cone · 15 ft')
-    expect(spellShapeText(spell('cube', 10))).toBe('Cube · 10 ft')
+    expect(spellSummary(spell('cone', 15))).toBe('Cone · 15 ft')
+    expect(spellSummary(spell('cube', 10))).toBe('Cube · 10 ft')
+  })
+
+  it('shows its damage type after them', () => {
+    expect(spellSummary({ ...spell('cone', 15), damageType: 'fire' })).toBe('Cone · 15 ft · fire')
   })
 
   it("gives a sphere's and a cylinder's size as a radius", () => {
-    expect(spellShapeText(spell('sphere', 20))).toBe('Sphere · 20 ft radius')
-    expect(spellShapeText(spell('cylinder', 10))).toBe('Cylinder · 10 ft radius')
+    expect(spellSummary(spell('sphere', 20))).toBe('Sphere · 20 ft radius')
+    expect(spellSummary(spell('cylinder', 10))).toBe('Cylinder · 10 ft radius')
   })
 
   it("gives a line's length and width, 5 ft when left out", () => {
-    expect(spellShapeText(spell('line', 100))).toBe('Line · 100 × 5 ft')
-    expect(spellShapeText(spell('line', 60, 10))).toBe('Line · 60 × 10 ft')
+    expect(spellSummary(spell('line', 100))).toBe('Line · 100 × 5 ft')
+    expect(spellSummary(spell('line', 60, 10))).toBe('Line · 60 × 10 ft')
   })
 })
 
 describe('Esc', () => {
   const fireball = spellCatalogue().find((s) => s.name === 'Fireball')!
+  const caster = selectToken('token-mage')
 
-  it('goes back to the Effect Marker tool while placing a Spell picked in the Spell search', () => {
-    expect(toolAfterEscape('area', pickSpell(fireball, null, 'cube'))).toBe('cube')
+  it('goes back to the Effect Marker tool while placing a Spell picked in the Spell search, keeping the caster selected', () => {
+    expect(afterEscape('area', pickSpell(fireball, 'token-mage', 'cube'), caster)).toEqual({ tool: 'cube', selection: caster })
   })
 
-  it('goes to Select while placing an area from a Stat Block', () => {
-    expect(toolAfterEscape('area', { effect: areaEffectOfSpell(fireball), casterTokenId: null })).toBe('select')
+  it('goes to Select and clears the selection while placing an area from a Stat Block', () => {
+    expect(afterEscape('area', { effect: areaEffectOfSpell(fireball), casterTokenId: null }, caster)).toEqual({ tool: 'select', selection: emptySelection })
   })
 
-  it('leaves an Effect Marker tool or Place Token for Select, and keeps any other tool', () => {
-    expect(toolAfterEscape('sphere', null)).toBe('select')
-    expect(toolAfterEscape('token', null)).toBe('select')
-    expect(toolAfterEscape('polygon', null)).toBe('polygon')
+  it('leaves an Effect Marker tool or Place Token for Select, keeps any other tool, and clears the selection', () => {
+    expect(afterEscape('sphere', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
+    expect(afterEscape('token', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
+    expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
   })
 })

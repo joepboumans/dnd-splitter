@@ -37,14 +37,14 @@ export function draftFromSpell(spell: SpellFields): SpellDraft {
 }
 
 /** A typed whole number, or what the DM typed when it is not one, so the loading checks name the field. */
-const number = (text: string): number | string => (/^\s*-?\d+\s*$/.test(text) ? Number(text) : text.trim())
+const wholeNumberOrText = (text: string): number | string => (/^\s*-?\d+\s*$/.test(text) ? Number(text) : text.trim())
 
 export type SpellDraftResult = { ok: true; spell: SpellFields } | { ok: false; error: string }
 
 /** The Spell the form describes, or the first thing wrong with it. Blank optional fields are left out. */
 export function spellFromDraft(draft: SpellDraft): SpellDraftResult {
-  const entry: Record<string, unknown> = { id: 'draft', name: draft.name.trim(), shape: draft.shape, size: number(draft.size) }
-  if (draft.shape === 'line' && draft.width.trim()) entry.width = number(draft.width)
+  const entry: Record<string, unknown> = { id: 'draft', name: draft.name.trim(), shape: draft.shape, size: wholeNumberOrText(draft.size) }
+  if (draft.shape === 'line' && draft.width.trim()) entry.width = wholeNumberOrText(draft.width)
   if (draft.damageType) entry.damageType = draft.damageType
   if (draft.duration.trim()) entry.duration = draft.duration.trim()
   if (draft.text.trim()) entry.text = draft.text.trim()

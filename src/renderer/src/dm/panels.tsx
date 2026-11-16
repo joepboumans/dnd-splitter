@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { damageColour, spellCatalogue } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
 import { turnedBy } from '../../../core/mapPieces'
-import { searchSpells } from '../../../core/spells'
+import { searchSpells, spellKey } from '../../../core/spells'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, MapPieceView, Point, Rotation } from '../../../core/types'
@@ -15,7 +15,7 @@ import { Panel } from './Panel'
 import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selection } from './selectTool'
 import { SIZE_NAMES } from './StatBlockView'
 import type { Placing } from './tools'
-import { spellCaster, spellShapeText } from './spellSearch'
+import { spellCaster, spellSummary } from './spellSearch'
 import { drawsShape, isMarkerTool, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
 
 /** Marks a sidebar item whose changes players will only see after the next Send. */
@@ -144,7 +144,7 @@ function SpellSearch({ model, selection, librarySpells, onPick }: { model: DmScr
   const [query, setQuery] = useState('')
   const catalogue = useMemo(() => spellCatalogue(librarySpells), [librarySpells])
   const results = searchSpells(catalogue, query, model.recentSpells).slice(0, MAX_SPELL_RESULTS)
-  const recent = new Set(model.recentSpells.map((n) => n.toLowerCase()))
+  const recent = new Set(model.recentSpells.map(spellKey))
   const casterId = spellCaster(selection, model.combat)
   const caster = model.tokens.find((t) => t.id === casterId)
   return (
@@ -180,12 +180,8 @@ function SpellSearch({ model, selection, librarySpells, onPick }: { model: DmScr
                 <span className="swatch" style={{ background: damageColour(spell.damageType) }} title={spell.damageType ?? 'No damage type'} />
                 <span className="spell-name">
                   <strong>{spell.name}</strong>
-                  {!query.trim() && recent.has(spell.name.toLowerCase()) && <span className="muted small"> · recent</span>}
-                  <span className="muted small">
-                    {' '}
-                    {spellShapeText(spell)}
-                    {spell.damageType ? ` · ${spell.damageType}` : ''}
-                  </span>
+                  {!query.trim() && recent.has(spellKey(spell.name)) && <span className="muted small"> · recent</span>}
+                  <span className="muted small"> {spellSummary(spell)}</span>
                   {spell.text && <span className="spell-text muted small">{spell.text}</span>}
                 </span>
               </button>

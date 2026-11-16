@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import { blankSpellDraft, draftFromSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { EditorField } from './StatBlockEditor'
 
 /** What `size` means for each shape, shown next to the field. */
 const SIZE_HINTS: Record<AreaShape, string> = {
@@ -115,14 +116,5 @@ export function SpellEditor({
         </button>
       </div>
     </form>
-  )
-}
-
-function EditorField({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="field editor-field">
-      <span>{label}</span>
-      {children}
-    </div>
   )
 }

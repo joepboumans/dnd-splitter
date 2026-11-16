@@ -1,6 +1,11 @@
 // The Spell search (ADR-0022): finding a Spell in the catalogue (`spellCatalogue` in ./areaEffects) by a fuzzy query,
-// and the Project's Recent Spells. Pure.
+// the Project's Recent Spells, and what makes two Spell names the same Spell. Pure.
 import type { Spell } from './library'
+
+/** What makes two Spell names the same Spell: case and surrounding spaces do not count (ADR-0022). */
+export function spellKey(name: string): string {
+  return name.trim().toLowerCase()
+}
 
 /** How many Recent Spells a Project keeps. */
 export const MAX_RECENT_SPELLS = 10
@@ -10,8 +15,8 @@ export const MAX_RECENT_SPELLS = 10
  * only the MAX_RECENT_SPELLS most recent are kept.
  */
 export function withRecentSpell(recent: readonly string[], name: string): string[] {
-  const key = name.trim().toLowerCase()
-  return [name.trim(), ...recent.filter((n) => n.toLowerCase() !== key)].slice(0, MAX_RECENT_SPELLS)
+  const key = spellKey(name)
+  return [name.trim(), ...recent.filter((n) => spellKey(n) !== key)].slice(0, MAX_RECENT_SPELLS)
 }
 
 /** True when the letters of `query` appear in `text` in order, such as "dbf" in "delayed blast fireball". */
@@ -50,8 +55,8 @@ function score(words: string[], query: string, spell: Spell): number {
 export function searchSpells<T extends Spell>(spells: readonly T[], query: string, recent: readonly string[] = []): T[] {
   const q = query.trim().toLowerCase().replace(/\s+/g, ' ')
   if (!q) {
-    const rank = new Map(recent.map((name, i) => [name.toLowerCase(), i]))
-    const order = (s: T) => rank.get(s.name.toLowerCase()) ?? Infinity
+    const rank = new Map(recent.map((name, i) => [spellKey(name), i]))
+    const order = (s: T) => rank.get(spellKey(s.name)) ?? Infinity
     return [...spells].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name))
   }
   const words = q.split(' ')

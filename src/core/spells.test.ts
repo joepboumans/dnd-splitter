@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { areaEffectOfSpell, areaEffectsOf, spellCatalogue } from './areaEffects'
 import type { Spell } from './library'
-import { searchSpells } from './spells'
+import { searchSpells, spellKey } from './spells'
 
 const names = (spells: { name: string }[]) => spells.map((s) => s.name)
 
@@ -88,5 +88,12 @@ describe('areaEffectsOf a Spellcasting feature', () => {
       ['Acid Wave', 60],
       ['Fireball', 30],
     ])
+  })
+})
+
+describe('spellKey', () => {
+  it('makes names that differ only in case or surrounding spaces the same Spell', () => {
+    expect(spellKey('  Fireball ')).toBe(spellKey('fireball'))
+    expect(spellKey('Fireball')).not.toBe(spellKey('Fire Ball'))
   })
 })

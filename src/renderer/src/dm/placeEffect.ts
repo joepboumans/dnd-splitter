@@ -20,8 +20,9 @@ export const LibrarySpellsContext = createContext<readonly Spell[]>([])
 export interface PlacingEffect {
   effect: AreaEffect
   casterTokenId: string | null
-  /** Set when picked in the Spell search: the Spell's name, recorded in the Recent Spells once placed. */
-  spellName?: string
-  /** Set when picked in the Spell search: the Effect Marker tool Esc goes back to. */
-  returnTo?: EffectKind
+  /**
+   * Set when picked in the Spell search: the Spell's name, recorded in the Recent Spells once placed, and the Effect
+   * Marker tool Esc goes back to.
+   */
+  spell?: { name: string; returnTo: EffectKind }
 }

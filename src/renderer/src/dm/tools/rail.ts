@@ -54,12 +54,15 @@ const PLACE_TOKEN: ToolInfo = {
   hint: 'Click the Map to place a Token; each click places another. Tokens snap to the Grid (Shift: Off-Grid). Esc stops.',
 }
 
-/** Placing an area is not on the rail either: it starts from a "place" button on a Token's Stat Block (ADR-0013). */
+/**
+ * Placing an area is not on the rail either: it starts from a "place" button on a Token's Stat Block (ADR-0013) or from
+ * a Spell picked in the Spell search (ADR-0022).
+ */
 const PLACE_AREA: ToolInfo = {
   tool: 'area',
   name: 'Place Area',
   key: '',
-  hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels.',
+  hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels, back to the Effect Marker tool when it started from the Spell search.',
 }
 
 export function railToolInfo(tool: Tool): ToolInfo {

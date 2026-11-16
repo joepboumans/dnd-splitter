@@ -4,6 +4,7 @@
  */
 
 import { AREA_SHAPES, isDamageType, type FeatureEffect } from './areaEffects'
+import { spellKey } from './spells'
 
 export const LIBRARY_SCHEMA_VERSION = 1
 export const LIBRARY_FILE = 'library.json'
@@ -526,8 +527,11 @@ function spellList(root: LibraryRoot): unknown[] {
 function checkedSpell(spells: unknown[], entry: Record<string, unknown>, exceptId?: string): Spell {
   const checked = readSpell(entry)
   if (typeof checked === 'string') throw new Error(checked)
-  const name = checked.name.trim().toLowerCase()
-  const clash = spells.find((e) => entryField(e, 'id') !== exceptId && entryField(e, 'name')?.trim().toLowerCase() === name)
+  const key = spellKey(checked.name)
+  const clash = spells.find((e) => {
+    const name = entryField(e, 'name')
+    return entryField(e, 'id') !== exceptId && name !== undefined && spellKey(name) === key
+  })
   if (clash) throw new Error(`Another Spell is already called "${entryField(clash, 'name')}"`)
   return checked
 }

@@ -4,6 +4,7 @@ import { normaliseRotation } from './effectMarkers'
 import { snapToGrid } from './grid'
 import srdSpellAreas from './srdSpellAreas.json'
 import type { Spell } from './library'
+import { spellKey } from './spells'
 import type { TurnEdge } from './turnExpiry'
 import type { Calibration, EffectKind, EffectMarkerInput, Point } from './types'
 
@@ -168,7 +169,7 @@ export interface CatalogueSpell extends Spell {
 
 /** The built-in SRD 5.1 (2014) area spells. Their ids start with "srd:", which an id made from a name never does. */
 const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[]).map((s) => ({
-  id: `srd:${s.name.toLowerCase()}`,
+  id: `srd:${spellKey(s.name)}`,
   name: s.name,
   shape: s.shape as AreaShape,
   size: s.size,
@@ -183,9 +184,9 @@ const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[]).map((s
  * of an SRD spell (ignoring case) replaces it (ADR-0022).
  */
 export function spellCatalogue(librarySpells: readonly Spell[] = []): CatalogueSpell[] {
-  const own = new Set(librarySpells.map((s) => s.name.trim().toLowerCase()))
+  const own = new Set(librarySpells.map((s) => spellKey(s.name)))
   return [
-    ...SRD_SPELLS.filter((s) => !own.has(s.name.toLowerCase())),
+    ...SRD_SPELLS.filter((s) => !own.has(spellKey(s.name))),
     ...librarySpells.map((s): CatalogueSpell => ({ ...s, source: 'library' })),
   ].sort((a, b) => a.name.localeCompare(b.name))
 }

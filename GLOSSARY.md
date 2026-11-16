@@ -125,6 +125,10 @@ _Avoid_: Custom effect, preset, template
 The fuzzy search in the side panel while an Effect Marker tool is active. Picking a Spell starts placing it, from the selected Token or, in Combat, from the Token whose turn it is.
 _Avoid_: Spell picker, spell browser, quick find
 
+**Recent Spells**:
+The Spells most recently placed from the Spell search, most recent first, kept per Project (at most 10). With the Spell search empty, they are listed first.
+_Avoid_: History, favourites
+
 ## Tokens
 
 **Library**:

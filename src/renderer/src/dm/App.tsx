@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Spell } from '../../../core/library'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
-import type { AppStatus, DispatchResponse, LibraryStatBlockView } from '../../../shared/api'
+import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
@@ -13,7 +13,7 @@ import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
 import type { Placing } from './tools'
 import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
-import { pickSpell, recentSpellCommand, spellCaster, toolAfterEscape } from './spellSearch'
+import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
 import { ContextPanel } from './panels'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
@@ -310,8 +310,9 @@ export function App() {
     setPlacingEffect(pickSpell(spell, spellCaster(selectionRef.current, modelRef.current?.combat ?? null), from))
     setTool('area')
   }, [])
-  // The Library's Spells: read on start, and again when an Effect Marker tool is picked or the Library drawer closes,
-  // so Spells added or edited there are found.
+  // The Library's Spells: read on start and again when an Effect Marker tool is picked or the Library drawer closes;
+  // while the drawer is open it passes up each Library it loads or changes, so Spells edited there are found at once.
+  const libraryChanged = useCallback((library: LibraryView) => setLibrarySpells(library.spells), [])
   const markerToolActive = isMarkerTool(tool)
   useEffect(() => {
     if (libraryOpen) return
@@ -417,9 +418,10 @@ export function App() {
         dispatch({ type: 'redo' })
       } else if (e.key === 'Escape') {
         viewRef.current?.cancelDraft()
-        setTool(toolAfterEscape(toolRef.current, placingEffectRef.current))
+        const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
+        setTool(after.tool)
         setCalibrationPoints([])
-        setSelection(emptySelection)
+        setSelection(after.selection)
       } else if (e.key === 'Enter') {
         // Only a plain Enter Sends; Enter with Ctrl, Meta, Alt or Shift is left alone.
         if (ctrl || e.altKey || e.shiftKey) return
@@ -678,7 +680,13 @@ export function App() {
           {libraryOpen && (
             <div className="library-overlay">
               {resizer('libraryDrawer')}
-              <LibraryDrawer onClose={() => setLibraryOpen(false)} onPlace={(s) => void placeFromLibrary(s)} placingId={placing?.statBlock.id ?? null} width={panelWidths.libraryDrawer} />
+              <LibraryDrawer
+                onClose={() => setLibraryOpen(false)}
+                onLibraryChange={libraryChanged}
+                onPlace={(s) => void placeFromLibrary(s)}
+                placingId={placing?.statBlock.id ?? null}
+                width={panelWidths.libraryDrawer}
+              />
             </div>
           )}
         </div>

@@ -72,7 +72,7 @@ test('the DM adds, edits and deletes their own Spells in the Library', () =>
     await editor.getByRole('button', { name: 'Save' }).click()
 
     await expect(spells.getByRole('heading')).toHaveText('Spells (1)')
-    await expect(spells.locator('li')).toContainText('Cone 15 ft · fire')
+    await expect(spells.locator('li')).toContainText('Cone · 15 ft · fire')
     await expect(library.getByLabel('Searing Fan Spell')).toContainText('Dex save, 3d6 fire.')
     expect(saved().spells).toEqual([
       { id: 'searing-fan', name: 'Searing Fan', shape: 'cone', size: 15, damageType: 'fire', duration: 'Instantaneous', text: 'Dex save, 3d6 fire.' },
@@ -88,7 +88,7 @@ test('the DM adds, edits and deletes their own Spells in the Library', () =>
     await edit.getByLabel('Size in feet').fill('60')
     await edit.getByLabel('Width in feet').fill('10')
     await edit.getByRole('button', { name: 'Save' }).click()
-    await expect(spells.locator('li')).toContainText('Line 60 × 10 ft · fire')
+    await expect(spells.locator('li')).toContainText('Line · 60 × 10 ft · fire')
     expect(saved().spells[0]).toMatchObject({ shape: 'line', size: 60, width: 10, homebrew: true })
 
     // A broken entry written by hand is reported, not a crash.
