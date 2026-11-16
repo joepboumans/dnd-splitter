@@ -43,6 +43,14 @@ describe('the "Add from Library…" picker', () => {
     ])
   })
 
+  it('puts Features whose text differs only in numbers, such as reach, in one version', () => {
+    const giant = monster('Giant', 20, 10, '5', [
+      { name: 'Bite', text: 'Melee Weapon Attack: +8 to hit, reach 10 ft., one target. Hit: 14 (2d8 + 5) piercing damage.' },
+    ])
+    const [bites] = pickerGroups([library[0], giant], [], 'bite')
+    expect(bites.versions.map((v) => v.label)).toEqual(['Bite · 1d6 piercing · 2 monsters'])
+  })
+
   it('searches Feature names and text', () => {
     expect(pickerGroups(library, [], 'spits').map((g) => g.name)).toEqual(['Flame Spit'])
     expect(pickerGroups(library, [], 'BITE').map((g) => g.name)).toEqual(['Bite'])

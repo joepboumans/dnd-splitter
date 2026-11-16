@@ -31,15 +31,14 @@ export interface PickerGroup {
   versions: PickerVersion[]
 }
 
-/** The text with the numbers that scale and the monster's name taken out: equal for two Features of one version. */
+/**
+ * The text with every number (and its sign) and the monster's name taken out: equal for two Features of one version,
+ * so "reach 5 ft." and "reach 10 ft.", or "1d6" and "2d8", do not make two versions.
+ */
 function versionKey(text: string, name: string): string {
   const lower = text.toLowerCase().replace(/−/g, '-')
   const named = name.trim() ? lower.split(`the ${name.trim().toLowerCase()}`).join('{name}') : lower
-  return named
-    .replace(/[+-]\s?\d+ to hit/g, '# to hit')
-    .replace(/\d+ \((\d+d\d+)[^)]*\)/g, '#($1)')
-    .replace(/\bdc \d+/g, 'dc #')
-    .trim()
+  return named.replace(/[+-]?\s?\d+/g, '#').trim()
 }
 
 /** A short line telling versions apart: its first damage, such as "1d6 piercing", else the start of its text. */
