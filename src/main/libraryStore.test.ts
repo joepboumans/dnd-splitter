@@ -271,20 +271,28 @@ describe('LibraryStore', () => {
   describe('import from Open5e on the web (ADR-0021)', () => {
     const page1 = 'https://api.open5e.com/v2/creatures/?format=json&document__key=srd-2014&limit=100'
     const page2 = `${page1}&page=2`
-    const srd = { key: 'srd-2014', source: 'SRD 5.1 · CC-BY-4.0, via Open5e' }
-    /** Recorded pages of the SRD; a test drops page 2 to make it fail. */
+    const source = 'SRD 5.1 · CC-BY-4.0, via Open5e'
+    /** Recorded answers: the document list with the SRD, and the SRD's pages; a test drops page 2 to make it fail. */
     const recorded = (): Record<string, unknown> => ({
+      'https://api.open5e.com/v2/documents/?format=json': creaturePage([documentRecord('srd-2014', 'System Reference Document 5.1', 'Wizards of the Coast', [CC_BY])], 1),
+      'https://api.open5e.com/v2/creatures/?format=json&document__key=srd-2014&limit=1': creaturePage([aboleth], 325),
       [page1]: creaturePage([aboleth, { name: 'Broken' }], 3, page2),
       [page2]: creaturePage([emberImp], 3),
     })
+    /** A store that has listed the documents, as the dialog does before it offers any. */
+    const listedStore = async (responses: Record<string, unknown> = recorded()) => {
+      const store = new LibraryStore(folder, recordedOpen5e(responses).fetch)
+      await store.open5eDocuments()
+      return store
+    }
     const statBlocks = () => readJson().statBlocks as { name: string; source?: string; hp: number }[]
 
-    it('adds every creature of the document, each with the source, and reports per entry like a file import', async () => {
+    it('adds every creature of the document, each with the source of the listed document, and reports per entry like a file import', async () => {
       write([goblin])
-      const store = new LibraryStore(folder, recordedOpen5e(recorded()).fetch)
+      const store = await listedStore()
       const progress: number[] = []
 
-      const report = await store.importOpen5eDocument(srd, { onProgress: (loaded) => progress.push(loaded) })
+      const report = await store.importOpen5eDocument('srd-2014', { onProgress: ({ loaded }) => progress.push(loaded) })
 
       expect(report).toEqual({
         added: [
@@ -296,17 +304,26 @@ describe('LibraryStore', () => {
       expect(progress).toEqual([0, 2, 3])
       expect(statBlocks().map((s) => [s.name, s.source])).toEqual([
         ['Goblin', undefined],
-        ['Aboleth', srd.source],
-        ['Ember Imp', srd.source],
+        ['Aboleth', source],
+        ['Ember Imp', source],
       ])
+    })
+
+    it('refuses a document it has not listed, changing nothing', async () => {
+      write([goblin])
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+
+      await expect(new LibraryStore(folder, recordedOpen5e(recorded()).fetch).importOpen5eDocument('srd-2014')).rejects.toThrow('not one Open5e listed')
+      await expect((await listedStore()).importOpen5eDocument('tob')).rejects.toThrow('not one Open5e listed')
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
     })
 
     it('adds nothing when imported again, and an entry the DM edited comes in as a copy', async () => {
       write([])
-      const store = new LibraryStore(folder, recordedOpen5e(recorded()).fetch)
-      await store.importOpen5eDocument(srd)
+      const store = await listedStore()
+      await store.importOpen5eDocument('srd-2014')
 
-      const again = await store.importOpen5eDocument(srd)
+      const again = await store.importOpen5eDocument('srd-2014')
       expect(again.added).toEqual([])
       expect(again.skipped.map((s) => [s.label, s.reason])).toEqual([
         ['Aboleth', 'Already in the Library'],
@@ -315,7 +332,7 @@ describe('LibraryStore', () => {
       ])
 
       store.updateStatBlock('aboleth', { ...store.load().statBlocks[0], hp: 150 })
-      const afterEdit = await store.importOpen5eDocument(srd)
+      const afterEdit = await store.importOpen5eDocument('srd-2014')
       expect(afterEdit.added.map((a) => a.name)).toEqual(['Aboleth (copy)'])
       expect(statBlocks().map((s) => [s.name, s.hp])).toEqual([
         ['Aboleth', 150],
@@ -329,13 +346,13 @@ describe('LibraryStore', () => {
       const before = readFileSync(join(folder, 'library.json'), 'utf8')
       const responses = recorded()
       delete responses[page2]
-      const store = new LibraryStore(folder, recordedOpen5e(responses).fetch)
+      const store = await listedStore(responses)
 
-      await expect(store.importOpen5eDocument(srd)).rejects.toThrow('Open5e answered 404')
+      await expect(store.importOpen5eDocument('srd-2014')).rejects.toThrow('Open5e answered 404')
       expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
 
       responses[page2] = recorded()[page2]
-      const retry = await store.importOpen5eDocument(srd)
+      const retry = await store.importOpen5eDocument('srd-2014')
       expect(retry.added.map((a) => a.name)).toEqual(['Aboleth', 'Ember Imp'])
     })
 
@@ -343,24 +360,18 @@ describe('LibraryStore', () => {
       write([goblin])
       const before = readFileSync(join(folder, 'library.json'), 'utf8')
       const cancel = new AbortController()
-      const store = new LibraryStore(folder, recordedOpen5e(recorded()).fetch)
+      const store = await listedStore()
 
-      const download = store.importOpen5eDocument(srd, { signal: cancel.signal, onProgress: (loaded) => loaded > 0 && cancel.abort() })
+      const download = store.importOpen5eDocument('srd-2014', { signal: cancel.signal, onProgress: ({ loaded }) => loaded > 0 && cancel.abort() })
 
       await expect(download).rejects.toThrow()
       expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
     })
 
     it('lists the documents through the same fetch', async () => {
-      const store = new LibraryStore(
-        folder,
-        recordedOpen5e({
-          'https://api.open5e.com/v2/documents/?format=json': creaturePage([documentRecord('srd-2014', 'System Reference Document 5.1', 'Wizards of the Coast', [CC_BY])], 1),
-          'https://api.open5e.com/v2/creatures/?format=json&document__key=srd-2014&limit=1': creaturePage([aboleth], 325),
-        }).fetch,
-      )
+      const store = new LibraryStore(folder, recordedOpen5e(recorded()).fetch)
 
-      expect(await store.open5eDocuments()).toEqual([expect.objectContaining({ key: 'srd-2014', creatureCount: 325, source: 'SRD 5.1 · CC-BY-4.0, via Open5e' })])
+      expect(await store.open5eDocuments()).toEqual([expect.objectContaining({ key: 'srd-2014', creatureCount: 325, source })])
     })
   })
 })

@@ -7,11 +7,23 @@
 import { open5eDocumentName, OPEN5E_SITE, SRD_DOCUMENTS } from './converters/open5e'
 import { isRecord } from './library'
 
-/** What this module needs of fetch; `Response` fits it. */
-export type Open5eFetch = (
-  url: string,
-  init?: { signal?: AbortSignal },
-) => Promise<{ ok: boolean; status: number; statusText: string; json(): Promise<unknown> }>
+/**
+ * The fetch the app downloads with, injected so the main process passes Electron's `net.fetch` and tests pass
+ * recorded responses. Open5e downloads and Token Image downloads (ADR-0012) both go through it.
+ */
+export type FetchImpl = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>
+
+/** How far an Open5e download has got: creatures in so far, out of how many (0 of 0 before the first page). */
+export interface Open5eProgress {
+  loaded: number
+  total: number
+}
+
+/** Cancelling and following a download: aborting `signal` stops it, and `onProgress` hears after each page. */
+export interface Open5eDownloadOptions {
+  signal?: AbortSignal
+  onProgress?: (progress: Open5eProgress) => void
+}
 
 /** An Open5e document that holds creatures, as the import dialog lists it. */
 export interface Open5eDocument {
@@ -44,20 +56,25 @@ interface Page {
   results: unknown[]
 }
 
-/** One page of a v2 list, or a clear error. Every URL carries `format=json`, or Open5e answers with its HTML view. */
-async function fetchPage(fetch: Open5eFetch, url: string, signal?: AbortSignal): Promise<Page> {
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-  let response: Awaited<ReturnType<Open5eFetch>>
-  let body: unknown
+/**
+ * Waits for one step of a request, turning a network failure into "Could not reach Open5e"; a cancel stays a cancel.
+ */
+async function reaching<T>(step: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   try {
-    response = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
-    if (!response.ok) throw new Error(`Open5e answered ${response.status} ${response.statusText}`.trim())
-    body = await response.json()
+    return await step()
   } catch (error) {
     signal?.throwIfAborted()
-    const message = (error as Error).message
-    throw new Error(message.startsWith('Open5e answered') ? message : `Could not reach Open5e: ${message}`)
+    throw new Error(`Could not reach Open5e: ${(error as Error).message}`)
   }
+}
+
+/** One page of a v2 list, or a clear error. Every URL carries `format=json`, or Open5e answers with its HTML view. */
+async function fetchPage(fetch: FetchImpl, url: string, signal?: AbortSignal): Promise<Page> {
+  signal?.throwIfAborted()
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  const response = await reaching(() => fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout }), signal)
+  if (!response.ok) throw new Error(`Open5e answered ${response.status} ${response.statusText}`.trim())
+  const body: unknown = await reaching(() => response.json(), signal)
   if (!isRecord(body) || typeof body.count !== 'number' || !Array.isArray(body.results)) throw new Error('Open5e answered with something that is not a list page')
   const next = typeof body.next === 'string' && body.next ? body.next : null
   if (next && !next.startsWith(`${OPEN5E_SITE}/`)) throw new Error(`Open5e sent a next page outside ${OPEN5E_SITE}`)
@@ -65,17 +82,33 @@ async function fetchPage(fetch: Open5eFetch, url: string, signal?: AbortSignal):
 }
 
 /** Every record of a v2 list, following `next` until it runs out. */
-async function fetchAll(fetch: Open5eFetch, url: string, signal?: AbortSignal, onPage?: (loaded: number, total: number) => void): Promise<unknown[]> {
+async function fetchAll(fetch: FetchImpl, url: string, { signal, onProgress }: Open5eDownloadOptions = {}): Promise<unknown[]> {
   const records: unknown[] = []
   let next: string | null = url
   for (let pages = 0; next; pages++) {
     if (pages >= MAX_PAGES) throw new Error('Open5e kept sending more pages')
     const page: Page = await fetchPage(fetch, next, signal)
+    // A page that arrives after a cancel is dropped unheard, so no progress outlives its download.
+    signal?.throwIfAborted()
     records.push(...page.results)
-    onPage?.(records.length, page.count)
+    onProgress?.({ loaded: records.length, total: page.count })
     next = page.next
   }
   return records
+}
+
+/** `work` on every item, at most `limit` at a time, the results in the items' order. */
+async function mapLimited<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length)
+  let nextIndex = 0
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++
+      results[index] = await work(items[index]!)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
 }
 
 const creaturesUrl = (documentKey: string, limit: number) =>
@@ -83,8 +116,8 @@ const creaturesUrl = (documentKey: string, limit: number) =>
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
-function licenceOf(document: Record<string, unknown>): string {
-  const licences = Array.isArray(document.licenses) ? document.licenses.filter(isRecord) : []
+function licenceOf(open5eDocument: Record<string, unknown>): string {
+  const licences = Array.isArray(open5eDocument.licenses) ? open5eDocument.licenses.filter(isRecord) : []
   return licences
     .map((l) => SHORT_LICENCES[text(l.key)] ?? text(l.name))
     .filter(Boolean)
@@ -92,9 +125,9 @@ function licenceOf(document: Record<string, unknown>): string {
 }
 
 /** The source text the web import gives a document's Stat Blocks: its name, licence and "via Open5e". */
-export function open5eWebSource(document: { key: string; name: string; licence: string }): string {
-  const name = open5eDocumentName(document) ?? document.key
-  return `${name}${document.licence ? ` · ${document.licence}` : ''}, via Open5e`
+export function open5eWebSource(open5eDocument: { key: string; name: string; licence: string }): string {
+  const name = open5eDocumentName(open5eDocument) ?? open5eDocument.key
+  return `${name}${open5eDocument.licence ? ` · ${open5eDocument.licence}` : ''}, via Open5e`
 }
 
 function documentOrder(a: Open5eDocument, b: Open5eDocument): number {
@@ -102,21 +135,22 @@ function documentOrder(a: Open5eDocument, b: Open5eDocument): number {
   return rank(a) - rank(b) || a.name.localeCompare(b.name)
 }
 
+/** How many creature counts are asked for at once while listing, so two dozen documents are not two dozen requests at once. */
+const COUNT_REQUESTS_AT_ONCE = 6
+
 /**
  * Every Open5e document that holds creatures, with its creature count, publisher and licence: SRD 5.1 first, SRD 5.2
  * second, then the rest A-Z. Open5e's documents carry no creature count, so each is asked for one creature to read
- * the count, all at once.
+ * the count, a few documents at a time.
  */
-export async function listOpen5eDocuments(fetch: Open5eFetch, signal?: AbortSignal): Promise<Open5eDocument[]> {
-  const records = (await fetchAll(fetch, `${API}/documents/?format=json`, signal)).filter(isRecord).filter((d) => text(d.key))
-  const documents = await Promise.all(
-    records.map(async (record): Promise<Open5eDocument> => {
-      const key = text(record.key)
-      const { count } = await fetchPage(fetch, creaturesUrl(key, 1), signal)
-      const document = { key, name: text(record.name) || key, publisher: isRecord(record.publisher) ? text(record.publisher.name) : '', licence: licenceOf(record), creatureCount: count }
-      return { ...document, source: open5eWebSource(document) }
-    }),
-  )
+export async function listOpen5eDocuments(fetch: FetchImpl): Promise<Open5eDocument[]> {
+  const records = (await fetchAll(fetch, `${API}/documents/?format=json`)).filter(isRecord).filter((d) => text(d.key))
+  const documents = await mapLimited(records, COUNT_REQUESTS_AT_ONCE, async (record): Promise<Open5eDocument> => {
+    const key = text(record.key)
+    const { count } = await fetchPage(fetch, creaturesUrl(key, 1))
+    const doc = { key, name: text(record.name) || key, publisher: isRecord(record.publisher) ? text(record.publisher.name) : '', licence: licenceOf(record), creatureCount: count }
+    return { ...doc, source: open5eWebSource(doc) }
+  })
   return documents.filter((d) => d.creatureCount > 0).sort(documentOrder)
 }
 
@@ -125,15 +159,7 @@ export async function listOpen5eDocuments(fetch: Open5eFetch, signal?: AbortSign
  * first with 0 of 0 before anything arrives. Any failed page fails the whole download, and aborting `signal` stops
  * it, so the caller either has every record or none (ADR-0021).
  */
-export async function downloadOpen5eCreatures(
-  fetch: Open5eFetch,
-  documentKey: string,
-  options: { signal?: AbortSignal; onProgress?: (loaded: number, total: number) => void } = {},
-): Promise<unknown[]> {
-  options.onProgress?.(0, 0)
-  const records = await fetchAll(fetch, creaturesUrl(documentKey, PAGE_SIZE), options.signal, (loaded, total) => {
-    options.onProgress?.(loaded, total)
-    options.signal?.throwIfAborted()
-  })
-  return records
+export async function downloadOpen5eCreatures(fetch: FetchImpl, documentKey: string, options: Open5eDownloadOptions = {}): Promise<unknown[]> {
+  options.onProgress?.({ loaded: 0, total: 0 })
+  return fetchAll(fetch, creaturesUrl(documentKey, PAGE_SIZE), options)
 }

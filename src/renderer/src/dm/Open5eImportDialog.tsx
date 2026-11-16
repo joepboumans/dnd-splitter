@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ImportReport } from '../../../core/converters/converter'
-import type { Open5eDocument } from '../../../core/open5eWeb'
-import type { LibraryView, Open5eProgress } from '../../../shared/api'
+import type { Open5eDocument, Open5eProgress } from '../../../core/open5eWeb'
+import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog } from './dialogs'
 
@@ -29,6 +29,8 @@ export function Open5eImportDialog({
   const [documents, setDocuments] = useState<Open5eDocument[]>([])
   const [chosen, setChosen] = useState<string | null>(null)
   const [step, setStep] = useState<Step>({ kind: 'listing' })
+  /** The id of the download under way; progress from any other, such as one just cancelled, is ignored. */
+  const downloadId = useRef(0)
 
   const list = async () => {
     setStep({ kind: 'listing' })
@@ -42,18 +44,23 @@ export function Open5eImportDialog({
 
   useEffect(() => {
     void list()
-    return api.onOpen5eProgress((progress) => setStep((s) => (s.kind === 'downloading' ? { kind: 'downloading', progress } : s)))
+    return api.onOpen5eProgress(({ downloadId: id, loaded, total }) => {
+      if (id !== downloadId.current) return
+      setStep((s) => (s.kind === 'downloading' ? { kind: 'downloading', progress: { loaded, total } } : s))
+    })
   }, [])
 
-  const document = documents.find((d) => d.key === chosen)
+  const chosenDocument = documents.find((d) => d.key === chosen)
 
   const download = async () => {
-    if (!document) return
-    setStep({ kind: 'downloading', progress: { loaded: 0, total: document.creatureCount } })
-    const response = await api.importOpen5eDocument(document)
+    if (!chosenDocument) return
+    const id = ++downloadId.current
+    setStep({ kind: 'downloading', progress: { loaded: 0, total: chosenDocument.creatureCount } })
+    const response = await api.importOpen5eDocument(chosenDocument.key, id)
+    if (id !== downloadId.current) return
     if (!response.ok) return setStep({ kind: 'failed', error: response.error })
     if (!response.report) return setStep({ kind: 'cancelled' })
-    onImported(response.library, response.report, document)
+    onImported(response.library, response.report, chosenDocument)
   }
 
   const close = () => {
@@ -100,8 +107,8 @@ export function Open5eImportDialog({
           </ul>
           {step.kind === 'downloading' && (
             <div className="open5e-progress">
-              <progress value={step.progress.loaded} max={step.progress.total || document?.creatureCount || 1} aria-label="Download progress" />
-              <span className="muted small">{`${step.progress.loaded} of ${step.progress.total || document?.creatureCount || '?'} creatures downloaded`}</span>
+              <progress value={step.progress.loaded} max={step.progress.total || chosenDocument?.creatureCount || 1} aria-label="Download progress" />
+              <span className="muted small">{`${step.progress.loaded} of ${step.progress.total || chosenDocument?.creatureCount || '?'} creatures downloaded`}</span>
             </div>
           )}
           {step.kind === 'failed' && (
@@ -113,7 +120,7 @@ export function Open5eImportDialog({
               <button onClick={() => void api.cancelOpen5eImport()}>Cancel</button>
             ) : (
               <>
-                <button className="primary" disabled={!document} onClick={() => void download()}>
+                <button className="primary" disabled={!chosenDocument} onClick={() => void download()}>
                   {step.kind === 'failed' || step.kind === 'cancelled' ? 'Retry' : 'Import'}
                 </button>
                 <button onClick={close}>Close</button>

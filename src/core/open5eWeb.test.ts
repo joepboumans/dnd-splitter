@@ -39,6 +39,26 @@ describe('listing Open5e documents (ADR-0021)', () => {
     expect(open5e.requests.every((url) => url.includes('format=json'))).toBe(true)
   })
 
+  it('asks for at most six creature counts at a time', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => documentRecord(`doc-${i}`, `Document ${i}`, 'Someone', [OGL]))
+    const answers: Record<string, unknown> = { [`${API}/documents/?format=json`]: creaturePage(many, many.length) }
+    for (const d of many) answers[countUrl(d.key)] = creaturePage([aboleth], 1)
+    const open5e = recordedOpen5e(answers)
+    let inFlight = 0
+    let most = 0
+    const slowFetch: typeof open5e.fetch = async (url, init) => {
+      most = Math.max(most, ++inFlight)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      inFlight--
+      return open5e.fetch(url, init)
+    }
+
+    const documents = await listOpen5eDocuments(slowFetch)
+
+    expect(documents).toHaveLength(20)
+    expect(most).toBe(6)
+  })
+
   it('fails with a message saying Open5e could not be reached', async () => {
     const offline = async () => {
       throw new TypeError('fetch failed')
@@ -58,7 +78,7 @@ describe('downloading a document from Open5e (ADR-0021)', () => {
   it('walks every page and reports progress after each one', async () => {
     const progress: [number, number][] = []
 
-    const records = await downloadOpen5eCreatures(recordedOpen5e(twoPages).fetch, 'srd-2014', { onProgress: (loaded, total) => progress.push([loaded, total]) })
+    const records = await downloadOpen5eCreatures(recordedOpen5e(twoPages).fetch, 'srd-2014', { onProgress: ({ loaded, total }) => progress.push([loaded, total]) })
 
     expect(records.map((r) => (r as { name: string }).name)).toEqual(['Aboleth', 'Ember Imp', 'Ember Imp II'])
     expect(progress).toEqual([
@@ -77,10 +97,27 @@ describe('downloading a document from Open5e (ADR-0021)', () => {
     const cancel = new AbortController()
     const open5e = recordedOpen5e(twoPages)
 
-    const download = downloadOpen5eCreatures(open5e.fetch, 'srd-2014', { signal: cancel.signal, onProgress: (loaded) => loaded > 0 && cancel.abort() })
+    const download = downloadOpen5eCreatures(open5e.fetch, 'srd-2014', { signal: cancel.signal, onProgress: ({ loaded }) => loaded > 0 && cancel.abort() })
 
     await expect(download).rejects.toThrow()
     expect(open5e.requests).toEqual([pageUrl('srd-2014')])
+  })
+
+  it('reports no progress for a page that arrives after a cancel', async () => {
+    const cancel = new AbortController()
+    const open5e = recordedOpen5e(twoPages)
+    const progress: number[] = []
+    // Cancelled while page 2 is on its way: the page still comes in, but nothing more is heard of it.
+    const cancelDuringPage2: typeof open5e.fetch = async (url, init) => {
+      const response = await open5e.fetch(url, init)
+      if (url === page2) cancel.abort()
+      return response
+    }
+
+    const download = downloadOpen5eCreatures(cancelDuringPage2, 'srd-2014', { signal: cancel.signal, onProgress: ({ loaded }) => progress.push(loaded) })
+
+    await expect(download).rejects.toThrow()
+    expect(progress).toEqual([0, 2])
   })
 
   it('refuses a next link that leaves Open5e', async () => {

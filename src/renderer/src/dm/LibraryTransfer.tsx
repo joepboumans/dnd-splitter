@@ -95,9 +95,9 @@ export function LibraryTransfer({
       {fromOpen5e && (
         <Open5eImportDialog
           onClose={() => setFromOpen5e(false)}
-          onImported={(library, report, document) => {
+          onImported={(library, report, open5eDocument) => {
             onImported(library)
-            setOutcome({ kind: 'import', format: `Open5e: ${document.name}`, report })
+            setOutcome({ kind: 'import', format: `Open5e: ${open5eDocument.name}`, report })
             setFromOpen5e(false)
           }}
         />

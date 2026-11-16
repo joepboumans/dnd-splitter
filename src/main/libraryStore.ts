@@ -20,7 +20,7 @@ import {
 } from '../core/library'
 import { type ConvertedEntry, type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
-import { downloadOpen5eCreatures, listOpen5eDocuments, type Open5eDocument } from '../core/open5eWeb'
+import { downloadOpen5eCreatures, type FetchImpl, listOpen5eDocuments, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
 import type { LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
 
@@ -28,8 +28,6 @@ import { writeFileAtomic } from './projectStore'
 const DOWNLOAD_TIMEOUT_MS = 15_000
 /** Larger downloads are refused: a Token Image ends up at 512 px anyway (ADR-0012). */
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
-
-export type FetchImpl = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>
 
 /** Makes `folder` a Library: creates it and an empty `library.json` (or `seed`) when they are missing. */
 export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJson()) {
@@ -227,23 +225,28 @@ export class LibraryStore {
     return report
   }
 
+  /** The documents the last listing gave, by key: an import takes only a key, and its source comes from here. */
+  private open5eListed = new Map<string, Open5eDocument>()
+
   /** Every Open5e document that holds creatures, for the "From Open5e…" dialog (ADR-0021). */
-  open5eDocuments(signal?: AbortSignal): Promise<Open5eDocument[]> {
-    return listOpen5eDocuments(this.fetchImpl, signal)
+  async open5eDocuments(): Promise<Open5eDocument[]> {
+    const documents = await listOpen5eDocuments(this.fetchImpl)
+    this.open5eListed = new Map(documents.map((d) => [d.key, d]))
+    return documents
   }
 
   /**
    * Downloads every creature of an Open5e document and imports them as a file import would, each with the document's
-   * source (ADR-0021). The Library is written once, after the last page: a failed page or a cancel (through `signal`)
-   * throws and leaves it as it was, so a document is never half imported.
+   * source (ADR-0021). Only a document the last listing gave can be imported, and its source is the one worked out
+   * then, so nothing but the key comes from the renderer. The Library is written once, after the last page: a failed
+   * page or a cancel (through `signal`) throws and leaves it as it was, so a document is never half imported.
    */
-  async importOpen5eDocument(
-    document: Pick<Open5eDocument, 'key' | 'source'>,
-    options: { signal?: AbortSignal; onProgress?: (loaded: number, total: number) => void } = {},
-  ): Promise<ImportReport> {
-    const records = await downloadOpen5eCreatures(this.fetchImpl, document.key, options)
+  async importOpen5eDocument(documentKey: string, options: Open5eDownloadOptions = {}): Promise<ImportReport> {
+    const listed = typeof documentKey === 'string' ? this.open5eListed.get(documentKey) : undefined
+    if (!listed) throw new Error(`"${String(documentKey)}" is not one Open5e listed; list the documents again`)
+    const records = await downloadOpen5eCreatures(this.fetchImpl, listed.key, options)
     options.signal?.throwIfAborted()
-    const entries = importOpen5eRecords(records).map((entry) => (entry.statBlock ? { ...entry, statBlock: { ...entry.statBlock, source: document.source } } : entry))
+    const entries = importOpen5eRecords(records).map((entry) => (entry.statBlock ? { ...entry, statBlock: { ...entry.statBlock, source: listed.source } } : entry))
     return this.importConverted(entries)
   }
 

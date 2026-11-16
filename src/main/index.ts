@@ -12,10 +12,9 @@ import {
   type LibraryImportResponse,
   type LibraryResponse,
   type Open5eDocumentsResponse,
-  type Open5eProgress,
+  type Open5eProgressEvent,
 } from '../shared/api'
 import { converterById } from '../core/converters'
-import type { Open5eDocument } from '../core/open5eWeb'
 import sampleLibrary from '../core/sampleLibrary.json'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
@@ -628,21 +627,22 @@ function registerOpen5eIpc() {
     }
   })
 
-  ipcMain.handle(IPC.importOpen5eDocument, async (event, document: Open5eDocument): Promise<LibraryImportResponse> => {
+  // Only the key comes from the renderer; the store takes the name and source from its own listing (ADR-0021).
+  ipcMain.handle(IPC.importOpen5eDocument, async (event, documentKey: unknown, downloadId: unknown): Promise<LibraryImportResponse> => {
+    if (typeof documentKey !== 'string' || !/^[a-z0-9_-]{1,100}$/i.test(documentKey)) return { ok: false, error: 'Not an Open5e document key' }
+    if (typeof downloadId !== 'number' || !Number.isFinite(downloadId)) return { ok: false, error: 'Not a download id' }
     open5eDownload?.abort()
     const download = new AbortController()
     open5eDownload = download
     try {
       const store = libraryStore()
-      const report = await store.importOpen5eDocument(
-        { key: String(document.key), source: String(document.source) },
-        {
-          signal: download.signal,
-          onProgress: (loaded, total) => {
-            if (!event.sender.isDestroyed()) event.sender.send(IPC.open5eProgress, { loaded, total } satisfies Open5eProgress)
-          },
+      const report = await store.importOpen5eDocument(documentKey, {
+        signal: download.signal,
+        onProgress: (progress) => {
+          if (!download.signal.aborted && !event.sender.isDestroyed())
+            event.sender.send(IPC.open5eProgress, { ...progress, downloadId } satisfies Open5eProgressEvent)
         },
-      )
+      })
       return { ok: true, library: store.load(), report }
     } catch (error) {
       if (download.signal.aborted) return { ok: true, library: libraryStore().load(), report: null }
