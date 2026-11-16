@@ -54,10 +54,10 @@ export class LibraryStore {
     try {
       json = this.readJson()
     } catch (error) {
-      return { folder: this.folder, error: `Could not read ${LIBRARY_FILE}: ${(error as Error).message}`, statBlocks: [], entryErrors: [] }
+      return { folder: this.folder, error: `Could not read ${LIBRARY_FILE}: ${(error as Error).message}`, statBlocks: [], entryErrors: [], spells: [], spellErrors: [] }
     }
     const parsed = parseLibrary(json)
-    if (!parsed.ok) return { folder: this.folder, error: parsed.error, statBlocks: [], entryErrors: [] }
+    if (!parsed.ok) return { folder: this.folder, error: parsed.error, statBlocks: [], entryErrors: [], spells: [], spellErrors: [] }
     return {
       folder: this.folder,
       error: null,
@@ -66,6 +66,8 @@ export class LibraryStore {
         imageState: !statBlock.image ? 'none' : imageNeedsPreparing(statBlock.image) ? 'pending' : this.localExists(statBlock.image) ? 'ready' : 'missing',
       })),
       entryErrors: parsed.errors,
+      spells: parsed.spells,
+      spellErrors: parsed.spellErrors,
     }
   }
 

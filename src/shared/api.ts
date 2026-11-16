@@ -1,6 +1,6 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
-import type { LibraryEntryError, StatBlock } from '../core/library'
+import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { ConverterExport, ImportReport } from '../core/converters/converter'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
@@ -65,6 +65,10 @@ export interface LibraryView {
   statBlocks: LibraryStatBlockView[]
   /** Entries that were skipped, and why. */
   entryErrors: LibraryEntryError[]
+  /** The Library's own Spells (ADR-0022). */
+  spells: Spell[]
+  /** Spells that were skipped, and why; `index` is the position in `spells` in library.json. */
+  spellErrors: LibraryEntryError[]
 }
 
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
