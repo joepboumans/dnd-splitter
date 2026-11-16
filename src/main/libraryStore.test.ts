@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fivetools } from '../core/converters/fivetools'
 import { aboleth, CC_BY, creaturePage, documentRecord, emberImp, recordedOpen5e } from '../core/converters/open5eV2Fixtures'
-import { ensureLibraryFolder, LibraryStore } from './libraryStore'
+import { ensureLibraryFolder, LibraryStore, readPickedFile } from './libraryStore'
 
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }
 /** The smallest file that looks like a WebP to the store. */
@@ -227,6 +227,12 @@ describe('LibraryStore', () => {
   })
 
   describe('import and export', () => {
+    /** Imports one file, as picking a single file does, and returns its report. */
+    const importOne = (store: LibraryStore, text: string) => {
+      const [file] = store.importFiles(fivetools, [{ name: 'monsters.json', text }])
+      if (!file!.ok) throw new Error(file!.error)
+      return file!.report
+    }
     /** A small hand-made 5etools file: a Goblin that clashes with the Library's, a new Wolf, and a broken entry. */
     const fivetoolsFile = JSON.stringify({
       monster: [
@@ -240,7 +246,7 @@ describe('LibraryStore', () => {
       write([goblin], { note: 'kept' })
       const store = new LibraryStore(folder)
 
-      const report = store.importFile(fivetools, fivetoolsFile)
+      const report = importOne(store, fivetoolsFile)
 
       expect(report).toEqual({
         added: [
@@ -261,7 +267,7 @@ describe('LibraryStore', () => {
       write([goblin, { ...goblin, id: 'goblin-copy', name: 'Goblin (copy)' }])
       const twoGoblins = JSON.stringify({ monster: [9, 10].map((hp) => ({ name: 'Goblin', size: ['S'], ac: [13], hp: { average: hp }, speed: { walk: 30 } })) })
 
-      const report = new LibraryStore(folder).importFile(fivetools, twoGoblins)
+      const report = importOne(new LibraryStore(folder), twoGoblins)
 
       expect(report.added.map((a) => [a.id, a.name])).toEqual([
         ['goblin-copy-2', 'Goblin (copy 2)'],
@@ -272,10 +278,10 @@ describe('LibraryStore', () => {
     it('skips entries identical to what the Library holds and reports them as already there (ADR-0020)', () => {
       write([goblin])
       const store = new LibraryStore(folder)
-      store.importFile(fivetools, fivetoolsFile)
+      importOne(store, fivetoolsFile)
       const before = readJson()
 
-      const report = store.importFile(fivetools, fivetoolsFile)
+      const report = importOne(store, fivetoolsFile)
 
       expect(report).toEqual({
         added: [],
@@ -292,20 +298,103 @@ describe('LibraryStore', () => {
       write([goblin])
       const sourced = JSON.stringify({ monster: [{ name: 'Goblin', size: ['S'], ac: [15], hp: { average: 7 }, speed: { walk: 30 }, source: 'MM', page: 166 }] })
 
-      const report = new LibraryStore(folder).importFile(fivetools, sourced)
+      const report = importOne(new LibraryStore(folder), sourced)
 
       expect(report).toEqual({ added: [], skipped: [{ index: 0, label: 'Goblin', reason: 'Already in the Library, source added', duplicate: 'sourceAdded' }] })
       expect(readJson().statBlocks).toEqual([{ ...goblin, source: 'MM · p. 166' }])
     })
 
-    it('changes nothing when the import file or the Library is unusable', () => {
-      write([goblin])
-      const store = new LibraryStore(folder)
-      expect(() => store.importFile(fivetools, '{')).toThrow('not valid JSON')
+    describe('several files at once (ADR-0020)', () => {
+      const monster = (name: string, hp: number, extra: object = {}) => ({ name, size: ['M'], ac: [12], hp: { average: hp }, speed: { walk: 30 }, ...extra })
+      const fiveToolsFile = (...monsters: object[]) => JSON.stringify({ monster: monsters })
 
-      writeFileSync(join(folder, 'library.json'), '{')
-      expect(() => store.importFile(fivetools, fivetoolsFile)).toThrow('not valid JSON')
-      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe('{')
+      it('adds every file in name order, each file in its own order, and reports per file', () => {
+        write([])
+        const store = new LibraryStore(folder)
+
+        const report = store.importFiles(fivetools, [
+          { name: 'bestiary-mm.json', text: fiveToolsFile(monster('Orc', 15), monster('Ogre', 59)) },
+          { name: 'bestiary-ai.json', text: fiveToolsFile(monster('Wolf', 11)) },
+          { name: 'bestiary-dmg.json', text: fiveToolsFile(monster('Bat', 1), monster('Ape', 19)) },
+        ])
+
+        expect(readJson().statBlocks.map((s: { name: string }) => s.name)).toEqual(['Wolf', 'Bat', 'Ape', 'Orc', 'Ogre'])
+        expect(report.map((f) => [f.name, f.ok && f.report.added.map((a) => a.name)])).toEqual([
+          ['bestiary-ai.json', ['Wolf']],
+          ['bestiary-dmg.json', ['Bat', 'Ape']],
+          ['bestiary-mm.json', ['Orc', 'Ogre']],
+        ])
+      })
+
+      it('reports a file that is not JSON or not this format with its error, and imports the others', () => {
+        write([])
+        const store = new LibraryStore(folder)
+
+        const report = store.importFiles(fivetools, [
+          { name: 'b.json', text: '{' },
+          { name: 'a.json', text: fiveToolsFile(monster('Wolf', 11)) },
+          { name: 'c.json', text: fiveToolsFile(monster('Orc', 15)) },
+        ])
+
+        expect(report[1]).toEqual({ name: 'b.json', ok: false, error: expect.stringContaining('not valid JSON') })
+        expect(report.map((f) => f.ok)).toEqual([true, false, true])
+        expect(readJson().statBlocks.map((s: { name: string }) => s.name)).toEqual(['Wolf', 'Orc'])
+      })
+
+      it('adds nothing when the same file comes in again, also after a Reload stored its images', () => {
+        write([])
+        const store = new LibraryStore(folder)
+        const file = { name: 'bestiary.json', text: fiveToolsFile(monster('Wolf', 11, { tokenUrl: 'https://example.com/wolf.png' }), monster('Orc', 15)) }
+        store.importFiles(fivetools, [file])
+        store.storePreparedImage('wolf', WEBP)
+        const before = readJson()
+
+        const report = store.importFiles(fivetools, [file, { ...file, name: 'bestiary copy.json' }])
+
+        expect(readJson()).toEqual(before)
+        for (const f of report) expect(f.ok && f.report).toEqual({
+          added: [],
+          skipped: [
+            { index: 0, label: 'Wolf', reason: 'Already in the Library', duplicate: 'already' },
+            { index: 1, label: 'Orc', reason: 'Already in the Library', duplicate: 'already' },
+          ],
+        })
+      })
+
+      it('adds a homebrew Goblin with other stats as a copy, from a file imported in the same go', () => {
+        write([])
+        const store = new LibraryStore(folder)
+
+        const report = store.importFiles(fivetools, [
+          { name: 'homebrew.json', text: fiveToolsFile(monster('Goblin', 20)) },
+          { name: 'bestiary.json', text: fiveToolsFile(monster('Goblin', 7)) },
+        ])
+
+        expect(report.map((f) => f.ok && f.report.added.map((a) => [a.label, a.name]))).toEqual([[['Goblin', 'Goblin']], [['Goblin', 'Goblin (copy)']]])
+        expect(readJson().statBlocks.map((s: { name: string; hp: number }) => [s.name, s.hp])).toEqual([
+          ['Goblin', 7],
+          ['Goblin (copy)', 20],
+        ])
+      })
+
+      it('reports a file that could not be read, and imports the others', () => {
+        write([])
+        writeFileSync(join(folder, 'wolf.json'), fiveToolsFile(monster('Wolf', 11)))
+
+        const report = new LibraryStore(folder).importFiles(fivetools, [join(folder, 'missing.json'), join(folder, 'wolf.json')].map(readPickedFile))
+
+        expect(report).toEqual([
+          { name: 'missing.json', ok: false, error: expect.stringContaining('Could not read the file') },
+          { name: 'wolf.json', ok: true, report: expect.objectContaining({ added: [expect.objectContaining({ name: 'Wolf' })] }) },
+        ])
+        expect(readJson().statBlocks.map((s: { name: string }) => s.name)).toEqual(['Wolf'])
+      })
+
+      it('changes nothing and throws when the Library is unusable', () => {
+        writeFileSync(join(folder, 'library.json'), '{')
+        expect(() => new LibraryStore(folder).importFiles(fivetools, [{ name: 'a.json', text: fiveToolsFile(monster('Wolf', 11)) }])).toThrow('not valid JSON')
+        expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe('{')
+      })
     })
 
     it('exports the whole Library or chosen Stat Blocks', () => {

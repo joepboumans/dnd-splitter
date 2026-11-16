@@ -294,3 +294,32 @@ test('the DM adds Features from the Library, scaled to the monster, and keeps Fe
     // The Wolf Rider kept its own copies.
     expect(wolfRider().actions[1].template).toMatch(/^\{name\} can take/)
   }))
+
+test('the DM imports several 5etools files at once, with a bad one reported and the rest added (ADR-0020)', () =>
+  withApp(async (app, dm) => {
+    const library = await openLibrary(dm)
+    const userData = await app.evaluate(({ app }) => app.getPath('userData'))
+    const monster = (name: string, hp: number) => ({ name, size: ['M'], ac: [12], hp: { average: hp }, speed: { walk: 30 } })
+    const paths = ['bestiary-b.json', 'broken.json', 'bestiary-a.json'].map((name) => join(userData, name))
+    writeFileSync(paths[0]!, JSON.stringify({ monster: [monster('Owlbear Cub', 20)] }))
+    writeFileSync(paths[1]!, '{')
+    writeFileSync(paths[2]!, JSON.stringify({ monster: [monster('Cave Bat', 1), monster('Swamp Ape', 19)] }))
+    await app.evaluate(({ dialog }, filePaths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog
+    }, paths)
+    const importFiles = () => library.locator('.library-transfer .row', { hasText: '5etools' }).getByRole('button', { name: 'Import…' }).click()
+
+    await library.getByText('Import and export').click()
+    await importFiles()
+
+    const report = library.locator('.library-report')
+    await expect(report).toContainText('Imported 3 Stat Blocks from 3 files, 1 file not imported')
+    await expect(report.locator('details').first()).toHaveAttribute('open', '')
+    await expect(report.locator('details').first()).toContainText('broken.json: not imported')
+    await expect(library.getByRole('heading', { level: 2 })).toHaveText('Library (14)')
+
+    // The same files again add nothing: every entry is already in the Library.
+    await importFiles()
+    await expect(report).toContainText('Imported 0 Stat Blocks from 3 files, 1 file not imported, 3 already in the Library')
+    await expect(library.getByRole('heading', { level: 2 })).toHaveText('Library (14)')
+  }))

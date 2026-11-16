@@ -9,6 +9,7 @@ import {
   type DispatchResponse,
   type LibraryEditResponse,
   type LibraryExportResponse,
+  type LibraryFilesImportResponse,
   type LibraryImportResponse,
   type LibraryResponse,
   type Open5eDocumentsResponse,
@@ -21,7 +22,7 @@ import { nameDisplays } from '../shared/displayNames'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
-import { ensureLibraryFolder, LibraryStore } from './libraryStore'
+import { ensureLibraryFolder, LibraryStore, readPickedFile } from './libraryStore'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
@@ -611,21 +612,22 @@ function registerLibraryIpc() {
     })(),
   )
 
-  ipcMain.handle(IPC.importLibrary, async (_event, format: string): Promise<LibraryImportResponse> => {
+  ipcMain.handle(IPC.importLibrary, async (event, format: string): Promise<LibraryFilesImportResponse> => {
     try {
       const converter = converterById(format)
       const picked = await dialog.showOpenDialog(dmWindow!, {
-        title: `Import ${converter.name} file into the Library`,
-        properties: ['openFile'],
+        title: `Import ${converter.name} files into the Library`,
+        properties: ['openFile', 'multiSelections'],
         filters: [
           { name: `${converter.name} file`, extensions: converter.extensions },
           { name: 'All files', extensions: ['*'] },
         ],
       })
       const store = libraryStore()
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, library: store.load(), report: null }
-      const report = store.importFile(converter, readFileSync(picked.filePaths[0], 'utf8'))
-      return { ok: true, library: store.load(), report }
+      if (picked.canceled || picked.filePaths.length === 0) return { ok: true, library: store.load(), files: null }
+      if (!event.sender.isDestroyed()) event.sender.send(IPC.importFilesPicked, picked.filePaths.length)
+      const files = store.importFiles(converter, picked.filePaths.map(readPickedFile))
+      return { ok: true, library: store.load(), files }
     } catch (error) {
       return { ok: false, error: (error as Error).message }
     }

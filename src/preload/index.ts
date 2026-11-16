@@ -35,6 +35,7 @@ const api: DndSplitterApi = {
   saveFeatureTemplate: (index, template) => ipcRenderer.invoke(IPC.saveFeatureTemplate, index, template),
   deleteFeatureTemplate: (index) => ipcRenderer.invoke(IPC.deleteFeatureTemplate, index),
   importLibrary: (format) => ipcRenderer.invoke(IPC.importLibrary, format),
+  onImportFilesPicked: (listener) => subscribe(IPC.importFilesPicked, listener),
   exportLibrary: (format, statBlockIds) => ipcRenderer.invoke(IPC.exportLibrary, format, statBlockIds),
   open5eDocuments: () => ipcRenderer.invoke(IPC.open5eDocuments),
   importOpen5eDocument: (documentKey, downloadId) => ipcRenderer.invoke(IPC.importOpen5eDocument, documentKey, downloadId),
