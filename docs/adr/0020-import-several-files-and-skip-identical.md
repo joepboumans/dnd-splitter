@@ -27,7 +27,13 @@ the Library is skipped instead of doubled.
 - **Identical** means the same monster: the two Stat Blocks are equal once `id`, `source` (ADR-0021) and `image` are
   left out. `image` is left out because a Reload replaces an imported web URL with the stored `images/<id>.webp`
   (ADR-0012), so the same file imported again after a Reload would otherwise never match. One helper in core decides
-  this for every import, file or web.
+  this for every import, file or web (`sameStatBlock` / `importStatBlocks` in `src/core/library.ts`, added with #114).
+- **Matching details** (agreed with the #114 build):
+  - Names are compared ignoring case and a trailing " (copy)" or " (copy N)", so an entry identical to "Goblin (copy)"
+    is also already in the Library, and re-importing after edits does not pile up "copy 2", "copy 3".
+  - An entry repeated within one file counts as already in the Library the second time.
+  - An identical entry whose Library Stat Block has no `source` fills it in (ADR-0023), reported as "Already in the
+    Library, source added".
 - **Report**: one summary line, such as "Imported 412 Stat Blocks from 3 files, skipped 5, 2 already in the Library",
   then a collapsible section per file with today's per-entry list. Files that failed come first and start open.
 - **Big batches**: no progress bar or Cancel. The drawer shows "Importing 3 files…" while its buttons are disabled.
