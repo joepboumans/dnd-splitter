@@ -89,7 +89,7 @@ describe('Open5e import', () => {
             challenge: '1/4 (50 XP)',
             traits: [{ name: 'Nimble Escape', text: 'The goblin can take the Disengage or Hide action as a bonus action on each of its turns.' }],
             actions: [{ name: 'Scimitar', text: 'Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage.' }],
-            source: 'Systems Reference Document',
+            source: 'SRD 5.1',
           },
         },
       ],
@@ -103,6 +103,13 @@ describe('Open5e import', () => {
     if (!result.ok) throw new Error(result.error)
     return result.entries[0]!
   }
+
+  it('names the v1 SRD "SRD 5.1", as v2 does, and any other document by its title', () => {
+    expect(imported({ ...bare, document__slug: 'wotc-srd', document__title: 'Systems Reference Document' }).statBlock?.source).toBe('SRD 5.1')
+    expect(imported({ ...bare, document__slug: 'tob', document__title: 'Tome of Beasts' }).statBlock?.source).toBe('Tome of Beasts')
+    expect(imported({ ...bare, document__title: 'Tome of Beasts' }).statBlock?.source).toBe('Tome of Beasts')
+    expect(imported(bare).statBlock?.source).toBeUndefined()
+  })
 
   it.each([
     ['Tiny', 'tiny'],

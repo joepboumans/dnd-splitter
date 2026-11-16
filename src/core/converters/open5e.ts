@@ -127,7 +127,7 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
   if (folded.length) statBlock.text = folded.join('\n\n')
 
   if (isWebUrl(monster.img_main)) statBlock.image = monster.img_main
-  const source = textOf(monster.document__title)
+  const source = v1DocumentName(monster)
   if (source) statBlock.source = source
   return { index, label, statBlock, notes }
 }
@@ -137,12 +137,24 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
 /** Where Open5e's v2 API serves its files from; illustration URLs are relative to it. */
 export const OPEN5E_SITE = 'https://api.open5e.com'
 
-/** The short names the two SRDs go by, as the Library filters group them (ADR-0023). */
-const SHORT_DOCUMENT_NAMES: Record<string, string> = { 'srd-2014': 'SRD 5.1', 'srd-2024': 'SRD 5.2' }
+/**
+ * The two SRDs: their v2 document key, the short name a Stat Block's source gives them (as the Library filters group
+ * them, ADR-0023), and the v1 `document__slug` of the same document, if v1 has it. The web import lists them first,
+ * in this order (ADR-0021).
+ */
+export const SRD_DOCUMENTS: readonly { key: string; shortName: string; v1Slug?: string }[] = [
+  { key: 'srd-2014', shortName: 'SRD 5.1', v1Slug: 'wotc-srd' },
+  { key: 'srd-2024', shortName: 'SRD 5.2' },
+]
 
 /** A v2 document's name as a Stat Block's source names it: "SRD 5.1" for the SRD, else the document's own name. */
-export function open5eDocumentName(document: { key?: unknown; name?: unknown }): string | undefined {
-  return (typeof document.key === 'string' && SHORT_DOCUMENT_NAMES[document.key]) || textOf(document.name)
+export function open5eDocumentName(open5eDocument: { key?: unknown; name?: unknown }): string | undefined {
+  return SRD_DOCUMENTS.find((srd) => srd.key === open5eDocument.key)?.shortName ?? textOf(open5eDocument.name)
+}
+
+/** A v1 record's document as its source names it: "SRD 5.1" for the SRD, as on v2, else `document__title`. */
+function v1DocumentName(monster: Json): string | undefined {
+  return SRD_DOCUMENTS.find((srd) => srd.v1Slug && srd.v1Slug === monster.document__slug)?.shortName ?? textOf(monster.document__title)
 }
 
 /** A v2 `/creatures/` record: its size and ability scores are objects, where v1 has a string and six fields. */

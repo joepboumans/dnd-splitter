@@ -4,7 +4,7 @@
  * so the main process passes Electron's `net.fetch` and tests pass recorded responses; nothing here writes the
  * Library. The records go through the Open5e converter like a file import.
  */
-import { open5eDocumentName, OPEN5E_SITE } from './converters/open5e'
+import { open5eDocumentName, OPEN5E_SITE, SRD_DOCUMENTS } from './converters/open5e'
 import { isRecord } from './library'
 
 /** What this module needs of fetch; `Response` fits it. */
@@ -34,7 +34,7 @@ const REQUEST_TIMEOUT_MS = 30_000
 const MAX_PAGES = 200
 
 /** The SRDs come first, in this order; the sample Library and the spell areas are 5.1 (ADR-0021). */
-const FIRST_DOCUMENTS = ['srd-2014', 'srd-2024']
+const FIRST_DOCUMENTS = SRD_DOCUMENTS.map((srd) => srd.key)
 
 const SHORT_LICENCES: Record<string, string> = { 'cc-by-40': 'CC-BY-4.0', ogl10a: 'OGL 1.0a' }
 
