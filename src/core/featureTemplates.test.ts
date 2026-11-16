@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { fillTemplate, templateProblem } from './featureTemplates'
+import { fillTemplate, parseFeature, parseFeatureVersion, templateProblem } from './featureTemplates'
+import { FEATURE_SECTIONS, type StatBlock } from './library'
+import sampleLibrary from './sampleLibrary.json'
 
 /** A bugbear: Str 15 (+2), Dex 14 (+2), Con 13 (+1), Int 8 (-1), Wis 11 (+0), Cha 9 (-1), CR 1 (proficiency +2). */
 const bugbear = {
@@ -62,5 +64,80 @@ describe('checking a Feature Template', () => {
     expect(templateProblem('{atk:strength} to hit')).toBe('"{atk:strength}" needs an ability: str, dex, con, int, wis, cha or finesse')
     expect(templateProblem('{dmg:str}')).toBe('"{dmg:str}" needs dice and an ability, such as {dmg:1d6+str}')
     expect(templateProblem('{pb:str}')).toBe('"{pb:str}" takes nothing after "pb"')
+  })
+})
+
+/** A goblin: Str 8 (-1), Dex 14 (+2), CR 1/4. */
+const goblin = { name: 'Goblin', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, challenge: '1/4 (50 XP)' }
+
+describe('working out a template from a plain Feature', () => {
+  it("finds the ability behind an attack's to-hit and damage", () => {
+    const scimitar = 'Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage.'
+    expect(parseFeature(scimitar, goblin)).toEqual({
+      kind: 'scaled',
+      template: 'Melee Weapon Attack: {atk:dex} to hit, reach 5 ft., one target. Hit: {dmg:1d6+dex} slashing damage.',
+    })
+  })
+
+  it('treats a Str and Dex tie as finesse', () => {
+    const morningstar = 'Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 11 (2d8 + 2) piercing damage.'
+    expect(parseFeature(morningstar, bugbear)).toEqual({
+      kind: 'scaled',
+      template: 'Melee Weapon Attack: {atk:finesse} to hit, reach 5 ft., one target. Hit: {dmg:2d8+finesse} piercing damage.',
+    })
+  })
+
+  it('reads a negative modifier and a save DC', () => {
+    const club = 'Melee Weapon Attack: +1 to hit, reach 5 ft., one target. Hit: 1 (1d4 − 1) bludgeoning damage.'
+    expect(parseFeature(club, goblin)).toEqual({ kind: 'scaled', template: 'Melee Weapon Attack: {atk:str} to hit, reach 5 ft., one target. Hit: {dmg:1d4+str} bludgeoning damage.' })
+    const breath = 'The ogre exhales poison. Each creature in a 15-foot cone must make a DC 13 Constitution saving throw, taking 21 (6d6) poison damage.'
+    expect(parseFeature(breath, ogre)).toEqual({
+      kind: 'scaled',
+      template: '{name} exhales poison. Each creature in a 15-foot cone must make a DC {dc:con} Constitution saving throw, taking {dmg:6d6} poison damage.',
+    })
+  })
+
+  it('puts in the name alone when there are no numbers', () => {
+    expect(parseFeature('The goblin can take the Disengage or Hide action as a bonus action.', goblin)).toEqual({
+      kind: 'scaled',
+      template: '{name} can take the Disengage or Hide action as a bonus action.',
+    })
+    expect(parseFeature('Keen smell.', goblin)).toEqual({ kind: 'plain' })
+  })
+
+  it('leaves numbers that do not add up not scaled', () => {
+    expect(parseFeature('Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 6 (1d6 + 3) slashing damage.', goblin)).toEqual({ kind: 'notScaled' })
+    expect(parseFeature('Hit: 9 (1d6 + 2) slashing damage.', goblin)).toEqual({ kind: 'notScaled' })
+    expect(parseFeature('Melee Weapon Attack: +4 to hit.', { name: 'Goblin', challenge: '1/4' })).toEqual({ kind: 'notScaled' })
+  })
+
+  it('settles a Str and Dex tie by another Stat Block of the same version', () => {
+    const brute = { name: 'Brute', abilities: { str: 18, dex: 12, con: 14, int: 8, wis: 10, cha: 8 }, challenge: '2' }
+    const result = parseFeatureVersion([
+      { text: 'Melee Weapon Attack: +4 to hit. Hit: 11 (2d8 + 2) piercing damage.', source: bugbear },
+      { text: 'Melee Weapon Attack: +6 to hit. Hit: 13 (2d8 + 4) piercing damage.', source: brute },
+    ])
+    expect(result).toEqual({ kind: 'scaled', template: 'Melee Weapon Attack: {atk:str} to hit. Hit: {dmg:2d8+str} piercing damage.' })
+  })
+
+  it('gives back every sample Feature word for word when filled in from its own Stat Block', () => {
+    let scaled = 0
+    for (const statBlock of sampleLibrary.statBlocks as StatBlock[])
+      for (const section of FEATURE_SECTIONS)
+        for (const feature of statBlock[section] ?? []) {
+          const parsed = parseFeature(feature.text, statBlock)
+          if (parsed.kind !== 'scaled') continue
+          scaled++
+          expect(fillTemplate(parsed.template, statBlock)).toBe(feature.text.replace(/−/g, '-'))
+        }
+    expect(scaled).toBeGreaterThan(10)
+  })
+
+  it('prefers a spellcasting ability for spell attacks', () => {
+    const mage = { name: 'Mage', abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, challenge: '6 (2,300 XP)' }
+    expect(parseFeature('Its spellcasting ability is Intelligence (spell save DC 14, +6 to hit with spell attacks).', mage)).toEqual({
+      kind: 'scaled',
+      template: 'Its spellcasting ability is Intelligence (spell save DC {dc:int}, {atk:int} to hit with spell attacks).',
+    })
   })
 })

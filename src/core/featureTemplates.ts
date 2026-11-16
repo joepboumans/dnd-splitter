@@ -106,3 +106,112 @@ export function templateProblem(template: string): string | null {
 
 /** What may stand for an ability in a placeholder: one of the six, or `finesse` for the higher of Str and Dex. */
 export const ABILITY_ARGS: readonly string[] = ['str', 'dex', 'con', 'int', 'wis', 'cha', 'finesse']
+
+// ---------------------------------------------------------------- working out templates from plain Features
+
+/** A template worked out from plain Features: scaled, without numbers to scale, or with numbers that do not add up. */
+export type ParsedTemplate = { kind: 'scaled'; template: string } | { kind: 'plain' } | { kind: 'notScaled' }
+
+/** One number in a Feature's text that scales, and the abilities (or `none`, for damage without a modifier) it fits. */
+interface Slot {
+  kind: 'atk' | 'dmg' | 'dc'
+  start: number
+  end: number
+  /** The dice of a damage slot, such as "1d6". */
+  dice?: string
+  fits: Set<string>
+}
+
+const SIX: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha']
+const minus = (sign: string) => sign === '-' || sign === '−'
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** The scaling numbers in a Feature's text, in order, each with the abilities of this Stat Block it fits. */
+function slotsOf(text: string, source: ScalingSource): Slot[] {
+  const cr = challengeRating(source.challenge)
+  const abilities = source.abilities
+  const pb = cr === null ? 0 : proficiencyBonus(cr)
+  const scaled = cr !== null && !!abilities
+  const mods: [string, number][] = scaled
+    ? [...SIX.map((a) => [a, modifier(abilities[a])] as [string, number]), ['finesse', Math.max(modifier(abilities.str), modifier(abilities.dex))]]
+    : []
+  const fitting = (value: number) => new Set(mods.filter(([, m]) => m === value).map(([a]) => a))
+  const slots: Slot[] = []
+  for (const m of text.matchAll(/([+\-−])\s?(\d+)(?= to hit)/g)) {
+    const value = (minus(m[1]) ? -1 : 1) * Number(m[2])
+    slots.push({ kind: 'atk', start: m.index!, end: m.index! + m[0].length, fits: fitting(value - pb) })
+  }
+  for (const m of text.matchAll(/(\d+) \((\d+d\d+)(?:\s*([+\-−])\s*(\d+))?\)/g)) {
+    const bonus = m[3] ? (minus(m[3]) ? -1 : 1) * Number(m[4]) : 0
+    const [count, sides] = m[2].split('d').map(Number)
+    const adds = Math.max(1, Math.floor((count * (sides + 1)) / 2 + bonus)) === Number(m[1])
+    const fits = !adds || !scaled ? new Set<string>() : fitting(bonus)
+    if (adds && !m[3]) fits.add('none')
+    slots.push({ kind: 'dmg', start: m.index!, end: m.index! + m[0].length, dice: m[2], fits })
+  }
+  for (const m of text.matchAll(/(?<=\bDC )(\d+)/g)) slots.push({ kind: 'dc', start: m.index!, end: m.index! + m[0].length, fits: fitting(Number(m[1]) - 8 - pb) })
+  return slots.sort((a, b) => a.start - b.start)
+}
+
+const ATTACK_ORDER = ['str', 'dex', 'finesse', 'con', 'int', 'wis', 'cha']
+const SPELL_ORDER = ['int', 'wis', 'cha', 'str', 'dex', 'finesse', 'con']
+const SAVE_ORDER = ['con', 'wis', 'cha', 'int', 'dex', 'str', 'finesse']
+
+/** The ability a slot uses, among those it fits: finesse for a Str and Dex tie, a damage roll's attack ability first. */
+function choose(slot: Slot, spell: boolean, attack: string | undefined): string {
+  const fits = slot.fits
+  if (slot.kind === 'dc') return SAVE_ORDER.find((a) => fits.has(a))!
+  if (slot.kind === 'dmg') {
+    if (attack && fits.has(attack)) return attack
+    if (fits.has('none')) return 'none'
+  }
+  if (fits.has('str') && fits.has('dex')) return 'finesse'
+  return (spell ? SPELL_ORDER : ATTACK_ORDER).find((a) => fits.has(a))!
+}
+
+/** A template worked out from one plain Feature of a Stat Block. */
+export function parseFeature(text: string, source: ScalingSource): ParsedTemplate {
+  return parseFeatureVersion([{ text, source }])
+}
+
+/**
+ * A template worked out from the same Feature on several Stat Blocks: one version, the same text once the numbers are
+ * taken out. Each number gets an ability every Stat Block agrees on, so one Stat Block can settle another's Str and Dex
+ * tie; Stat Blocks whose numbers do not add up are left out, and when none add up the version is not scaled.
+ */
+export function parseFeatureVersion(members: { text: string; source: ScalingSource }[]): ParsedTemplate {
+  if (!members.length) return { kind: 'plain' }
+  const parsed = members.map((m) => ({ ...m, slots: slotsOf(m.text, m.source) }))
+  const [first] = parsed
+  if (!first.slots.length) {
+    const named = withName(first.text, first.source.name)
+    return named === first.text ? { kind: 'plain' } : { kind: 'scaled', template: named }
+  }
+  const fine = parsed.filter((m) => m.slots.length === first.slots.length && m.slots.every((s) => s.fits.size > 0))
+  if (!fine.length) return { kind: 'notScaled' }
+
+  const base = fine[0]
+  const slots = base.slots.map((slot, i) => {
+    const agreed = new Set([...slot.fits].filter((a) => fine.every((m) => m.slots[i].fits.has(a))))
+    return { ...slot, fits: agreed.size ? agreed : slot.fits }
+  })
+  const spell = /\bspell/i.test(base.text)
+  const attack = slots.find((s) => s.kind === 'atk')
+  const attackAbility = attack && choose(attack, spell, undefined)
+  let template = ''
+  let at = 0
+  for (const slot of slots) {
+    const ability = choose(slot, spell, attackAbility)
+    const placeholder = slot.kind === 'dmg' ? `{dmg:${slot.dice}${ability === 'none' ? '' : `+${ability}`}}` : `{${slot.kind}:${ability}}`
+    template += base.text.slice(at, slot.start) + placeholder
+    at = slot.end
+  }
+  return { kind: 'scaled', template: withName(template + base.text.slice(at), base.source.name) }
+}
+
+/** Text with "the goblin" (any case) put back as `{name}`. */
+function withName(text: string, name: string): string {
+  const trimmed = name.trim()
+  if (!trimmed) return text
+  return text.replace(new RegExp(`\\bthe ${escapeRegExp(trimmed)}\\b`, 'gi'), '{name}')
+}
