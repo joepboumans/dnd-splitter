@@ -29,6 +29,7 @@ import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMar
 import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
+import { withRecentSpell } from './spells'
 import { groupMembers, groupSummary, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from './groups'
 import { boundaryAfter, stepTurnEnds, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
@@ -306,6 +307,8 @@ interface SavedState {
   sent: SentState | null
   /** The Stat Block copies the Tokens were placed with, live and Sent, by copy id. */
   statBlocks: Record<string, ProjectStatBlock>
+  /** The Recent Spells' names, most recent first (format 12). */
+  recentSpells: string[]
 }
 
 export interface SessionOptions {
@@ -360,6 +363,8 @@ export class Session {
    * can bring back.
    */
   private statBlocks = new Map<string, ProjectStatBlock>()
+  /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
+  private recentSpells: string[] = []
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -466,6 +471,7 @@ export class Session {
       idCounter: this.idCounter,
       sent: this.sent,
       statBlocks: {},
+      recentSpells: [...this.recentSpells],
     }
     // Only what a Token uses is saved: Stat Blocks of deleted Tokens and images no Token shows any more are dropped.
     const tokens = [...this.prep.tokens, ...(this.sent?.tokens ?? [])]
@@ -494,6 +500,7 @@ export class Session {
     session.sent = state.sent
     session.tokenImages = new Map(Object.entries(tokenImages))
     session.statBlocks = new Map(Object.entries(state.statBlocks))
+    session.recentSpells = [...state.recentSpells]
     for (const t of [...session.prep.tokens, ...(session.sent?.tokens ?? [])]) {
       if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
       // A Token whose image is missing from the file is drawn as a plain circle.
@@ -903,6 +910,10 @@ export class Session {
       case 'setGridOverlay':
         this.gridOverlay[command.screen] = command.visible
         return {}
+      case 'addRecentSpell':
+        if (!command.name.trim()) throw new Error('A Spell needs a name')
+        this.recentSpells = withRecentSpell(this.recentSpells, command.name)
+        return {}
       case 'setBackdropColour':
         if (!isBackdropColour(command.colour)) throw new Error('Backdrop colour must look like #rrggbb')
         this.prep.backdrop = { colour: command.colour.toLowerCase(), custom: true }
@@ -1091,6 +1102,7 @@ export class Session {
       combat: this.prep.combat && this.combatView(this.prep.combat),
       pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
+      recentSpells: [...this.recentSpells],
       mapPixelsNeeded: !!this.map && this.mapPixels?.imageId !== this.map.imageId,
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
@@ -1171,6 +1183,7 @@ export class Session {
     this.prep = emptyPrep(calibration)
     this.statBlocks = new Map()
     this.tokenImages = new Map()
+    this.recentSpells = []
     this.revealed = new Set()
     this.sent = null
     this.undoStack = []

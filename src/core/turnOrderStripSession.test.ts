@@ -266,7 +266,7 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     const session = arena()
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(11)
+    expect(json.formatVersion).toBe(12)
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 9 }))
 
     expect(Session.load(zipSync(files)).dmModel().display.stripFlipped ?? false).toBe(false)

@@ -302,7 +302,7 @@ describe('opening a Project from before Groups (format 10)', () => {
     session.dispatch({ type: 'startCombat' })
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(11)
+    expect(json.formatVersion).toBe(12)
     json.state.prep.combat.grouped = grouped
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 10 }))
     return Session.load(zipSync(files))
