@@ -336,7 +336,12 @@ function importFile(text: string): ConverterImport {
   }
   const list = Array.isArray(root) ? root : isRecord(root) && Array.isArray(root.results) ? root.results : undefined
   if (!list) return { ok: false, error: 'The file is neither a list of monsters nor has a "results" list, so it is not an Open5e monster file' }
-  return { ok: true, entries: list.map(importMonster) }
+  return { ok: true, entries: importOpen5eRecords(list) }
+}
+
+/** Open5e records already read, v1 or v2, such as the pages the web import downloads: one report entry each. */
+export function importOpen5eRecords(records: unknown[]): ConvertedEntry[] {
+  return records.map(importMonster)
 }
 
 // ---------------------------------------------------------------- Export

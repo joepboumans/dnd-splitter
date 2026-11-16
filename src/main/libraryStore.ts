@@ -19,6 +19,8 @@ import {
   type StatBlock,
 } from '../core/library'
 import { type ConvertedEntry, type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
+import { importOpen5eRecords } from '../core/converters/open5e'
+import { downloadOpen5eCreatures, listOpen5eDocuments, type Open5eDocument } from '../core/open5eWeb'
 import type { LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
 
@@ -222,6 +224,26 @@ export class LibraryStore {
     })
     report.skipped.sort((a, b) => a.index - b.index)
     return report
+  }
+
+  /** Every Open5e document that holds creatures, for the "From Open5e…" dialog (ADR-0021). */
+  open5eDocuments(signal?: AbortSignal): Promise<Open5eDocument[]> {
+    return listOpen5eDocuments(this.fetchImpl, signal)
+  }
+
+  /**
+   * Downloads every creature of an Open5e document and imports them as a file import would, each with the document's
+   * source (ADR-0021). The Library is written once, after the last page: a failed page or a cancel (through `signal`)
+   * throws and leaves it as it was, so a document is never half imported.
+   */
+  async importOpen5eDocument(
+    document: Pick<Open5eDocument, 'key' | 'source'>,
+    options: { signal?: AbortSignal; onProgress?: (loaded: number, total: number) => void } = {},
+  ): Promise<ImportReport> {
+    const records = await downloadOpen5eCreatures(this.fetchImpl, document.key, options)
+    options.signal?.throwIfAborted()
+    const entries = importOpen5eRecords(records).map((entry) => (entry.statBlock ? { ...entry, statBlock: { ...entry.statBlock, source: document.source } } : entry))
+    return this.importConverted(entries)
   }
 
   /** The Library, or only the Stat Blocks with the given ids, as a file in an outside format. */

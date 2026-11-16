@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fivetools } from '../core/converters/fivetools'
+import { aboleth, CC_BY, creaturePage, documentRecord, emberImp, recordedOpen5e } from '../core/converters/open5eV2Fixtures'
 import { ensureLibraryFolder, LibraryStore } from './libraryStore'
 
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }
@@ -254,6 +255,102 @@ describe('LibraryStore', () => {
 
       expect(names(store.exportFile(fivetools).text)).toEqual(['Goblin', 'Orc'])
       expect(names(store.exportFile(fivetools, ['orc']).text)).toEqual(['Orc'])
+    })
+  })
+
+  describe('import from Open5e on the web (ADR-0021)', () => {
+    const page1 = 'https://api.open5e.com/v2/creatures/?format=json&document__key=srd-2014&limit=100'
+    const page2 = `${page1}&page=2`
+    const srd = { key: 'srd-2014', source: 'SRD 5.1 · CC-BY-4.0, via Open5e' }
+    /** Recorded pages of the SRD; a test drops page 2 to make it fail. */
+    const recorded = (): Record<string, unknown> => ({
+      [page1]: creaturePage([aboleth, { name: 'Broken' }], 3, page2),
+      [page2]: creaturePage([emberImp], 3),
+    })
+    const statBlocks = () => readJson().statBlocks as { name: string; source?: string; hp: number }[]
+
+    it('adds every creature of the document, each with the source, and reports per entry like a file import', async () => {
+      write([goblin])
+      const store = new LibraryStore(folder, recordedOpen5e(recorded()).fetch)
+      const progress: number[] = []
+
+      const report = await store.importOpen5eDocument(srd, { onProgress: (loaded) => progress.push(loaded) })
+
+      expect(report).toEqual({
+        added: [
+          { index: 0, label: 'Aboleth', id: 'aboleth', name: 'Aboleth', notes: [] },
+          { index: 2, label: 'Ember Imp', id: 'ember-imp', name: 'Ember Imp', notes: [] },
+        ],
+        skipped: [{ index: 1, label: 'Broken', reason: expect.stringContaining('size') }],
+      })
+      expect(progress).toEqual([0, 2, 3])
+      expect(statBlocks().map((s) => [s.name, s.source])).toEqual([
+        ['Goblin', undefined],
+        ['Aboleth', srd.source],
+        ['Ember Imp', srd.source],
+      ])
+    })
+
+    it('adds nothing when imported again, and an entry the DM edited comes in as a copy', async () => {
+      write([])
+      const store = new LibraryStore(folder, recordedOpen5e(recorded()).fetch)
+      await store.importOpen5eDocument(srd)
+
+      const again = await store.importOpen5eDocument(srd)
+      expect(again.added).toEqual([])
+      expect(again.skipped.map((s) => [s.label, s.reason])).toEqual([
+        ['Aboleth', 'Already in the Library'],
+        ['Broken', expect.stringContaining('size')],
+        ['Ember Imp', 'Already in the Library'],
+      ])
+
+      store.updateStatBlock('aboleth', { ...store.load().statBlocks[0], hp: 150 })
+      const afterEdit = await store.importOpen5eDocument(srd)
+      expect(afterEdit.added.map((a) => a.name)).toEqual(['Aboleth (copy)'])
+      expect(statBlocks().map((s) => [s.name, s.hp])).toEqual([
+        ['Aboleth', 150],
+        ['Ember Imp', 10],
+        ['Aboleth (copy)', 135],
+      ])
+    })
+
+    it('leaves the Library unchanged when a page fails, and a retry then imports the whole document', async () => {
+      write([goblin])
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+      const responses = recorded()
+      delete responses[page2]
+      const store = new LibraryStore(folder, recordedOpen5e(responses).fetch)
+
+      await expect(store.importOpen5eDocument(srd)).rejects.toThrow('Open5e answered 404')
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+
+      responses[page2] = recorded()[page2]
+      const retry = await store.importOpen5eDocument(srd)
+      expect(retry.added.map((a) => a.name)).toEqual(['Aboleth', 'Ember Imp'])
+    })
+
+    it('leaves the Library unchanged when cancelled part way', async () => {
+      write([goblin])
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+      const cancel = new AbortController()
+      const store = new LibraryStore(folder, recordedOpen5e(recorded()).fetch)
+
+      const download = store.importOpen5eDocument(srd, { signal: cancel.signal, onProgress: (loaded) => loaded > 0 && cancel.abort() })
+
+      await expect(download).rejects.toThrow()
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+    })
+
+    it('lists the documents through the same fetch', async () => {
+      const store = new LibraryStore(
+        folder,
+        recordedOpen5e({
+          'https://api.open5e.com/v2/documents/?format=json': creaturePage([documentRecord('srd-2014', 'System Reference Document 5.1', 'Wizards of the Coast', [CC_BY])], 1),
+          'https://api.open5e.com/v2/creatures/?format=json&document__key=srd-2014&limit=1': creaturePage([aboleth], 325),
+        }).fetch,
+      )
+
+      expect(await store.open5eDocuments()).toEqual([expect.objectContaining({ key: 'srd-2014', creatureCount: 325, source: 'SRD 5.1 · CC-BY-4.0, via Open5e' })])
     })
   })
 })
