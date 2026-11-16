@@ -202,6 +202,8 @@ function importCreature(creature: unknown, index: number): ConvertedEntry {
 
   const image = textOf(creature.ImageURL)
   if (image && /^https?:\/\//i.test(image)) statBlock.image = image
+  const source = textOf(creature.Source)
+  if (source) statBlock.source = source
   return { index, label, statBlock, notes }
 }
 
@@ -270,7 +272,7 @@ function exportCreature(s: StatBlock, notes: ConverterExport['notes']): Json {
     Id: s.id,
     Name: s.name,
     Path: '',
-    Source: '',
+    Source: s.source ?? '',
     Type: [capitalise(s.size), s.type].filter(Boolean).join(' '),
     HP: { Value: s.hp, Notes: s.hpFormula ? `(${s.hpFormula})` : '' },
     AC: { Value: s.ac, Notes: s.acNote ? `(${s.acNote})` : '' },

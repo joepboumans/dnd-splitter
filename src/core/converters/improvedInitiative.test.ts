@@ -78,6 +78,7 @@ describe('Improved Initiative import', () => {
             challenge: '1/8 (25 XP)',
             traits: [{ name: 'Pack Tactics', text: rat.Traits[0]!.Content }],
             actions: [{ name: 'Bite', text: rat.Actions[0]!.Content }],
+            source: 'Monster Manual',
           },
         },
       ],
@@ -274,6 +275,7 @@ describe('Improved Initiative export', () => {
     ['a negative initiative bonus', { initiativeBonus: -1 }],
     ['multi-word skills', { skills: { 'Sleight of Hand': 4, Perception: 5 } }],
     ['a web URL image', { image: 'https://example.com/blob.png' }],
+    ['a source', { source: 'MM · p. 166' }],
   ])('keeps %s through a round trip', (_, change) => {
     const statBlock: StatBlock = {
       id: 'blob',

@@ -368,6 +368,13 @@ function imageOf(monster: Json, fluff: Json): string | undefined {
   return undefined
 }
 
+/** "MM · p. 166" from the monster's book and page; the app's own export source says nothing. */
+function sourceOf(monster: Json): string | undefined {
+  const book = typeof monster.source === 'string' ? monster.source.trim() : ''
+  if (!book || book === EXPORT_SOURCE) return undefined
+  return typeof monster.page === 'number' && monster.page > 0 ? `${book} · p. ${monster.page}` : book
+}
+
 function importMonster(monster: unknown, index: number): ConvertedEntry {
   const label = isRecord(monster) && typeof monster.name === 'string' && monster.name.trim() ? monster.name : `Entry ${index + 1}`
   const skip = (skipped: string): ConvertedEntry => ({ index, label, skipped, notes: [] })
@@ -470,6 +477,8 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
   const image = imageOf(monster, fluff)
   if (image) statBlock.image = image
   else if (monster.hasToken === true) notes.push("5etools' own token image is not imported; only web URLs in the file are")
+  const source = sourceOf(monster)
+  if (source) statBlock.source = source
   return { index, label, statBlock, notes }
 }
 
@@ -584,6 +593,7 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
   if (s.lairActions?.length) note('Its lair actions are left out')
   if (s.image && isWebUrl(s.image)) monster.tokenUrl = s.image
   else if (s.image) note('Its Token Image is a file in the Library folder and is left out; only web URLs are exported')
+  if (s.source) note(`Its source "${s.source}" is left out; the file names ${EXPORT_SOURCE} as its homebrew source`)
   return monster
 }
 
