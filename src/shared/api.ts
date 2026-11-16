@@ -3,7 +3,7 @@ import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
-import type { ConverterExport, ImportReport } from '../core/converters/converter'
+import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
@@ -77,8 +77,10 @@ export interface LibraryView {
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
 /** A Library change: the Library after it, and the id of the Stat Block or Spell made or changed. */
 export type LibraryEditResponse = { ok: true; library: LibraryView; id: string } | { ok: false; error: string }
-/** After an import: the Library as it is now and what happened to each entry; `report` is null when cancelled. */
+/** After an Open5e import: the Library as it is now and what happened to each entry; `report` is null when cancelled. */
 export type LibraryImportResponse = { ok: true; library: LibraryView; report: ImportReport | null } | { ok: false; error: string }
+/** After a file import: the Library as it is now and, per picked file, what happened to each entry; `files` is null when cancelled. */
+export type LibraryFilesImportResponse = { ok: true; library: LibraryView; files: FileImportReport[] | null } | { ok: false; error: string }
 /** After an export: where the file went (null when cancelled), how many Stat Blocks it holds, and what was left out. */
 export type LibraryExportResponse =
   | { ok: true; path: string | null; count: number; notes: ConverterExport['notes'] }
@@ -137,8 +139,10 @@ export interface DndSplitterApi {
   /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
   updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
   deleteSpell(spellId: string): Promise<LibraryResponse>
-  /** Lets the DM pick a file in an outside format (a converter id, such as "5etools") and adds its entries to the Library. */
-  importLibrary(format: string): Promise<LibraryImportResponse>
+  /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
+  importLibrary(format: string): Promise<LibraryFilesImportResponse>
+  /** Tells, once the DM has picked the files of an `importLibrary`, how many there are, for the busy note. */
+  onImportFilesPicked(listener: (count: number) => void): () => void
   /** Lets the DM save the Library, or only the given Stat Blocks, as a file in an outside format. */
   exportLibrary(format: string, statBlockIds?: string[]): Promise<LibraryExportResponse>
   /** Lists the Open5e documents that hold creatures (ADR-0021). */
@@ -192,6 +196,7 @@ export const IPC = {
   updateSpell: 'library:update-spell',
   deleteSpell: 'library:delete-spell',
   importLibrary: 'library:import',
+  importFilesPicked: 'library:import-files-picked',
   exportLibrary: 'library:export',
   open5eDocuments: 'library:open5e-documents',
   importOpen5eDocument: 'library:open5e-import',

@@ -1,13 +1,13 @@
 import { FileDown, FileUp, Globe, ListChecks, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CONVERTERS } from '../../../core/converters'
-import type { ImportReport } from '../../../core/converters/converter'
+import type { FileImportReport, ImportReport } from '../../../core/converters/converter'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { Open5eImportDialog } from './Open5eImportDialog'
 
 type Outcome =
-  | { kind: 'import'; format: string; report: ImportReport }
+  | { kind: 'import'; files: FileImportReport[] }
   | { kind: 'export'; format: string; path: string; count: number; notes: { label: string; message: string }[] }
   | { kind: 'error'; message: string }
 
@@ -30,7 +30,11 @@ export function LibraryTransfer({
 }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [busy, setBusy] = useState(false)
+  /** How many files the import under way is reading, once the DM has picked them (ADR-0020). */
+  const [importing, setImporting] = useState<number | null>(null)
   const [fromOpen5e, setFromOpen5e] = useState(false)
+
+  useEffect(() => api.onImportFilesPicked(setImporting), [])
 
   const run = async (work: () => Promise<Outcome | null>) => {
     setBusy(true)
@@ -39,6 +43,7 @@ export function LibraryTransfer({
       if (result) setOutcome(result)
     } finally {
       setBusy(false)
+      setImporting(null)
     }
   }
 
@@ -47,7 +52,7 @@ export function LibraryTransfer({
       const response = await api.importLibrary(format)
       if (!response.ok) return { kind: 'error', message: response.error }
       onImported(response.library)
-      return response.report && { kind: 'import', format, report: response.report }
+      return response.files && { kind: 'import', files: response.files }
     })
 
   const exportTo = (format: string) =>
@@ -90,6 +95,7 @@ export function LibraryTransfer({
             </button>
           </div>
         ))}
+        {importing !== null && <span className="muted">{`Importing ${plural(importing, 'file')}…`}</span>}
         {outcome && <OutcomeNote outcome={outcome} onDismiss={() => setOutcome(null)} />}
       </div>
       {fromOpen5e && (
@@ -97,7 +103,7 @@ export function LibraryTransfer({
           onClose={() => setFromOpen5e(false)}
           onImported={(library, report, open5eDocument) => {
             onImported(library)
-            setOutcome({ kind: 'import', format: `Open5e: ${open5eDocument.name}`, report })
+            setOutcome({ kind: 'import', files: [{ file: `Open5e: ${open5eDocument.name}`, ok: true, report }] })
             setFromOpen5e(false)
           }}
         />
@@ -138,38 +144,59 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
         )}
       </div>
     )
-  const { added, skipped } = outcome.report
+  const { files } = outcome
+  const reports = files.flatMap((f) => (f.ok ? [f.report] : []))
+  const added = reports.reduce((n, r) => n + r.added.length, 0)
+  const skipped = reports.flatMap((r) => r.skipped)
   const already = skipped.filter((s) => s.duplicate).length
   const sourcesAdded = skipped.filter((s) => s.duplicate === 'sourceAdded').length
   const otherSkips = skipped.length - already
+  const failed = files.length - reports.length
+  // Files that failed come first and start open; with a single file its list shows straight away (ADR-0020).
+  const ordered = [...files.filter((f) => !f.ok), ...files.filter((f) => f.ok)]
   return (
     <div className="library-report">
       <div className="row">
         <span>
           {[
-            `Imported ${plural(added.length, 'Stat Block')}`,
-            already ? `${already} already in the Library${sourcesAdded ? ` (${plural(sourcesAdded, 'source')} added)` : ''}` : '',
+            `Imported ${plural(added, 'Stat Block')}${files.length > 1 ? ` from ${plural(files.length, 'file')}` : ''}`,
+            failed ? `${plural(failed, 'file')} not imported` : '',
             otherSkips ? `skipped ${otherSkips}` : '',
+            already ? `${already} already in the Library${sourcesAdded ? ` (${plural(sourcesAdded, 'source')} added)` : ''}` : '',
           ]
             .filter(Boolean)
             .join(', ')}
         </span>
         {dismiss}
       </div>
-      <ul className="list compact">
-        {added.map((a) => (
-          <li key={`a${a.index}`}>
-            <span>{a.name}</span>
-            <span className="muted">{[a.name !== a.label ? `Added as a copy of ${a.label}` : '', ...a.notes].filter(Boolean).join('. ')}</span>
-          </li>
-        ))}
-        {skipped.map((s) => (
-          <li key={`s${s.index}`}>
-            <span className={s.duplicate ? undefined : 'error'}>{s.label}</span>
-            <span className="muted">{s.duplicate ? s.reason : `Skipped: ${s.reason}`}</span>
-          </li>
-        ))}
-      </ul>
+      {ordered.map((f, i) => (
+        <details key={i} className="library-report-file" open={!f.ok || files.length === 1}>
+          <summary className={f.ok ? undefined : 'error'}>
+            {f.ok ? `${f.file}: ${plural(f.report.added.length, 'Stat Block')} added` : `${f.file}: not imported`}
+          </summary>
+          {f.ok ? <EntryList report={f.report} /> : <span className="error">{f.error}</span>}
+        </details>
+      ))}
     </div>
+  )
+}
+
+/** One file's per-entry list: what was added, and why the rest was skipped. */
+function EntryList({ report: { added, skipped } }: { report: ImportReport }) {
+  return (
+    <ul className="list compact">
+      {added.map((a) => (
+        <li key={`a${a.index}`}>
+          <span>{a.name}</span>
+          <span className="muted">{[a.name !== a.label ? `Added as a copy of ${a.label}` : '', ...a.notes].filter(Boolean).join('. ')}</span>
+        </li>
+      ))}
+      {skipped.map((s) => (
+        <li key={`s${s.index}`}>
+          <span className={s.duplicate ? undefined : 'error'}>{s.label}</span>
+          <span className="muted">{s.duplicate ? s.reason : `Skipped: ${s.reason}`}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

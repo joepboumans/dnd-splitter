@@ -290,6 +290,86 @@ describe('LibraryStore', () => {
       expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe('{')
     })
 
+    describe('several files at once (ADR-0020)', () => {
+      const monster = (name: string, hp: number, extra: object = {}) => ({ name, size: ['M'], ac: [12], hp: { average: hp }, speed: { walk: 30 }, ...extra })
+      const bestiary = (...monsters: object[]) => JSON.stringify({ monster: monsters })
+
+      it('adds every file in name order, each file in its own order, and reports per file', () => {
+        write([])
+        const store = new LibraryStore(folder)
+
+        const report = store.importFiles(fivetools, [
+          { name: 'bestiary-mm.json', text: bestiary(monster('Orc', 15), monster('Ogre', 59)) },
+          { name: 'bestiary-ai.json', text: bestiary(monster('Wolf', 11)) },
+          { name: 'bestiary-dmg.json', text: bestiary(monster('Bat', 1), monster('Ape', 19)) },
+        ])
+
+        expect(readJson().statBlocks.map((s: { name: string }) => s.name)).toEqual(['Wolf', 'Bat', 'Ape', 'Orc', 'Ogre'])
+        expect(report.map((f) => [f.file, f.ok && f.report.added.map((a) => a.name)])).toEqual([
+          ['bestiary-ai.json', ['Wolf']],
+          ['bestiary-dmg.json', ['Bat', 'Ape']],
+          ['bestiary-mm.json', ['Orc', 'Ogre']],
+        ])
+      })
+
+      it('reports a file that is not JSON or not this format with its error, and imports the others', () => {
+        write([])
+        const store = new LibraryStore(folder)
+
+        const report = store.importFiles(fivetools, [
+          { name: 'b.json', text: '{' },
+          { name: 'a.json', text: bestiary(monster('Wolf', 11)) },
+          { name: 'c.json', text: bestiary(monster('Orc', 15)) },
+        ])
+
+        expect(report[1]).toEqual({ file: 'b.json', ok: false, error: expect.stringContaining('not valid JSON') })
+        expect(report.map((f) => f.ok)).toEqual([true, false, true])
+        expect(readJson().statBlocks.map((s: { name: string }) => s.name)).toEqual(['Wolf', 'Orc'])
+      })
+
+      it('adds nothing when the same file comes in again, also after a Reload stored its images', () => {
+        write([])
+        const store = new LibraryStore(folder)
+        const file = { name: 'bestiary.json', text: bestiary(monster('Wolf', 11, { tokenUrl: 'https://example.com/wolf.png' }), monster('Orc', 15)) }
+        store.importFiles(fivetools, [file])
+        store.storePreparedImage('wolf', WEBP)
+        const before = readJson()
+
+        const report = store.importFiles(fivetools, [file, { ...file, name: 'bestiary copy.json' }])
+
+        expect(readJson()).toEqual(before)
+        for (const f of report) expect(f.ok && f.report).toEqual({
+          added: [],
+          skipped: [
+            { index: 0, label: 'Wolf', reason: 'Already in the Library', duplicate: 'already' },
+            { index: 1, label: 'Orc', reason: 'Already in the Library', duplicate: 'already' },
+          ],
+        })
+      })
+
+      it('adds a homebrew Goblin with other stats as a copy, from a file imported in the same go', () => {
+        write([])
+        const store = new LibraryStore(folder)
+
+        const report = store.importFiles(fivetools, [
+          { name: 'homebrew.json', text: bestiary(monster('Goblin', 20)) },
+          { name: 'bestiary.json', text: bestiary(monster('Goblin', 7)) },
+        ])
+
+        expect(report.map((f) => f.ok && f.report.added.map((a) => [a.label, a.name]))).toEqual([[['Goblin', 'Goblin']], [['Goblin', 'Goblin (copy)']]])
+        expect(readJson().statBlocks.map((s: { name: string; hp: number }) => [s.name, s.hp])).toEqual([
+          ['Goblin', 7],
+          ['Goblin (copy)', 20],
+        ])
+      })
+
+      it('changes nothing and throws when the Library is unusable', () => {
+        writeFileSync(join(folder, 'library.json'), '{')
+        expect(() => new LibraryStore(folder).importFiles(fivetools, [{ name: 'a.json', text: bestiary(monster('Wolf', 11)) }])).toThrow('not valid JSON')
+        expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe('{')
+      })
+    })
+
     it('exports the whole Library or chosen Stat Blocks', () => {
       write([goblin, { ...goblin, id: 'orc', name: 'Orc' }])
       const store = new LibraryStore(folder)

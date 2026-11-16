@@ -49,3 +49,12 @@ export interface ImportReport {
   /** `duplicate` says the entry was identical to one in the Library (ADR-0020), and whether it filled in its source (ADR-0023). */
   skipped: { index: number; label: string; reason: string; duplicate?: 'already' | 'sourceAdded' }[]
 }
+
+/** One file picked for an import: its name (without the folder) and its text. */
+export interface ImportedFile {
+  name: string
+  text: string
+}
+
+/** What an import of several files did with one of them (ADR-0020): its per-entry report, or why the whole file was unusable. */
+export type FileImportReport = { file: string } & ({ ok: true; report: ImportReport } | { ok: false; error: string })

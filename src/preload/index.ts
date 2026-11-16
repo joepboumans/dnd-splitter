@@ -33,6 +33,7 @@ const api: DndSplitterApi = {
   updateSpell: (spellId, spell) => ipcRenderer.invoke(IPC.updateSpell, spellId, spell),
   deleteSpell: (spellId) => ipcRenderer.invoke(IPC.deleteSpell, spellId),
   importLibrary: (format) => ipcRenderer.invoke(IPC.importLibrary, format),
+  onImportFilesPicked: (listener) => subscribe(IPC.importFilesPicked, listener),
   exportLibrary: (format, statBlockIds) => ipcRenderer.invoke(IPC.exportLibrary, format, statBlockIds),
   open5eDocuments: () => ipcRenderer.invoke(IPC.open5eDocuments),
   importOpen5eDocument: (documentKey, downloadId) => ipcRenderer.invoke(IPC.importOpen5eDocument, documentKey, downloadId),
