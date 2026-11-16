@@ -208,7 +208,7 @@ describe('LibraryStore', () => {
 
     it('numbers further copies, also within one file', () => {
       write([goblin, { ...goblin, id: 'goblin-copy', name: 'Goblin (copy)' }])
-      const twoGoblins = JSON.stringify({ monster: [0, 1].map(() => ({ name: 'Goblin', size: ['S'], ac: [13], hp: { average: 9 }, speed: { walk: 30 } })) })
+      const twoGoblins = JSON.stringify({ monster: [9, 10].map((hp) => ({ name: 'Goblin', size: ['S'], ac: [13], hp: { average: hp }, speed: { walk: 30 } })) })
 
       const report = new LibraryStore(folder).importFile(fivetools, twoGoblins)
 
@@ -216,6 +216,25 @@ describe('LibraryStore', () => {
         ['goblin-copy-2', 'Goblin (copy 2)'],
         ['goblin-copy-3', 'Goblin (copy 3)'],
       ])
+    })
+
+    it('skips entries identical to what the Library holds and reports them as already there (ADR-0020)', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      store.importFile(fivetools, fivetoolsFile)
+      const before = readJson()
+
+      const report = store.importFile(fivetools, fivetoolsFile)
+
+      expect(report).toEqual({
+        added: [],
+        skipped: [
+          { index: 0, label: 'Goblin', reason: 'Already in the Library' },
+          { index: 1, label: 'Wolf', reason: 'Already in the Library' },
+          { index: 2, label: 'Ghost', reason: 'Has no usable AC' },
+        ],
+      })
+      expect(readJson()).toEqual(before)
     })
 
     it('changes nothing when the import file or the Library is unusable', () => {

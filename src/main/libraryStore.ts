@@ -2,11 +2,13 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:
 import { join, resolve, sep } from 'node:path'
 import {
   addStatBlocks,
+  ALREADY_IN_LIBRARY,
   type AddedStatBlocks,
   deleteStatBlock,
   duplicateStatBlock,
   emptyLibraryJson,
   imageNeedsPreparing,
+  importStatBlocks,
   isImageUrl,
   LIBRARY_FILE,
   LIBRARY_IMAGES_DIR,
@@ -16,7 +18,7 @@ import {
   withStatBlockImage,
   type StatBlock,
 } from '../core/library'
-import { type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
+import { type ConvertedEntry, type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import type { LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
 
@@ -186,26 +188,40 @@ export class LibraryStore {
   }
 
   /**
-   * Imports a file in an outside format (ADR-0011) into the Library. A name already in use is added as a copy, so
-   * nothing in the Library is overwritten. Throws, changing nothing, when the file or `library.json` is unusable.
-   * Web URL images stay as they are for the next Reload to download and shrink (ADR-0012).
+   * Imports a file in an outside format (ADR-0011) into the Library. Throws, changing nothing, when the file or
+   * `library.json` is unusable. Otherwise see `importConverted`.
    */
   importFile(converter: LibraryConverter, text: string): ImportReport {
     const converted = converter.importFile(text)
     if (!converted.ok) throw new Error(converted.error)
-    const imported = converted.entries.filter((e) => e.statBlock)
+    return this.importConverted(converted.entries)
+  }
+
+  /**
+   * Adds converted entries to the Library under the duplicate rule (ADR-0020), writing `library.json` once: an entry
+   * identical to a Stat Block there is skipped as "Already in the Library", and a taken name is added as a copy, so
+   * nothing in the Library is overwritten. Web URL images stay as they are for the next Reload to download and shrink
+   * (ADR-0012). Every import, from a file or from Open5e on the web, comes through here.
+   */
+  importConverted(entries: ConvertedEntry[]): ImportReport {
+    const imported = entries.filter((e) => e.statBlock)
+    const before = this.readJson()
     // The converter's id is made from the entry's name; leaving it out lets the Library make it from the final name,
     // so a copy gets "goblin-copy" rather than keeping a free "goblin" next to the DM's own Goblin with another id.
-    const { added, rejected } = this.addStatBlocks(imported.map((e) => withoutId(e.statBlock!)))
-    const rejectedAt = new Map(rejected.map((r) => [r.index, r.message]))
-    const accepted = imported.filter((_, i) => !rejectedAt.has(i))
-    return {
-      added: accepted.map((e, i) => ({ index: e.index, label: e.label, id: added[i]!.id, name: added[i]!.name, notes: e.notes })),
-      skipped: [
-        ...converted.entries.filter((e) => !e.statBlock).map((e) => ({ index: e.index, label: e.label, reason: e.skipped ?? 'Skipped' })),
-        ...imported.flatMap((e, i) => (rejectedAt.has(i) ? [{ index: e.index, label: e.label, reason: rejectedAt.get(i)! }] : [])),
-      ].sort((a, b) => a.index - b.index),
-    }
+    const { json, outcomes } = importStatBlocks(
+      before,
+      imported.map((e) => withoutId(e.statBlock!)),
+    )
+    if (json !== before) this.writeJson(json)
+    const report: ImportReport = { added: [], skipped: [] }
+    for (const entry of entries) if (!entry.statBlock) report.skipped.push({ index: entry.index, label: entry.label, reason: entry.skipped ?? 'Skipped' })
+    imported.forEach((entry, i) => {
+      const outcome = outcomes[i]!
+      if (outcome.kind === 'added') report.added.push({ index: entry.index, label: entry.label, id: outcome.id, name: outcome.name, notes: entry.notes })
+      else report.skipped.push({ index: entry.index, label: entry.label, reason: outcome.kind === 'already' ? ALREADY_IN_LIBRARY : outcome.message })
+    })
+    report.skipped.sort((a, b) => a.index - b.index)
+    return report
   }
 
   /** The Library, or only the Stat Blocks with the given ids, as a file in an outside format. */

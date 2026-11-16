@@ -385,25 +385,105 @@ function freeName(name: string, taken: Set<string>): string {
  */
 export function addStatBlocks(json: string, entries: unknown[]): AddedStatBlocks {
   const root = editableRoot(json)
-  const ids = new Set(root.statBlocks.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
-  const names = new Set(root.statBlocks.map((e) => entryField(e, 'name')?.toLowerCase()).filter((n): n is string => !!n))
+  const add = adderTo(root)
   const added: AddedStatBlocks['added'] = []
   const rejected: LibraryEntryError[] = []
   entries.forEach((entry, index) => {
-    const label = entryLabel(entry, index)
-    if (!isRecord(entry)) return rejected.push({ index, label, message: 'Must be an object' })
+    const result = add(entry)
+    if (typeof result === 'string') rejected.push({ index, label: entryLabel(entry, index), message: result })
+    else added.push({ id: result.id, name: result.name })
+  })
+  return { json: serialise(root), added, rejected }
+}
+
+/** Adds one entry to the end of `root` under a free name and id: the Stat Block as added, or why it was not. */
+function adderTo(root: LibraryRoot): (entry: unknown) => StatBlock | string {
+  const ids = new Set(root.statBlocks.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
+  const names = new Set(root.statBlocks.map((e) => entryField(e, 'name')?.toLowerCase()).filter((n): n is string => !!n))
+  return (entry) => {
+    if (!isRecord(entry)) return 'Must be an object'
     const name = typeof entry.name === 'string' ? freeName(entry.name.trim(), names) : entry.name
     const givenId = typeof entry.id === 'string' && entry.id.trim() && !ids.has(entry.id) ? entry.id : undefined
     const id = givenId ?? (typeof name === 'string' ? freeId(idFromName(name), ids) : undefined)
-    const candidate = { ...entry, id, name }
-    const checked = readStatBlock(candidate)
-    if (typeof checked === 'string') return rejected.push({ index, label, message: checked })
+    const checked = readStatBlock({ ...entry, id, name })
+    if (typeof checked === 'string') return checked
     root.statBlocks.push({ ...checked, ...unknownFields(entry) })
     ids.add(checked.id)
     names.add(checked.name.toLowerCase())
-    added.push({ id: checked.id, name: checked.name })
+    return checked
+  }
+}
+
+/** The fields the duplicate rule leaves out: they say where a Stat Block is or came from, not what the monster is. */
+const NOT_COMPARED: readonly string[] = ['id', 'source', 'image']
+
+/** JSON with object keys sorted, so two equal values give the same text whatever order their fields were written in. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  if (isRecord(value))
+    return `{${Object.keys(value)
+      .filter((key) => value[key] !== undefined)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
+      .join(',')}}`
+  return JSON.stringify(value)
+}
+
+/** The text two Stat Blocks share exactly when they are the same monster under the duplicate rule. */
+function comparable(statBlock: StatBlock): string {
+  const fields = Object.fromEntries(Object.entries(statBlock).filter(([key]) => !NOT_COMPARED.includes(key)))
+  return canonicalJson({ ...fields, name: withoutCopySuffix(statBlock.name).toLowerCase() })
+}
+
+const withoutCopySuffix = (name: string) => name.replace(/ \(copy(?: \d+)?\)$/, '')
+
+/**
+ * The duplicate rule every import follows (ADR-0020, ADR-0021): two Stat Blocks are identical when every field is the
+ * same apart from `id`, `source` and `image`, and names match ignoring case and a "(copy)" this rule added. So an SRD
+ * Goblin imported from a file before `source` existed is still the same as one from Open5e, a Token Image already
+ * stored does not make it differ from its web URL, and importing again never adds a second copy of the same thing.
+ */
+export function sameStatBlock(a: StatBlock, b: StatBlock): boolean {
+  return comparable(a) === comparable(b)
+}
+
+/** The skip reason an import reports for an entry identical to a Stat Block already in the Library. */
+export const ALREADY_IN_LIBRARY = 'Already in the Library'
+
+/** What an import did with one entry. */
+export type ImportOutcome =
+  | { kind: 'added'; id: string; name: string }
+  /** Identical to the Stat Block with this id, so not added. */
+  | { kind: 'already'; id: string }
+  | { kind: 'rejected'; message: string }
+
+/**
+ * Adds imported Stat Blocks to the Library under the duplicate rule (ADR-0020): an entry identical to a Stat Block
+ * already there (or added earlier in the same import) is skipped, filling in that Stat Block's `source` when it has
+ * none; one that differs but has a taken name is added as a copy; an invalid one is rejected with the loading message.
+ */
+export function importStatBlocks(json: string, entries: unknown[]): { json: string; outcomes: ImportOutcome[] } {
+  const root = editableRoot(json)
+  const add = adderTo(root)
+  const known = new Map(root.statBlocks.map((entry) => [entry, readStatBlock(entry)] as const))
+  const outcomes = entries.map((entry): ImportOutcome => {
+    if (!isRecord(entry)) return { kind: 'rejected', message: 'Must be an object' }
+    const checked = readStatBlock({ ...entry, id: 'import', name: typeof entry.name === 'string' ? entry.name.trim() : entry.name })
+    if (typeof checked === 'string') return { kind: 'rejected', message: checked }
+    for (const [written, existing] of known) {
+      if (typeof existing === 'string' || !sameStatBlock(existing, checked)) continue
+      if (existing.source === undefined && checked.source !== undefined) {
+        ;(written as Record<string, unknown>).source = checked.source
+        existing.source = checked.source
+      }
+      return { kind: 'already', id: existing.id }
+    }
+    const added = add(entry)
+    if (typeof added === 'string') return { kind: 'rejected', message: added }
+    known.set(root.statBlocks[root.statBlocks.length - 1], added)
+    return { kind: 'added', id: added.id, name: added.name }
   })
-  return { json: serialise(root), added, rejected }
+  return { json: serialise(root), outcomes }
 }
 
 /** Every field the Library Schema defines; any other field in an entry is kept as written. */
