@@ -1,8 +1,10 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import {
+  addSpell,
   addStatBlocks,
   type AddedStatBlocks,
+  deleteSpell,
   deleteStatBlock,
   DUPLICATE_REASONS,
   duplicateStatBlock,
@@ -14,6 +16,7 @@ import {
   LIBRARY_IMAGES_DIR,
   parseLibrary,
   preparedImagePath,
+  updateSpell,
   updateStatBlock,
   withStatBlockImage,
   type StatBlock,
@@ -56,10 +59,10 @@ export class LibraryStore {
     try {
       json = this.readJson()
     } catch (error) {
-      return { folder: this.folder, error: `Could not read ${LIBRARY_FILE}: ${(error as Error).message}`, statBlocks: [], entryErrors: [] }
+      return { folder: this.folder, error: `Could not read ${LIBRARY_FILE}: ${(error as Error).message}`, statBlocks: [], entryErrors: [], spells: [], spellErrors: [] }
     }
     const parsed = parseLibrary(json)
-    if (!parsed.ok) return { folder: this.folder, error: parsed.error, statBlocks: [], entryErrors: [] }
+    if (!parsed.ok) return { folder: this.folder, error: parsed.error, statBlocks: [], entryErrors: [], spells: [], spellErrors: [] }
     return {
       folder: this.folder,
       error: null,
@@ -68,6 +71,8 @@ export class LibraryStore {
         imageState: !statBlock.image ? 'none' : imageNeedsPreparing(statBlock.image) ? 'pending' : this.localExists(statBlock.image) ? 'ready' : 'missing',
       })),
       entryErrors: parsed.errors,
+      spells: parsed.spells,
+      spellErrors: parsed.spellErrors,
     }
   }
 
@@ -185,6 +190,23 @@ export class LibraryStore {
     const image = this.imageField(statBlockId)
     this.writeJson(deleteStatBlock(this.readJson(), statBlockId))
     this.dropIfUnused(image)
+  }
+
+  /** Adds one of the DM's own Spells (ADR-0022) and returns its id; throws, writing nothing, when it is invalid or its name is taken. */
+  addSpell(fields: unknown): string {
+    const { json, id } = addSpell(this.readJson(), fields)
+    this.writeJson(json)
+    return id
+  }
+
+  /** Replaces a Spell with an edited one, keeping its id and unknown fields; throws, writing nothing, when it is invalid. */
+  updateSpell(spellId: string, edited: unknown) {
+    this.writeJson(updateSpell(this.readJson(), spellId, edited))
+  }
+
+  /** Removes a Spell; Effect Markers already placed with it keep their own copy. */
+  deleteSpell(spellId: string) {
+    this.writeJson(deleteSpell(this.readJson(), spellId))
   }
 
   /**

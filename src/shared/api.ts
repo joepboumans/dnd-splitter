@@ -1,7 +1,8 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
-import type { LibraryEntryError, StatBlock } from '../core/library'
+import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { StatBlockFields } from '../core/statBlockDraft'
+import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, ImportReport } from '../core/converters/converter'
 import type { Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
@@ -67,10 +68,14 @@ export interface LibraryView {
   statBlocks: LibraryStatBlockView[]
   /** Entries that were skipped, and why. */
   entryErrors: LibraryEntryError[]
+  /** The Library's own Spells (ADR-0022). */
+  spells: Spell[]
+  /** Spells that were skipped, and why; `index` is the position in `spells` in library.json. */
+  spellErrors: LibraryEntryError[]
 }
 
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
-/** A Library change: the Library after it, and the id of the Stat Block made or changed. */
+/** A Library change: the Library after it, and the id of the Stat Block or Spell made or changed. */
 export type LibraryEditResponse = { ok: true; library: LibraryView; id: string } | { ok: false; error: string }
 /** After an import: the Library as it is now and what happened to each entry; `report` is null when cancelled. */
 export type LibraryImportResponse = { ok: true; library: LibraryView; report: ImportReport | null } | { ok: false; error: string }
@@ -127,6 +132,11 @@ export interface DndSplitterApi {
   /** Adds a copy of a Stat Block, named as a copy. */
   duplicateStatBlock(statBlockId: string): Promise<LibraryEditResponse>
   deleteStatBlock(statBlockId: string): Promise<LibraryResponse>
+  /** Adds one of the DM's own Spells (its fields, no id) to the Library (ADR-0022); a taken name is refused. */
+  createSpell(spell: SpellFields): Promise<LibraryEditResponse>
+  /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
+  updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
+  deleteSpell(spellId: string): Promise<LibraryResponse>
   /** Lets the DM pick a file in an outside format (a converter id, such as "5etools") and adds its entries to the Library. */
   importLibrary(format: string): Promise<LibraryImportResponse>
   /** Lets the DM save the Library, or only the given Stat Blocks, as a file in an outside format. */
@@ -178,6 +188,9 @@ export const IPC = {
   updateStatBlock: 'library:update',
   duplicateStatBlock: 'library:duplicate',
   deleteStatBlock: 'library:delete',
+  createSpell: 'library:create-spell',
+  updateSpell: 'library:update-spell',
+  deleteSpell: 'library:delete-spell',
   importLibrary: 'library:import',
   exportLibrary: 'library:export',
   open5eDocuments: 'library:open5e-documents',

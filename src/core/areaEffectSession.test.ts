@@ -54,7 +54,7 @@ function arena() {
 }
 
 const effect = (statBlock: StatBlock, label: string): AreaEffect =>
-  [...(statBlock.traits ?? []), ...(statBlock.actions ?? [])].flatMap(areaEffectsOf).find((e) => e.label === label)!
+  [...(statBlock.traits ?? []), ...(statBlock.actions ?? [])].flatMap((f) => areaEffectsOf(f)).find((e) => e.label === label)!
 
 /** Places an area effect from a Token's Stat Block, as the place button and a click on the Map do. */
 function placeFrom(session: Session, tokenId: string, area: AreaEffect, pointer: { x: number; y: number }) {

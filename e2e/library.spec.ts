@@ -49,6 +49,62 @@ test('the sample Library opens on the right, over the right panel, searchable, w
     await expect(library).toBeHidden()
   }))
 
+test('the DM adds, edits and deletes their own Spells in the Library', () =>
+  withApp(async (app, dm) => {
+    const library = await openLibrary(dm)
+    const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
+    const saved = () => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8'))
+    const spells = library.getByRole('region', { name: 'Spells' })
+
+    // Create: Save stays off until the size is a whole number; width is only asked for a line.
+    await spells.getByRole('button', { name: 'New Spell' }).click()
+    const editor = library.getByRole('form', { name: 'New Spell' })
+    await editor.getByLabel('Name').fill('Searing Fan')
+    await editor.getByLabel('Shape').selectOption('cone')
+    await expect(editor.getByLabel('Width in feet')).toHaveCount(0)
+    await editor.getByLabel('Size in feet').fill('ten')
+    await expect(editor.getByRole('alert')).toHaveText('"size" must be a whole number of feet above 0')
+    await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await editor.getByLabel('Size in feet').fill('15')
+    await editor.getByLabel('Damage type').selectOption('fire')
+    await editor.getByLabel('Duration').fill('Instantaneous')
+    await editor.getByLabel('Text').fill('Dex save, 3d6 fire.')
+    await editor.getByRole('button', { name: 'Save' }).click()
+
+    await expect(spells.getByRole('heading')).toHaveText('Spells (1)')
+    await expect(spells.locator('li')).toContainText('Cone · 15 ft · fire')
+    await expect(library.getByLabel('Searing Fan Spell')).toContainText('Dex save, 3d6 fire.')
+    expect(saved().spells).toEqual([
+      { id: 'searing-fan', name: 'Searing Fan', shape: 'cone', size: 15, damageType: 'fire', duration: 'Instantaneous', text: 'Dex save, 3d6 fire.' },
+    ])
+
+    // Edit into a line, keeping fields the app does not know.
+    const withCustom = saved()
+    withCustom.spells[0].homebrew = true
+    writeFileSync(join(folder, 'library.json'), JSON.stringify(withCustom))
+    await library.getByRole('button', { name: 'Edit Searing Fan' }).click()
+    const edit = library.getByRole('form', { name: 'Edit Searing Fan' })
+    await edit.getByLabel('Shape').selectOption('line')
+    await edit.getByLabel('Size in feet').fill('60')
+    await edit.getByLabel('Width in feet').fill('10')
+    await edit.getByRole('button', { name: 'Save' }).click()
+    await expect(spells.locator('li')).toContainText('Line · 60 × 10 ft · fire')
+    expect(saved().spells[0]).toMatchObject({ shape: 'line', size: 60, width: 10, homebrew: true })
+
+    // A broken entry written by hand is reported, not a crash.
+    const broken = saved()
+    broken.spells.push({ id: 'oops', name: 'Oops', shape: 'blob', size: 5 })
+    writeFileSync(join(folder, 'library.json'), JSON.stringify(broken))
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await expect(library.getByText('1 Spell skipped')).toBeVisible()
+
+    // Delete asks once more.
+    await library.getByRole('button', { name: 'Delete Searing Fan' }).click()
+    await library.getByRole('button', { name: 'Delete Searing Fan' }).click()
+    await expect(spells.getByRole('heading')).toHaveText('Spells (0)')
+    expect(saved().spells.map((s: { id: string }) => s.id)).toEqual(['oops'])
+  }))
+
 test('Reload downloads a URL image, shrinks it to a WebP in images/ and points the entry at it', async () => {
   const png = solidPng(1024, 600, [120, 40, 40])
   const server = createServer((req, res) => {

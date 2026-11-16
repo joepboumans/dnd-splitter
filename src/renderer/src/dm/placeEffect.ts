@@ -2,6 +2,8 @@
 // so every Stat Block view of a Token (the Token panel, the turn order) offers it without passing it down by hand.
 import { createContext } from 'react'
 import type { AreaEffect } from '../../../core/areaEffects'
+import type { Spell } from '../../../core/library'
+import type { EffectKind } from '../../../core/types'
 
 /**
  * Starts placing `effect` from the Token `casterTokenId`: cones and lines start at that Token. With null (a lair action
@@ -11,8 +13,16 @@ export type PlaceEffect = (effect: AreaEffect, casterTokenId: string | null) => 
 
 export const PlaceEffectContext = createContext<PlaceEffect | null>(null)
 
+/** The Library's own Spells (ADR-0022), so a Spellcasting feature naming one gets a "place" button for it. */
+export const LibrarySpellsContext = createContext<readonly Spell[]>([])
+
 /** What the Place Area tool places, and from which Token. */
 export interface PlacingEffect {
   effect: AreaEffect
   casterTokenId: string | null
+  /**
+   * Set when picked in the Spell search: the Spell's name, recorded in the Recent Spells once placed, and the Effect
+   * Marker tool Esc goes back to.
+   */
+  spell?: { name: string; returnTo: EffectKind }
 }

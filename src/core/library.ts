@@ -4,6 +4,7 @@
  */
 
 import { AREA_SHAPES, isDamageType, type FeatureEffect } from './areaEffects'
+import { spellKey } from './spells'
 
 export const LIBRARY_SCHEMA_VERSION = 1
 export const LIBRARY_FILE = 'library.json'
@@ -74,8 +75,18 @@ export interface StatBlock extends Partial<Record<FeatureSection, StatBlockFeatu
   source?: string
 }
 
+/**
+ * One of the DM's own Spells (ADR-0022): a named area with the same fields as a feature's `effect`, and optional free
+ * `text` shown with the search result. A Library Spell with the name of an SRD spell replaces it.
+ */
+export interface Spell extends FeatureEffect {
+  id: string
+  name: string
+  text?: string
+}
+
 export interface LibraryEntryError {
-  /** Position of the entry in `statBlocks`. */
+  /** Position of the entry in its list: `statBlocks`, or `spells` for a Spell error. */
   index: number
   /** The entry's id or name when it has one, to tell the DM which entry is wrong. */
   label: string
@@ -83,7 +94,16 @@ export interface LibraryEntryError {
 }
 
 export type ParsedLibrary =
-  | { ok: true; statBlocks: StatBlock[]; errors: LibraryEntryError[] }
+  | {
+      ok: true
+      statBlocks: StatBlock[]
+      /** Stat Block entries that were skipped, and why. */
+      errors: LibraryEntryError[]
+      /** The Library's own Spells; empty for a Library without a `spells` list. */
+      spells: Spell[]
+      /** Spell entries that were skipped, and why. */
+      spellErrors: LibraryEntryError[]
+    }
   /** The whole file is unusable: not JSON, not a Library, or a newer schema. */
   | { ok: false; error: string }
 
@@ -112,21 +132,29 @@ export function parseLibrary(json: string): ParsedLibrary {
     }
   }
   if (!Array.isArray(root.statBlocks)) return { ok: false, error: `${LIBRARY_FILE} needs a "statBlocks" list` }
+  if (root.spells !== undefined && !Array.isArray(root.spells)) return { ok: false, error: `"spells" in ${LIBRARY_FILE} must be a list` }
 
-  const statBlocks: StatBlock[] = []
+  const { entries: statBlocks, errors } = readEntries(root.statBlocks, readStatBlock, 'Stat Block')
+  const { entries: spells, errors: spellErrors } = readEntries(root.spells ?? [], readSpell, 'Spell')
+  return { ok: true, statBlocks, errors, spells, spellErrors }
+}
+
+/** Reads each entry of a list, skipping and reporting the bad ones and any whose id is already taken. */
+function readEntries<T extends { id: string }>(list: unknown[], read: (entry: unknown) => T | string, noun: string) {
+  const entries: T[] = []
   const errors: LibraryEntryError[] = []
   const seen = new Set<string>()
-  root.statBlocks.forEach((entry, index) => {
-    const result = readStatBlock(entry)
+  list.forEach((entry, index) => {
+    const result = read(entry)
     const label = entryLabel(entry, index)
     if (typeof result === 'string') errors.push({ index, label, message: result })
-    else if (seen.has(result.id)) errors.push({ index, label, message: `Another Stat Block already has the id "${result.id}"` })
+    else if (seen.has(result.id)) errors.push({ index, label, message: `Another ${noun} already has the id "${result.id}"` })
     else {
       seen.add(result.id)
-      statBlocks.push(result)
+      entries.push(result)
     }
   })
-  return { ok: true, statBlocks, errors }
+  return { entries, errors }
 }
 
 function entryLabel(entry: unknown, index: number): string {
@@ -236,6 +264,18 @@ function readEffect(value: unknown): FeatureEffect | string {
     ...(damageType !== undefined ? { damageType } : {}),
     ...(duration !== undefined ? { duration: duration as string } : {}),
   }
+}
+
+/** The Spell, or what is wrong with it. */
+function readSpell(entry: unknown): Spell | string {
+  if (!isRecord(entry)) return 'Must be an object'
+  const { id, name, text } = entry
+  if (typeof id !== 'string' || !id.trim()) return 'Needs an "id"'
+  if (typeof name !== 'string' || !name.trim()) return 'Needs a "name"'
+  if (text !== undefined && typeof text !== 'string') return '"text" must be text'
+  const effect = readEffect(entry)
+  if (typeof effect === 'string') return effect
+  return { id, name, ...effect, ...(text !== undefined ? { text } : {}) }
 }
 
 /** The Stat Block, or what is wrong with it. */
@@ -553,5 +593,82 @@ export function duplicateStatBlock(json: string, id: string): { json: string; id
 export function deleteStatBlock(json: string, id: string): string {
   const root = editableRoot(json)
   root.statBlocks.splice(indexOfStatBlock(root, id), 1)
+  return serialise(root)
+}
+
+// ---------------------------------------------------------------- writing Library Spells
+//
+// Like the Stat Block changes above: each takes the `library.json` text and returns the new text, changing only the
+// `spells` list (added when the file has none) and keeping unknown fields as written. An invalid Spell throws and
+// nothing is written. Two Library Spells never share a name (ignoring case), so the Spell search has one of each.
+
+const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'text']
+
+/** Checks one Spell the way loading does: the Spell as the app reads it, or what is wrong with it. */
+export function validateSpell(entry: unknown): Spell | string {
+  return readSpell(entry)
+}
+
+function spellList(root: LibraryRoot): unknown[] {
+  if (!Array.isArray(root.spells)) root.spells = []
+  return root.spells as unknown[]
+}
+
+/** The checked Spell, or throws when it is invalid or another Library Spell (not `exceptId`) has its name. */
+function checkedSpell(spells: unknown[], entry: Record<string, unknown>, exceptId?: string): Spell {
+  const checked = readSpell(entry)
+  if (typeof checked === 'string') throw new Error(checked)
+  const key = spellKey(checked.name)
+  const clash = spells.find((e) => {
+    const name = entryField(e, 'name')
+    return entryField(e, 'id') !== exceptId && name !== undefined && spellKey(name) === key
+  })
+  if (clash) throw new Error(`Another Spell is already called "${entryField(clash, 'name')}"`)
+  return checked
+}
+
+function indexOfSpell(spells: unknown[], id: string): number {
+  const index = spells.findIndex((e) => entryField(e, 'id') === id)
+  if (index < 0) throw new Error(`No Spell with the id "${id}"`)
+  return index
+}
+
+const unknownSpellFields = (entry: unknown) =>
+  isRecord(entry) ? Object.fromEntries(Object.entries(entry).filter(([key]) => !SPELL_FIELDS.includes(key))) : {}
+
+/**
+ * Adds a Spell to the end of the Library's `spells` list, with an id made from its name (`mist`, `mist-2`…). Returns
+ * the new file text and the id. Throws when the Spell is invalid or another Library Spell has its name.
+ */
+export function addSpell(json: string, fields: unknown): { json: string; id: string } {
+  const root = editableRoot(json)
+  const spells = spellList(root)
+  if (!isRecord(fields)) throw new Error('Must be an object')
+  const ids = new Set(spells.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
+  const id = freeId(typeof fields.name === 'string' ? idFromName(fields.name) : 'spell', ids)
+  const checked = checkedSpell(spells, { ...fields, id })
+  spells.push({ ...checked, ...unknownSpellFields(fields) })
+  return { json: serialise(root), id }
+}
+
+/**
+ * Replaces a Spell with what the editor holds. Its id stays, a schema field the edit leaves out is removed, and
+ * fields outside the schema are kept. Throws, writing nothing, when the edit is invalid or its name is taken.
+ */
+export function updateSpell(json: string, id: string, edited: unknown): string {
+  const root = editableRoot(json)
+  const spells = spellList(root)
+  const index = indexOfSpell(spells, id)
+  if (!isRecord(edited)) throw new Error('Must be an object')
+  const checked = checkedSpell(spells, { ...edited, id }, id)
+  spells[index] = { ...checked, ...unknownSpellFields(spells[index]) }
+  return serialise(root)
+}
+
+/** Removes a Spell from the Library. */
+export function deleteSpell(json: string, id: string): string {
+  const root = editableRoot(json)
+  const spells = spellList(root)
+  spells.splice(indexOfSpell(spells, id), 1)
   return serialise(root)
 }

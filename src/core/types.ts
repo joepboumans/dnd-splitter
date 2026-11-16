@@ -180,6 +180,11 @@ export type Command =
   /** Moves the Turn Order Strip to the opposite edge of the Player Display (ADR-0014), keeping its flip. */
   | { type: 'swapStripSide' }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
+  /**
+   * A Spell was placed from the Spell search (ADR-0022): it goes first in the Project's Recent Spells, which keep the
+   * ten most recent, each name once. Not an undo step.
+   */
+  | { type: 'addRecentSpell'; name: string }
   /** The DM picks the Backdrop colour (`#rrggbb`); undoable. */
   | { type: 'setBackdropColour'; colour: string }
   /** Samples the default Backdrop colour from the Map edge again; undoable. */
@@ -617,6 +622,8 @@ export interface DmScreenModel {
   pcs: PcView[]
   /** The Project's own lair actions, which join the Lair of every Combat. */
   lairActions: LairActionView[]
+  /** The names of the Spells most recently placed from the Spell search in this Project, most recent first (ADR-0022). */
+  recentSpells: string[]
   /** The Map Piece images the Session has no pixels for yet; the DM Screen then provides them (provideMapPixels). */
   mapPixelsNeeded: string[]
   canUndo: boolean

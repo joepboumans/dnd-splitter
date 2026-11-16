@@ -3,6 +3,8 @@
 import { normaliseRotation } from './effectMarkers'
 import { snapToGrid } from './grid'
 import srdSpellAreas from './srdSpellAreas.json'
+import type { Spell } from './library'
+import { spellKey } from './spells'
 import type { TurnEdge } from './turnExpiry'
 import type { Calibration, EffectKind, EffectMarkerInput, Point } from './types'
 
@@ -160,12 +162,48 @@ interface SrdSpell {
   duration: string
 }
 
-const SPELLS = (srdSpellAreas.spells as SrdSpell[]).map((s) => ({
-  ...s,
-  // Longest names first, so "delayed blast fireball" is found before "fireball" could take part of it.
-  pattern: new RegExp(String.raw`\b${s.name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\b`, 'i'),
+/** A Spell in the Spell search's catalogue: a built-in SRD 5.1 one, or one of the Library's own. */
+export interface CatalogueSpell extends Spell {
+  source: 'srd' | 'library'
+}
+
+/** The built-in SRD 5.1 (2014) area spells. Their ids start with "srd:", which an id made from a name never does. */
+const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[]).map((s) => ({
+  id: `srd:${spellKey(s.name)}`,
+  name: s.name,
+  shape: s.shape as AreaShape,
+  size: s.size,
+  ...(s.width ? { width: s.width } : {}),
+  ...(isDamageType(s.damageType) ? { damageType: s.damageType } : {}),
+  duration: s.duration,
+  source: 'srd',
 }))
-SPELLS.sort((a, b) => b.name.length - a.name.length)
+
+/**
+ * Every Spell with an area, sorted by name: the SRD 5.1 table plus the Library's Spells. A Library Spell with the name
+ * of an SRD spell (ignoring case) replaces it (ADR-0022).
+ */
+export function spellCatalogue(librarySpells: readonly Spell[] = []): CatalogueSpell[] {
+  const own = new Set(librarySpells.map((s) => spellKey(s.name)))
+  return [
+    ...SRD_SPELLS.filter((s) => !own.has(spellKey(s.name))),
+    ...librarySpells.map((s): CatalogueSpell => ({ ...s, source: 'library' })),
+  ].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** The area a Spell places, labelled with its name: its shape, size, damage-type colour and duration in Rounds. */
+export function areaEffectOfSpell(spell: Spell): AreaEffect {
+  return fromShape(spell.name, spell)
+}
+
+/** Each Spell with a pattern for its name, longest names first, so "delayed blast fireball" is found before "fireball". */
+function namePatterns(spells: readonly Spell[]) {
+  return spells
+    .map((spell) => ({ spell, pattern: new RegExp(String.raw`\b${spell.name.trim().replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\b`, 'i') }))
+    .sort((a, b) => b.spell.name.length - a.spell.name.length)
+}
+
+const SRD_PATTERNS = namePatterns(SRD_SPELLS)
 
 function fromShape(label: string, effect: FeatureEffect): AreaEffect {
   const kind: EffectKind = effect.shape === 'cylinder' ? 'sphere' : effect.shape
@@ -181,18 +219,17 @@ function fromShape(label: string, effect: FeatureEffect): AreaEffect {
   }
 }
 
-/** The area spells a Spellcasting text names, in the order it names them, from the built-in SRD 5.1 table. */
-function spellsIn(text: string): AreaEffect[] {
+/** The area spells a Spellcasting text names, in the order it names them, from the catalogue. */
+function spellsIn(text: string, librarySpells: readonly Spell[]): AreaEffect[] {
+  const patterns = librarySpells.length ? namePatterns(spellCatalogue(librarySpells)) : SRD_PATTERNS
   let rest = text
   const found: { index: number; effect: AreaEffect }[] = []
-  for (const spell of SPELLS) {
-    const m = spell.pattern.exec(rest)
+  for (const { spell, pattern } of patterns) {
+    const m = pattern.exec(rest)
     if (!m) continue
     // Blank it out so a shorter name inside it ("fireball" in "delayed blast fireball") is not found again.
     rest = rest.slice(0, m.index) + ' '.repeat(m[0].length) + rest.slice(m.index + m[0].length)
-    const damageType = isDamageType(spell.damageType) ? spell.damageType : undefined
-    const effect = fromShape(spell.name, { shape: spell.shape as AreaShape, size: spell.size, duration: spell.duration, ...(spell.width ? { width: spell.width } : {}), ...(damageType ? { damageType } : {}) })
-    found.push({ index: m.index, effect })
+    found.push({ index: m.index, effect: areaEffectOfSpell(spell) })
   }
   return found.sort((a, b) => a.index - b.index).map((f) => f.effect)
 }
@@ -204,9 +241,10 @@ function labelOf(name: string): string {
 
 /**
  * The areas a feature can place, first match wins: its `effect` field, else the area its text names, else (for a
- * Spellcasting feature) every area spell it lists that the SRD 5.1 table knows. Empty when it has no area.
+ * Spellcasting feature) every area spell it lists that the SRD 5.1 table or `librarySpells` know, a Library Spell
+ * replacing an SRD spell of the same name. Empty when it has no area.
  */
-export function areaEffectsOf(feature: { name: string; text: string; effect?: FeatureEffect }): AreaEffect[] {
+export function areaEffectsOf(feature: { name: string; text: string; effect?: FeatureEffect }, librarySpells: readonly Spell[] = []): AreaEffect[] {
   const label = labelOf(feature.name)
   if (feature.effect) return [fromShape(label, feature.effect)]
   const area = areaFromText(feature.text)
@@ -214,7 +252,7 @@ export function areaEffectsOf(feature: { name: string; text: string; effect?: Fe
     const damageType = damageTypeIn(feature.text)
     return [{ label, ...area, colour: damageColour(damageType), ...(damageType ? { damageType } : {}), ...(durationInText(feature.text) ?? { durationRounds: null }) }]
   }
-  if (/spellcasting/i.test(feature.name)) return spellsIn(feature.text)
+  if (/spellcasting/i.test(feature.name)) return spellsIn(feature.text, librarySpells)
   return []
 }
 

@@ -13,6 +13,8 @@ describe('parseLibrary', () => {
       ok: true,
       statBlocks: [{ ...goblin, colour: '#aa3300', image: 'images/goblin.webp', text: 'Nimble Escape.' }],
       errors: [],
+      spells: [],
+      spellErrors: [],
     })
   })
 
@@ -23,7 +25,7 @@ describe('parseLibrary', () => {
   })
 
   it('reads an empty Library', () => {
-    expect(parseLibrary(emptyLibraryJson())).toEqual({ ok: true, statBlocks: [], errors: [] })
+    expect(parseLibrary(emptyLibraryJson())).toEqual({ ok: true, statBlocks: [], errors: [], spells: [], spellErrors: [] })
   })
 
   it('skips a bad entry and reports it, keeping the others', () => {

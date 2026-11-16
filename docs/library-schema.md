@@ -85,13 +85,39 @@ An action, trait or spell with an area gets a "place" button on a Token's Stat B
 Marker coloured by damage type. The area comes from, first match wins: the feature's `effect` field; the area its text
 names, such as "60-foot cone", "20-foot-radius sphere" or "30-foot line that is 5 feet wide"; or, for a feature named
 "Spellcasting", every spell it lists that has an area in the built-in SRD 5.1 spell table (`src/core/srdSpellAreas.json`,
-see `THIRD_PARTY_NOTICES.md`). An area read from the text also takes a duration the text gives, such as "for 1 minute"
+see `THIRD_PARTY_NOTICES.md`) or among the Library's own [Spells](#spells). An area read from the text also takes a duration the text gives, such as "for 1 minute"
 or "until the end of its next turn"; without one it is instantaneous. In Combat the DM can give any placed marker a
 duration afterwards, ending at the start or end of a chosen Combatant's turn, like a Condition. For example:
 
 ```json
 { "name": "Flame Burst", "text": "Fire erupts around it.", "effect": { "shape": "sphere", "size": 10, "damageType": "fire" } }
 ```
+
+## Spells
+
+Next to the `statBlocks` list, `library.json` may hold a `spells` list of the DM's own Spells (ADR-0022), found by the
+Spell search together with the built-in SRD 5.1 spells. A Library without `spells` has none. For example:
+
+```json
+"spells": [
+  { "id": "acid-wave", "name": "Acid Wave", "shape": "line", "size": 60, "width": 10, "damageType": "acid", "duration": "Instantaneous", "text": "Dex save, 6d6 acid damage." }
+]
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `id` | yes | Unique among the Library's Spells. The app makes one from the name, such as `acid-wave`. |
+| `name` | yes | Shown in the Spell search. No two Library Spells share a name (ignoring case). A Spell with the name of an SRD spell, such as `"Fireball"`, replaces the SRD one everywhere, Stat Blocks' Spellcasting included. |
+| `shape` | yes | `sphere`, `cone`, `line`, `cube` or `cylinder` (drawn as a circle). |
+| `size` | yes | Whole feet above 0: the radius, length or side. |
+| `width` | no | A line's width in feet; 5 when left out. |
+| `damageType` | no | A 5e damage type such as `"fire"`, which picks the marker colour. |
+| `duration` | no | Written like a spell's, such as `"Up to 1 minute"`; instantaneous when left out. |
+| `text` | no | Free text shown with the search result. |
+
+These are the same fields as a feature's `effect`, plus `id`, `name` and `text`. Other fields are kept when the app
+rewrites the file. An Effect Marker placed from a Spell is a copy: editing or deleting the Spell later does not change
+markers already on the Map.
 
 ## Editing in the app
 
@@ -113,7 +139,7 @@ again.
 ## Errors
 
 A Stat Block with a missing or wrong field is skipped and listed under the panel's "skipped" note with the reason.
-The other Stat Blocks still load. A file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
+The other Stat Blocks still load. A bad Spell is skipped the same way. A `spells` field that is not a list, or a file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
 instead of the list.
 
 ## Import and export

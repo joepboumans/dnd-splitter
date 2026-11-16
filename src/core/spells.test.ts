@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+import { areaEffectOfSpell, areaEffectsOf, spellCatalogue } from './areaEffects'
+import type { Spell } from './library'
+import { searchSpells, spellKey } from './spells'
+
+const names = (spells: { name: string }[]) => spells.map((s) => s.name)
+
+describe('searchSpells', () => {
+  const catalogue = spellCatalogue()
+
+  it('finds a spell by its shape and damage type: "fire cone" finds Burning Hands', () => {
+    expect(names(searchSpells(catalogue, 'fire cone'))).toContain('Burning Hands')
+    expect(names(searchSpells(catalogue, 'fire cone'))).not.toContain('Fireball')
+  })
+
+  it('puts the spell whose name starts with the query first', () => {
+    expect(names(searchSpells(catalogue, 'fireb'))[0]).toBe('Fireball')
+    expect(names(searchSpells(catalogue, 'FIREBALL'))[0]).toBe('Fireball')
+  })
+
+  it('matches a name fuzzily, by its letters in order', () => {
+    expect(names(searchSpells(catalogue, 'dlydblst'))).toEqual(['Delayed Blast Fireball'])
+  })
+
+  it('finds nothing for a query that matches nothing', () => {
+    expect(searchSpells(catalogue, 'zzzq')).toEqual([])
+  })
+
+  it('lists every spell for an empty query, the recent ones first, most recent first', () => {
+    const result = names(searchSpells(catalogue, '  ', ['Shatter', 'fireball', 'No Such Spell']))
+    expect(result.slice(0, 2)).toEqual(['Shatter', 'Fireball'])
+    expect(result.length).toBe(catalogue.length)
+  })
+})
+
+const byName = (name: string, spells = spellCatalogue()) => spells.find((s) => s.name === name)
+
+describe('spellCatalogue', () => {
+  it('holds the SRD 5.1 area spells, by name', () => {
+    const fireball = byName('Fireball')
+    expect(fireball).toMatchObject({ name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', source: 'srd' })
+    const names = spellCatalogue().map((s) => s.name)
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+  })
+
+  it('adds Library Spells, and one with an SRD name replaces the SRD one', () => {
+    const library: Spell[] = [
+      { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 10, damageType: 'acid' },
+      { id: 'my-fireball', name: 'fireball', shape: 'sphere', size: 30, damageType: 'fire', text: 'House rule.' },
+    ]
+
+    const catalogue = spellCatalogue(library)
+
+    expect(byName('Acid Wave', catalogue)).toMatchObject({ source: 'library', size: 60 })
+    expect(catalogue.filter((s) => s.name.toLowerCase() === 'fireball')).toEqual([{ ...library[1], source: 'library' }])
+    expect(catalogue.length).toBe(spellCatalogue().length + 1)
+  })
+})
+
+describe('areaEffectOfSpell', () => {
+  it('is the area the Spell places: its shape, size, colour and duration', () => {
+    expect(areaEffectOfSpell({ id: 'w', name: 'Wall', shape: 'line', size: 60, damageType: 'acid', duration: 'Up to 1 minute' })).toEqual({
+      label: 'Wall',
+      kind: 'line',
+      sizeFt: 60,
+      widthFt: 5,
+      colour: '#a3c814',
+      damageType: 'acid',
+      durationRounds: 10,
+    })
+    expect(areaEffectOfSpell({ id: 'c', name: 'Column', shape: 'cylinder', size: 10 })).toMatchObject({ kind: 'sphere', durationRounds: null })
+  })
+})
+
+describe('areaEffectsOf a Spellcasting feature', () => {
+  const spellcasting = { name: 'Spellcasting', text: '3rd level (2 slots): acid wave, fireball' }
+
+  it('finds SRD spells only, without Library Spells', () => {
+    expect(areaEffectsOf(spellcasting).map((e) => [e.label, e.sizeFt])).toEqual([['Fireball', 20]])
+  })
+
+  it('also finds Library Spells, which replace SRD spells of the same name', () => {
+    const library: Spell[] = [
+      { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, damageType: 'acid' },
+      { id: 'fb', name: 'Fireball', shape: 'sphere', size: 30, damageType: 'fire' },
+    ]
+    expect(areaEffectsOf(spellcasting, library).map((e) => [e.label, e.sizeFt])).toEqual([
+      ['Acid Wave', 60],
+      ['Fireball', 30],
+    ])
+  })
+})
+
+describe('spellKey', () => {
+  it('makes names that differ only in case or surrounding spaces the same Spell', () => {
+    expect(spellKey('  Fireball ')).toBe(spellKey('fireball'))
+    expect(spellKey('Fireball')).not.toBe(spellKey('Fire Ball'))
+  })
+})

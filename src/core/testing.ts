@@ -58,12 +58,12 @@ export function fakeDd2vtt(opts: {
 
 /**
  * A Project saved now, unzipped and laid out as format 11 stored it, for tests that open older Projects: one Map image
- * named by `mapFile` and no Map Pieces (ADR-0017). Change the state and `formatVersion` further for older formats.
+ * named by `mapFile`, no Map Pieces (ADR-0017) and no Recent Spells (ADR-0022). Change the state and `formatVersion` further for older formats.
  */
 export function format11Files(saved: Uint8Array): Record<string, Uint8Array> {
   const files = unzipSync(saved)
   const json = JSON.parse(strFromU8(files['project.json']))
-  const { mapId: _mapId, ...state } = json.state
+  const { mapId: _mapId, recentSpells: _recentSpells, ...state } = json.state
   const withoutPieces = (s: Record<string, unknown> | null) => {
     if (!s) return s
     const { pieces: _pieces, ...rest } = s

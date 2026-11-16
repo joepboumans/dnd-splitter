@@ -1,6 +1,9 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { damageColour, spellCatalogue } from '../../../core/areaEffects'
+import type { Spell } from '../../../core/library'
 import { turnedBy } from '../../../core/mapPieces'
+import { searchSpells, spellKey } from '../../../core/spells'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, MapPieceView, Point, Rotation } from '../../../core/types'
@@ -12,7 +15,8 @@ import { Panel } from './Panel'
 import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selection } from './selectTool'
 import { SIZE_NAMES } from './StatBlockView'
 import type { Placing } from './tools'
-import { drawsShape, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
+import { spellCaster, spellSummary } from './spellSearch'
+import { drawsShape, isMarkerTool, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
 
 /** Marks a sidebar item whose changes players will only see after the next Send. */
 function UnsentTag() {
@@ -36,6 +40,10 @@ export interface ContextPanelProps {
   /** Whether the next Shape drawn creates an Inverse Area rather than a normal one. */
   newAreaInverse: boolean
   setNewAreaInverse: (inverse: boolean) => void
+  /** The Library's own Spells, searched with the SRD ones while an Effect Marker tool is active (ADR-0022). */
+  librarySpells: readonly Spell[]
+  /** Starts placing a Spell picked in the Spell search. */
+  onPickSpell: (spell: Spell) => void
   /** Add Map Piece (ADR-0017): picks an image or `.dd2vtt` and adds it to the Map. */
   onAddMapPiece: () => void
 }
@@ -84,7 +92,20 @@ export function ContextPanel(props: ContextPanelProps) {
   }
 }
 
-function ToolPanel({ model, dispatch, tool, selection, setSelection, calibrationPoints, onCalibrated, onAddMapPiece, drawTarget, placing }: ContextPanelProps & { drawTarget: DrawTargetInfo | null }) {
+function ToolPanel({
+  model,
+  dispatch,
+  tool,
+  selection,
+  setSelection,
+  calibrationPoints,
+  onCalibrated,
+  onAddMapPiece,
+  drawTarget,
+  placing,
+  librarySpells,
+  onPickSpell,
+}: ContextPanelProps & { drawTarget: DrawTargetInfo | null }) {
   const info = railToolInfo(tool)
   return (
     <Panel title={info.name} label={`${info.name} options`}>
@@ -107,7 +128,68 @@ function ToolPanel({ model, dispatch, tool, selection, setSelection, calibration
       {tool === 'calibrate' && (
         <CalibrationOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} points={calibrationPoints} onDone={onCalibrated} />
       )}
+      {isMarkerTool(tool) && <SpellSearch model={model} selection={selection} librarySpells={librarySpells} onPick={onPickSpell} />}
     </Panel>
+  )
+}
+
+/** How many Spell search results are listed; the DM types more to narrow it down. */
+const MAX_SPELL_RESULTS = 30
+
+/**
+ * The Spell search (ADR-0022): finds Spells with an area by name, shape or damage type; Enter or a click places one
+ * from the caster. With the field empty, this Project's Recent Spells come first.
+ */
+function SpellSearch({ model, selection, librarySpells, onPick }: { model: DmScreenModel; selection: Selection; librarySpells: readonly Spell[]; onPick: (spell: Spell) => void }) {
+  const [query, setQuery] = useState('')
+  const catalogue = useMemo(() => spellCatalogue(librarySpells), [librarySpells])
+  const results = searchSpells(catalogue, query, model.recentSpells).slice(0, MAX_SPELL_RESULTS)
+  const recent = new Set(model.recentSpells.map(spellKey))
+  const casterId = spellCaster(selection, model.combat)
+  const caster = model.tokens.find((t) => t.id === casterId)
+  return (
+    <div className="spell-search">
+      <label className="field">
+        <span>Spell search</span>
+        <input
+          type="search"
+          aria-label="Spell search"
+          placeholder='Name, shape or damage, e.g. "fire cone"'
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && results[0]) {
+              e.preventDefault()
+              onPick(results[0])
+            } else if (e.key === 'Escape') {
+              // Clears the field first; Esc on an empty field leaves it, so the next Esc reaches the DM Screen.
+              if (query) setQuery('')
+              else e.currentTarget.blur()
+            }
+          }}
+        />
+      </label>
+      <p className="muted small">{caster ? <>Cast from <strong>{caster.name || caster.label}</strong>.</> : 'No caster: it follows the mouse.'}</p>
+      {results.length === 0 ? (
+        <p className="muted small">No Spell with an area matches.</p>
+      ) : (
+        <ul className="list spell-results" aria-label="Spells">
+          {results.map((spell) => (
+            <li key={spell.id}>
+              <button type="button" className="spell-result" onClick={() => onPick(spell)} title={`Place ${spell.name}`}>
+                <span className="swatch" style={{ background: damageColour(spell.damageType) }} title={spell.damageType ?? 'No damage type'} />
+                <span className="spell-name">
+                  <strong>{spell.name}</strong>
+                  {!query.trim() && recent.has(spellKey(spell.name)) && <span className="muted small"> · recent</span>}
+                  <span className="muted small"> {spellSummary(spell)}</span>
+                  {spell.text && <span className="spell-text muted small">{spell.text}</span>}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

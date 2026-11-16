@@ -1,0 +1,56 @@
+/**
+ * The Spell editor's form (ADR-0022): every field as the text the DM types, turned into a Spell through the same
+ * checks as loading the Library, so invalid input is flagged before it is saved.
+ */
+import type { AreaShape, DamageType } from './areaEffects'
+import { validateSpell, type Spell } from './library'
+
+/** A Spell's own fields: everything but the id, which the Library gives it. */
+export type SpellFields = Omit<Spell, 'id'>
+
+export interface SpellDraft {
+  name: string
+  shape: AreaShape
+  size: string
+  /** Only used for a line. */
+  width: string
+  /** '' for no damage type. */
+  damageType: DamageType | ''
+  duration: string
+  text: string
+}
+
+export function blankSpellDraft(): SpellDraft {
+  return { name: '', shape: 'sphere', size: '', width: '', damageType: '', duration: '', text: '' }
+}
+
+export function draftFromSpell(spell: SpellFields): SpellDraft {
+  return {
+    name: spell.name,
+    shape: spell.shape,
+    size: String(spell.size),
+    width: spell.width === undefined ? '' : String(spell.width),
+    damageType: spell.damageType ?? '',
+    duration: spell.duration ?? '',
+    text: spell.text ?? '',
+  }
+}
+
+/** A typed whole number, or what the DM typed when it is not one, so the loading checks name the field. */
+const wholeNumberOrText = (text: string): number | string => (/^\s*-?\d+\s*$/.test(text) ? Number(text) : text.trim())
+
+export type SpellDraftResult = { ok: true; spell: SpellFields } | { ok: false; error: string }
+
+/** The Spell the form describes, or the first thing wrong with it. Blank optional fields are left out. */
+export function spellFromDraft(draft: SpellDraft): SpellDraftResult {
+  const entry: Record<string, unknown> = { id: 'draft', name: draft.name.trim(), shape: draft.shape, size: wholeNumberOrText(draft.size) }
+  if (draft.shape === 'line' && draft.width.trim()) entry.width = wholeNumberOrText(draft.width)
+  if (draft.damageType) entry.damageType = draft.damageType
+  if (draft.duration.trim()) entry.duration = draft.duration.trim()
+  if (draft.text.trim()) entry.text = draft.text.trim()
+
+  const checked = validateSpell(entry)
+  if (typeof checked === 'string') return { ok: false, error: checked }
+  const { id: _id, ...spell } = checked
+  return { ok: true, spell }
+}

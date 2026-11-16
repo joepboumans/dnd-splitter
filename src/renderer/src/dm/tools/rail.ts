@@ -16,7 +16,7 @@ export const MARKER_TOOLS: readonly EffectKind[] = ['sphere', 'cone', 'line', 'c
 
 export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' }
 
-const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Esc returns to Select.'
+const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Or search a Spell below and pick it to place its area. Esc returns to Select.'
 
 /**
  * The rail's tools top to bottom, in groups. The Map's own tools, Map Pieces and Calibrate, are the last group and sit
@@ -54,12 +54,15 @@ const PLACE_TOKEN: ToolInfo = {
   hint: 'Click the Map to place a Token; each click places another. Tokens snap to the Grid (Shift: Off-Grid). Esc stops.',
 }
 
-/** Placing an area is not on the rail either: it starts from a "place" button on a Token's Stat Block (ADR-0013). */
+/**
+ * Placing an area is not on the rail either: it starts from a "place" button on a Token's Stat Block (ADR-0013) or from
+ * a Spell picked in the Spell search (ADR-0022).
+ */
 const PLACE_AREA: ToolInfo = {
   tool: 'area',
   name: 'Place Area',
   key: '',
-  hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels.',
+  hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels, back to the Effect Marker tool when it started from the Spell search.',
 }
 
 export function railToolInfo(tool: Tool): ToolInfo {
