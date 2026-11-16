@@ -50,11 +50,8 @@ export interface ImportReport {
   skipped: { index: number; label: string; reason: string; duplicate?: 'already' | 'sourceAdded' }[]
 }
 
-/** One file picked for an import: its name (without the folder) and its text. */
-export interface ImportedFile {
-  name: string
-  text: string
-}
+/** One file the DM picked to import: its name (without the folder), and its text or why it could not be read. */
+export type PickedFile = { name: string } & ({ text: string } | { error: string })
 
 /** What an import of several files did with one of them (ADR-0020): its per-entry report, or why the whole file was unusable. */
-export type FileImportReport = { file: string } & ({ ok: true; report: ImportReport } | { ok: false; error: string })
+export type FileImportReport = { name: string } & ({ ok: true; report: ImportReport } | { ok: false; error: string })

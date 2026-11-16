@@ -103,7 +103,7 @@ export function LibraryTransfer({
           onClose={() => setFromOpen5e(false)}
           onImported={(library, report, open5eDocument) => {
             onImported(library)
-            setOutcome({ kind: 'import', files: [{ file: `Open5e: ${open5eDocument.name}`, ok: true, report }] })
+            setOutcome({ kind: 'import', files: [{ name: `Open5e: ${open5eDocument.name}`, ok: true, report }] })
             setFromOpen5e(false)
           }}
         />
@@ -170,9 +170,9 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
         {dismiss}
       </div>
       {ordered.map((f, i) => (
-        <details key={i} className="library-report-file" open={!f.ok || files.length === 1}>
+        <details key={`${i} ${f.name}`} className="library-report-file" open={!f.ok || files.length === 1}>
           <summary className={f.ok ? undefined : 'error'}>
-            {f.ok ? `${f.file}: ${plural(f.report.added.length, 'Stat Block')} added` : `${f.file}: not imported`}
+            {f.ok ? `${f.name}: ${plural(f.report.added.length, 'Stat Block')} added` : `${f.name}: not imported`}
           </summary>
           {f.ok ? <EntryList report={f.report} /> : <span className="error">{f.error}</span>}
         </details>

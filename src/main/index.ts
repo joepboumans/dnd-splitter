@@ -22,7 +22,7 @@ import { nameDisplays } from '../shared/displayNames'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
-import { ensureLibraryFolder, LibraryStore } from './libraryStore'
+import { ensureLibraryFolder, LibraryStore, readPickedFile } from './libraryStore'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
@@ -614,10 +614,7 @@ function registerLibraryIpc() {
       const store = libraryStore()
       if (picked.canceled || picked.filePaths.length === 0) return { ok: true, library: store.load(), files: null }
       if (!event.sender.isDestroyed()) event.sender.send(IPC.importFilesPicked, picked.filePaths.length)
-      const files = store.importFiles(
-        converter,
-        picked.filePaths.map((path) => ({ name: basename(path), text: readFileSync(path, 'utf8') })),
-      )
+      const files = store.importFiles(converter, picked.filePaths.map(readPickedFile))
       return { ok: true, library: store.load(), files }
     } catch (error) {
       return { ok: false, error: (error as Error).message }
