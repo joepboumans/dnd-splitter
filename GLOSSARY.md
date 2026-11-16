@@ -151,8 +151,16 @@ Features already in the Library, others are written by the DM and kept in the Li
 of each one it uses.
 _Avoid_: Ability template, macro, linked ability
 
+**Creature Type**:
+One of the 14 5e creature types, read from a Stat Block's type line, or "Other" when it names none. A swarm has the type of what it is a swarm of (ADR-0023).
+_Avoid_: Monster type, category, kind
+
+**Library filters**:
+The Filters panel under the Library drawer's search: Creature Type, CR range, size and Source. Picks within one filter are OR, filters together are AND. They last until the app restarts (ADR-0023).
+_Avoid_: Facets, tags
+
 **Source**:
-Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks are identical (ADR-0021).
+Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks are identical (ADR-0021). The Library filters group it by the part before the first " · " (ADR-0023).
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
 **Token**:
