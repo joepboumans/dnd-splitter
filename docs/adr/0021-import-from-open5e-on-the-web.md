@@ -29,8 +29,10 @@ licensed, so the app still only reads 5etools files the DM provides (ADR-0011).
   fill it when the format has a source (the 5etools source and page, the Open5e document), the Stat Block editor can
   change it, and export writes it back where the format has a field for it. It is an optional field, so the
   `schemaVersion` stays 1.
-- **Identical ignores `id` and `source`**: the duplicate check compares the monster itself, so an SRD Goblin imported
-  from a file before `source` existed still counts as the same as the one from the web.
+- **Identical ignores `id`, `source` and `image`**: the duplicate check compares the monster itself, so an SRD Goblin
+  imported from a file before `source` existed still counts as the same as the one from the web, and one whose Token
+  Image a Reload already replaced with `images/<id>.webp` still counts as the same as the one with the web URL. Names
+  match ignoring case and a trailing " (copy)" or " (copy N)".
 - **Report**: the import ends with the same per-entry report as a file import.
 
 ## Considered options
