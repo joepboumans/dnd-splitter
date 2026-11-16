@@ -145,6 +145,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .library-transfer-body { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
 .library-format { flex: 1; }
 .library-report { display: flex; flex-direction: column; gap: 4px; }
+.library-report-file > summary { cursor: pointer; overflow-wrap: anywhere; }
 .modal.open5e-import { width: 520px; max-width: 92vw; max-height: 85vh; display: flex; flex-direction: column; }
 .modal.open5e-import .modal-body { min-height: 0; align-items: stretch; }
 .open5e-documents { overflow-y: auto; max-height: 50vh; margin: 0; padding: 0; list-style: none; }

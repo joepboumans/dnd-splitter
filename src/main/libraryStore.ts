@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import { basename, join, resolve, sep } from 'node:path'
 import {
   addSpell,
   addStatBlocks,
@@ -21,7 +21,7 @@ import {
   withStatBlockImage,
   type StatBlock,
 } from '../core/library'
-import { type ConvertedEntry, type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
+import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
 import { downloadOpen5eCreatures, type FetchImpl, listOpen5eDocuments, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
 import type { LibraryView } from '../shared/api'
@@ -210,40 +210,38 @@ export class LibraryStore {
   }
 
   /**
-   * Imports a file in an outside format (ADR-0011) into the Library. Throws, changing nothing, when the file or
-   * `library.json` is unusable. Otherwise see `importConverted`.
+   * Imports several files of one format at once (ADR-0020): files in name order, each file's entries in its own order.
+   * A file that could not be read, or is not JSON or not this format, is reported with its error and the others are
+   * imported. All files are converted first and `library.json` is written once, under the duplicate rule of
+   * `importConverted`. Throws, changing nothing, when `library.json` is unusable.
    */
-  importFile(converter: LibraryConverter, text: string): ImportReport {
-    const converted = converter.importFile(text)
-    if (!converted.ok) throw new Error(converted.error)
-    return this.importConverted(converted.entries)
+  importFiles(converter: LibraryConverter, files: PickedFile[]): FileImportReport[] {
+    const before = this.readJson()
+    let json = before
+    const reports = [...files]
+      .sort((a, b) => byFileName(a.name, b.name))
+      .map(({ name, ...file }): FileImportReport => {
+        if ('error' in file) return { name, ok: false, error: file.error }
+        const converted = converter.importFile(file.text)
+        if (!converted.ok) return { name, ok: false, error: converted.error }
+        const imported = addConverted(json, converted.entries)
+        json = imported.json
+        return { name, ok: true, report: imported.report }
+      })
+    if (json !== before) this.writeJson(json)
+    return reports
   }
 
   /**
    * Adds converted entries to the Library under the duplicate rule (ADR-0020), writing `library.json` once: an entry
    * identical to a Stat Block there is skipped as "Already in the Library", and a taken name is added as a copy, so
    * nothing in the Library is overwritten. Web URL images stay as they are for the next Reload to download and shrink
-   * (ADR-0012). Every import, from a file or from Open5e on the web, comes through here.
+   * (ADR-0012). Every import, from files or from Open5e on the web, follows this rule.
    */
   importConverted(entries: ConvertedEntry[]): ImportReport {
-    const imported = entries.filter((e) => e.statBlock)
     const before = this.readJson()
-    // The converter's id is made from the entry's name; leaving it out lets the Library make it from the final name,
-    // so a copy gets "goblin-copy" rather than keeping a free "goblin" next to the DM's own Goblin with another id.
-    const { json, outcomes } = importStatBlocks(
-      before,
-      imported.map((e) => withoutId(e.statBlock!)),
-    )
+    const { json, report } = addConverted(before, entries)
     if (json !== before) this.writeJson(json)
-    const report: ImportReport = { added: [], skipped: [] }
-    for (const entry of entries) if (!entry.statBlock) report.skipped.push({ index: entry.index, label: entry.label, reason: entry.skipped ?? 'Skipped' })
-    imported.forEach((entry, i) => {
-      const outcome = outcomes[i]!
-      if (outcome.kind === 'added') report.added.push({ index: entry.index, label: entry.label, id: outcome.id, name: outcome.name, notes: entry.notes })
-      else if (outcome.kind === 'rejected') report.skipped.push({ index: entry.index, label: entry.label, reason: outcome.message })
-      else report.skipped.push({ index: entry.index, label: entry.label, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
-    })
-    report.skipped.sort((a, b) => a.index - b.index)
     return report
   }
 
@@ -286,6 +284,39 @@ export class LibraryStore {
     if (imageNeedsPreparing(image)) throw new Error(`The image of "${statBlockId}" is not ready yet`)
     return new Uint8Array(readFileSync(this.inside(image)))
   }
+}
+
+/** Name order as a file dialog shows it: ignoring case, and numbers by value ("part 2" before "part 10"). */
+const byFileName = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })
+
+/** Reads a file the DM picked to import; one that cannot be read carries its error, so the other files still come in. */
+export function readPickedFile(path: string): PickedFile {
+  try {
+    return { name: basename(path), text: readFileSync(path, 'utf8') }
+  } catch (error) {
+    return { name: basename(path), error: `Could not read the file: ${(error as Error).message}` }
+  }
+}
+
+/** `importConverted` without the write: the Library's text after adding the entries, and the per-entry report. */
+function addConverted(before: string, entries: ConvertedEntry[]): { json: string; report: ImportReport } {
+  const imported = entries.filter((e) => e.statBlock)
+  // The converter's id is made from the entry's name; leaving it out lets the Library make it from the final name,
+  // so a copy gets "goblin-copy" rather than keeping a free "goblin" next to the DM's own Goblin with another id.
+  const { json, outcomes } = importStatBlocks(
+    before,
+    imported.map((e) => withoutId(e.statBlock!)),
+  )
+  const report: ImportReport = { added: [], skipped: [] }
+  for (const entry of entries) if (!entry.statBlock) report.skipped.push({ index: entry.index, label: entry.label, reason: entry.skipped ?? 'Skipped' })
+  imported.forEach((entry, i) => {
+    const outcome = outcomes[i]!
+    if (outcome.kind === 'added') report.added.push({ index: entry.index, label: entry.label, id: outcome.id, name: outcome.name, notes: entry.notes })
+    else if (outcome.kind === 'rejected') report.skipped.push({ index: entry.index, label: entry.label, reason: outcome.message })
+    else report.skipped.push({ index: entry.index, label: entry.label, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
+  })
+  report.skipped.sort((a, b) => a.index - b.index)
+  return { json, report }
 }
 
 const withoutId = ({ id: _id, ...fields }: StatBlock) => fields
