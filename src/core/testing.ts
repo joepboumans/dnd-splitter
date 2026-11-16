@@ -1,4 +1,5 @@
 // Test fixtures: tiny but valid-looking image headers and .dd2vtt files.
+import { strFromU8, strToU8, unzipSync } from 'fflate'
 
 /** A PNG with the given size. Only the signature and IHDR are real; enough for header parsing. */
 export function fakePng(width: number, height: number): Uint8Array {
@@ -53,4 +54,31 @@ export function fakeDd2vtt(opts: {
     image: Buffer.from(png).toString('base64'),
   }
   return new TextEncoder().encode(JSON.stringify(json))
+}
+
+/**
+ * A Project saved now, unzipped and laid out as format 11 stored it, for tests that open older Projects: one Map image
+ * named by `mapFile` and no Map Pieces (ADR-0017). Change the state and `formatVersion` further for older formats.
+ */
+export function format11Files(saved: Uint8Array): Record<string, Uint8Array> {
+  const files = unzipSync(saved)
+  const json = JSON.parse(strFromU8(files['project.json']))
+  const { mapId: _mapId, ...state } = json.state
+  const withoutPieces = (s: Record<string, unknown> | null) => {
+    if (!s) return s
+    const { pieces: _pieces, ...rest } = s
+    return rest
+  }
+  const images = Object.keys(files).filter((name) => name.startsWith('map-images/'))
+  if (images.length > 1) throw new Error('A format 11 Project holds one Map image')
+  let mapFile: string | null = null
+  if (images[0]) {
+    mapFile = `map${images[0].slice(images[0].lastIndexOf('.'))}`
+    files[mapFile] = files[images[0]]
+    delete files[images[0]]
+  }
+  files['project.json'] = strToU8(
+    JSON.stringify({ ...json, formatVersion: 11, mapFile, state: { ...state, prep: withoutPieces(state.prep), sent: withoutPieces(state.sent) } }),
+  )
+  return files
 }

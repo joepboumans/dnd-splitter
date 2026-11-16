@@ -26,7 +26,7 @@ const room: AreaView = {
 function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNullable<DmScreenModel['map']> } {
   return {
     projectName: 'Test',
-    map: { imageId: 'map-1', mime: 'image/png', width: 1000, height: 1000 },
+    map: { id: 'map-1', x: 0, y: 0, width: 1000, height: 1000, pieces: [] },
     calibration: { pixelsPerSquare: PPS, offsetX: 0, offsetY: 0 },
     areas: [room],
     tokens: [],
@@ -36,7 +36,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080 },
     gridOverlay: { dm: true, player: false },
     backdrop: { colour: null, custom: false },
-    mapPixelsNeeded: false,
+    mapPixelsNeeded: [],
     canUndo: false,
     canRedo: false,
     unsent: { count: 0, nothingSent: false, areaIds: [], removed: 0, tokenIds: [], removedTokens: 0, calibration: false, playerViewport: false, gridOverlay: false, backdrop: false },

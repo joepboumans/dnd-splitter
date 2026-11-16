@@ -1,19 +1,24 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 11
+export const FORMAT_VERSION = 12
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
+
+/** The one Map image a file before format 12 held, by its id. */
+type OldMap = { imageId: string } | null
 
 /**
  * `MIGRATIONS[n]` turns format `n` state into format `n + 1`. Reading a file runs every step from its version up
  * to FORMAT_VERSION, so callers only ever see current-format state.
  */
-const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => StoredState> = {
+const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredState> = {
   // Format 2 saves the last Send (ADR 0006). Format 1 did not, so treat what the Project held as what players had
   // seen; with no Map there was nothing to see.
-  1: (state, hasMap) => {
+  1: (state, map) => {
+    const hasMap = !!map
     const prep = state.prep as { calibration: unknown; areas: unknown }
     const gridOverlay = state.gridOverlay as { player: boolean }
     const sent = hasMap
@@ -104,45 +109,68 @@ const MIGRATIONS: Record<number, (state: StoredState, hasMap: boolean) => Stored
     }
     return { ...state, idCounter, prep: { ...prep, combat: { ...combat, combatants, ...(groups.length ? { groups } : {}) } } }
   },
+  // Format 12 builds the Map from Map Pieces (ADR-0017), each image stored on its own. The one Map image becomes the
+  // first Map Piece, lying pixel for pixel on the Grid it was calibrated with, so nothing on the Map moves.
+  11: (state, map) => {
+    const prep = state.prep as { calibration: unknown }
+    const sent = state.sent as { calibration: unknown } | null
+    if (!map) return { ...state, mapId: null, prep: { ...prep, pieces: [] }, sent: sent && { ...sent, pieces: [] } }
+    const idCounter = (state.idCounter as number) + 1
+    const piece = (calibration: unknown) => ({
+      id: `mappiece-${idCounter}`,
+      name: state.projectName,
+      imageId: map.imageId,
+      calibration: structuredClone(calibration),
+      col: 0,
+      row: 0,
+      rotation: 0,
+    })
+    return {
+      ...state,
+      idCounter,
+      mapId: map.imageId,
+      prep: { ...prep, pieces: [piece(prep.calibration)] },
+      sent: sent && { ...sent, pieces: [piece(sent.calibration)] },
+    }
+  },
 }
 
-function migrate(state: StoredState, fromVersion: number, hasMap: boolean): StoredState {
+function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {
   let migrated = state
-  for (let version = fromVersion; version < FORMAT_VERSION; version++) migrated = MIGRATIONS[version](migrated, hasMap)
+  for (let version = fromVersion; version < FORMAT_VERSION; version++) migrated = MIGRATIONS[version](migrated, map)
   return migrated
 }
 
 const PROJECT_JSON = 'project.json'
 /** Token Images live in this folder of the zip, one `<id>.webp` each (ADR-0012). */
 const TOKEN_IMAGES_DIR = 'token-images/'
+/** Map Piece images live in this folder, one `<id>.<ext>` each (ADR-0017). */
+const MAP_IMAGES_DIR = 'map-images/'
 const EXTENSION_BY_MIME: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 export interface ProjectFile<State> {
   /** Already migrated to FORMAT_VERSION. */
   state: State
-  mapImage: Uint8Array | null
+  /** Map Piece images by id. */
+  mapImages: Record<string, Uint8Array>
   /** Token Images by id. */
   tokenImages: Record<string, Uint8Array>
 }
 
 /**
- * Writes a `.dndsplit` file: a zip holding the Project JSON plus a copy of the Map image (ADR-0005) and of each
- * Token Image (WebP, by id).
+ * Writes a `.dndsplit` file: a zip holding the Project JSON plus a copy of each Map Piece image (ADR-0005,
+ * ADR-0017) and of each Token Image (WebP), by id.
  */
 export function writeProjectFile<State>(
   state: State,
-  mapImage: { bytes: Uint8Array; mime: string } | null,
+  mapImages: Record<string, { bytes: Uint8Array; mime: string }> = {},
   tokenImages: Record<string, Uint8Array> = {},
 ): Uint8Array {
   const files: Record<string, Uint8Array> = {}
   for (const [id, bytes] of Object.entries(tokenImages)) files[`${TOKEN_IMAGES_DIR}${id}.webp`] = bytes
-  let mapFile: string | null = null
-  if (mapImage) {
-    mapFile = `map.${EXTENSION_BY_MIME[mapImage.mime] ?? 'bin'}`
-    // Images are already compressed; storing them avoids slow, pointless deflate on every autosave.
-    files[mapFile] = mapImage.bytes
-  }
-  files[PROJECT_JSON] = strToU8(JSON.stringify({ formatVersion: FORMAT_VERSION, mapFile, state }))
+  // Images are already compressed; storing them avoids slow, pointless deflate on every autosave.
+  for (const [id, { bytes, mime }] of Object.entries(mapImages)) files[`${MAP_IMAGES_DIR}${id}.${EXTENSION_BY_MIME[mime] ?? 'bin'}`] = bytes
+  files[PROJECT_JSON] = strToU8(JSON.stringify({ formatVersion: FORMAT_VERSION, state }))
   return zipSync(
     Object.fromEntries(Object.entries(files).map(([name, data]) => [name, [data, { level: name === PROJECT_JSON ? 6 : 0 }]])),
   )
@@ -161,11 +189,17 @@ export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   if (json.formatVersion > FORMAT_VERSION) {
     throw new Error(`This Project was saved by a newer version of DnD Splitter (format ${json.formatVersion})`)
   }
-  const mapImage = typeof json.mapFile === 'string' ? files[json.mapFile] : null
-  if (typeof json.mapFile === 'string' && !mapImage) throw new Error('Project file is missing its Map image')
+  // Before format 12 a Project held one Map image, named by `mapFile`.
+  const oldMapImage = typeof json.mapFile === 'string' ? files[json.mapFile] : null
+  if (typeof json.mapFile === 'string' && !oldMapImage) throw new Error('Project file is missing its Map image')
+  const oldMap = oldMapImage ? { imageId: mapImageId(oldMapImage) } : null
   const tokenImages: Record<string, Uint8Array> = {}
+  const mapImages: Record<string, Uint8Array> = oldMap ? { [oldMap.imageId]: oldMapImage! } : {}
   for (const [name, data] of Object.entries(files)) {
     if (name.startsWith(TOKEN_IMAGES_DIR) && name.endsWith('.webp')) tokenImages[name.slice(TOKEN_IMAGES_DIR.length, -'.webp'.length)] = data
+    if (name.startsWith(MAP_IMAGES_DIR) && name.includes('.', MAP_IMAGES_DIR.length)) {
+      mapImages[name.slice(MAP_IMAGES_DIR.length, name.lastIndexOf('.'))] = data
+    }
   }
-  return { state: migrate(json.state, json.formatVersion, !!mapImage) as State, mapImage, tokenImages }
+  return { state: migrate(json.state, json.formatVersion, oldMap) as State, mapImages, tokenImages }
 }

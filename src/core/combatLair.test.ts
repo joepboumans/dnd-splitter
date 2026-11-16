@@ -1,9 +1,9 @@
 // Reactions, legendary actions and the Lair Combatant (ADR-0013), through the Session.
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng } from './testing'
+import { fakePng, format11Files } from './testing'
 import type { CombatantView } from './types'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
@@ -308,7 +308,7 @@ describe('saving, Revert and older Projects', () => {
 
   it('opens a format 8 Project with no lair actions', () => {
     const session = arena()
-    const files = unzipSync(session.save())
+    const files = format11Files(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
     const { combat: _c, pcs: _p, tokenHp: _h, lairActions: _l, ...v8Prep } = json.state.prep
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 8, state: { ...json.state, prep: v8Prep } }))

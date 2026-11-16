@@ -264,7 +264,6 @@ export function App() {
         }
         view.setModel(m)
       }),
-      api.onMapImage((image) => view.setMapImage(image)),
       api.onStatus(setStatus),
     ]
     view.init().then(() => api.ready())
