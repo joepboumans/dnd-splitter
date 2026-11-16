@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Spell } from '../../../core/library'
 import type { Command, DmScreenModel, Point, ShapeInput, UnsentChanges } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView } from '../../../shared/api'
 import { api } from '../api'
@@ -11,7 +12,8 @@ import { StartCombatDialog } from './StartCombatDialog'
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelection, selectAreas, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
 import type { Placing } from './tools'
-import { PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
+import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
+import { pickSpell, recentSpellCommand, spellCaster, toolAfterEscape } from './spellSearch'
 import { ContextPanel } from './panels'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
@@ -63,7 +65,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal)' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
-      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select, clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell picked in the Spell search goes back to its Effect Marker tool), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
@@ -97,6 +99,11 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Drag (Effect Marker tool)', action: 'From the Origin: place an Effect Marker; length sets size, direction sets rotation. Shift: Off-Grid with free rotation' },
       { keys: 'Click (Effect Marker tool)', action: 'Place an Effect Marker at the default size' },
+      {
+        keys: 'Spell search (Effect Marker tool)',
+        action: 'Type in the side panel\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or a click places the top or picked one. Empty, it lists this Project\'s recent Spells first. Esc goes back to the Effect Marker tool',
+        detail: 'Searches the SRD 5.1 spells with an area plus your Library\'s Spells. Cones and lines start at the selected Token, or in Combat at the Token whose turn it is; otherwise everything follows the mouse.',
+      },
       { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Drag end handle / edge', action: 'Resize and turn an Effect Marker (a Sphere by its edge)' },
       { keys: 'R / Shift+R', action: 'Rotate the selected Effect Marker 15° / -15°' },
@@ -177,6 +184,10 @@ export function App() {
   const [placing, setPlacing] = useState<Placing | null>(null)
   /** The area the Place Area tool places, picked from a Token's Stat Block. */
   const [placingEffect, setPlacingEffect] = useState<PlacingEffect | null>(null)
+  const placingEffectRef = useRef(placingEffect)
+  placingEffectRef.current = placingEffect
+  /** The Library's own Spells, for the Spell search and Stat Blocks' "place" buttons (ADR-0022). */
+  const [librarySpells, setLibrarySpells] = useState<Spell[]>([])
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
@@ -234,6 +245,8 @@ export function App() {
       },
       /** One area per "place" button: the new marker is selected so its duration can be changed at once. */
       onAreaPlaced(markerId) {
+        const recent = placingEffectRef.current && recentSpellCommand(placingEffectRef.current)
+        if (recent) dispatch(recent)
         setSelection(selectMarker(markerId))
         setTool('select')
       },
@@ -292,6 +305,26 @@ export function App() {
     setPlacingEffect({ effect, casterTokenId })
     setTool('area')
   }, [])
+  /** A Spell picked in the Spell search: placed from `spellCaster`, Esc going back to the Effect Marker tool. */
+  const placeSpell = useCallback((spell: Spell) => {
+    const from = toolRef.current
+    if (!isMarkerTool(from)) return
+    setPlacingEffect(pickSpell(spell, spellCaster(selectionRef.current, modelRef.current?.combat ?? null), from))
+    setTool('area')
+  }, [])
+  // The Library's Spells: read on start, and again when an Effect Marker tool is picked or the Library drawer closes,
+  // so Spells added or edited there are found.
+  const markerToolActive = isMarkerTool(tool)
+  useEffect(() => {
+    if (libraryOpen) return
+    let current = true
+    void api.loadLibrary().then((r) => {
+      if (current && r.ok) setLibrarySpells(r.library.spells)
+    })
+    return () => {
+      current = false
+    }
+  }, [libraryOpen, markerToolActive])
   // Leaving the Place Token tool drops the picked Stat Block.
   useEffect(() => {
     if (tool !== 'token') setPlacing(null)
@@ -372,7 +405,7 @@ export function App() {
         dispatch({ type: 'redo' })
       } else if (e.key === 'Escape') {
         viewRef.current?.cancelDraft()
-        if (isMarkerTool(toolRef.current) || toolRef.current === 'token' || toolRef.current === 'area') setTool('select')
+        setTool(toolAfterEscape(toolRef.current, placingEffectRef.current))
         setCalibrationPoints([])
         setSelection(emptySelection)
       } else if (e.key === 'Enter') {
@@ -549,6 +582,7 @@ export function App() {
           </button>
         </div>
       </header>
+      <LibrarySpellsContext.Provider value={librarySpells}>
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
         {tracker.open && model && (
@@ -612,6 +646,8 @@ export function App() {
                   placing={placing}
                   newAreaInverse={newAreaInverse}
                   setNewAreaInverse={setNewAreaInverse}
+                  librarySpells={librarySpells}
+                  onPickSpell={placeSpell}
                   onCalibrated={() => {
                     setCalibrationPoints([])
                     setTool('select')
@@ -628,6 +664,7 @@ export function App() {
           )}
         </div>
       </main>
+      </LibrarySpellsContext.Provider>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (
         <PlayerScreenDialog

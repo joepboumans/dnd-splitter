@@ -292,3 +292,11 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .lair-actions .lair-action-name { flex: 1; min-width: 0; }
 .lair-actions textarea { flex: 1 1 100%; resize: vertical; }
 .lair-action-new { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.spell-search { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.spell-results { max-height: 50vh; overflow-y: auto; }
+.spell-results li { padding: 0; }
+.spell-result { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; background: none; border: 1px solid transparent; padding: 3px 6px; }
+.spell-result:hover, .spell-result:focus-visible { border-color: var(--gold); }
+.spell-result .swatch { flex: none; margin-top: 2px; }
+.spell-name { flex: 1; min-width: 0; }
+.spell-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

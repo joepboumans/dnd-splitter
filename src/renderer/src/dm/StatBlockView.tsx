@@ -1,7 +1,7 @@
 import { Fragment, useContext } from 'react'
 import { Crosshair } from 'lucide-react'
 import { areaEffectsOf, type AreaEffect } from '../../../core/areaEffects'
-import { PlaceEffectContext } from './placeEffect'
+import { LibrarySpellsContext, PlaceEffectContext } from './placeEffect'
 import { ABILITIES, abilityModifier, formatBonus, type FeatureSection, type StatBlock, type StatBlockFeature } from '../../../core/library'
 
 export const SIZE_NAMES: Record<StatBlock['size'], string> = {
@@ -128,7 +128,7 @@ export function StatBlockView({ statBlock, imageUrl, casterTokenId }: { statBloc
 
 /** One button per area a feature can place: the action itself, or each area spell its Spellcasting lists. */
 function PlaceButtons({ feature, onPlace }: { feature: StatBlockFeature; onPlace: (effect: AreaEffect) => void }) {
-  const effects = areaEffectsOf(feature)
+  const effects = areaEffectsOf(feature, useContext(LibrarySpellsContext))
   if (!effects.length) return null
   return (
     <span className="sb-place">

@@ -16,7 +16,7 @@ export const MARKER_TOOLS: readonly EffectKind[] = ['sphere', 'cone', 'line', 'c
 
 export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' }
 
-const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Esc returns to Select.'
+const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Or search a Spell below and pick it to place its area. Esc returns to Select.'
 
 /** The rail's tools top to bottom, in groups. Calibrate is the last group and sits apart at the bottom, above the help button. */
 export const RAIL_GROUPS: ToolInfo[][] = [
