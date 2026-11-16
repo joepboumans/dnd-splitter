@@ -116,9 +116,10 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
     const sent = state.sent as { calibration: unknown } | null
     if (!map) return { ...state, mapId: null, prep: { ...prep, pieces: [] }, sent: sent && { ...sent, pieces: [] } }
     const idCounter = (state.idCounter as number) + 1
+    const name = typeof state.projectName === 'string' && state.projectName.trim() ? state.projectName : 'Map Piece 1'
     const piece = (calibration: unknown) => ({
       id: `mappiece-${idCounter}`,
-      name: state.projectName,
+      name,
       imageId: map.imageId,
       calibration: structuredClone(calibration),
       col: 0,
