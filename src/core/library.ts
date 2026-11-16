@@ -447,20 +447,25 @@ export function sameStatBlock(a: StatBlock, b: StatBlock): boolean {
   return comparable(a) === comparable(b)
 }
 
-/** The skip reason an import reports for an entry identical to a Stat Block already in the Library. */
-export const ALREADY_IN_LIBRARY = 'Already in the Library'
-
 /** What an import did with one entry. */
 export type ImportOutcome =
   | { kind: 'added'; id: string; name: string }
   /** Identical to the Stat Block with this id, so not added. */
   | { kind: 'already'; id: string }
+  /** Identical to the Stat Block with this id, so not added, but that Stat Block had no `source` and took this one's (ADR-0023). */
+  | { kind: 'sourceAdded'; id: string }
   | { kind: 'rejected'; message: string }
+
+/** The skip reasons an import reports for an entry identical to a Stat Block already in the Library. */
+export const DUPLICATE_REASONS: Record<Extract<ImportOutcome['kind'], 'already' | 'sourceAdded'>, string> = {
+  already: 'Already in the Library',
+  sourceAdded: 'Already in the Library, source added',
+}
 
 /**
  * Adds imported Stat Blocks to the Library under the duplicate rule (ADR-0020): an entry identical to a Stat Block
  * already there (or added earlier in the same import) is skipped, filling in that Stat Block's `source` when it has
- * none; one that differs but has a taken name is added as a copy; an invalid one is rejected with the loading message.
+ * none (reported as `sourceAdded`, ADR-0023); one that differs but has a taken name is added as a copy; an invalid one is rejected with the loading message.
  */
 export function importStatBlocks(json: string, entries: unknown[]): { json: string; outcomes: ImportOutcome[] } {
   const root = editableRoot(json)
@@ -475,6 +480,7 @@ export function importStatBlocks(json: string, entries: unknown[]): { json: stri
       if (existing.source === undefined && checked.source !== undefined) {
         ;(written as Record<string, unknown>).source = checked.source
         existing.source = checked.source
+        return { kind: 'sourceAdded', id: existing.id }
       }
       return { kind: 'already', id: existing.id }
     }

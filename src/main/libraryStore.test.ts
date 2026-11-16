@@ -230,12 +230,22 @@ describe('LibraryStore', () => {
       expect(report).toEqual({
         added: [],
         skipped: [
-          { index: 0, label: 'Goblin', reason: 'Already in the Library' },
-          { index: 1, label: 'Wolf', reason: 'Already in the Library' },
+          { index: 0, label: 'Goblin', reason: 'Already in the Library', duplicate: 'already' },
+          { index: 1, label: 'Wolf', reason: 'Already in the Library', duplicate: 'already' },
           { index: 2, label: 'Ghost', reason: 'Has no usable AC' },
         ],
       })
       expect(readJson()).toEqual(before)
+    })
+
+    it('reports an identical entry that fills in a missing source as "Already in the Library, source added" (ADR-0023)', () => {
+      write([goblin])
+      const sourced = JSON.stringify({ monster: [{ name: 'Goblin', size: ['S'], ac: [15], hp: { average: 7 }, speed: { walk: 30 }, source: 'MM', page: 166 }] })
+
+      const report = new LibraryStore(folder).importFile(fivetools, sourced)
+
+      expect(report).toEqual({ added: [], skipped: [{ index: 0, label: 'Goblin', reason: 'Already in the Library, source added', duplicate: 'sourceAdded' }] })
+      expect(readJson().statBlocks).toEqual([{ ...goblin, source: 'MM · p. 166' }])
     })
 
     it('changes nothing when the import file or the Library is unusable', () => {

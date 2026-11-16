@@ -2,7 +2,6 @@ import { FileDown, FileUp, Globe, ListChecks, X } from 'lucide-react'
 import { useState } from 'react'
 import { CONVERTERS } from '../../../core/converters'
 import type { ImportReport } from '../../../core/converters/converter'
-import { ALREADY_IN_LIBRARY } from '../../../core/library'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { Open5eImportDialog } from './Open5eImportDialog'
@@ -140,7 +139,8 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
       </div>
     )
   const { added, skipped } = outcome.report
-  const already = skipped.filter((s) => s.reason === ALREADY_IN_LIBRARY).length
+  const already = skipped.filter((s) => s.duplicate).length
+  const sourcesAdded = skipped.filter((s) => s.duplicate === 'sourceAdded').length
   const otherSkips = skipped.length - already
   return (
     <div className="library-report">
@@ -148,7 +148,7 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
         <span>
           {[
             `Imported ${plural(added.length, 'Stat Block')}`,
-            already ? `${already} already in the Library` : '',
+            already ? `${already} already in the Library${sourcesAdded ? ` (${plural(sourcesAdded, 'source')} added)` : ''}` : '',
             otherSkips ? `skipped ${otherSkips}` : '',
           ]
             .filter(Boolean)
@@ -165,8 +165,8 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
         ))}
         {skipped.map((s) => (
           <li key={`s${s.index}`}>
-            <span className={s.reason === ALREADY_IN_LIBRARY ? undefined : 'error'}>{s.label}</span>
-            <span className="muted">{s.reason === ALREADY_IN_LIBRARY ? s.reason : `Skipped: ${s.reason}`}</span>
+            <span className={s.duplicate ? undefined : 'error'}>{s.label}</span>
+            <span className="muted">{s.duplicate ? s.reason : `Skipped: ${s.reason}`}</span>
           </li>
         ))}
       </ul>

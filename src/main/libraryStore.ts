@@ -2,9 +2,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:
 import { join, resolve, sep } from 'node:path'
 import {
   addStatBlocks,
-  ALREADY_IN_LIBRARY,
   type AddedStatBlocks,
   deleteStatBlock,
+  DUPLICATE_REASONS,
   duplicateStatBlock,
   emptyLibraryJson,
   imageNeedsPreparing,
@@ -220,7 +220,8 @@ export class LibraryStore {
     imported.forEach((entry, i) => {
       const outcome = outcomes[i]!
       if (outcome.kind === 'added') report.added.push({ index: entry.index, label: entry.label, id: outcome.id, name: outcome.name, notes: entry.notes })
-      else report.skipped.push({ index: entry.index, label: entry.label, reason: outcome.kind === 'already' ? ALREADY_IN_LIBRARY : outcome.message })
+      else if (outcome.kind === 'rejected') report.skipped.push({ index: entry.index, label: entry.label, reason: outcome.message })
+      else report.skipped.push({ index: entry.index, label: entry.label, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
     })
     report.skipped.sort((a, b) => a.index - b.index)
     return report

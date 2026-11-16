@@ -142,7 +142,7 @@ describe('the duplicate rule for imports (ADR-0020)', () => {
   it('skips an entry identical to one in the Library, adds one that differs as a copy, and a new one as it is', () => {
     const json = library([full, { name: 'Broken' }])
 
-    const result = importStatBlocks(json, [{ ...incoming, source: 'SRD 5.1' }, { ...incoming, hp: 9 }, { ...incoming, name: 'Wolf' }, { name: 'No size' }])
+    const result = importStatBlocks(json, [incoming, { ...incoming, hp: 9 }, { ...incoming, name: 'Wolf' }, { name: 'No size' }])
 
     expect(result.outcomes).toEqual([
       { kind: 'already', id: 'goblin' },
@@ -161,7 +161,10 @@ describe('the duplicate rule for imports (ADR-0020)', () => {
       { ...incoming, name: 'Wolf', source: 'SRD 5.1' },
     ])
 
-    expect(result.outcomes.map((o) => o.kind)).toEqual(['already', 'already'])
+    expect(result.outcomes).toEqual([
+      { kind: 'sourceAdded', id: 'goblin' },
+      { kind: 'already', id: 'wolf' },
+    ])
     expect(entries(result.json).map((e) => e.source)).toEqual(['SRD 5.1', 'Mine'])
   })
 

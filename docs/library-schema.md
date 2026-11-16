@@ -129,7 +129,8 @@ plus notes on what the format cannot hold.
 - Duplicates (ADR-0020): an entry identical to a Stat Block already in the Library, or to one added earlier in the
   same import, is skipped and reported as "Already in the Library". Identical means every field the same apart from
   `id`, `source` and `image`, with names matched ignoring case and a "(copy)" suffix, so importing the same file
-  again adds nothing and never a second copy. An identical entry fills in the `source` of a Stat Block that has none.
+  again adds nothing and never a second copy. An identical entry fills in the `source` of a Stat Block that has none,
+  reported as "Already in the Library, source added" (ADR-0023).
 - Image web URLs in an imported file are kept, and the next Reload downloads and shrinks them like any Token Image.
 - **5etools**: reads a `{ "monster": [...] }` file, as 5etools homebrew uses. Tagged text such as `{@hit 4}` becomes
   plain text, and spellcasting becomes a trait or action. Fluff, extra sizes, mythic actions, variants and pointers
