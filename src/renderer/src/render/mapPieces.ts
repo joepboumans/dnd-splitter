@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js'
+import { Container, Graphics, Sprite, type Texture } from 'pixi.js'
 import type { MapInfo, MapPieceView } from '../../../core/types'
 import type { MapImage } from '../../../shared/api'
 import { api } from '../api'
@@ -20,7 +20,7 @@ export class MapPieceLayer {
   readonly view = new Container()
   private readonly gaps = new Graphics()
   private readonly sprites = new Container()
-  private readonly textures = new Map<string, Texture | 'loading' | 'failed'>()
+  private readonly textures = new Map<string, TextureEntry>()
   private last: { map: MapInfo | null; backdrop: string | null } = { map: null, backdrop: null }
   /** What was last drawn, so a model that changes nothing here (an Effect Marker dragged) does not rebuild it. */
   private drawnKey = ''
@@ -49,31 +49,44 @@ export class MapPieceLayer {
     this.view.destroy({ children: true })
   }
 
+  /**
+   * The piece's texture, or null while it loads. Each request is its own entry: a fetch that returns after its entry
+   * was freed or replaced destroys what it loaded, so an image freed while loading and wanted again loads only once
+   * into the layer. An image that failed to load is tried again the next time it is drawn.
+   */
   private texture(piece: MapPieceView): Texture | null {
     const known = this.textures.get(piece.imageId)
-    if (known instanceof Texture) return known
-    if (known === 'loading' || known === 'failed') return null
-    this.textures.set(piece.imageId, 'loading')
+    if (known && !known.failed) return known.texture
+    const entry: TextureEntry = { texture: null, failed: false }
+    this.textures.set(piece.imageId, entry)
     fetchMapImage(piece.imageId, piece.mime)
       .then(loadMapTexture)
       .then(
         (texture) => {
-          if (this.textures.get(piece.imageId) !== 'loading') return texture.destroy(true)
-          this.textures.set(piece.imageId, texture)
+          if (this.textures.get(piece.imageId) !== entry) return texture.destroy(true)
+          entry.texture = texture
           this.draw(this.last.map, this.last.backdrop, true)
         },
-        () => this.textures.set(piece.imageId, 'failed'),
+        () => {
+          entry.failed = true
+        },
       )
     return null
   }
 
   private freeUnused(used: Set<string>) {
-    for (const [imageId, texture] of this.textures) {
+    for (const [imageId, entry] of this.textures) {
       if (used.has(imageId)) continue
-      if (texture instanceof Texture) texture.destroy(true)
+      entry.texture?.destroy(true)
       this.textures.delete(imageId)
     }
   }
+}
+
+/** One request for a Map Piece image: its texture once loaded. */
+interface TextureEntry {
+  texture: Texture | null
+  failed: boolean
 }
 
 /** A Map Piece's image with its Calibration offset at its origin, scaled and turned about that point. */
