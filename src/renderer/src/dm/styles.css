@@ -192,12 +192,22 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .group-header .row-init .initiative { width: 3.2em; }
 .tracker-row.dead { opacity: 0.5; }
 .tracker-row.dead .row-name { text-decoration: line-through; }
-.tracker-row.dragging, .setup-row.dragging { opacity: 0.4; }
-/* The grip a row is dragged by (ADR-0016). */
-.drag-grip { flex: none; width: 1em; cursor: grab; color: var(--muted); user-select: none; text-align: center; letter-spacing: -0.3em; }
+/* The Grip a row or Group is dragged by, and the drag itself (ADR-0018): the lifted row follows the pointer with a
+   shadow, the others slide aside; a dragged Group shows as its header. */
+.drag-grip { flex: none; width: 1em; cursor: grab; color: var(--muted); user-select: none; text-align: center; letter-spacing: -0.3em; touch-action: none; }
+.drag-sliding, .drag-sliding * { cursor: grabbing; }
+.drag-sliding [data-drag-line] { transition: transform 150ms ease, margin-left 100ms ease; }
+.drag-sliding [data-drag-line].lifted { transition: margin-left 100ms ease; }
+[data-drag-line].lifted { position: relative; z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+.group-header.lifted { background: var(--panel-2); }
+.group-header.gap-inside { border-color: var(--accent); border-style: solid; color: var(--text); }
+/* The Group's outline takes in the gap: an accent edge down its header, members and the row that will join. */
+.in-gap-group { box-shadow: -3px 0 0 var(--accent); }
+[data-drag-line].lifted.in-gap-group { box-shadow: -3px 0 0 var(--accent), 0 6px 18px rgba(0, 0, 0, 0.45); }
+.group-collapsed { flex: none; white-space: nowrap; }
+.drag-hidden { display: none !important; }
 .drag-grip:hover { color: inherit; }
 .drag-grip:active { cursor: grabbing; }
-.drag-grip-gap { flex: none; width: 1em; }
 .tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--gold); }
 .tracker-row.pc .row-name { font-style: italic; }
 .tracker-row .saves-line { margin: 2px 0 0; color: var(--muted); }

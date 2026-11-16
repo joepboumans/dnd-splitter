@@ -210,23 +210,49 @@ describe("a Group's members (ADR-0015)", () => {
     expect(combat(session).combatants.every((c) => c.groupId === null)).toBe(true)
   })
 
-  it('dragging a member away from the rest takes it out and puts it right after the Group, wherever it was dropped', () => {
+  it('dragging a member out of its Group (ADR-0018) takes it out where it was dropped, keeping its initiative', () => {
     const session = groupedFight()
-    session.dispatch({ type: 'moveCombatant', combatantId: id(session, 'Goblin 1'), toIndex: 4 })
-    expect(order(session)).toEqual(['Wolf 1', 'Goblin 2', 'Goblin 1', 'Ogre 1', 'Aria'])
+    session.dispatch({ type: 'moveCombatant', combatantId: id(session, 'Goblin 1'), toIndex: 4, groupId: null })
+    expect(order(session)).toEqual(['Wolf 1', 'Goblin 2', 'Ogre 1', 'Aria', 'Goblin 1'])
     expect(groups(session)[0].members).toEqual(['Wolf 1', 'Goblin 2'])
+    expect(combat(session).combatants.find((c) => c.name === 'Goblin 1')).toMatchObject({ initiative: 10, groupId: null })
   })
 
-  it('dropping another Combatant between members puts it after the Group', () => {
+  it('a monster dragged into a Group joins it there, taking its initiative', () => {
     const session = groupedFight()
-    session.dispatch({ type: 'moveCombatant', combatantId: id(session, 'Aria'), toIndex: 1 })
-    expect(order(session)).toEqual(['Goblin 1', 'Wolf 1', 'Goblin 2', 'Aria', 'Ogre 1'])
+    session.dispatch({ type: 'setInitiative', combatantId: id(session, 'Ogre 1'), initiative: 3 })
+    session.dispatch({ type: 'moveCombatant', combatantId: id(session, 'Ogre 1'), toIndex: 1, groupId: combat(session).groups[0].id })
+    expect(groups(session)[0].members).toEqual(['Goblin 1', 'Ogre 1', 'Wolf 1', 'Goblin 2'])
+    expect(combat(session).combatants.find((c) => c.name === 'Ogre 1')!.initiative).toBe(10)
+  })
+
+  it('a drop that would split a Group, or put a PC in one, is refused', () => {
+    const session = groupedFight()
+    expect(() => session.dispatch({ type: 'moveCombatant', combatantId: id(session, 'Aria'), toIndex: 1 })).toThrow(/together/)
+    expect(() => session.dispatch({ type: 'moveCombatant', combatantId: id(session, 'Aria'), toIndex: 1, groupId: combat(session).groups[0].id })).toThrow(/monsters/)
+    expect(order(session)).toEqual(['Goblin 1', 'Wolf 1', 'Goblin 2', 'Ogre 1', 'Aria'])
   })
 
   it('reordering members within the Group keeps them in it', () => {
     const session = groupedFight()
     session.dispatch({ type: 'moveCombatant', combatantId: id(session, 'Goblin 2'), toIndex: 0 })
     expect(groups(session)[0].members).toEqual(['Goblin 2', 'Goblin 1', 'Wolf 1'])
+  })
+
+  it('a whole Group moves as one block, keeping its order, initiative and the active turn (ADR-0018)', () => {
+    const session = groupedFight()
+    session.dispatch({ type: 'nextTurn' })
+    expect(active(session)).toBe('Wolf 1')
+    session.dispatch({ type: 'moveGroup', groupId: combat(session).groups[0].id, toIndex: 2 })
+    expect(order(session)).toEqual(['Ogre 1', 'Aria', 'Goblin 1', 'Wolf 1', 'Goblin 2'])
+    expect(active(session)).toBe('Wolf 1')
+    expect(initiatives(session).slice(2)).toEqual([
+      ['Goblin 1', 10],
+      ['Wolf 1', 10],
+      ['Goblin 2', 10],
+    ])
+    session.dispatch({ type: 'undo' })
+    expect(order(session)).toEqual(['Goblin 1', 'Wolf 1', 'Goblin 2', 'Ogre 1', 'Aria'])
   })
 
   it('Ungroup splits it; members keep their initiative and places', () => {

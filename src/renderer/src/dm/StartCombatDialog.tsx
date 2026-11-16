@@ -2,7 +2,7 @@
 // highest first, Groups, the Lair and Add PC. The rules are in core/combatSetup.ts; this only draws them, dispatches
 // `addPc` from its Add PC box and `startCombat` on Begin.
 import { Castle, Dices, EyeOff, Group, Swords, Ungroup, User, UserPlus } from 'lucide-react'
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   addSetupPc,
   dropSetupRow,
@@ -14,6 +14,7 @@ import {
   setSetupInitiative,
   setTakesPart,
   setupLines,
+  setupDragRows,
   setupPcsWithoutInitiative,
   startCombatCommand,
   ungroupSetup,
@@ -21,11 +22,11 @@ import {
   type SetupGroupView,
   type SetupRow,
 } from '../../../core/combatSetup'
-import type { DropOn } from '../../../core/dragOrder'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { Dialog } from './dialogs'
 import { DragGrip } from './DragGrip'
+import { useRowDrag, type LineProps } from './rowDrag'
 import { clickModifiers, clickToSelect, type MultiSelection } from './multiSelect'
 
 const rollD20 = () => 1 + Math.floor(Math.random() * 20)
@@ -92,12 +93,10 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
       setError(null)
       return true
     })
-  // The row being dragged by its grip (ADR-0016); dropping it calls `dropSetupRow`.
-  const [dragged, setDragged] = useState<string | null>(null)
-  const drop = (on: DropOn) => {
-    if (dragged) change((s) => dropSetupRow(s, dragged, on))
-    setDragged(null)
-  }
+  // Dragging a row or a whole Group by its Grip (ADR-0018).
+  const listRef = useRef<HTMLUListElement>(null)
+  const drag = useRowDrag(listRef, setupDragRows(setup), (dragged, drop) => change((s) => dropSetupRow(s, dragged, drop)))
+  const draggedGroup = drag.dragged && 'groupId' in drag.dragged ? drag.dragged.groupId : null
   const missing = setupPcsWithoutInitiative(setup)
   const begin = () =>
     void dispatch(startCombatCommand(setup)).then((r) => {
@@ -124,7 +123,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
           Untick who sits this fight out; they wait under Not in combat. A row moves to its place by initiative when you leave its box; drag its grip (⋮⋮) to put it anywhere, and Begin keeps this order. Ctrl- or Shift-click
           monster names, then Group (G), to give them one initiative roll.
         </p>
-        <ul className="setup-rows" aria-label="Combatants">
+        <ul className={`setup-rows ${drag.listClass}`} aria-label="Combatants" ref={listRef}>
           {lines.map((l) =>
             l.kind === 'group' ? (
               <SetupGroupHeader
@@ -136,13 +135,16 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 onRename={(name) => change((s) => renameSetupGroup(s, l.group.id, name))}
                 onUngroup={() => change((s) => ungroupSetup(s, l.group.id))}
                 onTab={tabBetweenBoxes}
-                onDrop={() => drop({ groupId: l.group.id })}
+                gapInside={drag.gapGroup === l.group.id && !drag.isLifted(`group:${l.group.id}`)}
+                collapsed={draggedGroup === l.group.id}
+                lineProps={drag.lineProps(`group:${l.group.id}`)}
+                onGrip={(e) => drag.start(e, { groupId: l.group.id })}
               />
             ) : (
               <SetupRowItem
                 key={l.row.id}
                 row={l.row}
-                inGroup={l.inGroup}
+                inGroup={drag.isLifted(`row:${l.row.id}`) ? !!drag.gapGroup : l.inGroup}
                 colour={tokenOf(l.row.id)?.colour ?? null}
                 unseen={tokenOf(l.row.id)?.visibleToPlayers === false}
                 picked={pickedIds.includes(l.row.id)}
@@ -152,10 +154,11 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 onLeave={(before) => change((s) => leaveSetupBox(s, l.row.id, before))}
                 onReroll={() => change((s) => rerollSetup(s, l.row.id, rollD20))}
                 onTab={tabBetweenBoxes}
-                dragging={dragged === l.row.id}
-                onDragStart={() => setDragged(l.row.id)}
-                onDragEnd={() => setDragged(null)}
-                onDrop={() => drop({ rowId: l.row.id })}
+                lifted={drag.isLifted(`row:${l.row.id}`)}
+                hidden={!!draggedGroup && l.row.groupId === draggedGroup}
+                inGapGroup={!!drag.gapGroup && (drag.isLifted(`row:${l.row.id}`) || l.row.groupId === drag.gapGroup)}
+                lineProps={drag.lineProps(`row:${l.row.id}`)}
+                onGrip={(e) => drag.start(e, { rowId: l.row.id })}
               />
             ),
           )}
@@ -253,10 +256,11 @@ function SetupRowItem({
   onLeave,
   onReroll,
   onTab,
-  dragging,
-  onDragStart,
-  onDragEnd,
-  onDrop,
+  lifted,
+  hidden,
+  inGapGroup,
+  lineProps,
+  onGrip,
 }: {
   row: SetupRow
   inGroup: boolean
@@ -269,15 +273,19 @@ function SetupRowItem({
   onLeave: (initiativeOnEntering: number | null) => void
   onReroll: () => void
   onTab: (e: KeyboardEvent<HTMLInputElement>) => void
-  dragging: boolean
-  onDragStart: () => void
-  onDragEnd: () => void
-  onDrop: () => void
+  /** Being dragged: it follows the pointer (ADR-0018). */
+  lifted: boolean
+  /** Its Group is being dragged and shows only as its header. */
+  hidden: boolean
+  /** It is in the Group a dragged row's gap is inside, or is that row: the Group's outline takes in the gap. */
+  inGapGroup: boolean
+  lineProps: LineProps
+  onGrip: (e: PointerEvent) => void
 }) {
-  const classes = ['setup-row', r.kind, inGroup && 'in-group', !r.takesPart && 'sits-out', picked && 'selected', dragging && 'dragging'].filter(Boolean).join(' ')
+  const classes = ['setup-row', r.kind, inGroup && 'in-group', !r.takesPart && 'sits-out', picked && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group'].filter(Boolean).join(' ')
   return (
-    <li className={classes} aria-label={r.name} data-row-id={r.id} {...dropZone(onDrop)}>
-      <DragGrip name={r.name} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+    <li className={classes} aria-label={r.name} data-row-id={r.id} {...lineProps}>
+      <DragGrip name={r.name} onPointerDown={onGrip} />
       <input type="checkbox" checked={r.takesPart} aria-label={`${r.name} takes part`} title="Takes part" onChange={(e) => onTakesPart(e.target.checked)} />
       {inGroup ? (
         <span className="setup-init-gap" />
@@ -331,7 +339,10 @@ function SetupGroupHeader({
   onRename,
   onUngroup,
   onTab,
-  onDrop,
+  gapInside,
+  collapsed,
+  lineProps,
+  onGrip,
 }: {
   group: SetupGroupView
   onInitiative: (n: number | null) => void
@@ -340,17 +351,22 @@ function SetupGroupHeader({
   onRename: (name: string) => void
   onUngroup: () => void
   onTab: (e: KeyboardEvent<HTMLInputElement>) => void
-  onDrop: () => void
+  /** A dragged row's gap is inside this Group: it joins on drop. */
+  gapInside: boolean
+  /** The Group itself is being dragged. */
+  collapsed: boolean
+  lineProps: LineProps
+  onGrip: (e: PointerEvent) => void
 }) {
   const [name, setName] = useState(group.name === group.defaultName ? '' : group.name)
   return (
     <li
-      className="group-header setup-group"
+      className={['group-header', 'setup-group', gapInside && 'gap-inside', collapsed && 'lifted'].filter(Boolean).join(' ')}
       aria-label={`Group ${group.name}`}
-      title="Drop a monster here to add it to the Group; a PC dropped here lands above it"
-      {...dropZone(onDrop)}
+      title="Drag a monster in between its members to add it; drag the Group's grip (⋮⋮) to move it whole"
+      {...lineProps}
     >
-      <span className="drag-grip-gap" />
+      <DragGrip name={`Group ${group.name}`} group onPointerDown={onGrip} />
       <span className="setup-check-gap" />
       <InitiativeBox value={group.initiative} label={`Initiative of ${group.name}`} allowEmpty={false} onSet={onInitiative} onLeave={onLeave} onTab={onTab} />
       <button className="icon small" aria-label={`Reroll ${group.name}`} title="Reroll: d20 + the members’ average modifier, rounded up" onClick={onReroll}>
@@ -370,6 +386,7 @@ function SetupGroupHeader({
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps this initiative" onClick={onUngroup}>
         <Ungroup size={12} /> Ungroup
       </button>
+      {collapsed && <span className="group-collapsed muted small">+{group.memberIds.length} members</span>}
     </li>
   )
 }
@@ -397,17 +414,6 @@ function AddPcRow({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
       </button>
     </li>
   )
-}
-
-/** Lets a dragged row be dropped on this line. */
-function dropZone(onDrop: () => void) {
-  return {
-    onDragOver: (e: DragEvent) => e.preventDefault(),
-    onDrop: (e: DragEvent) => {
-      e.preventDefault()
-      onDrop()
-    },
-  }
 }
 
 function signed(n: number): string {

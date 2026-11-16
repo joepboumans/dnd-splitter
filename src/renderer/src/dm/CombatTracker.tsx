@@ -2,14 +2,15 @@
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
 import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Group, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { HpBox, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, SavesLine, UsedTick } from './combatControls'
-import { dropCommand, isRowSelected, selectRow, trackerRows, type DropTarget, type TrackerRow } from './combatTrackerRules'
+import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConditionChips, EndedNotice } from './ConditionsEditor'
 import { DragGrip } from './DragGrip'
+import { useRowDrag, type LineProps } from './rowDrag'
 import type { Selection } from './selectTool'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
@@ -36,43 +37,61 @@ export interface CombatTrackerProps {
 export function CombatTracker({ model, dispatch, selection, setSelection, onTurn, onStartCombat, onGroup, canGroup, onClose, width }: CombatTrackerProps) {
   const { combat } = model
   const { rows, notInCombat } = trackerRows(model)
-  const [dragged, setDragged] = useState<CombatantView | null>(null)
-  const drop = (target: DropTarget) => {
-    const command = dragged && dropCommand(rows, dragged, target)
-    if (command) dispatch(command)
-    setDragged(null)
-  }
+  // Dragging a row or a whole Group by its Grip (ADR-0018); the players' strip changes only on the drop.
   const listRef = useRef<HTMLOListElement>(null)
+  const drag = useRowDrag(listRef, combat ? turnOrderDragRows(rows) : [], (dragged, drop) => void dispatch(dropCommand(dragged, drop)))
+  const draggedGroup = drag.dragged && 'groupId' in drag.dragged ? drag.dragged.groupId : null
   const activeKey = rows.find((r) => r.active)?.key ?? null
   // Keep the active row in view when the rows overflow and the tracker scrolls.
   useEffect(() => {
     if (!activeKey) return
     listRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [activeKey, rows.length])
-  const row = (r: TrackerRow, index: number | null, list: TrackerRow[]) => (
-    <TrackerRowItem
-      key={r.key}
-      row={r}
-      inCombat={!!combat}
-      selected={isRowSelected(selection, r)}
-      dragging={!!r.combatant && dragged?.id === r.combatant.id}
-      dispatch={dispatch}
-      onSelect={(e) => setSelection(selectRow(r, selection, list, clickModifiers(e)))}
-      onDragStart={index === null || !r.combatant ? undefined : () => setDragged(r.combatant)}
-      onDragEnd={() => setDragged(null)}
-      onDrop={index === null ? undefined : () => drop({ row: r })}
-    />
-  )
+  const row = (r: TrackerRow, inTurnOrder: boolean, list: TrackerRow[]) => {
+    const c = r.combatant
+    const key = c && inTurnOrder ? `row:${c.id}` : null
+    const lifted = !!key && drag.isLifted(key)
+    return (
+      <TrackerRowItem
+        key={r.key}
+        row={r}
+        inCombat={!!combat}
+        selected={isRowSelected(selection, r)}
+        lifted={lifted}
+        // While lifted, a row is shown in a Group only while its gap is inside one.
+        inGroup={lifted ? !!drag.gapGroup : !!r.group}
+        hidden={!!draggedGroup && r.group?.id === draggedGroup}
+        inGapGroup={!!drag.gapGroup && (lifted || r.group?.id === drag.gapGroup)}
+        lineProps={key ? drag.lineProps(key) : undefined}
+        dispatch={dispatch}
+        onSelect={(e) => setSelection(selectRow(r, selection, list, clickModifiers(e)))}
+        onGrip={c && key ? (e) => drag.start(e, { rowId: c.id }) : undefined}
+      />
+    )
+  }
   // During Combat a Group's header row goes above its first member (ADR-0015).
-  const turnOrder = rows.flatMap((r, i) => [
-    ...(r.group && r.firstInGroup ? [<GroupHeader key={`group:${r.group.id}`} group={r.group} first={r.combatant!} dispatch={dispatch} onDrop={() => drop({ group: r.group! })} />] : []),
-    row(r, combat ? i : null, rows),
+  const turnOrder = rows.flatMap((r) => [
+    ...(r.group && r.firstInGroup
+      ? [
+          <GroupHeader
+            key={`group:${r.group.id}`}
+            group={r.group}
+            first={r.combatant!}
+            dispatch={dispatch}
+            gapInside={drag.gapGroup === r.group.id && !drag.isLifted(`group:${r.group.id}`)}
+            collapsed={draggedGroup === r.group.id}
+            lineProps={drag.lineProps(`group:${r.group.id}`)}
+            onGrip={(e) => drag.start(e, { groupId: r.group!.id })}
+          />,
+        ]
+      : []),
+    row(r, !!combat, rows),
   ])
   return (
     <aside className="combat-tracker" aria-label="Combat Tracker" style={{ width }}>
       <TrackerHeader model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />
       {combat && <EndedNotice combat={combat} />}
-      <ol className="tracker-rows" aria-label={combat ? 'Turn order' : 'Tokens and PCs'} ref={listRef}>
+      <ol className={`tracker-rows ${drag.listClass}`} aria-label={combat ? 'Turn order' : 'Tokens and PCs'} ref={listRef}>
         {turnOrder}
       </ol>
       {rows.length === 0 && (
@@ -84,7 +103,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
         <details className="not-in-combat">
           <summary>Not in combat ({notInCombat.length})</summary>
           <ul className="tracker-rows" aria-label="Not in combat">
-            {notInCombat.map((r) => row(r, null, notInCombat))}
+            {notInCombat.map((r) => row(r, false, notInCombat))}
           </ul>
         </details>
       )}
@@ -212,10 +231,28 @@ function AddPc({ dispatch }: { dispatch: Dispatch }) {
 }
 
 /**
- * A Group's header row (ADR-0015), above its members: its name (renamable), its one initiative and Ungroup. Drop a
- * monster row on it to add that monster to the Group.
+ * A Group's header row (ADR-0015), above its members: its Grip, which drags the whole Group (ADR-0018), its name
+ * (renamable), its one initiative and Ungroup. While dragged it stands for the Group, with "+N members".
  */
-function GroupHeader({ group, first, dispatch, onDrop }: { group: GroupView; first: CombatantView; dispatch: Dispatch; onDrop: () => void }) {
+function GroupHeader({
+  group,
+  first,
+  dispatch,
+  gapInside,
+  collapsed,
+  lineProps,
+  onGrip,
+}: {
+  group: GroupView
+  first: CombatantView
+  dispatch: Dispatch
+  /** A dragged row's gap is inside this Group: it joins on drop. */
+  gapInside: boolean
+  /** The Group itself is being dragged. */
+  collapsed: boolean
+  lineProps: LineProps
+  onGrip: (e: ReactPointerEvent) => void
+}) {
   const [name, setName] = useState(group.name)
   useEffect(() => setName(group.name), [group.name])
   const rename = () => {
@@ -223,15 +260,12 @@ function GroupHeader({ group, first, dispatch, onDrop }: { group: GroupView; fir
   }
   return (
     <li
-      className={`group-header${group.active ? ' turn' : ''}`}
+      className={['group-header', group.active && 'turn', gapInside && 'gap-inside', collapsed && 'lifted'].filter(Boolean).join(' ')}
       aria-label={`Group ${group.name}`}
-      title={`${group.name}: one initiative roll, each member takes its own turn.\nDrop a monster here to add it (a PC lands above the Group); drag a member out to take it out`}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault()
-        onDrop()
-      }}
+      title={`${group.name}: one initiative roll, each member takes its own turn.\nDrag a monster in between its members to add it, or a member out to take it out; drag the Group's grip (⋮⋮) to move it whole`}
+      {...lineProps}
     >
+      <DragGrip name={`Group ${group.name}`} group onPointerDown={onGrip} />
       <span className="row-init">
         <InitiativeField combatant={{ ...first, name: group.name }} dispatch={dispatch} />
       </span>
@@ -249,6 +283,7 @@ function GroupHeader({ group, first, dispatch, onDrop }: { group: GroupView; fir
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps its initiative and place" onClick={() => dispatch({ type: 'ungroup', groupId: group.id })}>
         <Ungroup size={12} /> Ungroup
       </button>
+      {collapsed && <span className="group-collapsed muted small">+{group.memberIds.length} members</span>}
     </li>
   )
 }
@@ -257,24 +292,30 @@ interface TrackerRowItemProps {
   row: TrackerRow
   inCombat: boolean
   selected: boolean
-  dragging: boolean
+  /** Being dragged: it follows the pointer (ADR-0018). */
+  lifted: boolean
+  inGroup: boolean
+  /** Its Group is being dragged and shows only as its header. */
+  hidden: boolean
+  /** It is in the Group a dragged row's gap is inside, or is that row: the Group's outline takes in the gap. */
+  inGapGroup: boolean
+  /** Its line's drag props, for rows in the turn order. */
+  lineProps?: LineProps
   dispatch: Dispatch
   /** A click, with its Ctrl/Shift modifiers for selecting several rows. */
   onSelect: (e: MouseEvent) => void
-  /** Set for rows in the turn order, which can be dragged to reorder it. */
-  onDragStart?: () => void
-  onDragEnd: () => void
-  onDrop?: () => void
+  /** Set for rows in the turn order: pressing its Grip drags it. */
+  onGrip?: (e: ReactPointerEvent) => void
 }
 
 /**
  * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its `-7`/`+5` box, the six saves, Condition
  * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
  */
-function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSelect, onDragStart, onDragEnd, onDrop }: TrackerRowItemProps) {
+function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
-  const classes = ['tracker-row', r.kind, r.group && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', dragging && 'dragging']
+  const classes = ['tracker-row', r.kind, inGroup && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group']
     .filter(Boolean)
     .join(' ')
   return (
@@ -282,19 +323,12 @@ function TrackerRowItem({ row: r, inCombat, selected, dragging, dispatch, onSele
       className={classes}
       aria-label={r.name}
       aria-current={r.active ? 'step' : undefined}
-      title={`${r.name}${r.dead ? ' (Dead)' : ''}\nClick to open its details${r.tokenId ? '; Ctrl- or Shift-click to select several to Group' : ''}${onDragStart ? '; drag its grip (⋮⋮) to reorder, onto a Group to add it' : ''}`}
+      title={`${r.name}${r.dead ? ' (Dead)' : ''}\nClick to open its details${r.tokenId ? '; Ctrl- or Shift-click to select several to Group' : ''}${onGrip ? '; drag its grip (⋮⋮) to reorder, in between a Group’s members to add it' : ''}`}
       onClick={onSelect}
-      onDragOver={onDrop && ((e) => e.preventDefault())}
-      onDrop={
-        onDrop &&
-        ((e) => {
-          e.preventDefault()
-          onDrop()
-        })
-      }
+      {...lineProps}
     >
       <div className="tracker-row-main">
-        {onDragStart && <DragGrip name={r.name} onDragStart={onDragStart} onDragEnd={onDragEnd} />}
+        {onGrip && <DragGrip name={r.name} onPointerDown={onGrip} />}
         {inCombat && (
           <span className="row-init" title="Initiative">
             {r.initiative ?? '–'}

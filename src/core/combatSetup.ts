@@ -2,8 +2,8 @@
 // Groups and the Lair, in initiative order, set up before Begin turns it into one `startCombat` command. Pure rules; the
 // dialog keeps the state.
 import { compareInitiativeKeys, initiativeModifier, insertAfterLast, LAIR_INITIATIVE, LAIR_NAME, LAIR_ORDER_KEY, type InitiativeKey } from './combat'
-import { dropAction, moveInOrder, type DropOn } from './dragOrder'
-import { groupInitiativeModifier, groupMembers, groupsKept, groupSummary, placeAfterGroup, rollGroupInitiative, type GroupSummary } from './groups'
+import { moveBlock, type Drop, type Dragged } from './dragOrder'
+import { groupInitiativeModifier, groupMembers, groupsKept, groupSummary, rollGroupInitiative, type GroupSummary } from './groups'
 import type { StatBlock } from './library'
 import type { Command } from './types'
 
@@ -231,23 +231,35 @@ export function groupSetupRows(setup: CombatSetup, ids: string[], rollD20: Roll)
   return placeSetupRow(grouped, members[0].id)
 }
 
+/** The rows the screen shows, top to bottom, for the drag rule (`planDrag`, ADR-0018). */
+export function setupDragRows(setup: CombatSetup): SetupRow[] {
+  return setupLines(setup).flatMap((l) => (l.kind === 'row' ? [l.row] : []))
+}
+
 /**
- * Drops row `id` where the DM let go of it (ADR-0016), by the drag rule shared with the Combat Tracker (`dropAction`):
- * only the order changes, never an initiative, except that a monster joining a Group takes the Group's. A member dragged
- * out of its Group leaves it and goes right after it.
+ * Drops a dragged row or Group where its gap was (ADR-0018), `drop` counted over `setupDragRows`: only the order changes,
+ * never an initiative, except that a monster landing in a Group takes the Group's. A member landing outside its Group
+ * leaves it there. A Group moves as one block.
  */
-export function dropSetupRow(setup: CombatSetup, id: string, on: DropOn): CombatSetup {
-  const action = dropAction(setup.rows, id, on)
-  if (!action) return setup
-  if ('join' in action) {
-    const initiative = groupMembers(setup.rows, action.join)[0].initiative
-    const joined = setup.rows.map((r) => (r.id === id ? { ...r, groupId: action.join, initiative } : r))
-    return tidy({ ...setup, rows: placeAfterGroup(joined, action.join, id) })
+export function dropSetupRow(setup: CombatSetup, dragged: Dragged, drop: Drop): CombatSetup {
+  const moved = 'rowId' in dragged ? (r: SetupRow) => r.id === dragged.rowId : (r: SetupRow) => r.groupId === dragged.groupId
+  // Anchored to the shown row just above the gap (at the top: just below), so a row the screen hides (the Lair, until
+  // it joins) never ends up between a Group's members.
+  const shown = setupDragRows(setup).filter((r) => !moved(r))
+  const after = drop.toIndex > 0 ? (shown[drop.toIndex - 1]?.id ?? null) : null
+  const first = shown[0]?.id ?? null
+  let rows = setup.rows
+  if ('rowId' in dragged) {
+    const r = row(setup, dragged.rowId)
+    if (drop.groupId !== r.groupId) {
+      if (drop.groupId && r.kind !== 'monster') throw new Error('Only monsters join a Group')
+      const initiative = drop.groupId ? groupMembers(rows, drop.groupId)[0].initiative : r.initiative
+      rows = rows.map((x) => (x.id === r.id ? { ...x, groupId: drop.groupId, initiative } : x))
+    }
   }
-  const { order, left } = moveInOrder(setup.rows, id, action.moveTo, (r) => r.groupId)
-  if (!left) return { ...setup, rows: blocks(order).flat() }
-  const out = order.map((r) => (r.id === id ? { ...r, groupId: null } : r))
-  return tidy({ ...setup, rows: placeAfterGroup(out, left, id) })
+  const rest = rows.filter((r) => !moved(r))
+  const toIndex = after !== null ? rest.findIndex((r) => r.id === after) + 1 : first !== null ? rest.findIndex((r) => r.id === first) : 0
+  return tidy({ ...setup, rows: moveBlock(rows, moved, toIndex, (r) => r.groupId) })
 }
 
 /** Ends a Group; its members keep its initiative. */

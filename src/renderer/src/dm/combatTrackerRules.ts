@@ -1,7 +1,7 @@
 // The Combat Tracker's rules (ADR-0015): when it is open, what its rows show, and how the detail window sits beside
 // it. The components in CombatTracker.tsx and DetailWindow.tsx only draw what these say.
 import { sixSaves, type Hp, type Save } from '../../../core/combat'
-import { dropAction, type DragRow } from '../../../core/dragOrder'
+import type { Dragged, DragRow, Drop } from '../../../core/dragOrder'
 import type { CombatantView, Command, DmScreenModel, GroupView, PcView, TokenView } from '../../../core/types'
 import { clickToSelect, type ClickModifiers } from './multiSelect'
 import { isCombatantSelected, selectCombatant, selectToken, type Selection } from './selectTool'
@@ -155,22 +155,18 @@ export function groupableCombatants(model: TrackerModel, selection: Selection): 
   return ids.length >= 2 ? ids : []
 }
 
-/** Where a dragged row is dropped: on a Group's header row, or on a row of the turn order. */
-export type DropTarget = { group: GroupView } | { row: TrackerRow }
+/** The turn order's rows for the drag rule (`planDrag`, ADR-0018): each Combatant with its Group. */
+export function turnOrderDragRows(rows: TrackerRow[]): DragRow[] {
+  return rows.flatMap((r) => (r.combatant ? [{ id: r.combatant.id, kind: r.kind, groupId: r.combatant.groupId }] : []))
+}
 
 /**
- * What dropping a dragged turn-order row does, by the drag rule shared with the Start combat screen (`dropAction`,
- * ADR-0016): a monster dropped on a Group's header, or on a member of a Group it is not in, joins that Group; a PC or
- * the Lair dropped on a header lands above the Group; anything else moves to the row's place, where a member dragged
- * away from its Group leaves it. `rows` is the turn order. Null when the drop changes nothing.
+ * What a drop in the turn order dispatches (ADR-0018): a dragged Group moves as one block; a dragged row lands in the
+ * Group its gap was inside, or in none, which takes a member out of its Group.
  */
-export function dropCommand(rows: TrackerRow[], dragged: CombatantView, target: DropTarget): Command | null {
-  const order: DragRow[] = rows.flatMap((r) => (r.combatant ? [{ id: r.combatant.id, kind: r.kind, groupId: r.combatant.groupId }] : []))
-  const on = 'group' in target ? { groupId: target.group.id } : { rowId: target.row.combatant?.id ?? '' }
-  const action = dropAction(order, dragged.id, on)
-  if (!action) return null
-  if ('join' in action) return { type: 'joinGroup', groupId: action.join, combatantId: dragged.id }
-  return { type: 'moveCombatant', combatantId: dragged.id, toIndex: action.moveTo }
+export function dropCommand(dragged: Dragged, drop: Drop): Command {
+  if ('groupId' in dragged) return { type: 'moveGroup', groupId: dragged.groupId, toIndex: drop.toIndex }
+  return { type: 'moveCombatant', combatantId: dragged.rowId, toIndex: drop.toIndex, groupId: drop.groupId }
 }
 
 /** What the detail window shows: the selected Token, PC or Lair, with its Combatant during Combat. */

@@ -16,6 +16,9 @@ drag library, since the lists are short.
   joins it when dropped, and the Group's outline stretches around the gap to show it. A gap just above the header or
   just below the last member is outside the Group. PCs, the Lair and a dragged Group never get a gap inside a Group: it
   skips over Groups.
+- **The end of a Group** (added while building #112): just under the last member there are two gaps, one inside the
+  Group (the upper half) and one outside it (the lower half). Without the inside one a monster could never be added as
+  the last member, and a last member's own place would read as leaving.
 - **Leaving a Group**: a member dragged to a gap outside its Group leaves it and lands exactly there. This replaces "a
   member dragged out goes right after its Group".
 - **Dragging a whole Group**: a Group header has its own Grip. While dragged, the Group shrinks to its header with

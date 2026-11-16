@@ -187,10 +187,13 @@ export type Command =
    */
   | { type: 'setInitiative'; combatantId: string; initiative: number | null }
   /**
-   * Moves a Combatant to `toIndex` in the turn order, as the DM drags it, keeping its initiative. A Group member dragged
-   * away from the rest of its Group leaves it; a Combatant dropped between members goes right after the Group.
+   * Moves a Combatant to `toIndex` in the turn order (counted with it taken out), as the DM drags it (ADR-0018), keeping
+   * its initiative. `groupId` is the Group it lands in: a monster joining one takes its initiative; null takes a member
+   * out of its Group; left out, it stays in its own. Refused where it would split a Group.
    */
-  | { type: 'moveCombatant'; combatantId: string; toIndex: number }
+  | { type: 'moveCombatant'; combatantId: string; toIndex: number; groupId?: string | null }
+  /** Moves a whole Group to `toIndex` (counted with its members taken out), as one block, keeping their order and initiative. */
+  | { type: 'moveGroup'; groupId: string; toIndex: number }
   | { type: 'nextTurn' }
   | { type: 'previousTurn' }
   /**

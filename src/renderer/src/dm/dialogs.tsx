@@ -7,6 +7,7 @@ import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 import type { HelpSection } from './help'
 import { NumberField } from './fields'
+import { rowDragOn } from './rowDrag'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
 /** "All changes saved", "Saving…" or the last save error. */
@@ -19,9 +20,10 @@ export function Dialog({ title, onClose, children, className }: { title: string;
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
-    // Capture phase, so Esc closes the dialog without also reaching the DM Screen's own shortcuts.
+    // Capture phase, so Esc closes the dialog without also reaching the DM Screen's own shortcuts. During a row drag
+    // (ADR-0018) Esc cancels the drag instead.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || rowDragOn()) return
       e.stopPropagation()
       close.current()
     }
