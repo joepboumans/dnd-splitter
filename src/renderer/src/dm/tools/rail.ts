@@ -1,7 +1,7 @@
 import type { EffectKind } from '../../../../core/types'
 
 /** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
-export type Tool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'calibrate' | 'token' | 'area'
+export type Tool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
 
 export interface ToolInfo {
   tool: Tool
@@ -18,7 +18,10 @@ export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone
 
 const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Esc returns to Select.'
 
-/** The rail's tools top to bottom, in groups. Calibrate is the last group and sits apart at the bottom, above the help button. */
+/**
+ * The rail's tools top to bottom, in groups. The Map's own tools, Map Pieces and Calibrate, are the last group and sit
+ * apart at the bottom, above the help button.
+ */
 export const RAIL_GROUPS: ToolInfo[][] = [
   [
     { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area, Token or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag a Token or Effect Marker to move it (Shift: Off-Grid).' },
@@ -30,7 +33,15 @@ export const RAIL_GROUPS: ToolInfo[][] = [
     { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid (Shift: place a corner Off-Grid).' },
   ],
   MARKER_TOOLS.map((kind) => ({ tool: kind, name: MARKER_NAMES[kind], key: 'm', hint: MARKER_HINT })),
-  [{ tool: 'calibrate', name: 'Calibrate', key: 'c', hint: 'Click two Grid corners on the Map, then enter how many Squares apart they are.' }],
+  [
+    {
+      tool: 'pieces',
+      name: 'Map Pieces',
+      key: 'i',
+      hint: 'Click a Map Piece to select it; drag it to move it in whole Squares. R / Shift+R turns the selected Map Piece 90°, Delete removes it. Add Map Piece puts another image or .dd2vtt just right of the Map.',
+    },
+    { tool: 'calibrate', name: 'Calibrate', key: 'c', hint: 'Click two Grid corners on a Map Piece, then enter how many Squares apart they are.' },
+  ],
 ]
 
 const ALL_TOOLS = RAIL_GROUPS.flat()
@@ -73,7 +84,7 @@ export function drawsShape(tool: Tool): boolean {
 
 /** Whether the right panel shows the tool's own options even with a selection, because the tool never acts on it. */
 export function keepsOwnPanel(tool: Tool): boolean {
-  return tool === 'calibrate' || tool === 'viewport' || tool === 'token' || tool === 'area'
+  return tool === 'calibrate' || tool === 'pieces' || tool === 'viewport' || tool === 'token' || tool === 'area'
 }
 
 /** The tool a shortcut key switches to, or null if the key is not a tool shortcut. */

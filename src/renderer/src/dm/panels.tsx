@@ -1,14 +1,15 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { turnedBy } from '../../../core/mapPieces'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
-import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Point, Rotation } from '../../../core/types'
+import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, MapPieceView, Point, Rotation } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
 import { MarkerDuration } from './MarkerDuration'
 import { Panel } from './Panel'
-import { emptySelection, selectAreas, selectMarker, type Selection } from './selectTool'
+import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selection } from './selectTool'
 import { SIZE_NAMES } from './StatBlockView'
 import type { Placing } from './tools'
 import { drawsShape, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
@@ -35,6 +36,8 @@ export interface ContextPanelProps {
   /** Whether the next Shape drawn creates an Inverse Area rather than a normal one. */
   newAreaInverse: boolean
   setNewAreaInverse: (inverse: boolean) => void
+  /** Add Map Piece (ADR-0017): picks an image or `.dd2vtt` and adds it to the Map. */
+  onAddMapPiece: () => void
 }
 
 /** Where a Shape drawn now goes, plus whether a new Area it creates is an Inverse Area. */
@@ -81,7 +84,7 @@ export function ContextPanel(props: ContextPanelProps) {
   }
 }
 
-function ToolPanel({ model, dispatch, tool, calibrationPoints, onCalibrated, drawTarget, placing }: ContextPanelProps & { drawTarget: DrawTargetInfo | null }) {
+function ToolPanel({ model, dispatch, tool, selection, setSelection, calibrationPoints, onCalibrated, onAddMapPiece, drawTarget, placing }: ContextPanelProps & { drawTarget: DrawTargetInfo | null }) {
   const info = railToolInfo(tool)
   return (
     <Panel title={info.name} label={`${info.name} options`}>
@@ -100,7 +103,10 @@ function ToolPanel({ model, dispatch, tool, calibrationPoints, onCalibrated, dra
       <DrawTarget target={drawTarget} />
       {tool === 'viewport' && <ViewportRotation model={model} dispatch={dispatch} />}
       {tool === 'viewport' && <PlayerZoomOptions model={model} dispatch={dispatch} />}
-      {tool === 'calibrate' && <CalibrationOptions model={model} dispatch={dispatch} points={calibrationPoints} onDone={onCalibrated} />}
+      {tool === 'pieces' && <MapPiecesOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} onAddMapPiece={onAddMapPiece} />}
+      {tool === 'calibrate' && (
+        <CalibrationOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} points={calibrationPoints} onDone={onCalibrated} />
+      )}
     </Panel>
   )
 }
@@ -193,24 +199,143 @@ function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch
   )
 }
 
-function CalibrationOptions({ model, dispatch, points, onDone }: { model: DmScreenModel; dispatch: Dispatch; points: Point[]; onDone: () => void }) {
-  const c = model.calibration
-  const [squares, setSquares] = useState(1)
+/**
+ * The Map Pieces tool's options (ADR-0017): Add Map Piece, the Map Pieces front to back, and for the selected one
+ * turning, drawing order and removing.
+ */
+function MapPiecesOptions({
+  model,
+  dispatch,
+  selection,
+  setSelection,
+  onAddMapPiece,
+}: {
+  model: DmScreenModel
+  dispatch: Dispatch
+  selection: Selection
+  setSelection: (selection: Selection) => void
+  onAddMapPiece: () => void
+}) {
+  const pieces = model.map?.pieces ?? []
+  const selected = pieces.find((p) => p.id === selection.mapPieceId)
+  const grid = model.calibration.pixelsPerSquare
   return (
     <>
-      {model.map && <MapSizeOptions map={model.map} calibration={c} dispatch={dispatch} />}
-      <NumberField label="Pixels per Square" value={c.pixelsPerSquare} step={0.1} min={1} onCommit={(pixelsPerSquare) => dispatch({ type: 'setCalibration', calibration: { ...c, pixelsPerSquare } })} />
-      <NumberField label="Offset X" suffix="px" value={c.offsetX} step={0.5} onCommit={(offsetX) => dispatch({ type: 'setCalibration', calibration: { ...c, offsetX } })} />
-      <NumberField label="Offset Y" suffix="px" value={c.offsetY} step={0.5} onCommit={(offsetY) => dispatch({ type: 'setCalibration', calibration: { ...c, offsetY } })} />
+      <div className="row wrap">
+        <button onClick={onAddMapPiece} title="Add another image or .dd2vtt to the Map, just right of it">
+          Add Map Piece…
+        </button>
+        {model.unsent.mapPieces && <UnsentTag />}
+      </div>
+      <ul className="list" aria-label="Map Pieces, front first">
+        {[...pieces].reverse().map((piece) => (
+          <li key={piece.id} className={piece.id === selected?.id ? 'selected' : ''}>
+            <span className="name" onClick={() => setSelection(selectMapPiece(piece.id))} title="Click to select">
+              {piece.name}
+            </span>
+            <span className="muted small">
+              {formatSquares(piece.bounds.width / grid)} × {formatSquares(piece.bounds.height / grid)}
+              {piece.rotation ? `, ${piece.rotation}°` : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {selected && <SelectedMapPiece piece={selected} pieces={pieces} dispatch={dispatch} />}
+    </>
+  )
+}
+
+function SelectedMapPiece({ piece, pieces, dispatch }: { piece: MapPieceView; pieces: MapPieceView[]; dispatch: Dispatch }) {
+  const turn = (degrees: number) => dispatch({ type: 'turnMapPiece', mapPieceId: piece.id, rotation: turnedBy(piece.rotation, degrees) })
+  return (
+    <>
+      <div className="row wrap" aria-label={`${piece.name} actions`}>
+        <button onClick={() => turn(-90)} title="Turn 90° anticlockwise (Shift+R)">
+          ↺ Turn
+        </button>
+        <button onClick={() => turn(90)} title="Turn 90° clockwise (R)">
+          ↻ Turn
+        </button>
+        <button disabled={pieces[pieces.length - 1] === piece} onClick={() => dispatch({ type: 'reorderMapPiece', mapPieceId: piece.id, to: 'front' })} title="Draw it over the other Map Pieces">
+          Bring to front
+        </button>
+        <button disabled={pieces[0] === piece} onClick={() => dispatch({ type: 'reorderMapPiece', mapPieceId: piece.id, to: 'back' })} title="Draw it under the other Map Pieces">
+          Send to back
+        </button>
+      </div>
+      <div className="row wrap">
+        <button
+          className="danger"
+          disabled={pieces.length === 1}
+          title={pieces.length === 1 ? 'A Map keeps at least one Map Piece; Import Map starts over with another' : 'Remove it from the Map (Delete). Areas, Tokens and Effect Markers stay.'}
+          onClick={() => dispatch({ type: 'removeMapPiece', mapPieceId: piece.id })}
+        >
+          Remove Map Piece
+        </button>
+      </div>
+    </>
+  )
+}
+
+/**
+ * Calibrate: the Map Piece it fits (ADR-0017) is the selected one, else the only one. With several and none selected,
+ * the DM picks one here, or clicks two corners on the one to calibrate.
+ */
+function CalibrationOptions({
+  model,
+  dispatch,
+  selection,
+  setSelection,
+  points,
+  onDone,
+}: {
+  model: DmScreenModel
+  dispatch: Dispatch
+  selection: Selection
+  setSelection: (selection: Selection) => void
+  points: Point[]
+  onDone: () => void
+}) {
+  const pieces = model.map?.pieces ?? []
+  const piece = pieces.find((p) => p.id === selection.mapPieceId) ?? (pieces.length === 1 ? pieces[0] : undefined)
+  const [squares, setSquares] = useState(1)
+  const setCalibration = (c: MapPieceView['calibration']) => piece && dispatch({ type: 'setCalibration', calibration: c, mapPieceId: piece.id })
+  const c = piece?.calibration
+  return (
+    <>
+      {pieces.length > 1 && (
+        <label className="field" title="The Map Piece to calibrate; the others keep their size and place">
+          <span>Map Piece</span>
+          <select value={piece?.id ?? ''} onChange={(e) => setSelection(e.target.value ? selectMapPiece(e.target.value) : emptySelection)}>
+            <option value="">The one I click on</option>
+            {pieces.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {piece && c && (
+        <>
+          <MapSizeOptions piece={piece} dispatch={dispatch} />
+          <NumberField label="Pixels per Square" value={c.pixelsPerSquare} step={0.1} min={1} onCommit={(pixelsPerSquare) => setCalibration({ ...c, pixelsPerSquare })} />
+          <NumberField label="Offset X" suffix="px" value={c.offsetX} step={0.5} onCommit={(offsetX) => setCalibration({ ...c, offsetX })} />
+          <NumberField label="Offset Y" suffix="px" value={c.offsetY} step={0.5} onCommit={(offsetY) => setCalibration({ ...c, offsetY })} />
+        </>
+      )}
       <p className="small">
-        {points.length === 0 && '1. Click a Grid corner on the Map.'}
+        {points.length === 0 && (piece || pieces.length <= 1 ? '1. Click a Grid corner on the Map.' : '1. Click a Grid corner on the Map Piece to calibrate.')}
         {points.length === 1 && '2. Now click a second Grid corner.'}
         {points.length === 2 && '3. How many Squares apart are those corners (across or down)?'}
       </p>
       {points.length === 2 && (
         <div className="row">
           <input type="number" min={1} value={squares} onChange={(e) => setSquares(Math.max(1, Number(e.target.value)))} aria-label="Squares apart" />
-          <button className="primary" onClick={() => dispatch({ type: 'calibrateFromCorners', a: points[0], b: points[1], squares }).then((r) => r.ok && onDone())}>
+          <button
+            className="primary"
+            onClick={() => dispatch({ type: 'calibrateFromCorners', a: points[0], b: points[1], squares, ...(piece ? { mapPieceId: piece.id } : {}) }).then((r) => r.ok && onDone())}
+          >
             Apply
           </button>
         </div>
@@ -219,9 +344,10 @@ function CalibrationOptions({ model, dispatch, points, onDone }: { model: DmScre
   )
 }
 
-/** Fits the Grid from the Map's size in Squares, e.g. 21 × 27: the simplest way to calibrate a printed battlemap. */
-function MapSizeOptions({ map, calibration, dispatch }: { map: NonNullable<DmScreenModel['map']>; calibration: DmScreenModel['calibration']; dispatch: Dispatch }) {
-  const size = mapSizeInSquares(map, calibration)
+/** Fits a Map Piece's Calibration from its size in Squares, e.g. 21 × 27: the simplest way to calibrate a printed battlemap. */
+function MapSizeOptions({ piece, dispatch }: { piece: MapPieceView; dispatch: Dispatch }) {
+  const image = { width: piece.imageWidth, height: piece.imageHeight }
+  const size = mapSizeInSquares(image, piece.calibration)
   const [across, setAcross] = useState(Math.round(size.across))
   const [down, setDown] = useState(Math.round(size.down))
   useEffect(() => {
@@ -231,14 +357,14 @@ function MapSizeOptions({ map, calibration, dispatch }: { map: NonNullable<DmScr
   return (
     <>
       <p className="small muted" aria-label="Map size readout">
-        Map is {formatSquares(size.across)} × {formatSquares(size.down)} Squares ({map.width} × {map.height} px)
+        {piece.name} is {formatSquares(size.across)} × {formatSquares(size.down)} Squares ({image.width} × {image.height} px)
       </p>
       <div className="row map-size" title="Type the battlemap's size in Squares; the larger number goes on the image's longer side">
         <span className="small">Map size</span>
         <input type="number" min={1} value={across} onChange={(e) => setAcross(Number(e.target.value))} aria-label="Map Squares across" />
         <span>×</span>
         <input type="number" min={1} value={down} onChange={(e) => setDown(Number(e.target.value))} aria-label="Map Squares down" />
-        <button onClick={() => dispatch({ type: 'calibrateFromMapSize', a: across, b: down })}>Fit Grid</button>
+        <button onClick={() => dispatch({ type: 'calibrateFromMapSize', a: across, b: down, mapPieceId: piece.id })}>Fit Grid</button>
       </div>
     </>
   )
@@ -361,7 +487,7 @@ function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Di
   const { colour, custom } = model.backdrop
   return (
     <Panel title={<>Backdrop {model.unsent.backdrop && <UnsentTag />}</>} label="Backdrop">
-      <p className="muted small">Shown past the Map edge where a revealed Inverse Area reaches.</p>
+      <p className="muted small">Shown past the Map edge where a revealed Inverse Area reaches, and in gaps between Map Pieces.</p>
       <div className="row">
         <label className="field" title="Pick the Backdrop colour">
           <span>Colour</span>
@@ -370,7 +496,7 @@ function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Di
         <button
           onClick={() => dispatch({ type: 'resetBackdropColour' })}
           disabled={!colour || !custom}
-          title="Sample the average colour of the Map's outermost Squares again"
+          title="Sample the average colour of the Map Pieces' outermost Squares again"
         >
           Reset
         </button>

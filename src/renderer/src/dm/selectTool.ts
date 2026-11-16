@@ -16,6 +16,8 @@ export interface Selection {
   pcId?: string | null
   /** The selected Lair Combatant, which has no Token or PC; left out when none is. */
   combatantId?: string | null
+  /** The selected Map Piece (ADR-0017), which the Map Pieces and Calibrate tools act on; left out when none is. */
+  mapPieceId?: string | null
 }
 
 /** Nothing selected. */
@@ -34,6 +36,11 @@ export function selectMarker(markerId: string): Selection {
 /** Only the given Token selected. */
 export function selectToken(tokenId: string): Selection {
   return { areaIds: [], markerId: null, tokenId }
+}
+
+/** Only the given Map Piece selected (ADR-0017). */
+export function selectMapPiece(mapPieceId: string): Selection {
+  return { areaIds: [], markerId: null, mapPieceId }
 }
 
 /** Only the given PC selected. */
@@ -70,6 +77,7 @@ export function pruneSelection(
     tokens: { id: string }[]
     pcs?: { id: string }[]
     combat?: { combatants: { id: string }[] } | null
+    map?: { pieces: { id: string }[] } | null
   },
 ): Selection {
   const has = (items: { id: string }[] | undefined, id: string | null | undefined) => !!id && !!items?.some((x) => x.id === id)
@@ -78,6 +86,7 @@ export function pruneSelection(
   const tokenId = has(model.tokens, selection.tokenId) ? selection.tokenId! : null
   const pcId = has(model.pcs, selection.pcId) ? selection.pcId! : null
   const combatantId = has(model.combat?.combatants, selection.combatantId) ? selection.combatantId! : null
+  const mapPieceId = has(model.map?.pieces, selection.mapPieceId) ? selection.mapPieceId! : null
   const tokenIds = selection.tokenIds?.filter((id) => has(model.tokens, id))
   const anchorTokenId = has(model.tokens, selection.anchorTokenId) ? selection.anchorTokenId : undefined
   const unchanged =
@@ -87,7 +96,8 @@ export function pruneSelection(
     markerId === selection.markerId &&
     tokenId === (selection.tokenId ?? null) &&
     pcId === (selection.pcId ?? null) &&
-    combatantId === (selection.combatantId ?? null)
+    combatantId === (selection.combatantId ?? null) &&
+    mapPieceId === (selection.mapPieceId ?? null)
   if (unchanged) return selection
   return {
     areaIds,
@@ -97,6 +107,7 @@ export function pruneSelection(
     ...(anchorTokenId ? { anchorTokenId } : {}),
     ...(pcId ? { pcId } : {}),
     ...(combatantId ? { combatantId } : {}),
+    ...(mapPieceId ? { mapPieceId } : {}),
   }
 }
 

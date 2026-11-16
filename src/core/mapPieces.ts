@@ -105,3 +105,8 @@ export function unionRect(rects: Rect[]): Rect | null {
   if (rects.length === 0) return null
   return boundingRect(rects.flatMap((r) => [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y + r.height }]))
 }
+
+/** A rotation turned by a multiple of 90° (negative: anticlockwise). */
+export function turnedBy(rotation: Rotation, degrees: number): Rotation {
+  return ((((rotation + degrees) % 360) + 360) % 360) as Rotation
+}

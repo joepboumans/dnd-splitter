@@ -4,6 +4,7 @@ import type { MapTool, ToolContext } from './context'
 import { cornersTool } from './corners'
 import { effectMarkerTool } from './effectMarker'
 import { polygonTool } from './polygon'
+import { mapPiecesTool } from './mapPieces'
 import { isMarkerTool, type Tool } from './rail'
 import { rectangleTool } from './rectangle'
 import { selectTool } from './select'
@@ -28,6 +29,8 @@ export function createTool(tool: Tool, ctx: ToolContext): MapTool {
       return rectangleTool(ctx)
     case 'corners':
       return cornersTool(ctx)
+    case 'pieces':
+      return mapPiecesTool(ctx)
     case 'calibrate':
       return calibrateTool(ctx)
     case 'token':

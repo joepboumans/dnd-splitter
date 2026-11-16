@@ -397,6 +397,10 @@ export class MapView {
       }
     }
 
+    // The selected Map Piece, while a tool that acts on Map Pieces is active (ADR-0017).
+    const piece = this.toolId === 'pieces' || this.toolId === 'calibrate' ? this.model.map?.pieces.find((p) => p.id === this.selection.mapPieceId) : undefined
+    if (piece) this.outlines.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height).stroke({ color: SELECTED_COLOUR, width: 3 * px })
+
     const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
     if (token) this.outlines.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: SELECTED_COLOUR, width: 3 * px })
 
