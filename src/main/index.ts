@@ -570,6 +570,19 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
+  ipcMain.handle(IPC.createSpell, (_event, spell: unknown) => libraryEdit((store) => store.addSpell(spell)))
+  ipcMain.handle(IPC.updateSpell, (_event, spellId: string, spell: unknown) =>
+    libraryEdit((store) => {
+      store.updateSpell(spellId, spell)
+      return spellId
+    }),
+  )
+  ipcMain.handle(IPC.deleteSpell, (_event, spellId: string) =>
+    libraryCall(() => {
+      libraryStore().deleteSpell(spellId)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
 
   ipcMain.handle(IPC.importLibrary, async (_event, format: string): Promise<LibraryImportResponse> => {
     try {
