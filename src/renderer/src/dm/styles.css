@@ -133,6 +133,10 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .editor-notes { display: flex; flex-direction: column; gap: 4px; }
 label.button { display: inline-flex; align-items: center; justify-content: center; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
 .library-details > .row button { display: inline-flex; align-items: center; gap: 4px; }
+.library-spells { display: flex; flex-direction: column; gap: 4px; }
+.library-spell-list { max-height: 25vh; overflow-y: auto; flex: none; }
+.library-spells h3 { margin: 0; font-size: 13px; flex: 1; }
+.library-details .spell-text { white-space: pre-wrap; }
 .library-transfer-body { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
 .library-format { flex: 1; }
 .library-report { display: flex; flex-direction: column; gap: 4px; }

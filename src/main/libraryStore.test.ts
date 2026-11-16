@@ -173,6 +173,38 @@ describe('LibraryStore', () => {
       store.deleteStatBlock('goblin-copy')
       expect(existsSync(join(folder, 'images', 'goblin.webp'))).toBe(true)
     })
+
+    it('adds, edits and deletes Spells safely, keeping the Stat Blocks and unknown fields', () => {
+      write([goblin], { spells: [{ id: 'mist', name: 'Mist', shape: 'sphere', size: 20, homebrew: true }] })
+      const store = new LibraryStore(folder)
+
+      const id = store.addSpell({ name: 'Fire Fan', shape: 'cone', size: 15, damageType: 'fire' })
+      store.updateSpell('mist', { name: 'Thick Mist', shape: 'sphere', size: 30, duration: 'Up to 1 minute' })
+
+      expect(id).toBe('fire-fan')
+      expect(readJson()).toEqual({
+        schemaVersion: 1,
+        statBlocks: [goblin],
+        spells: [
+          { id: 'mist', name: 'Thick Mist', shape: 'sphere', size: 30, duration: 'Up to 1 minute', homebrew: true },
+          { id: 'fire-fan', name: 'Fire Fan', shape: 'cone', size: 15, damageType: 'fire' },
+        ],
+      })
+      expect(readdirSync(folder)).toEqual(['library.json'])
+
+      store.deleteSpell('mist')
+      expect(store.load().spells.map((s) => s.name)).toEqual(['Fire Fan'])
+    })
+
+    it('leaves the file as it was when a Spell is invalid or its name is taken', () => {
+      write([], { spells: [{ id: 'mist', name: 'Mist', shape: 'sphere', size: 20 }] })
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+      const store = new LibraryStore(folder)
+
+      expect(() => store.addSpell({ name: 'mist', shape: 'cube', size: 10 })).toThrow('already called')
+      expect(() => store.updateSpell('mist', { name: 'Mist', shape: 'sphere', size: 0 })).toThrow('"size"')
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+    })
   })
 
   describe('import and export', () => {
