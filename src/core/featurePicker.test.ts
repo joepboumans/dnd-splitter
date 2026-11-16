@@ -51,6 +51,14 @@ describe('the "Add from Library…" picker', () => {
     expect(bites.versions.map((v) => v.label)).toEqual(['Bite · 1d6 piercing · 2 monsters'])
   })
 
+  it('settles a Str and Dex tie by another Stat Block with a Feature of that name, in any version', () => {
+    const tied = monster('Thug', 14, 14, '1/4', [{ name: 'Slash', text: 'Melee Weapon Attack: +4 to hit, one target. Hit: 5 (1d6 + 2) slashing damage.' }])
+    const brute = monster('Brute', 18, 10, '2', [{ name: 'Slash', text: 'Melee Weapon Attack: +6 to hit, one creature. Hit: 7 (1d6 + 4) slashing damage.' }])
+    const [slash] = pickerGroups([tied, brute], [], 'slash')
+    const tiedVersion = slash.versions.find((v) => v.sourceText.includes('one target'))!
+    expect(tiedVersion.parsed).toEqual({ kind: 'scaled', template: 'Melee Weapon Attack: {atk:str} to hit, one target. Hit: {dmg:1d6+str} slashing damage.' })
+  })
+
   it('searches Feature names and text', () => {
     expect(pickerGroups(library, [], 'spits').map((g) => g.name)).toEqual(['Flame Spit'])
     expect(pickerGroups(library, [], 'BITE').map((g) => g.name)).toEqual(['Bite'])

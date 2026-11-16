@@ -126,7 +126,7 @@ const SPELL_ORDER = ['int', 'wis', 'cha', 'str', 'dex', 'finesse', 'con']
 const SAVE_ORDER = ['con', 'wis', 'cha', 'int', 'dex', 'str', 'finesse']
 
 /** The ability a slot uses, among those it fits: finesse for a Str and Dex tie, a damage roll's attack ability first. */
-function choose(slot: Slot, spell: boolean, attack: string | undefined): string {
+function choose(slot: Slot, spell: boolean, attack: string | undefined, tieBreak: StrOrDex | undefined): string {
   const fits = slot.fits
   // The saving throw a text names is the target's, which says nothing of the ability behind the DC.
   if (slot.kind === 'dc') return SAVE_ORDER.find((a) => fits.has(a))!
@@ -134,8 +134,29 @@ function choose(slot: Slot, spell: boolean, attack: string | undefined): string 
     if (attack && fits.has(attack)) return attack
     if (fits.has('none')) return 'none'
   }
-  if (fits.has('str') && fits.has('dex')) return 'finesse'
+  if (fits.has('str') && fits.has('dex')) return tieBreak ?? 'finesse'
   return (spell ? SPELL_ORDER : ATTACK_ORDER).find((a) => fits.has(a))!
+}
+
+/** A plain Feature's text and the Stat Block it is on. */
+export interface FeatureSource {
+  text: string
+  source: ScalingSource
+}
+
+type StrOrDex = 'str' | 'dex'
+
+/**
+ * Which of Str and Dex the attack of a Feature uses, as the Stat Blocks that have it show (any version of it): the one
+ * every attack that fits only Str or only Dex agrees on. Undefined when none shows, or they disagree; a Str and Dex
+ * tie is then finesse.
+ */
+export function strOrDexShown(features: FeatureSource[]): StrOrDex | undefined {
+  const shown = new Set<StrOrDex>()
+  for (const { text, source } of features)
+    for (const slot of slotsOf(text, source))
+      if (slot.kind === 'atk' && slot.fits.has('str') !== slot.fits.has('dex')) shown.add(slot.fits.has('str') ? 'str' : 'dex')
+  return shown.size === 1 ? [...shown][0] : undefined
 }
 
 /** A template worked out from one plain Feature of a Stat Block. */
@@ -146,9 +167,10 @@ export function parseFeature(text: string, source: ScalingSource): ParsedTemplat
 /**
  * A template worked out from the same Feature on several Stat Blocks: one version, the same text once the numbers are
  * taken out. Each number gets an ability every Stat Block agrees on, so one Stat Block can settle another's Str and Dex
- * tie; Stat Blocks whose numbers do not add up are left out, and when none add up the version is not scaled.
+ * tie; a tie left over goes to `tieBreak` (what the rest of the name group shows, `strOrDexShown`), else finesse.
+ * Stat Blocks whose numbers do not add up are left out, and when none add up the version is not scaled.
  */
-export function parseFeatureVersion(members: { text: string; source: ScalingSource }[]): ParsedTemplate {
+export function parseFeatureVersion(members: FeatureSource[], tieBreak?: StrOrDex): ParsedTemplate {
   if (!members.length) return { kind: 'plain' }
   const parsed = members.map((m) => ({ ...m, slots: slotsOf(m.text, m.source) }))
   const [first] = parsed
@@ -166,11 +188,11 @@ export function parseFeatureVersion(members: { text: string; source: ScalingSour
   })
   const spell = /\bspell/i.test(base.text)
   const attack = slots.find((s) => s.kind === 'atk')
-  const attackAbility = attack && choose(attack, spell, undefined)
+  const attackAbility = attack && choose(attack, spell, undefined, tieBreak)
   let template = ''
   let at = 0
   for (const slot of slots) {
-    const ability = choose(slot, spell, attackAbility)
+    const ability = choose(slot, spell, attackAbility, tieBreak)
     const placeholder = slot.kind === 'dmg' ? `{dmg:${slot.dice}${ability === 'none' ? '' : `+${ability}`}}` : `{${slot.kind}:${ability}}`
     template += base.text.slice(at, slot.start) + placeholder
     at = slot.end

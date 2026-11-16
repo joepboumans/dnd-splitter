@@ -4,7 +4,7 @@
  * first, each ready to be scaled to the monster being edited.
  */
 import type { FeatureEffect } from './areaEffects'
-import { fillTemplate, parseFeatureVersion, type ParsedTemplate, type ScalingSource } from './featureTemplates'
+import { fillTemplate, parseFeatureVersion, strOrDexShown, type FeatureSource, type ParsedTemplate, type ScalingSource } from './featureTemplates'
 import { FEATURE_SECTIONS, type StatBlock, type StatBlockFeature } from './library'
 import type { LibraryFeatureTemplate } from './libraryFeatureTemplates'
 
@@ -97,9 +97,15 @@ export function pickerGroups(statBlocks: StatBlock[], templates: LibraryFeatureT
 
   return [...groups.values()]
     .map((group) => {
+      const sourcesOf = ({ feature, members }: { feature: StatBlockFeature; members: StatBlock[] }): FeatureSource[] =>
+        members.map((m) => ({ text: featureText(m, feature.name, versionKey(feature.text, members[0].name)), source: m }))
+      // A Str and Dex tie is settled by any Stat Block with a Feature of this name, whatever its version.
+      let tieBreak: { shown: ReturnType<typeof strOrDexShown> } | undefined
+      const groupTieBreak = () => (tieBreak ??= { shown: strOrDexShown([...group.versions.values()].flatMap(sourcesOf)) }).shown
       const versions = [...group.versions.values()]
         .sort((a, b) => b.members.length - a.members.length)
-        .map(({ feature, members }): PickerVersion => {
+        .map((version): PickerVersion => {
+          const { feature, members } = version
           let parsed: ParsedTemplate | undefined
           return {
             name: group.name,
@@ -109,7 +115,7 @@ export function pickerGroups(statBlocks: StatBlock[], templates: LibraryFeatureT
             ...(feature.effect ? { effect: feature.effect } : {}),
             // Worked out only when shown or picked: the Library can hold thousands of Features.
             get parsed() {
-              return (parsed ??= parseFeatureVersion(members.map((m) => ({ text: featureText(m, feature.name, versionKey(feature.text, members[0].name)), source: m }))))
+              return (parsed ??= parseFeatureVersion(sourcesOf(version), groupTieBreak()))
             },
           }
         })
