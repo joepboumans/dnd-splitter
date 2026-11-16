@@ -59,7 +59,7 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | `initiativeBonus` | no | A whole number, such as `5` or `-1`: the initiative bonus a 2024 stat block prints. Initiative rolls use it instead of the Dex modifier; ties are still broken by Dex (ADR-0015). Left out, the Dex modifier is used. |
 | `legendaryActionsPerRound` | no | How many legendary actions it takes; 3 when left out. The combat tracker counts them down each round. |
 | `lairActions` | no | A list of `{ "name", "text" }` for the Stat Block's lair, such as `[{ "name": "Magma Eruption", "text": "Magma erupts …" }]`. In Combat they join the Lair's list under the NPC's name (ADR-0013). |
-| `source` | no | Where the Stat Block came from, such as `"SRD 5.1 · CC-BY-4.0, via Open5e"`. Shown small under the name. Imports fill it when the format says (ADR-0021); it is left out when deciding whether two Stat Blocks are identical. |
+| `source` | no | Where the Stat Block came from, such as `"SRD 5.1 · CC-BY-4.0, via Open5e"`. Shown small under the name. Imports fill it when the format says (ADR-0021), book first and any detail after " · ", such as `"MM · p. 42"`; the Library filters group by the part before the first " · " (ADR-0023). It is left out when deciding whether two Stat Blocks are identical, but an identical import fills it in on a Stat Block that has none. |
 | `colour` | no | `#rrggbb`, the Token's colour when it has no image. |
 | `image` | no | A web URL, or a path inside the Library folder. |
 | `text` | no | Free-text notes that fit no section. Line breaks are kept. |
@@ -146,7 +146,7 @@ plus notes on what the format cannot hold.
   older `ImprovedInitiative.Creatures.<id>` holding a JSON string) and leaving out player characters, encounters,
   spells and settings. A plain list of Improved Initiative stat blocks, or a single one, also imports. The size comes
   from the start of `Type` and the rest is the type line; a type line with no size (some exports write `undefined`)
-  makes the creature Medium, with a note. The brackets around the `AC` and `HP` notes are dropped, list fields
+  makes the creature Medium, with a note. `Source` becomes `source` (an empty one is left out). The brackets around the `AC` and `HP` notes are dropped, list fields
   (speed, senses, languages, damage types) are joined with commas, and a feature's `Usage` is added to its name, such
   as "Plague Breath (Recharge 5-6)". `InitiativeModifier`, when not 0, gives `initiativeBonus` as the Dex modifier plus
   it, as Improved Initiative rolls it. A description paragraph that is only the legendary action intro sets how many
@@ -154,4 +154,4 @@ plus notes on what the format cannot hold.
   advantage are folded into `text`. A creature with 0 HP is skipped, and ability scores outside 1 to 30 are left out.
   Export writes the shape of Improved Initiative's own export, a `Creatures` id list plus one `Creatures.<id>` stat
   block each, with the standard legendary action intro in `Description`; colour, lair actions and local images are
-  left out, and a Stat Block without ability scores gets 10 in each.
+  left out, `source` is written to `Source`, and a Stat Block without ability scores gets 10 in each.
