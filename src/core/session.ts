@@ -248,7 +248,7 @@ interface MapPiece {
 }
 
 /** A Map Piece image as imported. */
-interface MapImage extends ImageSize {
+interface StoredMapImage extends ImageSize {
   bytes: Uint8Array
   mime: string
 }
@@ -364,7 +364,7 @@ export class Session {
    * Map Piece images by id, a content hash. Kept out of PrepState so undo never copies image bytes; only ever added to
    * while the Project is open, so undo and Revert can always bring back a removed Map Piece. Saving drops the unused.
    */
-  private mapImages = new Map<string, MapImage>()
+  private mapImages = new Map<string, StoredMapImage>()
   private prep: PrepState = emptyPrep({ ...DEFAULT_CALIBRATION })
   /** Ids of revealed Areas. Kept out of PrepState so undo never re-hides anything. */
   private revealed = new Set<string>()
@@ -518,7 +518,7 @@ export class Session {
       const bytes = imageId && this.tokenImages.get(imageId)
       if (bytes) tokenImages[imageId] = bytes
     }
-    const mapImages: Record<string, MapImage> = {}
+    const mapImages: Record<string, StoredMapImage> = {}
     for (const { imageId } of [...this.prep.pieces, ...(this.sent?.pieces ?? [])]) mapImages[imageId] = this.mapImages.get(imageId)!
     return writeProjectFile(state, mapImages, tokenImages)
   }
@@ -1323,7 +1323,7 @@ export class Session {
     return piece
   }
 
-  private imageOf(piece: MapPiece): MapImage {
+  private imageOf(piece: MapPiece): StoredMapImage {
     return this.mapImages.get(piece.imageId)!
   }
 
