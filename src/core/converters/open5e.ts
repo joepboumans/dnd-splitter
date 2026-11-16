@@ -1,13 +1,15 @@
 /**
- * The Open5e converter (ADR-0011): Open5e monster records, in the shape of Open5e's v1 `/monsters/` API, to Stat
- * Blocks and back. A file is either a bare list of records or an API page (`{ "results": [...] }`). Every Open5e
- * quirk stays in here: capitalised sizes, ability scores and saves spelt out, speed objects, empty strings and nulls
- * for missing fields, and the legendary action intro. Nothing is fetched from Open5e; this only reads files the DM
- * provides.
+ * The Open5e converter (ADR-0011, ADR-0021): Open5e monster records to Stat Blocks and back. It reads records in the
+ * shape of Open5e's v1 `/monsters/` API and of its v2 `/creatures/` API, also mixed in one file, and writes v1. A
+ * file is either a bare list of records or an API page (`{ "results": [...] }`). Every Open5e quirk stays in here:
+ * capitalised sizes, ability scores and saves spelt out, speed objects, empty strings and nulls for missing fields,
+ * the legendary action intro, and v2's typed actions and nested fields. The web import (`open5eWeb`) downloads v2
+ * pages and hands their records to this converter.
  */
 import {
   ABILITIES,
   type Ability,
+  abilityModifier,
   capitalise,
   CREATURE_SIZES,
   idFromName,
@@ -72,6 +74,7 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
   const label = (isRecord(monster) && textOf(monster.name)) || `Entry ${index + 1}`
   const skip = (skipped: string): ConvertedEntry => ({ index, label, skipped, notes: [] })
   if (!isRecord(monster)) return skip('Is not a monster object')
+  if (isV2Record(monster)) return importV2Creature(monster, index, label)
   const name = textOf(monster.name)
   if (!name) return skip('Has no name')
   const size = CREATURE_SIZES.find((s) => s === textOf(monster.size)?.toLowerCase())
@@ -124,7 +127,142 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
   if (folded.length) statBlock.text = folded.join('\n\n')
 
   if (isWebUrl(monster.img_main)) statBlock.image = monster.img_main
+  const source = textOf(monster.document__title)
+  if (source) statBlock.source = source
   return { index, label, statBlock, notes }
+}
+
+// ---------------------------------------------------------------- Import: v2 records
+
+/** Where Open5e's v2 API serves its files from; illustration URLs are relative to it. */
+export const OPEN5E_SITE = 'https://api.open5e.com'
+
+/** The short names the two SRDs go by, as the Library filters group them (ADR-0023). */
+const SHORT_DOCUMENT_NAMES: Record<string, string> = { 'srd-2014': 'SRD 5.1', 'srd-2024': 'SRD 5.2' }
+
+/** A v2 document's name as a Stat Block's source names it: "SRD 5.1" for the SRD, else the document's own name. */
+export function open5eDocumentName(document: { key?: unknown; name?: unknown }): string | undefined {
+  return (typeof document.key === 'string' && SHORT_DOCUMENT_NAMES[document.key]) || textOf(document.name)
+}
+
+/** A v2 `/creatures/` record: its size and ability scores are objects, where v1 has a string and six fields. */
+const isV2Record = (monster: Json) => isRecord(monster.size) || isRecord(monster.ability_scores)
+
+/** v2 action types and the sections they fill; any other type is an action. */
+const V2_ACTION_SECTIONS: Record<string, FeatureSection> = {
+  ACTION: 'actions',
+  BONUS_ACTION: 'bonusActions',
+  REACTION: 'reactions',
+  LEGENDARY_ACTION: 'legendaryActions',
+}
+
+/** The v2 senses fields, in the order a stat block lists them. */
+const V2_SENSES = [
+  ['blindsight', 'blindsight_range'],
+  ['darkvision', 'darkvision_range'],
+  ['tremorsense', 'tremorsense_range'],
+  ['truesight', 'truesight_range'],
+] as const
+
+const V2_DEFENCES = [
+  ['damage_vulnerabilities_display', 'damageVulnerabilities'],
+  ['damage_resistances_display', 'damageResistances'],
+  ['damage_immunities_display', 'damageImmunities'],
+  ['condition_immunities_display', 'conditionImmunities'],
+] as const
+
+/** "(3/Day)" or "(Recharge 5-6)" from v2 usage limits; nothing for a type it does not know. */
+function usageSuffix(limits: unknown): string | undefined {
+  if (!isRecord(limits) || !positiveInteger(limits.param)) return undefined
+  if (limits.type === 'PER_DAY') return `(${limits.param}/Day)`
+  if (limits.type === 'RECHARGE_ON_ROLL') return limits.param >= 6 ? '(Recharge 6)' : `(Recharge ${limits.param}-6)`
+  return undefined
+}
+
+/** A v2 action's name, with its usage limit or legendary cost added when the name does not already say it. */
+function v2ActionName(action: Json): string | undefined {
+  const name = textOf(action.name)
+  if (!name || name.includes('(')) return name
+  const cost = action.legendary_action_cost
+  const suffix = typeof cost === 'number' && cost > 1 ? `(Costs ${cost} Actions)` : usageSuffix(action.usage_limits)
+  return suffix ? `${name} ${suffix}` : name
+}
+
+function v2Sections(actions: unknown): Partial<Record<FeatureSection, StatBlockFeature[]>> {
+  if (!Array.isArray(actions)) return {}
+  const order = (a: Json) => (typeof a.order_in_statblock === 'number' ? a.order_in_statblock : Infinity)
+  const sections: Partial<Record<FeatureSection, StatBlockFeature[]>> = {}
+  for (const action of actions.filter(isRecord).sort((a, b) => order(a) - order(b))) {
+    const name = v2ActionName(action)
+    if (!name) continue
+    const section = V2_ACTION_SECTIONS[String(action.action_type)] ?? 'actions'
+    ;(sections[section] ??= []).push({ name, text: typeof action.desc === 'string' ? action.desc.trim() : '' })
+  }
+  return sections
+}
+
+function v2Senses(creature: Json): string | undefined {
+  const senses = V2_SENSES.filter(([, field]) => positiveInteger(creature[field])).map(([sense, field]) => `${sense} ${creature[field]} ft.`)
+  if (typeof creature.passive_perception === 'number') senses.push(`passive Perception ${creature.passive_perception}`)
+  return senses.length ? senses.join(', ') : undefined
+}
+
+function importV2Creature(creature: Json, index: number, label: string): ConvertedEntry {
+  const skip = (skipped: string): ConvertedEntry => ({ index, label, skipped, notes: [] })
+  const name = textOf(creature.name)
+  if (!name) return skip('Has no name')
+  const sizeField = isRecord(creature.size) ? creature.size : {}
+  const size = CREATURE_SIZES.find((s) => s === (textOf(sizeField.key) ?? textOf(sizeField.name))?.toLowerCase())
+  if (!size) return skip('Has no size, or one that is not Tiny, Small, Medium, Large, Huge or Gargantuan')
+  if (!positiveInteger(creature.armor_class)) return skip('Has no usable armor_class')
+  if (!positiveInteger(creature.hit_points)) return skip('Has no usable hit_points')
+  const speed = speedOf(creature.speed)
+  if (!speed) return skip('Has no speed')
+
+  const statBlock: StatBlock = { id: idFromName(name), name, size, ac: creature.armor_class, hp: creature.hit_points, speed }
+  const kind = isRecord(creature.type) ? textOf(creature.type.name)?.toLowerCase() : undefined
+  const type = [kind, textOf(creature.alignment)].filter(Boolean).join(', ')
+  if (type) statBlock.type = type
+  const acNote = textOf(creature.armor_detail)
+  if (acNote) statBlock.acNote = acNote
+  const hpFormula = textOf(creature.hit_dice)
+  if (hpFormula) statBlock.hpFormula = hpFormula
+  const scores = isRecord(creature.ability_scores) ? creature.ability_scores : {}
+  if (ABILITIES.every((a) => typeof scores[ABILITY_FIELDS[a]] === 'number')) {
+    statBlock.abilities = Object.fromEntries(ABILITIES.map((a) => [a, scores[ABILITY_FIELDS[a]]])) as StatBlock['abilities']
+  }
+  const saveFields = isRecord(creature.saving_throws) ? creature.saving_throws : {}
+  const saves = Object.fromEntries(ABILITIES.filter((a) => typeof saveFields[ABILITY_FIELDS[a]] === 'number').map((a) => [a, saveFields[ABILITY_FIELDS[a]] as number]))
+  if (Object.keys(saves).length) statBlock.savingThrows = saves
+  const skills = skillsOf({ skills: creature.skill_bonuses })
+  if (skills) statBlock.skills = skills
+  const defences = isRecord(creature.resistances_and_immunities) ? creature.resistances_and_immunities : {}
+  for (const [key, field] of V2_DEFENCES) {
+    const text = textOf(defences[key])
+    if (text) statBlock[field] = text
+  }
+  const senses = v2Senses(creature)
+  if (senses) statBlock.senses = senses
+  const languages = isRecord(creature.languages) ? textOf(creature.languages.as_string) : textOf(creature.languages)
+  if (languages) statBlock.languages = languages
+  const challenge = typeof creature.challenge_rating === 'number' ? challengeOf({ cr: creature.challenge_rating }) : undefined
+  if (challenge) statBlock.challenge = challenge
+  // v2 gives every creature an initiative bonus; it only says something when it differs from the Dex modifier.
+  const initiative = creature.initiative_bonus
+  if (typeof initiative === 'number' && Number.isInteger(initiative) && (!statBlock.abilities || initiative !== abilityModifier(statBlock.abilities.dex)))
+    statBlock.initiativeBonus = initiative
+  const traits = features(creature.traits)
+  if (traits) statBlock.traits = traits
+  Object.assign(statBlock, v2Sections(creature.actions))
+
+  const illustration = isRecord(creature.illustration) ? textOf(creature.illustration.file_url) : undefined
+  if (illustration) {
+    const image = illustration.startsWith('/') ? `${OPEN5E_SITE}${illustration}` : illustration
+    if (isWebUrl(image)) statBlock.image = image
+  }
+  const source = isRecord(creature.document) ? open5eDocumentName(creature.document) : undefined
+  if (source) statBlock.source = source
+  return { index, label, statBlock, notes: [] }
 }
 
 /**
@@ -272,6 +410,7 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
     legendary_desc: s.legendaryActions?.length ? legendaryIntro(s.name, s.legendaryActionsPerRound ?? 3) : '',
     legendary_actions: exportFeatures(s.legendaryActions),
     img_main: s.image && isWebUrl(s.image) ? s.image : null,
+    document__title: s.source ?? '',
   }
   if (s.initiativeBonus !== undefined) monster.initiative_bonus = s.initiativeBonus
   if (s.colour) note('Its colour has no Open5e field and is left out')
