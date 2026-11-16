@@ -4,7 +4,7 @@
  */
 
 import { AREA_SHAPES, isDamageType, type FeatureEffect } from './areaEffects'
-import { templateProblem } from './featureTemplates'
+import { templateProblem } from './templatePlaceholders'
 import { spellKey } from './spells'
 
 export const LIBRARY_SCHEMA_VERSION = 1

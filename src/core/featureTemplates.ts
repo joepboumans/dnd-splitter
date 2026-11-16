@@ -2,8 +2,10 @@
  * Feature Templates (ADR-0019): a Feature's wording with placeholders for the numbers that depend on the monster,
  * filled in from a Stat Block's ability scores, challenge and name.
  */
-import type { Ability, AbilityScores, FeatureSection } from './library'
-import type { StatBlockDraft } from './statBlockDraft'
+import { ABILITIES, abilityModifier, type Ability, type AbilityScores } from './library'
+import { ABILITY_ARGS, damageText, PLACEHOLDER } from './templatePlaceholders'
+
+export { templateProblem } from './templatePlaceholders'
 
 /** What a Feature Template is filled in from: the parts of a Stat Block that scale it. */
 export interface ScalingSource {
@@ -12,7 +14,6 @@ export interface ScalingSource {
   challenge?: string
 }
 
-const modifier = (score: number) => Math.floor((score - 10) / 2)
 const signed = (n: number) => (n < 0 ? `-${-n}` : `+${n}`)
 
 /** The challenge rating at the start of a challenge line, such as 0.25 for "1/4 (50 XP)", or null when unreadable. */
@@ -38,7 +39,7 @@ export function fillTemplate(template: string, source: ScalingSource): string | 
   const pb = proficiencyBonus(cr)
   const mod = (arg: string) => {
     const ability = arg.trim().toLowerCase()
-    return ability === 'finesse' ? Math.max(modifier(abilities.str), modifier(abilities.dex)) : modifier(abilities[ability as Ability])
+    return ability === 'finesse' ? Math.max(abilityModifier(abilities.str), abilityModifier(abilities.dex)) : abilityModifier(abilities[ability as Ability])
   }
   return template.replace(PLACEHOLDER, (whole, kind: string, arg: string | undefined, offset: number) => {
     // A placeholder still being typed, such as "{atk:de", stays as written.
@@ -49,7 +50,7 @@ export function fillTemplate(template: string, source: ScalingSource): string | 
         return `${the} ${source.name.trim().toLowerCase()}`
       }
       case 'dmg':
-        return damage(arg!, mod) ?? whole
+        return damageText(arg!, mod) ?? whole
       case 'atk':
         return signed(mod(arg!) + pb)
       case 'mod':
@@ -64,51 +65,10 @@ export function fillTemplate(template: string, source: ScalingSource): string | 
   })
 }
 
-const PLACEHOLDER = /\{(atk|mod|dc|dmg|pb|name)(?::([^}]*))?\}/g
-
 /** Whether text at `offset` starts a sentence: the start of the text, a line, or after ". ", "! " or "? ". */
 function startsSentence(text: string, offset: number): boolean {
   return /(^|[.!?]\s+|\n\s*)$/.test(text.slice(0, offset))
 }
-
-/**
- * Damage such as `1d6+str` as a stat block writes it, "5 (1d6 + 2)": the average (at least 1) and then the dice with
- * the summed modifier. Dice never scale. Null when a part is neither dice, an ability nor a number.
- */
-function damage(arg: string, mod: (ability: string) => number): string | null {
-  const dice: string[] = []
-  let average = 0
-  let bonus = 0
-  for (const part of arg.split('+').map((p) => p.trim().toLowerCase())) {
-    const roll = /^(\d+)d(\d+)$/.exec(part)
-    if (roll) {
-      dice.push(part)
-      average += (Number(roll[1]) * (Number(roll[2]) + 1)) / 2
-    } else if (/^-?\d+$/.test(part)) bonus += Number(part)
-    else if (ABILITY_ARGS.includes(part)) bonus += mod(part)
-    else return null
-  }
-  if (!dice.length) return null
-  const formula = `${dice.join(' + ')}${bonus > 0 ? ` + ${bonus}` : bonus < 0 ? ` - ${-bonus}` : ''}`
-  return `${Math.max(1, Math.floor(average + bonus))} (${formula})`
-}
-
-/** What is wrong with the first bad placeholder in a template, or null when all are fine. Other braces are kept as text. */
-export function templateProblem(template: string): string | null {
-  for (const match of template.matchAll(PLACEHOLDER)) {
-    const [whole, kind, arg] = match
-    if (kind === 'pb' || kind === 'name') {
-      if (arg !== undefined) return `"${whole}" takes nothing after "${kind}"`
-    } else if (kind === 'dmg') {
-      if (arg === undefined || damage(arg, () => 0) === null) return `"${whole}" needs dice and an ability, such as {dmg:1d6+str}`
-    } else if (arg === undefined || !ABILITY_ARGS.includes(arg.trim().toLowerCase()))
-      return `"${whole}" needs an ability: str, dex, con, int, wis, cha or finesse`
-  }
-  return null
-}
-
-/** What may stand for an ability in a placeholder: one of the six, or `finesse` for the higher of Str and Dex. */
-export const ABILITY_ARGS: readonly string[] = ['str', 'dex', 'con', 'int', 'wis', 'cha', 'finesse']
 
 // ---------------------------------------------------------------- working out templates from plain Features
 
@@ -132,7 +92,6 @@ const ABILITY_NAMES: Record<string, Ability> = { strength: 'str', dexterity: 'de
 const WEAPON = new Set(['str', 'dex', 'finesse', 'none'])
 const SPELLCASTING = new Set(['int', 'wis', 'cha', 'none'])
 
-const SIX: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha']
 const minus = (sign: string) => sign === '-' || sign === '−'
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -143,7 +102,7 @@ function slotsOf(text: string, source: ScalingSource): Slot[] {
   const pb = cr === null ? 0 : proficiencyBonus(cr)
   const scaled = cr !== null && !!abilities
   const mods: [string, number][] = scaled
-    ? [...SIX.map((a) => [a, modifier(abilities[a])] as [string, number]), ['finesse', Math.max(modifier(abilities.str), modifier(abilities.dex))]]
+    ? [...ABILITIES.map((a) => [a, abilityModifier(abilities[a])] as [string, number]), ['finesse', Math.max(abilityModifier(abilities.str), abilityModifier(abilities.dex))]]
     : []
   const allowed = /weapon attack/i.test(text) ? WEAPON : /spell attack/i.test(text) ? SPELLCASTING : null
   const fitting = (value: number, kind: Slot['kind'] = 'atk') =>
@@ -231,21 +190,6 @@ function withName(text: string, name: string): string {
   return text.replace(new RegExp(`\\bthe ${escapeRegExp(trimmed)}\\b`, 'gi'), '{name}')
 }
 
-// ---------------------------------------------------------------- the Stat Block editor
-
-const FEATURE_SECTION_KEYS: readonly FeatureSection[] = ['traits', 'actions', 'bonusActions', 'reactions', 'legendaryActions', 'lairActions']
-
-/** What the editor's form scales with: its name, its six ability scores once all are whole numbers from 1 to 30, its challenge. */
-export function scalingSourceOfDraft(draft: StatBlockDraft): ScalingSource {
-  const scores = SIX.map((a) => draft.abilities[a].trim())
-  const complete = scores.every((s) => /^\d+$/.test(s) && Number(s) >= 1 && Number(s) <= 30)
-  return {
-    name: draft.name,
-    challenge: draft.challenge,
-    ...(complete ? { abilities: Object.fromEntries(SIX.map((a, i) => [a, Number(scores[i])])) as AbilityScores } : {}),
-  }
-}
-
 /**
  * The template "Make template" gives a plain Feature: worked out from its own Stat Block when its numbers add up,
  * otherwise its text as written, for the DM to put placeholders in.
@@ -258,21 +202,4 @@ export function templateOf(text: string, source: ScalingSource): string {
 /** Whether the form has what scaling needs: all six ability scores and a readable challenge. */
 export function canScale(source: ScalingSource): boolean {
   return !!source.abilities && challengeRating(source.challenge) !== null
-}
-
-/**
- * The draft with the text of every templated Feature filled in again from its name, ability scores and challenge
- * (ADR-0019). Without those, each keeps its last filled-in text. Plain Features are never touched.
- */
-export function rescaleDraft(draft: StatBlockDraft): StatBlockDraft {
-  const source = scalingSourceOfDraft(draft)
-  if (!canScale(source)) return draft
-  const next = { ...draft }
-  for (const section of FEATURE_SECTION_KEYS)
-    next[section] = draft[section].map((f) => {
-      if (!f.template) return f
-      const text = fillTemplate(f.template, source)
-      return text === null || text === f.text ? f : { ...f, text }
-    })
-  return next
 }

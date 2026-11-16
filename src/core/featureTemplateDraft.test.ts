@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { rescaleDraft, scalingSourceOfDraft, templateOf } from './featureTemplates'
+import { rescaleDraft, scalingSourceOfDraft } from './featureTemplateDraft'
+import { templateOf } from './featureTemplates'
 import { blankDraft, statBlockFromDraft, type StatBlockDraft } from './statBlockDraft'
 
 const scimitar = {

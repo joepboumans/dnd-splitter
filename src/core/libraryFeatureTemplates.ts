@@ -4,7 +4,7 @@
  * the file text and return the new text, keeping unknown fields; an invalid template throws and nothing is written.
  */
 import type { FeatureEffect } from './areaEffects'
-import { templateProblem } from './featureTemplates'
+import { templateProblem } from './templatePlaceholders'
 import { FEATURE_SECTIONS, isRecord, parseLibrary, readEffect, type FeatureSection, type LibraryEntryError } from './library'
 
 /** One of the DM's own Feature Templates, offered first for its `section` by "Add from Library…". */
