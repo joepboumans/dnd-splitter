@@ -395,7 +395,8 @@ const TYPE_BY_WORD = new Map<string, CreatureType>(
  * first comma, so "swarm of Tiny beasts" is a beast; "Other" when none does.
  */
 export function creatureType(statBlock: Pick<StatBlock, 'type'>): CreatureType {
-  const words = (statBlock.type ?? '').split(',')[0]!.toLowerCase().match(/[a-z]+/g) ?? []
+  // Words are split on spaces and brackets only, so "half-dragon humanoid" is a humanoid, not a dragon.
+  const words = (statBlock.type ?? '').split(',')[0]!.toLowerCase().split(/[\s()]+/)
   for (const word of words) {
     const type = TYPE_BY_WORD.get(word)
     if (type) return type
@@ -407,17 +408,23 @@ export function creatureType(statBlock: Pick<StatBlock, 'type'>): CreatureType {
 export const CR_VALUES: readonly number[] = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)]
 
 const CR_FRACTIONS: Record<string, number> = { '1/8': 0.125, '1/4': 0.25, '1/2': 0.5 }
+/** Improved Initiative stores a numeric Challenge as text, so 1/8 arrives as "0.125". */
+const CR_DECIMALS: Record<string, number> = { '0.125': 0.125, '0.25': 0.25, '0.5': 0.5 }
 
-/** A CR as stat blocks print it: "1/8", "5". */
+/** A CR as 5e books print it: "1/8", "5". */
 export function crLabel(cr: number): string {
   return Object.keys(CR_FRACTIONS).find((f) => CR_FRACTIONS[f] === cr) ?? String(cr)
 }
 
-/** The CR at the start of `challenge`, such as 0.25 for "1/4 (50 XP)"; null when there is none to read. */
+/**
+ * The CR at the start of `challenge`, such as 0.25 for "1/4 (50 XP)" or "0.25"; null when there is none to read. The
+ * CR must be followed by a space, "(" or the end, so "30.5" or "5-6" are not read as 30 or 5.
+ */
 export function challengeRating(statBlock: Pick<StatBlock, 'challenge'>): number | null {
-  const match = /^\s*(\d+(?:\/\d+)?)/.exec(statBlock.challenge ?? '')
+  const match = /^\s*(\d+(?:\/\d+|\.\d+)?)(?=\s|\(|$)/.exec(statBlock.challenge ?? '')
   if (!match) return null
-  const cr = CR_FRACTIONS[match[1]!] ?? (match[1]!.includes('/') ? NaN : Number(match[1]))
+  const text = match[1]!
+  const cr = CR_FRACTIONS[text] ?? CR_DECIMALS[text] ?? (/^\d+$/.test(text) ? Number(text) : NaN)
   return CR_VALUES.includes(cr) ? cr : null
 }
 
@@ -471,10 +478,13 @@ export function filterOptions(statBlocks: StatBlock[]): { types: FilterOption<Cr
 
 /**
  * The Stat Blocks the filters show, in the order given. Picks within one filter are OR, filters together AND. A Stat
- * Block whose CR cannot be read is shown only while no CR range is set.
+ * Block whose CR cannot be read is shown only while no CR range is set. A range picked high to low is read low to high.
  */
 export function filterStatBlocks<T extends StatBlock>(statBlocks: T[], filters: LibraryFilters): T[] {
-  const { types, crMin, crMax, sizes, sources } = filters
+  const { types, sizes, sources } = filters
+  const swapped = filters.crMin !== null && filters.crMax !== null && filters.crMin > filters.crMax
+  const crMin = swapped ? filters.crMax : filters.crMin
+  const crMax = swapped ? filters.crMin : filters.crMax
   return statBlocks.filter((s) => {
     if (types.length > 0 && !types.includes(creatureType(s))) return false
     if (sizes.length > 0 && !sizes.includes(s.size)) return false

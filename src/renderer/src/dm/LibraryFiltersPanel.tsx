@@ -3,9 +3,6 @@ import { useState } from 'react'
 import { capitalise, CR_VALUES, crLabel, CREATURE_SIZES, filterOptions, activeFilterCount, NO_FILTERS, type LibraryFilters, type StatBlock } from '../../../core/library'
 import { SIZE_NAMES } from './StatBlockView'
 
-/** Adds a value to a list of picks, or takes it out. */
-const toggled = <V,>(list: V[], value: V, on: boolean): V[] => (on ? [...list, value] : list.filter((v) => v !== value))
-
 /**
  * The Library filters (ADR-0023): a Filters toggle under the search that opens a small panel with Creature Type, CR
  * range, size and Source. The toggle counts the filters that are on, and Clear resets them.
@@ -21,7 +18,7 @@ export function LibraryFiltersPanel({
   onChange: (filters: LibraryFilters) => void
 }) {
   const [open, setOpen] = useState(false)
-  const on = activeFilterCount(filters)
+  const activeCount = activeFilterCount(filters)
   const options = open ? filterOptions(statBlocks) : null
   const set = (change: Partial<LibraryFilters>) => onChange({ ...filters, ...change })
   const crSelect = (label: string, value: number | null, change: (cr: number | null) => void) => (
@@ -39,9 +36,9 @@ export function LibraryFiltersPanel({
     <div className="library-filters">
       <div className="row">
         <button className="small" aria-expanded={open} onClick={() => setOpen(!open)} title="Filter by Creature Type, CR, size and Source">
-          <SlidersHorizontal size={14} /> {on ? `Filters (${on})` : 'Filters'}
+          <SlidersHorizontal size={14} /> {activeCount ? `Filters (${activeCount})` : 'Filters'}
         </button>
-        {on > 0 && (
+        {activeCount > 0 && (
           <button className="small" onClick={() => onChange(NO_FILTERS)} title="Turn every filter off">
             Clear
           </button>
@@ -49,15 +46,12 @@ export function LibraryFiltersPanel({
       </div>
       {options && (
         <div className="library-filters-panel small" aria-label="Library filters" role="group">
-          <fieldset>
-            <legend>Creature Type</legend>
-            {options.types.map(({ value, count }) => (
-              <label key={value}>
-                <input type="checkbox" checked={filters.types.includes(value)} onChange={(e) => set({ types: toggled(filters.types, value, e.target.checked) })} />
-                {`${capitalise(value)} ${count}`}
-              </label>
-            ))}
-          </fieldset>
+          <Checklist
+            legend="Creature Type"
+            items={options.types.map(({ value, count }) => ({ value, label: `${capitalise(value)} ${count}` }))}
+            picked={filters.types}
+            onChange={(types) => set({ types })}
+          />
           <fieldset>
             <legend>CR</legend>
             <div className="row">
@@ -66,26 +60,49 @@ export function LibraryFiltersPanel({
               {crSelect('Highest CR', filters.crMax, (crMax) => set({ crMax }))}
             </div>
           </fieldset>
-          <fieldset>
-            <legend>Size</legend>
-            {CREATURE_SIZES.map((size) => (
-              <label key={size}>
-                <input type="checkbox" checked={filters.sizes.includes(size)} onChange={(e) => set({ sizes: toggled(filters.sizes, size, e.target.checked) })} />
-                {SIZE_NAMES[size]}
-              </label>
-            ))}
-          </fieldset>
-          <fieldset>
-            <legend>Source</legend>
-            {options.sources.map(({ value, count }) => (
-              <label key={value ?? ''}>
-                <input type="checkbox" checked={filters.sources.includes(value)} onChange={(e) => set({ sources: toggled(filters.sources, value, e.target.checked) })} />
-                {`${value ?? 'No source'} ${count}`}
-              </label>
-            ))}
-          </fieldset>
+          <Checklist
+            legend="Size"
+            items={CREATURE_SIZES.map((size) => ({ value: size, label: SIZE_NAMES[size] }))}
+            picked={filters.sizes}
+            onChange={(sizes) => set({ sizes })}
+          />
+          <Checklist
+            legend="Source"
+            items={options.sources.map(({ value, count }) => ({ value, label: `${value ?? 'No source'} ${count}` }))}
+            picked={filters.sources}
+            onChange={(sources) => set({ sources })}
+          />
         </div>
       )}
     </div>
+  )
+}
+
+/** One filter's checkboxes: ticking adds the value to the picks, unticking takes it out. */
+function Checklist<V extends string | null>({
+  legend,
+  items,
+  picked,
+  onChange,
+}: {
+  legend: string
+  items: { value: V; label: string }[]
+  picked: V[]
+  onChange: (picked: V[]) => void
+}) {
+  return (
+    <fieldset>
+      <legend>{legend}</legend>
+      {items.map(({ value, label }) => (
+        <label key={value ?? ''}>
+          <input
+            type="checkbox"
+            checked={picked.includes(value)}
+            onChange={(e) => onChange(e.target.checked ? [...picked, value] : picked.filter((v) => v !== value))}
+          />
+          {label}
+        </label>
+      ))}
+    </fieldset>
   )
 }

@@ -242,6 +242,9 @@ describe('creatureType', () => {
     ['undead, lawful evil', 'undead'],
     ['humanoid (dragonborn), neutral', 'humanoid'],
     ['shapechanger, neutral (fiend)', 'Other'],
+    ['half-dragon humanoid, neutral', 'humanoid'],
+    ['beast (plant), unaligned', 'beast'],
+    ['plant (beast), unaligned', 'plant'],
     ['', 'Other'],
     [undefined, 'Other'],
   ])('reads %j as %s', (type, expected) => {
@@ -257,10 +260,15 @@ describe('challengeRating and sourceGroup', () => {
   })
 
   it('cannot read a CR that is missing or not a 5e CR', () => {
-    expect([undefined, '', '—', 'varies', '1/3', '31'].map((challenge) => challengeRating({ challenge }))).toEqual([null, null, null, null, null, null])
+    const unreadable = [undefined, '', '—', 'varies', '1/3', '31', '30.5', '5-6', '1/8th', '0.3']
+    expect(unreadable.map((challenge) => challengeRating({ challenge }))).toEqual(unreadable.map(() => null))
   })
 
-  it('names CRs as stat blocks print them', () => {
+  it('reads the decimal fractions Improved Initiative writes as 1/8, 1/4 and 1/2', () => {
+    expect(['0.125 (25 XP)', '0.25', '0.5(100 XP)', '2.0'].map((challenge) => challengeRating({ challenge }))).toEqual([0.125, 0.25, 0.5, null])
+  })
+
+  it('names CRs as 5e books print them', () => {
     expect(CR_VALUES.slice(0, 6).map(crLabel)).toEqual(['0', '1/8', '1/4', '1/2', '1', '2'])
     expect(CR_VALUES.at(-1)).toBe(30)
   })
@@ -308,6 +316,10 @@ describe('Library filters', () => {
     expect(names({ crMin: 3 })).toEqual(['Vrock', 'Wight'])
     expect(names({ crMax: 0.25 })).toEqual(['Goblin', 'Zombie'])
     expect(activeFilterCount({ ...NO_FILTERS, crMin: 3, crMax: 5 })).toBe(1)
+  })
+
+  it('reads a CR range picked high to low as low to high', () => {
+    expect(names({ crMin: 3, crMax: 0.25 })).toEqual(['Goblin', 'Wight', 'Zombie'])
   })
 
   it('offers the types and sources in the Library with counts: types A to Z, sources most used first, Other and No source last', () => {
