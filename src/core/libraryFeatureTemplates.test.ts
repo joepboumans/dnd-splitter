@@ -16,11 +16,16 @@ describe('a Feature keeps its Feature Template', () => {
     expect(parsed.ok && parsed.statBlocks[0].actions).toEqual([scimitar])
   })
 
-  it('skips a Stat Block whose template has a bad placeholder', () => {
+  it('keeps a Feature whose template has a bad placeholder as plain text, and reports it', () => {
     const parsed = parseLibrary(library({ statBlocks: [{ ...goblin, actions: [{ ...scimitar, template: '{atk:dx} to hit' }] }] }))
-    expect(parsed.ok && parsed.errors.map((e) => e.message)).toEqual([
-      '"template" of "Scimitar": "{atk:dx}" needs an ability: str, dex, con, int, wis, cha or finesse',
+    expect(parsed.ok && parsed.statBlocks.map((s) => s.actions)).toEqual([[{ name: scimitar.name, text: scimitar.text }]])
+    expect(parsed.ok && parsed.errors).toEqual([
+      { index: 0, label: 'goblin', message: '"template" of "Scimitar" left out: "{atk:dx}" needs an ability: str, dex, con, int, wis, cha or finesse' },
     ])
+  })
+
+  it('refuses to save a Feature with a bad template', () => {
+    expect(() => updateStatBlock(library({ statBlocks: [goblin] }), 'goblin', { ...goblin, actions: [{ ...scimitar, template: '{pb:x}' }] })).toThrow('"template" of "Scimitar"')
   })
 
   it('writes the template back when the Stat Block is saved', () => {

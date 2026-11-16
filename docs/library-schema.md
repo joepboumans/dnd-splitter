@@ -139,7 +139,7 @@ again.
 ## Errors
 
 A Stat Block with a missing or wrong field is skipped and listed under the panel's "skipped" note with the reason.
-The other Stat Blocks still load. A bad Spell or Feature Template is skipped the same way. A `spells` field that is not a list, or a file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
+The other Stat Blocks still load. A bad Spell or Feature Template is skipped the same way. A Feature whose `template` is wrong is kept as plain text, without the template, and listed under the same note. A `spells` field that is not a list, or a file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
 instead of the list.
 
 ## Import and export

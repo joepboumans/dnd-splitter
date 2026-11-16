@@ -137,18 +137,22 @@ export function parseLibrary(json: string): ParsedLibrary {
   if (!Array.isArray(root.statBlocks)) return { ok: false, error: `${LIBRARY_FILE} needs a "statBlocks" list` }
   if (root.spells !== undefined && !Array.isArray(root.spells)) return { ok: false, error: `"spells" in ${LIBRARY_FILE} must be a list` }
 
-  const { entries: statBlocks, errors } = readEntries(root.statBlocks, readStatBlock, 'Stat Block')
+  // A Feature's bad template is left out, keeping the Feature as plain text, and reported like a skipped entry.
+  const notes: LibraryEntryError[] = []
+  const lenient = (entry: unknown, index: number) => readStatBlock(entry, (message) => notes.push({ index, label: entryLabel(entry, index), message }))
+  const { entries: statBlocks, errors: skipped } = readEntries(root.statBlocks, lenient, 'Stat Block')
+  const errors = [...skipped, ...notes.filter((n) => !skipped.some((e) => e.index === n.index))].sort((a, b) => a.index - b.index)
   const { entries: spells, errors: spellErrors } = readEntries(root.spells ?? [], readSpell, 'Spell')
   return { ok: true, statBlocks, errors, spells, spellErrors }
 }
 
 /** Reads each entry of a list, skipping and reporting the bad ones and any whose id is already taken. */
-function readEntries<T extends { id: string }>(list: unknown[], read: (entry: unknown) => T | string, noun: string) {
+function readEntries<T extends { id: string }>(list: unknown[], read: (entry: unknown, index: number) => T | string, noun: string) {
   const entries: T[] = []
   const errors: LibraryEntryError[] = []
   const seen = new Set<string>()
   list.forEach((entry, index) => {
-    const result = read(entry)
+    const result = read(entry, index)
     const label = entryLabel(entry, index)
     if (typeof result === 'string') errors.push({ index, label, message: result })
     else if (seen.has(result.id)) errors.push({ index, label, message: `Another ${noun} already has the id "${result.id}"` })
@@ -198,7 +202,7 @@ export function capitalise(word: string): string {
 }
 
 /** The optional fields beyond the basics, or what is wrong with one of them. */
-function readDetails(entry: Record<string, unknown>): Partial<StatBlock> | string {
+function readDetails(entry: Record<string, unknown>, leaveOut?: (message: string) => void): Partial<StatBlock> | string {
   const details: Partial<StatBlock> = {}
   for (const key of ['type', 'acNote', 'hpFormula', ...DETAIL_LINES] as const) {
     const value = entry[key]
@@ -238,8 +242,9 @@ function readDetails(entry: Record<string, unknown>): Partial<StatBlock> | strin
       }
       if (f.template !== undefined) {
         const problem = typeof f.template === 'string' ? templateProblem(f.template) : 'must be text'
-        if (problem) return `"template" of "${feature.name}": ${problem}`
-        feature.template = f.template as string
+        if (!problem) feature.template = f.template as string
+        else if (leaveOut) leaveOut(`"template" of "${feature.name}" left out: ${problem}`)
+        else return `"template" of "${feature.name}": ${problem}`
       }
       features.push(feature)
     }
@@ -286,8 +291,11 @@ function readSpell(entry: unknown): Spell | string {
   return { id, name, ...effect, ...(text !== undefined ? { text } : {}) }
 }
 
-/** The Stat Block, or what is wrong with it. */
-function readStatBlock(entry: unknown): StatBlock | string {
+/**
+ * The Stat Block, or what is wrong with it. With `leaveOut` (loading), a Feature's bad template is left out and
+ * passed to it instead of failing the Stat Block; without (checking an edit), it fails.
+ */
+function readStatBlock(entry: unknown, leaveOut?: (message: string) => void): StatBlock | string {
   if (!isRecord(entry)) return 'Must be an object'
   const { id, name, size, ac, hp, speed, colour, image, text, source } = entry
   if (typeof id !== 'string' || !id.trim()) return 'Needs an "id"'
@@ -300,7 +308,7 @@ function readStatBlock(entry: unknown): StatBlock | string {
   if (image !== undefined && (typeof image !== 'string' || !isUsableImageRef(image))) return '"image" must be a web URL or a path inside the Library folder'
   if (text !== undefined && typeof text !== 'string') return '"text" must be text'
   if (source !== undefined && typeof source !== 'string') return '"source" must be text'
-  const details = readDetails(entry)
+  const details = readDetails(entry, leaveOut)
   if (typeof details === 'string') return details
   const statBlock: StatBlock = { id, name, size: size as CreatureSize, ac, hp, speed, ...details }
   if (colour !== undefined) statBlock.colour = colour.toLowerCase()
