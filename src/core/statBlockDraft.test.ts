@@ -23,6 +23,7 @@ describe('the Stat Block editor draft', () => {
       colour: '#5b8c3a',
       image: 'images/goblin.webp',
       text: 'Line one.\nLine two.',
+      source: 'MM · p. 166',
     }
 
     const draft = draftFromStatBlock(full)

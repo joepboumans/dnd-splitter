@@ -1,9 +1,10 @@
-import { FileDown, FileUp, ListChecks, X } from 'lucide-react'
+import { FileDown, FileUp, Globe, ListChecks, X } from 'lucide-react'
 import { useState } from 'react'
 import { CONVERTERS } from '../../../core/converters'
 import type { ImportReport } from '../../../core/converters/converter'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { Open5eImportDialog } from './Open5eImportDialog'
 
 type Outcome =
   | { kind: 'import'; format: string; report: ImportReport }
@@ -29,6 +30,7 @@ export function LibraryTransfer({
 }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [busy, setBusy] = useState(false)
+  const [fromOpen5e, setFromOpen5e] = useState(false)
 
   const run = async (work: () => Promise<Outcome | null>) => {
     setBusy(true)
@@ -67,6 +69,16 @@ export function LibraryTransfer({
           <input type="checkbox" checked={chosen !== null} onChange={(e) => onChoose(e.target.checked ? new Set() : null)} />
           <ListChecks size={14} /> Choose Stat Blocks to export
         </label>
+        <div className="row">
+          <button
+            className="small"
+            disabled={busy}
+            onClick={() => setFromOpen5e(true)}
+            title="Download a whole Open5e document, such as the SRD 5.1, into the Library"
+          >
+            <Globe size={14} /> From Open5e…
+          </button>
+        </div>
         {CONVERTERS.map((converter) => (
           <div className="row" key={converter.id}>
             <span className="library-format">{converter.name}</span>
@@ -80,6 +92,16 @@ export function LibraryTransfer({
         ))}
         {outcome && <OutcomeNote outcome={outcome} onDismiss={() => setOutcome(null)} />}
       </div>
+      {fromOpen5e && (
+        <Open5eImportDialog
+          onClose={() => setFromOpen5e(false)}
+          onImported={(library, report, open5eDocument) => {
+            onImported(library)
+            setOutcome({ kind: 'import', format: `Open5e: ${open5eDocument.name}`, report })
+            setFromOpen5e(false)
+          }}
+        />
+      )}
     </details>
   )
 }
@@ -117,10 +139,21 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
       </div>
     )
   const { added, skipped } = outcome.report
+  const already = skipped.filter((s) => s.duplicate).length
+  const sourcesAdded = skipped.filter((s) => s.duplicate === 'sourceAdded').length
+  const otherSkips = skipped.length - already
   return (
     <div className="library-report">
       <div className="row">
-        <span>{`Imported ${plural(added.length, 'Stat Block')}${skipped.length ? `, skipped ${skipped.length}` : ''}`}</span>
+        <span>
+          {[
+            `Imported ${plural(added.length, 'Stat Block')}`,
+            already ? `${already} already in the Library${sourcesAdded ? ` (${plural(sourcesAdded, 'source')} added)` : ''}` : '',
+            otherSkips ? `skipped ${otherSkips}` : '',
+          ]
+            .filter(Boolean)
+            .join(', ')}
+        </span>
         {dismiss}
       </div>
       <ul className="list compact">
@@ -132,8 +165,8 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
         ))}
         {skipped.map((s) => (
           <li key={`s${s.index}`}>
-            <span className="error">{s.label}</span>
-            <span className="muted">{`Skipped: ${s.reason}`}</span>
+            <span className={s.duplicate ? undefined : 'error'}>{s.label}</span>
+            <span className="muted">{s.duplicate ? s.reason : `Skipped: ${s.reason}`}</span>
           </li>
         ))}
       </ul>

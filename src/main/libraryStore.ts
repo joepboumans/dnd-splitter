@@ -4,9 +4,11 @@ import {
   addStatBlocks,
   type AddedStatBlocks,
   deleteStatBlock,
+  DUPLICATE_REASONS,
   duplicateStatBlock,
   emptyLibraryJson,
   imageNeedsPreparing,
+  importStatBlocks,
   isImageUrl,
   LIBRARY_FILE,
   LIBRARY_IMAGES_DIR,
@@ -16,7 +18,9 @@ import {
   withStatBlockImage,
   type StatBlock,
 } from '../core/library'
-import { type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
+import { type ConvertedEntry, type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
+import { importOpen5eRecords } from '../core/converters/open5e'
+import { downloadOpen5eCreatures, type FetchImpl, listOpen5eDocuments, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
 import type { LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
 
@@ -24,8 +28,6 @@ import { writeFileAtomic } from './projectStore'
 const DOWNLOAD_TIMEOUT_MS = 15_000
 /** Larger downloads are refused: a Token Image ends up at 512 px anyway (ADR-0012). */
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
-
-export type FetchImpl = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>
 
 /** Makes `folder` a Library: creates it and an empty `library.json` (or `seed`) when they are missing. */
 export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJson()) {
@@ -186,26 +188,66 @@ export class LibraryStore {
   }
 
   /**
-   * Imports a file in an outside format (ADR-0011) into the Library. A name already in use is added as a copy, so
-   * nothing in the Library is overwritten. Throws, changing nothing, when the file or `library.json` is unusable.
-   * Web URL images stay as they are for the next Reload to download and shrink (ADR-0012).
+   * Imports a file in an outside format (ADR-0011) into the Library. Throws, changing nothing, when the file or
+   * `library.json` is unusable. Otherwise see `importConverted`.
    */
   importFile(converter: LibraryConverter, text: string): ImportReport {
     const converted = converter.importFile(text)
     if (!converted.ok) throw new Error(converted.error)
-    const imported = converted.entries.filter((e) => e.statBlock)
+    return this.importConverted(converted.entries)
+  }
+
+  /**
+   * Adds converted entries to the Library under the duplicate rule (ADR-0020), writing `library.json` once: an entry
+   * identical to a Stat Block there is skipped as "Already in the Library", and a taken name is added as a copy, so
+   * nothing in the Library is overwritten. Web URL images stay as they are for the next Reload to download and shrink
+   * (ADR-0012). Every import, from a file or from Open5e on the web, comes through here.
+   */
+  importConverted(entries: ConvertedEntry[]): ImportReport {
+    const imported = entries.filter((e) => e.statBlock)
+    const before = this.readJson()
     // The converter's id is made from the entry's name; leaving it out lets the Library make it from the final name,
     // so a copy gets "goblin-copy" rather than keeping a free "goblin" next to the DM's own Goblin with another id.
-    const { added, rejected } = this.addStatBlocks(imported.map((e) => withoutId(e.statBlock!)))
-    const rejectedAt = new Map(rejected.map((r) => [r.index, r.message]))
-    const accepted = imported.filter((_, i) => !rejectedAt.has(i))
-    return {
-      added: accepted.map((e, i) => ({ index: e.index, label: e.label, id: added[i]!.id, name: added[i]!.name, notes: e.notes })),
-      skipped: [
-        ...converted.entries.filter((e) => !e.statBlock).map((e) => ({ index: e.index, label: e.label, reason: e.skipped ?? 'Skipped' })),
-        ...imported.flatMap((e, i) => (rejectedAt.has(i) ? [{ index: e.index, label: e.label, reason: rejectedAt.get(i)! }] : [])),
-      ].sort((a, b) => a.index - b.index),
-    }
+    const { json, outcomes } = importStatBlocks(
+      before,
+      imported.map((e) => withoutId(e.statBlock!)),
+    )
+    if (json !== before) this.writeJson(json)
+    const report: ImportReport = { added: [], skipped: [] }
+    for (const entry of entries) if (!entry.statBlock) report.skipped.push({ index: entry.index, label: entry.label, reason: entry.skipped ?? 'Skipped' })
+    imported.forEach((entry, i) => {
+      const outcome = outcomes[i]!
+      if (outcome.kind === 'added') report.added.push({ index: entry.index, label: entry.label, id: outcome.id, name: outcome.name, notes: entry.notes })
+      else if (outcome.kind === 'rejected') report.skipped.push({ index: entry.index, label: entry.label, reason: outcome.message })
+      else report.skipped.push({ index: entry.index, label: entry.label, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
+    })
+    report.skipped.sort((a, b) => a.index - b.index)
+    return report
+  }
+
+  /** The documents the last listing gave, by key: an import takes only a key, and its source comes from here. */
+  private open5eListed = new Map<string, Open5eDocument>()
+
+  /** Every Open5e document that holds creatures, for the "From Open5e…" dialog (ADR-0021). */
+  async open5eDocuments(): Promise<Open5eDocument[]> {
+    const documents = await listOpen5eDocuments(this.fetchImpl)
+    this.open5eListed = new Map(documents.map((d) => [d.key, d]))
+    return documents
+  }
+
+  /**
+   * Downloads every creature of an Open5e document and imports them as a file import would, each with the document's
+   * source (ADR-0021). Only a document the last listing gave can be imported, and its source is the one worked out
+   * then, so nothing but the key comes from the renderer. The Library is written once, after the last page: a failed
+   * page or a cancel (through `signal`) throws and leaves it as it was, so a document is never half imported.
+   */
+  async importOpen5eDocument(documentKey: string, options: Open5eDownloadOptions = {}): Promise<ImportReport> {
+    const listed = typeof documentKey === 'string' ? this.open5eListed.get(documentKey) : undefined
+    if (!listed) throw new Error(`"${String(documentKey)}" is not one Open5e listed; list the documents again`)
+    const records = await downloadOpen5eCreatures(this.fetchImpl, listed.key, options)
+    options.signal?.throwIfAborted()
+    const entries = importOpen5eRecords(records).map((entry) => (entry.statBlock ? { ...entry, statBlock: { ...entry.statBlock, source: listed.source } } : entry))
+    return this.importConverted(entries)
   }
 
   /** The Library, or only the Stat Blocks with the given ids, as a file in an outside format. */

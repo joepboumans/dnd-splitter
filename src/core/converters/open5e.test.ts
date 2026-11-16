@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { StatBlock } from '../library'
 import sample from '../sampleLibrary.json'
 import { open5e } from './open5e'
+import { aboleth, creaturePage, emberImp } from './open5eV2Fixtures'
 
 /** A hand-made Open5e monster, shaped like a record from Open5e's v1 /monsters/ API. */
 const goblin = {
@@ -88,6 +89,7 @@ describe('Open5e import', () => {
             challenge: '1/4 (50 XP)',
             traits: [{ name: 'Nimble Escape', text: 'The goblin can take the Disengage or Hide action as a bonus action on each of its turns.' }],
             actions: [{ name: 'Scimitar', text: 'Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage.' }],
+            source: 'SRD 5.1',
           },
         },
       ],
@@ -101,6 +103,13 @@ describe('Open5e import', () => {
     if (!result.ok) throw new Error(result.error)
     return result.entries[0]!
   }
+
+  it('names the v1 SRD "SRD 5.1", as v2 does, and any other document by its title', () => {
+    expect(imported({ ...bare, document__slug: 'wotc-srd', document__title: 'Systems Reference Document' }).statBlock?.source).toBe('SRD 5.1')
+    expect(imported({ ...bare, document__slug: 'tob', document__title: 'Tome of Beasts' }).statBlock?.source).toBe('Tome of Beasts')
+    expect(imported({ ...bare, document__title: 'Tome of Beasts' }).statBlock?.source).toBe('Tome of Beasts')
+    expect(imported(bare).statBlock?.source).toBeUndefined()
+  })
 
   it.each([
     ['Tiny', 'tiny'],
@@ -322,6 +331,7 @@ describe('Open5e export', () => {
     ['a negative initiative bonus', { initiativeBonus: -1 }],
     ['multi-word skills', { skills: { 'Sleight of Hand': 4, Perception: 5 } }],
     ['a web URL image', { image: 'https://example.com/blob.png' }],
+    ['a source', { source: 'SRD 5.1 · CC-BY-4.0, via Open5e' }],
   ])('keeps %s through a round trip', (_, change) => {
     const statBlock: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: '20 ft.', ...change }
     expect(roundTrip([statBlock])[0]?.statBlock).toEqual(statBlock)
@@ -361,5 +371,95 @@ describe('Open5e initiative (ADR-0015)', () => {
   it('writes initiative_bonus only when the Stat Block has one, keeping the v1 shape otherwise', () => {
     expect(exported({ ...blob, initiativeBonus: 5 }).initiative_bonus).toBe(5)
     expect(exported(blob)).not.toHaveProperty('initiative_bonus')
+  })
+})
+
+describe('Open5e v2 records (ADR-0021)', () => {
+  const imported = (...records: unknown[]) => {
+    const result = open5e.importFile(JSON.stringify(creaturePage(records, records.length)))
+    if (!result.ok) throw new Error(result.error)
+    return result.entries
+  }
+
+  it('turns a v2 creature into a Stat Block, with actions in stat block order and legendary costs in the name', () => {
+    expect(imported(aboleth)).toEqual([
+      {
+        index: 0,
+        label: 'Aboleth',
+        notes: [],
+        statBlock: {
+          id: 'aboleth',
+          name: 'Aboleth',
+          size: 'large',
+          type: 'aberration, lawful evil',
+          ac: 17,
+          acNote: 'natural armor',
+          hp: 135,
+          hpFormula: '18d10+36',
+          speed: '10 ft., swim 40 ft.',
+          abilities: { str: 21, dex: 9, con: 15, int: 18, wis: 15, cha: 18 },
+          savingThrows: { con: 6, int: 8, wis: 6 },
+          skills: { History: 12, Perception: 10 },
+          senses: 'darkvision 120 ft., passive Perception 20',
+          languages: 'Deep Speech, telepathy 120 ft.',
+          challenge: '10 (5,900 XP)',
+          traits: [
+            { name: 'Amphibious', text: 'The aboleth can breathe air and water.' },
+            { name: 'Mucous Cloud', text: 'While underwater, the aboleth is surrounded by transformative mucus.' },
+          ],
+          actions: [
+            { name: 'Multiattack', text: 'The aboleth makes three tentacle attacks.' },
+            { name: 'Tentacle', text: 'Melee Weapon Attack: +9 to hit, reach 10 ft., one target. Hit: 12 (2d6 + 5) bludgeoning damage.' },
+            { name: 'Enslave (3/Day)', text: 'The aboleth targets one creature it can see within 30 feet of it.' },
+          ],
+          legendaryActions: [
+            { name: 'Detect', text: 'The aboleth makes a Wisdom (Perception) check.' },
+            { name: 'Tail Swipe', text: 'The aboleth makes one tail attack.' },
+            { name: 'Psychic Drain (Costs 2 Actions)', text: 'One creature charmed by the aboleth takes 10 (3d6) psychic damage.' },
+          ],
+          image: 'https://api.open5e.com/static/img/object_illustrations/open5e-illustrations/monsters/aboleth.png',
+          source: 'SRD 5.1',
+        },
+      },
+    ])
+  })
+
+  it('reads senses, defences, bonus actions, reactions, recharges and an initiative bonus that differs from Dex', () => {
+    expect(imported(emberImp)[0]?.statBlock).toEqual({
+      id: 'ember-imp',
+      name: 'Ember Imp',
+      size: 'tiny',
+      type: 'fiend, chaotic evil',
+      ac: 13,
+      hp: 10,
+      hpFormula: '4d4',
+      speed: '20 ft., fly 40 ft. (hover)',
+      abilities: { str: 6, dex: 17, con: 10, int: 11, wis: 12, cha: 14 },
+      skills: { 'Sleight of Hand': 5 },
+      damageVulnerabilities: 'radiant',
+      damageResistances: 'cold',
+      damageImmunities: 'fire, poison',
+      conditionImmunities: 'poisoned',
+      senses: 'blindsight 10 ft., darkvision 120 ft., truesight 30 ft., passive Perception 11',
+      challenge: '1/4 (50 XP)',
+      initiativeBonus: 5,
+      actions: [{ name: 'Ember Breath (Recharge 5-6)', text: 'Fire in a 15-foot cone.' }],
+      bonusActions: [{ name: 'Flit', text: 'The imp moves 10 feet.' }],
+      reactions: [{ name: 'Spiteful Spark (Recharge 6)', text: 'When hit, it sparks.' }],
+      source: 'SRD 5.1',
+    })
+  })
+
+  it('names the source by the document, with short names for the two SRDs', () => {
+    const fromDocument = (document: object) => imported({ ...emberImp, document })[0]?.statBlock?.source
+    expect(fromDocument({ key: 'srd-2024', name: 'System Reference Document 5.2' })).toBe('SRD 5.2')
+    expect(fromDocument({ key: 'tob', name: 'Tome of Beasts' })).toBe('Tome of Beasts')
+    expect(imported({ ...emberImp, document: undefined })[0]?.statBlock?.source).toBeUndefined()
+  })
+
+  it('reads v1 and v2 records side by side, and skips a v2 record it cannot use', () => {
+    const entries = imported(goblin, emberImp, { ...emberImp, name: 'No Size', size: null })
+
+    expect(entries.map((e) => e.statBlock?.name ?? e.skipped)).toEqual(['Goblin', 'Ember Imp', expect.stringContaining('size')])
   })
 })

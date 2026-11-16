@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addStatBlocks, deleteStatBlock, duplicateStatBlock, parseLibrary, updateStatBlock } from './library'
+import { addStatBlocks, deleteStatBlock, duplicateStatBlock, emptyLibraryJson, importStatBlocks, parseLibrary, sameStatBlock, updateStatBlock } from './library'
 
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.' }
 const library = (statBlocks: unknown[], extra: object = {}) => JSON.stringify({ schemaVersion: 1, statBlocks, ...extra })
@@ -65,14 +65,14 @@ describe('addStatBlocks', () => {
 
 describe('updateStatBlock', () => {
   it('replaces the fields the editor knows, keeps unknown fields and the id, and leaves other entries alone', () => {
-    const json = library([{ ...goblin, colour: '#112233', text: 'old', source: 'SRD' }, { name: 'Broken' }], { license: 'CC-BY-4.0' })
+    const json = library([{ ...goblin, colour: '#112233', text: 'old', homebrew: true }, { name: 'Broken' }], { license: 'CC-BY-4.0' })
 
     const updated = updateStatBlock(json, 'goblin', { ...goblin, id: 'ignored', name: 'Goblin Archer', hp: 9, actions: [{ name: 'Shortbow', text: '+4 to hit.' }] })
 
     const root = JSON.parse(updated)
     expect(root.license).toBe('CC-BY-4.0')
     expect(root.statBlocks).toEqual([
-      { ...goblin, name: 'Goblin Archer', hp: 9, actions: [{ name: 'Shortbow', text: '+4 to hit.' }], source: 'SRD' },
+      { ...goblin, name: 'Goblin Archer', hp: 9, actions: [{ name: 'Shortbow', text: '+4 to hit.' }], homebrew: true },
       { name: 'Broken' },
     ])
     expect(parseLibrary(updated).ok).toBe(true)
@@ -120,5 +120,71 @@ describe('deleteStatBlock', () => {
 
     expect(JSON.parse(deleted)).toEqual({ schemaVersion: 1, license: 'CC-BY-4.0', statBlocks: [{ name: 'Broken' }, { ...goblin, id: 'orc', name: 'Orc' }] })
     expect(() => deleteStatBlock(deleted, 'goblin')).toThrow('No Stat Block')
+  })
+})
+
+describe('the duplicate rule for imports (ADR-0020)', () => {
+  const full = {
+    ...goblin,
+    type: 'humanoid (goblinoid), neutral evil',
+    actions: [{ name: 'Scimitar', text: '+4 to hit.' }],
+    abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 },
+  }
+  const { id: _id, ...incoming } = full
+
+  it('counts Stat Blocks as identical whatever their id, source and image', () => {
+    expect(sameStatBlock(full, { ...full, id: 'other', source: 'SRD 5.1', image: 'https://example.com/g.png' })).toBe(true)
+    expect(sameStatBlock(full, { ...full, abilities: { ...full.abilities, cha: 9 } })).toBe(false)
+    expect(sameStatBlock(full, { ...full, name: 'Goblin Boss' })).toBe(false)
+    expect(sameStatBlock(full, { ...full, colour: '#112233' })).toBe(false)
+  })
+
+  it('skips an entry identical to one in the Library, adds one that differs as a copy, and a new one as it is', () => {
+    const json = library([full, { name: 'Broken' }])
+
+    const result = importStatBlocks(json, [incoming, { ...incoming, hp: 9 }, { ...incoming, name: 'Wolf' }, { name: 'No size' }])
+
+    expect(result.outcomes).toEqual([
+      { kind: 'already', id: 'goblin' },
+      { kind: 'added', id: 'goblin-copy', name: 'Goblin (copy)' },
+      { kind: 'added', id: 'wolf', name: 'Wolf' },
+      { kind: 'rejected', message: expect.stringContaining('"size"') },
+    ])
+    expect(entries(result.json).map((e) => e.name)).toEqual(['Goblin', 'Broken', 'Goblin (copy)', 'Wolf'])
+  })
+
+  it('fills in the source of an identical Stat Block that has none, and keeps a source the DM gave', () => {
+    const json = library([full, { ...full, id: 'wolf', name: 'Wolf', source: 'Mine' }])
+
+    const result = importStatBlocks(json, [
+      { ...incoming, source: 'SRD 5.1' },
+      { ...incoming, name: 'Wolf', source: 'SRD 5.1' },
+    ])
+
+    expect(result.outcomes).toEqual([
+      { kind: 'sourceAdded', id: 'goblin' },
+      { kind: 'already', id: 'wolf' },
+    ])
+    expect(entries(result.json).map((e) => e.source)).toEqual(['SRD 5.1', 'Mine'])
+  })
+
+  it('matches names ignoring case and a "(copy)" the duplicate rule added, so importing again adds no further copy', () => {
+    expect(sameStatBlock(full, { ...full, name: 'GOBLIN' })).toBe(true)
+    const json = library([{ ...full, hp: 9 }])
+
+    const first = importStatBlocks(json, [incoming])
+    const second = importStatBlocks(first.json, [incoming])
+
+    expect(first.outcomes).toEqual([{ kind: 'added', id: 'goblin-copy', name: 'Goblin (copy)' }])
+    expect(second.outcomes).toEqual([{ kind: 'already', id: 'goblin-copy' }])
+  })
+
+  it('skips an entry identical to one added earlier in the same import', () => {
+    const result = importStatBlocks(emptyLibraryJson(), [incoming, incoming])
+
+    expect(result.outcomes).toEqual([
+      { kind: 'added', id: 'goblin', name: 'Goblin' },
+      { kind: 'already', id: 'goblin' },
+    ])
   })
 })

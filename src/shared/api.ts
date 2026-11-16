@@ -3,6 +3,7 @@ import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { LibraryEntryError, StatBlock } from '../core/library'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { ConverterExport, ImportReport } from '../core/converters/converter'
+import type { Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
 /** A Map Piece image as the screens decode it. */
@@ -77,6 +78,10 @@ export type LibraryImportResponse = { ok: true; library: LibraryView; report: Im
 export type LibraryExportResponse =
   | { ok: true; path: string | null; count: number; notes: ConverterExport['notes'] }
   | { ok: false; error: string }
+/** The Open5e documents that hold creatures, in the order the dialog lists them (ADR-0021). */
+export type Open5eDocumentsResponse = { ok: true; documents: Open5eDocument[] } | { ok: false; error: string }
+/** An Open5e download's progress, tagged with the id the renderer gave that download, so a Retry never shows an old one's. */
+export type Open5eProgressEvent = Open5eProgress & { downloadId: number }
 export type BytesResponse = { ok: true; bytes: Uint8Array } | { ok: false; error: string }
 
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
@@ -126,6 +131,17 @@ export interface DndSplitterApi {
   importLibrary(format: string): Promise<LibraryImportResponse>
   /** Lets the DM save the Library, or only the given Stat Blocks, as a file in an outside format. */
   exportLibrary(format: string, statBlockIds?: string[]): Promise<LibraryExportResponse>
+  /** Lists the Open5e documents that hold creatures (ADR-0021). */
+  open5eDocuments(): Promise<Open5eDocumentsResponse>
+  /**
+   * Downloads a whole Open5e document, by the key `open5eDocuments` listed it under, into the Library, written once at
+   * the end. Its progress events carry `downloadId`. `report` is null when cancelled; a failed page answers an error.
+   * Either way the Library is unchanged.
+   */
+  importOpen5eDocument(documentKey: string, downloadId: number): Promise<LibraryImportResponse>
+  /** Cancels the Open5e download under way, if any. */
+  cancelOpen5eImport(): Promise<void>
+  onOpen5eProgress(listener: (progress: Open5eProgressEvent) => void): () => void
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
@@ -164,6 +180,10 @@ export const IPC = {
   deleteStatBlock: 'library:delete',
   importLibrary: 'library:import',
   exportLibrary: 'library:export',
+  open5eDocuments: 'library:open5e-documents',
+  importOpen5eDocument: 'library:open5e-import',
+  cancelOpen5eImport: 'library:open5e-cancel',
+  open5eProgress: 'library:open5e-progress',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',

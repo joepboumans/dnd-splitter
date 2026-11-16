@@ -16,6 +16,12 @@ describe('parseLibrary', () => {
     })
   })
 
+  it('reads where a Stat Block came from', () => {
+    const parsed = parseLibrary(library([{ ...goblin, source: 'SRD 5.1 · CC-BY-4.0, via Open5e' }]))
+
+    expect(parsed.ok && parsed.statBlocks).toEqual([{ ...goblin, source: 'SRD 5.1 · CC-BY-4.0, via Open5e' }])
+  })
+
   it('reads an empty Library', () => {
     expect(parseLibrary(emptyLibraryJson())).toEqual({ ok: true, statBlocks: [], errors: [] })
   })
@@ -39,6 +45,7 @@ describe('parseLibrary', () => {
     ['absolute image path', { image: '/etc/passwd' }],
     ['file URL image', { image: 'file:///etc/passwd' }],
     ['text', { text: 3 }],
+    ['source', { source: 5 }],
   ])('rejects a bad %s', (_field, change) => {
     const parsed = parseLibrary(library([{ ...goblin, ...change }]))
 

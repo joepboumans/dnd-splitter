@@ -63,6 +63,7 @@ describe('5etools import', () => {
             challenge: '1/4 (50 XP)',
             traits: [{ name: 'Nimble Escape', text: 'The goblin can take the Disengage or Hide action as a bonus action on each of its turns.' }],
             actions: [{ name: 'Scimitar', text: 'Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage.' }],
+            source: 'HB',
           },
         },
       ],
@@ -239,6 +240,15 @@ describe('5etools import', () => {
   })
 
   it.each([
+    ['its book and page', { source: 'MM', page: 166 }, 'MM · p. 166'],
+    ['its book alone', { source: 'MM' }, 'MM'],
+    ['no book', { source: undefined, page: 3 }, undefined],
+    ["the app's own export source", { source: 'DnDSplitter' }, undefined],
+  ])('reads the source from %s', (_, change, expected) => {
+    expect(imported({ ...bare, ...change }).statBlock?.source).toBe(expected)
+  })
+
+  it.each([
     ['not JSON', '{', 'not valid JSON'],
     ['not a monster file', JSON.stringify({ spell: [] }), 'no "monster" list'],
   ])('refuses a file that is %s', (_, text, message) => {
@@ -311,6 +321,13 @@ describe('5etools export', () => {
       { label: 'Blob', message: 'Its lair actions are left out' },
       { label: 'Blob', message: 'Its Token Image is a file in the Library folder and is left out; only web URLs are exported' },
     ])
+  })
+
+  it('leaves the source out without a note, since a homebrew file names its own and the source is only attribution', () => {
+    const blob: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: '20 ft.', source: 'MM · p. 166' }
+    const exported = fivetools.exportFile([blob])
+    expect(exported.notes).toEqual([])
+    expect(JSON.parse(exported.text).monster[0].source).toBe('DnDSplitter')
   })
 })
 

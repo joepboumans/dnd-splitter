@@ -46,5 +46,6 @@ export interface LibraryConverter {
 export interface ImportReport {
   /** Imported entries; `name` differs from `label` when the entry was added as a copy. */
   added: { index: number; label: string; id: string; name: string; notes: string[] }[]
-  skipped: { index: number; label: string; reason: string }[]
+  /** `duplicate` says the entry was identical to one in the Library (ADR-0020), and whether it filled in its source (ADR-0023). */
+  skipped: { index: number; label: string; reason: string; duplicate?: 'already' | 'sourceAdded' }[]
 }
