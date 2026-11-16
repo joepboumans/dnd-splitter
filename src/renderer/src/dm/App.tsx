@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Command, DmScreenModel, Point, ShapeInput, UnsentChanges } from '../../../core/types'
+import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView } from '../../../shared/api'
 import { api } from '../api'
 import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
@@ -24,6 +24,7 @@ import { fromSquares } from '../../../core/grid'
 import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
+import { describeUnsent } from './unsentText'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -33,23 +34,6 @@ function sendLabel(count: number): string {
 /** Whether there is something to Send: Unsent Changes, and a Player Screen shown to Send them to. */
 function canSend(model: DmScreenModel | null, status: AppStatus | null): boolean {
   return !!model?.map && !!status?.playerScreenShown && model.unsent.count > 0
-}
-
-function describeUnsent(u: UnsentChanges): string {
-  if (u.count === 0) return 'Players already see everything on your screen.'
-  if (u.nothingSent) return 'Nothing has been Sent yet: the Player Screen is black.'
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-  const parts = [
-    u.areaIds.length > 0 && plural(u.areaIds.length, 'Area'),
-    u.removed > 0 && `${u.removed} deleted`,
-    u.tokenIds.length > 0 && plural(u.tokenIds.length, 'Token'),
-    u.removedTokens > 0 && `${u.removedTokens} Token${u.removedTokens === 1 ? '' : 's'} deleted`,
-    u.playerViewport && 'Player Viewport',
-    u.gridOverlay && 'grid overlay',
-    u.calibration && 'Calibration',
-    u.backdrop && 'Backdrop colour',
-  ].filter(Boolean)
-  return `Unsent: ${parts.join(', ')}.`
 }
 
 /**
