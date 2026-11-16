@@ -218,7 +218,7 @@ function MapPiecesOptions({
 }) {
   const pieces = model.map?.pieces ?? []
   const selected = pieces.find((p) => p.id === selection.mapPieceId)
-  const grid = model.calibration.pixelsPerSquare
+  const gridPixelsPerSquare = model.calibration.pixelsPerSquare
   return (
     <>
       <div className="row wrap">
@@ -234,7 +234,7 @@ function MapPiecesOptions({
               {piece.name}
             </span>
             <span className="muted small">
-              {formatSquares(piece.bounds.width / grid)} × {formatSquares(piece.bounds.height / grid)}
+              {formatSquares(piece.bounds.width / gridPixelsPerSquare)} × {formatSquares(piece.bounds.height / gridPixelsPerSquare)}
               {piece.rotation ? `, ${piece.rotation}°` : ''}
             </span>
           </li>
@@ -318,7 +318,7 @@ function CalibrationOptions({
       )}
       {piece && c && (
         <>
-          <MapSizeOptions piece={piece} dispatch={dispatch} />
+          <MapSizeOptions piece={piece} onlyPiece={pieces.length === 1} dispatch={dispatch} />
           <NumberField label="Pixels per Square" value={c.pixelsPerSquare} step={0.1} min={1} onCommit={(pixelsPerSquare) => setCalibration({ ...c, pixelsPerSquare })} />
           <NumberField label="Offset X" suffix="px" value={c.offsetX} step={0.5} onCommit={(offsetX) => setCalibration({ ...c, offsetX })} />
           <NumberField label="Offset Y" suffix="px" value={c.offsetY} step={0.5} onCommit={(offsetY) => setCalibration({ ...c, offsetY })} />
@@ -344,8 +344,11 @@ function CalibrationOptions({
   )
 }
 
-/** Fits a Map Piece's Calibration from its size in Squares, e.g. 21 × 27: the simplest way to calibrate a printed battlemap. */
-function MapSizeOptions({ piece, dispatch }: { piece: MapPieceView; dispatch: Dispatch }) {
+/**
+ * Fits a Map Piece's Calibration from its size in Squares, e.g. 21 × 27: the simplest way to calibrate a printed
+ * battlemap. The only Map Piece of a Map fits the Grid to it; with several, the Grid stays and the piece is fitted.
+ */
+function MapSizeOptions({ piece, onlyPiece, dispatch }: { piece: MapPieceView; onlyPiece: boolean; dispatch: Dispatch }) {
   const image = { width: piece.imageWidth, height: piece.imageHeight }
   const size = mapSizeInSquares(image, piece.calibration)
   const [across, setAcross] = useState(Math.round(size.across))
@@ -364,7 +367,9 @@ function MapSizeOptions({ piece, dispatch }: { piece: MapPieceView; dispatch: Di
         <input type="number" min={1} value={across} onChange={(e) => setAcross(Number(e.target.value))} aria-label="Map Squares across" />
         <span>×</span>
         <input type="number" min={1} value={down} onChange={(e) => setDown(Number(e.target.value))} aria-label="Map Squares down" />
-        <button onClick={() => dispatch({ type: 'calibrateFromMapSize', a: across, b: down, mapPieceId: piece.id })}>Fit Grid</button>
+        <button onClick={() => dispatch({ type: 'calibrateFromMapSize', a: across, b: down, mapPieceId: piece.id })}>
+          {onlyPiece ? 'Fit Grid' : 'Fit Map Piece'}
+        </button>
       </div>
     </>
   )
