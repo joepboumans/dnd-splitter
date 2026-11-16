@@ -16,8 +16,11 @@ import {
   renameSetupGroup,
   setupLines,
   setupPcsWithoutInitiative,
+  setupDragRows,
+  type CombatSetup,
   type CombatSetupInput,
 } from './combatSetup'
+import { dropAt, lineKey, planDrag, type Dragged } from './dragOrder'
 
 /** d20 faces handed out in order. */
 function dice(...faces: number[]) {
@@ -26,6 +29,21 @@ function dice(...faces: number[]) {
     if (face === undefined) throw new Error('Out of test dice')
     return face
   }
+}
+
+/**
+ * Drags `dragged` into the gap described as the line it opens above (`row:<id>`, `group:<id>` or `end`), with
+ * ` in <Group id>` when inside that Group, and drops it there (ADR-0018).
+ */
+function drag(setup: CombatSetup, dragged: Dragged, gap: string): CombatSetup {
+  const plan = planDrag(setupDragRows(setup), dragged)!
+  const found = plan.gaps.find((g) => {
+    const line = plan.lines[g.at]
+    return `${line ? lineKey(line) : 'end'}${g.groupId ? ` in ${g.groupId}` : ''}` === gap
+  })
+  if (!found) throw new Error(`No gap ${gap}`)
+  const drop = dropAt(plan, found)
+  return drop ? dropSetupRow(setup, dragged, drop) : setup
 }
 
 const dex = (score: number) => ({ str: 10, dex: score, con: 10, int: 10, wis: 10, cha: 10 })
@@ -222,22 +240,22 @@ describe('grouping on the Start combat screen (ADR-0015)', () => {
   })
 })
 
-describe('dragging rows on the Start combat screen (ADR-0016)', () => {
+describe('dragging rows and Groups on the Start combat screen (ADR-0018)', () => {
   const opened = () => newCombatSetup(input, dice(10, 3, 7))
   const lines = (setup: ReturnType<typeof newCombatSetup>) =>
     setupLines(setup).map((l) => (l.kind === 'group' ? `[${l.group.name} ${l.group.initiative}]` : `${l.inGroup ? '  ' : ''}${l.row.name} ${l.row.initiative}`))
 
-  it('moves a row to the place of the row it is dropped on, keeping its initiative', () => {
-    let setup = dropSetupRow(opened(), 't2', { rowId: 't3' })
+  it('moves a row to where its gap is, keeping its initiative', () => {
+    let setup = drag(opened(), { rowId: 't2' }, 'row:t3')
     expect(lines(setup)).toEqual(['Goblin 2 5', 'Captain 1 12', 'Goblin 1 12', 'Aria null'])
-    setup = dropSetupRow(setup, 'p1', { rowId: 't3' })
+    setup = drag(setup, { rowId: 'p1' }, 'row:t3')
     expect(lines(setup)).toEqual(['Goblin 2 5', 'Aria null', 'Captain 1 12', 'Goblin 1 12'])
-    setup = dropSetupRow(setup, 't2', { rowId: 't1' })
+    setup = drag(setup, { rowId: 't2' }, 'end')
     expect(lines(setup)).toEqual(['Aria null', 'Captain 1 12', 'Goblin 1 12', 'Goblin 2 5'])
   })
 
   it('a dragged row moves again by initiative only once one is typed for it', () => {
-    let setup = dropSetupRow(opened(), 't2', { rowId: 't3' })
+    let setup = drag(opened(), { rowId: 't2' }, 'row:t3')
     setup = placeSetupRow(setSetupInitiative(setup, 'p1', 13), 'p1')
     expect(lines(setup)).toEqual(['Aria 13', 'Goblin 2 5', 'Captain 1 12', 'Goblin 1 12'])
     setup = placeSetupRow(setSetupInitiative(setup, 't2', 5), 't2')
@@ -245,7 +263,7 @@ describe('dragging rows on the Start combat screen (ADR-0016)', () => {
   })
 
   it('leaving a box whose initiative did not change keeps the dragged order; a changed one moves its row', () => {
-    let setup = dropSetupRow(opened(), 't2', { rowId: 't3' })
+    let setup = drag(opened(), { rowId: 't2' }, 'row:t3')
     // Tabbing through Goblin 2's box (5 on entering, 5 on leaving) and Aria's empty one moves nothing.
     setup = leaveSetupBox(setup, 't2', 5)
     setup = leaveSetupBox(setup, 'p1', null)
@@ -257,42 +275,47 @@ describe('dragging rows on the Start combat screen (ADR-0016)', () => {
     expect(lines(setup)).toEqual(['Captain 1 12', 'Goblin 1 12', 'Goblin 2 6', 'Aria null'])
   })
 
-  it('a monster dropped on a Group header, or on a member, joins that Group with its initiative', () => {
+  it('a monster whose gap is inside a Group joins it there, with its initiative', () => {
     const grouped = groupSetupRows(opened(), ['t1', 't2'], dice(9))
-    const groupId = grouped.groups[0].id
-    expect(lines(dropSetupRow(grouped, 't3', { groupId }))).toEqual(['[Goblins & Captain 11]', '  Goblin 1 11', '  Goblin 2 11', '  Captain 1 11', 'Aria null'])
-    expect(lines(dropSetupRow(grouped, 't3', { rowId: 't2' }))).toEqual(['[Goblins & Captain 11]', '  Goblin 1 11', '  Goblin 2 11', '  Captain 1 11', 'Aria null'])
+    const g = grouped.groups[0].id
+    expect(lines(grouped)).toEqual(['Captain 1 12', '[Goblins 11]', '  Goblin 1 11', '  Goblin 2 11', 'Aria null'])
+    expect(lines(drag(grouped, { rowId: 't3' }, `row:p1 in ${g}`))).toEqual(['[Goblins & Captain 11]', '  Goblin 1 11', '  Goblin 2 11', '  Captain 1 11', 'Aria null'])
+    expect(lines(drag(grouped, { rowId: 't3' }, `row:t2 in ${g}`))).toEqual(['[Goblins & Captain 11]', '  Goblin 1 11', '  Captain 1 11', '  Goblin 2 11', 'Aria null'])
   })
 
-  it('a PC dropped on a Group header lands above the Group, from below or above it', () => {
+  it('a gap just above the header is outside the Group; a PC never gets one inside it', () => {
     const grouped = groupSetupRows(opened(), ['t1', 't2'], dice(9))
-    const groupId = grouped.groups[0].id
-    let setup = dropSetupRow(grouped, 'p1', { groupId })
-    expect(lines(setup)).toEqual(['Captain 1 12', 'Aria null', '[Goblins 11]', '  Goblin 1 11', '  Goblin 2 11'])
-    setup = dropSetupRow(setup, 'p1', { rowId: 't3' })
-    setup = dropSetupRow(setup, 'p1', { groupId })
-    expect(lines(setup)).toEqual(['Captain 1 12', 'Aria null', '[Goblins 11]', '  Goblin 1 11', '  Goblin 2 11'])
+    const g = grouped.groups[0].id
+    expect(lines(drag(grouped, { rowId: 'p1' }, `group:${g}`))).toEqual(['Captain 1 12', 'Aria null', '[Goblins 11]', '  Goblin 1 11', '  Goblin 2 11'])
+    expect(() => drag(grouped, { rowId: 'p1' }, `row:t2 in ${g}`)).toThrow(/No gap/)
   })
 
-  it('a PC dropped on a member goes just after the Group; a member dragged out of its Group leaves it', () => {
-    const grouped = groupSetupRows(opened(), ['t1', 't2'], dice(9))
-    expect(lines(dropSetupRow(grouped, 'p1', { rowId: 't2' }))).toEqual(['Captain 1 12', '[Goblins 11]', '  Goblin 1 11', '  Goblin 2 11', 'Aria null'])
+  it('a member dragged out of its Group leaves it and lands exactly where it was dropped', () => {
     const three = groupSetupRows(opened(), ['t1', 't2', 't3'], dice(9))
-    expect(lines(dropSetupRow(three, 't1', { rowId: 'p1' }))).toEqual(['[Captain & Goblin 12]', '  Captain 1 12', '  Goblin 2 12', 'Goblin 1 12', 'Aria null'])
+    expect(lines(three)).toEqual(['[Captain & Goblins 12]', '  Captain 1 12', '  Goblin 1 12', '  Goblin 2 12', 'Aria null'])
+    expect(lines(drag(three, { rowId: 't1' }, 'row:p1'))).toEqual(['[Captain & Goblin 12]', '  Captain 1 12', '  Goblin 2 12', 'Goblin 1 12', 'Aria null'])
+    expect(lines(drag(three, { rowId: 't1' }, 'end'))).toEqual(['[Captain & Goblin 12]', '  Captain 1 12', '  Goblin 2 12', 'Aria null', 'Goblin 1 12'])
+  })
+
+  it('a whole Group moves as a block, its members keeping their order and initiative', () => {
+    const grouped = groupSetupRows(opened(), ['t1', 't2'], dice(9))
+    const g = grouped.groups[0].id
+    expect(lines(drag(grouped, { groupId: g }, 'end'))).toEqual(['Captain 1 12', 'Aria null', '[Goblins 11]', '  Goblin 1 11', '  Goblin 2 11'])
+    expect(lines(drag(grouped, { groupId: g }, 'row:t3'))).toEqual(['[Goblins 11]', '  Goblin 1 11', '  Goblin 2 11', 'Captain 1 12', 'Aria null'])
   })
 
   it('the Lair can be dragged too', () => {
     const setup = newCombatSetup({ ...input, projectLairActions: 1 }, dice(10, 3, 7))
     expect(lines(setup)[0]).toBe('Lair 20')
-    expect(lines(dropSetupRow(setup, LAIR_ORDER_KEY, { rowId: 't2' }))).toEqual(['Captain 1 12', 'Goblin 1 12', 'Goblin 2 5', 'Lair 20', 'Aria null'])
+    expect(lines(drag(setup, { rowId: LAIR_ORDER_KEY }, 'row:p1'))).toEqual(['Captain 1 12', 'Goblin 1 12', 'Goblin 2 5', 'Lair 20', 'Aria null'])
   })
 })
 
 describe('Begin keeps the order on the Start combat screen (ADR-0016)', () => {
   it('sends the ticked rows top to bottom, the Lair at its place', () => {
     let setup = newCombatSetup({ ...input, projectLairActions: 1 }, dice(10, 3, 7))
-    setup = dropSetupRow(setup, LAIR_ORDER_KEY, { rowId: 't2' })
-    setup = dropSetupRow(setup, 'p1', { rowId: 't3' })
+    setup = drag(setup, { rowId: LAIR_ORDER_KEY }, 'row:p1')
+    setup = drag(setup, { rowId: 'p1' }, 'row:t3')
     setup = setTakesPart(setup, 't1', false)
     expect(startCombatCommand(setup).order).toEqual(['p1', 't3', 't2', LAIR_ORDER_KEY])
   })

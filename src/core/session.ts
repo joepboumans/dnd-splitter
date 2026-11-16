@@ -22,7 +22,7 @@ import {
   type MonsterCombatant,
   type PcCombatant,
 } from './combat'
-import { moveInOrder } from './dragOrder'
+import { moveBlock } from './dragOrder'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
@@ -188,6 +188,7 @@ const PREP_EDITS = new Set<Command['type']>([
   'removeCombatant',
   'setInitiative',
   'moveCombatant',
+  'moveGroup',
   'nextTurn',
   'previousTurn',
   'groupCombatants',
@@ -689,16 +690,28 @@ export class Session {
         return {}
       }
       case 'moveCombatant': {
+        // Lands exactly where it was dropped (ADR-0018): in `groupId`'s Group, or none; left out, it keeps its own.
         const combat = this.combat()
         const c = this.combatant(command.combatantId)
-        const { order, left } = moveInOrder(combat.combatants, c.id, command.toIndex, (x) => (x.kind === 'monster' ? (x.groupId ?? null) : null))
-        combat.combatants = order
-        // Dragged away from the rest of its Group, it leaves it and goes right after it (ADR-0015).
-        if (left && c.kind === 'monster') {
-          delete c.groupId
-          combat.combatants = placeAfterGroup(combat.combatants, left, c.id)
+        const own = c.kind === 'monster' ? (c.groupId ?? null) : null
+        const groupId = command.groupId === undefined ? own : command.groupId
+        if (groupId !== own) {
+          if (c.kind !== 'monster') throw new Error('Only monsters join a Group')
+          if (groupId) {
+            const group = this.group(groupId)
+            c.initiative = groupMembers(combat.combatants, group.id)[0].initiative
+            c.groupId = group.id
+          } else delete c.groupId
         }
+        combat.combatants = moveBlock(combat.combatants, (x) => x === c, command.toIndex, combatantGroup)
         tidyGroups(combat)
+        return {}
+      }
+      case 'moveGroup': {
+        // The whole Group moves as one block, between rows or Groups, keeping its initiative (ADR-0018).
+        const combat = this.combat()
+        const group = this.group(command.groupId)
+        combat.combatants = moveBlock(combat.combatants, (x) => combatantGroup(x) === group.id, command.toIndex, combatantGroup)
         return {}
       }
       case 'groupCombatants':
@@ -1777,6 +1790,7 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
       return ids(command.combatantIds)
     case 'ungroup':
     case 'renameGroup':
+    case 'moveGroup':
       return ids(membersOf(command.groupId))
     case 'changeHp':
     case 'setHp':
@@ -1785,6 +1799,11 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
     default:
       return ids([])
   }
+}
+
+/** A Combatant's Group, for the drag rule: only a monster is in one. */
+function combatantGroup(c: Combatant): string | null {
+  return c.kind === 'monster' ? (c.groupId ?? null) : null
 }
 
 /** A whole-number initiative the DM gave, else null. */

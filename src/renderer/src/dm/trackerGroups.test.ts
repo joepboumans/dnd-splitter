@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CombatantView, GroupView, TokenView } from '../../../core/types'
-import { detailView, dropCommand, groupableCombatants, isRowSelected, selectRow, trackerRows } from './combatTrackerRules'
+import { detailView, dropCommand,
+  turnOrderDragRows, groupableCombatants, isRowSelected, selectRow, trackerRows } from './combatTrackerRules'
 import { pruneSelection, selectPc, selectToken } from './selectTool'
 
 const token = (id: string): TokenView => ({
@@ -122,27 +123,22 @@ describe('selecting several rows (ADR-0015)', () => {
   })
 })
 
-describe('dropping a dragged row (ADR-0015, ADR-0016)', () => {
-  it('onto a Group’s header or a member of another Group: joins that Group', () => {
-    expect(dropCommand(rows, w1.combatant!, { group: pack })).toEqual({ type: 'joinGroup', groupId: 'G', combatantId: 'c-w1' })
-    expect(dropCommand(rows, w1.combatant!, { row: g2 })).toEqual({ type: 'joinGroup', groupId: 'G', combatantId: 'c-w1' })
+describe('dragging in the turn order (ADR-0018)', () => {
+  it('hands the drag rule each Combatant with its Group', () => {
+    expect(turnOrderDragRows(rows)).toEqual([
+      { id: 'c-mira', kind: 'pc', groupId: null },
+      { id: 'c-g1', kind: 'monster', groupId: 'G' },
+      { id: 'c-g2', kind: 'monster', groupId: 'G' },
+      { id: 'c-w1', kind: 'monster', groupId: null },
+    ])
   })
 
-  it('a member onto a row of its own Group: reorders it within the Group', () => {
-    expect(dropCommand(rows, g2.combatant!, { row: g1 })).toEqual({ type: 'moveCombatant', combatantId: 'c-g2', toIndex: 1 })
+  it('a dropped row moves into the Group its gap was in, or none', () => {
+    expect(dropCommand({ rowId: 'c-w1' }, { toIndex: 1, groupId: 'G' })).toEqual({ type: 'moveCombatant', combatantId: 'c-w1', toIndex: 1, groupId: 'G' })
+    expect(dropCommand({ rowId: 'c-g1' }, { toIndex: 3, groupId: null })).toEqual({ type: 'moveCombatant', combatantId: 'c-g1', toIndex: 3, groupId: null })
   })
 
-  it('onto a row outside any Group: moves it there (a member leaves its Group)', () => {
-    expect(dropCommand(rows, g1.combatant!, { row: w1 })).toEqual({ type: 'moveCombatant', combatantId: 'c-g1', toIndex: 3 })
-  })
-
-  it('a PC onto a member moves there, as only monsters join Groups; onto a header it lands above the Group', () => {
-    expect(dropCommand(rows, mira.combatant!, { row: g2 })).toEqual({ type: 'moveCombatant', combatantId: 'c-mira', toIndex: 2 })
-    expect(dropCommand(rows, mira.combatant!, { group: pack })).toEqual({ type: 'moveCombatant', combatantId: 'c-mira', toIndex: 0 })
-    expect(dropCommand([g1, g2, w1, mira], mira.combatant!, { group: pack })).toEqual({ type: 'moveCombatant', combatantId: 'c-mira', toIndex: 0 })
-  })
-
-  it('onto itself: nothing', () => {
-    expect(dropCommand(rows, w1.combatant!, { row: w1 })).toBeNull()
+  it('a dropped Group moves whole', () => {
+    expect(dropCommand({ groupId: 'G' }, { toIndex: 2, groupId: null })).toEqual({ type: 'moveGroup', groupId: 'G', toIndex: 2 })
   })
 })
