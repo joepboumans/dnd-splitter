@@ -323,9 +323,11 @@ describe('5etools export', () => {
     ])
   })
 
-  it('notes that the source is left out, since a homebrew file names its own', () => {
+  it('leaves the source out without a note, since a homebrew file names its own and the source is only attribution', () => {
     const blob: StatBlock = { id: 'blob', name: 'Blob', size: 'medium', ac: 12, hp: 10, speed: '20 ft.', source: 'MM · p. 166' }
-    expect(fivetools.exportFile([blob]).notes).toEqual([{ label: 'Blob', message: 'Its source "MM · p. 166" is left out; the file names DnDSplitter as its homebrew source' }])
+    const exported = fivetools.exportFile([blob])
+    expect(exported.notes).toEqual([])
+    expect(JSON.parse(exported.text).monster[0].source).toBe('DnDSplitter')
   })
 })
 

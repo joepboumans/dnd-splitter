@@ -139,7 +139,7 @@ plus notes on what the format cannot hold.
   times the proficiency bonus of its CR. `_copy` entries are skipped, since the monster they copy is not in the file. `source` and `page` become
   `source`, such as `"MM · p. 166"`.
   Export writes a homebrew file with source `DnDSplitter`, with `initiativeBonus` as a plain `initiative` number; `text` goes into the monster's `fluff`, and colour, lair
-  actions, local images and `source` are left out (a homebrew file names its own source).
+  actions, local images and `source` are left out (a homebrew file names its own source; `source` is left out without a note, as it is only attribution).
 - **Open5e**: reads monster records shaped like Open5e's v1 `/monsters/` API or its v2 `/creatures/` API (both may
   be in one file), either a bare list or an API page (`{ "results": [...] }`). For v1 records: `type`, `subtype` and `alignment` become the type line,
   `armor_desc` the AC note, `hit_dice` the HP formula, the speed object (with `hover`) the speed line, and

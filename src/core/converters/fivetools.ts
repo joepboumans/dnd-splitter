@@ -593,7 +593,8 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
   if (s.lairActions?.length) note('Its lair actions are left out')
   if (s.image && isWebUrl(s.image)) monster.tokenUrl = s.image
   else if (s.image) note('Its Token Image is a file in the Library folder and is left out; only web URLs are exported')
-  if (s.source) note(`Its source "${s.source}" is left out; the file names ${EXPORT_SOURCE} as its homebrew source`)
+  // The Stat Block's own source is left out without a note: a homebrew file must name its own, and that field is only
+  // attribution, so a note per Stat Block would bury the others (a whole SRD would list hundreds).
   return monster
 }
 
