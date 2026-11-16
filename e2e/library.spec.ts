@@ -170,7 +170,7 @@ test('the DM creates, edits, duplicates and deletes Stat Blocks in the Library',
     await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled()
     await editor.getByLabel('HP', { exact: true }).fill('84')
     await editor.getByLabel('Skills').fill('Perception +2')
-    await editor.getByRole('group', { name: 'Actions', exact: true }).getByRole('button', { name: 'Add' }).click()
+    await editor.getByRole('group', { name: 'Actions', exact: true }).getByRole('button', { name: 'Add', exact: true }).click()
     await editor.getByLabel('Actions 1 name').fill('Club')
     await editor.getByLabel('Actions 1 text').fill('Melee Weapon Attack: +7 to hit, reach 10 ft., one target.')
     await editor.getByLabel('Token Image file').setInputFiles({ name: 'troll.png', mimeType: 'image/png', buffer: solidPng(900, 900, [40, 120, 40]) })

@@ -138,7 +138,14 @@ export function LibraryDrawer({
         </header>
         <div className="library-body">
           {editing ? (
-            <StatBlockEditor key={editing} statBlock={statBlock} onSaved={afterEdit} onCancel={() => setEditing(null)} />
+            <StatBlockEditor
+              key={editing}
+              statBlock={statBlock}
+              library={library}
+              onLibraryChange={(changed) => show({ ok: true, library: changed })}
+              onSaved={afterEdit}
+              onCancel={() => setEditing(null)}
+            />
           ) : (
             <SpellEditor key={editingSpell} spell={spell} onSaved={afterSpellEdit} onCancel={() => setEditingSpell(null)} />
           )}

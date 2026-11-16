@@ -122,8 +122,15 @@ interface Slot {
   end: number
   /** The dice of a damage slot, such as "1d6". */
   dice?: string
+  /** The ability of the saving throw a DC slot names, such as `str` for "DC 11 Strength saving throw". */
+  save?: string
   fits: Set<string>
 }
+
+const ABILITY_NAMES: Record<string, Ability> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' }
+/** Weapon attacks scale by Str or Dex, spell attacks by a spellcasting ability; other numbers by any ability. */
+const WEAPON = new Set(['str', 'dex', 'finesse', 'none'])
+const SPELLCASTING = new Set(['int', 'wis', 'cha', 'none'])
 
 const SIX: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha']
 const minus = (sign: string) => sign === '-' || sign === '−'
@@ -138,7 +145,9 @@ function slotsOf(text: string, source: ScalingSource): Slot[] {
   const mods: [string, number][] = scaled
     ? [...SIX.map((a) => [a, modifier(abilities[a])] as [string, number]), ['finesse', Math.max(modifier(abilities.str), modifier(abilities.dex))]]
     : []
-  const fitting = (value: number) => new Set(mods.filter(([, m]) => m === value).map(([a]) => a))
+  const allowed = /weapon attack/i.test(text) ? WEAPON : /spell attack/i.test(text) ? SPELLCASTING : null
+  const fitting = (value: number, kind: Slot['kind'] = 'atk') =>
+    new Set(mods.filter(([a, m]) => m === value && (kind === 'dc' || !allowed || allowed.has(a))).map(([a]) => a))
   const slots: Slot[] = []
   for (const m of text.matchAll(/([+\-−])\s?(\d+)(?= to hit)/g)) {
     const value = (minus(m[1]) ? -1 : 1) * Number(m[2])
@@ -148,11 +157,14 @@ function slotsOf(text: string, source: ScalingSource): Slot[] {
     const bonus = m[3] ? (minus(m[3]) ? -1 : 1) * Number(m[4]) : 0
     const [count, sides] = m[2].split('d').map(Number)
     const adds = Math.max(1, Math.floor((count * (sides + 1)) / 2 + bonus)) === Number(m[1])
-    const fits = !adds || !scaled ? new Set<string>() : fitting(bonus)
+    const fits = !adds || !scaled ? new Set<string>() : fitting(bonus, 'dmg')
     if (adds && !m[3]) fits.add('none')
     slots.push({ kind: 'dmg', start: m.index!, end: m.index! + m[0].length, dice: m[2], fits })
   }
-  for (const m of text.matchAll(/(?<=\bDC )(\d+)/g)) slots.push({ kind: 'dc', start: m.index!, end: m.index! + m[0].length, fits: fitting(Number(m[1]) - 8 - pb) })
+  for (const m of text.matchAll(/(?<=\bDC )(\d+)(?: (\w+) saving throw)?/g)) {
+    const save = ABILITY_NAMES[m[2]?.toLowerCase() ?? '']
+    slots.push({ kind: 'dc', start: m.index!, end: m.index! + m[1].length, ...(save ? { save } : {}), fits: fitting(Number(m[1]) - 8 - pb, 'dc') })
+  }
   return slots.sort((a, b) => a.start - b.start)
 }
 
@@ -163,7 +175,7 @@ const SAVE_ORDER = ['con', 'wis', 'cha', 'int', 'dex', 'str', 'finesse']
 /** The ability a slot uses, among those it fits: finesse for a Str and Dex tie, a damage roll's attack ability first. */
 function choose(slot: Slot, spell: boolean, attack: string | undefined): string {
   const fits = slot.fits
-  if (slot.kind === 'dc') return SAVE_ORDER.find((a) => fits.has(a))!
+  if (slot.kind === 'dc') return slot.save && fits.has(slot.save) ? slot.save : SAVE_ORDER.find((a) => fits.has(a))!
   if (slot.kind === 'dmg') {
     if (attack && fits.has(attack)) return attack
     if (fits.has('none')) return 'none'

@@ -1,5 +1,6 @@
-import { ImagePlus, Plus, Trash2 } from 'lucide-react'
+import { ImagePlus, Library, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { FeaturePicker } from './FeaturePicker'
 import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
 import { canScale, rescaleDraft, scalingSourceOfDraft } from '../../../core/featureTemplates'
 import { blankDraft, draftFromStatBlock, statBlockFromDraft, type StatBlockDraft } from '../../../core/statBlockDraft'
@@ -42,11 +43,17 @@ interface PickedImage {
  */
 export function StatBlockEditor({
   statBlock,
+  library,
+  onLibraryChange,
   onSaved,
   onCancel,
 }: {
   /** The Stat Block to edit, or null for a new one. */
   statBlock: LibraryStatBlockView | null
+  /** The whole Library, whose Features and Feature Templates "Add from Library…" offers (ADR-0019). */
+  library: LibraryView
+  /** A change made from the editor that leaves it open, such as "Save as template". */
+  onLibraryChange: (library: LibraryView) => void
   onSaved: (library: LibraryView, id: string) => void
   onCancel: () => void
 }) {
@@ -54,6 +61,8 @@ export function StatBlockEditor({
   const [picked, setPicked] = useState<PickedImage | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  /** The section "Add from Library…" was opened from, or null. */
+  const [picking, setPicking] = useState<FeatureSection | null>(null)
   // Every change fills templated Features in again from the name, ability scores and challenge (ADR-0019).
   const set = (patch: Partial<StatBlockDraft>) => setDraft((d) => rescaleDraft({ ...d, ...patch }))
   const result = statBlockFromDraft(draft)
@@ -166,7 +175,29 @@ export function StatBlockEditor({
           label={SECTION_LABELS[section]}
           features={draft[section]}
           onChange={(features) => set({ [section]: features } as Partial<StatBlockDraft>)}
-        />
+          onPick={() => setPicking(picking === section ? null : section)}
+        >
+          {picking === section && (
+            <FeaturePicker
+              section={section}
+              label={SECTION_LABELS[section]}
+              statBlocks={library.statBlocks}
+              templates={library.featureTemplates}
+              source={scaling}
+              onAdd={(features) => {
+                set({ [section]: [...draft[section], ...features] } as Partial<StatBlockDraft>)
+                setPicking(null)
+              }}
+              onSaveTemplate={async (template) => {
+                const response = await api.saveFeatureTemplate(null, template)
+                if (!response.ok) return response.error
+                onLibraryChange(response.library)
+                return null
+              }}
+              onClose={() => setPicking(null)}
+            />
+          )}
+        </FeatureList>
       ))}
       {draft.legendaryActions.some((f) => f.name || f.text) && text('Legendary actions per round', 'legendaryActionsPerRound', '3')}
 
@@ -241,10 +272,16 @@ function FeatureList({
   label,
   features,
   onChange,
+  onPick,
+  children,
 }: {
   label: string
   features: StatBlockDraft['traits']
   onChange: (features: StatBlockDraft['traits']) => void
+  /** Opens "Add from Library…" for this section. */
+  onPick: () => void
+  /** The picker, while it is open for this section. */
+  children?: ReactNode
 }) {
   const change = (index: number, patch: Partial<StatBlockDraft['traits'][number]>) => onChange(features.map((f, i) => (i === index ? { ...f, ...patch } : f)))
   return (
@@ -266,9 +303,15 @@ function FeatureList({
           <textarea aria-label={`${label} ${index + 1} text`} rows={2} value={feature.text} onChange={(e) => change(index, { text: e.target.value })} />
         </div>
       ))}
-      <button type="button" className="small" onClick={() => onChange([...features, { name: '', text: '' }])}>
-        <Plus size={12} /> Add
-      </button>
+      <div className="row">
+        <button type="button" className="small" onClick={() => onChange([...features, { name: '', text: '' }])}>
+          <Plus size={12} /> Add
+        </button>
+        <button type="button" className="small" onClick={onPick} aria-label={`Add ${label} from Library`}>
+          <Library size={12} /> Add from Library…
+        </button>
+      </div>
+      {children}
     </fieldset>
   )
 }

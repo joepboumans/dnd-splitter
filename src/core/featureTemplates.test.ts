@@ -137,6 +137,16 @@ describe('working out a template from a plain Feature', () => {
     expect(scaled).toBeGreaterThan(10)
   })
 
+  it('scales a weapon attack only by Str or Dex', () => {
+    const cat = { name: 'Cat', abilities: { str: 3, dex: 15, con: 10, int: 3, wis: 12, cha: 7 }, challenge: '0 (10 XP)' }
+    expect(parseFeature('Melee Weapon Attack: +0 to hit, reach 5 ft., one target. Hit: 1 slashing damage.', cat)).toEqual({ kind: 'notScaled' })
+  })
+
+  it('settles a save DC tie by the saving throw it names', () => {
+    const wolf = { name: 'Wolf', abilities: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 }, challenge: '1/4' }
+    expect(parseFeature('It must succeed on a DC 11 Strength saving throw.', wolf)).toEqual({ kind: 'scaled', template: 'It must succeed on a DC {dc:str} Strength saving throw.' })
+  })
+
   it('prefers a spellcasting ability for spell attacks', () => {
     const mage = { name: 'Mage', abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, challenge: '6 (2,300 XP)' }
     expect(parseFeature('Its spellcasting ability is Intelligence (spell save DC 14, +6 to hit with spell attacks).', mage)).toEqual({
