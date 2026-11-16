@@ -142,9 +142,9 @@ describe('working out a template from a plain Feature', () => {
     expect(parseFeature('Melee Weapon Attack: +0 to hit, reach 5 ft., one target. Hit: 1 slashing damage.', cat)).toEqual({ kind: 'notScaled' })
   })
 
-  it('settles a save DC tie by the saving throw it names', () => {
+  it('settles a save DC tie by a fixed order, not by the saving throw the target makes', () => {
     const wolf = { name: 'Wolf', abilities: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 }, challenge: '1/4' }
-    expect(parseFeature('It must succeed on a DC 11 Strength saving throw.', wolf)).toEqual({ kind: 'scaled', template: 'It must succeed on a DC {dc:str} Strength saving throw.' })
+    expect(parseFeature('It must succeed on a DC 11 Strength saving throw.', wolf)).toEqual({ kind: 'scaled', template: 'It must succeed on a DC {dc:con} Strength saving throw.' })
   })
 
   it('prefers a spellcasting ability for spell attacks', () => {
