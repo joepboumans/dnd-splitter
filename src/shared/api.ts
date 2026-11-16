@@ -1,6 +1,7 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
+import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, ImportReport } from '../core/converters/converter'
@@ -72,6 +73,10 @@ export interface LibraryView {
   spells: Spell[]
   /** Spells that were skipped, and why; `index` is the position in `spells` in library.json. */
   spellErrors: LibraryEntryError[]
+  /** The DM's own Feature Templates (ADR-0019), each with its place in the file's list. */
+  featureTemplates: LibraryFeatureTemplate[]
+  /** Feature Templates that were skipped, and why. */
+  featureTemplateErrors: LibraryEntryError[]
 }
 
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
@@ -137,6 +142,9 @@ export interface DndSplitterApi {
   /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
   updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
   deleteSpell(spellId: string): Promise<LibraryResponse>
+  /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
+  saveFeatureTemplate(index: number | null, template: FeatureTemplate): Promise<LibraryResponse>
+  deleteFeatureTemplate(index: number): Promise<LibraryResponse>
   /** Lets the DM pick a file in an outside format (a converter id, such as "5etools") and adds its entries to the Library. */
   importLibrary(format: string): Promise<LibraryImportResponse>
   /** Lets the DM save the Library, or only the given Stat Blocks, as a file in an outside format. */
@@ -191,6 +199,8 @@ export const IPC = {
   createSpell: 'library:create-spell',
   updateSpell: 'library:update-spell',
   deleteSpell: 'library:delete-spell',
+  saveFeatureTemplate: 'library:save-feature-template',
+  deleteFeatureTemplate: 'library:delete-feature-template',
   importLibrary: 'library:import',
   exportLibrary: 'library:export',
   open5eDocuments: 'library:open5e-documents',

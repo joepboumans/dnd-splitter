@@ -21,6 +21,7 @@ import {
   withStatBlockImage,
   type StatBlock,
 } from '../core/library'
+import { addFeatureTemplate, deleteFeatureTemplate, readFeatureTemplates, updateFeatureTemplate } from '../core/libraryFeatureTemplates'
 import { type ConvertedEntry, type ImportReport, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
 import { downloadOpen5eCreatures, type FetchImpl, listOpen5eDocuments, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
@@ -59,10 +60,10 @@ export class LibraryStore {
     try {
       json = this.readJson()
     } catch (error) {
-      return { folder: this.folder, error: `Could not read ${LIBRARY_FILE}: ${(error as Error).message}`, statBlocks: [], entryErrors: [], spells: [], spellErrors: [] }
+      return { folder: this.folder, error: `Could not read ${LIBRARY_FILE}: ${(error as Error).message}`, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [] }
     }
     const parsed = parseLibrary(json)
-    if (!parsed.ok) return { folder: this.folder, error: parsed.error, statBlocks: [], entryErrors: [], spells: [], spellErrors: [] }
+    if (!parsed.ok) return { folder: this.folder, error: parsed.error, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [] }
     return {
       folder: this.folder,
       error: null,
@@ -73,6 +74,7 @@ export class LibraryStore {
       entryErrors: parsed.errors,
       spells: parsed.spells,
       spellErrors: parsed.spellErrors,
+      ...featureTemplatesView(json),
     }
   }
 
@@ -209,6 +211,17 @@ export class LibraryStore {
     this.writeJson(deleteSpell(this.readJson(), spellId))
   }
 
+  /** Adds a Feature Template (ADR-0019), or replaces the one at `index`; throws, writing nothing, when it is invalid. */
+  saveFeatureTemplate(index: number | null, fields: unknown) {
+    const json = this.readJson()
+    this.writeJson(index === null ? addFeatureTemplate(json, fields) : updateFeatureTemplate(json, index, fields))
+  }
+
+  /** Removes a Feature Template; monsters that used it keep their own copy. */
+  deleteFeatureTemplate(index: number) {
+    this.writeJson(deleteFeatureTemplate(this.readJson(), index))
+  }
+
   /**
    * Imports a file in an outside format (ADR-0011) into the Library. Throws, changing nothing, when the file or
    * `library.json` is unusable. Otherwise see `importConverted`.
@@ -295,4 +308,10 @@ const normaliseImagePath = (image: string) => image.replace(/\\/g, '/').replace(
 function isWebp(bytes: Uint8Array): boolean {
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to))
   return bytes.byteLength > 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP'
+}
+
+/** The Library's own Feature Templates as the drawer shows them (ADR-0019). */
+function featureTemplatesView(json: string): Pick<LibraryView, 'featureTemplates' | 'featureTemplateErrors'> {
+  const { templates, errors } = readFeatureTemplates(json)
+  return { featureTemplates: templates, featureTemplateErrors: errors }
 }

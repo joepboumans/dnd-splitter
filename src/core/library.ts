@@ -4,6 +4,7 @@
  */
 
 import { AREA_SHAPES, isDamageType, type FeatureEffect } from './areaEffects'
+import { templateProblem } from './featureTemplates'
 import { spellKey } from './spells'
 
 export const LIBRARY_SCHEMA_VERSION = 1
@@ -23,6 +24,8 @@ export interface StatBlockFeature {
   text: string
   /** Its area, for placing an Effect Marker, when the text does not say it plainly (ADR-0013). */
   effect?: FeatureEffect
+  /** Its Feature Template (ADR-0019): `text` is rewritten from it when the Stat Block scales; everything else reads `text`. */
+  template?: string
 }
 
 /** The sections of named features, in the order a stat block lists them. Lair actions feed the Lair Combatant (ADR-0013). */
@@ -233,6 +236,11 @@ function readDetails(entry: Record<string, unknown>): Partial<StatBlock> | strin
         if (typeof effect === 'string') return `"effect" of "${feature.name}": ${effect}`
         feature.effect = effect
       }
+      if (f.template !== undefined) {
+        const problem = typeof f.template === 'string' ? templateProblem(f.template) : 'must be text'
+        if (problem) return `"template" of "${feature.name}": ${problem}`
+        feature.template = f.template as string
+      }
       features.push(feature)
     }
     details[section] = features
@@ -249,7 +257,7 @@ function readDetails(entry: Record<string, unknown>): Partial<StatBlock> | strin
 }
 
 /** A feature's area effect, or what is wrong with it. */
-function readEffect(value: unknown): FeatureEffect | string {
+export function readEffect(value: unknown): FeatureEffect | string {
   if (!isRecord(value)) return 'must be an object with "shape" and "size"'
   const { shape, size, width, damageType, duration } = value
   if (!(AREA_SHAPES as readonly unknown[]).includes(shape)) return `"shape" must be one of ${AREA_SHAPES.join(', ')}`

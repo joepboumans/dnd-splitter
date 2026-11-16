@@ -598,6 +598,18 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
+  ipcMain.handle(IPC.saveFeatureTemplate, (_event, index: number | null, template: unknown) =>
+    libraryCall(() => {
+      libraryStore().saveFeatureTemplate(index, template)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
+  ipcMain.handle(IPC.deleteFeatureTemplate, (_event, index: number) =>
+    libraryCall(() => {
+      libraryStore().deleteFeatureTemplate(index)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
 
   ipcMain.handle(IPC.importLibrary, async (_event, format: string): Promise<LibraryImportResponse> => {
     try {
