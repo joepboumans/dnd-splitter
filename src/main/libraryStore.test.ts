@@ -139,11 +139,11 @@ describe('LibraryStore', () => {
     it('edits and deletes a Stat Block, removing its stored Token Image with it', () => {
       mkdirSync(join(folder, 'images'))
       writeFileSync(join(folder, 'images', 'goblin.webp'), WEBP)
-      write([{ ...goblin, image: 'images/goblin.webp', source: 'SRD' }])
+      write([{ ...goblin, image: 'images/goblin.webp', homebrew: true }])
       const store = new LibraryStore(folder)
 
       store.updateStatBlock('goblin', { ...goblin, hp: 12, image: 'images/goblin.webp' })
-      expect(readJson().statBlocks).toEqual([{ ...goblin, hp: 12, image: 'images/goblin.webp', source: 'SRD' }])
+      expect(readJson().statBlocks).toEqual([{ ...goblin, hp: 12, image: 'images/goblin.webp', homebrew: true }])
 
       store.deleteStatBlock('goblin')
       expect(readJson().statBlocks).toEqual([])

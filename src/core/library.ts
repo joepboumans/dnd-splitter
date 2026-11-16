@@ -70,6 +70,8 @@ export interface StatBlock extends Partial<Record<FeatureSection, StatBlockFeatu
   image?: string
   /** Free-text notes that fit no section. */
   text?: string
+  /** Where it came from, such as "SRD 5.1 · CC-BY-4.0, via Open5e": book first, any detail after " · " (ADR-0021). */
+  source?: string
 }
 
 export interface LibraryEntryError {
@@ -239,7 +241,7 @@ function readEffect(value: unknown): FeatureEffect | string {
 /** The Stat Block, or what is wrong with it. */
 function readStatBlock(entry: unknown): StatBlock | string {
   if (!isRecord(entry)) return 'Must be an object'
-  const { id, name, size, ac, hp, speed, colour, image, text } = entry
+  const { id, name, size, ac, hp, speed, colour, image, text, source } = entry
   if (typeof id !== 'string' || !id.trim()) return 'Needs an "id"'
   if (typeof name !== 'string' || !name.trim()) return 'Needs a "name"'
   if (typeof size !== 'string' || !(CREATURE_SIZES as readonly string[]).includes(size)) return `"size" must be one of ${CREATURE_SIZES.join(', ')}`
@@ -249,12 +251,14 @@ function readStatBlock(entry: unknown): StatBlock | string {
   if (colour !== undefined && (typeof colour !== 'string' || !/^#[0-9a-f]{6}$/i.test(colour))) return '"colour" must look like #rrggbb'
   if (image !== undefined && (typeof image !== 'string' || !isUsableImageRef(image))) return '"image" must be a web URL or a path inside the Library folder'
   if (text !== undefined && typeof text !== 'string') return '"text" must be text'
+  if (source !== undefined && typeof source !== 'string') return '"source" must be text'
   const details = readDetails(entry)
   if (typeof details === 'string') return details
   const statBlock: StatBlock = { id, name, size: size as CreatureSize, ac, hp, speed, ...details }
   if (colour !== undefined) statBlock.colour = colour.toLowerCase()
   if (image !== undefined) statBlock.image = image
   if (text !== undefined) statBlock.text = text
+  if (source !== undefined) statBlock.source = source
   return statBlock
 }
 
@@ -423,6 +427,7 @@ const SCHEMA_FIELDS: readonly string[] = [
   'colour',
   'image',
   'text',
+  'source',
 ]
 
 const unknownFields = (entry: Record<string, unknown>) => Object.fromEntries(Object.entries(entry).filter(([key]) => !SCHEMA_FIELDS.includes(key)))

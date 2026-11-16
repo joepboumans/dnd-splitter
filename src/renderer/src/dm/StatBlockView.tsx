@@ -54,6 +54,11 @@ export function StatBlockView({ statBlock, imageUrl, casterTokenId }: { statBloc
             {SIZE_NAMES[s.size]}
             {s.type ? ` ${s.type}` : ''}
           </p>
+          {s.source && (
+            <p className="sb-source" aria-label="Source">
+              {s.source}
+            </p>
+          )}
         </div>
       </header>
       <hr />

@@ -113,6 +113,7 @@ export function StatBlockEditor({
         </select>
       </EditorField>
       {text('Type', 'type', 'humanoid (goblinoid), neutral evil')}
+      {text('Source', 'source', 'MM · p. 166')}
       <div className="editor-pair">
         {text('AC', 'ac')}
         {text('AC note', 'acNote', 'leather armor, shield')}

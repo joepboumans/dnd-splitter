@@ -65,14 +65,14 @@ describe('addStatBlocks', () => {
 
 describe('updateStatBlock', () => {
   it('replaces the fields the editor knows, keeps unknown fields and the id, and leaves other entries alone', () => {
-    const json = library([{ ...goblin, colour: '#112233', text: 'old', source: 'SRD' }, { name: 'Broken' }], { license: 'CC-BY-4.0' })
+    const json = library([{ ...goblin, colour: '#112233', text: 'old', homebrew: true }, { name: 'Broken' }], { license: 'CC-BY-4.0' })
 
     const updated = updateStatBlock(json, 'goblin', { ...goblin, id: 'ignored', name: 'Goblin Archer', hp: 9, actions: [{ name: 'Shortbow', text: '+4 to hit.' }] })
 
     const root = JSON.parse(updated)
     expect(root.license).toBe('CC-BY-4.0')
     expect(root.statBlocks).toEqual([
-      { ...goblin, name: 'Goblin Archer', hp: 9, actions: [{ name: 'Shortbow', text: '+4 to hit.' }], source: 'SRD' },
+      { ...goblin, name: 'Goblin Archer', hp: 9, actions: [{ name: 'Shortbow', text: '+4 to hit.' }], homebrew: true },
       { name: 'Broken' },
     ])
     expect(parseLibrary(updated).ok).toBe(true)

@@ -20,7 +20,7 @@ import {
 /** A Stat Block's own fields: everything but the id, which the Library gives it. */
 export type StatBlockFields = Omit<StatBlock, 'id'>
 
-type TextField = 'name' | 'type' | 'ac' | 'acNote' | 'hp' | 'hpFormula' | 'speed' | 'savingThrows' | 'skills' | 'legendaryActionsPerRound' | 'initiativeBonus' | 'colour' | 'image' | 'text' | DetailLine
+type TextField = 'name' | 'type' | 'ac' | 'acNote' | 'hp' | 'hpFormula' | 'speed' | 'savingThrows' | 'skills' | 'legendaryActionsPerRound' | 'initiativeBonus' | 'colour' | 'image' | 'text' | 'source' | DetailLine
 
 export type StatBlockDraft = Record<TextField, string> &
   Record<FeatureSection, StatBlockFeature[]> & {
@@ -28,7 +28,7 @@ export type StatBlockDraft = Record<TextField, string> &
     abilities: Record<Ability, string>
   }
 
-const TEXT_FIELDS = ['type', 'acNote', 'hpFormula', 'image', 'text', ...DETAIL_LINES] as const
+const TEXT_FIELDS = ['type', 'acNote', 'hpFormula', 'image', 'text', 'source', ...DETAIL_LINES] as const
 
 export function blankDraft(): StatBlockDraft {
   const draft = {

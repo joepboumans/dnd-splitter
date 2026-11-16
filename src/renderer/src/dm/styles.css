@@ -146,6 +146,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .sb-header { display: flex; gap: 10px; align-items: center; }
 .sb-header h3 { margin: 0; font-size: 19px; color: #e8907c; letter-spacing: 0.3px; }
 .sb-type { margin: 0; font-style: italic; color: var(--muted); }
+.sb-source { margin: 2px 0 0; font-size: 0.8em; color: var(--muted); }
 .stat-block dl { margin: 0; display: flex; flex-direction: column; gap: 2px; }
 .sb-line { display: flex; gap: 6px; }
 .sb-line dt { font-weight: 700; color: #e8907c; flex: none; }
