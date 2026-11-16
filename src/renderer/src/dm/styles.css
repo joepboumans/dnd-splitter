@@ -136,6 +136,13 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .library-transfer-body { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
 .library-format { flex: 1; }
 .library-report { display: flex; flex-direction: column; gap: 4px; }
+.modal.open5e-import { width: 520px; max-width: 92vw; max-height: 85vh; display: flex; flex-direction: column; }
+.modal.open5e-import .modal-body { min-height: 0; align-items: stretch; }
+.open5e-documents { overflow-y: auto; max-height: 50vh; margin: 0; padding: 0; list-style: none; }
+.open5e-documents label { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 4px 0; cursor: pointer; }
+.open5e-documents label > .muted { grid-column: 2; }
+.open5e-progress { display: flex; flex-direction: column; gap: 4px; }
+.open5e-progress progress { width: 100%; }
 .library-report > .row > span { flex: 1; overflow-wrap: anywhere; }
 .token-swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .token-image { width: 56px; height: 56px; object-fit: contain; border-radius: 50%; flex: none; }

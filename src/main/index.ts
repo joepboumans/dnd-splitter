@@ -11,8 +11,11 @@ import {
   type LibraryExportResponse,
   type LibraryImportResponse,
   type LibraryResponse,
+  type Open5eDocumentsResponse,
+  type Open5eProgress,
 } from '../shared/api'
 import { converterById } from '../core/converters'
+import type { Open5eDocument } from '../core/open5eWeb'
 import sampleLibrary from '../core/sampleLibrary.json'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
@@ -611,6 +614,47 @@ function registerLibraryIpc() {
   })
 }
 
+// ---------------------------------------------------------------- Open5e on the web (ADR-0021)
+
+/** Cancels the Open5e download under way; there is at most one. */
+let open5eDownload: AbortController | null = null
+
+function registerOpen5eIpc() {
+  ipcMain.handle(IPC.open5eDocuments, async (): Promise<Open5eDocumentsResponse> => {
+    try {
+      return { ok: true, documents: await libraryStore().open5eDocuments() }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
+
+  ipcMain.handle(IPC.importOpen5eDocument, async (event, document: Open5eDocument): Promise<LibraryImportResponse> => {
+    open5eDownload?.abort()
+    const download = new AbortController()
+    open5eDownload = download
+    try {
+      const store = libraryStore()
+      const report = await store.importOpen5eDocument(
+        { key: String(document.key), source: String(document.source) },
+        {
+          signal: download.signal,
+          onProgress: (loaded, total) => {
+            if (!event.sender.isDestroyed()) event.sender.send(IPC.open5eProgress, { loaded, total } satisfies Open5eProgress)
+          },
+        },
+      )
+      return { ok: true, library: store.load(), report }
+    } catch (error) {
+      if (download.signal.aborted) return { ok: true, library: libraryStore().load(), report: null }
+      return { ok: false, error: (error as Error).message }
+    } finally {
+      if (open5eDownload === download) open5eDownload = null
+    }
+  })
+
+  ipcMain.handle(IPC.cancelOpen5eImport, () => open5eDownload?.abort())
+}
+
 function withExtension(path: string) {
   return extname(path).toLowerCase() === '.dndsplit' ? path : `${path}.dndsplit`
 }
@@ -637,6 +681,7 @@ app.whenReady().then(() => {
   openLastProject()
   registerIpc()
   registerLibraryIpc()
+  registerOpen5eIpc()
   createDmWindow()
   placePlayerScreen()
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
