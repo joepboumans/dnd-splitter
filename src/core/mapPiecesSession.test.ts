@@ -233,6 +233,31 @@ describe('Map Pieces (ADR-0017)', () => {
       expect(session.dmModel().backdrop.colour).toBe('#c80000')
     })
 
+    it('follows the Map Pieces present through undo and redo, though the new Map Piece’s pixels arrive steps later', () => {
+      const session = cryptAndYard()
+      const yard = session.dmModel().map!.pieces[1]
+      session.dispatch({ type: 'moveMapPiece', mapPieceId: yard.id, col: yard.col + 1, row: yard.row })
+      provide(session, 'Yard', ringPixels(10, BLUE, GREY))
+      expect(session.dmModel().backdrop.colour).toBe('#880040')
+
+      // Undoing the move leaves the Yard on the Map, so its blue still counts.
+      session.dispatch({ type: 'undo' })
+      expect(session.dmModel().backdrop.colour).toBe('#880040')
+      session.dispatch({ type: 'undo' })
+      expect(session.dmModel().backdrop.colour).toBe('#c80000')
+      session.dispatch({ type: 'redo' })
+      expect(session.dmModel().backdrop.colour).toBe('#880040')
+      session.dispatch({ type: 'redo' })
+      expect(session.dmModel().backdrop.colour).toBe('#880040')
+
+      session.dispatch({ type: 'removeMapPiece', mapPieceId: yard.id })
+      expect(session.dmModel().backdrop.colour).toBe('#c80000')
+      session.dispatch({ type: 'undo' })
+      expect(session.dmModel().backdrop.colour).toBe('#880040')
+      session.dispatch({ type: 'redo' })
+      expect(session.dmModel().backdrop.colour).toBe('#c80000')
+    })
+
     it('keeps a colour the DM picked when a Map Piece is added', () => {
       const session = cryptWith100pxGrid()
       provide(session, 'Crypt', ringPixels(20, RED, GREY))

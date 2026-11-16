@@ -568,6 +568,8 @@ export class Session {
       to.push({ prep: this.prep, ...(target.live ? { live: this.liveState() } : {}) })
       const shown = this.prep.combat?.shownIds ?? []
       this.restore(target)
+      // A step taken before a Map Piece's pixels arrived holds the colour sampled without them.
+      this.resampleBackdrop()
       // Undo never takes a card off the Turn Order Strip while its Combatant fights on: players have seen it.
       const combat = this.prep.combat
       if (combat && shown.length) {
@@ -1033,8 +1035,10 @@ export class Session {
   }
 
   /**
-   * After calibration, or a Map Piece added or removed, a sampled Backdrop colour is sampled again; one the DM picked
-   * stays. Until every Map Piece's pixels are in, the colour stays as it is (see provideMapPixels).
+   * After calibration, a Map Piece added or removed, or an undo or redo, a sampled Backdrop colour is sampled again
+   * from the Map Pieces present; one the DM picked stays. Until every Map Piece's pixels are in, the colour stays as
+   * it is, and provideMapPixels samples it once they are: so the sampled colour is derived from the Map Pieces,
+   * never a step of its own.
    */
   private resampleBackdrop() {
     if (this.prep.backdrop?.custom) return
