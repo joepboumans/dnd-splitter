@@ -599,9 +599,9 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
-  ipcMain.handle(IPC.saveFeatureTemplate, (_event, index: number | null, template: unknown) =>
+  ipcMain.handle(IPC.saveFeatureTemplate, (_event, index: number | null, entry: unknown) =>
     libraryCall(() => {
-      libraryStore().saveFeatureTemplate(index, template)
+      libraryStore().saveFeatureTemplate(index, entry)
       return { ok: true, library: libraryStore().load() }
     })(),
   )

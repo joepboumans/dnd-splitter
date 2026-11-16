@@ -4,7 +4,7 @@
  * first, each ready to be scaled to the monster being edited.
  */
 import type { FeatureEffect } from './areaEffects'
-import { fillTemplate, parseFeatureVersion, strOrDexShown, type FeatureSource, type ParsedTemplate, type ScalingSource } from './featureTemplates'
+import { canScale, fillTemplate, parseFeatureVersion, strOrDexShown, type FeatureSource, type ParsedTemplate, type ScalingSource } from './featureTemplates'
 import { FEATURE_SECTIONS, type StatBlock, type StatBlockFeature } from './library'
 import type { LibraryFeatureTemplate } from './libraryFeatureTemplates'
 
@@ -142,4 +142,12 @@ export function featureFromVersion(version: PickerVersion, source: ScalingSource
   const parsed = version.parsed
   if (parsed.kind !== 'scaled') return { name: version.name, text: version.sourceText, ...effect }
   return { name: version.name, text: fillTemplate(parsed.template, source) ?? version.sourceText, template: parsed.template, ...effect }
+}
+
+/**
+ * Whether a version can be added to the monster being edited now. A hand-made template has no wording of its own to
+ * fall back on, so it waits until the monster has ability scores and a challenge; `text` is always finished wording.
+ */
+export function canPick(version: PickerVersion, source: ScalingSource): boolean {
+  return version.handMade === undefined || canScale(source)
 }

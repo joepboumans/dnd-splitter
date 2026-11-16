@@ -145,7 +145,7 @@ export interface DndSplitterApi {
   updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
   deleteSpell(spellId: string): Promise<LibraryResponse>
   /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
-  saveFeatureTemplate(index: number | null, template: FeatureTemplate): Promise<LibraryResponse>
+  saveFeatureTemplate(index: number | null, entry: FeatureTemplate): Promise<LibraryResponse>
   deleteFeatureTemplate(index: number): Promise<LibraryResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
   importLibrary(format: string): Promise<LibraryFilesImportResponse>

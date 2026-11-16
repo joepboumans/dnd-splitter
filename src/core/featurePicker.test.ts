@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { featureFromVersion, pickerGroups } from './featurePicker'
+import { canPick, featureFromVersion, pickerGroups } from './featurePicker'
 import type { StatBlock } from './library'
 
 const scores = (str: number, dex: number) => ({ str, dex, con: 12, int: 10, wis: 10, cha: 8 })
@@ -86,6 +86,15 @@ describe('the "Add from Library…" picker', () => {
       template: '{name} spits fire.',
       effect: { shape: 'line', size: 15, damageType: 'fire' },
     })
+  })
+
+  it('offers a hand-made template only once the monster being edited can scale, as it has no wording of its own', () => {
+    const claw = { index: 0, name: 'Bite', section: 'actions' as const, template: 'Hit: {dmg:2d6+str} piercing damage.' }
+    const [bites] = pickerGroups(library, [claw], 'bite')
+    const ogre = { name: 'Ogre', abilities: scores(19, 8), challenge: '2' }
+    expect(canPick(bites.versions[0], { name: 'Blob' })).toBe(false)
+    expect(canPick(bites.versions[0], ogre)).toBe(true)
+    expect(canPick(bites.versions[1], { name: 'Blob' })).toBe(true)
   })
 
   it('copies the source wording while the monster being edited cannot scale', () => {

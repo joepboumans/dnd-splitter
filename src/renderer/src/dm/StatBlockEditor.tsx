@@ -1,6 +1,6 @@
 import { ImagePlus, Library, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { FeaturePicker } from './FeaturePicker'
+import { FeaturePicker, SCALE_HINT } from './FeaturePicker'
 import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
 import { rescaleDraft, scalingSourceOfDraft } from '../../../core/featureTemplateDraft'
 import { canScale, templateOf, type ScalingSource } from '../../../core/featureTemplates'
@@ -28,9 +28,6 @@ export const SECTION_LABELS: Record<FeatureSection, string> = {
   legendaryActions: 'Legendary Actions',
   lairActions: 'Lair Actions',
 }
-
-/** Shown while templated Features cannot be filled in (ADR-0019). */
-export const SCALE_HINT = 'Fill in ability scores and challenge to scale'
 
 /** A Token Image the DM picked from a file, already shrunk to WebP (ADR-0012), stored once the Stat Block is saved. */
 interface PickedImage {

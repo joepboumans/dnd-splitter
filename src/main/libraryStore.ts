@@ -60,10 +60,10 @@ export class LibraryStore {
     try {
       json = this.readJson()
     } catch (error) {
-      return { folder: this.folder, error: `Could not read ${LIBRARY_FILE}: ${(error as Error).message}`, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [] }
+      return { folder: this.folder, error: `Could not read ${LIBRARY_FILE}: ${(error as Error).message}`, ...EMPTY_LISTS }
     }
     const parsed = parseLibrary(json)
-    if (!parsed.ok) return { folder: this.folder, error: parsed.error, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [] }
+    if (!parsed.ok) return { folder: this.folder, error: parsed.error, ...EMPTY_LISTS }
     return {
       folder: this.folder,
       error: null,
@@ -339,6 +339,16 @@ const normaliseImagePath = (image: string) => image.replace(/\\/g, '/').replace(
 function isWebp(bytes: Uint8Array): boolean {
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to))
   return bytes.byteLength > 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP'
+}
+
+/** The lists of a Library view that has none, as when `library.json` cannot be read. */
+const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {
+  statBlocks: [],
+  entryErrors: [],
+  spells: [],
+  spellErrors: [],
+  featureTemplates: [],
+  featureTemplateErrors: [],
 }
 
 /** The Library's own Feature Templates as the drawer shows them (ADR-0019). */
