@@ -62,8 +62,6 @@ export class MapView {
   })
 
   private model: DmScreenModel | null = null
-  private fogMapId: string | null = null
-  private fogRect = ''
   /** How far past the Map edge the Backdrop is drawn; grows as the DM pans and zooms out (see grownExtent). */
   private extent: Rect | null = null
   /** The Map Piece images whose pixels the Session asked for and is being sent (see provideMapPixels). */
@@ -291,17 +289,7 @@ export class MapView {
     this.pieces.draw(map, this.model.backdrop.colour)
     this.fog.view.visible = !!map
     if (map) {
-      if (map.id !== this.fogMapId) {
-        this.fogMapId = map.id
-        this.fogRect = ''
-        this.fog.reset()
-        this.extent = null
-      }
-      const rect = `${map.x},${map.y},${map.width}x${map.height}`
-      if (rect !== this.fogRect) {
-        this.fogRect = rect
-        this.fog.setMapRect(map)
-      }
+      if (this.fog.showMap(map)) this.extent = null
       this.growExtent()
       this.fog.setSquareSize(calibration.pixelsPerSquare)
       this.fog.update(this.model.areas.map((a) => ({ id: a.id, fogged: !a.revealed, inverse: a.inverse, polygons: a.shapes.map((s) => s.points) })))

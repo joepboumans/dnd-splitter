@@ -79,6 +79,8 @@ export class FogLayer {
   private elapsed = 0
   /** The Map edge, in Map pixels: the bounding rectangle of the Map Pieces (ADR-0017). */
   private mapRect: Rect = { x: 0, y: 0, width: 0, height: 0 }
+  /** The Map the Fog was last shown over (see `showMap`). */
+  private mapId: string | null = null
 
   // Past the Map edge.
   private extent: Rect | null = null
@@ -125,6 +127,20 @@ export class FogLayer {
       }
     }
     this.showOutside()
+  }
+
+  /**
+   * Shows the Fog over a Map: a different Map starts afresh (`reset`), and the Map edge is set again only when Map
+   * Pieces moved it. True when the Map is a different one, so the caller forgets what it kept for the old one.
+   */
+  showMap(map: Rect & { id: string }): boolean {
+    const isNew = map.id !== this.mapId
+    if (isNew) {
+      this.mapId = map.id
+      this.reset()
+    }
+    if (isNew || !sameRect(map, this.mapRect)) this.setMapRect(map)
+    return isNew
   }
 
   /** The Map edge, in Map pixels; the Fog over the Map covers this rectangle, gaps between Map Pieces included. */

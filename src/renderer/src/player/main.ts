@@ -47,8 +47,6 @@ async function start() {
   app.stage.addChild(world, clip)
 
   let model: PlayerScreenModel | null = null
-  let shownMapId: string | null = null
-  let shownMapRect = ''
   let extent: Rect | null = null
   // After a Send the Player Viewport eases to its new place (ADR 0006); Effect Markers fade as they come and go,
   // live (ADR 0008).
@@ -120,17 +118,7 @@ async function start() {
     // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
     pieces.draw(map, model.backdropColour)
     if (map) {
-      if (map.id !== shownMapId) {
-        shownMapId = map.id
-        shownMapRect = ''
-        fog.reset()
-        extent = null
-      }
-      const rect = `${map.x},${map.y},${map.width}x${map.height}`
-      if (rect !== shownMapRect) {
-        shownMapRect = rect
-        fog.setMapRect(map)
-      }
+      if (fog.showMap(map)) extent = null
       // Past the Map edge, enough to cover the Player Viewport at any rotation it may turn through.
       extent = grownExtent(extent, map, anyRotation(model.viewport.mapRect))
       fog.setExtent(extent)
