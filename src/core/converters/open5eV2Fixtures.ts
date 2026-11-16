@@ -134,5 +134,37 @@ export const emberImp = {
   illustration: null,
 }
 
-/** One page of `/v2/creatures/`. */
+/** One page of `/v2/creatures/` or `/v2/documents/`. */
 export const creaturePage = (results: unknown[], count: number, next: string | null = null) => ({ count, next, previous: null, results })
+
+/** A document record as `/v2/documents/` lists it. */
+export const documentRecord = (key: string, name: string, publisher: string, licences: { key: string; name: string }[]) => ({
+  key,
+  name,
+  display_name: name,
+  desc: '',
+  type: 'SOURCE',
+  author: '',
+  publication_date: '2023-01-01T00:00:00',
+  publisher: { name: publisher, key: publisher.toLowerCase().replace(/\W+/g, '-') },
+  gamesystem: { name: '5th Edition 2014', key: '5e-2014' },
+  licenses: licences,
+})
+
+export const CC_BY = { key: 'cc-by-40', name: 'Creative Commons Attribution 4.0' }
+export const OGL = { key: 'ogl10a', name: 'Open Gaming License Version 1.0a' }
+
+/**
+ * A stand-in for fetch that answers from recorded responses by exact URL, as JSON with status 200. A URL it has no
+ * answer for gets a 404, so a test notices any request it did not expect. Every request is logged in `requests`.
+ */
+export function recordedOpen5e(responses: Record<string, unknown>) {
+  const requests: string[] = []
+  const fetch = async (url: string, init?: { signal?: AbortSignal }) => {
+    requests.push(url)
+    if (init?.signal?.aborted) throw new DOMException('This operation was aborted', 'AbortError')
+    const found = Object.prototype.hasOwnProperty.call(responses, url)
+    return new Response(found ? JSON.stringify(responses[url]) : 'Not found', { status: found ? 200 : 404, statusText: found ? 'OK' : 'Not Found' })
+  }
+  return { fetch, requests }
+}
