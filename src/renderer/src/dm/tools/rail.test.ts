@@ -21,6 +21,7 @@ describe('tool shortcuts', () => {
     expect(toolForKey('b', 'select')).toBe('rectangle')
     expect(toolForKey('e', 'select')).toBe('corners')
     expect(toolForKey('c', 'select')).toBe('calibrate')
+    expect(toolForKey('i', 'select')).toBe('pieces')
   })
 
   it('other keys are not tool shortcuts', () => {

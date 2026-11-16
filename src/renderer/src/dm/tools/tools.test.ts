@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AreaEffect } from '../../../../core/areaEffects'
 import { effectMarkerView } from '../../../../core/effectMarkers'
 import type { StatBlock } from '../../../../core/library'
-import type { AreaView, Command, DmScreenModel, EffectMarkerView, Point, TokenView } from '../../../../core/types'
+import type { AreaView, Command, DmScreenModel, EffectMarkerView, MapPieceView, Point, TokenView } from '../../../../core/types'
 import type { PlacingEffect } from '../placeEffect'
 import { emptySelection, type Selection } from '../selectTool'
 import type { MapViewCallbacks, Placing, PointerInput, ToolContext } from './context'
@@ -26,7 +26,7 @@ const room: AreaView = {
 function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNullable<DmScreenModel['map']> } {
   return {
     projectName: 'Test',
-    map: { imageId: 'map-1', mime: 'image/png', width: 1000, height: 1000 },
+    map: { id: 'map-1', x: 0, y: 0, width: 1000, height: 1000, pieces: [] },
     calibration: { pixelsPerSquare: PPS, offsetX: 0, offsetY: 0 },
     areas: [room],
     tokens: [],
@@ -36,7 +36,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080 },
     gridOverlay: { dm: true, player: false },
     backdrop: { colour: null, custom: false },
-    mapPixelsNeeded: false,
+    mapPixelsNeeded: [],
     canUndo: false,
     canRedo: false,
     unsent: { count: 0, nothingSent: false, areaIds: [], removed: 0, tokenIds: [], removedTokens: 0, calibration: false, playerViewport: false, gridOverlay: false, backdrop: false },
@@ -468,5 +468,49 @@ describe('Calibrate', () => {
     expect(calls.at(-1)).toEqual(['onCalibrationPoints', [{ x: 20, y: 0 }, { x: 30, y: 0 }]])
     expect(tool.preview().crosses).toHaveLength(2)
     expect(tool.showsGrid).toBe(true)
+  })
+})
+
+describe('Map Pieces', () => {
+  /** A Map Piece covering `bounds`, at Grid intersection (col, row). */
+  function piece(id: string, col: number, row: number, bounds: { x: number; y: number; width: number; height: number }): MapPieceView {
+    const calibration = { pixelsPerSquare: PPS, offsetX: 0, offsetY: 0 }
+    return { id, name: id, imageId: `img-${id}`, mime: 'image/png', imageWidth: bounds.width, imageHeight: bounds.height, calibration, col, row, rotation: 0, origin: { x: bounds.x, y: bounds.y }, scale: 1, bounds }
+  }
+  const crypt = piece('crypt', 0, 0, { x: 0, y: 0, width: 1000, height: 1000 })
+  const tower = piece('tower', 20, 0, { x: 1000, y: 0, width: 400, height: 600 })
+  const withPieces = model({ map: { id: 'map-1', x: 0, y: 0, width: 1400, height: 1000, pieces: [crypt, tower] } })
+
+  it('selects the front Map Piece under the pointer and moves it by whole Squares, once, on release', async () => {
+    const { tool, sent, calls } = setUp('pieces', { model: withPieces })
+    expect(tool.press(at(1100, 100))).toBe(true)
+    expect(calls).toEqual([['onMapPieceSelect', 'tower']])
+
+    tool.move(at(1150, 80))
+    tool.move(at(1230, 60))
+    expect(sent).toEqual([])
+    // 130 px right and 40 px up is 3 Squares right and 1 up; the preview shows where it lands.
+    expect(tool.preview().lines).toEqual([
+      { points: [{ x: 1150, y: -50 }, { x: 1550, y: -50 }, { x: 1550, y: 550 }, { x: 1150, y: 550 }], closed: true },
+    ])
+
+    tool.release(at(1230, 60))
+    await settle()
+    expect(sent).toEqual([{ type: 'moveMapPiece', mapPieceId: 'tower', col: 23, row: -1 }])
+    expect(tool.busy()).toBe(false)
+  })
+
+  it('moves nothing when released on the Squares it started on', () => {
+    const { tool, sent } = setUp('pieces', { model: withPieces })
+    tool.press(at(500, 500))
+    tool.move(at(510, 490))
+    tool.release(at(510, 490))
+    expect(sent).toEqual([])
+  })
+
+  it('pans the view from outside every Map Piece', () => {
+    const { tool, calls } = setUp('pieces', { model: withPieces })
+    expect(tool.press(at(1200, 900))).toBe(false)
+    expect(calls).toEqual([])
   })
 })

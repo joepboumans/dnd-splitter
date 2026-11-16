@@ -59,7 +59,7 @@ The battlemap a Project is built on, made of one or more Map Pieces laid on one 
 _Avoid_: Battlemap, background, level
 
 **Map Piece**:
-One imported image that forms part of the Map, with its own Calibration. It is scaled so its Squares match the Grid and placed in whole Squares, turned in steps of 90°. Map Pieces may overlap, and the newest is drawn on top unless the DM reorders them. Adding, moving and removing a Map Piece are Unsent Changes.
+One imported image that forms part of the Map, with its own Calibration. It is scaled so its Squares match the Grid and placed in whole Squares, turned in steps of 90°. Map Pieces may overlap, and the newest is drawn on top unless the DM reorders them. Adding, moving, turning, reordering and removing a Map Piece are Unsent Changes.
 _Avoid_: Tile, section, map image, layer
 
 **Grid**:

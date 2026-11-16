@@ -1,8 +1,8 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng } from './testing'
+import { fakePng, format11Files } from './testing'
 import type { CombatantView } from './types'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
@@ -300,7 +300,7 @@ describe('saving and reopening a Combat', () => {
   it('opens a format 8 Project with no Combat, PCs or HP changes', () => {
     const session = arena()
     place(session, goblin, 150)
-    const files = unzipSync(session.save())
+    const files = format11Files(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
     expect(json.formatVersion).toBeGreaterThanOrEqual(9)
     const { combat: _c, pcs: _p, tokenHp: _h, ...v8Prep } = json.state.prep

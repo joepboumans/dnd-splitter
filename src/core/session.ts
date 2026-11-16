@@ -1,4 +1,4 @@
-import { edgeColour, isBackdropColour } from './backdrop'
+import { addEdgeSums, emptyEdgeSums, isBackdropColour, sumsColour } from './backdrop'
 import {
   applyHpChange,
   dexModifier,
@@ -23,6 +23,7 @@ import {
   type PcCombatant,
 } from './combat'
 import { moveBlock } from './dragOrder'
+import { contentId, mapImageId } from './contentId'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
@@ -32,6 +33,7 @@ import { readProjectFile, writeProjectFile } from './projectFile'
 import { groupMembers, groupSummary, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from './groups'
 import { boundaryAfter, stepTurnEnds, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
+import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect, type ImageSize } from './mapPieces'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
 import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
@@ -59,11 +61,13 @@ import type {
   EffectMarkerView,
   InProgressEffectMarker,
   MapInfo,
+  MapPieceView,
   MapPixels,
   PlayerScreenModel,
   PlayerTokenView,
   PlayerViewportView,
   Point,
+  Rect,
   Rotation,
   ShapeInput,
   StripCombatantView,
@@ -161,6 +165,11 @@ const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
 
 /** Commands that are prep edits and so go through undo/redo. */
 const PREP_EDITS = new Set<Command['type']>([
+  'addMapPiece',
+  'moveMapPiece',
+  'turnMapPiece',
+  'reorderMapPiece',
+  'removeMapPiece',
   'setCalibration',
   'calibrateFromCorners',
   'calibrateFromMapSize',
@@ -224,6 +233,26 @@ interface Backdrop {
   custom?: true
 }
 
+/**
+ * One image of the Map (ADR-0017), placed on the Grid by its own Calibration (in its image's pixels), a whole-Square
+ * position and a turn: see mapPieces.ts.
+ */
+interface MapPiece {
+  id: string
+  name: string
+  imageId: string
+  calibration: Calibration
+  col: number
+  row: number
+  rotation: Rotation
+}
+
+/** A Map Piece image as imported. */
+interface StoredMapImage extends ImageSize {
+  bytes: Uint8Array
+  mime: string
+}
+
 /** A player character: a name only, kept in the Project between Combats. */
 interface Pc {
   id: string
@@ -239,7 +268,10 @@ interface LairAction {
 
 /** Everything undo/redo covers: prep edits and the combat tracker. */
 interface PrepState {
+  /** The Grid, in Map pixels. */
   calibration: Calibration
+  /** The Map's pieces in drawing order, the front one last; empty without a Map. */
+  pieces: MapPiece[]
   areas: Area[]
   markers: EffectMarker[]
   /** Unset until the Map's pixels arrive to sample it from (see provideMapPixels). */
@@ -284,6 +316,7 @@ interface LiveState {
  */
 interface SentState {
   calibration: Calibration
+  pieces: MapPiece[]
   areas: Area[]
   revealedAreaIds: string[]
   viewport: ViewportPosition
@@ -296,6 +329,8 @@ interface SentState {
 /** The JSON part of a `.dndsplit` file. */
 interface SavedState {
   projectName: string
+  /** Null without a Map. */
+  mapId: string | null
   prep: PrepState
   revealedAreaIds: string[]
   display: DisplaySettings
@@ -323,7 +358,13 @@ export class Session {
   }
 
   private projectName = 'Untitled'
-  private map: (MapInfo & { bytes: Uint8Array }) | null = null
+  /** Set once a Map is imported; a new one for each Map imported. */
+  private mapId: string | null = null
+  /**
+   * Map Piece images by id, a content hash. Kept out of PrepState so undo never copies image bytes; only ever added to
+   * while the Project is open, so undo and Revert can always bring back a removed Map Piece. Saving drops the unused.
+   */
+  private mapImages = new Map<string, StoredMapImage>()
   private prep: PrepState = emptyPrep({ ...DEFAULT_CALIBRATION })
   /** Ids of revealed Areas. Kept out of PrepState so undo never re-hides anything. */
   private revealed = new Set<string>()
@@ -346,8 +387,8 @@ export class Session {
    * marker is placed, so a cancelled drag and the next one share it.
    */
   private reservedMarkerId: string | null = null
-  /** The Map's pixels, for sampling the Backdrop colour; provided by the DM Screen and never saved. */
-  private mapPixels: { imageId: string; pixels: MapPixels } | null = null
+  /** Map Piece images' pixels by image id, for sampling the Backdrop colour; provided by the DM Screen, never saved. */
+  private mapPixels = new Map<string, MapPixels>()
   /**
    * Token Images by id, a content hash. Kept out of PrepState so undo never copies image bytes; only ever added to
    * while the Project is open, so undo can always bring back a Token's image. Saving drops the unused ones.
@@ -419,6 +460,7 @@ export class Session {
     this.restore({
       prep: structuredClone({
         calibration: sent.calibration,
+        pieces: sent.pieces,
         areas: revertedAreas(this.prep.areas, sent.areas),
         markers: this.prep.markers,
         ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
@@ -458,6 +500,7 @@ export class Session {
   save(): Uint8Array {
     const state: SavedState = {
       projectName: this.projectName,
+      mapId: this.mapId,
       prep: this.prep,
       revealedAreaIds: [...this.revealed].filter((id) => this.prep.areas.some((a) => a.id === id)),
       display: this.display,
@@ -475,13 +518,19 @@ export class Session {
       const bytes = imageId && this.tokenImages.get(imageId)
       if (bytes) tokenImages[imageId] = bytes
     }
-    return writeProjectFile(state, this.map && { bytes: this.map.bytes, mime: this.map.mime }, tokenImages)
+    const mapImages: Record<string, StoredMapImage> = {}
+    for (const { imageId } of [...this.prep.pieces, ...(this.sent?.pieces ?? [])]) mapImages[imageId] = this.mapImages.get(imageId)!
+    return writeProjectFile(state, mapImages, tokenImages)
   }
 
   static load(bytes: Uint8Array, options: SessionOptions = {}): Session {
-    const { state, mapImage, tokenImages } = readProjectFile<SavedState>(bytes)
+    const { state, mapImages, tokenImages } = readProjectFile<SavedState>(bytes)
     const session = new Session(options)
-    if (mapImage) session.map = { ...readImageInfo(mapImage), imageId: imageId(mapImage), bytes: mapImage }
+    for (const [id, image] of Object.entries(mapImages)) session.mapImages.set(id, { ...readImageInfo(image), bytes: image })
+    for (const piece of [...state.prep.pieces, ...(state.sent?.pieces ?? [])]) {
+      if (!session.mapImages.has(piece.imageId)) throw new Error(`Project file is missing the image of Map Piece ${piece.name}`)
+    }
+    session.mapId = state.mapId
     session.projectName = state.projectName
     session.prep = state.prep
     session.revealed = new Set(state.revealedAreaIds)
@@ -508,9 +557,9 @@ export class Session {
     return this.tokenImages.get(imageId) ?? null
   }
 
-  /** The Map image as imported, for renderers to load. */
-  mapImageBytes(): Uint8Array | null {
-    return this.map?.bytes ?? null
+  /** A Map Piece image as imported, for renderers to load, or null if the Project has no image with that id. */
+  mapImageBytes(imageId: string): Uint8Array | null {
+    return this.mapImages.get(imageId)?.bytes ?? null
   }
 
   private stepHistory(from: HistoryStep[], to: HistoryStep[]): CommandResult {
@@ -519,6 +568,8 @@ export class Session {
       to.push({ prep: this.prep, ...(target.live ? { live: this.liveState() } : {}) })
       const shown = this.prep.combat?.shownIds ?? []
       this.restore(target)
+      // A step taken before a Map Piece's pixels arrived holds the colour sampled without them.
+      this.resampleBackdrop()
       // Undo never takes a card off the Turn Order Strip while its Combatant fights on: players have seen it.
       const combat = this.prep.combat
       if (combat && shown.length) {
@@ -552,22 +603,52 @@ export class Session {
         this.newProject(parsed.image, parsed.calibration, command.name)
         return {}
       }
-      case 'setCalibration':
-        this.prep.calibration = normaliseCalibration(command.calibration)
-        this.resampleBackdrop()
+      case 'addMapPiece':
+        return { createdId: this.addMapPiece(command.bytes, command.format, command.name) }
+      case 'moveMapPiece': {
+        const piece = this.mapPiece(command.mapPieceId)
+        if (!Number.isFinite(command.col) || !Number.isFinite(command.row)) throw new Error('A Map Piece goes on a Grid intersection')
+        piece.col = Math.round(command.col)
+        piece.row = Math.round(command.row)
         return {}
-      case 'calibrateFromCorners': {
-        if (!(command.squares > 0)) throw new Error('Squares between corners must be positive')
-        const span = Math.max(Math.abs(command.b.x - command.a.x), Math.abs(command.b.y - command.a.y))
-        const pixelsPerSquare = span / command.squares
-        this.prep.calibration = normaliseCalibration({ pixelsPerSquare, offsetX: command.a.x, offsetY: command.a.y })
+      }
+      case 'turnMapPiece': {
+        const piece = this.mapPiece(command.mapPieceId)
+        if (![0, 90, 180, 270].includes(command.rotation)) throw new Error('A Map Piece turns in steps of 90°')
+        const centre = this.pieceCentre(piece)
+        piece.rotation = command.rotation
+        Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), this.prep.calibration, centre))
+        return {}
+      }
+      case 'reorderMapPiece': {
+        const piece = this.mapPiece(command.mapPieceId)
+        const others = this.prep.pieces.filter((p) => p !== piece)
+        this.prep.pieces = command.to === 'front' ? [...others, piece] : [piece, ...others]
+        return {}
+      }
+      case 'removeMapPiece': {
+        const piece = this.mapPiece(command.mapPieceId)
+        if (this.prep.pieces.length === 1) throw new Error('A Map keeps at least one Map Piece; Import Map starts over with another')
+        this.prep.pieces = this.prep.pieces.filter((p) => p !== piece)
         this.resampleBackdrop()
         return {}
       }
+      case 'setCalibration':
+        this.calibratePiece(this.pieceToCalibrate(command.mapPieceId), command.calibration)
+        return {}
+      case 'calibrateFromCorners': {
+        if (!(command.squares > 0)) throw new Error('Squares between corners must be positive')
+        const piece = this.pieceToCalibrate(command.mapPieceId, command.a)
+        // The corners are clicked on the Map; the piece's Calibration is in its own image's pixels.
+        const a = mapToPiece(command.a, piece, this.prep.calibration)
+        const b = mapToPiece(command.b, piece, this.prep.calibration)
+        const span = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))
+        this.calibratePiece(piece, { pixelsPerSquare: span / command.squares, offsetX: a.x, offsetY: a.y })
+        return {}
+      }
       case 'calibrateFromMapSize': {
-        if (!this.map) throw new Error('Import a Map first')
-        this.prep.calibration = normaliseCalibration(calibrationFromMapSize(this.map, command.a, command.b))
-        this.resampleBackdrop()
+        const piece = this.pieceToCalibrate(command.mapPieceId)
+        this.calibratePiece(piece, calibrationFromMapSize(this.imageOf(piece), command.a, command.b))
         return {}
       }
       case 'addArea': {
@@ -875,10 +956,11 @@ export class Session {
       }
       case 'fitPlayerViewportToMap': {
         const fit = this.fitZoom()
-        if (fit === null || !this.map) throw new Error('Import a Map first')
+        const edge = this.mapEdge(this.prep.pieces, this.prep.calibration)
+        if (fit === null || !edge) throw new Error('Import a Map first')
         this.viewportZoom = clampZoom(fit, this.minZoom())
         if (isTableScale(this.viewportZoom)) this.viewportZoom = 1
-        this.centreViewportOn({ x: this.map.width / 2, y: this.map.height / 2 })
+        this.centreViewportOn({ x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 })
         return {}
       }
       case 'setDisplay': {
@@ -908,14 +990,15 @@ export class Session {
         this.prep.backdrop = { colour: command.colour.toLowerCase(), custom: true }
         return {}
       case 'resetBackdropColour': {
-        const colour = this.sampleBackdrop(this.prep.calibration)
+        const colour = this.sampleBackdrop(this.prep.pieces, this.prep.calibration)
         if (!colour) throw new Error('The Map image is still loading; try again in a moment')
         this.prep.backdrop = { colour }
         return {}
       }
       case 'provideMapPixels':
-        if (!this.map || command.imageId !== this.map.imageId) return {}
-        this.mapPixels = { imageId: command.imageId, pixels: command.pixels }
+        if (!this.shownImageIds().has(command.imageId)) return {}
+        this.mapPixels.set(command.imageId, command.pixels)
+        this.resampleBackdrop()
         this.fillMissingBackdrops()
         return {}
       case 'send':
@@ -936,16 +1019,30 @@ export class Session {
     }
   }
 
-  /** The Backdrop colour sampled from the Map edge with the given Calibration, or null without the Map's pixels. */
-  private sampleBackdrop(calibration: Calibration): string | null {
-    if (!this.map || this.mapPixels?.imageId !== this.map.imageId) return null
-    return edgeColour(this.mapPixels.pixels, this.map, calibration)
+  /**
+   * The Backdrop colour sampled from the outermost Squares of every Map Piece, each weighed by the Map area it covers,
+   * or null without a Map or until every Map Piece's pixels have arrived.
+   */
+  private sampleBackdrop(pieces: MapPiece[], grid: Calibration): string | null {
+    if (pieces.length === 0) return null
+    const sums = emptyEdgeSums()
+    for (const piece of pieces) {
+      const pixels = this.mapPixels.get(piece.imageId)
+      if (!pixels) return null
+      addEdgeSums(sums, pixels, this.imageOf(piece), piece.calibration, pieceScale(piece, grid) ** 2)
+    }
+    return sumsColour(sums)
   }
 
-  /** After Grid calibration, a sampled Backdrop colour is sampled again; one the DM picked stays. */
+  /**
+   * After calibration, a Map Piece added or removed, or an undo or redo, a sampled Backdrop colour is sampled again
+   * from the Map Pieces present; one the DM picked stays. Until every Map Piece's pixels are in, the colour stays as
+   * it is, and provideMapPixels samples it once they are: so the sampled colour is derived from the Map Pieces,
+   * never a step of its own.
+   */
   private resampleBackdrop() {
     if (this.prep.backdrop?.custom) return
-    const colour = this.sampleBackdrop(this.prep.calibration)
+    const colour = this.sampleBackdrop(this.prep.pieces, this.prep.calibration)
     if (colour) this.prep.backdrop = { colour }
   }
 
@@ -955,11 +1052,11 @@ export class Session {
    */
   private fillMissingBackdrops() {
     if (!this.prep.backdrop) {
-      const colour = this.sampleBackdrop(this.prep.calibration)
+      const colour = this.sampleBackdrop(this.prep.pieces, this.prep.calibration)
       if (colour) this.prep.backdrop = { colour }
     }
     if (this.sent && !this.sent.backdrop) {
-      const colour = this.sampleBackdrop(this.sent.calibration)
+      const colour = this.sampleBackdrop(this.sent.pieces, this.sent.calibration)
       if (colour) this.sent.backdrop = { colour }
     }
   }
@@ -968,6 +1065,7 @@ export class Session {
   private snapshotForSend(): SentState {
     return structuredClone({
       calibration: this.prep.calibration,
+      pieces: this.prep.pieces,
       areas: this.prep.areas,
       revealedAreaIds: [...this.revealed],
       viewport: this.viewportPosition(),
@@ -996,7 +1094,7 @@ export class Session {
     const conditions = this.combatConditions(new Set(tokens.map((t) => t.id)))
     const tokenViews = tokens.map((t) => this.playerTokenWithMarks(t, sent.calibration))
     return {
-      map: this.mapInfo(),
+      map: this.mapInfo(sent.pieces, sent.calibration),
       calibration: { ...sent.calibration },
       viewport: viewportView(sent.calibration, sent.viewport, this.display),
       display: { ...this.display, squarePx, scale: squarePx / sent.calibration.pixelsPerSquare },
@@ -1078,7 +1176,7 @@ export class Session {
   dmModel(): DmScreenModel {
     return {
       projectName: this.projectName,
-      map: this.mapInfo(),
+      map: this.mapInfo(this.prep.pieces, this.prep.calibration),
       calibration: { ...this.prep.calibration },
       areas: this.prep.areas.map((a) => this.areaView(a)),
       tokens: this.prep.tokens.map((t) => this.tokenView(t)),
@@ -1091,7 +1189,7 @@ export class Session {
       combat: this.prep.combat && this.combatView(this.prep.combat),
       pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
-      mapPixelsNeeded: !!this.map && this.mapPixels?.imageId !== this.map.imageId,
+      mapPixelsNeeded: [...this.shownImageIds()].filter((id) => !this.mapPixels.has(id)),
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
       unsent: this.unsentChanges(),
@@ -1111,11 +1209,12 @@ export class Session {
       tokenIds: [],
       removedTokens: 0,
       calibration: false,
+      mapPieces: false,
       playerViewport: false,
       gridOverlay: false,
       backdrop: false,
     }
-    if (!this.map) return none
+    if (!this.mapId) return none
     const sent = this.sent
     if (!sent) {
       // The Player Screen is black, so the Map itself is unsent, plus every Area on it.
@@ -1145,11 +1244,18 @@ export class Session {
     const liveTokenIds = new Set(this.prep.tokens.map((t) => t.id))
     const removedTokens = sent.tokens.filter((t) => !liveTokenIds.has(t.id)).length
 
-    const calibration = !sameJson(sent.calibration, this.prep.calibration)
+    // A Map Piece's Calibration counts as calibration; where pieces lie, and which there are, as Map Pieces.
+    const calibrations = (pieces: MapPiece[]) => pieces.map((p) => [p.id, p.calibration])
+    const placements = (pieces: MapPiece[]) => pieces.map(({ calibration: _calibration, ...placement }) => placement)
+    const sentPieceIds = new Set(sent.pieces.map((p) => p.id))
+    const calibration =
+      !sameJson(sent.calibration, this.prep.calibration) ||
+      !sameJson(calibrations(sent.pieces.filter((p) => this.prep.pieces.some((q) => q.id === p.id))), calibrations(this.prep.pieces.filter((p) => sentPieceIds.has(p.id))))
+    const mapPieces = !sameJson(placements(sent.pieces), placements(this.prep.pieces))
     const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
     const gridOverlay = sent.gridOverlay !== this.gridOverlay.player
     const backdrop = (sent.backdrop?.colour ?? null) !== (this.prep.backdrop?.colour ?? null)
-    const flags = [calibration, playerViewport, gridOverlay, backdrop].filter(Boolean).length
+    const flags = [calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {
       count: areaIds.length + removed + tokenIds.length + removedTokens + flags,
       nothingSent: false,
@@ -1158,6 +1264,7 @@ export class Session {
       tokenIds,
       removedTokens,
       calibration,
+      mapPieces,
       playerViewport,
       gridOverlay,
       backdrop,
@@ -1165,10 +1272,14 @@ export class Session {
   }
 
   private newProject(imageBytes: Uint8Array, calibration: Calibration, name?: string) {
-    const info = readImageInfo(imageBytes)
-    this.map = { ...info, imageId: imageId(imageBytes), bytes: imageBytes }
+    const image = { ...readImageInfo(imageBytes), bytes: imageBytes }
+    const imageId = mapImageId(imageBytes)
+    this.mapId = imageId
+    this.mapImages = new Map([[imageId, image]])
     this.projectName = name ?? 'Untitled'
     this.prep = emptyPrep(calibration)
+    // The one Map Piece lies pixel for pixel on the Grid, which is its own Calibration.
+    this.prep.pieces = [{ id: this.newId('mappiece'), name: this.projectName, imageId, calibration: { ...calibration }, col: 0, row: 0, rotation: 0 }]
     this.statBlocks = new Map()
     this.tokenImages = new Map()
     this.revealed = new Set()
@@ -1179,8 +1290,92 @@ export class Session {
     this.viewportRotation = 0
     this.viewportZoom = 1
     // Re-importing the same image keeps its pixels: the DM Screen already has it, so it would not provide them again.
-    if (this.mapPixels?.imageId !== this.map.imageId) this.mapPixels = null
+    const pixels = this.mapPixels.get(imageId)
+    this.mapPixels = new Map(pixels ? [[imageId, pixels]] : [])
     this.fillMissingBackdrops()
+  }
+
+  /** Adds a Map Piece just right of the Map, level with its top (ADR-0017). */
+  private addMapPiece(bytes: Uint8Array, format: 'image' | 'dd2vtt', name?: string): string {
+    const edge = this.mapEdge(this.prep.pieces, this.prep.calibration)
+    if (!edge) throw new Error('Import a Map first')
+    const grid = this.prep.calibration
+    const parsed = format === 'dd2vtt' ? parseDd2vtt(bytes) : { image: bytes, calibration: { pixelsPerSquare: grid.pixelsPerSquare, offsetX: 0, offsetY: 0 } }
+    const imageId = mapImageId(parsed.image)
+    if (!this.mapImages.has(imageId)) this.mapImages.set(imageId, { ...readImageInfo(parsed.image), bytes: parsed.image })
+    const calibration = normaliseCalibration(parsed.calibration)
+    const piece: MapPiece = {
+      id: this.newId('mappiece'),
+      name: name ?? `Map Piece ${this.prep.pieces.length + 1}`,
+      imageId,
+      calibration,
+      ...placeRightOf(edge, { calibration }, grid),
+      rotation: 0,
+    }
+    this.prep.pieces.push(piece)
+    this.resampleBackdrop()
+    return piece.id
+  }
+
+  private mapPiece(id: string): MapPiece {
+    const piece = this.prep.pieces.find((p) => p.id === id)
+    if (!piece) throw new Error(`No Map Piece with id ${id}`)
+    return piece
+  }
+
+  private imageOf(piece: MapPiece): StoredMapImage {
+    return this.mapImages.get(piece.imageId)!
+  }
+
+  /** The middle of a Map Piece's image, in Map pixels. */
+  private pieceCentre(piece: MapPiece): Point {
+    const image = this.imageOf(piece)
+    return pieceToMap({ x: image.width / 2, y: image.height / 2 }, piece, this.prep.calibration)
+  }
+
+  /** The Map Piece a calibration command is for: the one named, else the front one under `at`, else the only one. */
+  private pieceToCalibrate(id: string | undefined, at?: Point): MapPiece {
+    if (id !== undefined) return this.mapPiece(id)
+    const pieces = this.prep.pieces
+    if (pieces.length === 0) throw new Error('Import a Map first')
+    if (pieces.length === 1) return pieces[0]
+    const under = at && frontPieceAt(pieces, at, (p) => pieceBounds(p, this.imageOf(p), this.prep.calibration))
+    if (!under) throw new Error('Pick the Map Piece to calibrate')
+    return under
+  }
+
+  /**
+   * Gives a Map Piece a new Calibration. The only Map Piece of a Map stays where it is and the Grid is fitted to it,
+   * as before Map Pieces. With several, the Grid stays and the piece is scaled to it, keeping its middle in place
+   * as near as whole Squares allow, so the other Map Pieces and everything on the Map stay put.
+   */
+  private calibratePiece(piece: MapPiece, input: Calibration) {
+    const calibration = normaliseCalibration(input)
+    const grid = this.prep.calibration
+    if (this.prep.pieces.length === 1) {
+      const scale = pieceScale(piece, grid)
+      const origin = pieceToMap({ x: calibration.offsetX, y: calibration.offsetY }, piece, grid)
+      const next = normaliseCalibration({ pixelsPerSquare: calibration.pixelsPerSquare * scale, offsetX: origin.x, offsetY: origin.y })
+      piece.col = Math.round((origin.x - next.offsetX) / next.pixelsPerSquare)
+      piece.row = Math.round((origin.y - next.offsetY) / next.pixelsPerSquare)
+      piece.calibration = calibration
+      this.prep.calibration = next
+    } else {
+      const centre = this.pieceCentre(piece)
+      piece.calibration = calibration
+      Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), grid, centre))
+    }
+    this.resampleBackdrop()
+  }
+
+  /** The Map edge: the bounding rectangle of the Map Pieces, or null without a Map. */
+  private mapEdge(pieces: MapPiece[], grid: Calibration): Rect | null {
+    return unionRect(pieces.map((p) => pieceBounds(p, this.imageOf(p), grid)))
+  }
+
+  /** The image ids of every Map Piece, on the DM Screen or the Player Screen. */
+  private shownImageIds(): Set<string> {
+    return new Set([...this.prep.pieces, ...(this.sent?.pieces ?? [])].map((p) => p.imageId))
   }
 
   private area(id: string): Area {
@@ -1699,10 +1894,29 @@ export class Session {
     }
   }
 
-  private mapInfo(): MapInfo | null {
-    if (!this.map) return null
-    const { bytes: _bytes, ...info } = this.map
-    return info
+  private mapInfo(pieces: MapPiece[], grid: Calibration): MapInfo | null {
+    const edge = this.mapEdge(pieces, grid)
+    if (!this.mapId || !edge) return null
+    return { id: this.mapId, ...edge, pieces: pieces.map((p) => this.pieceView(p, grid)) }
+  }
+
+  private pieceView(piece: MapPiece, grid: Calibration): MapPieceView {
+    const image = this.imageOf(piece)
+    return {
+      id: piece.id,
+      name: piece.name,
+      imageId: piece.imageId,
+      mime: image.mime,
+      imageWidth: image.width,
+      imageHeight: image.height,
+      calibration: { ...piece.calibration },
+      col: piece.col,
+      row: piece.row,
+      rotation: piece.rotation,
+      origin: pieceOrigin(piece, grid),
+      scale: pieceScale(piece, grid),
+      bounds: pieceBounds(piece, image, grid),
+    }
   }
 
   private centreViewportOn(centre: Point) {
@@ -1722,7 +1936,7 @@ export class Session {
 
   /** The Player Zoom that fits the whole Map at the DM Screen's current rotation and Calibration. */
   private fitZoom(): number | null {
-    return fitMapZoom(this.map, this.prep.calibration, this.display, this.viewportRotation, squarePxFor(this.display))
+    return fitMapZoom(this.mapEdge(this.prep.pieces, this.prep.calibration), this.prep.calibration, this.display, this.viewportRotation, squarePxFor(this.display))
   }
 
   private minZoom(): number {
@@ -1749,7 +1963,7 @@ function setOrUnset<O extends object, K extends keyof O>(owner: O, key: K, list:
 }
 
 function emptyPrep(calibration: Calibration): PrepState {
-  return { calibration, areas: [], markers: [], tokens: [], combat: null, pcs: [], lairActions: [], tokenHp: {} }
+  return { calibration, pieces: [], areas: [], markers: [], tokens: [], combat: null, pcs: [], lairActions: [], tokenHp: {} }
 }
 
 /** How many legendary actions a Stat Block takes per round (3 when left out), or null without legendary actions. */
@@ -1899,20 +2113,6 @@ function viewportView(calibration: Calibration, position: ViewportPosition, disp
     squaresDown,
     mapRect: { ...topLeft, width: squaresAcross * pps, height: squaresDown * pps },
   }
-}
-
-/** A content hash, so the same image always gets the same id and a different image a new one. */
-function imageId(bytes: Uint8Array): string {
-  return contentId('map', bytes)
-}
-
-function contentId(prefix: string, bytes: Uint8Array): string {
-  let h = 0x811c9dc5
-  for (let i = 0; i < bytes.length; i++) {
-    h ^= bytes[i]
-    h = Math.imul(h, 0x01000193)
-  }
-  return `${prefix}-${(h >>> 0).toString(16)}-${bytes.length}`
 }
 
 /** A copy of an Off-Grid point, which must still be a real position. */

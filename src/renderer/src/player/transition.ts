@@ -111,7 +111,7 @@ export class MarkerFades {
  */
 export function snapsOnReceive(previous: PlayerScreenModel | null, next: PlayerScreenModel | null): boolean {
   if (!previous || !next) return true
-  if (previous.map?.imageId !== next.map?.imageId) return true
+  if (previous.map?.id !== next.map?.id) return true
   const a = previous.display
   const b = next.display
   return (

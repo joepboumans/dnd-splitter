@@ -2,7 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng, fakeWebp } from './testing'
+import { fakePng, fakeWebp, format11Files } from './testing'
 import type { PlayerScreenModel } from './types'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#5b8c3a' }
@@ -438,7 +438,7 @@ describe('Stat Blocks and Token Images in the Project', () => {
     session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 100, y: 100 } })
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 300, y: 100 } })
-    const files = unzipSync(session.save())
+    const files = format11Files(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
     const v7Tokens = (tokens: { statBlockCopyId?: string }[]) => tokens.map(({ statBlockCopyId: _c, ...t }) => t)
     const state = {
@@ -463,7 +463,7 @@ describe('Stat Blocks and Token Images in the Project', () => {
   it('opens a Project saved before Tokens existed with no Tokens', () => {
     const session = revealedSession()
     session.dispatch({ type: 'send' })
-    const files = unzipSync(session.save())
+    const files = format11Files(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
     const { tokens: _t, ...prep } = json.state.prep
     const { tokens: _st, ...sent } = json.state.sent

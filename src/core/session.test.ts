@@ -2,7 +2,7 @@ import { strFromU8, unzipSync, zipSync, strToU8 } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
 import type { InProgressEffectMarker, PlayerScreenModel } from './types'
-import { fakeDd2vtt, fakeJpeg, fakePng } from './testing'
+import { fakeDd2vtt, fakeJpeg, fakePng, format11Files } from './testing'
 
 /** Sends, then returns what the Player Screen shows. */
 function playerSees(session: Session): PlayerScreenModel {
@@ -20,7 +20,8 @@ describe('importing a Map', () => {
   it('shows a PNG Map on the Player Screen at Table Scale for the default 58 cm 16:9 display', () => {
     const player = playerSees(sessionWithMap(1400, 1000))
 
-    expect(player.map).toMatchObject({ mime: 'image/png', width: 1400, height: 1000 })
+    expect(player.map).toMatchObject({ x: 0, y: 0, width: 1400, height: 1000 })
+    expect(player.map!.pieces).toEqual([expect.objectContaining({ name: 'Crypt', mime: 'image/png', imageWidth: 1400, imageHeight: 1000, scale: 1 })])
     // 58 cm diagonal at 1920x1080 is ~96.5 px per inch, so ~19.9 x 11.2 Squares.
     expect(player.display.squarePx).toBeCloseTo(96.47, 1)
     expect(player.viewport.squaresAcross).toBeCloseTo(19.9, 1)
@@ -31,7 +32,7 @@ describe('importing a Map', () => {
     const session = new Session()
     session.dispatch({ type: 'importImageMap', bytes: fakeJpeg(2048, 1536) })
 
-    expect(playerSees(session).map).toMatchObject({ mime: 'image/jpeg', width: 2048, height: 1536 })
+    expect(playerSees(session).map!.pieces[0]).toMatchObject({ mime: 'image/jpeg', imageWidth: 2048, imageHeight: 1536 })
   })
 
   it('rejects files that are not images', () => {
@@ -46,7 +47,7 @@ describe('Calibration', () => {
     session.dispatch({ type: 'importDd2vtt', bytes: fakeDd2vtt({ width: 2560, height: 1792, pixelsPerGrid: 256 }) })
 
     const player = playerSees(session)
-    expect(player.map).toMatchObject({ mime: 'image/png', width: 2560, height: 1792 })
+    expect(player.map).toMatchObject({ width: 2560, height: 1792 })
     expect(player.calibration).toEqual({ pixelsPerSquare: 256, offsetX: 0, offsetY: 0 })
   })
 
@@ -787,8 +788,9 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const loaded = Session.load(session.save())
 
-    expect(loaded.mapImageBytes()).toEqual(session.mapImageBytes())
-    expect(loaded.mapImageBytes()!.length).toBeGreaterThan(0)
+    const imageId = session.dmModel().map!.pieces[0].imageId
+    expect(loaded.mapImageBytes(imageId)).toEqual(session.mapImageBytes(imageId))
+    expect(loaded.mapImageBytes(imageId)!.length).toBeGreaterThan(0)
   })
 
   it('writes a zip holding versioned Project JSON and the Map image', () => {
@@ -796,8 +798,8 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(11)
-    expect(Object.keys(files)).toContain('map.png')
+    expect(json.formatVersion).toBe(12)
+    expect(Object.keys(files)).toContain(`map-images/${session.dmModel().map!.pieces[0].imageId}.png`)
   })
 
   it('gives new Areas fresh ids after loading', () => {
@@ -1070,7 +1072,7 @@ describe('Player Zoom (ADR 0009)', () => {
   it('opens a format 4 Project at Table Scale with nothing unsent', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'send' })
-    const files = unzipSync(session.save())
+    const files = format11Files(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
     const dropZoom = ({ zoom: _zoom, ...rest }: { zoom: number }) => rest
     json.state.viewport = dropZoom(json.state.viewport)
@@ -1334,6 +1336,7 @@ describe('Unsent Changes', () => {
       tokenIds: [],
       removedTokens: 0,
       calibration: false,
+      mapPieces: false,
       playerViewport: false,
       gridOverlay: false,
       backdrop: false,
@@ -1654,7 +1657,7 @@ describe('Inverse Areas', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'addArea', name: 'Hall', shapes: [building] })
     session.dispatch({ type: 'send' })
-    const files = unzipSync(session.save())
+    const files = format11Files(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
     for (const area of [...json.state.prep.areas, ...json.state.sent.areas]) delete area.inverse
     json.formatVersion = 3
@@ -1686,7 +1689,7 @@ describe('Backdrop', () => {
   }
 
   function provide(session: Session) {
-    session.dispatch({ type: 'provideMapPixels', imageId: session.dmModel().map!.imageId, pixels: ringPixels() })
+    session.dispatch({ type: 'provideMapPixels', imageId: session.dmModel().map!.pieces[0].imageId, pixels: ringPixels() })
   }
 
   /** 100 px Squares, so the ring is the red one; Map pixels provided. */
@@ -1699,12 +1702,12 @@ describe('Backdrop', () => {
   it('is sampled from the Map edge once the Map pixels arrive, without an undo step', () => {
     const session = sessionWith100pxGrid()
     expect(session.dmModel().backdrop).toEqual({ colour: null, custom: false })
-    expect(session.dmModel().mapPixelsNeeded).toBe(true)
+    expect(session.dmModel().mapPixelsNeeded).toHaveLength(1)
     const canUndo = session.dmModel().canUndo
 
     provide(session)
     expect(session.dmModel().backdrop).toEqual({ colour: '#c80000', custom: false })
-    expect(session.dmModel().mapPixelsNeeded).toBe(false)
+    expect(session.dmModel().mapPixelsNeeded).toEqual([])
     expect(session.dmModel().canUndo).toBe(canUndo)
     expect(playerSees(session).backdropColour).toBe('#c80000')
   })
@@ -1713,7 +1716,7 @@ describe('Backdrop', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'provideMapPixels', imageId: 'map-other', pixels: ringPixels() })
     expect(session.dmModel().backdrop.colour).toBeNull()
-    expect(session.dmModel().mapPixelsNeeded).toBe(true)
+    expect(session.dmModel().mapPixelsNeeded).toHaveLength(1)
   })
 
   it('is sampled again after Grid calibration, as part of that undo step', () => {
@@ -1771,7 +1774,7 @@ describe('Backdrop', () => {
     const loaded = Session.load(session.save())
     expect(loaded.dmModel().backdrop).toEqual({ colour: '#336699', custom: true })
     expect(loaded.playerModel()!.backdropColour).toBe('#336699')
-    expect(loaded.dmModel().mapPixelsNeeded).toBe(true)
+    expect(loaded.dmModel().mapPixelsNeeded).toHaveLength(1)
     provide(loaded)
     expect(loaded.dmModel().backdrop.colour).toBe('#336699')
   })
@@ -1781,7 +1784,7 @@ describe('Backdrop', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'send' })
     if (recalibrate) session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 200, offsetX: 0, offsetY: 0 } })
-    const files = unzipSync(session.save())
+    const files = format11Files(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
     expect(json.state.prep.backdrop).toBeUndefined()
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 5 }))
@@ -1806,11 +1809,11 @@ describe('Backdrop', () => {
   it('starts unsampled for a new Map image, and keeps the pixels when the same image is imported again', () => {
     const session = sessionWithBackdrop()
     session.dispatch({ type: 'importImageMap', bytes: fakePng(2000, 2000) })
-    expect(session.dmModel().mapPixelsNeeded).toBe(false)
+    expect(session.dmModel().mapPixelsNeeded).toEqual([])
     expect(session.dmModel().backdrop).toEqual({ colour: '#c80000', custom: false })
 
     session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000) })
-    expect(session.dmModel().mapPixelsNeeded).toBe(true)
+    expect(session.dmModel().mapPixelsNeeded).toHaveLength(1)
     expect(session.dmModel().backdrop.colour).toBeNull()
   })
 })

@@ -1,14 +1,14 @@
-import { Application, Container, FederatedPointerEvent, Graphics, Sprite, Text, type Texture } from 'pixi.js'
+import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js'
 import { isTableScale, zoomLabel } from '../../../core/playerZoom'
-import type { DmScreenModel, MapPixels, Point, Rect } from '../../../core/types'
-import type { MapImage } from '../../../shared/api'
+import type { DmScreenModel, Point, Rect } from '../../../core/types'
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { dashSegments } from '../render/geometry'
 import { drawGrid } from '../render/grid'
 import { InverseRegion } from '../render/inverseRegion'
-import { loadMapTexture, readMapPixels } from '../render/mapImage'
+import { readMapPixels } from '../render/mapImage'
+import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { TokenLayer } from '../render/tokens'
 import { emptySelection, type Selection } from './selectTool'
@@ -43,7 +43,7 @@ interface Pan {
 export class MapView {
   private app = new Application()
   private world = new Container()
-  private mapSprite = new Sprite()
+  private pieces = new MapPieceLayer()
   private grid = new Graphics()
   private fog!: FogLayer
   private outlines = new Graphics()
@@ -62,15 +62,11 @@ export class MapView {
   })
 
   private model: DmScreenModel | null = null
-  private texture: Texture | null = null
-  private imageId: string | null = null
-  private fogSize = ''
   /** How far past the Map edge the Backdrop is drawn; grows as the DM pans and zooms out (see grownExtent). */
   private extent: Rect | null = null
-  /** The Map pixels the Session samples the Backdrop colour from, decoded once per Map image. */
-  private mapPixels: Promise<{ imageId: string; pixels: MapPixels } | null> | null = null
-  private pixelsAskedFor: string | null = null
-  private fittedImageId: string | null = null
+  /** The Map Piece images whose pixels the Session asked for and is being sent (see provideMapPixels). */
+  private pixelsAskedFor = new Set<string>()
+  private fittedMapId: string | null = null
   private selection: Selection = emptySelection
   /** The Stat Block the Place Token tool places. */
   private placing: Placing | null = null
@@ -133,8 +129,9 @@ export class MapView {
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
-    // Drawing order (ADR-0010): Map, Tokens, Fog, Effect Markers; the DM's outlines and previews go on top.
-    this.world.addChild(this.fog.backdrop, this.mapSprite, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers; the DM's outlines and
+    // previews go on top.
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -176,36 +173,24 @@ export class MapView {
     this.redraw()
   }
 
-  async setMapImage(image: MapImage) {
-    const next = await loadMapTexture(image)
-    this.texture?.destroy(true)
-    this.texture = next
-    this.imageId = image.imageId
-    this.mapSprite.texture = next
-    const imageId = image.imageId
-    this.mapPixels = readMapPixels(image).then(
-      (pixels) => ({ imageId, pixels }),
-      () => null,
-    )
-    this.pixelsAskedFor = null
-    this.redraw()
-  }
-
   /**
-   * Hands the Session the Map pixels when it asks for them: once per request, and again when a new Session (another
-   * Project opened on the same Map image) asks afresh.
+   * Hands the Session the pixels of each Map Piece image it asks for: once per request, and again when a new Session
+   * (another Project opened on the same image) asks afresh.
    */
   private provideMapPixels() {
-    const map = this.model?.map
-    if (!map || !this.model!.mapPixelsNeeded) {
-      this.pixelsAskedFor = null
-      return
+    const needed = new Set(this.model?.mapPixelsNeeded ?? [])
+    for (const id of this.pixelsAskedFor) if (!needed.has(id)) this.pixelsAskedFor.delete(id)
+    for (const piece of this.model?.map?.pieces ?? []) {
+      const { imageId, mime } = piece
+      if (!needed.has(imageId) || this.pixelsAskedFor.has(imageId)) continue
+      this.pixelsAskedFor.add(imageId)
+      fetchMapImage(imageId, mime)
+        .then(readMapPixels)
+        .then(
+          (pixels) => void api.dispatch({ type: 'provideMapPixels', imageId, pixels }),
+          () => {},
+        )
     }
-    if (!this.mapPixels || this.pixelsAskedFor === map.imageId) return
-    this.pixelsAskedFor = map.imageId
-    void this.mapPixels.then((decoded) => {
-      if (decoded && decoded.imageId === map.imageId) void api.dispatch({ type: 'provideMapPixels', imageId: decoded.imageId, pixels: decoded.pixels })
-    })
   }
 
   /** Switches to a fresh Tool; whatever the old one had in progress is dropped. */
@@ -291,7 +276,7 @@ export class MapView {
     if (!map || !this.ready) return
     const zoom = Math.min(this.app.screen.width / map.width, this.app.screen.height / map.height) * 0.95
     this.world.scale.set(zoom)
-    this.world.position.set((this.app.screen.width - map.width * zoom) / 2, (this.app.screen.height - map.height * zoom) / 2)
+    this.world.position.set((this.app.screen.width - map.width * zoom) / 2 - map.x * zoom, (this.app.screen.height - map.height * zoom) / 2 - map.y * zoom)
     this.drawOverlays()
   }
 
@@ -300,25 +285,20 @@ export class MapView {
   private redraw() {
     if (!this.ready || !this.model) return
     const { map, calibration } = this.model
-    this.mapSprite.visible = !!(map && this.texture && this.imageId === map.imageId)
+    // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
+    this.pieces.draw(map, this.model.backdrop.colour)
     this.fog.view.visible = !!map
     if (map) {
-      const size = `${map.imageId}:${map.width}x${map.height}`
-      if (size !== this.fogSize) {
-        this.fogSize = size
-        this.fog.reset()
-        this.fog.setMapSize(map.width, map.height)
-        this.extent = null
-      }
+      if (this.fog.showMap(map)) this.extent = null
       this.growExtent()
       this.fog.setSquareSize(calibration.pixelsPerSquare)
       this.fog.update(this.model.areas.map((a) => ({ id: a.id, fogged: !a.revealed, inverse: a.inverse, polygons: a.shapes.map((s) => s.points) })))
       this.grid.visible = this.model.gridOverlay.dm || !!this.tool.showsGrid
-      drawGrid(this.grid, calibration, { x: 0, y: 0, width: map.width, height: map.height }, 0xffffff, 0.3)
+      drawGrid(this.grid, calibration, map, 0xffffff, 0.3)
       this.fog.setBackdrop(this.model.backdrop.colour, this.grid.visible ? { calibration, colour: 0xffffff, alpha: 0.3 } : null)
       this.provideMapPixels()
-      if (this.fittedImageId !== map.imageId) {
-        this.fittedImageId = map.imageId
+      if (this.fittedMapId !== map.id) {
+        this.fittedMapId = map.id
         this.fitMap()
       }
     }
@@ -352,7 +332,7 @@ export class MapView {
         this.inverseHighlights.addChild(region.sprite)
         this.highlightRegions.set(id, region)
       }
-      region.draw(area.shapes.map((s) => s.points), { x: 0, y: 0, width: map.width, height: map.height }, scale)
+      region.draw(area.shapes.map((s) => s.points), map, scale)
     }
   }
 
@@ -404,6 +384,10 @@ export class MapView {
         this.outlines.stroke(stroke)
       }
     }
+
+    // The selected Map Piece, while a tool that acts on Map Pieces is active (ADR-0017).
+    const piece = this.toolId === 'pieces' || this.toolId === 'calibrate' ? this.model.map?.pieces.find((p) => p.id === this.selection.mapPieceId) : undefined
+    if (piece) this.outlines.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height).stroke({ color: SELECTED_COLOUR, width: 3 * px })
 
     const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
     if (token) this.outlines.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: SELECTED_COLOUR, width: 3 * px })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AreaView, Point } from '../../../core/types'
 import { areaAt, areaCovers } from './areaHit'
 
-const map = { width: 1000, height: 1000 }
+const map = { x: 0, y: 0, width: 1000, height: 1000 }
 const square = (x: number, y: number, size: number): Point[] => [
   { x, y },
   { x: x + size, y },
