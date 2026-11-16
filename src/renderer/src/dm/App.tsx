@@ -404,6 +404,7 @@ export function App() {
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && toolRef.current === 'pieces' && selectionRef.current.mapPieceId) {
         dispatch({ type: 'removeMapPiece', mapPieceId: selectionRef.current.mapPieceId })
       } else if (e.key.toLowerCase() === 'r' && !ctrl && !e.altKey && toolRef.current === 'pieces' && selectionRef.current.mapPieceId && m?.map) {
+        // This R branch comes before the Effect Marker one below; that is safe because a Selection never holds both.
         const piece = m.map.pieces.find((p) => p.id === selectionRef.current.mapPieceId)
         if (piece) dispatch({ type: 'turnMapPiece', mapPieceId: piece.id, rotation: turnedBy(piece.rotation, e.shiftKey ? -90 : 90) })
       } else if (e.key === 'Backspace' && viewRef.current?.takeBack()) {
