@@ -93,6 +93,15 @@ export function placeRightOf(map: Rect, piece: Pick<PiecePlacement, 'calibration
   }
 }
 
+/** The front Map Piece whose rectangle on the Map holds `at`, edges included. Pieces are in drawing order. */
+export function frontPieceAt<T>(pieces: readonly T[], at: Point, bounds: (piece: T) => Rect): T | undefined {
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    const b = bounds(pieces[i])
+    if (at.x >= b.x && at.y >= b.y && at.x <= b.x + b.width && at.y <= b.y + b.height) return pieces[i]
+  }
+  return undefined
+}
+
 export function boundingRect(points: Point[]): Rect {
   const xs = points.map((p) => p.x)
   const ys = points.map((p) => p.y)

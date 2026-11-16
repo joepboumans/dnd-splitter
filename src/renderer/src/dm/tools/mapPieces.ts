@@ -1,3 +1,4 @@
+import { frontPieceAt } from '../../../../core/mapPieces'
 import type { MapPieceView, Point } from '../../../../core/types'
 import { emptyPreview, run, type MapTool, type ToolContext } from './context'
 
@@ -9,14 +10,10 @@ import { emptyPreview, run, type MapTool, type ToolContext } from './context'
 export function mapPiecesTool(ctx: ToolContext): MapTool {
   let drag: { piece: MapPieceView; start: Point; cols: number; rows: number } | null = null
 
-  /** The front Map Piece under a Map point. */
-  const pieceAt = (p: Point) =>
-    [...ctx.model().map.pieces].reverse().find(({ bounds: b }) => p.x >= b.x && p.y >= b.y && p.x <= b.x + b.width && p.y <= b.y + b.height)
-
   return {
     cursor: 'move',
     press(input) {
-      const piece = pieceAt(input.map)
+      const piece = frontPieceAt(ctx.model().map.pieces, input.map, (p) => p.bounds)
       if (!piece) return false
       ctx.callbacks.onMapPieceSelect(piece.id)
       drag = { piece, start: input.map, cols: 0, rows: 0 }

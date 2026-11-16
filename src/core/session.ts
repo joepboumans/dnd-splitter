@@ -33,7 +33,7 @@ import { readProjectFile, writeProjectFile } from './projectFile'
 import { groupMembers, groupSummary, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from './groups'
 import { boundaryAfter, stepTurnEnds, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
-import { mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect, type ImageSize } from './mapPieces'
+import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect, type ImageSize } from './mapPieces'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
 import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
@@ -1339,7 +1339,7 @@ export class Session {
     const pieces = this.prep.pieces
     if (pieces.length === 0) throw new Error('Import a Map first')
     if (pieces.length === 1) return pieces[0]
-    const under = at && [...pieces].reverse().find((p) => contains(pieceBounds(p, this.imageOf(p), this.prep.calibration), at))
+    const under = at && frontPieceAt(pieces, at, (p) => pieceBounds(p, this.imageOf(p), this.prep.calibration))
     if (!under) throw new Error('Pick the Map Piece to calibrate')
     return under
   }
@@ -2113,10 +2113,6 @@ function viewportView(calibration: Calibration, position: ViewportPosition, disp
     squaresDown,
     mapRect: { ...topLeft, width: squaresAcross * pps, height: squaresDown * pps },
   }
-}
-
-function contains(r: Rect, p: Point): boolean {
-  return p.x >= r.x && p.y >= r.y && p.x <= r.x + r.width && p.y <= r.y + r.height
 }
 
 /** A copy of an Off-Grid point, which must still be a real position. */
