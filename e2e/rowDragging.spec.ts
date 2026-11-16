@@ -160,6 +160,8 @@ test('in the Combat Tracker rows and Groups drag the same way, and players see o
     // Goblin 2 dragged in between the members joins the Group, taking its initiative; the strip follows on the drop.
     drag = await lift(dm, turnOrder.getByRole('button', { name: 'Drag Goblin 2' }))
     await drag.by(await offset(trackerLine('Goblin 2'), trackerLine('Goblin 3')))
+    await expect(trackerLine('Goblin 2')).toHaveClass(/in-gap-group/)
+    expect(await labels(strip)).toEqual(['Goblins', 'Aria', 'G2'])
     await drag.drop()
     await expect.poll(() => labels(turnOrder)).toEqual(['Group Goblins', 'Goblin 1', 'Goblin 2', 'Goblin 3', 'Aria'])
     await expect(trackerLine('Goblin 2').locator('.row-init')).toHaveText('20')

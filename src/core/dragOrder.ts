@@ -104,8 +104,8 @@ export function nearestGap(plan: DragPlan, heights: number[], draggedHeight: num
   const tops = [0]
   for (const h of heights) tops.push(tops.at(-1)! + h)
   const middle = (gap: Gap, i: number) => {
-    const twin = plan.gaps[i + 1]?.at === gap.at ? 1 : plan.gaps[i - 1]?.at === gap.at ? 3 : 2
-    return tops[gap.at] + (draggedHeight * twin) / 4
+    const quarters = plan.gaps[i + 1]?.at === gap.at ? 1 : plan.gaps[i - 1]?.at === gap.at ? 3 : 2
+    return tops[gap.at] + (draggedHeight * quarters) / 4
   }
   let best = plan.gaps[0]
   let bestDistance = Infinity

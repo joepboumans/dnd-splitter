@@ -304,6 +304,15 @@ describe('dragging rows and Groups on the Start combat screen (ADR-0018)', () =>
     expect(lines(drag(grouped, { groupId: g }, 'row:t3'))).toEqual(['[Goblins 11]', '  Goblin 1 11', '  Goblin 2 11', 'Captain 1 12', 'Aria null'])
   })
 
+  it('a hidden Lair right under a Group never ends up inside it', () => {
+    let setup = groupSetupRows(opened(), ['t1', 't2'], dice(9))
+    setup = placeSetupRow(setSetupInitiative(setup, 't1', 25), 't1')
+    expect(setup.rows.map((r) => r.id)).toEqual(['t1', 't2', LAIR_ORDER_KEY, 't3', 'p1'])
+    const g = setup.groups[0].id
+    expect(lines(drag(setup, { rowId: 't3' }, `row:p1 in ${g}`))).toEqual(['[Goblins & Captain 25]', '  Goblin 1 25', '  Goblin 2 25', '  Captain 1 25', 'Aria null'])
+    expect(lines(drag(setup, { rowId: 'p1' }, 'row:t3'))).toEqual(['[Goblins 25]', '  Goblin 1 25', '  Goblin 2 25', 'Aria null', 'Captain 1 12'])
+  })
+
   it('the Lair can be dragged too', () => {
     const setup = newCombatSetup({ ...input, projectLairActions: 1 }, dice(10, 3, 7))
     expect(lines(setup)[0]).toBe('Lair 20')

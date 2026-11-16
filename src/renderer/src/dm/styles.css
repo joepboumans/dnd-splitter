@@ -200,8 +200,10 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .drag-sliding [data-drag-line].lifted { transition: margin-left 100ms ease; }
 [data-drag-line].lifted { position: relative; z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
 .group-header.lifted { background: var(--panel-2); }
-.tracker-row.in-group.lifted, .setup-row.in-group.lifted { outline: 1px dashed var(--accent); outline-offset: 1px; }
 .group-header.gap-inside { border-color: var(--accent); border-style: solid; color: var(--text); }
+/* The Group's outline takes in the gap: an accent edge down its header, members and the row that will join. */
+.in-gap-group { box-shadow: -3px 0 0 var(--accent); }
+[data-drag-line].lifted.in-gap-group { box-shadow: -3px 0 0 var(--accent), 0 6px 18px rgba(0, 0, 0, 0.45); }
 .group-collapsed { flex: none; white-space: nowrap; }
 .drag-hidden { display: none !important; }
 .drag-grip:hover { color: inherit; }

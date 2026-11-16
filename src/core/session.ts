@@ -693,7 +693,7 @@ export class Session {
         // Lands exactly where it was dropped (ADR-0018): in `groupId`'s Group, or none; left out, it keeps its own.
         const combat = this.combat()
         const c = this.combatant(command.combatantId)
-        const own = c.kind === 'monster' ? (c.groupId ?? null) : null
+        const own = combatantGroup(c)
         const groupId = command.groupId === undefined ? own : command.groupId
         if (groupId !== own) {
           if (c.kind !== 'monster') throw new Error('Only monsters join a Group')

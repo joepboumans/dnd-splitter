@@ -11,6 +11,16 @@ const EDGE = 40
 const MAX_SCROLL = 18
 /** How long the lines take to slide (matches the CSS). */
 const SLIDE_MS = 150
+/** How long a drop may take to come back as a new order before the lines slide back (a refused drop). */
+const DROP_WAIT_MS = 600
+
+/** A line's drag props: its key as `data-drag-line`, and while dragging how far it is moved. */
+export type LineProps = { 'data-drag-line': string; style?: CSSProperties }
+
+/** The order as text, to see when a drop has come back as a new order. */
+function signatureOf(order: DragRow[]): string {
+  return order.map((r) => `${r.id}:${r.groupId ?? ''}`).join('|')
+}
 
 /** How many lists have a drag going on: Escape then cancels the drag, not whatever else it does (closing a dialog). */
 let dragsOn = 0
@@ -48,7 +58,7 @@ export interface RowDrag {
   /** The Group the gap is inside, which the dragged row joins on drop; null outside every Group. */
   gapGroup: string | null
   /** Props for a line: its key as `data-drag-line`, and while dragging how far it is moved. */
-  lineProps: (key: string) => { 'data-drag-line': string; style?: CSSProperties }
+  lineProps: (key: string) => LineProps
   /** Whether a line moves with the pointer. */
   isLifted: (key: string) => boolean
   /** Class for the list: lines slide while a drag goes on. */
@@ -68,7 +78,7 @@ export function useRowDrag(listRef: RefObject<HTMLElement>, order: DragRow[], on
   onDropRef.current = onDrop
   const orderRef = useRef(order)
   orderRef.current = order
-  const signature = order.map((r) => `${r.id}:${r.groupId ?? ''}`).join('|')
+  const signature = signatureOf(order)
 
   // Once pressed (and a dragged Group has collapsed to its header), measure the lines and start following the pointer.
   useLayoutEffect(() => {
@@ -84,7 +94,7 @@ export function useRowDrag(listRef: RefObject<HTMLElement>, order: DragRow[], on
   }, [signature, phase])
   useEffect(() => {
     if (phase?.kind !== 'dropping' && phase?.kind !== 'returning') return
-    const timer = setTimeout(() => setPhase(phase.kind === 'dropping' ? { kind: 'returning' } : null), phase.kind === 'dropping' ? 600 : SLIDE_MS + 30)
+    const timer = setTimeout(() => setPhase(phase.kind === 'dropping' ? { kind: 'returning' } : null), phase.kind === 'dropping' ? DROP_WAIT_MS : SLIDE_MS + 30)
     return () => clearTimeout(timer)
   }, [phase])
 
@@ -113,7 +123,7 @@ export function useRowDrag(listRef: RefObject<HTMLElement>, order: DragRow[], on
       const inside = e && listRef.current && within(e, listRef.current, p.m.scroller)
       const drop = inside ? dropAt(p.m.plan, p.gap) : null
       if (!drop) return setPhase({ kind: 'returning' })
-      dropSignature.current = orderRef.current.map((r) => `${r.id}:${r.groupId ?? ''}`).join('|')
+      dropSignature.current = signatureOf(orderRef.current)
       setPhase({ ...p, kind: 'dropping' })
       onDropRef.current(p.dragged, drop)
     }
@@ -166,7 +176,7 @@ export function useRowDrag(listRef: RefObject<HTMLElement>, order: DragRow[], on
   }
 
   const live = phase?.kind === 'dragging' || phase?.kind === 'dropping' ? phase : null
-  const lineProps = (key: string) => {
+  const lineProps = (key: string): LineProps => {
     if (!live) return { 'data-drag-line': key }
     const { m, gap } = live
     if (m.moving.has(key)) return { 'data-drag-line': key, style: { transform: `translateY(${live.y - m.startY + live.scroll - m.startScroll}px)` } }

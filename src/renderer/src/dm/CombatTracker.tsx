@@ -2,7 +2,7 @@
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
 import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Group, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { HpBox, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, SavesLine, UsedTick } from './combatControls'
@@ -10,7 +10,7 @@ import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, 
 import { clickModifiers } from './multiSelect'
 import { ConditionChips, EndedNotice } from './ConditionsEditor'
 import { DragGrip } from './DragGrip'
-import { useRowDrag } from './rowDrag'
+import { useRowDrag, type LineProps } from './rowDrag'
 import type { Selection } from './selectTool'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
@@ -61,6 +61,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
         // While lifted, a row is shown in a Group only while its gap is inside one.
         inGroup={lifted ? !!drag.gapGroup : !!r.group}
         hidden={!!draggedGroup && r.group?.id === draggedGroup}
+        inGapGroup={!!drag.gapGroup && (lifted || r.group?.id === drag.gapGroup)}
         lineProps={key ? drag.lineProps(key) : undefined}
         dispatch={dispatch}
         onSelect={(e) => setSelection(selectRow(r, selection, list, clickModifiers(e)))}
@@ -249,7 +250,7 @@ function GroupHeader({
   gapInside: boolean
   /** The Group itself is being dragged. */
   collapsed: boolean
-  lineProps: { 'data-drag-line': string; style?: CSSProperties }
+  lineProps: LineProps
   onGrip: (e: ReactPointerEvent) => void
 }) {
   const [name, setName] = useState(group.name)
@@ -296,8 +297,10 @@ interface TrackerRowItemProps {
   inGroup: boolean
   /** Its Group is being dragged and shows only as its header. */
   hidden: boolean
+  /** It is in the Group a dragged row's gap is inside, or is that row: the Group's outline takes in the gap. */
+  inGapGroup: boolean
   /** Its line's drag props, for rows in the turn order. */
-  lineProps?: { 'data-drag-line': string; style?: CSSProperties }
+  lineProps?: LineProps
   dispatch: Dispatch
   /** A click, with its Ctrl/Shift modifiers for selecting several rows. */
   onSelect: (e: MouseEvent) => void
@@ -309,10 +312,10 @@ interface TrackerRowItemProps {
  * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its `-7`/`+5` box, the six saves, Condition
  * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
  */
-function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
+function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
-  const classes = ['tracker-row', r.kind, inGroup && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', lifted && 'lifted', hidden && 'drag-hidden']
+  const classes = ['tracker-row', r.kind, inGroup && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group']
     .filter(Boolean)
     .join(' ')
   return (

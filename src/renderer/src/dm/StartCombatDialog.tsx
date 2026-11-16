@@ -2,7 +2,7 @@
 // highest first, Groups, the Lair and Add PC. The rules are in core/combatSetup.ts; this only draws them, dispatches
 // `addPc` from its Add PC box and `startCombat` on Begin.
 import { Castle, Dices, EyeOff, Group, Swords, Ungroup, User, UserPlus } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   addSetupPc,
   dropSetupRow,
@@ -26,7 +26,7 @@ import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { Dialog } from './dialogs'
 import { DragGrip } from './DragGrip'
-import { useRowDrag } from './rowDrag'
+import { useRowDrag, type LineProps } from './rowDrag'
 import { clickModifiers, clickToSelect, type MultiSelection } from './multiSelect'
 
 const rollD20 = () => 1 + Math.floor(Math.random() * 20)
@@ -156,6 +156,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 onTab={tabBetweenBoxes}
                 lifted={drag.isLifted(`row:${l.row.id}`)}
                 hidden={!!draggedGroup && l.row.groupId === draggedGroup}
+                inGapGroup={!!drag.gapGroup && (drag.isLifted(`row:${l.row.id}`) || l.row.groupId === drag.gapGroup)}
                 lineProps={drag.lineProps(`row:${l.row.id}`)}
                 onGrip={(e) => drag.start(e, { rowId: l.row.id })}
               />
@@ -257,6 +258,7 @@ function SetupRowItem({
   onTab,
   lifted,
   hidden,
+  inGapGroup,
   lineProps,
   onGrip,
 }: {
@@ -275,10 +277,12 @@ function SetupRowItem({
   lifted: boolean
   /** Its Group is being dragged and shows only as its header. */
   hidden: boolean
+  /** It is in the Group a dragged row's gap is inside, or is that row: the Group's outline takes in the gap. */
+  inGapGroup: boolean
   lineProps: LineProps
   onGrip: (e: PointerEvent) => void
 }) {
-  const classes = ['setup-row', r.kind, inGroup && 'in-group', !r.takesPart && 'sits-out', picked && 'selected', lifted && 'lifted', hidden && 'drag-hidden'].filter(Boolean).join(' ')
+  const classes = ['setup-row', r.kind, inGroup && 'in-group', !r.takesPart && 'sits-out', picked && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group'].filter(Boolean).join(' ')
   return (
     <li className={classes} aria-label={r.name} data-row-id={r.id} {...lineProps}>
       <DragGrip name={r.name} onPointerDown={onGrip} />
@@ -411,9 +415,6 @@ function AddPcRow({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
     </li>
   )
 }
-
-/** A line's drag props (`useRowDrag`): its key, and while dragging how far it is moved. */
-type LineProps = { 'data-drag-line': string; style?: CSSProperties }
 
 function signed(n: number): string {
   return n < 0 ? `- ${-n}` : `+ ${n}`

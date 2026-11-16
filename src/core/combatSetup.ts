@@ -243,18 +243,22 @@ export function setupDragRows(setup: CombatSetup): SetupRow[] {
  */
 export function dropSetupRow(setup: CombatSetup, dragged: Dragged, drop: Drop): CombatSetup {
   const moved = 'rowId' in dragged ? (r: SetupRow) => r.id === dragged.rowId : (r: SetupRow) => r.groupId === dragged.groupId
-  const before = setupDragRows(setup).filter((r) => !moved(r))[drop.toIndex]?.id ?? null
+  // Anchored to the shown row just above the gap (at the top: just below), so a row the screen hides (the Lair, until
+  // it joins) never ends up between a Group's members.
+  const shown = setupDragRows(setup).filter((r) => !moved(r))
+  const after = drop.toIndex > 0 ? (shown[drop.toIndex - 1]?.id ?? null) : null
+  const first = shown[0]?.id ?? null
   let rows = setup.rows
   if ('rowId' in dragged) {
     const r = row(setup, dragged.rowId)
     if (drop.groupId !== r.groupId) {
-      if (drop.groupId && r.kind !== 'monster') throw new Error('Only monsters go in a Group')
+      if (drop.groupId && r.kind !== 'monster') throw new Error('Only monsters join a Group')
       const initiative = drop.groupId ? groupMembers(rows, drop.groupId)[0].initiative : r.initiative
       rows = rows.map((x) => (x.id === r.id ? { ...x, groupId: drop.groupId, initiative } : x))
     }
   }
   const rest = rows.filter((r) => !moved(r))
-  const toIndex = before === null ? rest.length : rest.findIndex((r) => r.id === before)
+  const toIndex = after !== null ? rest.findIndex((r) => r.id === after) + 1 : first !== null ? rest.findIndex((r) => r.id === first) : 0
   return tidy({ ...setup, rows: moveBlock(rows, moved, toIndex, (r) => r.groupId) })
 }
 
