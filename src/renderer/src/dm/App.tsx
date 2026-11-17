@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Spell } from '../../../core/library'
+import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -169,6 +169,8 @@ export function App() {
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'help' | 'startCombat' | null>(null)
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
+  /** The Library filters, kept while the drawer is closed and cleared when the app restarts (ADR-0023). */
+  const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(NO_FILTERS)
   /** Whether the Combat Tracker is open, and whether the DM closed it (ADR-0015). */
   const [tracker, setTracker] = useState(initialTrackerVisibility)
   /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
@@ -682,6 +684,8 @@ export function App() {
               {resizer('libraryDrawer')}
               <LibraryDrawer
                 onClose={() => setLibraryOpen(false)}
+                filters={libraryFilters}
+                onFiltersChange={setLibraryFilters}
                 onLibraryChange={libraryChanged}
                 onPlace={(s) => void placeFromLibrary(s)}
                 placingId={placing?.statBlock.id ?? null}

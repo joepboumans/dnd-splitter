@@ -1,7 +1,7 @@
 import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { damageColour } from '../../../core/areaEffects'
-import { searchStatBlocks, type Spell } from '../../../core/library'
+import { activeFilterCount, filterStatBlocks, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
 import { searchSpells } from '../../../core/spells'
 import type { LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -9,6 +9,7 @@ import { SpellEditor } from './SpellEditor'
 import { spellSummary } from './spellSearch'
 import { StatBlockEditor } from './StatBlockEditor'
 import { FeatureTemplatesSection } from './FeatureTemplates'
+import { LibraryFiltersPanel } from './LibraryFiltersPanel'
 import { LibraryTransfer } from './LibraryTransfer'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
 import { prepareTokenImage } from './tokenImage'
@@ -22,12 +23,17 @@ const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop
  */
 export function LibraryDrawer({
   onClose,
+  filters,
+  onFiltersChange,
   onPlace,
   onLibraryChange,
   placingId,
   width,
 }: {
   onClose: () => void
+  /** The Library filters, held by the DM Screen so they survive closing the drawer (ADR-0023). */
+  filters: LibraryFilters
+  onFiltersChange: (filters: LibraryFilters) => void
   /** Each Library the drawer loads or changes, so Spells added, edited or deleted here are searched at once (ADR-0022). */
   onLibraryChange: (library: LibraryView) => void
   onPlace: (statBlock: LibraryStatBlockView) => void
@@ -89,7 +95,8 @@ export function LibraryDrawer({
     void reload()
   }, [reload])
 
-  const statBlocks = library ? searchStatBlocks(library.statBlocks, query) : []
+  const statBlocks = library ? filterStatBlocks(searchStatBlocks(library.statBlocks, query), filters) : []
+  const filtered = query.trim() !== '' || activeFilterCount(filters) > 0
   const selected = library?.statBlocks.find((s) => s.id === selectedId) ?? null
   const spells = library ? searchSpells(library.spells, query) : []
   const selectedSpell = library?.spells.find((s) => s.id === selectedSpellId) ?? null
@@ -189,8 +196,12 @@ export function LibraryDrawer({
         {library?.error && <p className="small error">{library.error}</p>}
         {library && !library.error && (
           <>
-            <input type="search" placeholder="Search by name" aria-label="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" placeholder="Search by name or type" aria-label="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <LibraryFiltersPanel statBlocks={library.statBlocks} filters={filters} onChange={onFiltersChange} />
             {library.statBlocks.length === 0 && <p className="muted small">No Stat Blocks yet. Make one with +, import some, or add them to library.json in this folder and Reload.</p>}
+            {filtered && library.statBlocks.length > 0 && (
+              <p className="muted small">{`${statBlocks.length} of ${library.statBlocks.length}`}</p>
+            )}
             <ul className="list library-list">
               {statBlocks.map((statBlock) => {
                 const warning = imageWarning(statBlock, imageFailures[statBlock.id])
@@ -234,7 +245,7 @@ export function LibraryDrawer({
                 )
               })}
             </ul>
-            <LibraryTransfer onImported={(view) => show({ ok: true, library: view })} chosen={chosen} onChoose={setChosen} />
+            <LibraryTransfer onImported={(view) => show({ ok: true, library: view })} chosen={chosen} onChoose={setChosen} shownIds={statBlocks.map((s) => s.id)} />
             <section className="library-spells" aria-label="Spells">
               <div className="row">
                 <h3>{`Spells (${library.spells.length})`}</h3>

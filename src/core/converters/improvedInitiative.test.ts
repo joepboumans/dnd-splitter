@@ -85,6 +85,11 @@ describe('Improved Initiative import', () => {
     })
   })
 
+  it('leaves an empty Source out of the Stat Block (ADR-0023)', () => {
+    expect(imported({ ...rat, Source: '' }).statBlock).not.toHaveProperty('source')
+    expect(imported({ ...rat, Source: '  ' }).statBlock).not.toHaveProperty('source')
+  })
+
   it('reads the older export, where creatures are JSON strings under ImprovedInitiative.Creatures.<id>', () => {
     const text = JSON.stringify({
       'ImprovedInitiative.Creatures': '["Giant_Rat"]',
