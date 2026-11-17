@@ -123,7 +123,12 @@ export function statBlockFromDraft(draft: StatBlockDraft): DraftResult {
   for (const section of FEATURE_SECTIONS) {
     const features = draft[section]
       // The editor has no field for an area effect, so it is kept as it was.
-      .map((f) => ({ name: f.name.trim(), text: f.text.trim(), ...(f.effect ? { effect: f.effect } : {}) }))
+      .map((f) => ({
+        name: f.name.trim(),
+        text: f.text.trim(),
+        ...(f.effect ? { effect: f.effect } : {}),
+        ...(f.template?.trim() ? { template: f.template.trim() } : {}),
+      }))
       .filter((f) => f.name || f.text)
     if (features.length) entry[section] = features
   }

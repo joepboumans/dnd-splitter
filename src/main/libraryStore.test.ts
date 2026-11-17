@@ -39,7 +39,7 @@ describe('LibraryStore', () => {
   it('sets up an empty Library in an empty folder, and leaves an existing one alone', () => {
     const fresh = join(folder, 'new')
     ensureLibraryFolder(fresh)
-    expect(new LibraryStore(fresh).load()).toEqual({ folder: fresh, error: null, statBlocks: [], entryErrors: [], spells: [], spellErrors: [] })
+    expect(new LibraryStore(fresh).load()).toEqual({ folder: fresh, error: null, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [] })
 
     write([goblin])
     ensureLibraryFolder(folder)
@@ -205,6 +205,24 @@ describe('LibraryStore', () => {
       expect(() => store.addSpell({ name: 'mist', shape: 'cube', size: 10 })).toThrow('already called')
       expect(() => store.updateSpell('mist', { name: 'Mist', shape: 'sphere', size: 0 })).toThrow('"size"')
       expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+    })
+
+    it('adds, edits and deletes Feature Templates, loading them with their place in the list', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      const bite = { name: 'Bite', section: 'actions', template: 'Hit: {dmg:1d8+str} piercing damage.' }
+
+      store.saveFeatureTemplate(null, bite)
+      store.saveFeatureTemplate(null, { ...bite, name: 'Claw' })
+      store.saveFeatureTemplate(1, { ...bite, name: 'Big Claw' })
+      expect(store.load().featureTemplates.map((t) => [t.index, t.name])).toEqual([
+        [0, 'Bite'],
+        [1, 'Big Claw'],
+      ])
+
+      store.deleteFeatureTemplate(0)
+      expect(readJson()).toEqual({ schemaVersion: 1, statBlocks: [goblin], featureTemplates: [{ ...bite, name: 'Big Claw' }] })
+      expect(() => store.saveFeatureTemplate(null, { ...bite, template: '{atk}' })).toThrow('needs an ability')
     })
   })
 

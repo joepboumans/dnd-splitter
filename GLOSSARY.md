@@ -132,7 +132,7 @@ _Avoid_: History, favourites
 ## Tokens
 
 **Library**:
-The DM's collection of Stat Blocks and Spells, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
+The DM's collection of Stat Blocks, Spells and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
 _Avoid_: Bestiary, compendium, database, monster list
 
 **Library Schema**:

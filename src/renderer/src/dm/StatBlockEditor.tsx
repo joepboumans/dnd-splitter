@@ -1,6 +1,9 @@
-import { ImagePlus, Plus, Trash2 } from 'lucide-react'
+import { ImagePlus, Library, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { FeaturePicker, SCALE_HINT } from './FeaturePicker'
 import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
+import { rescaleDraft, scalingSourceOfDraft } from '../../../core/featureTemplateDraft'
+import { canScale, templateOf, type ScalingSource } from '../../../core/featureTemplates'
 import { blankDraft, draftFromStatBlock, statBlockFromDraft, type StatBlockDraft } from '../../../core/statBlockDraft'
 import type { LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -17,7 +20,7 @@ const DETAIL_LABELS: Record<DetailLine, string> = {
   challenge: 'Challenge',
 }
 
-const SECTION_LABELS: Record<FeatureSection, string> = {
+export const SECTION_LABELS: Record<FeatureSection, string> = {
   traits: 'Traits',
   actions: 'Actions',
   bonusActions: 'Bonus Actions',
@@ -38,11 +41,17 @@ interface PickedImage {
  */
 export function StatBlockEditor({
   statBlock,
+  library,
+  onLibraryChange,
   onSaved,
   onCancel,
 }: {
   /** The Stat Block to edit, or null for a new one. */
   statBlock: LibraryStatBlockView | null
+  /** The whole Library, whose Features and Feature Templates "Add from Library…" offers (ADR-0019). */
+  library: LibraryView
+  /** A change made from the editor that leaves it open, such as "Save as template". */
+  onLibraryChange: (library: LibraryView) => void
   onSaved: (library: LibraryView, id: string) => void
   onCancel: () => void
 }) {
@@ -50,8 +59,14 @@ export function StatBlockEditor({
   const [picked, setPicked] = useState<PickedImage | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const set = (patch: Partial<StatBlockDraft>) => setDraft((d) => ({ ...d, ...patch }))
+  /** The section "Add from Library…" was opened from, or null. */
+  const [picking, setPicking] = useState<FeatureSection | null>(null)
+  // Every change fills templated Features in again from the name, ability scores and challenge (ADR-0019).
+  const set = (patch: Partial<StatBlockDraft>) => setDraft((d) => rescaleDraft({ ...d, ...patch }))
   const result = statBlockFromDraft(draft)
+  const scaling = scalingSourceOfDraft(draft)
+  const scalable = canScale(scaling)
+  const templated = FEATURE_SECTIONS.some((section) => draft[section].some((f) => f.template))
 
   const pickFile = async (file: File | undefined) => {
     if (!file) return
@@ -147,13 +162,41 @@ export function StatBlockEditor({
         <span key={line}>{text(DETAIL_LABELS[line], line)}</span>
       ))}
 
+      {templated && !scalable && (
+        <p className="muted small" role="status">
+          {SCALE_HINT}
+        </p>
+      )}
       {FEATURE_SECTIONS.map((section) => (
         <FeatureList
           key={section}
           label={SECTION_LABELS[section]}
           features={draft[section]}
           onChange={(features) => set({ [section]: features } as Partial<StatBlockDraft>)}
-        />
+          onPick={() => setPicking(picking === section ? null : section)}
+          source={scaling}
+        >
+          {picking === section && (
+            <FeaturePicker
+              section={section}
+              label={SECTION_LABELS[section]}
+              statBlocks={library.statBlocks}
+              templates={library.featureTemplates}
+              source={scaling}
+              onAdd={(features) => {
+                set({ [section]: [...draft[section], ...features] } as Partial<StatBlockDraft>)
+                setPicking(null)
+              }}
+              onSaveTemplate={async (template) => {
+                const response = await api.saveFeatureTemplate(null, template)
+                if (!response.ok) return response.error
+                onLibraryChange(response.library)
+                return null
+              }}
+              onClose={() => setPicking(null)}
+            />
+          )}
+        </FeatureList>
       ))}
       {draft.legendaryActions.some((f) => f.name || f.text) && text('Legendary actions per round', 'legendaryActionsPerRound', '3')}
 
@@ -228,10 +271,19 @@ function FeatureList({
   label,
   features,
   onChange,
+  onPick,
+  source,
+  children,
 }: {
   label: string
+  /** The monster being edited, which "Make template" works a plain Feature's template out from. */
+  source: ScalingSource
   features: StatBlockDraft['traits']
   onChange: (features: StatBlockDraft['traits']) => void
+  /** Opens "Add from Library…" for this section. */
+  onPick: () => void
+  /** The picker, while it is open for this section. */
+  children?: ReactNode
 }) {
   const change = (index: number, patch: Partial<StatBlockDraft['traits'][number]>) => onChange(features.map((f, i) => (i === index ? { ...f, ...patch } : f)))
   return (
@@ -250,12 +302,54 @@ function FeatureList({
               <Trash2 size={14} />
             </button>
           </div>
-          <textarea aria-label={`${label} ${index + 1} text`} rows={2} value={feature.text} onChange={(e) => change(index, { text: e.target.value })} />
+          {feature.template !== undefined ? (
+            <>
+              <textarea
+                aria-label={`${label} ${index + 1} template`}
+                rows={2}
+                value={feature.template}
+                onChange={(e) => change(index, { template: e.target.value })}
+              />
+              <p className="feature-preview muted" aria-label={`${label} ${index + 1} text`}>
+                {feature.text}
+              </p>
+              <button
+                type="button"
+                className="small"
+                aria-label={`Detach ${label} ${index + 1}`}
+                title="Keep this wording as plain text, no longer scaled"
+                onClick={() => change(index, { template: undefined })}
+              >
+                Detach
+              </button>
+            </>
+          ) : (
+            <>
+              <textarea aria-label={`${label} ${index + 1} text`} rows={2} value={feature.text} onChange={(e) => change(index, { text: e.target.value })} />
+              {feature.text.trim() && (
+                <button
+                  type="button"
+                  className="small"
+                  aria-label={`Make template of ${label} ${index + 1}`}
+                  title="Scale this Feature with the ability scores, challenge and name"
+                  onClick={() => change(index, { template: templateOf(feature.text, source) })}
+                >
+                  Make template
+                </button>
+              )}
+            </>
+          )}
         </div>
       ))}
-      <button type="button" className="small" onClick={() => onChange([...features, { name: '', text: '' }])}>
-        <Plus size={12} /> Add
-      </button>
+      <div className="row">
+        <button type="button" className="small" onClick={() => onChange([...features, { name: '', text: '' }])}>
+          <Plus size={12} /> Add
+        </button>
+        <button type="button" className="small" onClick={onPick} aria-label={`Add ${label} from Library`}>
+          <Library size={12} /> Add from Library…
+        </button>
+      </div>
+      {children}
     </fieldset>
   )
 }

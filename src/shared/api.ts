@@ -1,6 +1,7 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
+import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
@@ -72,6 +73,10 @@ export interface LibraryView {
   spells: Spell[]
   /** Spells that were skipped, and why; `index` is the position in `spells` in library.json. */
   spellErrors: LibraryEntryError[]
+  /** The DM's own Feature Templates (ADR-0019), each with its place in the file's list. */
+  featureTemplates: LibraryFeatureTemplate[]
+  /** Feature Templates that were skipped, and why. */
+  featureTemplateErrors: LibraryEntryError[]
 }
 
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
@@ -139,6 +144,9 @@ export interface DndSplitterApi {
   /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
   updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
   deleteSpell(spellId: string): Promise<LibraryResponse>
+  /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
+  saveFeatureTemplate(index: number | null, entry: FeatureTemplate): Promise<LibraryResponse>
+  deleteFeatureTemplate(index: number): Promise<LibraryResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
   importLibrary(format: string): Promise<LibraryFilesImportResponse>
   /** Tells, once the DM has picked the files of an `importLibrary`, how many there are, for the busy note. */
@@ -195,6 +203,8 @@ export const IPC = {
   createSpell: 'library:create-spell',
   updateSpell: 'library:update-spell',
   deleteSpell: 'library:delete-spell',
+  saveFeatureTemplate: 'library:save-feature-template',
+  deleteFeatureTemplate: 'library:delete-feature-template',
   importLibrary: 'library:import',
   importFilesPicked: 'library:import-files-picked',
   exportLibrary: 'library:export',
