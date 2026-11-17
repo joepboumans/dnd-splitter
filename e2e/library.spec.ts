@@ -211,6 +211,52 @@ test('the DM creates, edits, duplicates and deletes Stat Blocks in the Library',
     expect(existsSync(join(folder, 'images', 'cave-troll.webp'))).toBe(true)
   }))
 
+test('the DM filters the Library by Creature Type, CR, size and Source, and the filters outlive the drawer', () =>
+  withApp(async (_app, dm) => {
+    let library = await openLibrary(dm)
+    const rows = () => library.locator('.library-list li')
+
+    // The search also reads the type line.
+    await library.getByRole('searchbox', { name: 'Search the Library' }).fill('goblinoid')
+    await expect(rows()).toHaveText([/^Goblin/])
+    await expect(library.getByText('1 of 11')).toBeVisible()
+    await library.getByRole('searchbox', { name: 'Search the Library' }).fill('')
+    await expect(library.getByText(/ of 11$/)).toHaveCount(0)
+
+    await library.getByRole('button', { name: 'Filters' }).click()
+    const panel = library.getByRole('group', { name: 'Library filters' })
+    await expect(panel.getByRole('group', { name: 'Creature Type' }).locator('label')).toHaveText(['Beast 3', 'Dragon 1', 'Giant 2', 'Humanoid 3', 'Undead 2'])
+    await expect(panel.getByRole('group', { name: 'Source' }).locator('label')).toHaveText(['No source 11'])
+    await panel.getByLabel('Huge').check()
+    await expect(rows()).toHaveText([/^Hill Giant/])
+    await panel.getByLabel('Huge').uncheck()
+
+    await panel.getByLabel('Beast 3').check()
+    await panel.getByLabel('Undead 2').check()
+    await expect(rows()).toHaveCount(5)
+    await panel.getByLabel('Highest CR').selectOption({ label: '1/8' })
+    await expect(rows()).toHaveText([/^Cat/, /^Giant Rat/])
+    await expect(library.getByText('2 of 11')).toBeVisible()
+    await expect(library.getByRole('button', { name: 'Filters (2)' })).toBeVisible()
+
+    // Closing and opening the drawer keeps the filters.
+    await library.getByRole('button', { name: 'Close Library' }).click()
+    library = await openLibrary(dm)
+    await expect(rows()).toHaveText([/^Cat/, /^Giant Rat/])
+
+    // Tick all shown ticks what the filters show; the ticks stay when Clear shows the rest.
+    await library.getByText('Import and export').click()
+    await library.getByLabel('Choose Stat Blocks to export').check()
+    await library.getByRole('button', { name: 'Tick all shown' }).click()
+    await library.getByRole('button', { name: 'Clear' }).click()
+    await expect(rows()).toHaveCount(11)
+    await expect(library.getByRole('button', { name: 'Filters', exact: true })).toBeVisible()
+    await expect(library.getByLabel('Export Cat')).toBeChecked()
+    await expect(library.getByLabel('Export Giant Rat')).toBeChecked()
+    await expect(library.getByLabel('Export Wolf')).not.toBeChecked()
+    await expect(library.getByRole('button', { name: 'Export…' }).first()).toHaveAttribute('title', 'Export 2 chosen Stat Blocks')
+  }))
+
 test('the DM imports several 5etools files at once, with a bad one reported and the rest added (ADR-0020)', () =>
   withApp(async (app, dm) => {
     const library = await openLibrary(dm)

@@ -21,12 +21,15 @@ export function LibraryTransfer({
   onImported,
   chosen,
   onChoose,
+  shownIds,
 }: {
   /** Called with the Library as it is after an import. */
   onImported: (library: LibraryView) => void
   /** The ticked Stat Blocks while choosing which to export; null when not choosing. */
   chosen: Set<string> | null
   onChoose: (chosen: Set<string> | null) => void
+  /** The Stat Blocks the search and filters show, for "Tick all shown"; ticks on hidden ones stay (ADR-0023). */
+  shownIds: string[]
 }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [busy, setBusy] = useState(false)
@@ -74,6 +77,13 @@ export function LibraryTransfer({
           <input type="checkbox" checked={chosen !== null} onChange={(e) => onChoose(e.target.checked ? new Set() : null)} />
           <ListChecks size={14} /> Choose Stat Blocks to export
         </label>
+        {chosen && (
+          <div className="row">
+            <button className="small" onClick={() => onChoose(new Set([...chosen, ...shownIds]))} title="Tick every Stat Block the search and filters show">
+              Tick all shown
+            </button>
+          </div>
+        )}
         <div className="row">
           <button
             className="small"

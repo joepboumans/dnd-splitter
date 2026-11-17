@@ -350,11 +350,151 @@ export function fitWithin(width: number, height: number, max = 512): { width: nu
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
 }
 
-/** The Library panel's search: every word must appear in the name, ignoring case. */
+/** The Library panel's search: every word must appear in the name or the type line, ignoring case (ADR-0023). */
 export function searchStatBlocks<T extends StatBlock>(statBlocks: T[], query: string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = statBlocks.filter((s) => words.every((w) => s.name.toLowerCase().includes(w)))
+  const matches = statBlocks.filter((s) => {
+    const text = `${s.name}\n${s.type ?? ''}`.toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
   return matches.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+// ---------------------------------------------------------------- Library filters (ADR-0023)
+//
+// Each filter is read from text the Stat Block already holds: the type line, `challenge`, `size` and `source`.
+
+/** The 14 5e creature types, A to Z. */
+export const CREATURE_TYPES = [
+  'aberration',
+  'beast',
+  'celestial',
+  'construct',
+  'dragon',
+  'elemental',
+  'fey',
+  'fiend',
+  'giant',
+  'humanoid',
+  'monstrosity',
+  'ooze',
+  'plant',
+  'undead',
+] as const
+export type CreatureType = (typeof CREATURE_TYPES)[number] | 'Other'
+
+const TYPE_BY_WORD = new Map<string, CreatureType>(
+  CREATURE_TYPES.flatMap((t) => [
+    [t, t],
+    [t === 'monstrosity' ? 'monstrosities' : `${t}s`, t],
+  ]),
+)
+
+/**
+ * The Creature Type: the first of the 14 types that appears as a word, singular or plural, in the type line before its
+ * first comma, so "swarm of Tiny beasts" is a beast; "Other" when none does.
+ */
+export function creatureType(statBlock: Pick<StatBlock, 'type'>): CreatureType {
+  // Words are split on spaces and brackets only, so "half-dragon humanoid" is a humanoid, not a dragon.
+  const words = (statBlock.type ?? '').split(',')[0]!.toLowerCase().split(/[\s()]+/)
+  for (const word of words) {
+    const type = TYPE_BY_WORD.get(word)
+    if (type) return type
+  }
+  return 'Other'
+}
+
+/** Every 5e CR, as a number: 0, 1/8, 1/4, 1/2, then 1 to 30. */
+export const CR_VALUES: readonly number[] = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)]
+
+const CR_FRACTIONS: Record<string, number> = { '1/8': 0.125, '1/4': 0.25, '1/2': 0.5 }
+/** Improved Initiative stores a numeric Challenge as text, so 1/8 arrives as "0.125". */
+const CR_DECIMALS: Record<string, number> = { '0.125': 0.125, '0.25': 0.25, '0.5': 0.5 }
+
+/** A CR as 5e books print it: "1/8", "5". */
+export function crLabel(cr: number): string {
+  return Object.keys(CR_FRACTIONS).find((f) => CR_FRACTIONS[f] === cr) ?? String(cr)
+}
+
+/**
+ * The CR at the start of `challenge`, such as 0.25 for "1/4 (50 XP)" or "0.25"; null when there is none to read. The
+ * CR must be followed by a space, "(" or the end, so "30.5" or "5-6" are not read as 30 or 5.
+ */
+export function challengeRating(statBlock: Pick<StatBlock, 'challenge'>): number | null {
+  const match = /^\s*(\d+(?:\/\d+|\.\d+)?)(?=\s|\(|$)/.exec(statBlock.challenge ?? '')
+  if (!match) return null
+  const text = match[1]!
+  const cr = CR_FRACTIONS[text] ?? CR_DECIMALS[text] ?? (/^\d+$/.test(text) ? Number(text) : NaN)
+  return CR_VALUES.includes(cr) ? cr : null
+}
+
+/** The part of `source` before the first " · ", such as "SRD 5.1"; null when the Stat Block has no source. */
+export function sourceGroup(statBlock: Pick<StatBlock, 'source'>): string | null {
+  return statBlock.source?.split(' · ')[0]!.trim() || null
+}
+
+/** The Library filters (ADR-0023). An empty list or a null bound is a filter that is off. */
+export interface LibraryFilters {
+  types: CreatureType[]
+  /** The lowest and highest CR shown, from `CR_VALUES`. */
+  crMin: number | null
+  crMax: number | null
+  sizes: CreatureSize[]
+  /** Source groups, as `sourceGroup` reads them; null picks the Stat Blocks with no source. */
+  sources: (string | null)[]
+}
+
+export const NO_FILTERS: LibraryFilters = { types: [], crMin: null, crMax: null, sizes: [], sources: [] }
+
+/** How many of the four filters are on: Creature Type, CR range, size and Source. */
+export function activeFilterCount(filters: LibraryFilters): number {
+  const crRange = filters.crMin !== null || filters.crMax !== null
+  return [filters.types.length > 0, crRange, filters.sizes.length > 0, filters.sources.length > 0].filter(Boolean).length
+}
+
+export interface FilterOption<V> {
+  value: V
+  count: number
+}
+
+/**
+ * What the Creature Type and Source checklists offer: only the values in the Library, each with how many Stat Blocks
+ * have it. Types are A to Z and Sources most used first (ties A to Z); "Other" and no source come last.
+ */
+export function filterOptions(statBlocks: StatBlock[]): { types: FilterOption<CreatureType>[]; sources: FilterOption<string | null>[] } {
+  const count = <V>(values: V[]) => {
+    const counts = new Map<V, number>()
+    for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1)
+    return [...counts].map(([value, count]) => ({ value, count }))
+  }
+  const types = count(statBlocks.map(creatureType)).sort(
+    (a, b) => Number(a.value === 'Other') - Number(b.value === 'Other') || a.value.localeCompare(b.value),
+  )
+  const sources = count(statBlocks.map(sourceGroup)).sort(
+    (a, b) => Number(a.value === null) - Number(b.value === null) || b.count - a.count || (a.value ?? '').localeCompare(b.value ?? ''),
+  )
+  return { types, sources }
+}
+
+/**
+ * The Stat Blocks the filters show, in the order given. Picks within one filter are OR, filters together AND. A Stat
+ * Block whose CR cannot be read is shown only while no CR range is set. A range picked high to low is read low to high.
+ */
+export function filterStatBlocks<T extends StatBlock>(statBlocks: T[], filters: LibraryFilters): T[] {
+  const { types, sizes, sources } = filters
+  const swapped = filters.crMin !== null && filters.crMax !== null && filters.crMin > filters.crMax
+  const crMin = swapped ? filters.crMax : filters.crMin
+  const crMax = swapped ? filters.crMin : filters.crMax
+  return statBlocks.filter((s) => {
+    if (types.length > 0 && !types.includes(creatureType(s))) return false
+    if (sizes.length > 0 && !sizes.includes(s.size)) return false
+    if (sources.length > 0 && !sources.includes(sourceGroup(s))) return false
+    if (crMin !== null || crMax !== null) {
+      const cr = challengeRating(s)
+      if (cr === null || (crMin !== null && cr < crMin) || (crMax !== null && cr > crMax)) return false
+    }
+    return true
+  })
 }
 
 // ---------------------------------------------------------------- writing the Library
