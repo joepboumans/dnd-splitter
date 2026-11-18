@@ -1,0 +1,53 @@
+%% Player Screen display and window lifecycle (ADR-0003, ADR-0006, ADR-0007).
+sequenceDiagram
+  participant DM as DM Screen / settings
+  participant Main as Main process
+  participant Windows as Electron windows
+  participant Display as OS displays
+  participant Session
+  participant Player as Player Screen
+
+  Note over DM,Player: Choosing and opening the Player Screen
+  DM->>Main: invoke choosePlayerDisplay(displayId or null)
+  Main->>Main: save playerDisplayId in settings.json
+  alt Player Screen is shown
+    Main->>Windows: openPlayerWindow(display or null)
+    Main-->>Player: new window loads player.html
+  else Player Screen is hidden
+    Main->>Main: remember display choice, syncDisplayResolution()
+  end
+  Main-->>DM: broadcast(): app:status and model:dm
+
+  DM->>Main: invoke showPlayerScreen()
+  Main->>Main: playerScreenShown = true
+  Main->>Display: choose the picked display, else Windowed
+  Main->>Windows: fullscreen on Player Display, or a normal window
+  Main->>Session: syncDisplayResolution() when the physical display is known
+  Main-->>DM: broadcast(): app:status
+
+  Player->>Main: app:ready
+  Main-->>Player: model:player (black until the first Send)
+
+  Note over DM,Player: Hiding and fullscreen escape
+  DM->>Main: invoke hidePlayerScreen()
+  Main->>Windows: destroy the Player Screen window
+  Main->>Main: playerScreenShown = false, needsDisplayPick = false
+  Main-->>DM: broadcast(): app:status
+
+  Note over Player: Escape on a Fullscreen Player Screen
+  Player->>Main: before-input-event Escape
+  Main->>Windows: reopen as Windowed on the current display
+  Main-->>DM: broadcast(): app:status
+
+  Note over Main,Display: Display hot-plug and resolution changes
+  Display->>Main: display-added / display-removed / display-metrics-changed
+  alt Player Display needs deciding or disappeared
+    Main->>Main: placePlayerScreen()
+  else Windowed Player Screen stays where the DM put it
+    Main->>Session: syncDisplayResolution()
+    Main-->>DM: broadcast()
+  end
+
+  Note over Session: Table Scale depends on the Player Display:<br/>typed resolution override, else detected resolution.<br/>These settings apply at once, not as Unsent Changes.
+  Main->>Session: dispatch(setDisplay) when resolution changed
+  Main->>Main: autosaver.schedule()

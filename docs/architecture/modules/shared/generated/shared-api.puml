@@ -1,0 +1,102 @@
+@startuml
+interface MapImage {
+    +imageId: string
+    +mime: string
+    +bytes: Uint8Array
+}
+interface DisplayChoice {
+    +id: number
+    +number: number
+    +name: string
+    +width: number
+    +height: number
+    +dmScreen: boolean
+}
+interface AppStatus {
+    +filePath: string | null
+    +dirty: boolean
+    +lastError: string | null
+    +displays: DisplayChoice[]
+    +playerDisplayId: number | null
+    +needsDisplayPick: boolean
+    +playerScreenShown: boolean
+    +detectedResolution: any
+    +resolutionOverride: any
+    +diagonalUnit: DiagonalUnit
+    +panelWidths: PanelWidths
+}
+interface LibraryStatBlockView {
+    +imageState: LibraryImageState
+}
+interface LibraryView {
+    +folder: string
+    +error: string | null
+    +statBlocks: LibraryStatBlockView[]
+    +entryErrors: LibraryEntryError[]
+    +spells: Spell[]
+    +spellErrors: LibraryEntryError[]
+    +featureTemplates: LibraryFeatureTemplate[]
+    +featureTemplateErrors: LibraryEntryError[]
+}
+interface DndSplitterApi {
+    +dispatch(command: Command): Promise<DispatchResponse>
+    +importMap(): Promise<DispatchResponse>
+    +addMapPiece(): Promise<DispatchResponse>
+    +openProject(): Promise<DispatchResponse>
+    +saveProjectAs(): Promise<DispatchResponse>
+    +choosePlayerDisplay(displayId: number | null): Promise<void>
+    +showPlayerScreen(): Promise<void>
+    +hidePlayerScreen(): Promise<void>
+    +identifyDisplays(): Promise<void>
+    +setResolutionOverride(resolution: any): Promise<void>
+    +setDiagonalUnit(unit: DiagonalUnit): Promise<void>
+    +setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
+    +loadLibrary(): Promise<LibraryResponse>
+    +chooseLibraryFolder(): Promise<LibraryResponse>
+    +libraryImageSource(statBlockId: string): Promise<BytesResponse>
+    +storeLibraryImage(statBlockId: string, webp: Uint8Array): Promise<LibraryResponse>
+    +libraryImage(statBlockId: string): Promise<BytesResponse>
+    +createStatBlock(statBlock: StatBlockFields): Promise<LibraryEditResponse>
+    +updateStatBlock(statBlockId: string, statBlock: StatBlockFields): Promise<LibraryEditResponse>
+    +duplicateStatBlock(statBlockId: string): Promise<LibraryEditResponse>
+    +deleteStatBlock(statBlockId: string): Promise<LibraryResponse>
+    +createSpell(spell: SpellFields): Promise<LibraryEditResponse>
+    +updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
+    +deleteSpell(spellId: string): Promise<LibraryResponse>
+    +saveFeatureTemplate(index: number | null, entry: FeatureTemplate): Promise<LibraryResponse>
+    +deleteFeatureTemplate(index: number): Promise<LibraryResponse>
+    +importLibrary(format: string): Promise<LibraryFilesImportResponse>
+    +onImportFilesPicked(listener: (count: number) => void): () => void
+    +exportLibrary(format: string, statBlockIds?: string[] | undefined): Promise<LibraryExportResponse>
+    +open5eDocuments(): Promise<Open5eDocumentsResponse>
+    +importOpen5eDocument(documentKey: string, downloadId: number): Promise<LibraryImportResponse>
+    +cancelOpen5eImport(): Promise<void>
+    +onOpen5eProgress(listener: (progress: Open5eProgressEvent) => void): () => void
+    +onDmModel(listener: (model: DmScreenModel) => void): () => void
+    +onStatus(listener: (status: AppStatus) => void): () => void
+    +mapImage(imageId: string): Promise<BytesResponse>
+    +tokenImage(imageId: string): Promise<BytesResponse>
+    +onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
+    +ready(): void
+}
+interface Bounds {
+    +x: number
+    +y: number
+    +width: number
+    +height: number
+}
+interface PositionedDisplay {
+    +id: number
+    +bounds: Bounds
+}
+interface NamedDisplay {
+    +id: number
+    +number: number
+    +name: string
+}
+interface Span {
+    +start: number
+    +end: number
+    +centre: number
+}
+@enduml

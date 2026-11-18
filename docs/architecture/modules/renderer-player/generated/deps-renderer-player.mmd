@@ -1,0 +1,82 @@
+flowchart LR
+
+subgraph 0["src"]
+subgraph 1["core"]
+2["areaEffects.ts"]
+3["combat.ts"]
+4["conditions.ts"]
+subgraph 5["converters"]
+6[" "]
+end
+7["effectMarkers.ts"]
+8["grid.ts"]
+9["library.ts"]
+A["libraryFeatureTemplates.ts"]
+B["open5eWeb.ts"]
+C["spellDraft.ts"]
+D["spells.ts"]
+E["srdSpellAreas.json"]
+F["statBlockDraft.ts"]
+G["tableScale.ts"]
+H["templatePlaceholders.ts"]
+I["turnExpiry.ts"]
+J["turnOrderStrip.ts"]
+K["types.ts"]
+end
+subgraph L["renderer"]
+subgraph M["src"]
+N[" "]
+end
+end
+subgraph O["shared"]
+P["api.ts"]
+Q["panelWidths.ts"]
+end
+end
+2-->7
+2-->8
+2-->9
+2-->D
+2-->E
+2-->I
+2-->K
+3-->4
+3-->9
+4-->I
+6-->9
+7-->8
+7-->K
+8-->K
+9-->2
+9-->D
+9-->H
+A-->2
+A-->9
+A-->H
+B-->6
+B-->9
+C-->2
+C-->9
+D-->9
+F-->9
+G-->K
+I-->3
+J-->K
+K-->3
+K-->4
+K-->9
+K-->I
+N-->G
+N-->K
+N-->P
+N-->4
+N-->J
+P-->6
+P-->9
+P-->A
+P-->B
+P-->C
+P-->F
+P-->G
+P-->K
+P-->Q

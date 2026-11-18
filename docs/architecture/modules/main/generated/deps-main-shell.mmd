@@ -1,0 +1,29 @@
+flowchart LR
+
+subgraph 0["src"]
+subgraph 1["main"]
+2["displays.ts"]
+3["identify.ts"]
+4["index.ts"]
+5["libraryStore.ts"]
+6["projectStore.ts"]
+end
+subgraph 7["shared"]
+8["api.ts"]
+9["displayNames.ts"]
+A["electronDisplay.mjs"]
+B["panelWidths.ts"]
+end
+end
+4-->8
+4-->9
+4-->A
+4-->B
+4-->2
+4-->3
+4-->5
+4-->6
+5-->8
+5-->6
+6-->B
+8-->B

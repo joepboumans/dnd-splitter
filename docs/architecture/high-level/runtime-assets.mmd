@@ -1,0 +1,49 @@
+%% Image and Map-pixel provisioning. Images stay out of the models; the screens fetch bytes by id.
+sequenceDiagram
+  participant DM as DM Screen
+  participant Player as Player Screen
+  participant Preload
+  participant Main as Main process
+  participant Session
+  participant Library as LibraryStore
+  participant Disk as Files / Open5e
+
+  Note over DM,Session: Map Piece and Token Images of the open Project
+  DM->>Preload: mapImage(imageId) or tokenImage(imageId)
+  Preload->>Main: IPC map:image / token:image
+  Main->>Session: mapImageBytes(imageId) / tokenImageBytes(imageId)
+  Session-->>Main: bytes or null
+  Main-->>DM: { ok: true, bytes } or { ok: false, error }
+  Player->>Preload: same calls for ids in PlayerScreenModel
+  Preload->>Main: IPC map:image / token:image
+  Main->>Session: mapImageBytes / tokenImageBytes
+  Main-->>Player: { ok: true, bytes } or error
+
+  Note over DM,Session: Backdrop colour from Map Piece pixels
+  Main-->>DM: model:dm.mapPixelsNeeded
+  DM->>DM: decode a small copy of each Map Piece image
+  DM->>Preload: dispatch({ type: 'provideMapPixels', imageId, pixels })
+  Preload->>Main: IPC.dispatch
+  Main->>Session: store pixels, resample and fill missing Backdrops
+  Main->>Main: broadcast() without autosave
+  Main-->>DM: model:dm
+  Main-->>Player: model:player with the new backdropColour
+
+  Note over DM,Library: Library Token Images are prepared on the DM Screen (ADR-0012)
+  DM->>Preload: libraryImageSource(statBlockId)
+  Preload->>Main: IPC library:image-source
+  Main->>Library: imageSource(statBlockId)
+  Library->>Disk: read file or net.fetch URL
+  Disk-->>Library: original bytes
+  Library-->>Main: original bytes
+  Main-->>DM: { ok: true, bytes }
+  DM->>DM: shrink to at most 512 px and encode WebP
+  DM->>Preload: storeLibraryImage(statBlockId, webp)
+  Preload->>Main: IPC library:store-image
+  Main->>Library: storePreparedImage()
+  Library->>Disk: write images/... and library.json
+  Main-->>DM: { ok: true, library }
+  DM->>Preload: libraryImage(statBlockId)
+  Preload->>Main: IPC library:image
+  Main->>Library: imageBytes(statBlockId)
+  Main-->>DM: prepared WebP bytes

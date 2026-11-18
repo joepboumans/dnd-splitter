@@ -1,0 +1,47 @@
+flowchart LR
+
+subgraph 0["src"]
+subgraph 1["core"]
+2["areaEffects.ts"]
+3["combat.ts"]
+4["conditions.ts"]
+5["effectMarkers.ts"]
+6["geometry.ts"]
+7["grid.ts"]
+8["mapPieces.ts"]
+9["playerZoom.ts"]
+A["spells.ts"]
+B["tokens.ts"]
+C["types.ts"]
+end
+subgraph D["renderer"]
+subgraph E["src"]
+F[" "]
+end
+end
+end
+2-->5
+2-->7
+2-->A
+2-->C
+3-->4
+5-->7
+5-->C
+6-->C
+7-->C
+8-->7
+8-->C
+9-->C
+B-->6
+B-->7
+B-->C
+C-->3
+C-->4
+F-->9
+F-->C
+F-->2
+F-->5
+F-->7
+F-->8
+F-->6
+F-->B

@@ -1,0 +1,119 @@
+@startuml
+interface AreaFog {
+    +id: string
+    +fogged: boolean
+    +inverse: boolean
+    +polygons: Point[][]
+}
+interface BackdropGrid {
+    +calibration: Calibration
+    +colour: number
+    +alpha: number
+}
+interface AreaHole {
+    +display: any
+    +region: any
+    +outside: OutsideHole | null
+    +polygons: Point[][]
+    +opening: number
+    +target: number
+}
+interface OutsideHole {
+    +region: InverseRegion
+    +reach: Sprite
+    +hole: Sprite
+}
+class FogLayer {
+    +view: any
+    +backdrop: any
+    -mapFog: any
+    -maskScene: any
+    -cover: any
+    -holeLayer: any
+    -holeBlur: any
+    -holes: Map<string, AreaHole>
+    -maskTexture: any
+    -maskScale: number
+    -dirty: boolean
+    -mist: any
+    -elapsed: number
+    -mapRect: Rect
+    -mapId: string | null
+    -extent: any
+    -outsideScale: number
+    -reachScene: any
+    -mapCut: any
+    -reachTexture: any
+    -outsideScene: any
+    -outsideCover: any
+    -pixelsPerSquare: number
+    -outsideTexture: any
+    -outsideFog: any
+    -backdropFill: any
+    -backdropGrid: any
+    -gridMask: any
+    -backdropColour: number | null
+    -grid: BackdropGrid | null
+    -outsideDirty: boolean
+    -renderer: Renderer
+    -fadeMs: number
+    +showMap(map: any): boolean
+    +setMapRect(rect: Rect): void
+    +setSquareSize(pixelsPerSquare: number): void
+    -softEdgePx: number
+    -updateSoftEdge(): void
+    +setExtent(extent: Rect): void
+    +setBackdrop(colour: string | null, grid: BackdropGrid | null): void
+    -drawBackdropGrid(): void
+    +update(areas: AreaFog[]): void
+    -newHole(inverse: boolean, opening: number, target: number): AreaHole
+    -setOpening(hole: AreaHole, alpha: number): void
+    -drawInverse(hole: AreaHole): void
+    -destroyHole(hole: AreaHole): void
+    -showOutside(): void
+    +reset(): void
+    +tick(deltaMs: number): void
+}
+class InverseRegion {
+    +sprite: any
+    -scene: any
+    -cover: any
+    -holes: any
+    -softEdge: any
+    -renderTexture: any
+    -drawnKey: string
+    -renderer: Renderer
+    +texture: any
+    +draw(polygons: Point[][], bounds: Rect, scale: number, softEdgePx?: number): void
+    +destroy(): void
+}
+class MapPieceLayer {
+    +view: any
+    -gaps: any
+    -sprites: any
+    -textures: Map<string, TextureEntry>
+    -last: { map: MapInfo | null; backdrop: string | null; }
+    -drawnKey: string
+    +draw(map: any, backdropColour: string | null, force?: boolean): void
+    +destroy(): void
+    -texture(piece: MapPieceView): any
+    -freeUnused(used: Set<string>): void
+}
+interface TextureEntry {
+    +texture: any
+    +failed: boolean
+}
+class MistFilter {
+    +time: number
+}
+class TokenLayer {
+    +view: any
+    -textures: Map<string, any>
+    -last: { tokens: DrawnToken[]; labelRotation: number; }
+    +draw(tokens: DrawnToken[], labelRotation?: number): void
+    +turnLabels(labelRotation: number): void
+    -freeUnused(used: Set<string>): void
+    -drawToken(token: DrawnToken, labelRotation: number): Container
+    -texture(imageId: string): any
+}
+@enduml

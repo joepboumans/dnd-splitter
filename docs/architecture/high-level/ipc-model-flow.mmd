@@ -1,0 +1,58 @@
+%% IPC and model flow. Channels come from shared/api.ts; main/index.ts owns the handlers and broadcast.
+flowchart LR
+  subgraph dmRenderer["DM renderer"]
+    ui["App, MapView, panels, dialogs"]
+    dmApi["window.dndSplitter"]
+  end
+
+  subgraph preload["Preload bridge"]
+    invoke["ipcRenderer.invoke / send"]
+    receive["ipcRenderer.on"]
+  end
+
+  subgraph main["Main process"]
+    handlers["ipcMain.handle / ipcMain.on"]
+    dispatcher["Session.dispatch(command)"]
+    changed["changed()"]
+    autosaver["Autosaver.schedule()"]
+    broadcast["broadcast()"]
+    models["dmModel(), playerModel(), status()"]
+  end
+
+  subgraph state["Session state"]
+    prep["Live DM state<br/>prep, reveal, viewport, display"]
+    sent["sent: last Send snapshot<br/>null until first Send = player black"]
+  end
+
+  subgraph playerRenderer["Player renderer"]
+    playerUi["Pixi scene, Turn Order Strip"]
+  end
+
+  files[("Project file / recovery file")]
+
+  ui --> dmApi --> invoke --> handlers
+  playerUi -->|mapImage, tokenImage, ready| invoke
+  handlers -->|dm:dispatch| dispatcher
+  dispatcher --> prep
+  dispatcher -->|send| sent
+  dispatcher -->|"send and other commands (except the two special paths)"| changed
+  dispatcher -->|"showInProgressEffectMarker"| playerOnly["sendPlayerModel() only<br/>no autosave, no DM model"]
+  dispatcher -->|"provideMapPixels"| broadcast
+  playerOnly --> receive
+  changed --> autosaver --> files
+  changed --> broadcast
+  broadcast --> models
+  models -->|"model:dm (onDmModel)"| receive
+  models -->|"model:player (onPlayerModel, null = black)"| receive
+  models -->|"app:status (onStatus)"| receive
+  receive --> ui
+  receive --> playerUi
+  invoke -->|"app:ready"| handlers
+  handlers -->|"on ready: broadcast"| broadcast
+
+  handlers -->|"map:image, token:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>BytesResponse"]
+  bytes --> ui
+  bytes --> playerUi
+
+  note["Library calls are request/response invoke channels;<br/>Open5e progress and import-file-picked are main-to-renderer events.<br/>Any command that is not showInProgressEffectMarker or<br/>provideMapPixels also schedules a debounced autosave."]
+  note -.-> dispatcher

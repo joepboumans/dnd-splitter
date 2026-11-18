@@ -1,0 +1,48 @@
+flowchart LR
+
+subgraph 0["src"]
+subgraph 1["core"]
+2["areaEffects.ts"]
+3["combat.ts"]
+4["conditions.ts"]
+5["effectMarkers.ts"]
+6["geometry.ts"]
+7["grid.ts"]
+8["library.ts"]
+9["spells.ts"]
+A["srdSpellAreas.json"]
+B["templatePlaceholders.ts"]
+C["turnExpiry.ts"]
+D["types.ts"]
+end
+subgraph E["renderer"]
+subgraph F["src"]
+G[" "]
+end
+end
+end
+2-->5
+2-->7
+2-->8
+2-->9
+2-->A
+2-->C
+2-->D
+3-->4
+3-->8
+4-->C
+5-->7
+5-->D
+6-->D
+7-->D
+8-->2
+8-->9
+8-->B
+9-->8
+C-->3
+D-->3
+D-->4
+D-->8
+D-->C
+G-->D
+G-->6

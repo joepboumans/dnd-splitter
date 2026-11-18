@@ -1,0 +1,230 @@
+@startuml
+interface ProjectFile<State> {
+    +state: State
+    +mapImages: Record<string, Uint8Array>
+    +tokenImages: Record<string, Uint8Array>
+}
+interface Shape {
+    +id: string
+    +kind: ShapeInput
+    +points: Point[]
+}
+interface Area {
+    +id: string
+    +name: string
+    +shapes: Shape[]
+    +inverse?: true | undefined
+}
+interface EffectMarker {
+    +id: string
+    +kind: EffectKind
+    +origin: Point
+    +sizeFt: number
+    +widthFt: number
+    +rotation: number
+    +colour: string
+    +label: string
+    +hiddenFromPlayers: boolean
+    +expiry?: any
+}
+interface Token {
+    +id: string
+    +statBlockId: string
+    +statBlockCopyId: string
+    +number: number
+    +name: string
+    +label: string
+    +colour: string
+    +size: CreatureSize
+    +centre: Point
+    +imageId?: string | undefined
+    +hiddenFromPlayers: boolean
+}
+interface ViewportPosition {
+    +col: number
+    +row: number
+    +rotation: Rotation
+    +zoom: number
+}
+interface Backdrop {
+    +colour: string
+    +custom?: true | undefined
+}
+interface MapPiece {
+    +id: string
+    +name: string
+    +imageId: string
+    +calibration: Calibration
+    +col: number
+    +row: number
+    +rotation: Rotation
+}
+interface StoredMapImage {
+    +bytes: Uint8Array
+    +mime: string
+}
+interface Pc {
+    +id: string
+    +name: string
+}
+interface LairAction {
+    +id: string
+    +name: string
+    +text: string
+}
+interface PrepState {
+    +calibration: Calibration
+    +pieces: MapPiece[]
+    +areas: Area[]
+    +markers: EffectMarker[]
+    +backdrop?: Backdrop | undefined
+    +tokens: Token[]
+    +combat: any
+    +pcs: Pc[]
+    +lairActions: LairAction[]
+    +tokenHp: Record<string, Hp>
+    +endedMarkers?: EffectMarker[] | undefined
+}
+interface HistoryStep {
+    +prep: PrepState
+    +live?: LiveState | undefined
+}
+interface LiveState {
+    +revealedAreaIds: string[]
+    +viewport: ViewportPosition
+    +gridOverlay: boolean
+}
+interface SentState {
+    +calibration: Calibration
+    +pieces: MapPiece[]
+    +areas: Area[]
+    +revealedAreaIds: string[]
+    +viewport: ViewportPosition
+    +gridOverlay: boolean
+    +backdrop?: Backdrop | undefined
+    +tokens: Token[]
+}
+interface SavedState {
+    +projectName: string
+    +mapId: string | null
+    +prep: PrepState
+    +revealedAreaIds: string[]
+    +display: DisplaySettings
+    +viewport: ViewportPosition
+    +gridOverlay: { dm: boolean; player: boolean; }
+    +idCounter: number
+    +sent: SentState | null
+    +statBlocks: Record<string, ProjectStatBlock>
+    +recentSpells: string[]
+}
+interface SessionOptions {
+    +rollD20?: (() => number) | undefined
+}
+class Session {
+    -rollD20: () => number
+    -projectName: string
+    -mapId: string | null
+    -mapImages: Map<string, StoredMapImage>
+    -prep: PrepState
+    -revealed: Set<string>
+    -display: DisplaySettings
+    -viewportSquare: { col: number; row: number; }
+    -viewportRotation: Rotation
+    -viewportZoom: number
+    -gridOverlay: { dm: boolean; player: boolean; }
+    -idCounter: number
+    -sent: SentState | null
+    -inProgress: EffectMarker | null
+    -reservedMarkerId: string | null
+    -mapPixels: Map<string, MapPixels>
+    -tokenImages: Map<string, Uint8Array>
+    -statBlocks: Map<string, ProjectStatBlock>
+    -recentSpells: string[]
+    -undoStack: HistoryStep[]
+    -redoStack: HistoryStep[]
+    +dispatch(command: Command): CommandResult
+    -run(command: Command): CommandResult
+    -clearNewMarks(command: Command): void
+    -pushUndo(step: HistoryStep): void
+    -revert(): CommandResult
+    -liveState(): LiveState
+    -restore(step: HistoryStep): void
+    +save(): Uint8Array
+    +tokenImageBytes(imageId: string): Uint8Array | null
+    +mapImageBytes(imageId: string): Uint8Array | null
+    -stepHistory(from: HistoryStep[], to: HistoryStep[]): CommandResult
+    -markShownCards(): void
+    -apply(command: Command): CommandResult
+    -sampleBackdrop(pieces: MapPiece[], grid: Calibration): string | null
+    -resampleBackdrop(): void
+    -fillMissingBackdrops(): void
+    -snapshotForSend(): SentState
+    -viewportPosition(): ViewportPosition
+    +playerModel(): any
+    -stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView
+    -markersPlayersSee(): EffectMarker[]
+    -resolveInProgress(inProgress: InProgressEffectMarker): EffectMarker
+    +dmModel(): DmScreenModel
+    -unsentChanges(): UnsentChanges
+    -newProject(imageBytes: Uint8Array, calibration: Calibration, name?: string | undefined): void
+    -addMapPiece(bytes: Uint8Array, format: "image" | "dd2vtt", name?: string | undefined): string
+    -mapPiece(id: string): MapPiece
+    -imageOf(piece: MapPiece): StoredMapImage
+    -pieceCentre(piece: MapPiece): Point
+    -pieceToCalibrate(id: string | undefined, at?: any): MapPiece
+    -calibratePiece(piece: MapPiece, input: Calibration): void
+    -mapEdge(pieces: MapPiece[], grid: Calibration): any
+    -shownImageIds(): Set<string>
+    -area(id: string): Area
+    -shapeIndex(area: Area, shapeId: string): number
+    -token(id: string): Token
+    -combat(): Combat
+    -group(id: string): CombatGroup
+    -groupCombatants(combatantIds: string[]): string
+    -combatant(id: string): Combatant
+    -combatantOfToken(tokenId: string): any
+    -lairAction(id: string): LairAction
+    -pc(id: string): Pc
+    -tokenHp(t: Token): Hp
+    -statBlockOf(t: Token): ProjectStatBlock
+    -statBlockOfCombatant(c: MonsterCombatant): StatBlock
+    -isDead(c: Combatant): boolean
+    -startCombat(command: any): CommandResult
+    -addToCombat(combat: Combat, tokenIds: string[], pcIds: string[], __3?: { groups?: GroupSpec[] | undefined; initiatives?: Record<string, number | null> | undefined; }): void
+    -lairGroups(combat: Combat): LairView
+    -joinLair(combat: Combat): void
+    -dropEmptyLair(): void
+    -startFromTop(combat: Combat): void
+    -removeCombatant(id: string): void
+    -condition(id: string): Condition
+    -addCondition(command: any): string
+    -turnBoundary(duration: TurnDuration): TurnBoundary
+    -conditionViews(combat: Combat, combatantId: string): ConditionView[]
+    -dropCombatantsWithoutTokens(): void
+    -combatantFacts(c: Combatant): { name: string; token: Token | null; hp: Hp | null; health: HealthDescription | null; dead: boolean; }
+    -combatConditions(tokenIds: Set<string>): Record<string, FiveECondition[]>
+    -combatView(combat: Combat): CombatView
+    -addToken(statBlock: StatBlock, image: Uint8Array | undefined, at: Point, offGrid?: boolean | undefined): string
+    -keepStatBlockCopy(copy: ProjectStatBlock): string
+    -tokenView(t: Token): TokenView
+    -playerTokenWithMarks(t: Token, calibration: Calibration): PlayerTokenView
+    -marker(id: string): EffectMarker
+    -newMarker(kind: EffectKind): EffectMarker
+    -applyMarkerChanges(marker: EffectMarker, changes: EffectMarkerChanges): void
+    -markerExpiry(duration: any): any
+    -stepDurations(combat: Combat, forward: boolean): void
+    -markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView
+    -newId(prefix: string): string
+    -makeShape(input: ShapeInput): Shape
+    -snapToGrid(p: Point): Point
+    -areaView(a: Area): AreaView
+    -mapInfo(pieces: MapPiece[], grid: Calibration): any
+    -pieceView(piece: MapPiece, grid: Calibration): MapPieceView
+    -centreViewportOn(centre: Point): void
+    -squarePosition(__0: SquarePosition): SquarePosition
+    -liveViewportView(): PlayerViewportView
+    -fitZoom(): number | null
+    -minZoom(): number
+    +{static} load(bytes: Uint8Array, options?: SessionOptions): Session
+}
+@enduml

@@ -1,0 +1,258 @@
+@startuml
+interface Point {
+    +x: number
+    +y: number
+}
+interface Rect {
+    +x: number
+    +y: number
+    +width: number
+    +height: number
+}
+interface Calibration {
+    +pixelsPerSquare: number
+    +offsetX: number
+    +offsetY: number
+}
+interface EffectMarkerInput {
+    +kind: EffectKind
+    +origin: Point
+    +offGrid?: boolean | undefined
+    +sizeFt: number
+    +widthFt?: number | undefined
+    +rotation?: number | undefined
+    +colour?: string | undefined
+    +label?: string | undefined
+    +hiddenFromPlayers?: boolean | undefined
+    +duration?: EffectDuration | null | undefined
+}
+interface TokenChanges {
+    +name?: string | undefined
+    +label?: string | undefined
+    +colour?: string | undefined
+    +hiddenFromPlayers?: boolean | undefined
+}
+interface MapPixels {
+    +width: number
+    +height: number
+    +rgba: Uint8Array
+}
+interface GroupSpec {
+    +tokenIds: string[]
+    +name?: string | undefined
+    +initiative?: number | undefined
+}
+interface CommandResult {
+    +createdId?: string | undefined
+}
+interface MapInfo extends Rect {
+    +id: string
+    +pieces: MapPieceView[]
+}
+interface MapPieceView {
+    +id: string
+    +name: string
+    +imageId: string
+    +mime: string
+    +imageWidth: number
+    +imageHeight: number
+    +calibration: Calibration
+    +col: number
+    +row: number
+    +rotation: Rotation
+    +origin: Point
+    +scale: number
+    +bounds: Rect
+}
+interface EffectMarkerView {
+    +id: string
+    +kind: EffectKind
+    +origin: Point
+    +sizeFt: number
+    +widthFt: number
+    +rotation: number
+    +colour: string
+    +label: string
+    +hiddenFromPlayers: boolean
+    +expiry?: any
+    +radiusPx?: number | undefined
+    +outline: Point[]
+}
+interface PlayerTokenView {
+    +id: string
+    +label: string
+    +colour: string
+    +imageId: string | null
+    +centre: Point
+    +diameterPx: number
+    +marks?: TokenMarks | undefined
+}
+interface TokenMarks {
+    +active: boolean
+    +health: any
+}
+interface DmTokenMarks extends TokenMarks {
+    +hp: Hp
+    +conditions: string[]
+}
+interface TokenView extends PlayerTokenView {
+    +name: string
+    +size: CreatureSize
+    +hiddenFromPlayers: boolean
+    +visibleToPlayers: boolean
+    +statBlock: Omit<StatBlock, "image">
+    +hp: Hp
+    +health: HealthDescription
+    +combatantId: string | null
+    +marks?: DmTokenMarks | undefined
+}
+interface CombatantView {
+    +id: string
+    +kind: "monster" | "pc" | "lair"
+    +name: string
+    +initiative: number | null
+    +tokenId: string | null
+    +pcId: string | null
+    +active: boolean
+    +dead: boolean
+    +hp: any
+    +health: any
+    +healthHidden: boolean
+    +reactionUsed: boolean | null
+    +legendary: { used: number; perRound: number; } | null
+    +lair: LairView | null
+    +conditions: ConditionView[]
+    +groupId: string | null
+    +isNew: boolean
+}
+interface GroupView {
+    +id: string
+    +name: string
+    +defaultName: string
+    +initiative: number
+    +memberIds: string[]
+    +active: boolean
+}
+interface LairView {
+    +used: boolean
+    +groups: { name: string | null; tokenId: string | null; actions: StatBlockFeature[]; }[]
+}
+interface LairActionView {
+    +id: string
+    +name: string
+    +text: string
+}
+interface TurnDuration {
+    +combatantId: string
+    +at: TurnEdge
+    +rounds: number
+}
+interface ConditionView {
+    +id: string
+    +kind: "5e" | "tag"
+    +name: string
+    +label: string
+    +ends: { combatantId: string; combatantName: string; at: TurnEdge; round: number; } | null
+}
+interface CombatView {
+    +round: number
+    +combatants: CombatantView[]
+    +groups: GroupView[]
+    +ended: EndedView[]
+}
+interface PcView {
+    +id: string
+    +name: string
+    +inCombat: boolean
+}
+interface PlayerViewportView {
+    +rotation: Rotation
+    +mapRect: Rect
+    +square: { col: number; row: number; }
+    +zoom: number
+    +squaresAcross: number
+    +squaresDown: number
+}
+interface DisplaySettings {
+    +diagonalCm: number
+    +widthPx: number
+    +heightPx: number
+    +stripEdge?: StripEdge | undefined
+    +stripFlipped?: boolean | undefined
+}
+interface StripCombatantView {
+    +id: string
+    +kind: "monster" | "pc" | "lair"
+    +name: string
+    +health: any
+    +active: boolean
+    +dead: boolean
+    +conditions: FiveECondition[]
+    +groupId: string | null
+}
+interface StripGroupView {
+    +id: string
+    +name: string
+}
+interface TurnOrderStripView {
+    +round: number
+    +edge: StripEdge
+    +flipped: boolean
+    +combatants: StripCombatantView[]
+    +groups: StripGroupView[]
+}
+interface PlayerScreenModel {
+    +map: MapInfo | null
+    +calibration: Calibration
+    +viewport: PlayerViewportView
+    +display: DisplaySettings & { squarePx: number; scale: number; }
+    +areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][]; }[]
+    +tokens: PlayerTokenView[]
+    +effectMarkers: EffectMarkerView[]
+    +gridOverlay: boolean
+    +backdropColour: string | null
+    +combat: TurnOrderStripView | null
+    +combatConditions: Record<string, FiveECondition[]>
+}
+interface AreaView {
+    +id: string
+    +name: string
+    +revealed: boolean
+    +inverse: boolean
+    +shapes: { id: string; kind: ShapeInput['kind']; points: Point[]; }[]
+}
+interface DmScreenModel {
+    +projectName: string
+    +map: MapInfo | null
+    +calibration: Calibration
+    +areas: AreaView[]
+    +tokens: TokenView[]
+    +effectMarkers: EffectMarkerView[]
+    +viewport: PlayerViewportView
+    +playerZoom: { sent: number | null; min: number; fit: number | null; }
+    +display: DisplaySettings
+    +gridOverlay: { dm: boolean; player: boolean; }
+    +backdrop: { colour: string | null; custom: boolean; }
+    +combat: CombatView | null
+    +pcs: PcView[]
+    +lairActions: LairActionView[]
+    +recentSpells: string[]
+    +mapPixelsNeeded: string[]
+    +canUndo: boolean
+    +canRedo: boolean
+    +unsent: UnsentChanges
+}
+interface UnsentChanges {
+    +count: number
+    +nothingSent: boolean
+    +areaIds: string[]
+    +removed: number
+    +tokenIds: string[]
+    +removedTokens: number
+    +calibration: boolean
+    +mapPieces: boolean
+    +playerViewport: boolean
+    +gridOverlay: boolean
+    +backdrop: boolean
+}
+@enduml
