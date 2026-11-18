@@ -24,16 +24,16 @@ Install and wire **dependency-cruiser**, **madge**, and **tplant**; scaffold `do
 - Scaffolded module/high-level READMEs and `generated/` locations per blueprint.
 
 ## Completion criteria
-- [ ] All three tools installed, configured, and used in scripts/artifacts.
-- [ ] `arch:check` validates every in-scope `.mmd` and `.puml` (exit 0).
-- [ ] Render commands produce SVG/PNG in gitignored path on the current platform; commands documented for Windows+Linux.
-- [ ] No committed rendered binaries; no changes to stale root `areaEffects.*`/`auth.mmd`.
-- [ ] No app/runtime behavior changes outside tooling/docs.
+- [x] All three tools installed, configured, and used in scripts/artifacts.
+- [x] `arch:check` validates every in-scope `.mmd` and `.puml` (exit 0).
+- [x] Render commands produce SVG/PNG in gitignored path on the current platform; commands documented for Windows+Linux.
+- [x] No committed rendered binaries; no changes to stale root `areaEffects.*`/`auth.mmd`.
+- [x] No app/runtime behavior changes outside tooling/docs.
 
 ## Reviewer A checklist
-- [ ] dependency-cruiser, madge, tplant all present and exercised.
-- [ ] Scopes exclude `node_modules/out/release` and avoid unreadable full-repo graphs by default.
-- [ ] Scripts are reproducible and cross-platform; prereqs clearly documented.
-- [ ] Blueprint coverage matches high-level + 7 modules and real code boundaries.
-- [ ] Validation passes locally as reported.
-- [ ] PASS / BLOCKED: ___
+- [x] dependency-cruiser, madge, tplant all present and exercised.
+- [x] Scopes exclude `node_modules/out/release` and avoid unreadable full-repo graphs by default.
+- [x] Scripts are reproducible and cross-platform; prereqs clearly documented.
+- [x] Blueprint coverage matches high-level + 7 modules and real code boundaries.
+- [x] Validation passes locally as reported.
+- [x] PASS / BLOCKED: PASS (`package.json`+lock and scripts/configs in place; `arch:gen`/`arch:check`/render pipeline wired via `scripts/arch/*` with Mermaid CLI, PlantUML+Java, Graphviz prereqs; `.dependency-cruiser.cjs`/`madge.config.cjs` scoped and noisy paths excluded; committed dependency-cruiser+madge `.mmd` and tplant `.puml` sources for all scopes; `.rendered/`/`.tools/` gitignored; stale root files untouched).
