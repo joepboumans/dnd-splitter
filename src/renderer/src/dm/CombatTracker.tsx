@@ -13,6 +13,7 @@ import { DragGrip } from './DragGrip'
 import { useRowDrag, type LineProps } from './rowDrag'
 import type { Selection } from './selectTool'
 import { useTokenImageUrl } from './useTokenImageUrl'
+import { ActiveRowExtraB } from './TurnChangePrototype'
 
 export interface CombatTrackerProps {
   model: DmScreenModel
@@ -379,6 +380,7 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
       {c && c.conditions.length > 0 && (
         <ConditionChips combatant={c} dispatch={dispatch} />
       )}
+      {c && r.active && <ActiveRowExtraB token={r.token ?? null} combatant={c} /> /* PROTOTYPE */}
     </li>
   )
 }

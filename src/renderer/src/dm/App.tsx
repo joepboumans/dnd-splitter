@@ -27,6 +27,7 @@ import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { describeUnsent } from './unsentText'
+import { TurnBannerC, TurnCardA, TurnVariantSwitcher, turnOpensDetail, useTurnVariant } from './TurnChangePrototype'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -273,7 +274,8 @@ export function App() {
           const followed = followTurnAfter(followTurnRef.current.from, m.combat ?? null, selectionRef.current)
           if (followed) {
             followTurnRef.current = null
-            setSelection(followed)
+            // PROTOTYPE: only the `now` variant opens the Detail window on a turn change.
+            setSelection(turnOpensDetail() ? followed : emptySelection)
           }
         }
         view.setModel(m)
@@ -529,6 +531,7 @@ export function App() {
 
   const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
+  const turnVariant = useTurnVariant() // PROTOTYPE
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
   /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
@@ -625,6 +628,9 @@ export function App() {
           </>
         )}
         <div className="map-area" ref={mapAreaRef}>
+          {/* PROTOTYPE: turn-change variants A and C */}
+          {model && turnVariant === 'A' && !detail && <TurnCardA model={model} dispatch={dispatch} onOpenFull={(id) => setSelection(selectToken(id))} />}
+          {model && turnVariant === 'C' && <TurnBannerC model={model} dispatch={dispatch} onOpenFull={(id) => setSelection(selectToken(id))} />}
           {detail && model && (
             <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
               <div className="detail-window" style={{ width: panelWidths.detailWindow }}>
@@ -695,6 +701,7 @@ export function App() {
           )}
         </div>
       </main>
+      <TurnVariantSwitcher />
       </LibrarySpellsContext.Provider>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (
