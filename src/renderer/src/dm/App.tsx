@@ -612,6 +612,7 @@ export function App() {
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
         {tracker.open && model && (
           <>
+            <PlaceEffectContext.Provider value={placeEffect /* PROTOTYPE: Place buttons in the tracker */}>
             <CombatTracker
               model={model}
               dispatch={dispatch}
@@ -624,6 +625,7 @@ export function App() {
               onClose={() => setTracker(closeTracker())}
               width={panelWidths.combatTracker}
             />
+            </PlaceEffectContext.Provider>
             {resizer('combatTracker')}
           </>
         )}

@@ -13,7 +13,7 @@ import { DragGrip } from './DragGrip'
 import { useRowDrag, type LineProps } from './rowDrag'
 import type { Selection } from './selectTool'
 import { useTokenImageUrl } from './useTokenImageUrl'
-import { ActiveRowExtraB } from './TurnChangePrototype'
+import { ActiveRowExtraB, TrackerTurnHeader } from './TurnChangePrototype'
 
 export interface CombatTrackerProps {
   model: DmScreenModel
@@ -92,6 +92,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
     <aside className="combat-tracker" aria-label="Combat Tracker" style={{ width }}>
       <TrackerHeader model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />
       {combat && <EndedNotice combat={combat} />}
+      <TrackerTurnHeader model={model} dispatch={dispatch} /> {/* PROTOTYPE */}
       <ol className={`tracker-rows ${drag.listClass}`} aria-label={combat ? 'Turn order' : 'Tokens and PCs'} ref={listRef}>
         {turnOrder}
       </ol>

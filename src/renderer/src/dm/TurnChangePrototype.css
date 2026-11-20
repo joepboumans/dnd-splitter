@@ -27,3 +27,11 @@
 
 .proto-switcher { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 999px; background: #ffe14d; color: #111; font: 600 12px system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6); }
 .proto-switcher button { background: transparent; border: 0; color: #111; cursor: pointer; padding: 2px; }
+
+/* D/E: header bar at the top of the Combat Tracker, above the rows. */
+.proto-d { position: sticky; top: 0; z-index: 2; margin: 0 6px 6px; padding: 6px 8px; background: #16303a; border: 1px solid var(--accent); border-radius: 6px; font-size: 13px; }
+.proto-d-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.proto-d-toggle { margin-left: auto; }
+.proto-tabs { display: flex; gap: 2px; margin-top: 6px; border-bottom: 1px solid var(--line); }
+.proto-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 2px 8px; color: inherit; cursor: pointer; }
+.proto-tabs button.on { border-bottom-color: var(--accent); }

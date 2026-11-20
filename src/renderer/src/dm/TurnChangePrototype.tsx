@@ -1,23 +1,26 @@
 // PROTOTYPE (throwaway, wayfinder ticket "What should the DM Screen show when the turn changes?").
-// Four variants of what Next/Previous show the DM, on the real DM Screen, switchable via `?variant=` and the bar at the
-// bottom (Alt+←/→). `now` is today's behaviour (the Detail window opens, also for PCs). A, B and C never auto-open it.
+// Variants of what Next/Previous show the DM, on the real DM Screen, switchable via `?variant=` and the bar at the
+// bottom (Alt+←/→). `now` is today's behaviour (the Detail window opens, also for PCs); the others never auto-open it.
+// D and E are B/C hybrids asked for after the first round: C's header bar, moved to the top of the Combat Tracker.
 // Not for production: the switcher only renders in dev builds, and none of this is tested.
 import './TurnChangePrototype.css'
 import { ChevronDown, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import type { CombatantView, ConditionView, DmScreenModel, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { HpBox } from './combatControls'
+import { PlaceEffectContext } from './placeEffect'
+import { PlaceButtons } from './StatBlockView'
 
-export const TURN_VARIANTS = ['now', 'A', 'B', 'C'] as const
+export const TURN_VARIANTS = ['now', 'A', 'B', 'C', 'D', 'E'] as const
 export type TurnVariant = (typeof TURN_VARIANTS)[number]
-const NAMES: Record<TurnVariant, string> = { now: 'Today: Detail window opens', A: 'Turn card', B: 'Active row expands', C: 'Turn banner' }
+const NAMES: Record<TurnVariant, string> = { now: 'Today: Detail window opens', A: 'Turn card', B: 'Active row expands', C: 'Turn banner', D: 'Tracker header + action list', E: 'Tracker header + tabs' }
 
 // --- variant state: the URL's ?variant=, reload-stable ------------------------------------------------------------
 const listeners = new Set<() => void>()
 function read(): TurnVariant {
   const v = new URLSearchParams(location.search).get('variant')
-  return (TURN_VARIANTS as readonly string[]).includes(v ?? '') ? (v as TurnVariant) : 'A'
+  return (TURN_VARIANTS as readonly string[]).includes(v ?? '') ? (v as TurnVariant) : 'D'
 }
 function write(v: TurnVariant) {
   const params = new URLSearchParams(location.search)
@@ -50,14 +53,21 @@ function oneLiner(text: string): string {
   return parts.length ? parts.join(' · ') : text.length > 70 ? `${text.slice(0, 70)}…` : text
 }
 
-function features(token: TokenView | null) {
+const SECTIONS = [
+  ['actions', 'Actions'],
+  ['bonusActions', 'Bonus'],
+  ['reactions', 'Reactions'],
+  ['legendaryActions', 'Legendary'],
+  ['traits', 'Traits'],
+] as const
+type SectionKey = (typeof SECTIONS)[number][0]
+
+function features(token: TokenView | null, only?: SectionKey[]) {
   const s = token?.statBlock
   if (!s) return []
-  return [
-    ...(s.actions ?? []).map((f) => ({ ...f, section: '' })),
-    ...(s.bonusActions ?? []).map((f) => ({ ...f, section: 'Bonus' })),
-    ...(s.reactions ?? []).map((f) => ({ ...f, section: 'Reaction' })),
-  ]
+  return SECTIONS.filter(([k]) => (only ? only.includes(k) : k !== 'traits' && k !== 'legendaryActions')).flatMap(([k, label]) =>
+    (s[k] ?? []).map((f) => ({ ...f, section: k === 'actions' || only?.length === 1 ? '' : label })),
+  )
 }
 
 /** Conditions that end at the start or end of this Combatant's own turn: the ones to deal with now. */
@@ -83,17 +93,22 @@ function Conditions({ c, model }: { c: CombatantView; model: DmScreenModel }) {
   )
 }
 
-function ActionList({ token, compact }: { token: TokenView | null; compact?: boolean }) {
+function ActionList({ token, compact, only }: { token: TokenView | null; compact?: boolean; only?: SectionKey[] }) {
   const [open, setOpen] = useState<string | null>(null)
-  const list = features(token)
+  const place = useContext(PlaceEffectContext)
+  const list = features(token, only)
   if (!list.length) return <div className="muted small">No actions.</div>
   return (
     <ul className={`proto-actions${compact ? ' compact' : ''}`}>
       {list.map((f) => (
         <li key={f.section + f.name} onClick={(e) => (e.stopPropagation(), setOpen(open === f.name ? null : f.name))} title="Click for the full text">
+          {place && token && (
+            <span onClick={(e) => e.stopPropagation()}>
+              <PlaceButtons feature={f} onPlace={(effect) => place(effect, token.id)} />
+            </span>
+          )}
           <b>{f.name}</b>
           {f.section && <span className="muted small"> {f.section}</span>}
-          {f.effect && <span className="proto-area" title="Has an area to place"> ◎</span>}
           <span className="muted"> {oneLiner(f.text)}</span>
           {open === f.name && <div className="proto-full">{f.text}</div>}
         </li>
@@ -228,6 +243,58 @@ export function TurnVariantSwitcher() {
       <button onClick={() => step(1)} aria-label="Next variant">
         <ChevronRight size={14} />
       </button>
+    </div>
+  )
+}
+
+// --- Variants D and E: C's header bar at the top of the Combat Tracker (B's place, C's shape) -------------------------
+export function TrackerTurnHeader({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+  const variant = useTurnVariant()
+  const [open, setOpen] = useState(true)
+  const [tab, setTab] = useState<SectionKey>('actions')
+  const active = activeOf(model)
+  if ((variant !== 'D' && variant !== 'E') || !active) return null
+  const { c, token } = active
+  const s = token?.statBlock
+  const tabs = SECTIONS.filter(([k]) => (s?.[k]?.length ?? 0) > 0)
+  return (
+    <div className="proto-d">
+      <div className="proto-d-bar">
+        <b>{c.name}</b>
+        {c.kind === 'monster' && (
+          <>
+            <span>AC {s?.ac}</span>
+            <span>
+              HP {c.hp?.current}/{c.hp?.max}
+              {c.hp && c.hp.temp > 0 && ` +${c.hp.temp}`}
+            </span>
+            {token && <HpBox tokenId={token.id} name={c.name} dispatch={dispatch} />}
+            <span className="muted small">{s?.speed}</span>
+            {c.reactionUsed === false && <span className="muted small">reaction ready</span>}
+          </>
+        )}
+        {c.kind === 'pc' && <span className="muted small">PC's turn</span>}
+        {c.kind === 'lair' && <span className="muted small">Lair action</span>}
+        {variant === 'D' && c.kind === 'monster' && (
+          <button className="small proto-d-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? 'Hide' : 'Show'} actions <ChevronDown size={12} style={{ transform: open ? 'rotate(180deg)' : undefined }} />
+          </button>
+        )}
+      </div>
+      <Conditions c={c} model={model} />
+      {c.kind === 'monster' && variant === 'D' && open && <ActionList token={token} compact only={['actions', 'bonusActions', 'reactions', 'legendaryActions']} />}
+      {c.kind === 'monster' && variant === 'E' && (
+        <>
+          <div className="proto-tabs" role="tablist">
+            {tabs.map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+                {label} <span className="muted small">{s![k]!.length}</span>
+              </button>
+            ))}
+          </div>
+          <ActionList token={token} compact only={[tabs.some(([k]) => k === tab) ? tab : (tabs[0]?.[0] ?? 'actions')]} />
+        </>
+      )}
     </div>
   )
 }
