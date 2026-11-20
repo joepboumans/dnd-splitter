@@ -607,7 +607,6 @@ export function App() {
         </div>
       </header>
       <LibrarySpellsContext.Provider value={librarySpells}>
-      {model && <PlaceEffectContext.Provider value={placeEffect}><TurnBannerF model={model} dispatch={dispatch} /></PlaceEffectContext.Provider> /* PROTOTYPE */}
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
         {tracker.open && model && (
@@ -628,6 +627,9 @@ export function App() {
           </>
         )}
         <div className="map-area" ref={mapAreaRef}>
+          {/* PROTOTYPE: the Turn banner over the Map's column, then the Detail window and Map in a row below it */}
+          {model && <PlaceEffectContext.Provider value={placeEffect}><TurnBannerF model={model} dispatch={dispatch} /></PlaceEffectContext.Provider>}
+          <div className="proto-map-row">
           {detail && model && (
             <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
               <div className="detail-window" style={{ width: panelWidths.detailWindow }}>
@@ -654,6 +656,7 @@ export function App() {
                 <button onClick={() => api.openProject().then(report)}>Open a Project</button>
               </div>
             )}
+          </div>
           </div>
         </div>
         {resizer('rightPanel')}

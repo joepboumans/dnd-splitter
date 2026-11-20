@@ -2,13 +2,14 @@
 // Two previews of what Next/Previous show the DM, on the real DM Screen, switchable via `?variant=` and the bar at the
 // bottom (Alt+←/→):
 // - `now`: today's behaviour, the Detail window opens for the new active Combatant (also for PCs).
-// - `F`: a Turn banner in its own row under the top bar, always open: the active Combatant, then its Actions and Traits
-//   side by side, then Legendary and Lair actions. It never opens the Detail window.
+// - `F`: a Turn banner above the Map (between the Combat Tracker and the right panel), always open: the active
+//   Combatant, then its Actions and Traits, then Legendary and Lair actions. Every section is as tall as the Combatant
+//   column and flows into further columns sideways. It never opens the Detail window.
 // Rounds 1-3 tried a turn card, an expanding row, a Map banner, tracker headers and top-bar tabs (git history).
 // Not for production: the switcher only renders in dev builds, and none of this is tested.
 import './TurnChangePrototype.css'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { StatBlockFeature } from '../../../core/library'
 import type { CombatantView, ConditionView, DmScreenModel, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -18,7 +19,7 @@ import { PlaceButtons } from './StatBlockView'
 
 export const TURN_VARIANTS = ['now', 'F'] as const
 export type TurnVariant = (typeof TURN_VARIANTS)[number]
-const NAMES: Record<TurnVariant, string> = { now: 'Today: Detail window opens', F: 'Turn banner, always open' }
+const NAMES: Record<TurnVariant, string> = { now: 'Today: Detail window opens', F: 'Turn banner above the Map' }
 
 // --- variant state: the URL's ?variant=, reload-stable ------------------------------------------------------------
 const listeners = new Set<() => void>()
@@ -81,60 +82,86 @@ function Conditions({ c, model }: { c: CombatantView; model: DmScreenModel }) {
   )
 }
 
-/** One-liners for features, each with the Stat Block's Place buttons for an area; a click shows the full text. */
-function FeatureLines({ list, casterTokenId }: { list: StatBlockFeature[]; casterTokenId: string | null }) {
-  const [open, setOpen] = useState<string | null>(null)
+/** One feature on one line: Place buttons for an area, name, one-liner. A click opens the full text in a pop-over. */
+function FeatureLine({ f, casterTokenId }: { f: StatBlockFeature; casterTokenId: string | null }) {
+  const [open, setOpen] = useState(false)
   const place = useContext(PlaceEffectContext)
   return (
-    <ul className="proto-actions">
-      {list.map((f) => (
-        <li key={f.name} onClick={() => setOpen(open === f.name ? null : f.name)} title="Click for the full text">
-          {place && (
-            <span onClick={(e) => e.stopPropagation()}>
-              <PlaceButtons feature={f} onPlace={(effect) => place(effect, casterTokenId)} />
-            </span>
-          )}
-          <b>{f.name}</b>
-          <span className="muted"> {oneLiner(f.text)}</span>
-          {open === f.name && <div className="proto-full">{f.text}</div>}
-        </li>
-      ))}
-    </ul>
+    <div className="proto-line" onClick={() => setOpen(!open)} title={f.text}>
+      {place && (
+        <span onClick={(e) => e.stopPropagation()}>
+          <PlaceButtons feature={f} onPlace={(effect) => place(effect, casterTokenId)} />
+        </span>
+      )}
+      <b>{f.name}</b>
+      <span className="muted"> {oneLiner(f.text)}</span>
+      {open && (
+        <div className="proto-pop" onClick={(e) => (e.stopPropagation(), setOpen(false))}>
+          <b>{f.name}.</b> {f.text}
+        </div>
+      )}
+    </div>
   )
 }
 
-function Column({ title, extra, children }: { title: string; extra?: ReactNode; children: ReactNode }) {
+const ROW_PX = 22
+const HEADING_PX = 22
+
+/**
+ * A section of the banner: as many one-line rows as fit in `height` (the Combatant column's height), then a new column
+ * to the right. It grows sideways, never taller.
+ */
+function FlowSection({ title, extra, height, children }: { title: string; extra?: ReactNode; height: number; children: ReactNode[] }) {
+  const rows = Math.max(1, Math.floor((height - HEADING_PX) / ROW_PX))
   return (
-    <section className="proto-col" aria-label={title}>
+    <section className="proto-sec" aria-label={title}>
       <h4>
         {title} {extra}
       </h4>
-      {children}
+      <div className="proto-flow" style={{ gridTemplateRows: `repeat(${rows}, ${ROW_PX}px)` }}>
+        {children}
+      </div>
     </section>
   )
 }
 
-// --- Variant F: the Turn banner under the top bar ---------------------------------------------------------------------
+const lines = (list: StatBlockFeature[] | undefined, casterTokenId: string | null, keyPrefix: string) =>
+  (list ?? []).map((f) => <FeatureLine key={`${keyPrefix}-${f.name}`} f={f} casterTokenId={casterTokenId} />)
+const sub = (key: string, label: ReactNode) => (
+  <div key={key} className="proto-sub">
+    {label}
+  </div>
+)
+
+// --- Variant F: the Turn banner above the Map, between the Combat Tracker and the right panel -------------------------
 export function TurnBannerF({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
   const variant = useTurnVariant()
+  const whoRef = useRef<HTMLElement>(null)
+  const [height, setHeight] = useState(110)
+  useLayoutEffect(() => {
+    const el = whoRef.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setHeight(Math.max(88, el.offsetHeight)))
+    observer.observe(el)
+    return () => observer.disconnect()
+  })
   const active = model.combat ? activeOf(model) : null
   if (variant !== 'F' || !model.combat || !active) return null
   const { c, token } = active
   const s = token?.statBlock
+  const id = token?.id ?? null
   const isMonster = c.kind === 'monster'
   const legendary = model.combat.combatants.filter((x) => x.legendary && !x.dead)
   const lair = model.combat.combatants.find((x) => x.kind === 'lair' && x.lair)
-  const sub = (label: string, list?: StatBlockFeature[]) =>
-    list?.length ? (
-      <>
-        <div className="proto-sub">{label}</div>
-        <FeatureLines list={list} casterTokenId={token?.id ?? null} />
-      </>
-    ) : null
+  const actions = [
+    ...lines(s?.actions, id, 'a'),
+    ...(s?.bonusActions?.length ? [sub('sb', 'Bonus actions'), ...lines(s.bonusActions, id, 'b')] : []),
+    ...(s?.reactions?.length ? [sub('sr', 'Reactions'), ...lines(s.reactions, id, 'r')] : []),
+  ]
   return (
-    // Keyed by the active Combatant, so every column starts scrolled to the top on a new turn.
+    // Keyed by the active Combatant, so pop-overs close on a new turn.
     <div className="proto-banner" key={c.id} role="region" aria-label="Turn banner">
-      <section className="proto-col proto-who">
+      <section className="proto-who" ref={whoRef}>
         <div className="muted small">Round {model.combat.round}</div>
         <div className="proto-name">{c.name}</div>
         {isMonster && (
@@ -156,41 +183,40 @@ export function TurnBannerF({ model, dispatch }: { model: DmScreenModel; dispatc
         <Conditions c={c} model={model} />
       </section>
       {isMonster && (
-        <Column title="Actions">
-          {s?.actions?.length ? <FeatureLines list={s.actions} casterTokenId={token?.id ?? null} /> : <div className="muted small">None.</div>}
-          {sub('Bonus actions', s?.bonusActions)}
-          {sub('Reactions', s?.reactions)}
-        </Column>
+        <FlowSection title="Actions" height={height}>
+          {actions.length ? actions : [<div key="none" className="muted small">None.</div>]}
+        </FlowSection>
       )}
       {isMonster && !!s?.traits?.length && (
-        <Column title="Traits">
-          <FeatureLines list={s.traits} casterTokenId={token?.id ?? null} />
-        </Column>
+        <FlowSection title="Traits" height={height}>
+          {lines(s.traits, id, 't')}
+        </FlowSection>
       )}
       {legendary.length > 0 && (
-        <Column title="Legendary actions">
-          {legendary.map((x) => {
+        <FlowSection title="Legendary" height={height}>
+          {legendary.flatMap((x) => {
             const t = model.tokens.find((k) => k.id === x.tokenId) ?? null
-            return (
-              <div key={x.id} className={x.active ? 'proto-own-turn' : undefined} title={x.active ? 'Its own turn: legendary actions are taken at the end of other creatures’ turns' : undefined}>
-                <div className="proto-sub">
-                  {x.name} <LegendaryCounter combatant={x} legendary={x.legendary!} dispatch={dispatch} />
+            const own = x.active ? ' proto-own-turn' : ''
+            return [
+              <div key={`h${x.id}`} className={`proto-sub${own}`} title={x.active ? 'Its own turn: legendary actions are taken at the end of other creatures’ turns' : undefined}>
+                {x.name} <LegendaryCounter combatant={x} legendary={x.legendary!} dispatch={dispatch} />
+              </div>,
+              ...(t?.statBlock.legendaryActions ?? []).map((f) => (
+                <div key={`${x.id}-${f.name}`} className={own.trim() || undefined}>
+                  <FeatureLine f={f} casterTokenId={t?.id ?? null} />
                 </div>
-                <FeatureLines list={t?.statBlock.legendaryActions ?? []} casterTokenId={t?.id ?? null} />
-              </div>
-            )
+              )),
+            ]
           })}
-        </Column>
+        </FlowSection>
       )}
       {lair && (
-        <Column title="Lair actions" extra={<UsedTick label="Used this round" name={lair.name} used={lair.lair!.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />}>
-          {lair.lair!.groups.map((g) => (
-            <div key={g.name ?? ''}>
-              <div className="proto-sub">{g.name ?? 'This place'}</div>
-              <FeatureLines list={g.actions} casterTokenId={g.tokenId} />
-            </div>
-          ))}
-        </Column>
+        <FlowSection title="Lair" height={height} extra={<UsedTick label="Used this round" name={lair.name} used={lair.lair!.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />}>
+          {lair.lair!.groups.flatMap((g) => [
+            ...(lair.lair!.groups.length > 1 || g.name ? [sub(`g${g.name ?? ''}`, g.name ?? 'This place')] : []),
+            ...lines(g.actions, g.tokenId, `l${g.name ?? ''}`),
+          ])}
+        </FlowSection>
       )}
     </div>
   )
