@@ -27,7 +27,7 @@ import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { describeUnsent } from './unsentText'
-import { TopBarTurnF, TurnBannerC, TurnCardA, TurnVariantSwitcher, turnOpensDetail, useTurnVariant } from './TurnChangePrototype'
+import { TurnBannerF, TurnVariantSwitcher, turnOpensDetail } from './TurnChangePrototype'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -531,7 +531,6 @@ export function App() {
 
   const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
-  const turnVariant = useTurnVariant() // PROTOTYPE
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
   /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
@@ -539,7 +538,6 @@ export function App() {
   return (
     <div className="app">
       <header className="toolbar">
-        {model && <PlaceEffectContext.Provider value={placeEffect}><TopBarTurnF model={model} dispatch={dispatch} /></PlaceEffectContext.Provider> /* PROTOTYPE */}
         <div className="tools">
           <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as`}>
             <Folder size={18} />
@@ -609,11 +607,11 @@ export function App() {
         </div>
       </header>
       <LibrarySpellsContext.Provider value={librarySpells}>
+      {model && <PlaceEffectContext.Provider value={placeEffect}><TurnBannerF model={model} dispatch={dispatch} /></PlaceEffectContext.Provider> /* PROTOTYPE */}
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
         {tracker.open && model && (
           <>
-            <PlaceEffectContext.Provider value={placeEffect /* PROTOTYPE: Place buttons in the tracker */}>
             <CombatTracker
               model={model}
               dispatch={dispatch}
@@ -626,14 +624,10 @@ export function App() {
               onClose={() => setTracker(closeTracker())}
               width={panelWidths.combatTracker}
             />
-            </PlaceEffectContext.Provider>
             {resizer('combatTracker')}
           </>
         )}
         <div className="map-area" ref={mapAreaRef}>
-          {/* PROTOTYPE: turn-change variants A and C */}
-          {model && turnVariant === 'A' && !detail && <TurnCardA model={model} dispatch={dispatch} onOpenFull={(id) => setSelection(selectToken(id))} />}
-          {model && turnVariant === 'C' && <TurnBannerC model={model} dispatch={dispatch} onOpenFull={(id) => setSelection(selectToken(id))} />}
           {detail && model && (
             <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
               <div className="detail-window" style={{ width: panelWidths.detailWindow }}>
