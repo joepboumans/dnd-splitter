@@ -27,7 +27,7 @@ import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { describeUnsent } from './unsentText'
-import { TurnBannerC, TurnCardA, TurnVariantSwitcher, turnOpensDetail, useTurnVariant } from './TurnChangePrototype'
+import { TopBarTurnF, TurnBannerC, TurnCardA, TurnVariantSwitcher, turnOpensDetail, useTurnVariant } from './TurnChangePrototype'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -539,6 +539,7 @@ export function App() {
   return (
     <div className="app">
       <header className="toolbar">
+        {model && <PlaceEffectContext.Provider value={placeEffect}><TopBarTurnF model={model} dispatch={dispatch} /></PlaceEffectContext.Provider> /* PROTOTYPE */}
         <div className="tools">
           <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as`}>
             <Folder size={18} />

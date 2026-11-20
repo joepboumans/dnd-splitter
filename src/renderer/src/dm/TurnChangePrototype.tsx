@@ -2,25 +2,27 @@
 // Variants of what Next/Previous show the DM, on the real DM Screen, switchable via `?variant=` and the bar at the
 // bottom (Alt+←/→). `now` is today's behaviour (the Detail window opens, also for PCs); the others never auto-open it.
 // D and E are B/C hybrids asked for after the first round: C's header bar, moved to the top of the Combat Tracker.
+// F is E (sections as tabs) moved into the app's top bar, plus Legendary and Lair tabs on every turn.
 // Not for production: the switcher only renders in dev builds, and none of this is tested.
 import './TurnChangePrototype.css'
 import { ChevronDown, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react'
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import type { StatBlockFeature } from '../../../core/library'
 import type { CombatantView, ConditionView, DmScreenModel, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { HpBox } from './combatControls'
+import { HpBox, LegendaryCounter, UsedTick } from './combatControls'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
 
-export const TURN_VARIANTS = ['now', 'A', 'B', 'C', 'D', 'E'] as const
+export const TURN_VARIANTS = ['now', 'A', 'B', 'C', 'D', 'E', 'F'] as const
 export type TurnVariant = (typeof TURN_VARIANTS)[number]
-const NAMES: Record<TurnVariant, string> = { now: 'Today: Detail window opens', A: 'Turn card', B: 'Active row expands', C: 'Turn banner', D: 'Tracker header + action list', E: 'Tracker header + tabs' }
+const NAMES: Record<TurnVariant, string> = { now: 'Today: Detail window opens', A: 'Turn card', B: 'Active row expands', C: 'Turn banner', D: 'Tracker header + action list', E: 'Tracker header + tabs', F: 'Top bar + tabs, Legendary & Lair' }
 
 // --- variant state: the URL's ?variant=, reload-stable ------------------------------------------------------------
 const listeners = new Set<() => void>()
 function read(): TurnVariant {
   const v = new URLSearchParams(location.search).get('variant')
-  return (TURN_VARIANTS as readonly string[]).includes(v ?? '') ? (v as TurnVariant) : 'D'
+  return (TURN_VARIANTS as readonly string[]).includes(v ?? '') ? (v as TurnVariant) : 'F'
 }
 function write(v: TurnVariant) {
   const params = new URLSearchParams(location.search)
@@ -94,17 +96,21 @@ function Conditions({ c, model }: { c: CombatantView; model: DmScreenModel }) {
 }
 
 function ActionList({ token, compact, only }: { token: TokenView | null; compact?: boolean; only?: SectionKey[] }) {
+  return <FeatureLines list={features(token, only)} casterTokenId={token?.id ?? null} compact={compact} />
+}
+
+/** One-liners for features, each with the Stat Block's Place buttons for an area; a click shows the full text. */
+function FeatureLines({ list, casterTokenId, compact }: { list: (StatBlockFeature & { section?: string })[]; casterTokenId: string | null; compact?: boolean }) {
   const [open, setOpen] = useState<string | null>(null)
   const place = useContext(PlaceEffectContext)
-  const list = features(token, only)
   if (!list.length) return <div className="muted small">No actions.</div>
   return (
     <ul className={`proto-actions${compact ? ' compact' : ''}`}>
       {list.map((f) => (
         <li key={f.section + f.name} onClick={(e) => (e.stopPropagation(), setOpen(open === f.name ? null : f.name))} title="Click for the full text">
-          {place && token && (
+          {place && (
             <span onClick={(e) => e.stopPropagation()}>
-              <PlaceButtons feature={f} onPlace={(effect) => place(effect, token.id)} />
+              <PlaceButtons feature={f} onPlace={(effect) => place(effect, casterTokenId)} />
             </span>
           )}
           <b>{f.name}</b>
@@ -294,6 +300,102 @@ export function TrackerTurnHeader({ model, dispatch }: { model: DmScreenModel; d
           </div>
           <ActionList token={token} compact only={[tabs.some(([k]) => k === tab) ? tab : (tabs[0]?.[0] ?? 'actions')]} />
         </>
+      )}
+    </div>
+  )
+}
+
+/** The drop-down starts at the Map's left edge, so it never covers the Combat Tracker's Round/Previous/Next. */
+function dropLeft(): number {
+  const map = document.querySelector('.map-area')?.getBoundingClientRect().left ?? 0
+  const bar = document.querySelector('.proto-f')?.getBoundingClientRect().left ?? 0
+  return Math.max(0, map - bar)
+}
+
+// --- Variant F: E in the app's top bar, with Legendary and Lair tabs on every turn ------------------------------------
+type TopTab = SectionKey | 'legendary' | 'lair'
+export function TopBarTurnF({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+  const variant = useTurnVariant()
+  const [tab, setTab] = useState<TopTab | null>('actions')
+  const active = model.combat ? activeOf(model) : null
+  const activeId = active?.c.id
+  const isMonster = active?.c.kind === 'monster'
+  // A monster's turn opens its Actions; a PC's or the Lair's closes the monster tabs (Legendary/Lair stay if open).
+  useEffect(() => {
+    setTab((t) => (isMonster ? 'actions' : t === 'legendary' || t === 'lair' ? t : null))
+  }, [activeId, isMonster])
+  if (variant !== 'F' || !model.combat || !active) return null
+  const { c, token } = active
+  const s = token?.statBlock
+  const own = isMonster ? SECTIONS.filter(([k]) => k !== 'legendaryActions' && (s?.[k]?.length ?? 0) > 0) : []
+  const legendary = model.combat.combatants.filter((x) => x.legendary && !x.dead)
+  const lair = model.combat.combatants.find((x) => x.kind === 'lair' && x.lair)
+  const pick = (t: TopTab) => setTab(tab === t ? null : t)
+  return (
+    <div className="proto-f">
+      <div className="proto-f-bar">
+        <b>{c.name}</b>
+        {isMonster && (
+          <>
+            <span>AC {s?.ac}</span>
+            <span>
+              HP {c.hp?.current}/{c.hp?.max}
+              {c.hp && c.hp.temp > 0 && ` +${c.hp.temp}`}
+            </span>
+            {token && <HpBox tokenId={token.id} name={c.name} dispatch={dispatch} />}
+            <span className="muted small">{s?.speed}</span>
+            {c.reactionUsed === false && <span className="muted small">reaction ready</span>}
+          </>
+        )}
+        {c.kind === 'pc' && <span className="muted small">PC's turn</span>}
+        {c.kind === 'lair' && <span className="muted small">Lair's turn</span>}
+        <Conditions c={c} model={model} />
+        <span className="proto-tabs proto-f-tabs" role="tablist">
+          {own.map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>
+              {label} <span className="muted small">{s![k]!.length}</span>
+            </button>
+          ))}
+          {(legendary.length > 0 || lair) && own.length > 0 && <span className="proto-f-sep" />}
+          {legendary.length > 0 && (
+            <button role="tab" aria-selected={tab === 'legendary'} className={tab === 'legendary' ? 'on' : ''} onClick={() => pick('legendary')}>
+              Legendary <span className="muted small">{legendary.reduce((n, x) => n + x.legendary!.perRound - x.legendary!.used, 0)} left</span>
+            </button>
+          )}
+          {lair && (
+            <button role="tab" aria-selected={tab === 'lair'} className={tab === 'lair' ? 'on' : ''} onClick={() => pick('lair')}>
+              Lair {lair.lair!.used && <span className="muted small">used</span>}
+            </button>
+          )}
+        </span>
+      </div>
+      {tab && (
+        <div className="proto-f-drop" style={{ left: dropLeft() }}>
+          {tab === 'legendary' &&
+            legendary.map((x) => {
+              const t = model.tokens.find((k) => k.id === x.tokenId) ?? null
+              return (
+                <section key={x.id}>
+                  <h4>
+                    {x.name} <LegendaryCounter combatant={x} legendary={x.legendary!} dispatch={dispatch} />
+                  </h4>
+                  <FeatureLines list={t?.statBlock.legendaryActions ?? []} casterTokenId={t?.id ?? null} compact />
+                </section>
+              )
+            })}
+          {tab === 'lair' && lair && (
+            <>
+              <UsedTick label="Used this round" name={lair.name} used={lair.lair!.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
+              {lair.lair!.groups.map((g) => (
+                <section key={g.name ?? ''}>
+                  <h4>{g.name ?? 'This place'}</h4>
+                  <FeatureLines list={g.actions} casterTokenId={g.tokenId} compact />
+                </section>
+              ))}
+            </>
+          )}
+          {tab !== 'legendary' && tab !== 'lair' && own.some(([k]) => k === tab) && <ActionList token={token} compact only={[tab]} />}
+        </div>
       )}
     </div>
   )
