@@ -12,6 +12,8 @@ import { drawMarkers } from '../render/markers'
 import { TokenLayer } from '../render/tokens'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
+import { StripLookPrototype } from './StripLookPrototype'
+import { stripEdgeOf } from '../../../core/turnOrderStrip'
 import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
 
 declare global {
@@ -53,6 +55,8 @@ async function start() {
   const viewport = new ViewportTransition()
   const fades = new MarkerFades()
   const strip = new TurnOrderStrip()
+  // PROTOTYPE: always on, on this throwaway branch only.
+  const prototype: StripLookPrototype | null = new StripLookPrototype()
 
   /** The Turn Order Strip on its edge of the Player Display, which is letterboxed when Windowed. */
   function drawStrip() {
@@ -63,6 +67,11 @@ async function start() {
     const height = display.heightPx * fit
     const box: Box = { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }
     // Sized in inches at Table Scale, whatever the Player Zoom.
+    if (prototype) {
+      // PROTOTYPE (prototype/strip-look): fake Combatants on every Player Screen, Combat or not.
+      strip.draw(null, box, fit, 1)
+      return prototype.draw(box, fit, pixelsPerInch(display), model.combat?.edge ?? stripEdgeOf(display), model.combat?.flipped ?? display.stripFlipped === true)
+    }
     strip.draw(model.combat, box, fit, pixelsPerInch(display))
   }
 
