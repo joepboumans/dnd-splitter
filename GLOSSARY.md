@@ -236,9 +236,15 @@ _Avoid_: Concentration condition
 
 **Turn Order Strip**:
 The hand of cards on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
-Descriptions and Condition icons while Combat is active. Cards sit half off the screen and the active one slides out;
-its text can be flipped to face the other side of the table. It stays on that edge when the Player Viewport rotates.
+Descriptions and the Conditions players see while Combat is active. Each card's colour band tells PCs (each in its own
+colour), enemies and Friendly monsters apart. Cards sit half off the screen and the active one slides out; its text can
+be flipped to face the other side of the table. It stays on that edge when the Player Viewport rotates.
 _Avoid_: Initiative bar, sidebar
+
+**Friendly**:
+A monster Combatant, or a whole Group, fighting on the players' side. Players see it marked as such on the Turn Order
+Strip.
+_Avoid_: Ally, neutral, companion
 
 **Combat Tracker**:
 The list on the left of the DM Screen with a row for every Token and PC, at all times. During Combat it is the turn
