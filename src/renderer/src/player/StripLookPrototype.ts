@@ -68,9 +68,11 @@ const HEALTH_COLOUR: Record<Health, string> = {
 const ORDER: Health[] = ['Healthy', 'Hurt', 'Bloodied', 'Looking Rough', 'Dead']
 const CONC = '◎'
 
-const VARIANTS = ['A', 'B', 'C'] as const
+const VARIANTS = ['D', 'E', 'A', 'B', 'C'] as const
 type Variant = (typeof VARIANTS)[number]
 const NAMES: Record<Variant, string> = {
+  D: 'A + NPC card in its bright health colour + B Groups',
+  E: 'A + NPC card in a deep health tint (as C) + B Groups',
   A: 'Bright cards, colour band on top',
   B: 'Solid edge rail, PCs filled with colour',
   C: 'Shaped cards, health tints the card, condition lines',
@@ -144,6 +146,24 @@ const STYLE = `
 .slp.C .member { display: flex; justify-content: space-between; padding: 0 0.2em; border-radius: 0.2em; }
 .slp.C .member.on { outline: 0.12em solid #ffcc00; }
 
+
+/* ---------- D/E: A's cards; NPC cards take their health colour; Groups as in B ---------- */
+.slp.D .card, .slp.E .card { background: #fbf6e9; color: #1d1a14; border: 0.08em solid #1d1a14; border-radius: 0.35em; box-shadow: 0 0.1em 0.4em rgba(0,0,0,0.7); }
+.slp.D .card .band, .slp.E .card .band { position: absolute; left: 0; right: 0; top: 0; height: 0.32em; }
+.slp.D .card.round, .slp.E .card.round { background: #1d1a14; color: #fbf6e9; font-weight: 800; }
+.slp.D .card[aria-current], .slp.E .card[aria-current] { outline: 0.18em solid #ffcc00; outline-offset: -0.18em; }
+.slp.D .face, .slp.E .face { padding-top: 0.4em; }
+.slp.D .health, .slp.E .health { font-size: 0.8em; font-weight: 700; }
+.slp.E .card.monster { color: #fff; }
+.slp.D .b, .slp.E .b { display: inline-flex; align-items: center; gap: 0.05em; font-size: 0.72em; line-height: 1; padding: 0.1em 0.25em; border-radius: 0.6em; background: #1d1a14; color: #fff; white-space: nowrap; }
+.slp.D .b.custom, .slp.E .b.custom { background: #2f4f7a; }
+.slp.D .b sup, .slp.E .b sup { font-size: 0.8em; font-weight: 800; }
+.slp.D .b .own, .slp.E .b .own { opacity: 0.85; font-size: 0.85em; }
+.slp.D .conc, .slp.E .conc { font-weight: 900; }
+.slp.D .card.group, .slp.E .card.group { background: #1b1b1b; color: #fff; border-color: #9a9a9a; }
+.slp.D .members, .slp.E .members { font-size: 0.78em; width: 100%; display: flex; flex-direction: column; gap: 0.04em; }
+.slp.D .member, .slp.E .member { display: flex; justify-content: space-between; gap: 0.2em; padding: 0 0.2em; border-left: 0.25em solid transparent; }
+.slp.D .member .b, .slp.E .member .b { background: rgba(255,255,255,0.18); }
 .slp-bar { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 10; background: #ff2d95; color: #fff; font: 600 14px system-ui, sans-serif; padding: 6px 14px; border-radius: 999px; box-shadow: 0 2px 10px rgba(0,0,0,0.6); display: flex; gap: 12px; align-items: center; }
 .slp-bar button { all: unset; cursor: pointer; padding: 0 6px; font-size: 16px; }
 .slp-bar small { opacity: 0.85; font-weight: 400; }
@@ -170,7 +190,7 @@ export class StripLookPrototype {
   private rail = el('div', 'rail')
   private list = el('ol')
   private bar = el('div', 'slp-bar')
-  private variant: Variant = (localStorage.getItem('slp-variant') as Variant) || 'A'
+  private variant: Variant = (VARIANTS.includes(localStorage.getItem('slp-variant') as Variant) ? (localStorage.getItem('slp-variant') as Variant) : 'D')
   private size = Number(localStorage.getItem('slp-size')) || 1
   private active = 1
   private flash = new Map<string, 'flash-worse' | 'flash-better'>()
@@ -267,6 +287,26 @@ export class StripLookPrototype {
     if (fl) card.classList.add(fl)
     if (e.kind !== 'group' && e.health === 'Dead') card.classList.add('dead')
     const pcColour = e.kind === 'pc' ? (e.colour ?? DEFAULT_PC) : null
+
+    if (v === 'D' || v === 'E') {
+      if (e.kind === 'group') {
+        face.append(el('span', 'name', e.name), this.membersB(e.members))
+        return
+      }
+      const band = el('div', 'band')
+      card.prepend(band)
+      if (pcColour) {
+        band.style.background = pcColour
+        card.style.borderColor = pcColour
+      } else if (e.kind === 'lair') band.style.background = '#444'
+      if (e.health) card.style.background = v === 'D' ? HEALTH_COLOUR[e.health] : tint(HEALTH_COLOUR[e.health])
+      const name = el('span', 'name', e.name)
+      if (e.concentrating) name.append(el('span', 'conc', ` ${CONC}`))
+      face.append(name)
+      if (e.health) face.append(el('span', 'health', e.health))
+      if (e.conditions.length) face.append(this.badgesA(e.conditions))
+      return
+    }
 
     if (v === 'A') {
       const band = el('div', 'band')
