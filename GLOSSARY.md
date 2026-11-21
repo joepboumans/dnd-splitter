@@ -214,9 +214,25 @@ The word players see for a monster's HP: Healthy (90% or more), Hurt (below 90%)
 _Avoid_: HP bar, health status, Defeated
 
 **Condition**:
-One of the 15 5e conditions, or a free-text tag, on a Combatant. It can end at the start or end of a chosen Combatant's
-turn after a number of Rounds. Players see only the 5e conditions, as icons.
+One of the 15 5e conditions, a Custom Condition or a tag, on a Combatant. It can end at the start or end of a chosen
+Combatant's turn after a number of Rounds; until then it shows how many of those turns are left. Players see the 5e
+conditions and Custom Conditions on the Combatants they can see, never tags.
 _Avoid_: Status, effect, buff
+
+**Custom Condition**:
+A Condition the DM names, with an optional one-line description, that players see. Once used it is kept for reuse in
+every Project, and a Project carries the ones it uses.
+_Avoid_: Custom status, homebrew condition
+
+**Tag**:
+A one-off free-text note the DM puts on a Combatant as a Condition. Only the DM sees it, and it is not kept for reuse.
+_Avoid_: Note, label, Custom Condition
+
+**Concentrating**:
+The mark on a Combatant that is holding a concentration spell, at most one at a time, optionally naming the spell and
+ending like a Condition. Players see only that it is there. Damage to a Concentrating monster reminds the DM of the
+Concentration save it calls for.
+_Avoid_: Concentration condition
 
 **Turn Order Strip**:
 The hand of cards on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
