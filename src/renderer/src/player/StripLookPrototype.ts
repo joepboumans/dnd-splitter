@@ -19,6 +19,8 @@ interface Cond {
 }
 interface Fake {
   id: string
+  /** A friendly NPC: green band instead of red. */
+  friendly?: boolean
   kind: 'pc' | 'monster' | 'lair'
   name: string
   health: Health | null
@@ -29,12 +31,15 @@ interface Fake {
 interface FakeGroup {
   id: string
   kind: 'group'
+  friendly?: boolean
   name: string
   members: Fake[]
 }
 type Entry = Fake | FakeGroup
 
 const DEFAULT_PC = '#3d8bfd'
+const NPC_BAND = '#b3261e'
+const FRIENDLY_BAND = '#0f7a3a'
 const c5 = (glyph: string, name: string, turnsLeft: number | null = null, edge: Cond['edge'] = null, owner: string | null = null): Cond => ({ glyph, name, turnsLeft, edge, owner })
 const cc = (name: string, turnsLeft: number | null = null, edge: Cond['edge'] = null, owner: string | null = null): Cond => ({ glyph: null, name, turnsLeft, edge, owner })
 
@@ -54,7 +59,7 @@ const ENTRIES: Entry[] = [
   },
   { id: 'm1', kind: 'monster', name: 'M1', health: 'Looking Rough', concentrating: true, conditions: [cc('Hexed', 3, 'end', 'Kael'), c5('✷', 'Stunned', 1, 'start')] },
   { id: 'kael', kind: 'pc', name: 'Kael', health: null, colour: '#2fbf71', conditions: [c5('⛓', 'Restrained', 2, 'end', 'M1')] },
-  { id: 'wolf', kind: 'monster', name: 'W1', health: 'Healthy', conditions: [] },
+  { id: 'wolf', kind: 'monster', name: 'Guard', friendly: true, health: 'Bloodied', conditions: [] },
   { id: 'lair', kind: 'lair', name: 'Lair', health: null, conditions: [] },
 ]
 
@@ -149,10 +154,11 @@ const STYLE = `
 
 /* ---------- D/E: A's cards; NPC cards take their health colour; Groups as in B ---------- */
 .slp.D .card, .slp.E .card { background: #fbf6e9; color: #1d1a14; border: 0.08em solid #1d1a14; border-radius: 0.35em; box-shadow: 0 0.1em 0.4em rgba(0,0,0,0.7); }
-.slp.D .card .band, .slp.E .card .band { position: absolute; left: 0; right: 0; top: 0; height: 0.32em; }
+.slp.D .card .band, .slp.E .card .band { position: absolute; left: 0; right: 0; top: 0; height: 0.45em; border-bottom: 0.07em solid #1d1a14; }
+.slp.D .card:not(.round), .slp.E .card:not(.round) { border-width: 0.14em; }
 .slp.D .card.round, .slp.E .card.round { background: #1d1a14; color: #fbf6e9; font-weight: 800; }
 .slp.D .card[aria-current], .slp.E .card[aria-current] { outline: 0.18em solid #ffcc00; outline-offset: -0.18em; }
-.slp.D .face, .slp.E .face { padding-top: 0.4em; }
+.slp.D .face, .slp.E .face { padding-top: 0.5em; }
 .slp.D .health, .slp.E .health { font-size: 0.8em; font-weight: 700; }
 .slp.E .card.monster { color: #fff; }
 .slp.D .b, .slp.E .b { display: inline-flex; align-items: center; gap: 0.05em; font-size: 0.72em; line-height: 1; padding: 0.1em 0.25em; border-radius: 0.6em; background: #1d1a14; color: #fff; white-space: nowrap; }
@@ -289,16 +295,15 @@ export class StripLookPrototype {
     const pcColour = e.kind === 'pc' ? (e.colour ?? DEFAULT_PC) : null
 
     if (v === 'D' || v === 'E') {
+      const band = el('div', 'band')
+      card.prepend(band)
+      const side = pcColour ?? (e.kind === 'lair' ? '#444' : e.friendly ? FRIENDLY_BAND : NPC_BAND)
+      band.style.background = side
+      card.style.borderColor = side
       if (e.kind === 'group') {
         face.append(el('span', 'name', e.name), this.membersB(e.members))
         return
       }
-      const band = el('div', 'band')
-      card.prepend(band)
-      if (pcColour) {
-        band.style.background = pcColour
-        card.style.borderColor = pcColour
-      } else if (e.kind === 'lair') band.style.background = '#444'
       if (e.health) card.style.background = v === 'D' ? HEALTH_COLOUR[e.health] : tint(HEALTH_COLOUR[e.health])
       const name = el('span', 'name', e.name)
       if (e.concentrating) name.append(el('span', 'conc', ` ${CONC}`))

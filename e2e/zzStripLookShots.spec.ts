@@ -20,7 +20,7 @@ test('strip look shots', () =>
     await player.setViewportSize({ width: 1600, height: 900 })
     await player.waitForTimeout(800)
     await player.evaluate(() => { localStorage.setItem('slp-variant', 'A'); localStorage.setItem('slp-size', '1') })
-    for (const v of ['D', 'E']) {
+    for (const v of ['D']) {
       for (const size of [1, 2]) {
         await player.evaluate(({ v, size }) => { localStorage.setItem('slp-variant', v); localStorage.setItem('slp-size', String(size)) }, { v, size })
         await player.reload()
