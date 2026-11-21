@@ -157,7 +157,13 @@ const STYLE = `
 .slp.D .card .band, .slp.E .card .band { position: absolute; left: 0; right: 0; top: 0; height: 0.45em; border-bottom: 0.07em solid #1d1a14; }
 .slp.D .card:not(.round), .slp.E .card:not(.round) { border-width: 0.14em; }
 .slp.D .card.round, .slp.E .card.round { background: #1d1a14; color: #fbf6e9; font-weight: 800; }
-.slp.D .card[aria-current], .slp.E .card[aria-current] { outline: 0.18em solid #ffcc00; outline-offset: -0.18em; }
+.slp.D .card[aria-current], .slp.E .card[aria-current] { outline: 0.22em solid #000; outline-offset: 0; box-shadow: 0 0 0.6em 0.15em rgba(0,0,0,0.9); }
+.slp.D .face, .slp.E .face { align-items: stretch; }
+.slp.D .name, .slp.D .health, .slp.E .name, .slp.E .health { text-align: center; }
+.slp.D .lines, .slp.E .lines { display: flex; flex-direction: column; gap: 0.02em; font-size: 0.66em; line-height: 1.12; text-align: left; }
+.slp.D .line, .slp.E .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slp.D .line .n, .slp.E .line .n { font-weight: 800; }
+.slp.D .line.custom .t, .slp.E .line.custom .t { font-style: italic; }
 .slp.D .face, .slp.E .face { padding-top: 0.5em; }
 .slp.D .health, .slp.E .health { font-size: 0.8em; font-weight: 700; }
 .slp.E .card.monster { color: #fff; }
@@ -309,7 +315,7 @@ export class StripLookPrototype {
       if (e.concentrating) name.append(el('span', 'conc', ` ${CONC}`))
       face.append(name)
       if (e.health) face.append(el('span', 'health', e.health))
-      if (e.conditions.length) face.append(this.badgesA(e.conditions))
+      if (e.conditions.length) face.append(this.linesC(e.conditions))
       return
     }
 
@@ -370,17 +376,20 @@ export class StripLookPrototype {
     if (e.concentrating) top.append(el('span', 'conc', CONC))
     face.append(top)
     if (e.health) face.append(el('span', 'health', e.health))
-    if (e.conditions.length) {
-      const lines = el('div', 'lines')
-      for (const c of e.conditions) {
-        const line = el('div', `line ${c.glyph ? '' : 'custom'}`)
-        line.append(el('span', 'n', `${c.glyph ?? '✦'} `), el('span', 't', c.name))
-        const ends = endsText(c, false)
-        if (ends) line.append(el('span', '', ` · ${ends}`))
-        lines.append(line)
-      }
-      face.append(lines)
+    if (e.conditions.length) face.append(this.linesC(e.conditions))
+  }
+
+  /** C's Conditions: one written-out line each, "☠ Poisoned · 2 end Tom". */
+  private linesC(conds: Cond[]) {
+    const lines = el('div', 'lines')
+    for (const c of conds) {
+      const line = el('div', `line ${c.glyph ? '' : 'custom'}`)
+      line.append(el('span', 'n', `${c.glyph ?? '✦'} `), el('span', 't', c.name))
+      const ends = endsText(c, false)
+      if (ends) line.append(el('span', '', ` · ${ends}`))
+      lines.append(line)
     }
+    return lines
   }
 
   private badgesA(conds: Cond[]) {
