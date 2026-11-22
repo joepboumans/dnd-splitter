@@ -33,6 +33,11 @@ export function selectMarker(markerId: string): Selection {
   return { areaIds: [], markerId }
 }
 
+/** Every selected Token: `tokenIds`, or the one `tokenId`, or none. */
+export function selectedTokenIds(selection: Selection): string[] {
+  return selection.tokenIds ?? (selection.tokenId ? [selection.tokenId] : [])
+}
+
 /** Only the given Token selected. */
 export function selectToken(tokenId: string): Selection {
   return { areaIds: [], markerId: null, tokenId }

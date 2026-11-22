@@ -1,6 +1,6 @@
 import type { Command } from '../../../core/types'
 import type { SquarePosition } from '../../../core/grid'
-import type { Selection } from './selectTool'
+import { selectedTokenIds, type Selection } from './selectTool'
 import type { Tool } from './tools/rail'
 
 /** What an arrow key moves one Square: the Player Viewport, the selected Tokens and Effect Marker, or the DM's view. */
@@ -24,7 +24,7 @@ export function arrowMove(key: string, tool: Tool, selection: Selection): ArrowM
   const by = DIRECTIONS[key]
   if (!by) return null
   if (tool === 'viewport') return { kind: 'playerViewport', by }
-  const tokenIds = selection.tokenIds ?? (selection.tokenId ? [selection.tokenId] : [])
+  const tokenIds = selectedTokenIds(selection)
   const markerId = selection.markerId ?? null
   if (tokenIds.length > 0 || markerId) return { kind: 'selection', command: { type: 'nudge', tokenIds, markerId, by } }
   return { kind: 'pan', by }
