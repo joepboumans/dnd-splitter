@@ -121,6 +121,10 @@ _Avoid_: Tag, initials
 The picture of a Stat Block, shrunk to at most 512 px and stored as WebP. The Library holds one per Stat Block and a Project holds one per Stat Block it uses, however many Tokens share it.
 _Avoid_: Portrait, avatar, artwork
 
+**Path**:
+The route the DM plans for a Token, waypoint by waypoint, measured in feet with every second diagonal Square counting 10 ft. On the next Send, players see the Token travel along it.
+_Avoid_: Route, trail, movement line
+
 **Stack picker**:
 The small list that opens on the DM Screen when a click lands on more than one Token or Effect Marker, to choose which one is meant. It lists both kinds: Tokens first on a plain click, Effect Markers first on an Alt+click.
 _Avoid_: Menu, popup, chooser
