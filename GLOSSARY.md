@@ -66,7 +66,7 @@ _Avoid_: Tile, section, map image, layer
 The 5 ft Squares laid over the Map.
 
 **Off-Grid**:
-A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping to the nearest Grid intersection or Square.
+A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), and a Token to its Squares.
 _Avoid_: Free placement, unsnapped, detached
 
 **Square**:

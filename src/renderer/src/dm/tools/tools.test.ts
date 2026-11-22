@@ -252,6 +252,21 @@ describe('Effect Marker Tools', () => {
     expect(sent.at(-1)).toEqual({ type: 'addEffectMarker', marker: shown })
   })
 
+  it('a click near a Square centre places the Origin there', async () => {
+    const { tool, sent } = setUp('sphere')
+    tool.press(at(129, 72))
+    tool.release(at(129, 72))
+    await settle()
+    expect(sent).toEqual([{ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 125, y: 75 }, sizeFt: 20, rotation: 0, widthFt: 5 } }])
+  })
+
+  it('a drag-out from near a Square edge midpoint shows players the Origin there', () => {
+    const { tool, sent } = setUp('line')
+    tool.press(at(102, 122))
+    tool.move(at(402, 122))
+    expect(sent).toEqual([{ type: 'showInProgressEffectMarker', inProgress: { marker: { kind: 'line', origin: { x: 100, y: 125 }, sizeFt: 30, rotation: 0, widthFt: 5 } } }])
+  })
+
   it('Shift places the Origin Off-Grid', async () => {
     const { tool, sent } = setUp('cone')
     tool.press(at(102, 98, true))
@@ -280,6 +295,16 @@ describe('Select', () => {
     await settle()
     expect(calls).toEqual([['onMarkerSelect', 'marker-1']])
     expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 250, y: 200 } } })
+  })
+
+  it('moves an Effect Marker to the nearest half-Square point, and players watch it there', async () => {
+    const { tool, sent } = setUp('select')
+    tool.press(at(205, 205))
+    tool.move(at(232, 228))
+    expect(sent.at(-1)).toEqual({ type: 'showInProgressEffectMarker', inProgress: { markerId: 'marker-1', changes: { origin: { x: 225, y: 225 } } } })
+    tool.release(at(232, 228))
+    await settle()
+    expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 225, y: 225 } } })
   })
 
   it('moves an Effect Marker Off-Grid with Shift', async () => {
