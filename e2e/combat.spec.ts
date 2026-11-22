@@ -78,10 +78,14 @@ test('the Combat Tracker runs a Combat: Start, N follows the turn, damage in the
     await tracker.getByRole('button', { name: 'End combat' }).click()
     await expect(tracker.getByRole('button', { name: 'Start combat' })).toBeVisible()
 
-    // Outside Combat HP still changes from the row's HP box.
-    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 2' }).fill('-3')
-    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 2' }).press('Enter')
+    // Outside Combat HP still changes from the row's HP box: a plain number damages, +N heals.
+    const goblin2Box = tracker.getByRole('textbox', { name: 'Damage or heal Goblin 2' })
+    await goblin2Box.fill('3')
+    await goblin2Box.press('Enter')
     await expect(tracker.getByRole('listitem', { name: 'Goblin 2', exact: true }).getByText('4/7')).toBeVisible()
+    await goblin2Box.fill('+2')
+    await goblin2Box.press('Enter')
+    await expect(tracker.getByRole('listitem', { name: 'Goblin 2', exact: true }).getByText('6/7')).toBeVisible()
 
     // The close button and T close and open it; once closed it stays closed.
     await tracker.getByRole('button', { name: 'Close the Combat Tracker' }).click()
