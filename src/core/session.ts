@@ -37,7 +37,8 @@ import { calibrationFromMapSize } from './mapSize'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect, type ImageSize } from './mapPieces'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
-import { oppositeEdge, STRIP_EDGES, STRIP_SIZES, stripEdgeOf } from './turnOrderStrip'
+import { STRIP_SIZES } from './stripSize'
+import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
 import { DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
@@ -993,7 +994,10 @@ export class Session {
         }
         if (command.stripFlipped !== undefined) next.stripFlipped = command.stripFlipped === true
         if (command.stripSize !== undefined) {
-          if (!STRIP_SIZES.includes(command.stripSize)) throw new Error('The Turn Order Strip size is 1×, 1.5×, 2×, 2.5× or 3×')
+          if (!STRIP_SIZES.includes(command.stripSize)) {
+            const sizes = STRIP_SIZES.map((s) => `${s}×`)
+            throw new Error(`The Turn Order Strip size is ${sizes.slice(0, -1).join(', ')} or ${sizes[sizes.length - 1]}`)
+          }
           next.stripSize = command.stripSize
         }
         for (const v of [next.diagonalCm, next.widthPx, next.heightPx]) {

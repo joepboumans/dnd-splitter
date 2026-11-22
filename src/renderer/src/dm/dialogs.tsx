@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
-import { STRIP_EDGES, STRIP_SIZES, stripEdgeOf } from '../../../core/turnOrderStrip'
+import { STRIP_SIZES } from '../../../core/stripSize'
+import { STRIP_EDGES, stripEdgeOf } from '../../../core/turnOrderStrip'
 import type { DmScreenModel } from '../../../core/types'
 import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'

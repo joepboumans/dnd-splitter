@@ -2,6 +2,7 @@ import type { HealthDescription, Hp } from './combat'
 import type { FiveECondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
+import type { StripSize } from './stripSize'
 
 /**
  * A point in Map pixels: the Grid's space, in which the Map's first Map Piece lies pixel for pixel unless moved
@@ -527,8 +528,7 @@ export interface DisplaySettings {
   stripSize?: StripSize
 }
 
-/** The steps the Turn Order Strip can be grown by, so players at the table can read it. */
-export type StripSize = 1 | 1.5 | 2 | 2.5 | 3
+export type { StripSize }
 
 /** A physical edge of the Player Display, as its panel pixels run (top is the row at y = 0). */
 export type StripEdge = 'top' | 'bottom' | 'left' | 'right'

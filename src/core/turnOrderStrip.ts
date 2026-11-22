@@ -1,9 +1,7 @@
 // The Turn Order Strip (ADR-0013, ADR-0014): which physical edge of the Player Display it sits on.
-import type { DisplaySettings, StripCombatantView, StripEdge, StripSize, TurnOrderStripView } from './types'
+import type { DisplaySettings, StripCombatantView, StripEdge, TurnOrderStripView } from './types'
 
 export const STRIP_EDGES: StripEdge[] = ['top', 'right', 'bottom', 'left']
-
-export const STRIP_SIZES: StripSize[] = [1, 1.5, 2, 2.5, 3]
 
 /** The edge the DM picked, else a short edge of the Player Display: the left one, or the top one on a portrait panel. */
 export function stripEdgeOf(display: Pick<DisplaySettings, 'widthPx' | 'heightPx' | 'stripEdge'>): StripEdge {

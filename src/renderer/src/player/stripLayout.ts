@@ -1,3 +1,5 @@
+import type { StripSize } from '../../../core/types'
+
 /** The Turn Order Strip's cards as a hand (ADR-0014), in Player Display pixels along the strip. */
 export interface HandLayout {
   /** Every card's size: `depth` across the strip, of which `shown` is on the screen unless the card is raised. */
@@ -46,7 +48,7 @@ export function handLayout({
   lengthPx: number
   inchPx: number
   flipped: boolean
-  size?: number
+  size?: StripSize
 }): HandLayout {
   const inchPx = tableInchPx * size
   const width = CARD_WIDTH_IN * inchPx
