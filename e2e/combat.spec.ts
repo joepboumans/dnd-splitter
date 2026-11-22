@@ -164,6 +164,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
       await api.dispatch({ type: 'addToken', statBlock: knight, at: { x: 105, y: 105 } })
       await api.dispatch({ type: 'addToken', statBlock: dragon, at: { x: 245, y: 105 } })
+      await api.dispatch({ type: 'addPc', name: 'Aria' })
       await api.dispatch({ type: 'startCombat' })
       const lich1 = await api.dispatch({ type: 'addToken', statBlock: lich, at: { x: 385, y: 105 } })
       if (lich1.ok) await api.dispatch({ type: 'addToCombat', tokenIds: [lich1.result.createdId!] })
@@ -180,16 +181,25 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await expect(panel.getByText('Tether.')).toBeVisible()
     await panel.getByRole('checkbox', { name: 'Used this round: Lair' }).check()
     await expect(panel.getByRole('checkbox', { name: 'Used this round: Lair' })).toBeChecked()
+    // The Lair has no reaction.
+    await expect(panel.getByRole('checkbox', { name: /^Reaction used/ })).toHaveCount(0)
 
-    // Only the Knight has a reaction to tick; only the Dragon counts legendary actions.
+    // Every monster and PC has a reaction to tick; only the Dragon counts legendary actions.
     await pick('Knight 1')
     await panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' }).check()
     await expect(panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' })).toBeChecked()
     // The row shows the same pip.
     await expect(turnOrder.getByRole('listitem', { name: 'Knight 1', exact: true }).getByRole('checkbox', { name: 'Reaction used: Knight 1' })).toBeChecked()
+    // A Stat Block without reactions still has a reaction tick.
     await pick('Lich 1')
     await expect(panel.getByRole('heading', { level: 2 })).toContainText('Lich 1')
-    await expect(panel.getByRole('checkbox', { name: /^Reaction used/ })).toHaveCount(0)
+    await expect(panel.getByRole('checkbox', { name: 'Reaction used: Lich 1' })).not.toBeChecked()
+    // So does a PC, on its row; the Detail window shows the same tick.
+    const ariaTick = turnOrder.getByRole('listitem', { name: 'Aria', exact: true }).getByRole('checkbox', { name: 'Reaction used: Aria' })
+    await ariaTick.check()
+    await expect(ariaTick).toBeChecked()
+    await pick('Aria')
+    await expect(panel.getByRole('checkbox', { name: 'Reaction used: Aria' })).toBeChecked()
     await pick('Dragon 1')
     await panel.getByRole('button', { name: 'Legendary action 2' }).click()
     await expect(panel.getByRole('group', { name: 'Legendary actions used by Dragon 1: 2 of 3' })).toBeVisible()
