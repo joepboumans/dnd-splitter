@@ -68,7 +68,9 @@ function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel;
 }
 
 /** A pointer input at a Map point; the screen point is the same at the fake context's 1:1 zoom. */
-const at = (x: number, y: number, shift = false): PointerInput => ({ map: { x, y }, screen: { x, y }, shift })
+const at = (x: number, y: number, shift = false, alt = false): PointerInput => ({ map: { x, y }, screen: { x, y }, shift, alt })
+/** The same with Alt held. */
+const altAt = (x: number, y: number, shift = false): PointerInput => at(x, y, shift, true)
 /** Lets dispatched commands' promises settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -238,7 +240,25 @@ describe('Effect Marker Tools', () => {
     tool.release(at(102, 98))
     await settle()
     expect(sent).toEqual([{ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 100, y: 100 }, sizeFt: 15, rotation: 0, widthFt: 5 } }])
-    expect(calls).toEqual([['onMarkerPlaced', 'marker-9']])
+    expect(calls).toEqual([['onMarkerPlaced', 'marker-9', false]])
+  })
+
+  it('keeps the tool when Alt is held at release, after a click or a drag', async () => {
+    const { tool, calls } = setUp('sphere')
+    tool.press(at(100, 100))
+    tool.release(altAt(100, 100))
+    tool.press(altAt(100, 100))
+    tool.move(altAt(300, 100))
+    tool.release(altAt(300, 100, true))
+    tool.press(altAt(400, 100))
+    tool.move(altAt(600, 100))
+    tool.release(at(600, 100))
+    await settle()
+    expect(calls).toEqual([
+      ['onMarkerPlaced', 'marker-9', true],
+      ['onMarkerPlaced', 'marker-9', true],
+      ['onMarkerPlaced', 'marker-9', false],
+    ])
   })
 
   it('players watch a drag-out, which is committed on release', async () => {
@@ -483,6 +503,64 @@ describe('Select: Tokens', () => {
     tool.release(at(131, 121))
     await settle()
     expect(sent).toEqual([])
+  })
+})
+
+describe('Select: a crowd of Tokens and Effect Markers', () => {
+  const stacked = () => model({ tokens: [token('token-1', { x: 125, y: 125 }), token('token-2', { x: 135, y: 125 })], effectMarkers: [marker('marker-1', { x: 100, y: 100 })] })
+
+  it('a click on two Tokens selects nothing yet and opens the Stack picker, top-most first', () => {
+    const { tool, calls } = setUp('select', { model: stacked() })
+    expect(tool.press(at(130, 125))).toBe(true)
+    expect(calls).toEqual([])
+    tool.release(at(131, 126))
+    expect(calls).toEqual([
+      ['onStackPicker', [{ kind: 'token', id: 'token-2' }, { kind: 'token', id: 'token-1' }, { kind: 'marker', id: 'marker-1' }], { x: 131, y: 126 }],
+    ])
+  })
+
+  it('a drag on two Tokens moves and selects the top-most one', async () => {
+    const { tool, sent, calls } = setUp('select', { model: stacked() })
+    tool.press(at(130, 125))
+    tool.move(at(240, 230))
+    tool.release(at(240, 230))
+    await settle()
+    expect(calls).toEqual([['onTokenSelect', 'token-2']])
+    // Dragged 110 px right and 105 down from its centre; the Session snaps it.
+    expect(sent).toEqual([{ type: 'moveToken', tokenId: 'token-2', to: { x: 245, y: 230 } }])
+  })
+
+  it('Alt+click on a Token over an Effect Marker selects the marker, and Alt+drag moves it', async () => {
+    const { tool, sent, calls } = setUp('select', { model: stacked() })
+    expect(tool.press(altAt(130, 125))).toBe(true)
+    expect(calls).toEqual([['onMarkerSelect', 'marker-1']])
+    tool.move(altAt(180, 125))
+    tool.release(altAt(180, 125))
+    await settle()
+    // Its Origin dragged 50 px right, onto the next Grid corner.
+    expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 150, y: 100 } } })
+  })
+
+  it('Alt+click on Tokens with no Effect Marker under them is a click on empty Map', () => {
+    const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })], effectMarkers: [] }) })
+    expect(tool.press(altAt(130, 125))).toBe(false)
+    tool.click!(altAt(130, 125))
+    expect(calls).toEqual([['onEmptyClick', false]])
+  })
+
+  it('a click on two Effect Markers and no Token opens the Stack picker', () => {
+    const markers = [marker('marker-1', { x: 200, y: 200 }), marker('marker-2', { x: 210, y: 200 })]
+    const { tool, calls } = setUp('select', { model: model({ effectMarkers: markers }) })
+    tool.press(at(205, 205))
+    tool.release(at(205, 205))
+    expect(calls).toEqual([['onStackPicker', [{ kind: 'marker', id: 'marker-2' }, { kind: 'marker', id: 'marker-1' }], { x: 205, y: 205 }]])
+  })
+
+  it('a click on one Token over Effect Markers selects it on press and opens no Stack picker', () => {
+    const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })], effectMarkers: [marker('marker-1', { x: 125, y: 125 })] }) })
+    tool.press(at(130, 125))
+    tool.release(at(130, 125))
+    expect(calls).toEqual([['onTokenSelect', 'token-1']])
   })
 })
 

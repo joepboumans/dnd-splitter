@@ -6,6 +6,7 @@ import { api } from '../api'
 import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
+import { StackPicker, type StackPickerState } from './StackPicker'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
@@ -81,6 +82,8 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'Areas',
     rows: [
       { keys: 'Click (Select)', action: 'Select an Area, Token or Effect Marker' },
+      { keys: 'Click on several Tokens or Effect Markers (Select)', action: 'Stack picker: pick the one you mean from the list (click a row, or ↑/↓ and Enter; Esc closes it). Tokens are listed first. A drag there moves the top-most one' },
+      { keys: 'Alt+click (Select)', action: 'Pick the Effect Marker under a Token; Alt+drag moves it' },
       { keys: 'Shift-click (Select)', action: 'Select several Areas' },
       { keys: 'Double-click (Select)', action: 'Reveal or hide an Area' },
       { keys: 'Click (Polygon)', action: 'Add a corner at a Grid corner; click the first corner, double-click or press Enter to finish' },
@@ -94,7 +97,8 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'Effect Markers',
     rows: [
       { keys: 'Drag (Effect Marker tool)', action: 'From the Origin: place an Effect Marker; length sets size, direction sets rotation. Shift: Off-Grid with free rotation' },
-      { keys: 'Click (Effect Marker tool)', action: 'Place an Effect Marker at the default size' },
+      { keys: 'Click (Effect Marker tool)', action: 'Place an Effect Marker at the default size. Then you are back in Select with it selected' },
+      { keys: 'Alt while placing an Effect Marker', action: 'Keep the tool: held as you let go, the Effect Marker tool stays active to place another' },
       {
         keys: 'Spell search (Effect Marker tool)',
         action: 'Type in the side panel\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or a click places the top or picked one. Empty, it lists this Project\'s recent Spells first. Esc goes back to the Effect Marker tool',
@@ -163,6 +167,8 @@ export function App() {
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const [tool, setTool] = useState<Tool>('select')
+  /** The Stack picker, while it is open. */
+  const [stackPicker, setStackPicker] = useState<StackPickerState | null>(null)
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -237,9 +243,13 @@ export function App() {
       onTokenSelect(tokenId) {
         setSelection(selectToken(tokenId))
       },
-      /** The new marker is selected and the tool stays active so more can be placed. */
-      onMarkerPlaced(markerId) {
+      onStackPicker(items, at) {
+        setStackPicker({ items, at })
+      },
+      /** The new marker is selected, back in Select; with Alt held the tool stays active so more can be placed. */
+      onMarkerPlaced(markerId, keepTool) {
         setSelection(selectMarker(markerId))
+        if (!keepTool) setTool('select')
       },
       /** One area per "place" button: the new marker is selected so its duration can be changed at once. */
       onAreaPlaced(markerId) {
@@ -289,6 +299,7 @@ export function App() {
 
   useEffect(() => {
     viewRef.current?.setTool(tool)
+    setStackPicker(null)
     // The map view drops its calibration corners on a tool change; keep the panel's two-corner flow in step.
     setCalibrationPoints([])
   }, [tool])
@@ -707,6 +718,17 @@ export function App() {
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => setTracker(openTracker())} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'help' && <HelpDialog sections={HELP_SECTIONS} onClose={() => setOpenDialog(null)} />}
+      {stackPicker && model && (
+        <StackPicker
+          state={stackPicker}
+          model={model}
+          onPick={(item) => {
+            setStackPicker(null)
+            setSelection(item.kind === 'token' ? selectToken(item.id) : selectMarker(item.id))
+          }}
+          onClose={() => setStackPicker(null)}
+        />
+      )}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}

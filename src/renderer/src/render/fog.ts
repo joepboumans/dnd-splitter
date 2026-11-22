@@ -59,9 +59,17 @@ const SOFT_EDGE_SQUARES = 0.03
  * line. Ordinary holes are blurred together as they are erased; an Inverse Area's region, which covers the whole Map,
  * has the blur baked into its texture, so the reveal animation does not re-blur it every frame. The Map edge itself
  * stays sharp.
+ *
+ * Tokens are drawn above Effect Markers, which are above the Fog, yet the Fog must still cover Tokens. So the Fog is
+ * drawn a second time, alike, as `overTokens`: put it right above the Tokens and mask it to them (see
+ * `TokenLayer.discs`).
  */
 export class FogLayer {
   readonly view = new Container()
+  /** The same Fog again, to go over the Tokens; mask it to them. */
+  readonly overTokens = new Container()
+  private readonly mapFogOverTokens = new Sprite()
+  private readonly outsideFogOverTokens = new Sprite()
   /** The Backdrop past the Map edge; add it under the Map. */
   readonly backdrop = new Container()
 
@@ -113,15 +121,17 @@ export class FogLayer {
     this.mapCut.blendMode = 'erase'
     this.outsideScene.addChild(this.outsideCover)
     this.view.addChild(this.mapFog, this.outsideFog)
+    this.overTokens.addChild(this.mapFogOverTokens, this.outsideFogOverTokens)
     this.backdropGrid.mask = this.gridMask
     this.backdrop.addChild(this.backdropFill, this.gridMask, this.backdropGrid)
     if (mode === 'player') {
       this.mist = new MistFilter()
       // On the container, so the mist runs on unbroken across the Map edge.
       this.view.filters = [this.mist]
+      this.overTokens.filters = [this.mist]
     } else {
       this.mist = null
-      for (const fog of [this.mapFog, this.outsideFog]) {
+      for (const fog of [this.mapFog, this.outsideFog, this.mapFogOverTokens, this.outsideFogOverTokens]) {
         fog.tint = 0x0b1020
         fog.alpha = 0.55
       }
@@ -166,6 +176,7 @@ export class FogLayer {
     const extent = this.extent
     this.extent = null
     if (extent) this.setExtent(extent)
+    this.mirror()
   }
 
   /** The Grid's Map pixels per Square, so the Soft Edge covers the same part of a Square at any Map resolution. */
@@ -227,6 +238,7 @@ export class FogLayer {
     this.updateSoftEdge()
     this.drawBackdropGrid()
     this.outsideDirty = true
+    this.mirror()
   }
 
   /** The Backdrop colour (null draws none) and the Grid over it (null when the Grid overlay is off). */
@@ -347,6 +359,20 @@ export class FogLayer {
     this.backdrop.visible = reaches
     this.backdropFill.visible = this.backdropColour !== null
     this.backdropGrid.visible = !!this.grid
+    this.mirror()
+  }
+
+  /** Keeps `overTokens` drawn as the Fog is. */
+  private mirror() {
+    for (const [from, to] of [
+      [this.mapFog, this.mapFogOverTokens],
+      [this.outsideFog, this.outsideFogOverTokens],
+    ]) {
+      to.texture = from.texture
+      to.position.copyFrom(from.position)
+      to.scale.copyFrom(from.scale)
+      to.visible = from.visible
+    }
   }
 
   /** Forgets fade state and the extent, e.g. when a different Project or Map is opened. */
