@@ -3,7 +3,7 @@ import { markerContains } from '../../render/geometry'
 import { areaAt } from '../areaHit'
 import { emptyPreview, pastDragThreshold, type MapTool, type PointerInput, type ToolContext } from './context'
 import { MarkerDrag } from './markerDrag'
-import { pickAt, type ClickPick, type Picked } from './stackPick'
+import { matchPicked, pickAt, type ClickPick, type Picked } from './stackPick'
 import { TokenDrag } from './token'
 
 /** A press on a Token or Effect Marker: dragging the top-most one at once, and what a click there would pick. */
@@ -29,7 +29,7 @@ export function selectTool(ctx: ToolContext): MapTool {
   const markersAt = (p: Point) => [...ctx.model().effectMarkers].reverse().filter((m) => markerContains(m, p, 10 * ctx.screenPx()))
   /** The Area under a point; see `areaAt` in areaHit.ts for which one wins. */
   const areaUnder = (p: Point) => areaAt(ctx.model().areas, p, ctx.selection().areaIds, ctx.model().map)
-  const select = (item: Picked) => (item.kind === 'token' ? ctx.callbacks.onTokenSelect(item.id) : ctx.callbacks.onMarkerSelect(item.id))
+  const select = (item: Picked) => matchPicked(item, { token: (id) => ctx.callbacks.onTokenSelect(id), marker: (id) => ctx.callbacks.onMarkerSelect(id) })
 
   return {
     cursor: 'pointer',

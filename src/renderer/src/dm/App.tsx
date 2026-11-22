@@ -12,6 +12,7 @@ import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './di
 import { StartCombatDialog } from './StartCombatDialog'
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
+import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
 import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
@@ -719,7 +720,7 @@ export function App() {
           model={model}
           onPick={(item) => {
             setStackPicker(null)
-            setSelection(item.kind === 'token' ? selectToken(item.id) : selectMarker(item.id))
+            setSelection(matchPicked(item, { token: selectToken, marker: selectMarker }))
           }}
           onClose={() => setStackPicker(null)}
         />

@@ -3,7 +3,7 @@
 import { EyeOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { DmScreenModel, EffectMarkerView, Point, TokenView } from '../../../core/types'
-import { stackPickerKey, type Picked } from './tools/stackPick'
+import { matchPicked, stackPickerKey, type Picked } from './tools/stackPick'
 import { MARKER_NAMES } from './tools/rail'
 import { MARKER_ICONS } from './ToolRail'
 import { useTokenImageUrl } from './useTokenImageUrl'
@@ -22,9 +22,18 @@ export interface StackPickerState {
 export function StackPicker({ state, model, onPick, onClose }: { state: StackPickerState; model: DmScreenModel; onPick: (item: Picked) => void; onClose: () => void }) {
   const [active, setActive] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
-  const rows = state.items.flatMap((item) => {
-    const found = item.kind === 'token' ? model.tokens.find((t) => t.id === item.id) : model.effectMarkers.find((m) => m.id === item.id)
-    return found ? [{ item, found }] : []
+  const rows = state.items.flatMap((item): Row[] => {
+    const row = matchPicked<Row | null>(item, {
+      token: (id) => {
+        const token = model.tokens.find((t) => t.id === id)
+        return token ? { item, token } : null
+      },
+      marker: (id) => {
+        const marker = model.effectMarkers.find((m) => m.id === id)
+        return marker ? { item, marker } : null
+      },
+    })
+    return row ? [row] : []
   })
   const latest = useRef({ rows, active, onPick, onClose })
   latest.current = { rows, active, onPick, onClose }
@@ -58,19 +67,21 @@ export function StackPicker({ state, model, onPick, onClose }: { state: StackPic
 
   return (
     <div className="stack-picker" ref={ref} role="listbox" aria-label="Stack picker" style={{ left: state.at.x, top: state.at.y }}>
-      {rows.map(({ item, found }, i) => (
-        <button
-          key={`${item.kind}:${item.id}`}
-          role="option"
-          aria-selected={i === active}
-          className={i === active ? 'active' : undefined}
-          onPointerEnter={() => setActive(i)}
-          onClick={() => onPick(item)}
-        >
-          {item.kind === 'token' ? <TokenRow token={found as TokenView} /> : <MarkerRow marker={found as EffectMarkerView} />}
-        </button>
+      {rows.map((row, i) => (
+        <PickerRow key={`${row.item.kind}:${row.item.id}`} row={row} active={i === active} onHighlight={() => setActive(i)} onPick={() => onPick(row.item)} />
       ))}
     </div>
+  )
+}
+
+/** One Token or Effect Marker the picker lists. */
+type Row = { item: Picked; token: TokenView; marker?: never } | { item: Picked; marker: EffectMarkerView; token?: never }
+
+function PickerRow({ row, active, onHighlight, onPick }: { row: Row; active: boolean; onHighlight: () => void; onPick: () => void }) {
+  return (
+    <button role="option" aria-selected={active} className={active ? 'active' : undefined} onPointerEnter={onHighlight} onClick={onPick}>
+      {row.token ? <TokenRow token={row.token} /> : <MarkerRow marker={row.marker} />}
+    </button>
   )
 }
 

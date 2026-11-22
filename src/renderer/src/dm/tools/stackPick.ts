@@ -4,6 +4,11 @@ export interface Picked {
   id: string
 }
 
+/** Calls the handler for the picked item's kind with its id. */
+export function matchPicked<T>(item: Picked, on: { token: (id: string) => T; marker: (id: string) => T }): T {
+  return item.kind === 'token' ? on.token(item.id) : on.marker(item.id)
+}
+
 /** What a click picks: one item to select, a Stack picker list to choose from, or null for a click on empty Map. */
 export type ClickPick = { pick: Picked } | { picker: Picked[] } | null
 
