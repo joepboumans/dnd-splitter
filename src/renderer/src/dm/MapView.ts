@@ -131,10 +131,11 @@ export class MapView {
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
-    // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Fog, Effect Markers, Tokens with the Fog over them
-    // again so it still covers them; the DM's outlines and previews go on top.
-    this.fog.overTokens.mask = this.tokens.discs
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.fog.view, this.inverseHighlights, this.markers, this.tokens.view, this.tokens.discs, this.fog.overTokens, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
+    // clear of Fog, so those Tokens show above the markers; the DM's outlines and previews go on top.
+    const tokensClearOfFog = this.fog.clearOf(this.tokens.discs)
+    this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -298,7 +299,7 @@ export class MapView {
     const { map, calibration } = this.model
     // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
     this.pieces.draw(map, this.model.backdrop.colour)
-    this.fog.view.visible = this.fog.overTokens.visible = !!map
+    this.fog.view.visible = !!map
     if (map) {
       if (this.fog.showMap(map)) this.extent = null
       this.growExtent()

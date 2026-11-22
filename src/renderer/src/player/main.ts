@@ -41,10 +41,11 @@ async function start() {
   const markers = new Container()
   const tokens = new TokenLayer()
   const clip = new Graphics()
-  // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Fog, Effect Markers, Tokens with the Fog over them again
-  // so the fogged part of a Token stays hidden.
-  fog.overTokens.mask = tokens.discs
-  world.addChild(fog.backdrop, pieces.view, grid, fog.view, markers, tokens.view, tokens.discs, fog.overTokens)
+  // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
+  // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
+  const tokensClearOfFog = fog.clearOf(tokens.discs)
+  markers.setMask({ mask: tokensClearOfFog, inverse: true })
+  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, tokensClearOfFog)
   world.mask = clip
   app.stage.addChild(world, clip)
 
@@ -130,7 +131,7 @@ async function start() {
       if (model.gridOverlay) drawGrid(grid, model.calibration, map, 0xffffff, 0.35)
       fog.setBackdrop(model.backdropColour, model.gridOverlay ? { calibration: model.calibration, colour: 0xffffff, alpha: 0.35 } : null)
     }
-    fog.view.visible = fog.overTokens.visible = !!map
+    fog.view.visible = !!map
     fog.backdrop.visible &&= !!map
     tokens.draw(map ? model.tokens : [], -world.rotation)
     drawFadingMarkers()

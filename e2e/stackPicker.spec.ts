@@ -121,7 +121,7 @@ test('drawing a Sphere returns to Select with it selected; with Alt held at rele
     await expect(tool('Sphere')).toHaveAttribute('aria-pressed', 'true')
   }))
 
-test('on the Player Screen a Token is drawn above an Effect Marker, and the Fog still hides its fogged part', () =>
+test('on the Player Screen a Token is drawn above an Effect Marker, the Fog still hides its fogged part, and the marker shows there', () =>
   withApp(async (app, dm) => {
     // The left half of the Map is revealed; the Goblin straddles its edge, under the Fireball.
     await crowd(app, dm, [{ x: 350, y: 350 }], { from: { x: 0, y: 0 }, to: { x: 350, y: 700 } })
@@ -132,15 +132,23 @@ test('on the Player Screen a Token is drawn above an Effect Marker, and the Fog 
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length ?? 0)).toBe(1)
 
     // Along a row through the Goblin below its label: its blue left of the Area edge (the middle), none right of it.
+    // Right of it, under Fog, the Fireball shows as it does over any Fog, also where the Goblin is: the Fog there is
+    // not drawn over the marker, so it neither hides the marker nor gives the Goblin's outline away.
+    const orange = (rgb: number[]) => rgb[0] > rgb[2] + 40
     await expect
       .poll(
         async () => {
           const row = await playerRow(player, dm, 0.5)
           const middle = Math.round(row.length / 2)
+          const radius = middle - row.findIndex(isBlue)
           // Fog fades in on reveal; wait until the Map shows left of the Goblin.
-          return { left: row.slice(0, middle - 4).some(isBlue), right: row.slice(middle + 4).some(isBlue) }
+          return {
+            left: row.slice(0, middle - 4).some(isBlue),
+            right: row.slice(middle + 4).some(isBlue),
+            markerOverFoggedGoblin: radius > 16 && row.slice(middle + 8, middle + radius - 4).every(orange),
+          }
         },
         { timeout: 10_000 },
       )
-      .toEqual({ left: true, right: false })
+      .toEqual({ left: true, right: false, markerOverFoggedGoblin: true })
   }))

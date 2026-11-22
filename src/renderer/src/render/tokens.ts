@@ -18,7 +18,7 @@ const CONDITION_DOT = 0xb36bff
  */
 export class TokenLayer {
   readonly view = new Container()
-  /** Each Token's circle, to mask the Fog drawn over the Tokens with (see `FogLayer.overTokens`). Add it to the scene. */
+  /** Each Token's circle, filled white: where the Tokens are, for `FogLayer.clearOf`. */
   readonly discs = new Graphics()
   private readonly textures = new Map<string, Texture | 'loading' | 'failed'>()
   private last: { tokens: DrawnToken[]; labelRotation: number } = { tokens: [], labelRotation: 0 }
