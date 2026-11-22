@@ -37,7 +37,7 @@ import { calibrationFromMapSize } from './mapSize'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect, type ImageSize } from './mapPieces'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
-import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
+import { oppositeEdge, STRIP_EDGES, STRIP_SIZES, stripEdgeOf } from './turnOrderStrip'
 import { DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
@@ -980,6 +980,10 @@ export class Session {
           next.stripEdge = command.stripEdge
         }
         if (command.stripFlipped !== undefined) next.stripFlipped = command.stripFlipped === true
+        if (command.stripSize !== undefined) {
+          if (!STRIP_SIZES.includes(command.stripSize)) throw new Error('The Turn Order Strip size is 1×, 1.5×, 2×, 2.5× or 3×')
+          next.stripSize = command.stripSize
+        }
         for (const v of [next.diagonalCm, next.widthPx, next.heightPx]) {
           if (!(v > 0) || !Number.isFinite(v)) throw new Error('Display diagonal and resolution must be positive')
         }
@@ -1155,7 +1159,7 @@ export class Session {
       // A default name only from the members players have seen, so it never gives away one they have not.
       return [{ id: g.id, name: groupSummary(g, seen, (m) => this.statBlockOfCombatant(m).name).name }]
     })
-    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants, groups }
+    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, size: this.display.stripSize ?? 1, combatants, groups }
   }
 
   /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */
