@@ -2,7 +2,8 @@ import { Box, CircleQuestionMark, Images, Crosshair, Circle, Cone, MapPin, Minus
 import type { EffectKind } from '../../../core/types'
 import { nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
 
-const MARKER_ICONS: Record<EffectKind, LucideIcon> = { sphere: Circle, cone: Cone, line: Minus, cube: Box }
+/** The icon for each kind of Effect Marker, on the rail and wherever a marker is listed. */
+export const MARKER_ICONS: Record<EffectKind, LucideIcon> = { sphere: Circle, cone: Cone, line: Minus, cube: Box }
 
 const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,

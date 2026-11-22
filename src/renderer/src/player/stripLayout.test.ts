@@ -10,6 +10,19 @@ describe('laying out the Turn Order Strip as a hand of cards', () => {
     expect(handLayout({ count: 3, activeIndex: 0, lengthPx: 2000, inchPx: 40, flipped: false }).card).toEqual({ width: 50, depth: 60, shown: 30 })
   })
 
+  it('at Strip size 2, draws every card and the Round card twice as large, and the hand still fits its edge', () => {
+    const hand = handLayout({ count: 12, activeIndex: 5, lengthPx: 1000, inchPx: 100, flipped: false, size: 2 })
+
+    expect(hand.card).toEqual({ width: 250, depth: 300, shown: 150 })
+    expect(hand.round).toEqual({ start: 0, width: 150 })
+    // 12 cards at 2x need 125 + 11 * 225 + 250 px; the edge is only 1000, so the hand squeezes and piles to fit it.
+    for (const c of hand.cards) {
+      expect(c.start).toBeGreaterThanOrEqual(0)
+      expect(c.start + 250).toBeLessThanOrEqual(1000 + 1e-9)
+    }
+    expect(hand.cards[5].raised).toBe(true)
+  })
+
   it('when the hand fits, starts with the Round card and overlaps each card on the one before by 10%', () => {
     const hand = handLayout({ count: 3, activeIndex: 1, lengthPx: 2000, inchPx: 100, flipped: false })
 

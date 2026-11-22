@@ -7,6 +7,7 @@ import type { Calibration, Command, DmScreenModel, InProgressEffectMarker, Point
 import type { Dispatch } from '../../../../shared/api'
 import type { PlacingEffect } from '../placeEffect'
 import type { Selection } from '../selectTool'
+import type { Picked } from './stackPick'
 
 /** What MapView tells the DM Screen's React state; Tools call these rather than holding that state. */
 export interface MapViewCallbacks {
@@ -16,10 +17,16 @@ export interface MapViewCallbacks {
   onAreaDoubleClick(areaId: string): void
   onEmptyClick(shift: boolean): void
   onMarkerSelect(markerId: string): void
-  /** A press on a Token in the Select tool. */
+  /** A click (or press, when it is the only one there) on a Token in the Select tool. */
   onTokenSelect(tokenId: string): void
+  /**
+   * A click in the Select tool on more than one Token or Effect Marker: open the Stack picker with `items` (in the
+   * order to list them) at `screen`, the pointer's canvas point.
+   */
+  onStackPicker(items: Picked[], screen: Point): void
   onShapeDrawn(shape: ShapeInput): void
-  onMarkerPlaced(markerId: string): void
+  /** An Effect Marker tool placed a marker; `keepTool` when Alt was held at release, so the tool stays active. */
+  onMarkerPlaced(markerId: string, keepTool: boolean): void
   /** The Place Area tool dropped its Effect Marker. */
   onAreaPlaced(markerId: string): void
   /** A press on a Map Piece in the Map Pieces tool. */
@@ -57,6 +64,7 @@ export interface PointerInput {
   map: Point
   screen: Point
   shift: boolean
+  alt: boolean
 }
 
 /** What a Tool shows while it works, in Map pixels; MapView draws it in the Tool colour at a constant screen size. */
@@ -141,8 +149,9 @@ export function offGridFlag(on: boolean): { offGrid?: true } {
 
 /**
  * Dragging one point (a Shape corner, an Effect Marker's Origin) by the pointer. A press that does not pass the drag
- * threshold is a click and leaves the point where it is, Off-Grid or not. Once dragged, the point snaps to the Grid,
- * or with Shift stays Off-Grid where it is dragged; Shift is read on every move and again at release.
+ * threshold is a click and leaves the point where it is, Off-Grid or not. Once dragged, the point snaps with `snap`
+ * (Grid intersections unless given another, such as half-Square points for an Effect Marker's Origin), or with Shift
+ * stays Off-Grid where it is dragged; Shift is read on every move and again at release.
  */
 export class PointDrag {
   private dragged = false
@@ -154,6 +163,7 @@ export class PointDrag {
   constructor(
     private readonly start: Point,
     private readonly press: PointerInput,
+    private readonly snap: (p: Point, calibration: Calibration) => Point = snapToGrid,
   ) {
     this.moved = this.at = start
   }
@@ -177,6 +187,6 @@ export class PointDrag {
 
   private place(shift: boolean, calibration: Calibration) {
     this.offGrid = shift
-    this.at = shift ? this.moved : snapToGrid(this.moved, calibration)
+    this.at = shift ? this.moved : this.snap(this.moved, calibration)
   }
 }

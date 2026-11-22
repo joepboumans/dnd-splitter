@@ -33,6 +33,7 @@ interface Pan {
   /** A press that has not moved yet, by button; released like that, it is a click (or right-click) for the Tool. */
   click: 'primary' | 'secondary' | null
   shift: boolean
+  alt: boolean
   mapPoint: Point
 }
 
@@ -99,7 +100,8 @@ export class MapView {
       placing: () => this.placing,
       placingEffect: () => this.placingEffect,
       dispatch: api.dispatch,
-      callbacks,
+      // The Stack picker opens at a page point; Tools only know canvas points.
+      callbacks: { ...callbacks, onStackPicker: (items, screen) => callbacks.onStackPicker(items, this.pagePoint(screen)) },
       refresh: () => {
         this.drawMarkerLayer()
         this.drawOverlays()
@@ -129,9 +131,10 @@ export class MapView {
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
-    // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers; the DM's outlines and
-    // previews go on top.
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Fog, Effect Markers, Tokens with the Fog over them
+    // again so it still covers them; the DM's outlines and previews go on top.
+    this.fog.overTokens.mask = this.tokens.discs
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.fog.view, this.inverseHighlights, this.markers, this.tokens.view, this.tokens.discs, this.fog.overTokens, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -287,7 +290,7 @@ export class MapView {
     const { map, calibration } = this.model
     // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
     this.pieces.draw(map, this.model.backdrop.colour)
-    this.fog.view.visible = !!map
+    this.fog.view.visible = this.fog.overTokens.visible = !!map
     if (map) {
       if (this.fog.showMap(map)) this.extent = null
       this.growExtent()
@@ -455,14 +458,20 @@ export class MapView {
 
   private input(e: FederatedPointerEvent) {
     const p = this.world.toLocal(e.global)
-    return { map: { x: p.x, y: p.y }, screen: { x: e.global.x, y: e.global.y }, shift: e.shiftKey }
+    return { map: { x: p.x, y: p.y }, screen: { x: e.global.x, y: e.global.y }, shift: e.shiftKey, alt: e.altKey }
+  }
+
+  /** A canvas point as a page point. */
+  private pagePoint(screen: Point): Point {
+    const rect = this.app.canvas.getBoundingClientRect()
+    return { x: rect.left + screen.x, y: rect.top + screen.y }
   }
 
   private onPointerDown(e: FederatedPointerEvent) {
     if (!this.model?.map) return
     const input = this.input(e)
     if (e.button === 0 && this.tool.press(input)) this.held = true
-    else this.pan = { startScreen: input.screen, startPos: { x: this.world.position.x, y: this.world.position.y }, click: e.button === 0 ? 'primary' : e.button === 2 ? 'secondary' : null, shift: e.shiftKey, mapPoint: input.map }
+    else this.pan = { startScreen: input.screen, startPos: { x: this.world.position.x, y: this.world.position.y }, click: e.button === 0 ? 'primary' : e.button === 2 ? 'secondary' : null, shift: e.shiftKey, alt: e.altKey, mapPoint: input.map }
     this.drawMarkerLayer()
     this.drawOverlays()
   }
@@ -487,7 +496,7 @@ export class MapView {
     this.pan = null
     if (!this.model?.map) return
     const input = this.input(e)
-    if (pan?.click === 'primary') this.tool.click?.({ ...input, map: pan.mapPoint, shift: pan.shift || e.shiftKey })
+    if (pan?.click === 'primary') this.tool.click?.({ ...input, map: pan.mapPoint, shift: pan.shift || e.shiftKey, alt: pan.alt || e.altKey })
     else if (pan?.click === 'secondary') this.takeBack()
     else if (this.held) {
       this.held = false

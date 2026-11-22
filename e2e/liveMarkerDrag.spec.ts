@@ -228,10 +228,14 @@ test('a marker just placed with the Cone tool can be resized and turned by its h
     const cone = (sizeFt: number, rotation: number) => ({ label: '', origin: { x: 140, y: 140 }, sizeFt, rotation })
     await tool('Cone').click()
 
-    // A click places the default 15 ft cone pointing right; it stays selected with its handle 3 Squares out.
+    // A click places the default 15 ft cone pointing right; it stays selected with its handle 3 Squares out, and with
+    // Alt held at release the Cone tool stays active.
     await moveTo(140, 140)
     await dm.mouse.down()
+    await dm.keyboard.down('Alt')
     await dm.mouse.up()
+    await dm.keyboard.up('Alt')
+    await expect(tool('Cone')).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(playersSee).toEqual([cone(15, 0)])
     // Players can see it before the DM Screen has selected it; its handle only works once it has.
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
