@@ -413,7 +413,7 @@ export interface CombatantView {
   hp: Hp | null
   health: HealthDescription | null
   healthHidden: boolean
-  /** Whether it has used its reaction; null unless it is a monster whose Stat Block has reactions. */
+  /** Whether it has used its reaction; every monster and PC has one, the Lair none (null). */
   reactionUsed: boolean | null
   /** Legendary actions used since its turn; null unless it is a monster whose Stat Block has legendary actions. */
   legendary: { used: number; perRound: number } | null

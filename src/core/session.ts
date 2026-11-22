@@ -902,7 +902,7 @@ export class Session {
       }
       case 'setReactionUsed': {
         const c = this.combatant(command.combatantId)
-        if (c.kind !== 'monster' || !this.statBlockOfCombatant(c).reactions?.length) throw new Error('Only a monster with reactions has a reaction to tick')
+        if (c.kind === 'lair') throw new Error('The Lair has no reaction to tick')
         if (command.used) c.reactionUsed = true
         else delete c.reactionUsed
         return {}
@@ -1697,7 +1697,6 @@ export class Session {
 
   private combatView(combat: Combat): CombatView {
     const active = activeCombatant(combat)
-    const none = { reactionUsed: null, legendary: null }
     return {
       round: combat.round,
       groups: (combat.groups ?? []).map((g): GroupView => {
@@ -1711,7 +1710,8 @@ export class Session {
         const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: c === active, conditions: this.conditionViews(combat, c.id), dead, groupId, isNew }
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
-          return { ...base, ...none, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
+          const reactionUsed = c.kind === 'lair' ? null : !!c.reactionUsed
+          return { ...base, reactionUsed, legendary: null, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
         }
         const statBlock = this.statBlockOf(token)
         const perRound = legendaryPerRound(statBlock)
@@ -1722,7 +1722,7 @@ export class Session {
           hp: { ...hp },
           health,
           healthHidden: !!c.healthHidden,
-          reactionUsed: statBlock.reactions?.length ? !!c.reactionUsed : null,
+          reactionUsed: !!c.reactionUsed,
           legendary: perRound === null ? null : { used: c.legendaryUsed ?? 0, perRound },
           lair: null,
         }

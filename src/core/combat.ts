@@ -61,6 +61,8 @@ export interface PcCombatant {
   pcId: string
   /** Typed by the DM; null until then, which sorts last. */
   initiative: number | null
+  /** Set once it has used its reaction; cleared at the start of its turn. */
+  reactionUsed?: true
 }
 
 /** Where the Lair joins the turn order, unless the DM edits it. */
@@ -229,7 +231,8 @@ export function refreshAtTurnStart(c: Combatant | null) {
   if (c?.kind === 'monster') {
     delete c.reactionUsed
     delete c.legendaryUsed
-  } else if (c?.kind === 'lair') delete c.used
+  } else if (c?.kind === 'pc') delete c.reactionUsed
+  else if (c?.kind === 'lair') delete c.used
 }
 
 /** The turn before the active one, skipping Dead ones; before the first turn of Round 1 it stays put. */
