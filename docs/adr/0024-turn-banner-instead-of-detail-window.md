@@ -18,9 +18,9 @@ action, near the Combat Tracker and the Map, without the Map being covered.
   panel, above the Map and the docked Detail window. It is in the layout flow: it pushes the Map down and never covers
   it. A floating Detail window floats over the Map's left edge below it.
 - **Who column** (left, and the banner's height): Round and the active Combatant's name; for a monster its AC, HP
-  readout, the HP box, speed and reaction tick; for a PC "PC's turn"; for the Lair "Lair's turn". Then its Condition
-  chips, and the other Combatants' Conditions that end on this turn, highlighted with the active Combatant's own that
-  end on it.
+  readout, the HP box, speed and reaction tick; for a PC "PC's turn" and its reaction tick; for the Lair "Lair's turn".
+  Then its Condition chips, and the other Combatants' Conditions that end on this turn, highlighted with the active
+  Combatant's own that end on it.
 - **Sections** after Who, side by side: **Actions** (with Bonus actions and Reactions under sub-headings) and
   **Traits** of the active monster; **Legendary**: every living Combatant with legendary actions, with its pips, on
   every turn, dimmed on its own turn; **Lair**: its Used this round tick and lair actions per Stat Block (headed by name

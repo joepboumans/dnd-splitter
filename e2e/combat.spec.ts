@@ -207,6 +207,18 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await expect(ariaTick).toBeChecked()
     await pick('Aria')
     await expect(panel.getByRole('checkbox', { name: 'Reaction used: Aria' })).toBeChecked()
+    // On Aria's turn the Turn banner has it too (cleared, as a turn starts), and ticks the same reaction.
+    const who = dm.getByRole('region', { name: 'Turn banner' }).getByRole('region', { name: 'Whose turn' })
+    await expect(async () => {
+      if ((await who.locator('.turn-name').textContent()) !== 'Aria') {
+        await dm.locator('body').click({ position: { x: 5, y: 5 } })
+        await dm.keyboard.press('n')
+      }
+      await expect(who.locator('.turn-name')).toHaveText('Aria', { timeout: 500 })
+    }).toPass()
+    await expect(who.getByRole('checkbox', { name: 'Reaction used: Aria' })).not.toBeChecked()
+    await who.getByRole('checkbox', { name: 'Reaction used: Aria' }).check()
+    await expect(ariaTick).toBeChecked()
     await pick('Dragon 1')
     await panel.getByRole('button', { name: 'Legendary action 2' }).click()
     await expect(panel.getByRole('group', { name: 'Legendary actions used by Dragon 1: 2 of 3' })).toBeVisible()

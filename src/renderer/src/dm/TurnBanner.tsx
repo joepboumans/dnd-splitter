@@ -92,16 +92,17 @@ function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
             )}
             {c.tokenId && <HpBox tokenId={c.tokenId} name={c.name} dispatch={dispatch} />}
           </div>
-          <div className="turn-stats">
-            {statBlock && <span className="muted small">{statBlock.speed}</span>}
-            {c.reactionUsed !== null && (
-              <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
-            )}
-          </div>
         </>
       )}
       {c.kind === 'pc' && <div className="muted small">PC's turn</div>}
       {c.kind === 'lair' && <div className="muted small">Lair's turn</div>}
+      {/* Every monster and PC has a reaction to tick; the Lair none. */}
+      {(statBlock || c.reactionUsed !== null) && (
+        <div className="turn-stats">
+          {statBlock && <span className="muted small">{statBlock.speed}</span>}
+          {c.reactionUsed !== null && <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />}
+        </div>
+      )}
       {banner.conditions.length > 0 && (
         <ul className="condition-chips turn-conditions" aria-label="Conditions this turn">
           {banner.conditions.map(({ condition: k, bearer, endsThisTurn }) => (
