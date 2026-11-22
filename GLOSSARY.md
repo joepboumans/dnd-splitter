@@ -107,29 +107,25 @@ _Avoid_: Fog of war, mask, black-out
 The narrow band along an Area's edge where the Fog thins out instead of stopping at a hard line.
 _Avoid_: Feather, blur, glow, fade (the reveal animation)
 
-## Effects
-
-**Effect Marker**:
-A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Player Screen as it happens, without a Send, so players can watch it being placed.
-_Avoid_: Area marker, template, AoE (to keep it distinct from Area)
-
-**Origin**:
-The point an Effect Marker is measured from: the centre of a sphere, the tip of a cone, the start of a line, the face-centre of a cube.
-_Avoid_: Anchor, pivot
-
-**Spell**:
-A named area effect the DM can find with the Spell search and place as an Effect Marker: a built-in SRD 5.1 spell, or one of the DM's own kept in the Library. A Library Spell with the same name as an SRD spell replaces it.
-_Avoid_: Custom effect, preset, template
-
-**Spell search**:
-The fuzzy search in the side panel while an Effect Marker tool is active. Picking a Spell starts placing it, from the selected Token or, in Combat, from the Token whose turn it is.
-_Avoid_: Spell picker, spell browser, quick find
-
-**Recent Spells**:
-The Spells most recently placed from the Spell search, most recent first, kept per Project (at most 10). With the Spell search empty, they are listed first.
-_Avoid_: History, favourites
-
 ## Tokens
+
+**Token**:
+A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area, unless it is hidden on its own (ADR-0016).
+_Avoid_: Mini, piece, figure, monster (for the thing on the Map)
+
+**Token Label**:
+The short name drawn on a Token, such as G1 for Goblin 1. Players see the Token Label but never the full name or Stat Block.
+_Avoid_: Tag, initials
+
+**Token Image**:
+The picture of a Stat Block, shrunk to at most 512 px and stored as WebP. The Library holds one per Stat Block and a Project holds one per Stat Block it uses, however many Tokens share it.
+_Avoid_: Portrait, avatar, artwork
+
+**Stack picker**:
+The small list that opens on the DM Screen when a click lands on more than one Token or Effect Marker, to choose which one is meant. It lists both kinds: Tokens first on a plain click, Effect Markers first on an Alt+click.
+_Avoid_: Menu, popup, chooser
+
+## Library
 
 **Library**:
 The DM's collection of Stat Blocks, Spells and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
@@ -171,23 +167,29 @@ _Avoid_: Duplicate (a duplicate is a copy the DM makes on purpose), same name
 Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks are identical (ADR-0020, ADR-0021). The Library filters group it by the part before the first " · " (ADR-0023).
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
-**Token**:
-A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area, unless it is hidden on its own (ADR-0016).
-_Avoid_: Mini, piece, figure, monster (for the thing on the Map)
+**Spell**:
+A named area effect the DM can find with the Spell search and place as an Effect Marker: a built-in SRD 5.1 spell, or one of the DM's own kept in the Library. A Library Spell with the same name as an SRD spell replaces it.
+_Avoid_: Custom effect, preset, template
 
-**Token Label**:
-The short name drawn on a Token, such as G1 for Goblin 1. Players see the Token Label but never the full name or Stat Block.
-_Avoid_: Tag, initials
+## Effects
 
-**Token Image**:
-The picture of a Stat Block, shrunk to at most 512 px and stored as WebP. The Library holds one per Stat Block and a Project holds one per Stat Block it uses, however many Tokens share it.
-_Avoid_: Portrait, avatar, artwork
+**Effect Marker**:
+A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Player Screen as it happens, without a Send, so players can watch it being placed.
+_Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 
-**Stack picker**:
-The small list that opens on the DM Screen when a click lands on more than one Token or Effect Marker, to choose which one is meant. It lists both kinds: Tokens first on a plain click, Effect Markers first on an Alt+click.
-_Avoid_: Menu, popup, chooser
+**Origin**:
+The point an Effect Marker is measured from: the centre of a sphere, the tip of a cone, the start of a line, the face-centre of a cube.
+_Avoid_: Anchor, pivot
 
-## Combat (backlog)
+**Spell search**:
+The fuzzy search in the side panel while an Effect Marker tool is active. Picking a Spell starts placing it, from the selected Token or, in Combat, from the Token whose turn it is.
+_Avoid_: Spell picker, spell browser, quick find
+
+**Recent Spells**:
+The Spells most recently placed from the Spell search, most recent first, kept per Project (at most 10). With the Spell search empty, they are listed first.
+_Avoid_: History, favourites
+
+## Combat
 
 **Combat**:
 The stretch between Start combat and End combat, while the Combat Tracker shows the turn order and the Turn Order Strip

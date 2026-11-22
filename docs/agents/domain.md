@@ -4,7 +4,7 @@ How the engineering skills should read this repo's domain documentation when exp
 
 ## Before exploring, read these
 
-- `GLOSSARY.md` at the repo root, or
+- `GLOSSARY.md` at the repo root: its Screens section, then the sections for the area you're working in (Map, Visibility, Tokens, Library, Effects, Combat). Or
 - `GLOSSARY-MAP.md` at the repo root if it exists. It points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
 - `docs/adr/`. Read the ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
 
