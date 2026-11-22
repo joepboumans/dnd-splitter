@@ -1836,17 +1836,14 @@ export class Session {
   /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
   private nudge(tokenIds: string[], markerId: string | null, by: SquarePosition) {
     const c = this.prep.calibration
-    const dx = by.col * c.pixelsPerSquare
-    const dy = by.row * c.pixelsPerSquare
+    const step = { x: by.col * c.pixelsPerSquare, y: by.row * c.pixelsPerSquare }
     for (const id of tokenIds) {
       const token = this.token(id)
-      const to = { x: token.centre.x + dx, y: token.centre.y + dy }
-      token.centre = samePoint(snapTokenCentre(token.centre, token.size, c), token.centre) ? snapTokenCentre(to, token.size, c) : to
+      token.centre = movedKeepingSnap(token.centre, step, (p) => snapTokenCentre(p, token.size, c))
     }
     if (markerId) {
       const marker = this.marker(markerId)
-      const to = { x: marker.origin.x + dx, y: marker.origin.y + dy }
-      marker.origin = samePoint(snapToHalfSquare(marker.origin, c), marker.origin) ? snapToHalfSquare(to, c) : to
+      marker.origin = movedKeepingSnap(marker.origin, step, (p) => snapToHalfSquare(p, c))
     }
   }
 
@@ -2069,6 +2066,12 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
 /** Which selection a nudge moves, in which run, so consecutive nudges of the same selection in one run share one undo step. */
 function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
   return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null, command.run ?? null])
+}
+
+/** A point moved by `step`: snapped again if it was on a snap point (`snap` leaves it where it is), else exactly. */
+function movedKeepingSnap(from: Point, step: Point, snap: (p: Point) => Point): Point {
+  const to = { x: from.x + step.x, y: from.y + step.y }
+  return samePoint(snap(from), from) ? snap(to) : to
 }
 
 /** Whether two Map points are the same, allowing for rounding. */
