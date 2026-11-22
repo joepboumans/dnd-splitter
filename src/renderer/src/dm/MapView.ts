@@ -274,6 +274,14 @@ export class MapView {
     return this.world.toLocal({ x: this.app.screen.width / 2, y: this.app.screen.height / 2 })
   }
 
+  /** The arrow keys with nothing selected: moves the DM's view `by` Squares (Calibration's Squares at the current zoom). */
+  panBySquares(by: { col: number; row: number }) {
+    if (!this.model?.map || !this.ready) return
+    const step = this.model.calibration.pixelsPerSquare * this.world.scale.x
+    this.world.position.set(this.world.position.x - by.col * step, this.world.position.y - by.row * step)
+    this.drawOverlays()
+  }
+
   fitMap() {
     const map = this.model?.map
     if (!map || !this.ready) return

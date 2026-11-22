@@ -156,6 +156,7 @@ interface ViewportPosition {
 const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
   'addEffectMarker',
   'updateEffectMarker',
+  'nudge',
   'removeEffectMarker',
   'undo',
   'redo',
@@ -189,6 +190,7 @@ const PREP_EDITS = new Set<Command['type']>([
   'resetBackdropColour',
   'addToken',
   'moveToken',
+  'nudge',
   'updateToken',
   'removeToken',
   // Combat (ADR-0013): every tracker change shares the one Undo history.
@@ -409,16 +411,23 @@ export class Session {
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
+  /** The selection the last command nudged, while a run of arrow-key moves goes on; any other command ends the run. */
+  private nudgeRun: string | null = null
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
-    const result = this.run(command)
+    const run = command.type === 'nudge' ? nudgeKey(command) : null
+    const continuesRun = run !== null && run === this.nudgeRun
+    this.nudgeRun = null
+    const result = this.run(command, continuesRun)
+    this.nudgeRun = run
     if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
     this.markShownCards()
     return result
   }
 
-  private run(command: Command): CommandResult {
+  /** `continuesRun`: the command is one more nudge in a run, so it joins the run's undo step. */
+  private run(command: Command, continuesRun = false): CommandResult {
     if (command.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
     if (command.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
     if (command.type === 'revert') return this.revert()
@@ -433,7 +442,7 @@ export class Session {
       this.prep = before
       throw error
     }
-    this.pushUndo({ prep: before })
+    if (!continuesRun) this.pushUndo({ prep: before })
     return result
   }
 
@@ -735,6 +744,9 @@ export class Session {
         token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.prep.calibration)
         return {}
       }
+      case 'nudge':
+        this.nudge(command.tokenIds, command.markerId ?? null, command.by)
+        return {}
       case 'updateToken':
         applyTokenChanges(this.token(command.tokenId), command.changes)
         return {}
@@ -1817,6 +1829,23 @@ export class Session {
     return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null } }
   }
 
+  /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
+  private nudge(tokenIds: string[], markerId: string | null, by: { col: number; row: number }) {
+    const c = this.prep.calibration
+    const dx = by.col * c.pixelsPerSquare
+    const dy = by.row * c.pixelsPerSquare
+    for (const id of tokenIds) {
+      const token = this.token(id)
+      const to = { x: token.centre.x + dx, y: token.centre.y + dy }
+      token.centre = samePoint(snapTokenCentre(token.centre, token.size, c), token.centre) ? snapTokenCentre(to, token.size, c) : to
+    }
+    if (markerId) {
+      const marker = this.marker(markerId)
+      const to = { x: marker.origin.x + dx, y: marker.origin.y + dy }
+      marker.origin = samePoint(snapToHalfSquare(marker.origin, c), marker.origin) ? snapToHalfSquare(to, c) : to
+    }
+  }
+
   private marker(id: string): EffectMarker {
     const marker = this.prep.markers.find((m) => m.id === id)
     if (!marker) throw new Error(`No Effect Marker with id ${id}`)
@@ -2031,6 +2060,16 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
     default:
       return ids([])
   }
+}
+
+/** Which selection a nudge moves, so consecutive nudges of the same selection share one undo step. */
+function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
+  return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null])
+}
+
+/** Whether two Map points are the same, allowing for rounding. */
+function samePoint(a: Point, b: Point): boolean {
+  return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 }
 
 /** A Combatant's Group, for the drag rule: only a monster is in one. */

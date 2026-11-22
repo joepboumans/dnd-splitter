@@ -28,6 +28,7 @@ import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { describeUnsent } from './unsentText'
+import { arrowMove } from './arrowKeys'
 import { TurnBanner } from './TurnBanner'
 
 function sendLabel(count: number): string {
@@ -61,7 +62,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Player Viewport and Player Zoom',
     rows: [
-      { keys: 'Arrow keys', action: 'Nudge the Player Viewport one Square' },
+      { keys: 'Arrow keys', action: 'Move the selected Tokens or Effect Marker one Square; with nothing selected, pan the view; in the Player Viewport tool, nudge it' },
       { keys: '+ / = and -', action: 'Step the Player Zoom to the next notch' },
       { keys: '0', action: 'Back to Table Scale (1×)' },
       { keys: 'Wheel (Player Viewport tool)', action: 'Over the Player Viewport: change its Player Zoom, snapping to notches; hold Shift for no snapping' },
@@ -403,6 +404,7 @@ export function App() {
       if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
       const m = modelRef.current
+      const arrow = arrowMove(e.key, toolRef.current, selectionRef.current)
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault()
         dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
@@ -442,11 +444,13 @@ export function App() {
         dispatch({ type: 'removeToken', tokenId: selectionRef.current.tokenId })
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {
         dispatch({ type: 'removeEffectMarker', markerId: selectionRef.current.markerId })
-      } else if (e.key.startsWith('Arrow') && m) {
+      } else if (arrow && m) {
         e.preventDefault()
-        const { square } = m.viewport
-        const [dc, dr] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] ?? [0, 0]
-        dispatch({ type: 'movePlayerViewport', topLeft: fromSquares({ col: square.col + dc, row: square.row + dr }, m.calibration) })
+        if (arrow.kind === 'playerViewport') {
+          const { square } = m.viewport
+          dispatch({ type: 'movePlayerViewport', topLeft: fromSquares({ col: square.col + arrow.by.col, row: square.row + arrow.by.row }, m.calibration) })
+        } else if (arrow.kind === 'selection') dispatch(arrow.command)
+        else viewRef.current?.panBySquares(arrow.by)
       } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
