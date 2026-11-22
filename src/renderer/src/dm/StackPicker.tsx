@@ -4,8 +4,7 @@ import { EyeOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { DmScreenModel, EffectMarkerView, Point, TokenView } from '../../../core/types'
 import { matchPicked, stackPickerKey, type Picked } from './tools/stackPick'
-import { MARKER_NAMES } from './tools/rail'
-import { MARKER_ICONS } from './ToolRail'
+import { MARKER_ICONS, MARKER_NAMES } from './tools/rail'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
 export interface StackPickerState {
