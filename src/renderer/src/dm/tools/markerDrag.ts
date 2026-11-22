@@ -81,7 +81,10 @@ export class MarkerDrag {
     this.live.show(this.inProgress(), this.ctx.model().effectMarkers)
   }
 
-  /** A click with an Effect Marker Tool places the kind's default size; a drag commits what players were watching. */
+  /**
+   * A click with an Effect Marker Tool places the kind's default size; a drag commits what players were watching. Alt
+   * held at release keeps the Effect Marker Tool (see `onMarkerPlaced`).
+   */
   release(input: PointerInput) {
     const g = this.gesture
     if (!g) return
@@ -93,7 +96,7 @@ export class MarkerDrag {
     this.gesture = null
     if (!placed) return this.live.cancel()
     void this.live.commit(placed).then((id) => {
-      if (id && g.kind === 'create') this.ctx.callbacks.onMarkerPlaced(id)
+      if (id && g.kind === 'create') this.ctx.callbacks.onMarkerPlaced(id, input.alt)
       // Until now the DM Screen kept drawing the dragged marker; draw the model's (the same one, or the old one if
       // the commit was refused).
       this.ctx.refresh()
