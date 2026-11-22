@@ -159,6 +159,12 @@ export type Command =
   | { type: 'addToken'; statBlock: StatBlock; tokenImage?: Uint8Array; at: Point; offGrid?: boolean }
   /** Moves a Token's centre to `to`, snapped like a placed one unless `offGrid`. */
   | { type: 'moveToken'; tokenId: string; to: Point; offGrid?: boolean }
+  /**
+   * The arrow keys: moves the selected Tokens and Effect Marker `by` whole Squares in one step. A Token or Origin on
+   * the Grid stays snapped; an Off-Grid one moves exactly and stays Off-Grid. A run of nudges of the same selection,
+   * with no other command between, is one undo step.
+   */
+  | { type: 'nudge'; tokenIds: string[]; markerId?: string | null; by: { col: number; row: number } }
   | { type: 'updateToken'; tokenId: string; changes: TokenChanges }
   | { type: 'removeToken'; tokenId: string }
   /**
