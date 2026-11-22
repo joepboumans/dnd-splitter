@@ -132,7 +132,7 @@ export function StatBlockView({ statBlock, imageUrl, casterTokenId }: { statBloc
 }
 
 /** One button per area a feature can place: the action itself, or each area spell its Spellcasting lists. */
-function PlaceButtons({ feature, onPlace }: { feature: StatBlockFeature; onPlace: (effect: AreaEffect) => void }) {
+export function PlaceButtons({ feature, onPlace }: { feature: StatBlockFeature; onPlace: (effect: AreaEffect) => void }) {
   const effects = areaEffectsOf(feature, useContext(LibrarySpellsContext))
   if (!effects.length) return null
   return (

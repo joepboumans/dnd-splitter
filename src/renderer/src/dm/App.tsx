@@ -11,7 +11,7 @@ import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
 import { toolHelp, type HelpSection } from './help'
-import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
 import type { Placing } from './tools'
 import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
@@ -28,6 +28,7 @@ import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { describeUnsent } from './unsentText'
+import { TurnBanner } from './TurnBanner'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -129,8 +130,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
-      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). Selects the new active Combatant and opens its detail window' },
-      { keys: 'Shift+N', action: 'Previous turn, selecting that Combatant the same way' },
+      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). The Turn banner above the Map shows the new turn; the selection stays' },
+      { keys: 'Shift+N', action: 'Previous turn' },
+      { keys: 'Click a line in the Turn banner', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
       { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
       { keys: 'Drag a row\'s grip (⋮⋮)', action: 'On the Start combat screen and in the Combat Tracker during Combat: the row follows the pointer and the others slide aside to show where it lands; its initiative stays (typing a new one later moves it by initiative again). A monster whose gap is inside a Group (indented, under its header or between or just under its members) joins it; anywhere else it is out of every Group, so a member dragged out leaves it right there. PCs and the Lair skip over Groups. Esc, or letting go outside the list, cancels. Near the top or bottom edge the list scrolls. Begin keeps the order of the Start combat screen' },
@@ -198,11 +200,6 @@ export function App() {
   openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
-  /**
-   * While a Next or Previous turn waits for its model (which may arrive before or after the dispatch answers): the
-   * turn it was sent on, so only the model whose turn moved is followed, not an unrelated one arriving first.
-   */
-  const followTurnRef = useRef<{ from: string | null } | null>(null)
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -278,14 +275,6 @@ export function App() {
       api.onDmModel((m) => {
         setModel(m)
         setTracker((state) => trackerAfterModel(state, { tokenCount: m.tokens.length }))
-        // Next or Previous turn was sent: once its model arrives, select its new active Combatant.
-        if (followTurnRef.current) {
-          const followed = followTurnAfter(followTurnRef.current.from, m.combat ?? null, selectionRef.current)
-          if (followed) {
-            followTurnRef.current = null
-            setSelection(followed)
-          }
-        }
         view.setModel(m)
       }),
       api.onStatus(setStatus),
@@ -387,19 +376,10 @@ export function App() {
   }, [dispatch])
 
   /**
-   * Next (1) or Previous (-1) turn (ADR-0014): then the new active Combatant is selected and its detail window opens,
-   * whatever was selected. The selection follows when the turn's model arrives; a refused turn sends none.
+   * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn banner shows the new turn, and the Detail
+   * window opens only on a click (ADR-0024).
    */
-  const turn = useCallback(
-    (step: 1 | -1) => {
-      const pending = { from: turnOf(modelRef.current?.combat ?? null) }
-      followTurnRef.current = pending
-      void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }).then((r) => {
-        if (!r.ok && followTurnRef.current === pending) followTurnRef.current = null
-      })
-    },
-    [dispatch],
-  )
+  const turn = useCallback((step: 1 | -1) => void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }), [dispatch])
 
   /** The Group button and G (ADR-0015): joins the selected monster rows in Combat into a Group. */
   const groupSelected = useCallback(() => {
@@ -636,6 +616,13 @@ export function App() {
           </>
         )}
         <div className="map-area" ref={mapAreaRef}>
+          {model?.combat && (
+            <PlaceEffectContext.Provider value={placeEffect}>
+              <TurnBanner model={model} dispatch={dispatch} />
+            </PlaceEffectContext.Provider>
+          )}
+          {/* Below the Turn banner: the Detail window and the Map side by side; a floating Detail window floats over this row. */}
+          <div className="map-row">
           {detail && model && (
             <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
               <div className="detail-window" style={{ width: panelWidths.detailWindow }}>
@@ -662,6 +649,7 @@ export function App() {
                 <button onClick={() => api.openProject().then(report)}>Open a Project</button>
               </div>
             )}
+          </div>
           </div>
         </div>
         {resizer('rightPanel')}
