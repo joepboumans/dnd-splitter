@@ -2062,9 +2062,9 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
   }
 }
 
-/** Which selection a nudge moves, so consecutive nudges of the same selection share one undo step. */
+/** Which selection a nudge moves, in which run, so consecutive nudges of the same selection in one run share one undo step. */
 function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
-  return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null])
+  return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null, command.run ?? null])
 }
 
 /** Whether two Map points are the same, allowing for rounding. */

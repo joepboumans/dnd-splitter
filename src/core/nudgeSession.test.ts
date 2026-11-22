@@ -117,4 +117,16 @@ describe('undoing arrow-key moves', () => {
       { x: 450, y: 550 },
     ])
   })
+
+  it('ends the run when the DM Screen starts a new one, as on a selection change with no command between', () => {
+    const session = sessionWith100pxGrid()
+    const a = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 450, y: 350 } }).createdId!
+
+    // A selected and nudged; then B selected and A selected again, so a new run, with no command between.
+    session.dispatch({ type: 'nudge', tokenIds: [a], by: right, run: 1 })
+    session.dispatch({ type: 'nudge', tokenIds: [a], by: right, run: 3 })
+
+    session.dispatch({ type: 'undo' })
+    expect(centreOf(session, a)).toEqual({ x: 550, y: 350 })
+  })
 })

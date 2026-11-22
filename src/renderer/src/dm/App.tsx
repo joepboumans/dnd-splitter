@@ -207,8 +207,11 @@ export function App() {
   toolRef.current = tool
   const selectionRef = useRef(selection)
   selectionRef.current = selection
+  /** The arrow keys' current run (#160): a new one starts at every selection change, so it ends the run's undo step. */
+  const nudgeRunRef = useRef(0)
   const setSelection = useCallback((next: Selection) => {
     // Keep the ref current too: the two clicks of a double-click arrive before React re-renders.
+    if (next !== selectionRef.current) nudgeRunRef.current++
     selectionRef.current = next
     setSelectionState(next)
   }, [])
@@ -449,7 +452,7 @@ export function App() {
         if (arrow.kind === 'playerViewport') {
           const { square } = m.viewport
           dispatch({ type: 'movePlayerViewport', topLeft: fromSquares({ col: square.col + arrow.by.col, row: square.row + arrow.by.row }, m.calibration) })
-        } else if (arrow.kind === 'selection') dispatch(arrow.command)
+        } else if (arrow.kind === 'selection') dispatch({ ...arrow.command, run: nudgeRunRef.current })
         else viewRef.current?.panBySquares(arrow.by)
       } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
