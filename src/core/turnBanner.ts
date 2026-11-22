@@ -58,7 +58,7 @@ export function turnBanner(model: DmScreenModel): TurnBanner | null {
     },
     { title: 'Traits', rows: features(statBlock?.traits, tokenId) },
     {
-      // Used at the end of other creatures' turns, so dimmed on the monster's own.
+      // Used at the end of other Combatants' turns, so dimmed on the monster's own.
       title: 'Legendary',
       rows: combat.combatants
         .filter((c) => c.legendary && !c.dead)

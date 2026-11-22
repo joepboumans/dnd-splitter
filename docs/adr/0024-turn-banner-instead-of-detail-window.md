@@ -6,7 +6,7 @@ in [#144](https://github.com/joepboumans/dnd-splitter/issues/144); built in
 
 On every Next and Previous the DM Screen selected the new active Combatant and opened its Detail window, as ADR-0014
 and ADR-0015 decided. The window is large and covered the Map just as a monster acted, and for a PC it opened with
-nothing useful in it. What the DM needs on a turn is the active creature's options, plus every legendary and lair
+nothing useful in it. What the DM needs on a turn is the active Combatant's options, plus every legendary and lair
 action, near the Combat Tracker and the Map, without the Map being covered.
 
 ## Decisions
