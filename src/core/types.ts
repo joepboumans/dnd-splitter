@@ -166,7 +166,7 @@ export type Command =
    * with no other command between, is one undo step. `run` names the run: the DM Screen starts a new one whenever the
    * selection changes, so selecting something else and back also ends the run.
    */
-  | { type: 'nudge'; tokenIds: string[]; markerId?: string | null; by: { col: number; row: number }; run?: number }
+  | { type: 'nudge'; tokenIds: string[]; markerId?: string | null; by: SquarePosition; run?: number }
   | { type: 'updateToken'; tokenId: string; changes: TokenChanges }
   | { type: 'removeToken'; tokenId: string }
   /**
@@ -500,6 +500,15 @@ export interface PcView {
   id: string
   name: string
   inCombat: boolean
+}
+
+/**
+ * A position on the Grid in Squares from the Grid origin, fractional between intersections; or a step of so many
+ * Squares, as the arrow keys make.
+ */
+export interface SquarePosition {
+  col: number
+  row: number
 }
 
 export interface PlayerViewportView {

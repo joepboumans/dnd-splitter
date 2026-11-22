@@ -1,15 +1,11 @@
 // The Grid: every conversion between Map pixels, Squares and feet for a Calibration. The Session and the DM Screen's
 // previews both use these, so what the DM sees mid-drag is what the Session stores.
-import type { Calibration, Point } from './types'
+import type { Calibration, Point, SquarePosition } from './types'
+
+export type { SquarePosition }
 
 /** One Square is 5 ft by 5 ft. */
 export const FEET_PER_SQUARE = 5
-
-/** A position on the Grid in Squares from the Grid origin; fractional between intersections. */
-export interface SquarePosition {
-  col: number
-  row: number
-}
 
 /** The nearest Grid intersection, in Map pixels. */
 export function snapToGrid(p: Point, c: Calibration): Point {

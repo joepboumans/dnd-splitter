@@ -1,6 +1,6 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js'
 import { isTableScale, zoomLabel } from '../../../core/playerZoom'
-import type { DmScreenModel, Point, Rect } from '../../../core/types'
+import type { DmScreenModel, Point, Rect, SquarePosition } from '../../../core/types'
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
@@ -276,7 +276,7 @@ export class MapView {
   }
 
   /** The arrow keys with nothing selected: moves the DM's view `by` Squares (Calibration's Squares at the current zoom). */
-  panBySquares(by: { col: number; row: number }) {
+  panBySquares(by: SquarePosition) {
     if (!this.model?.map || !this.ready) return
     const step = this.model.calibration.pixelsPerSquare * this.world.scale.x
     this.world.position.set(this.world.position.x - by.col * step, this.world.position.y - by.row * step)

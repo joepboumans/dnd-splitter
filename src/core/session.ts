@@ -1834,7 +1834,7 @@ export class Session {
   }
 
   /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
-  private nudge(tokenIds: string[], markerId: string | null, by: { col: number; row: number }) {
+  private nudge(tokenIds: string[], markerId: string | null, by: SquarePosition) {
     const c = this.prep.calibration
     const dx = by.col * c.pixelsPerSquare
     const dy = by.row * c.pixelsPerSquare
