@@ -16,6 +16,16 @@ export function snapToGrid(p: Point, c: Calibration): Point {
   return fromSquares({ col: Math.round((p.x - c.offsetX) / c.pixelsPerSquare), row: Math.round((p.y - c.offsetY) / c.pixelsPerSquare) }, c)
 }
 
+/**
+ * The nearest half-Square point, in Map pixels: a Grid intersection, the midpoint of a Square edge or a Square
+ * centre. Effect Marker Origins snap here, so an odd-Square-wide Line or cube can cover whole Squares.
+ */
+export function snapToHalfSquare(p: Point, c: Calibration): Point {
+  const half = (v: number) => Math.round(v * 2) / 2
+  const { col, row } = toSquares(p, c)
+  return fromSquares({ col: half(col), row: half(row) }, c)
+}
+
 /** Where a Map pixel is on the Grid, in (fractional) Squares. */
 export function toSquares(p: Point, c: Calibration): SquarePosition {
   return { col: (p.x - c.offsetX) / c.pixelsPerSquare, row: (p.y - c.offsetY) / c.pixelsPerSquare }

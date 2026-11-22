@@ -138,7 +138,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl-click / Shift-click a row', action: 'Select several monster rows (Shift: every row between); the detail window shows the one clicked' },
       { keys: 'G', action: 'Group: join the selected monsters into a Group, which rolls initiative once (d20 + their average modifier). Each member still takes its own turn; Ungroup on its header splits it. Groups end with Combat' },
       { keys: 'Esc / click empty Map', action: 'Close the detail window' },
-      { keys: '-7 / +5 in the HP box, Enter', action: 'Damage (temp HP soaks it first) or heal a monster, on its row or in its detail window; in or out of Combat' },
+      { keys: '5 / +5 in the HP box, Enter', action: 'Damage (5 or -5; temp HP soaks it first) or heal (+5) a monster, on its row or in its detail window; in or out of Combat' },
     ],
     notes: ['Tracker changes never wait for Send, and Ctrl+Z undoes them like any other edit.'],
   },

@@ -44,6 +44,7 @@ describe('the Turn Order Strip in the Player Screen model', () => {
       round: 1,
       edge: 'left',
       flipped: false,
+      size: 1,
       combatants: [
         { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [], groupId: null },
         { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [], groupId: null },
@@ -270,6 +271,36 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 9 }))
 
     expect(Session.load(zipSync(files)).dmModel().display.stripFlipped ?? false).toBe(false)
+  })
+
+  it('grows the Strip to the picked size, live, keeps it in the Project and rejects other sizes', () => {
+    const session = arena([5])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    expect(strip(session)!.size).toBe(1)
+
+    session.dispatch({ type: 'setDisplay', stripSize: 2.5 })
+
+    expect(strip(session)!.size).toBe(2.5)
+    expect(session.dmModel().display.stripSize).toBe(2.5)
+    expect(Session.load(session.save()).dmModel().display.stripSize).toBe(2.5)
+    for (const bad of [0, 0.5, 1.25, 4, Number.NaN]) {
+      expect(() => session.dispatch({ type: 'setDisplay', stripSize: bad as never })).toThrow()
+    }
+    expect(strip(session)!.size).toBe(2.5)
+  })
+
+  it('opens an older Project at Strip size 1', () => {
+    const session = arena([5])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    const files = format11Files(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    expect(json.display?.stripSize).toBeUndefined()
+
+    expect(strip(Session.load(zipSync(files)))!.size).toBe(1)
   })
 
   it('swaps to the opposite edge, keeping the flip', () => {

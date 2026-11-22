@@ -132,13 +132,14 @@ export class TurnOrderStrip {
       lengthPx: length,
       inchPx,
       flipped: strip.flipped,
+      size: strip.size,
     })
     const px = (v: number) => `${v * scale}px`
     const { width, depth, shown } = hand.card
     Object.assign(this.root.style, {
       width: px(length),
       height: px(depth),
-      fontSize: px(TEXT_IN * inchPx),
+      fontSize: px(TEXT_IN * inchPx * strip.size),
       transform: `translate(${box.left}px, ${box.top}px) ${edgeTransform(strip.edge, box.width, box.height, depth * scale)}`,
     })
     // Laid out as if on the bottom edge: a card's lower half is past the strip's bottom, off the screen, unless raised.

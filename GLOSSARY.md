@@ -66,7 +66,7 @@ _Avoid_: Tile, section, map image, layer
 The 5 ft Squares laid over the Map.
 
 **Off-Grid**:
-A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping to the nearest Grid intersection or Square.
+A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), and a Token to its Squares.
 _Avoid_: Free placement, unsnapped, detached
 
 **Square**:
@@ -244,7 +244,8 @@ _Avoid_: Concentration condition
 The hand of cards on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
 Descriptions and the Conditions players see while Combat is active. Each card's colour band tells PCs (each in its own
 colour), enemies and Friendly monsters apart. Cards sit half off the screen and the active one slides out; its text can
-be flipped to face the other side of the table. It stays on that edge when the Player Viewport rotates.
+be flipped to face the other side of the table, and its Strip size draws it up to 3× bigger on top of Table Scale. It
+stays on that edge when the Player Viewport rotates.
 _Avoid_: Initiative bar, sidebar
 
 **Friendly**:

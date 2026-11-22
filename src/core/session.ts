@@ -27,7 +27,7 @@ import { contentId, mapImageId } from './contentId'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
-import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
+import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { withRecentSpell } from './spells'
@@ -37,7 +37,7 @@ import { calibrationFromMapSize } from './mapSize'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect, type ImageSize } from './mapPieces'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
-import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
+import { oppositeEdge, STRIP_EDGES, STRIP_SIZES, stripEdgeOf } from './turnOrderStrip'
 import { DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
@@ -902,7 +902,7 @@ export class Session {
       }
       case 'setReactionUsed': {
         const c = this.combatant(command.combatantId)
-        if (c.kind !== 'monster' || !this.statBlockOfCombatant(c).reactions?.length) throw new Error('Only a monster with reactions has a reaction to tick')
+        if (c.kind === 'lair') throw new Error('The Lair has no reaction to tick')
         if (command.used) c.reactionUsed = true
         else delete c.reactionUsed
         return {}
@@ -980,6 +980,10 @@ export class Session {
           next.stripEdge = command.stripEdge
         }
         if (command.stripFlipped !== undefined) next.stripFlipped = command.stripFlipped === true
+        if (command.stripSize !== undefined) {
+          if (!STRIP_SIZES.includes(command.stripSize)) throw new Error('The Turn Order Strip size is 1×, 1.5×, 2×, 2.5× or 3×')
+          next.stripSize = command.stripSize
+        }
         for (const v of [next.diagonalCm, next.widthPx, next.heightPx]) {
           if (!(v > 0) || !Number.isFinite(v)) throw new Error('Display diagonal and resolution must be positive')
         }
@@ -1155,7 +1159,7 @@ export class Session {
       // A default name only from the members players have seen, so it never gives away one they have not.
       return [{ id: g.id, name: groupSummary(g, seen, (m) => this.statBlockOfCombatant(m).name).name }]
     })
-    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants, groups }
+    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, size: this.display.stripSize ?? 1, combatants, groups }
   }
 
   /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */
@@ -1697,7 +1701,6 @@ export class Session {
 
   private combatView(combat: Combat): CombatView {
     const active = activeCombatant(combat)
-    const none = { reactionUsed: null, legendary: null }
     return {
       round: combat.round,
       groups: (combat.groups ?? []).map((g): GroupView => {
@@ -1711,7 +1714,8 @@ export class Session {
         const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: c === active, conditions: this.conditionViews(combat, c.id), dead, groupId, isNew }
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
-          return { ...base, ...none, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
+          const reactionUsed = c.kind === 'lair' ? null : !!c.reactionUsed
+          return { ...base, reactionUsed, legendary: null, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
         }
         const statBlock = this.statBlockOf(token)
         const perRound = legendaryPerRound(statBlock)
@@ -1722,7 +1726,7 @@ export class Session {
           hp: { ...hp },
           health,
           healthHidden: !!c.healthHidden,
-          reactionUsed: statBlock.reactions?.length ? !!c.reactionUsed : null,
+          reactionUsed: !!c.reactionUsed,
           legendary: perRound === null ? null : { used: c.legendaryUsed ?? 0, perRound },
           lair: null,
         }
@@ -1829,7 +1833,8 @@ export class Session {
       if (!(v > 0) || !Number.isFinite(v)) throw new Error(`${what} must be a positive number of feet`)
       return v
     }
-    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : this.snapToGrid(changes.origin)
+    // Origins snap to half-Square points, so odd-Square-wide Lines and cubes cover whole Squares.
+    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : snapToHalfSquare(changes.origin, this.prep.calibration)
     if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
     if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
     if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)

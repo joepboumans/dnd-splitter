@@ -68,16 +68,18 @@ const combatant = (session: Session, name: string): CombatantView => session.dmM
 const lairOf = (session: Session) => session.dmModel().combat!.combatants.filter((c) => c.kind === 'lair')
 
 describe('reactions', () => {
-  it('shows a Reaction used tick only for a Stat Block with reactions', () => {
-    const session = arena([10, 5])
+  it('gives every monster and PC a Reaction used tick, and the Lair none', () => {
+    const session = arena([10, 5, 15])
     place(session, knight, 150)
     place(session, goblin, 250)
+    place(session, dragon, 450)
     session.dispatch({ type: 'addPc', name: 'Aria' })
     session.dispatch({ type: 'startCombat' })
 
     expect(combatant(session, 'Knight 1').reactionUsed).toBe(false)
-    expect(combatant(session, 'Goblin 1').reactionUsed).toBeNull()
-    expect(combatant(session, 'Aria').reactionUsed).toBeNull()
+    expect(combatant(session, 'Goblin 1').reactionUsed).toBe(false)
+    expect(combatant(session, 'Aria').reactionUsed).toBe(false)
+    expect(lairOf(session)[0].reactionUsed).toBeNull()
   })
 
   it('ticks a reaction, undoably, and clears it at the start of its own turn only', () => {
@@ -101,12 +103,34 @@ describe('reactions', () => {
     expect(combatant(session, 'Knight 1').reactionUsed).toBe(false)
   })
 
-  it('refuses a reaction tick for a Combatant without reactions', () => {
+  it('lets a monster without reactions and a PC tick a reaction and get it back at the start of their own turn', () => {
     const session = arena([10])
     place(session, goblin, 150)
+    session.dispatch({ type: 'addPc', name: 'Aria' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'setInitiative', combatantId: combatant(session, 'Aria').id, initiative: 5 })
+    expect(order(session)).toEqual(['Goblin 1', 'Aria'])
+
+    session.dispatch({ type: 'setReactionUsed', combatantId: combatant(session, 'Goblin 1').id, used: true })
+    session.dispatch({ type: 'setReactionUsed', combatantId: combatant(session, 'Aria').id, used: true })
+    expect(combatant(session, 'Goblin 1').reactionUsed).toBe(true)
+    expect(combatant(session, 'Aria').reactionUsed).toBe(true)
+
+    session.dispatch({ type: 'nextTurn' })
+    expect(active(session)).toEqual(['Aria'])
+    expect(combatant(session, 'Aria').reactionUsed).toBe(false)
+    expect(combatant(session, 'Goblin 1').reactionUsed).toBe(true)
+    session.dispatch({ type: 'nextTurn' })
+    expect(active(session)).toEqual(['Goblin 1'])
+    expect(combatant(session, 'Goblin 1').reactionUsed).toBe(false)
+  })
+
+  it('refuses a reaction tick for the Lair', () => {
+    const session = arena([10])
+    place(session, dragon, 150)
     session.dispatch({ type: 'startCombat' })
 
-    expect(() => session.dispatch({ type: 'setReactionUsed', combatantId: combatant(session, 'Goblin 1').id, used: true })).toThrow()
+    expect(() => session.dispatch({ type: 'setReactionUsed', combatantId: lairOf(session)[0].id, used: true })).toThrow()
   })
 })
 
