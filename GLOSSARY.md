@@ -126,7 +126,7 @@ The route the DM plans for a Token, waypoint by waypoint, measured in feet with 
 _Avoid_: Route, trail, movement line
 
 **Stack picker**:
-The small list that opens on the DM Screen when a click lands on more than one Token or Effect Marker, to choose which one is meant. It lists both kinds: Tokens first on a plain click, Effect Markers first on an Alt+click.
+The small list that opens on the DM Screen to choose which thing a click meant: when a click lands on more than one Token, or on more than one Effect Marker where it picks markers (an Alt+click, or a click with no Token under it). A click on one Token over Effect Markers selects the Token. It lists every Token and Effect Marker under the click: Tokens first on a plain click, Effect Markers first on an Alt+click.
 _Avoid_: Menu, popup, chooser
 
 ## Library
