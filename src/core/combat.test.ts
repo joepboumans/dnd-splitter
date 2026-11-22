@@ -66,15 +66,16 @@ describe('damage, healing and temp HP', () => {
 
 describe('the HP box', () => {
   it.each([
-    ['-7', -7],
+    ['5', -5],
+    ['-5', -5],
     ['+5', 5],
     [' - 12 ', -12],
-    ['+0', 0],
-  ])('reads %j as %i', (text, delta) => {
+    [' 12 ', -12],
+  ])('reads %j as %i: a plain number or -N damages, +N heals', (text, delta) => {
     expect(parseHpChange(text)).toBe(delta)
   })
 
-  it.each(['7', '', 'abc', '-', '+-3', '-2.5'])('refuses %j: damage needs a minus and healing a plus', (text) => {
+  it.each(['', '0', '+0', '-0', 'abc', '-', '+', '5.5', '--5', '+-5', '-2.5'])('refuses %j, so a stray Enter changes nothing', (text) => {
     expect(parseHpChange(text)).toBeNull()
   })
 })
