@@ -21,3 +21,16 @@ export function pickAt(under: { tokens: string[]; markers: string[] }, alt: bool
   if (first.length === 1) return { pick: first[0] }
   return { picker: [...first, ...rest] }
 }
+
+/**
+ * What a key does while the Stack picker is open, with row `highlighted` of `rows` highlighted: ↑/↓ move the highlight
+ * round the list, Enter picks it, Esc (or Enter with nothing to pick) closes the picker. It keeps every arrow key to
+ * itself ('keep'), so none moves the selection meanwhile; null leaves the key to the DM Screen.
+ */
+export function stackPickerKey(key: string, highlighted: number, rows: number): { highlight: number } | { pick: number } | 'close' | 'keep' | null {
+  if (key === 'Escape') return 'close'
+  if (key === 'Enter') return rows > 0 ? { pick: highlighted } : 'close'
+  if ((key === 'ArrowDown' || key === 'ArrowUp') && rows > 0) return { highlight: (highlighted + (key === 'ArrowDown' ? 1 : -1) + rows) % rows }
+  if (key.startsWith('Arrow')) return 'keep'
+  return null
+}

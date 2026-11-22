@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickAt } from './stackPick'
+import { pickAt, stackPickerKey } from './stackPick'
 
 const token = (id: string) => ({ kind: 'token' as const, id })
 const marker = (id: string) => ({ kind: 'marker' as const, id })
@@ -44,5 +44,33 @@ describe('what a click picks', () => {
       expect(pickAt({ tokens: ['t2', 't1'], markers: [] }, true)).toBeNull()
       expect(pickAt({ tokens: [], markers: [] }, true)).toBeNull()
     })
+  })
+})
+
+describe('the Stack picker keys', () => {
+  it('moves the highlighted row down and up with the arrows, wrapping round', () => {
+    expect(stackPickerKey('ArrowDown', 0, 3)).toEqual({ highlight: 1 })
+    expect(stackPickerKey('ArrowDown', 2, 3)).toEqual({ highlight: 0 })
+    expect(stackPickerKey('ArrowUp', 0, 3)).toEqual({ highlight: 2 })
+    expect(stackPickerKey('ArrowUp', 2, 3)).toEqual({ highlight: 1 })
+  })
+
+  it('picks the highlighted row on Enter', () => {
+    expect(stackPickerKey('Enter', 1, 3)).toEqual({ pick: 1 })
+  })
+
+  it('closes on Esc, and on Enter with nothing left to pick', () => {
+    expect(stackPickerKey('Escape', 1, 3)).toBe('close')
+    expect(stackPickerKey('Enter', 0, 0)).toBe('close')
+  })
+
+  it('keeps every arrow key to itself, so none moves the selection while it is open', () => {
+    expect(stackPickerKey('ArrowLeft', 0, 3)).toBe('keep')
+    expect(stackPickerKey('ArrowRight', 0, 3)).toBe('keep')
+    expect(stackPickerKey('ArrowDown', 0, 0)).toBe('keep')
+  })
+
+  it('leaves other keys to the DM Screen', () => {
+    expect(stackPickerKey('n', 0, 3)).toBeNull()
   })
 })

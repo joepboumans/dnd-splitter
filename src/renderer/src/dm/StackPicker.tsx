@@ -3,7 +3,7 @@
 import { EyeOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { DmScreenModel, EffectMarkerView, Point, TokenView } from '../../../core/types'
-import type { Picked } from './tools/stackPick'
+import { stackPickerKey, type Picked } from './tools/stackPick'
 import { MARKER_NAMES } from './tools/rail'
 import { MARKER_ICONS } from './ToolRail'
 import { useTokenImageUrl } from './useTokenImageUrl'
@@ -17,7 +17,7 @@ export interface StackPickerState {
 /**
  * A small floating list at the pointer, one row per Token or Effect Marker. A click on a row, or ↑/↓ and Enter, picks
  * it; Esc, or a press or the wheel anywhere else, closes it. While it is open it keeps the arrow keys, Enter and Esc
- * to itself.
+ * to itself (see `stackPickerKey`).
  */
 export function StackPicker({ state, model, onPick, onClose }: { state: StackPickerState; model: DmScreenModel; onPick: (item: Picked) => void; onClose: () => void }) {
   const [active, setActive] = useState(0)
@@ -31,16 +31,17 @@ export function StackPicker({ state, model, onPick, onClose }: { state: StackPic
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (!['ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(e.key)) return
       const { rows, active, onPick, onClose } = latest.current
-      // Before the DM Screen's own shortcuts, so the arrows do not nudge the Player Viewport and Enter does not Send.
+      const does = stackPickerKey(e.key, active, rows.length)
+      if (!does) return
+      // Before the DM Screen's own shortcuts, so the arrows do not move the selection or the view and Enter does not Send.
       e.preventDefault()
       e.stopPropagation()
-      if (e.key === 'Escape') onClose()
-      else if (e.key === 'Enter') {
-        if (rows[active]) onPick(rows[active].item)
-        else onClose()
-      } else if (rows.length > 0) setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length)
+      if (does === 'close') onClose()
+      else if (does === 'keep') return
+      else if ('highlight' in does) setActive(does.highlight)
+      else if (rows[does.pick]) onPick(rows[does.pick].item)
+      else onClose()
     }
     function onPressElsewhere(e: Event) {
       if (!ref.current?.contains(e.target as Node)) latest.current.onClose()
