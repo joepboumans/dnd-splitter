@@ -51,12 +51,12 @@ _Avoid_: Zoom (alone), scale
 ## Map
 
 **Project**:
-One saved Map together with its Grid, Areas, Reveal State, Effect Markers and Tokens.
+One saved file holding one or more Maps, plus what they share: the PCs, the lair actions, Combat and the Player Display settings.
 _Avoid_: Scene, encounter, save, campaign
 
 **Map**:
-The battlemap a Project is built on, made of one or more Map Pieces laid on one Grid. Its edge is the bounding rectangle of its Map Pieces.
-_Avoid_: Battlemap, background, level
+One named battlemap in a Project, made of one or more Map Pieces laid on one Grid, with its own Areas, Reveal State, Effect Markers, Tokens and Player Viewport. Its edge is the bounding rectangle of its Map Pieces. The DM works on the open Map; players see the Map last Sent.
+_Avoid_: Battlemap, background, level, floor, scene
 
 **Map Piece**:
 One imported image that forms part of the Map, with its own Calibration. It is scaled so its Squares match the Grid and placed in whole Squares, turned in steps of 90°. Map Pieces may overlap, and the newest is drawn on top unless the DM reorders them. Adding, moving, turning, reordering and removing a Map Piece are Unsent Changes.
