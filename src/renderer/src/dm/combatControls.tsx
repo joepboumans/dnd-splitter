@@ -1,8 +1,8 @@
 // The small controls the Combat Tracker's rows and the detail window share (ADR-0013, ADR-0015): HP box, initiative,
-// health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
+// HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
 import { Eye, EyeOff, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { parseHpChange, type Save } from '../../../core/combat'
+import { parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -51,6 +51,16 @@ export function InitiativeField({ combatant: c, dispatch }: { combatant: Combata
       onBlur={commit}
       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
     />
+  )
+}
+
+/** Current / max HP, with temporary HP after it when there is any. */
+export function HpReadout({ hp }: { hp: Hp }) {
+  return (
+    <span className="hp-readout" title="Current / max HP (+ temp)">
+      {hp.current}/{hp.max}
+      {hp.temp > 0 && <span className="hp-temp"> +{hp.temp}</span>}
+    </span>
   )
 }
 

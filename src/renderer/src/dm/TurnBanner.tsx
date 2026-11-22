@@ -2,7 +2,7 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { turnBanner, type TurnBanner as Banner, type TurnBannerRow } from '../../../core/turnBanner'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { HpBox, LegendaryCounter, UsedTick } from './combatControls'
+import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
 
@@ -84,12 +84,7 @@ function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
         <>
           <div className="turn-stats">
             {statBlock && <span>AC {statBlock.ac}</span>}
-            {c.hp && (
-              <span className="hp-readout" title="Current / max HP (+ temp)">
-                {c.hp.current}/{c.hp.max}
-                {c.hp.temp > 0 && <span className="hp-temp"> +{c.hp.temp}</span>}
-              </span>
-            )}
+            {c.hp && <HpReadout hp={c.hp} />}
             {c.tokenId && <HpBox tokenId={c.tokenId} name={c.name} dispatch={dispatch} />}
           </div>
         </>
