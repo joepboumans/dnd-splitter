@@ -168,7 +168,7 @@ Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 Â
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
 **Spell**:
-A named area effect the DM can find with the Spell search and place as an Effect Marker: a built-in SRD 5.1 spell, or one of the DM's own kept in the Library. A Library Spell with the same name as an SRD spell replaces it.
+A named area effect the DM can find with the Spell search and place as an Effect Marker: a built-in SRD 5.1 spell, or one kept in the Library, made by the DM or imported, with its Source. A spell without an area is never a Spell. A Library Spell with the same name as an SRD spell replaces it; two Library Spells may share a name when their Sources differ.
 _Avoid_: Custom effect, preset, template
 
 ## Effects
