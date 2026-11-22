@@ -27,7 +27,7 @@ import { contentId, mapImageId } from './contentId'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
-import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
+import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { withRecentSpell } from './spells'
@@ -1833,7 +1833,8 @@ export class Session {
       if (!(v > 0) || !Number.isFinite(v)) throw new Error(`${what} must be a positive number of feet`)
       return v
     }
-    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : this.snapToGrid(changes.origin)
+    // Origins snap to half-Square points, so odd-Square-wide Lines and cubes cover whole Squares.
+    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : snapToHalfSquare(changes.origin, this.prep.calibration)
     if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
     if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
     if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)

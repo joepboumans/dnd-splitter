@@ -302,6 +302,40 @@ describe('Effect Markers', () => {
     expect(marker).toMatchObject({ kind: 'sphere', origin: { x: 200, y: 200 }, radiusPx: 400 })
   })
 
+  it('centres a sphere on a Square centre when placed near one', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 462, y: 541 }, sizeFt: 10 } })
+
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 450, y: 550 })
+  })
+
+  it('puts every outline corner of an odd-Square-wide Line or cube on grid lines when placed near a Square\'s middle row', () => {
+    const onGridLine = (v: number) => Math.abs(v / 100 - Math.round(v / 100)) < 1e-6
+    const placed = [
+      { kind: 'line', origin: { x: 505, y: 543 }, sizeFt: 30, widthFt: 5, rotation: 0 },
+      { kind: 'line', origin: { x: 505, y: 543 }, sizeFt: 30, widthFt: 15, rotation: 0 },
+      { kind: 'line', origin: { x: 543, y: 505 }, sizeFt: 30, widthFt: 5, rotation: 90 },
+      { kind: 'line', origin: { x: 543, y: 505 }, sizeFt: 30, widthFt: 15, rotation: 90 },
+      { kind: 'cube', origin: { x: 505, y: 543 }, sizeFt: 5, rotation: 0 },
+      { kind: 'cube', origin: { x: 505, y: 543 }, sizeFt: 15, rotation: 0 },
+    ] as const
+    for (const marker of placed) {
+      const session = sessionWith100pxGrid()
+      session.dispatch({ type: 'addEffectMarker', marker })
+      for (const corner of playerSees(session).effectMarkers[0].outline) {
+        expect(onGridLine(corner.x) && onGridLine(corner.y), `${marker.kind} ${'widthFt' in marker ? marker.widthFt : marker.sizeFt} ft at ${marker.rotation}°: corner ${corner.x}, ${corner.y}`).toBe(true)
+      }
+    }
+  })
+
+  it('snaps a moved Effect Marker\'s Origin to the nearest half-Square point', () => {
+    const session = sessionWith100pxGrid()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'line', origin: { x: 0, y: 0 }, sizeFt: 30 } }).createdId!
+    session.dispatch({ type: 'updateEffectMarker', markerId, changes: { origin: { x: 1208, y: 655 } } })
+
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 1200, y: 650 })
+  })
+
   it('keeps an Origin placed or moved with Shift Off-Grid, without storing the flag', () => {
     const session = sessionWith100pxGrid()
     const { createdId } = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 205, y: 190 }, sizeFt: 20, offGrid: true } })
@@ -313,7 +347,7 @@ describe('Effect Markers', () => {
 
     // Without Shift a move snaps again.
     session.dispatch({ type: 'updateEffectMarker', markerId: createdId!, changes: { origin: { x: 333, y: 444 } } })
-    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 300, y: 400 })
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 350, y: 450 })
   })
 
   it('keeps Off-Grid corners and Origins through save and load, and through undo and redo', () => {

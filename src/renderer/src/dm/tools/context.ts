@@ -141,8 +141,9 @@ export function offGridFlag(on: boolean): { offGrid?: true } {
 
 /**
  * Dragging one point (a Shape corner, an Effect Marker's Origin) by the pointer. A press that does not pass the drag
- * threshold is a click and leaves the point where it is, Off-Grid or not. Once dragged, the point snaps to the Grid,
- * or with Shift stays Off-Grid where it is dragged; Shift is read on every move and again at release.
+ * threshold is a click and leaves the point where it is, Off-Grid or not. Once dragged, the point snaps with `snap`
+ * (Grid intersections unless given another, such as half-Square points for an Effect Marker's Origin), or with Shift
+ * stays Off-Grid where it is dragged; Shift is read on every move and again at release.
  */
 export class PointDrag {
   private dragged = false
@@ -154,6 +155,7 @@ export class PointDrag {
   constructor(
     private readonly start: Point,
     private readonly press: PointerInput,
+    private readonly snap: (p: Point, calibration: Calibration) => Point = snapToGrid,
   ) {
     this.moved = this.at = start
   }
@@ -177,6 +179,6 @@ export class PointDrag {
 
   private place(shift: boolean, calibration: Calibration) {
     this.offGrid = shift
-    this.at = shift ? this.moved : snapToGrid(this.moved, calibration)
+    this.at = shift ? this.moved : this.snap(this.moved, calibration)
   }
 }
