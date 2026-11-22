@@ -173,3 +173,29 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     expect(Math.max(...z)).toBe(z[8])
     expect(z.filter((v) => v === z[8])).toHaveLength(1)
   }))
+
+test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Player Screen, live', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await arenaWithGoblins(dm, 2)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await startCombat(dm)
+    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    await expect(strip.getByRole('listitem')).toHaveCount(2)
+    const card = strip.getByRole('listitem').last()
+    const before = await box(card)
+    const textBefore = await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+
+    const settings = await playerScreenSettings(dm)
+    const size = settings.getByRole('group', { name: 'Strip size' })
+    await expect(size.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true')
+    await size.getByRole('button', { name: '2×' }).click()
+
+    // On the left edge a card's width runs down the screen and its depth across it: both double, and so does its text.
+    await expect.poll(async () => (await box(card)).height).toBeCloseTo(before.height * 2, 0)
+    expect((await box(card)).width).toBeCloseTo(before.width * 2, 0)
+    expect(await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(textBefore * 2, 1)
+    await expect(size.getByRole('button', { name: '2×' })).toHaveAttribute('aria-pressed', 'true')
+  }))
