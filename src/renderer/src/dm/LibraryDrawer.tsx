@@ -207,6 +207,15 @@ export function LibraryDrawer({
                 const warning = imageWarning(statBlock, imageFailures[statBlock.id])
                 return (
                   <li key={statBlock.id} className={statBlock.id === selectedId ? 'selected' : undefined}>
+                    <button
+                      className={`icon small${statBlock.id === placingId ? ' active' : ''}`}
+                      aria-label={`Place ${statBlock.name}`}
+                      aria-pressed={statBlock.id === placingId}
+                      onClick={() => onPlace(statBlock)}
+                      title={`Place ${statBlock.name}\nThen click the Map: each click places a Token (Shift: Off-Grid). Esc stops.`}
+                    >
+                      <MapPin size={14} />
+                    </button>
                     {chosen && (
                       <input
                         type="checkbox"
@@ -229,18 +238,9 @@ export function LibraryDrawer({
                         <AlertTriangle size={14} />
                       </span>
                     )}
-                    <span className="muted small">
+                    <span className="muted small stats">
                       {SIZE_NAMES[statBlock.size]} · AC {statBlock.ac} · HP {statBlock.hp}
                     </span>
-                    <button
-                      className={`icon small${statBlock.id === placingId ? ' active' : ''}`}
-                      aria-label={`Place ${statBlock.name}`}
-                      aria-pressed={statBlock.id === placingId}
-                      onClick={() => onPlace(statBlock)}
-                      title={`Place ${statBlock.name}\nThen click the Map: each click places a Token (Shift: Off-Grid). Esc stops.`}
-                    >
-                      <MapPin size={14} />
-                    </button>
                   </li>
                 )
               })}
