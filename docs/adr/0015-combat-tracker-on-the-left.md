@@ -5,6 +5,8 @@ ADR-0014's Player Screen part (edge, flip text, hand of cards), resizable panels
 ADR-0016 amends the Start combat screen and the reveal rule. ADR-0018 amends where a member dragged out of its Group
 lands._
 
+_Amended by [#158](https://github.com/joepboumans/dnd-splitter/issues/158): in the `-7`/`+5` HP box a plain number or `-5` damages and only `+5` heals._
+
 The Tracker Bar made the DM Screen tidy, but it showed too little in play: no initiative, no saves, and the DM had to
 open each monster to see anything. The DM needs to see whose turn it is, the turn order and every monster's key numbers
 at once, and still read the active monster's Stat Block without losing the turn order.
