@@ -54,7 +54,7 @@ export function InitiativeField({ combatant: c, dispatch }: { combatant: Combata
   )
 }
 
-/** One box for damage and healing: `-7` damages, `+5` heals. */
+/** One box for damage and healing: `5` or `-5` damages, `+5` heals. */
 export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: string; dispatch: Dispatch }) {
   const [text, setText] = useState('')
   const [bad, setBad] = useState(false)
@@ -70,7 +70,7 @@ export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: stri
       value={text}
       placeholder="±HP"
       aria-label={`Damage or heal ${name}`}
-      title="-7 damages, +5 heals; temp HP soaks damage first. Enter applies."
+      title="5 or -5 damages, +5 heals; temp HP soaks damage first. Enter applies."
       onChange={(e) => {
         setText(e.target.value)
         setBad(false)
