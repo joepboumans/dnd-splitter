@@ -82,3 +82,62 @@ test("the DM gives a placed marker a duration like a Condition's: the end of a c
     await expect.poll(() => player.evaluate(() => window.__playerModel?.combat?.round)).toBe(2)
     await expect.poll(playersSee).toEqual([cone])
   }))
+
+test("the Turn banner shows the active monster's actions above the Map, and its Place puts the area on the Map", () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await openNarrowCombatTracker(dm)
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(
+      async ({ bytes, dragon }) => {
+        const api = window.dndSplitter
+        await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Lair' })
+        await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+        const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
+        if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+        await api.dispatch({ type: 'addToken', statBlock: dragon, at: { x: 385, y: 455 } })
+      },
+      { bytes: png, dragon: adultRedDragon },
+    )
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
+    // Measured before the banner opens: the Map stays where it is on screen when the banner pushes the canvas down.
+    const { onPage } = await mapFit(dm)
+    const banner = dm.getByRole('region', { name: 'Turn banner' })
+    await expect(banner).toHaveCount(0)
+    await startCombat(dm)
+
+    // Nothing opens on the turn: the banner shows the dragon, its numbers and its actions, one line each.
+    const who = banner.getByRole('region', { name: 'Whose turn' })
+    await expect(who).toContainText('Adult Red Dragon 1')
+    await expect(who).toContainText('AC 19')
+    await expect(who).toContainText('256/256')
+    await expect(dm.getByRole('region', { name: 'Detail window' })).toHaveCount(0)
+    const actions = banner.getByRole('region', { name: 'Actions' })
+    await expect(actions).toContainText('Fire Breath (Recharge 5–6) 63 (18d6) fire · DC 21 Dexterity')
+
+    // It sits above the Map, never over it.
+    const bannerBox = (await banner.boundingBox())!
+    const mapBox = (await dm.locator('.map-host').boundingBox())!
+    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(mapBox.y + 0.5)
+
+    // A click on the line shows its full text over the Map; a click on that closes it. The banner keeps its height.
+    const popover = dm.getByRole('dialog', { name: 'Fire Breath (Recharge 5–6)' })
+    await actions.getByRole('button', { name: /^Fire Breath/ }).click()
+    await expect(popover).toContainText('The dragon exhales fire in a 60-foot cone.')
+    expect((await banner.boundingBox())!.height).toBe(bannerBox.height)
+    await popover.click()
+    await expect(popover).toHaveCount(0)
+
+    // Place in the banner places the cone from the dragon's Token, as the Stat Block's does.
+    await actions.getByRole('button', { name: 'Place Fire Breath' }).click()
+    const below = onPage(385, 650)
+    await dm.mouse.move(below.x, below.y, { steps: 2 })
+    await dm.mouse.click(below.x, below.y)
+    await expect(dm.locator('.sidebar').getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
+    await expect.poll(() => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, kind: m.kind, rotation: m.rotation })))).toEqual([
+      { label: 'Fire Breath', kind: 'cone', rotation: 90 },
+    ])
+  }))

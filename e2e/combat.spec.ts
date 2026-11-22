@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the Combat Tracker runs a Combat: Start, N follows the turn, damage in the detail window, Undo, Esc', () =>
+test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the detail window, damage, Undo, Esc', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -43,13 +43,16 @@ test('the Combat Tracker runs a Combat: Start, N follows the turn, damage in the
     await panel.getByRole('spinbutton', { name: 'Initiative of Aria' }).press('Enter')
     await expect(turnOrder.getByRole('listitem').first()).toHaveAccessibleName('Aria')
 
-    // Aria now goes first, but the turn stays with whoever had it; N moves it on and opens the new active Combatant.
+    // Aria now goes first, but the turn stays with whoever had it. N moves it on: the Turn banner shows the new active
+    // Combatant, and the detail window keeps showing what was selected.
     const activeName = () => turnOrder.locator('[aria-current="step"]').getAttribute('aria-label')
     const first = await activeName()
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect.poll(activeName).not.toBe(first)
-    await expect(panel.getByRole('heading', { level: 2 })).toContainText((await activeName())!)
+    const who = dm.getByRole('region', { name: 'Turn banner' }).getByRole('region', { name: 'Whose turn' })
+    await expect(who).toContainText((await activeName())!)
+    await expect(panel.getByRole('heading', { level: 2 })).toContainText('Aria')
 
     // -5 in the HP box damages, and the row shows it; Ctrl+Z undoes it.
     const goblin1 = turnOrder.getByRole('listitem', { name: 'Goblin 1', exact: true })
@@ -134,16 +137,20 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
 
     await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
 
-    // Next follows the turn to the other Goblin; the notice sits under the Combat Tracker's header.
+    // Next moves the turn to the other Goblin, shown in the Turn banner while the detail window stays on the one
+    // selected; the notice sits under the Combat Tracker's header.
+    const who = dm.getByRole('region', { name: 'Turn banner' }).getByRole('region', { name: 'Whose turn' })
+    await expect(who).toContainText(active)
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect(tracker.getByRole('status')).toHaveText(`Ended: Stunned on ${active}`)
-    await expect(row.getByRole('heading', { level: 2 })).toContainText(other)
+    await expect(who).toContainText(other)
+    await expect(row.getByRole('heading', { level: 2 })).toContainText(active)
     await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText([/^Hexed/])
 
-    // Previous follows the turn back, with the Condition restored.
+    // Previous moves the turn back, with the Condition restored.
     await dm.keyboard.press('Shift+N')
-    await expect(row.getByRole('heading', { level: 2 })).toContainText(active)
+    await expect(who).toContainText(active)
     await expect(chips.getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
     await expect(tracker.getByRole('status')).toHaveCount(0)
   }))

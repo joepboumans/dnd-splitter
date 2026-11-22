@@ -262,6 +262,12 @@ The window that opens right of the Combat Tracker for the selected Combatant or 
 controls a row has no room for.
 _Avoid_: Combatant panel, expanded row
 
+**Turn banner**:
+The strip above the Map during Combat that shows what the DM can do this turn: the active Combatant, its Actions and
+Traits, and every Legendary and Lair action, one line each. A turn change shows it instead of opening the Detail window
+(ADR-0024).
+_Avoid_: Turn card, action bar
+
 **Start combat screen**:
 The dialog Start combat opens: who takes part, initiatives sorted highest first (monsters pre-rolled, PCs typed, the
 Lair at 20), Groups, and Add PC. Rows can be dragged to change the order (ADR-0015, ADR-0016, ADR-0018).
