@@ -2,6 +2,8 @@
 
 _Builds on ADR-0004 (native tracker), ADR-0008 (live Effect Markers) and ADR-0010 (Tokens wait for Send)._
 
+_Amended by [#158](https://github.com/joepboumans/dnd-splitter/issues/158): in the HP box a plain number or `-5` damages and only `+5` heals._
+
 The combat tracker lives in the DM Screen's right panel while combat is active, and every tracker change reaches the
 Player Screen at once, without Send: the Turn Order Strip, whose turn it is, Health Descriptions, Conditions and Effect
 Markers placed from a Stat Block. Combat moves fast and players watch the strip to know when they're up, so a Send after
