@@ -42,7 +42,7 @@ import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom
 import { pixelsPerInch } from './tableScale'
 import { STRIP_SIZES } from './stripSize'
 import { oppositeEdge, STRIP_EDGES, stripEdgeOf, UNSEEN_WHOSE } from './turnOrderStrip'
-import { DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
+import { DEFAULT_TOKEN_COLOUR, isOnGrid, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
   AreaView,
@@ -2072,7 +2072,7 @@ export class Session {
    */
   private moveAlongPath(token: Token, waypoints: Point[]) {
     const c = this.prep.calibration
-    const onGrid = samePoint(snapTokenCentre(token.centre, token.size, c), token.centre)
+    const onGrid = isOnGrid(token.centre, token.size, c)
     const path = [token.centre]
     for (const p of waypoints) {
       const at = onGrid ? snapTokenCentre(p, token.size, c) : finitePoint(p)
@@ -2092,7 +2092,7 @@ export class Session {
     const c = this.combatantOfToken(token.id)
     if (!c || !this.takingTurn(c)) return
     const cal = this.prep.calibration
-    const offGrid = points.some((p) => !samePoint(snapTokenCentre(p, token.size, cal), p))
+    const offGrid = points.some((p) => !isOnGrid(p, token.size, cal))
     const before = c.moved ?? { feet: 0, diagonals: 0 }
     const move = pathDistance(points, cal, { offGrid, diagonals: before.diagonals })
     c.moved = { feet: before.feet + move.feet, diagonals: move.diagonals }

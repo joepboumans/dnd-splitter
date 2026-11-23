@@ -1,6 +1,6 @@
 // The movement readout above a Token on the DM Screen (ADR-0026): its speeds, and how far it moves.
 import { parseSpeeds, pathDistance } from '../../../core/movement'
-import { snapTokenCentre } from '../../../core/tokens'
+import { isOnGrid } from '../../../core/tokens'
 import type { Calibration, Point, TokenView } from '../../../core/types'
 
 /** What the readout needs of a Token. */
@@ -28,10 +28,7 @@ export interface Readout {
  * on the diagonal parity; outside it, the move in progress, else its unsent Path. Null when there is nothing to show.
  */
 export function movementReadout(token: ReadoutToken, moving: Point[] | null, calibration: Calibration): Readout | null {
-  const offGrid = (points: Point[]) => points.some((p) => {
-    const snapped = snapTokenCentre(p, token.size, calibration)
-    return Math.abs(snapped.x - p.x) > 1e-6 || Math.abs(snapped.y - p.y) > 1e-6
-  })
+  const offGrid = (points: Point[]) => points.some((p) => !isOnGrid(p, token.size, calibration))
   const measure = (points: Point[], diagonals = 0) => pathDistance(points, calibration, { offGrid: offGrid(points), diagonals }).feet
   let total: number
   let moved: string | null

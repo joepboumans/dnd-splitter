@@ -1,5 +1,5 @@
 // The Path tool (ADR-0026): plan a Token's move waypoint by waypoint. Players see it travel the Path on Send.
-import { snapTokenCentre } from '../../../../core/tokens'
+import { isOnGrid, snapTokenCentre } from '../../../../core/tokens'
 import type { Point, TokenView } from '../../../../core/types'
 import { selectedTokenIds } from '../selectTool'
 import { emptyPreview, run, samePoint, type MapTool, type PointerInput, type ToolContext } from './context'
@@ -27,7 +27,7 @@ export function pathTool(ctx: ToolContext): MapTool {
   /** Where a click at `p` puts a waypoint for `token`. */
   function waypointAt(token: TokenView, p: Point): Point {
     const { calibration } = ctx.model()
-    const onGrid = samePoint(snapTokenCentre(token.centre, token.size, calibration), token.centre)
+    const onGrid = isOnGrid(token.centre, token.size, calibration)
     return onGrid ? snapTokenCentre(p, token.size, calibration) : p
   }
 
