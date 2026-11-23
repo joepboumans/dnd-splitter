@@ -83,14 +83,19 @@ describe('Custom Conditions', () => {
 })
 
 describe("the Project's own Custom Conditions", () => {
-  it('keeps a copy of each Custom Condition put on a Combatant, once per name, after the Combat ends', () => {
+  it('copies each Custom Condition on a Combatant now, once per name; one taken off, or the Combat ending, drops it', () => {
     const { session, id } = fight()
     expect(session.customConditions()).toEqual([])
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed', description: 'Cursed' } })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 2'), custom: { name: 'hexed', description: 'Cursed' } })
-    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), custom: { name: 'Blessed' } })
+    const blessed = session.dispatch({ type: 'addCondition', combatantId: id('Aria'), custom: { name: 'Blessed' } }).createdId!
+    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), custom: { name: 'Marked' } })
+    expect(session.customConditions()).toEqual([{ name: 'Hexed', description: 'Cursed' }, { name: 'Blessed' }, { name: 'Marked' }])
+
+    session.dispatch({ type: 'removeCondition', conditionId: blessed })
+    expect(session.customConditions()).toEqual([{ name: 'Hexed', description: 'Cursed' }, { name: 'Marked' }])
     session.dispatch({ type: 'endCombat' })
-    expect(session.customConditions()).toEqual([{ name: 'Hexed', description: 'Cursed' }, { name: 'Blessed' }])
+    expect(session.customConditions()).toEqual([])
   })
 
   it('takes the description it was last added with; chips already placed keep theirs', () => {

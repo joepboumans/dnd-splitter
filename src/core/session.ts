@@ -372,7 +372,10 @@ interface SavedState {
   statBlocks: Record<string, ProjectStatBlock>
   /** The Recent Spells' names, most recent first (format 12). */
   recentSpells: string[]
-  /** A copy of every Custom Condition put on a Combatant, by name, in the order first used (format 16, ADR-0025). */
+  /**
+   * A copy of every Custom Condition on a Combatant, once per name (format 16, ADR-0025). Written for other readers of
+   * the file; on load the copy is taken from the Combatants' chips again.
+   */
   customConditions: CustomCondition[]
 }
 
@@ -440,7 +443,6 @@ export class Session {
    * The Project's copy of every Custom Condition its Combatants were given (ADR-0025), so it carries them to another
    * Library. Kept out of undo, like `statBlocks`, and never trimmed: the Combat that used them may be over.
    */
-  private projectCustomConditions: CustomCondition[] = []
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -593,7 +595,6 @@ export class Session {
     session.tokenImages = new Map(Object.entries(tokenImages))
     session.statBlocks = new Map(Object.entries(state.statBlocks))
     session.recentSpells = [...state.recentSpells]
-    session.projectCustomConditions = state.customConditions.map((c) => ({ ...c }))
     for (const t of [...session.prep.tokens, ...(session.sent?.tokens ?? [])]) {
       if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
       // A Token whose image is missing from the file is drawn as a plain circle.
@@ -603,9 +604,18 @@ export class Session {
     return session
   }
 
-  /** The Project's copy of the Custom Conditions its Combatants were given (ADR-0025), for merging into the Library on open. */
+  /**
+   * The Project's copy of the Custom Conditions on its Combatants now (ADR-0025), once per name with the description
+   * of the latest one put on, for merging into the Library on open.
+   */
   customConditions(): CustomCondition[] {
-    return this.projectCustomConditions.map((c) => ({ ...c }))
+    const byKey = new Map<string, CustomCondition>()
+    for (const c of this.prep.combat?.conditions ?? []) {
+      if (c.kind !== 'custom') continue
+      const key = customConditionKey(c.name)
+      byKey.set(key, { name: byKey.get(key)?.name ?? c.name, ...(c.description ? { description: c.description } : {}) })
+    }
+    return [...byKey.values()]
   }
 
   /** A Token Image's WebP bytes, for renderers to load, or null if the Project has no image with that id. */
@@ -1436,7 +1446,6 @@ export class Session {
     this.statBlocks = new Map()
     this.tokenImages = new Map()
     this.recentSpells = []
-    this.projectCustomConditions = []
     this.revealed = new Set()
     this.sent = null
     this.undoStack = []
@@ -1795,9 +1804,6 @@ export class Session {
       const description = command.custom.description?.trim()
       const copy: CustomCondition = { name, ...(description ? { description } : {}) }
       condition = { ...base, kind: 'custom', ...copy }
-      const known = this.projectCustomConditions.findIndex((c) => customConditionKey(c.name) === key)
-      if (known < 0) this.projectCustomConditions = [...this.projectCustomConditions, copy]
-      else this.projectCustomConditions = this.projectCustomConditions.map((c, i) => (i === known ? { ...copy, name: c.name } : c))
     } else {
       const tag = command.tag?.trim()
       if (!tag) throw new Error('A tag needs some text')
