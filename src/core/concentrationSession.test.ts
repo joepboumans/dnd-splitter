@@ -77,6 +77,10 @@ describe('the Concentrating mark', () => {
     session.dispatch({ type: 'previousTurn' })
     expect(concentrating(session, 'Goblin 1')).toEqual({ spell: 'Hold Person', turnsLeft: 1 })
     expect(ended(session)).toEqual([])
+    // The removal offer it raised goes with it, and running out again raises just one.
+    expect(notices(session)).toEqual([])
+    session.dispatch({ type: 'nextTurn' })
+    expect(notices(session)).toEqual(['Goblin 1 Hold Person: Hold Person'])
   })
 
   it('can take a duration off, or put one on, later; the DM can clear it', () => {

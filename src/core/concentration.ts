@@ -13,11 +13,12 @@ export interface Concentration {
 
 /**
  * A notice in the Combat Tracker about a Concentrating Combatant: a Concentration save to make after damage (`save`),
- * or, once the mark ended, the Effect Markers its Token cast, offered for removal (`markers`).
+ * or, once the mark ended, the Effect Markers its Token cast, offered for removal (`markers`), with the id of the mark
+ * whose ending raised it (`markId`, unset in Projects saved before it was kept).
  */
 export type ConcentrationNotice =
   | { id: string; kind: 'save'; combatantId: string; dc: number }
-  | { id: string; kind: 'markers'; combatantId: string; spell?: string; markerIds: string[] }
+  | { id: string; kind: 'markers'; combatantId: string; spell?: string; markerIds: string[]; markId?: string }
 
 /** The Constitution save DC that `damage` calls for: half of it, rounded down, but never below 10. */
 export function concentrationSaveDc(damage: number): number {

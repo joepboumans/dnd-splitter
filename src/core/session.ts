@@ -1856,7 +1856,7 @@ export class Session {
     const notices = (combat.concentrationNotices ?? []).filter((n) => !(n.kind === 'save' && n.combatantId === mark.combatantId))
     const c = combat.combatants.find((x) => x.id === mark.combatantId)
     const markerIds = c?.kind === 'monster' ? this.prep.markers.filter((m) => m.casterTokenId === c.tokenId).map((m) => m.id) : []
-    if (markerIds.length) notices.push({ id: this.newId('notice'), kind: 'markers', combatantId: mark.combatantId, ...(mark.spell ? { spell: mark.spell } : {}), markerIds })
+    if (markerIds.length) notices.push({ id: this.newId('notice'), kind: 'markers', combatantId: mark.combatantId, ...(mark.spell ? { spell: mark.spell } : {}), markerIds, markId: mark.id })
     setOrUnset(combat, 'concentrationNotices', notices)
   }
 
@@ -2193,6 +2193,9 @@ export class Session {
     setOrUnset(combat, 'concentration', live)
     setOrUnset(combat, 'endedConcentration', marks.ended.filter((m) => !live.includes(m)))
     for (const mark of marks.justEnded) this.offerCastMarkers(combat, mark)
+    // A mark brought back takes back the removal offer its ending raised.
+    const back = new Set(live.map((m) => m.id))
+    setOrUnset(combat, 'concentrationNotices', (combat.concentrationNotices ?? []).filter((n) => !(n.kind === 'markers' && n.markId && back.has(n.markId))))
     this.prep.markers = markers.live
     setOrUnset(this.prep, 'endedMarkers', markers.ended)
     // Instantaneous Effect Markers go without a notice.
