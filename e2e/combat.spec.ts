@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the Combat Tracker runs a Combat: Start, N follows the turn, damage in the detail window, Undo, Esc', () =>
+test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the detail window, damage, Undo, Esc', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -43,13 +43,16 @@ test('the Combat Tracker runs a Combat: Start, N follows the turn, damage in the
     await panel.getByRole('spinbutton', { name: 'Initiative of Aria' }).press('Enter')
     await expect(turnOrder.getByRole('listitem').first()).toHaveAccessibleName('Aria')
 
-    // Aria now goes first, but the turn stays with whoever had it; N moves it on and opens the new active Combatant.
+    // Aria now goes first, but the turn stays with whoever had it. N moves it on: the Turn banner shows the new active
+    // Combatant, and the detail window keeps showing what was selected.
     const activeName = () => turnOrder.locator('[aria-current="step"]').getAttribute('aria-label')
     const first = await activeName()
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect.poll(activeName).not.toBe(first)
-    await expect(panel.getByRole('heading', { level: 2 })).toContainText((await activeName())!)
+    const who = dm.getByRole('region', { name: 'Turn banner' }).getByRole('region', { name: 'Whose turn' })
+    await expect(who).toContainText((await activeName())!)
+    await expect(panel.getByRole('heading', { level: 2 })).toContainText('Aria')
 
     // -5 in the HP box damages, and the row shows it; Ctrl+Z undoes it.
     const goblin1 = turnOrder.getByRole('listitem', { name: 'Goblin 1', exact: true })
@@ -78,10 +81,14 @@ test('the Combat Tracker runs a Combat: Start, N follows the turn, damage in the
     await tracker.getByRole('button', { name: 'End combat' }).click()
     await expect(tracker.getByRole('button', { name: 'Start combat' })).toBeVisible()
 
-    // Outside Combat HP still changes from the row's HP box.
-    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 2' }).fill('-3')
-    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 2' }).press('Enter')
+    // Outside Combat HP still changes from the row's HP box: a plain number damages, +N heals.
+    const goblin2Box = tracker.getByRole('textbox', { name: 'Damage or heal Goblin 2' })
+    await goblin2Box.fill('3')
+    await goblin2Box.press('Enter')
     await expect(tracker.getByRole('listitem', { name: 'Goblin 2', exact: true }).getByText('4/7')).toBeVisible()
+    await goblin2Box.fill('+2')
+    await goblin2Box.press('Enter')
+    await expect(tracker.getByRole('listitem', { name: 'Goblin 2', exact: true }).getByText('6/7')).toBeVisible()
 
     // The close button and T close and open it; once closed it stays closed.
     await tracker.getByRole('button', { name: 'Close the Combat Tracker' }).click()
@@ -130,16 +137,20 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
 
     await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
 
-    // Next follows the turn to the other Goblin; the notice sits under the Combat Tracker's header.
+    // Next moves the turn to the other Goblin, shown in the Turn banner while the detail window stays on the one
+    // selected; the notice sits under the Combat Tracker's header.
+    const who = dm.getByRole('region', { name: 'Turn banner' }).getByRole('region', { name: 'Whose turn' })
+    await expect(who).toContainText(active)
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect(tracker.getByRole('status')).toHaveText(`Ended: Stunned on ${active}`)
-    await expect(row.getByRole('heading', { level: 2 })).toContainText(other)
+    await expect(who).toContainText(other)
+    await expect(row.getByRole('heading', { level: 2 })).toContainText(active)
     await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText([/^Hexed/])
 
-    // Previous follows the turn back, with the Condition restored.
+    // Previous moves the turn back, with the Condition restored.
     await dm.keyboard.press('Shift+N')
-    await expect(row.getByRole('heading', { level: 2 })).toContainText(active)
+    await expect(who).toContainText(active)
     await expect(chips.getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
     await expect(tracker.getByRole('status')).toHaveCount(0)
   }))
@@ -160,6 +171,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
       await api.dispatch({ type: 'addToken', statBlock: knight, at: { x: 105, y: 105 } })
       await api.dispatch({ type: 'addToken', statBlock: dragon, at: { x: 245, y: 105 } })
+      await api.dispatch({ type: 'addPc', name: 'Aria' })
       await api.dispatch({ type: 'startCombat' })
       const lich1 = await api.dispatch({ type: 'addToken', statBlock: lich, at: { x: 385, y: 105 } })
       if (lich1.ok) await api.dispatch({ type: 'addToCombat', tokenIds: [lich1.result.createdId!] })
@@ -176,16 +188,37 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await expect(panel.getByText('Tether.')).toBeVisible()
     await panel.getByRole('checkbox', { name: 'Used this round: Lair' }).check()
     await expect(panel.getByRole('checkbox', { name: 'Used this round: Lair' })).toBeChecked()
+    // The Lair has no reaction.
+    await expect(panel.getByRole('checkbox', { name: /^Reaction used/ })).toHaveCount(0)
 
-    // Only the Knight has a reaction to tick; only the Dragon counts legendary actions.
+    // Every monster and PC has a reaction to tick; only the Dragon counts legendary actions.
     await pick('Knight 1')
     await panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' }).check()
     await expect(panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' })).toBeChecked()
     // The row shows the same pip.
     await expect(turnOrder.getByRole('listitem', { name: 'Knight 1', exact: true }).getByRole('checkbox', { name: 'Reaction used: Knight 1' })).toBeChecked()
+    // A Stat Block without reactions still has a reaction tick.
     await pick('Lich 1')
     await expect(panel.getByRole('heading', { level: 2 })).toContainText('Lich 1')
-    await expect(panel.getByRole('checkbox', { name: /^Reaction used/ })).toHaveCount(0)
+    await expect(panel.getByRole('checkbox', { name: 'Reaction used: Lich 1' })).not.toBeChecked()
+    // So does a PC, on its row; the Detail window shows the same tick.
+    const ariaTick = turnOrder.getByRole('listitem', { name: 'Aria', exact: true }).getByRole('checkbox', { name: 'Reaction used: Aria' })
+    await ariaTick.check()
+    await expect(ariaTick).toBeChecked()
+    await pick('Aria')
+    await expect(panel.getByRole('checkbox', { name: 'Reaction used: Aria' })).toBeChecked()
+    // On Aria's turn the Turn banner has it too (cleared, as a turn starts), and ticks the same reaction.
+    const who = dm.getByRole('region', { name: 'Turn banner' }).getByRole('region', { name: 'Whose turn' })
+    await expect(async () => {
+      if ((await who.locator('.turn-name').textContent()) !== 'Aria') {
+        await dm.locator('body').click({ position: { x: 5, y: 5 } })
+        await dm.keyboard.press('n')
+      }
+      await expect(who.locator('.turn-name')).toHaveText('Aria', { timeout: 500 })
+    }).toPass()
+    await expect(who.getByRole('checkbox', { name: 'Reaction used: Aria' })).not.toBeChecked()
+    await who.getByRole('checkbox', { name: 'Reaction used: Aria' }).check()
+    await expect(ariaTick).toBeChecked()
     await pick('Dragon 1')
     await panel.getByRole('button', { name: 'Legendary action 2' }).click()
     await expect(panel.getByRole('group', { name: 'Legendary actions used by Dragon 1: 2 of 3' })).toBeVisible()

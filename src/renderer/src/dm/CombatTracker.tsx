@@ -5,7 +5,7 @@ import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Group, Swords, Ungro
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { HpBox, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, SavesLine, UsedTick } from './combatControls'
+import { HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, SavesLine, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConditionChips, EndedNotice } from './ConditionsEditor'
@@ -309,7 +309,7 @@ interface TrackerRowItemProps {
 }
 
 /**
- * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its `-7`/`+5` box, the six saves, Condition
+ * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its ±HP box, the six saves, Condition
  * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
  */
 function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
@@ -348,12 +348,7 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
             AC {r.ac}
           </span>
         )}
-        {r.hp && (
-          <span className="hp-readout" title="Current / max HP (+ temp)">
-            {r.hp.current}/{r.hp.max}
-            {r.hp.temp > 0 && <span className="hp-temp"> +{r.hp.temp}</span>}
-          </span>
-        )}
+        {r.hp && <HpReadout hp={r.hp} />}
         {r.tokenId && (
           <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
         )}

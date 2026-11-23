@@ -66,7 +66,7 @@ _Avoid_: Tile, section, map image, layer
 The 5 ft Squares laid over the Map.
 
 **Off-Grid**:
-A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping to the nearest Grid intersection or Square.
+A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), and a Token to its Squares.
 _Avoid_: Free placement, unsnapped, detached
 
 **Square**:
@@ -126,7 +126,7 @@ The route the DM plans for a Token, waypoint by waypoint, measured in feet with 
 _Avoid_: Route, trail, movement line
 
 **Stack picker**:
-The small list that opens on the DM Screen when a click lands on more than one Token or Effect Marker, to choose which one is meant. It lists both kinds: Tokens first on a plain click, Effect Markers first on an Alt+click.
+The small list that opens on the DM Screen to choose which thing a click meant: when a click lands on more than one Token, or on more than one Effect Marker where it picks markers (an Alt+click, or a click with no Token under it). A click on one Token over Effect Markers selects the Token. It lists every Token and Effect Marker under the click: Tokens first on a plain click, Effect Markers first on an Alt+click.
 _Avoid_: Menu, popup, chooser
 
 ## Library
@@ -244,7 +244,8 @@ _Avoid_: Concentration condition
 The hand of cards on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
 Descriptions and the Conditions players see while Combat is active. Each card's colour band tells PCs (each in its own
 colour), enemies and Friendly monsters apart. Cards sit half off the screen and the active one slides out; its text can
-be flipped to face the other side of the table. It stays on that edge when the Player Viewport rotates.
+be flipped to face the other side of the table, and its Strip size draws it up to 3× bigger on top of Table Scale. It
+stays on that edge when the Player Viewport rotates.
 _Avoid_: Initiative bar, sidebar
 
 **Friendly**:
@@ -261,6 +262,12 @@ _Avoid_: Tracker Bar, initiative list, Tokens list
 The window that opens right of the Combat Tracker for the selected Combatant or Token: its full Stat Block and the
 controls a row has no room for.
 _Avoid_: Combatant panel, expanded row
+
+**Turn banner**:
+The strip above the Map during Combat that shows what the DM can do this turn: the active Combatant, its Actions and
+Traits, and every Legendary and Lair action, one line each. A turn change shows it instead of opening the Detail window
+(ADR-0024).
+_Avoid_: Turn card, action bar
 
 **Start combat screen**:
 The dialog Start combat opens: who takes part, initiatives sorted highest first (monsters pre-rolled, PCs typed, the

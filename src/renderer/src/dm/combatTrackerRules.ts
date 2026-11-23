@@ -4,7 +4,7 @@ import { sixSaves, type Hp, type Save } from '../../../core/combat'
 import type { Dragged, DragRow, Drop } from '../../../core/dragOrder'
 import type { CombatantView, Command, DmScreenModel, GroupView, PcView, TokenView } from '../../../core/types'
 import { clickToSelect, type ClickModifiers } from './multiSelect'
-import { isCombatantSelected, selectCombatant, selectToken, type Selection } from './selectTool'
+import { isCombatantSelected, selectCombatant, selectedTokenIds, selectToken, type Selection } from './selectTool'
 
 /** Whether the Combat Tracker is open, and whether the DM closed it, which keeps it closed until they open it again. */
 export interface TrackerVisibility {
@@ -132,7 +132,7 @@ export function trackerRows(model: TrackerModel): { rows: TrackerRow[]; notInCom
 export function selectRow(row: TrackerRow, selection?: Selection, rows: TrackerRow[] = [], modifiers?: ClickModifiers): Selection {
   const single = selectCombatant({ id: row.combatant?.id ?? '', tokenId: row.tokenId, pcId: row.pcId })
   if (!row.tokenId || !selection || !modifiers || (!modifiers.toggle && !modifiers.range)) return single
-  const before = { keys: selection.tokenIds ?? (selection.tokenId ? [selection.tokenId] : []), anchor: selection.anchorTokenId ?? selection.tokenId ?? null }
+  const before = { keys: selectedTokenIds(selection), anchor: selection.anchorTokenId ?? selection.tokenId ?? null }
   const order = rows.flatMap((r) => (r.tokenId ? [r.tokenId] : []))
   const { keys, anchor } = clickToSelect(before, row.tokenId, order, modifiers)
   const shown = keys.includes(row.tokenId) || keys.length === 0 ? row.tokenId : keys.at(-1)!

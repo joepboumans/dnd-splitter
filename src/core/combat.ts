@@ -61,6 +61,8 @@ export interface PcCombatant {
   pcId: string
   /** Typed by the DM; null until then, which sorts last. */
   initiative: number | null
+  /** Set once it has used its reaction; cleared at the start of its turn. */
+  reactionUsed?: true
 }
 
 /** Where the Lair joins the turn order, unless the DM edits it. */
@@ -229,7 +231,8 @@ export function refreshAtTurnStart(c: Combatant | null) {
   if (c?.kind === 'monster') {
     delete c.reactionUsed
     delete c.legendaryUsed
-  } else if (c?.kind === 'lair') delete c.used
+  } else if (c?.kind === 'pc') delete c.reactionUsed
+  else if (c?.kind === 'lair') delete c.used
 }
 
 /** The turn before the active one, skipping Dead ones; before the first turn of Round 1 it stays put. */
@@ -290,12 +293,13 @@ export function applyHpChange(hp: Hp, delta: number): Hp {
 }
 
 /**
- * Reads the HP box: `-7` is 7 damage, `+5` heals 5. A bare number is refused, so a typo never heals when the DM meant
- * damage. Returns null for anything else.
+ * Reads the HP box the way a DM calls out damage: a plain number or `-5` is 5 damage, only `+5` heals 5. Returns null
+ * for anything else, zero included, so a stray Enter changes nothing.
  */
 export function parseHpChange(text: string): number | null {
-  const match = /^\s*([+-])\s*(\d+)\s*$/.exec(text)
+  const match = /^\s*([+-]?)\s*(\d+)\s*$/.exec(text)
   if (!match) return null
   const amount = Number(match[2])
-  return match[1] === '-' ? -amount : amount
+  if (amount === 0) return null
+  return match[1] === '+' ? amount : -amount
 }

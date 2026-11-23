@@ -59,9 +59,20 @@ const SOFT_EDGE_SQUARES = 0.03
  * line. Ordinary holes are blurred together as they are erased; an Inverse Area's region, which covers the whole Map,
  * has the blur baked into its texture, so the reveal animation does not re-blur it every frame. The Map edge itself
  * stays sharp.
+ *
+ * Tokens go under the Fog, so it hides them, and Effect Markers over it, as ever; yet a Token players can see is
+ * drawn above a marker. So the markers are masked to leave out the parts of Tokens clear of Fog: see `clearOf`.
  */
 export class FogLayer {
   readonly view = new Container()
+  /** Where the shapes given to `clearOf` are clear of Fog: drawn into `clearTexture`, shown by `clearMask`. */
+  private readonly clearScene = new Container()
+  private clearShapes: Container | null = null
+  private clearTexture: RenderTexture | null = null
+  private readonly clearMask = new Sprite()
+  /** The Fog, erased from the shapes in `clearScene`. */
+  private readonly mapFogEraser = new Sprite()
+  private readonly outsideFogEraser = new Sprite()
   /** The Backdrop past the Map edge; add it under the Map. */
   readonly backdrop = new Container()
 
@@ -113,6 +124,7 @@ export class FogLayer {
     this.mapCut.blendMode = 'erase'
     this.outsideScene.addChild(this.outsideCover)
     this.view.addChild(this.mapFog, this.outsideFog)
+    for (const eraser of [this.mapFogEraser, this.outsideFogEraser]) eraser.blendMode = 'erase'
     this.backdropGrid.mask = this.gridMask
     this.backdrop.addChild(this.backdropFill, this.gridMask, this.backdropGrid)
     if (mode === 'player') {
@@ -166,6 +178,7 @@ export class FogLayer {
     const extent = this.extent
     this.extent = null
     if (extent) this.setExtent(extent)
+    this.mirror()
   }
 
   /** The Grid's Map pixels per Square, so the Soft Edge covers the same part of a Square at any Map resolution. */
@@ -227,6 +240,7 @@ export class FogLayer {
     this.updateSoftEdge()
     this.drawBackdropGrid()
     this.outsideDirty = true
+    this.mirror()
   }
 
   /** The Backdrop colour (null draws none) and the Grid over it (null when the Grid overlay is off). */
@@ -347,6 +361,52 @@ export class FogLayer {
     this.backdrop.visible = reaches
     this.backdropFill.visible = this.backdropColour !== null
     this.backdropGrid.visible = !!this.grid
+    this.mirror()
+  }
+
+  /**
+   * A mask of where `shapes` (filled white, in Map pixels) are clear of Fog, kept up to date by `tick`: e.g. the Tokens'
+   * discs (`TokenLayer.discs`), to leave the Tokens players can see out of the Effect Markers with an inverse mask.
+   * Add the mask to the scene; `shapes` is drawn into it, so it goes nowhere else.
+   */
+  clearOf(shapes: Container): Sprite {
+    this.clearShapes = shapes
+    this.clearScene.removeChildren()
+    this.clearScene.addChild(shapes, this.mapFogEraser, this.outsideFogEraser)
+    return this.clearMask
+  }
+
+  /** Draws `clearMask` again, over the shapes' bounds, at up to two texels per Map pixel. */
+  private drawClearMask() {
+    const shapes = this.clearShapes
+    if (!shapes) return
+    const bounds = shapes.getLocalBounds()
+    const scale = Math.min(2, MAX_MASK_SIZE / Math.max(bounds.width, bounds.height, 1))
+    const width = Math.max(1, Math.ceil(bounds.width * scale))
+    const height = Math.max(1, Math.ceil(bounds.height * scale))
+    if (this.clearTexture?.width !== width || this.clearTexture.height !== height) {
+      this.clearTexture?.destroy(true)
+      this.clearTexture = RenderTexture.create({ width, height })
+      this.clearMask.texture = this.clearTexture
+    }
+    this.clearScene.scale.set(scale)
+    this.clearScene.position.set(-bounds.x * scale, -bounds.y * scale)
+    this.clearMask.position.set(bounds.x, bounds.y)
+    this.clearMask.scale.set(1 / scale)
+    this.renderer.render({ container: this.clearScene, target: this.clearTexture, clear: true })
+  }
+
+  /** Keeps the Fog erased from `clearOf`'s shapes as it is drawn. */
+  private mirror() {
+    for (const [from, to] of [
+      [this.mapFog, this.mapFogEraser],
+      [this.outsideFog, this.outsideFogEraser],
+    ]) {
+      to.texture = from.texture
+      to.position.copyFrom(from.position)
+      to.scale.copyFrom(from.scale)
+      to.visible = from.visible
+    }
   }
 
   /** Forgets fade state and the extent, e.g. when a different Project or Map is opened. */
@@ -379,6 +439,8 @@ export class FogLayer {
       this.renderer.render({ container: this.outsideScene, target: this.outsideTexture, clear: true })
       this.outsideDirty = false
     }
+    // Every frame: Tokens move without the Fog knowing.
+    this.drawClearMask()
   }
 }
 

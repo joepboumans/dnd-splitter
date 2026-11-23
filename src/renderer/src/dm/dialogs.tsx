@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
+import { STRIP_SIZES } from '../../../core/stripSize'
 import { STRIP_EDGES, stripEdgeOf } from '../../../core/turnOrderStrip'
 import type { DmScreenModel } from '../../../core/types'
 import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
@@ -197,6 +198,21 @@ export function PlayerScreenDialog({
           />
           Flip text
         </label>
+      </div>
+      <div className="field">
+        <span title="Draw the Turn Order Strip's cards and text bigger, on top of Table Scale, so players at the table can read it.">Strip size</span>
+        <div className="segmented" role="group" aria-label="Strip size">
+          {STRIP_SIZES.map((size) => (
+            <button
+              key={size}
+              className={(display.stripSize ?? 1) === size ? 'active' : ''}
+              aria-pressed={(display.stripSize ?? 1) === size}
+              onClick={() => dispatch({ type: 'setDisplay', stripSize: size })}
+            >
+              {size}×
+            </button>
+          ))}
+        </div>
       </div>
       <label className="check">
         <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />

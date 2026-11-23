@@ -1,8 +1,5 @@
-import { Box, CircleQuestionMark, Images, Crosshair, Circle, Cone, MapPin, Minus, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
-import type { EffectKind } from '../../../core/types'
-import { nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
-
-const MARKER_ICONS: Record<EffectKind, LucideIcon> = { sphere: Circle, cone: Cone, line: Minus, cube: Box }
+import { CircleQuestionMark, Images, Crosshair, MapPin, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { MARKER_ICONS, nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
 
 const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,

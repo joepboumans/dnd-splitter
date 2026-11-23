@@ -1,7 +1,7 @@
 // Area effects on a Stat Block (ADR-0013): which actions, traits, lair actions and spells have an area, so the DM
 // can place an Effect Marker straight from them. Pure; the Stat Block view offers a "place" button per area found.
 import { normaliseRotation } from './effectMarkers'
-import { snapToGrid } from './grid'
+import { snapToHalfSquare } from './grid'
 import srdSpellAreas from './srdSpellAreas.json'
 import type { Spell } from './library'
 import { spellKey } from './spells'
@@ -266,7 +266,7 @@ export interface AreaPlacement {
 /**
  * Where an area effect lands with the mouse at `pointer`. A cone or line starts at the edge of its caster's Token and
  * points at the mouse; anything else (or a cone without a caster) is centred on the mouse, snapped to the nearest
- * Grid intersection unless `offGrid` (Shift).
+ * half-Square point unless `offGrid` (Shift).
  */
 export function placeAreaEffect(
   effect: Pick<AreaEffect, 'kind'>,
@@ -286,7 +286,7 @@ export function placeAreaEffect(
       offGrid: true,
     }
   }
-  return { origin: offGrid ? pointer : snapToGrid(pointer, calibration), rotation: 0, offGrid }
+  return { origin: offGrid ? pointer : snapToHalfSquare(pointer, calibration), rotation: 0, offGrid }
 }
 
 /** The Effect Marker an area effect places: named after it, coloured by its damage type, lasting as it lasts. */

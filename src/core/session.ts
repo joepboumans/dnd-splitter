@@ -27,7 +27,7 @@ import { contentId, mapImageId } from './contentId'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
-import { fromSquares, normaliseCalibration, snapToGrid, toSquares, type SquarePosition } from './grid'
+import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { withRecentSpell } from './spells'
@@ -37,6 +37,7 @@ import { calibrationFromMapSize } from './mapSize'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect, type ImageSize } from './mapPieces'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
+import { STRIP_SIZES } from './stripSize'
 import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
 import { DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
@@ -156,6 +157,7 @@ interface ViewportPosition {
 const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
   'addEffectMarker',
   'updateEffectMarker',
+  'nudge',
   'removeEffectMarker',
   'undo',
   'redo',
@@ -189,6 +191,7 @@ const PREP_EDITS = new Set<Command['type']>([
   'resetBackdropColour',
   'addToken',
   'moveToken',
+  'nudge',
   'updateToken',
   'removeToken',
   // Combat (ADR-0013): every tracker change shares the one Undo history.
@@ -409,16 +412,23 @@ export class Session {
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
+  /** The selection the last command nudged, while a run of arrow-key moves goes on; any other command ends the run. */
+  private nudgeRun: string | null = null
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
-    const result = this.run(command)
+    const run = command.type === 'nudge' ? nudgeKey(command) : null
+    const continuesRun = run !== null && run === this.nudgeRun
+    this.nudgeRun = null
+    const result = this.run(command, continuesRun)
+    this.nudgeRun = run
     if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
     this.markShownCards()
     return result
   }
 
-  private run(command: Command): CommandResult {
+  /** `continuesRun`: the command is one more nudge in a run, so it joins the run's undo step. */
+  private run(command: Command, continuesRun = false): CommandResult {
     if (command.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
     if (command.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
     if (command.type === 'revert') return this.revert()
@@ -433,7 +443,7 @@ export class Session {
       this.prep = before
       throw error
     }
-    this.pushUndo({ prep: before })
+    if (!continuesRun) this.pushUndo({ prep: before })
     return result
   }
 
@@ -735,6 +745,9 @@ export class Session {
         token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.prep.calibration)
         return {}
       }
+      case 'nudge':
+        this.nudge(command.tokenIds, command.markerId ?? null, command.by)
+        return {}
       case 'updateToken':
         applyTokenChanges(this.token(command.tokenId), command.changes)
         return {}
@@ -902,7 +915,7 @@ export class Session {
       }
       case 'setReactionUsed': {
         const c = this.combatant(command.combatantId)
-        if (c.kind !== 'monster' || !this.statBlockOfCombatant(c).reactions?.length) throw new Error('Only a monster with reactions has a reaction to tick')
+        if (c.kind === 'lair') throw new Error('The Lair has no reaction to tick')
         if (command.used) c.reactionUsed = true
         else delete c.reactionUsed
         return {}
@@ -980,6 +993,13 @@ export class Session {
           next.stripEdge = command.stripEdge
         }
         if (command.stripFlipped !== undefined) next.stripFlipped = command.stripFlipped === true
+        if (command.stripSize !== undefined) {
+          if (!STRIP_SIZES.includes(command.stripSize)) {
+            const sizes = STRIP_SIZES.map((s) => `${s}×`)
+            throw new Error(`The Turn Order Strip size is ${sizes.slice(0, -1).join(', ')} or ${sizes[sizes.length - 1]}`)
+          }
+          next.stripSize = command.stripSize
+        }
         for (const v of [next.diagonalCm, next.widthPx, next.heightPx]) {
           if (!(v > 0) || !Number.isFinite(v)) throw new Error('Display diagonal and resolution must be positive')
         }
@@ -1155,7 +1175,7 @@ export class Session {
       // A default name only from the members players have seen, so it never gives away one they have not.
       return [{ id: g.id, name: groupSummary(g, seen, (m) => this.statBlockOfCombatant(m).name).name }]
     })
-    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, combatants, groups }
+    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, size: this.display.stripSize ?? 1, combatants, groups }
   }
 
   /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */
@@ -1697,7 +1717,6 @@ export class Session {
 
   private combatView(combat: Combat): CombatView {
     const active = activeCombatant(combat)
-    const none = { reactionUsed: null, legendary: null }
     return {
       round: combat.round,
       groups: (combat.groups ?? []).map((g): GroupView => {
@@ -1711,7 +1730,8 @@ export class Session {
         const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: c === active, conditions: this.conditionViews(combat, c.id), dead, groupId, isNew }
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
-          return { ...base, ...none, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
+          const reactionUsed = c.kind === 'lair' ? null : !!c.reactionUsed
+          return { ...base, reactionUsed, legendary: null, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
         }
         const statBlock = this.statBlockOf(token)
         const perRound = legendaryPerRound(statBlock)
@@ -1722,7 +1742,7 @@ export class Session {
           hp: { ...hp },
           health,
           healthHidden: !!c.healthHidden,
-          reactionUsed: statBlock.reactions?.length ? !!c.reactionUsed : null,
+          reactionUsed: !!c.reactionUsed,
           legendary: perRound === null ? null : { used: c.legendaryUsed ?? 0, perRound },
           lair: null,
         }
@@ -1813,6 +1833,20 @@ export class Session {
     return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null } }
   }
 
+  /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
+  private nudge(tokenIds: string[], markerId: string | null, by: SquarePosition) {
+    const c = this.prep.calibration
+    const step = { x: by.col * c.pixelsPerSquare, y: by.row * c.pixelsPerSquare }
+    for (const id of tokenIds) {
+      const token = this.token(id)
+      token.centre = movedKeepingSnap(token.centre, step, (p) => snapTokenCentre(p, token.size, c))
+    }
+    if (markerId) {
+      const marker = this.marker(markerId)
+      marker.origin = movedKeepingSnap(marker.origin, step, (p) => snapToHalfSquare(p, c))
+    }
+  }
+
   private marker(id: string): EffectMarker {
     const marker = this.prep.markers.find((m) => m.id === id)
     if (!marker) throw new Error(`No Effect Marker with id ${id}`)
@@ -1829,7 +1863,8 @@ export class Session {
       if (!(v > 0) || !Number.isFinite(v)) throw new Error(`${what} must be a positive number of feet`)
       return v
     }
-    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : this.snapToGrid(changes.origin)
+    // Origins snap to half-Square points, so odd-Square-wide Lines and cubes cover whole Squares.
+    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : snapToHalfSquare(changes.origin, this.prep.calibration)
     if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
     if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
     if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)
@@ -2026,6 +2061,22 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
     default:
       return ids([])
   }
+}
+
+/** Which selection a nudge moves, in which run, so consecutive nudges of the same selection in one run share one undo step. */
+function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
+  return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null, command.run ?? null])
+}
+
+/** A point moved by `step`: snapped again if it was on a snap point (`snap` leaves it where it is), else exactly. */
+function movedKeepingSnap(from: Point, step: Point, snap: (p: Point) => Point): Point {
+  const to = { x: from.x + step.x, y: from.y + step.y }
+  return samePoint(snap(from), from) ? snap(to) : to
+}
+
+/** Whether two Map points are the same, allowing for rounding. */
+function samePoint(a: Point, b: Point): boolean {
+  return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 }
 
 /** A Combatant's Group, for the drag rule: only a monster is in one. */

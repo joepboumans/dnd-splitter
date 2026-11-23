@@ -2,6 +2,7 @@ import type { HealthDescription, Hp } from './combat'
 import type { FiveECondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
+import type { StripSize } from './stripSize'
 
 /**
  * A point in Map pixels: the Grid's space, in which the Map's first Map Piece lies pixel for pixel unless moved
@@ -159,6 +160,13 @@ export type Command =
   | { type: 'addToken'; statBlock: StatBlock; tokenImage?: Uint8Array; at: Point; offGrid?: boolean }
   /** Moves a Token's centre to `to`, snapped like a placed one unless `offGrid`. */
   | { type: 'moveToken'; tokenId: string; to: Point; offGrid?: boolean }
+  /**
+   * The arrow keys: moves the selected Tokens and Effect Marker `by` whole Squares in one step. A Token or Origin on
+   * the Grid stays snapped; an Off-Grid one moves exactly and stays Off-Grid. A run of nudges of the same selection,
+   * with no other command between, is one undo step. `run` names the run: the DM Screen starts a new one whenever the
+   * selection changes, so selecting something else and back also ends the run.
+   */
+  | { type: 'nudge'; tokenIds: string[]; markerId?: string | null; by: SquarePosition; run?: number }
   | { type: 'updateToken'; tokenId: string; changes: TokenChanges }
   | { type: 'removeToken'; tokenId: string }
   /**
@@ -176,7 +184,7 @@ export type Command =
   | { type: 'zoomPlayerViewport'; zoom: number }
   /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
   | { type: 'fitPlayerViewportToMap' }
-  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean }
+  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize }
   /** Moves the Turn Order Strip to the opposite edge of the Player Display (ADR-0014), keeping its flip. */
   | { type: 'swapStripSide' }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
@@ -413,7 +421,7 @@ export interface CombatantView {
   hp: Hp | null
   health: HealthDescription | null
   healthHidden: boolean
-  /** Whether it has used its reaction; null unless it is a monster whose Stat Block has reactions. */
+  /** Whether it has used its reaction; every monster and PC has one, the Lair none (null). */
   reactionUsed: boolean | null
   /** Legendary actions used since its turn; null unless it is a monster whose Stat Block has legendary actions. */
   legendary: { used: number; perRound: number } | null
@@ -494,6 +502,15 @@ export interface PcView {
   inCombat: boolean
 }
 
+/**
+ * A position on the Grid in Squares from the Grid origin, fractional between intersections; or a step of so many
+ * Squares, as the arrow keys make.
+ */
+export interface SquarePosition {
+  col: number
+  row: number
+}
+
 export interface PlayerViewportView {
   /** Rotation of the Map on the glass. */
   rotation: Rotation
@@ -516,7 +533,11 @@ export interface DisplaySettings {
   stripEdge?: StripEdge
   /** The Turn Order Strip's text turned 180° to read for the far side of the table (ADR-0014); unset means not. */
   stripFlipped?: boolean
+  /** How many times bigger the Turn Order Strip is drawn, on top of Table Scale; unset means 1. */
+  stripSize?: StripSize
 }
+
+export type { StripSize }
 
 /** A physical edge of the Player Display, as its panel pixels run (top is the row at y = 0). */
 export type StripEdge = 'top' | 'bottom' | 'left' | 'right'
@@ -552,6 +573,8 @@ export interface TurnOrderStripView {
   edge: StripEdge
   /** Its text faces the far side of the table, so the order also runs from the other end. */
   flipped: boolean
+  /** How many times bigger it is drawn, on top of Table Scale. */
+  size: StripSize
   /** In turn order, only those players have seen (ADR-0015): PCs, the Lair, and monsters once their Token was Sent where players could see it. */
   combatants: StripCombatantView[]
   /** The Groups with at least one Combatant in `combatants`, in the order made. */

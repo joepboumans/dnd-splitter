@@ -6,11 +6,13 @@ import { api } from '../api'
 import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
+import { StackPicker, type StackPickerState } from './StackPicker'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
 import { toolHelp, type HelpSection } from './help'
-import { clickArea, doubleClickArea, emptySelection, followTurnAfter, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, turnOf, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
+import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
 import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
@@ -27,6 +29,8 @@ import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { describeUnsent } from './unsentText'
+import { arrowMove } from './arrowKeys'
+import { TurnBanner } from './TurnBanner'
 
 function sendLabel(count: number): string {
   if (count === 0) return 'Nothing to send'
@@ -59,7 +63,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Player Viewport and Player Zoom',
     rows: [
-      { keys: 'Arrow keys', action: 'Nudge the Player Viewport one Square' },
+      { keys: 'Arrow keys', action: 'Move the selected Tokens or Effect Marker one Square; with nothing selected, pan the view; in the Player Viewport tool, nudge it' },
       { keys: '+ / = and -', action: 'Step the Player Zoom to the next notch' },
       { keys: '0', action: 'Back to Table Scale (1×)' },
       { keys: 'Wheel (Player Viewport tool)', action: 'Over the Player Viewport: change its Player Zoom, snapping to notches; hold Shift for no snapping' },
@@ -81,6 +85,8 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'Areas',
     rows: [
       { keys: 'Click (Select)', action: 'Select an Area, Token or Effect Marker' },
+      { keys: 'Click on several Tokens or Effect Markers (Select)', action: 'Stack picker: pick the one you mean from the list (click a row, or ↑/↓ and Enter; Esc closes it). Tokens are listed first. A drag there moves the top-most one' },
+      { keys: 'Alt+click (Select)', action: 'Pick the Effect Marker under a Token; Alt+drag moves it' },
       { keys: 'Shift-click (Select)', action: 'Select several Areas' },
       { keys: 'Double-click (Select)', action: 'Reveal or hide an Area' },
       { keys: 'Click (Polygon)', action: 'Add a corner at a Grid corner; click the first corner, double-click or press Enter to finish' },
@@ -94,7 +100,8 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'Effect Markers',
     rows: [
       { keys: 'Drag (Effect Marker tool)', action: 'From the Origin: place an Effect Marker; length sets size, direction sets rotation. Shift: Off-Grid with free rotation' },
-      { keys: 'Click (Effect Marker tool)', action: 'Place an Effect Marker at the default size' },
+      { keys: 'Click (Effect Marker tool)', action: 'Place an Effect Marker at the default size. Then you are back in Select with it selected' },
+      { keys: 'Alt while placing an Effect Marker', action: 'Keep the tool: held as you let go, the Effect Marker tool stays active to place another' },
       {
         keys: 'Spell search (Effect Marker tool)',
         action: 'Type in the side panel\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or a click places the top or picked one. Empty, it lists this Project\'s recent Spells first. Esc goes back to the Effect Marker tool',
@@ -125,8 +132,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
-      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). Selects the new active Combatant and opens its detail window' },
-      { keys: 'Shift+N', action: 'Previous turn, selecting that Combatant the same way' },
+      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). The Turn banner above the Map shows the new turn; the selection stays' },
+      { keys: 'Shift+N', action: 'Previous turn' },
+      { keys: 'Click a line in the Turn banner', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
       { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
       { keys: 'Drag a row\'s grip (⋮⋮)', action: 'On the Start combat screen and in the Combat Tracker during Combat: the row follows the pointer and the others slide aside to show where it lands; its initiative stays (typing a new one later moves it by initiative again). A monster whose gap is inside a Group (indented, under its header or between or just under its members) joins it; anywhere else it is out of every Group, so a member dragged out leaves it right there. PCs and the Lair skip over Groups. Esc, or letting go outside the list, cancels. Near the top or bottom edge the list scrolls. Begin keeps the order of the Start combat screen' },
@@ -134,7 +142,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl-click / Shift-click a row', action: 'Select several monster rows (Shift: every row between); the detail window shows the one clicked' },
       { keys: 'G', action: 'Group: join the selected monsters into a Group, which rolls initiative once (d20 + their average modifier). Each member still takes its own turn; Ungroup on its header splits it. Groups end with Combat' },
       { keys: 'Esc / click empty Map', action: 'Close the detail window' },
-      { keys: '-7 / +5 in the HP box, Enter', action: 'Damage (temp HP soaks it first) or heal a monster, on its row or in its detail window; in or out of Combat' },
+      { keys: '5 / +5 in the HP box, Enter', action: 'Damage (5 or -5; temp HP soaks it first) or heal (+5) a monster, on its row or in its detail window; in or out of Combat' },
     ],
     notes: ['Tracker changes never wait for Send, and Ctrl+Z undoes them like any other edit.'],
   },
@@ -163,6 +171,8 @@ export function App() {
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const [tool, setTool] = useState<Tool>('select')
+  /** The Stack picker, while it is open. */
+  const [stackPicker, setStackPicker] = useState<StackPickerState | null>(null)
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -192,19 +202,17 @@ export function App() {
   openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
-  /**
-   * While a Next or Previous turn waits for its model (which may arrive before or after the dispatch answers): the
-   * turn it was sent on, so only the model whose turn moved is followed, not an unrelated one arriving first.
-   */
-  const followTurnRef = useRef<{ from: string | null } | null>(null)
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
   toolRef.current = tool
   const selectionRef = useRef(selection)
   selectionRef.current = selection
+  /** The arrow keys' current run (#160): a new one starts at every selection change, so it ends the run's undo step. */
+  const nudgeRunRef = useRef(0)
   const setSelection = useCallback((next: Selection) => {
     // Keep the ref current too: the two clicks of a double-click arrive before React re-renders.
+    if (next !== selectionRef.current) nudgeRunRef.current++
     selectionRef.current = next
     setSelectionState(next)
   }, [])
@@ -237,9 +245,13 @@ export function App() {
       onTokenSelect(tokenId) {
         setSelection(selectToken(tokenId))
       },
-      /** The new marker is selected and the tool stays active so more can be placed. */
-      onMarkerPlaced(markerId) {
+      onStackPicker(items, at) {
+        setStackPicker({ items, at })
+      },
+      /** The new marker is selected, back in Select; with Alt held the tool stays active so more can be placed. */
+      onMarkerPlaced(markerId, keepTool) {
         setSelection(selectMarker(markerId))
+        if (!keepTool) setTool('select')
       },
       /** One area per "place" button: the new marker is selected so its duration can be changed at once. */
       onAreaPlaced(markerId) {
@@ -268,14 +280,6 @@ export function App() {
       api.onDmModel((m) => {
         setModel(m)
         setTracker((state) => trackerAfterModel(state, { tokenCount: m.tokens.length }))
-        // Next or Previous turn was sent: once its model arrives, select its new active Combatant.
-        if (followTurnRef.current) {
-          const followed = followTurnAfter(followTurnRef.current.from, m.combat ?? null, selectionRef.current)
-          if (followed) {
-            followTurnRef.current = null
-            setSelection(followed)
-          }
-        }
         view.setModel(m)
       }),
       api.onStatus(setStatus),
@@ -289,6 +293,7 @@ export function App() {
 
   useEffect(() => {
     viewRef.current?.setTool(tool)
+    setStackPicker(null)
     // The map view drops its calibration corners on a tool change; keep the panel's two-corner flow in step.
     setCalibrationPoints([])
   }, [tool])
@@ -376,19 +381,10 @@ export function App() {
   }, [dispatch])
 
   /**
-   * Next (1) or Previous (-1) turn (ADR-0014): then the new active Combatant is selected and its detail window opens,
-   * whatever was selected. The selection follows when the turn's model arrives; a refused turn sends none.
+   * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn banner shows the new turn, and the Detail
+   * window opens only on a click (ADR-0024).
    */
-  const turn = useCallback(
-    (step: 1 | -1) => {
-      const pending = { from: turnOf(modelRef.current?.combat ?? null) }
-      followTurnRef.current = pending
-      void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }).then((r) => {
-        if (!r.ok && followTurnRef.current === pending) followTurnRef.current = null
-      })
-    },
-    [dispatch],
-  )
+  const turn = useCallback((step: 1 | -1) => void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }), [dispatch])
 
   /** The Group button and G (ADR-0015): joins the selected monster rows in Combat into a Group. */
   const groupSelected = useCallback(() => {
@@ -412,6 +408,7 @@ export function App() {
       if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
       const m = modelRef.current
+      const arrow = arrowMove(e.key, toolRef.current, selectionRef.current)
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault()
         dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
@@ -451,11 +448,13 @@ export function App() {
         dispatch({ type: 'removeToken', tokenId: selectionRef.current.tokenId })
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {
         dispatch({ type: 'removeEffectMarker', markerId: selectionRef.current.markerId })
-      } else if (e.key.startsWith('Arrow') && m) {
+      } else if (arrow && m) {
         e.preventDefault()
-        const { square } = m.viewport
-        const [dc, dr] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] ?? [0, 0]
-        dispatch({ type: 'movePlayerViewport', topLeft: fromSquares({ col: square.col + dc, row: square.row + dr }, m.calibration) })
+        if (arrow.kind === 'playerViewport') {
+          const { square } = m.viewport
+          dispatch({ type: 'movePlayerViewport', topLeft: fromSquares({ col: square.col + arrow.by.col, row: square.row + arrow.by.row }, m.calibration) })
+        } else if (arrow.kind === 'selection') dispatch({ ...arrow.command, run: nudgeRunRef.current })
+        else viewRef.current?.panBySquares(arrow.by)
       } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
@@ -625,6 +624,13 @@ export function App() {
           </>
         )}
         <div className="map-area" ref={mapAreaRef}>
+          {model?.combat && (
+            <PlaceEffectContext.Provider value={placeEffect}>
+              <TurnBanner model={model} dispatch={dispatch} />
+            </PlaceEffectContext.Provider>
+          )}
+          {/* Below the Turn banner: the Detail window and the Map side by side; a floating Detail window floats over this row. */}
+          <div className="map-row">
           {detail && model && (
             <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
               <div className="detail-window" style={{ width: panelWidths.detailWindow }}>
@@ -651,6 +657,7 @@ export function App() {
                 <button onClick={() => api.openProject().then(report)}>Open a Project</button>
               </div>
             )}
+          </div>
           </div>
         </div>
         {resizer('rightPanel')}
@@ -707,6 +714,17 @@ export function App() {
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => setTracker(openTracker())} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'help' && <HelpDialog sections={HELP_SECTIONS} onClose={() => setOpenDialog(null)} />}
+      {stackPicker && model && (
+        <StackPicker
+          state={stackPicker}
+          model={model}
+          onPick={(item) => {
+            setStackPicker(null)
+            setSelection(matchPicked(item, { token: selectToken, marker: selectMarker }))
+          }}
+          onClose={() => setStackPicker(null)}
+        />
+      )}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}

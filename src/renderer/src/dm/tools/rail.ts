@@ -1,3 +1,4 @@
+import { Box, Circle, Cone, Minus, type LucideIcon } from 'lucide-react'
 import type { EffectKind } from '../../../../core/types'
 
 /** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
@@ -16,7 +17,10 @@ export const MARKER_TOOLS: readonly EffectKind[] = ['sphere', 'cone', 'line', 'c
 
 export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' }
 
-const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Or search a Spell below and pick it to place its area. Esc returns to Select.'
+/** The icon for each kind of Effect Marker, on the rail and wherever a marker is listed. */
+export const MARKER_ICONS: Record<EffectKind, LucideIcon> = { sphere: Circle, cone: Cone, line: Minus, cube: Box }
+
+const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Then it is back to Select with the new marker selected; hold Alt as you let go to keep the tool. Or search a Spell below and pick it to place its area. Esc returns to Select.'
 
 /**
  * The rail's tools top to bottom, in groups. The Map's own tools, Map Pieces and Calibrate, are the last group and sit
@@ -24,7 +28,7 @@ const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the r
  */
 export const RAIL_GROUPS: ToolInfo[][] = [
   [
-    { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area, Token or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag a Token or Effect Marker to move it (Shift: Off-Grid).' },
+    { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area, Token or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag a Token or Effect Marker to move it (Shift: Off-Grid). A click on several Tokens or Effect Markers opens the Stack picker; Alt+click picks the Effect Marker under a Token.' },
     { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; at Table Scale it snaps to whole Squares. Arrow keys nudge it one Square. Scroll over it to zoom (Shift: no snapping); + and - step the zoom, 0 goes back to Table Scale.' },
   ],
   [

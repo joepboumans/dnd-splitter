@@ -25,6 +25,8 @@ test('the sample Library opens on the right, over the right panel, searchable, w
 
     await library.getByRole('searchbox', { name: 'Search the Library' }).fill('gob')
     await expect(library.locator('.library-list li')).toHaveCount(1)
+    // Place comes first in the row, on the side nearest the Map (#159).
+    await expect(library.locator('.library-list li > *').first()).toHaveAccessibleName('Place Goblin')
     await library.getByText('Goblin', { exact: true }).click()
     const details = library.getByLabel('Goblin Stat Block')
     await expect(details).toContainText('Armor Class15 (leather armor, shield)')
@@ -338,6 +340,10 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
     await expect(library.getByLabel('Export Cat')).toBeChecked()
     await expect(library.getByLabel('Export Giant Rat')).toBeChecked()
     await expect(library.getByLabel('Export Wolf')).not.toBeChecked()
+    // With Export's checkboxes shown, Place still comes first and the checkbox second (#159).
+    const catControls = library.locator('.library-list li').filter({ hasText: 'Cat' }).first().locator('> *')
+    await expect(catControls.nth(0)).toHaveAccessibleName('Place Cat')
+    await expect(catControls.nth(1)).toHaveAccessibleName('Export Cat')
     await expect(library.getByRole('button', { name: 'Export…' }).first()).toHaveAttribute('title', 'Export 2 chosen Stat Blocks')
   }))
 

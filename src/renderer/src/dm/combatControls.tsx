@@ -1,8 +1,8 @@
 // The small controls the Combat Tracker's rows and the detail window share (ADR-0013, ADR-0015): HP box, initiative,
-// health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
+// HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
 import { Eye, EyeOff, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { parseHpChange, type Save } from '../../../core/combat'
+import { parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -54,7 +54,17 @@ export function InitiativeField({ combatant: c, dispatch }: { combatant: Combata
   )
 }
 
-/** One box for damage and healing: `-7` damages, `+5` heals. */
+/** Current / max HP, with temporary HP after it when there is any. */
+export function HpReadout({ hp }: { hp: Hp }) {
+  return (
+    <span className="hp-readout" title="Current / max HP (+ temp)">
+      {hp.current}/{hp.max}
+      {hp.temp > 0 && <span className="hp-temp"> +{hp.temp}</span>}
+    </span>
+  )
+}
+
+/** One box for damage and healing: `5` or `-5` damages, `+5` heals. */
 export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: string; dispatch: Dispatch }) {
   const [text, setText] = useState('')
   const [bad, setBad] = useState(false)
@@ -70,7 +80,7 @@ export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: stri
       value={text}
       placeholder="±HP"
       aria-label={`Damage or heal ${name}`}
-      title="-7 damages, +5 heals; temp HP soaks damage first. Enter applies."
+      title="5 or -5 damages, +5 heals; temp HP soaks damage first. Enter applies."
       onChange={(e) => {
         setText(e.target.value)
         setBad(false)

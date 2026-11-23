@@ -1,3 +1,5 @@
+import type { StripSize } from '../../../core/types'
+
 /** The Turn Order Strip's cards as a hand (ADR-0014), in Player Display pixels along the strip. */
 export interface HandLayout {
   /** Every card's size: `depth` across the strip, of which `shown` is on the screen unless the card is raised. */
@@ -30,9 +32,25 @@ const MIN_STEP_IN = 0.25
  * inch). The Round card comes first, then the Combatants in turn order, each overlapping the one before by 10%, or by
  * more when that would run past the edge's `lengthPx`, but always leaving a quarter-inch sliver of a card showing. The
  * active card slides out and lies on top. `flipped` means the text faces the far side of the table, so the hand runs
- * from the other end of the strip to read left to right there.
+ * from the other end of the strip to read left to right there. `size` is the Strip size: every card, the Round card
+ * and the sliver grow by it on top of Table Scale, so fewer cards fit the edge before they pile up.
  */
-export function handLayout({ count, activeIndex, lengthPx, inchPx, flipped }: { count: number; activeIndex: number; lengthPx: number; inchPx: number; flipped: boolean }): HandLayout {
+export function handLayout({
+  count,
+  activeIndex,
+  lengthPx,
+  inchPx: tableInchPx,
+  flipped,
+  size = 1,
+}: {
+  count: number
+  activeIndex: number
+  lengthPx: number
+  inchPx: number
+  flipped: boolean
+  size?: StripSize
+}): HandLayout {
+  const inchPx = tableInchPx * size
   const width = CARD_WIDTH_IN * inchPx
   const depth = CARD_DEPTH_IN * inchPx
   const roundWidth = ROUND_WIDTH_IN * inchPx

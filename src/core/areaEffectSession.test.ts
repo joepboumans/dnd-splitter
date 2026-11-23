@@ -77,6 +77,14 @@ describe('placing an Effect Marker from a Stat Block', () => {
     expect(marker).toMatchObject({ kind: 'sphere', sizeFt: 20, colour: RED, label: 'Fireball', origin: { x: 500, y: 500 } })
   })
 
+  it('snaps a placed area effect to the nearest half-Square point, so it can be centred on a Square', () => {
+    const { session, mageId } = arena()
+
+    const marker = placeFrom(session, mageId, effect(mage, 'Fireball'), { x: 462, y: 541 })
+
+    expect(marker.origin).toEqual({ x: 450, y: 550 })
+  })
+
   it("an Adult Red Dragon's Fire Breath makes a 60 ft red cone from its Token, pointing at the mouse", () => {
     const { session, dragonId } = arena()
     const dragon = session.dmModel().tokens.find((t) => t.id === dragonId)!

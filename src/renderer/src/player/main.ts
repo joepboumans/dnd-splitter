@@ -41,8 +41,11 @@ async function start() {
   const markers = new Container()
   const tokens = new TokenLayer()
   const clip = new Graphics()
-  // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers.
-  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers)
+  // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
+  // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
+  const tokensClearOfFog = fog.clearOf(tokens.discs)
+  markers.setMask({ mask: tokensClearOfFog, inverse: true })
+  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, tokensClearOfFog)
   world.mask = clip
   app.stage.addChild(world, clip)
 
