@@ -260,9 +260,18 @@ export type Command =
   | { type: 'setHp'; tokenId: string; hp: Partial<Hp> }
   /** Hides a monster Combatant's Health Description from players, or shows it again. */
   | { type: 'setHealthHidden'; combatantId: string; hidden: boolean }
+  /**
+   * Marks a monster Combatant Friendly (an ally of the PCs), or not. In a Group it sets the Group as a whole: its
+   * members follow.
+   */
+  | { type: 'setFriendly'; combatantId: string; friendly: boolean }
+  /** Marks a Group Friendly, or not; every member follows, and so does a monster that joins it later. */
+  | { type: 'setGroupFriendly'; groupId: string; friendly: boolean }
   /** Adds a PC to the Project, and to the Combat if one is going on. */
   | { type: 'addPc'; name: string }
   | { type: 'renamePc'; pcId: string; name: string }
+  /** Sets a PC's colour (`#rrggbb`) for its Turn Order Strip card; null goes back to the default PC colour. */
+  | { type: 'setPcColour'; pcId: string; colour: string | null }
   /** Removes a PC from the Project and from the Combat. */
   | { type: 'removePc'; pcId: string }
   /** Ticks (or clears) a monster Combatant's "Reaction used"; cleared at the start of its turn. */
@@ -455,6 +464,8 @@ export interface CombatantView {
   hp: Hp | null
   health: HealthDescription | null
   healthHidden: boolean
+  /** A monster the DM marked Friendly, or one in a Friendly Group; false for PCs and the Lair. */
+  friendly: boolean
   /** Whether it has used its reaction; every monster and PC has one, the Lair none (null). */
   reactionUsed: boolean | null
   /** Legendary actions used since its turn; null unless it is a monster whose Stat Block has legendary actions. */
@@ -484,6 +495,8 @@ export interface GroupView {
   memberIds: string[]
   /** Its turn is going on: one of its members is the active Combatant. */
   active: boolean
+  /** Marked Friendly as a whole: every member is. */
+  friendly: boolean
 }
 
 /** The Lair Combatant's list and its one "used this round" tick (ADR-0013). */
@@ -557,10 +570,12 @@ export interface CombatView {
  */
 export type EndedView = { kind: 'condition' | 'concentration'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
 
-/** A player character: a name only, kept in the Project between Combats. */
+/** A player character: a name and an optional colour, kept in the Project between Combats. */
 export interface PcView {
   id: string
   name: string
+  /** The colour the DM picked for it (`#rrggbb`); null: the default PC colour. */
+  colour: string | null
   inCombat: boolean
 }
 
@@ -616,12 +631,29 @@ export interface StripCombatantView {
   active: boolean
   /** A Dead monster, greyed until the DM removes it. */
   dead: boolean
-  /** The 5e conditions players see as icons and the Custom Conditions they see by name (ADR-0025); never free-text tags. */
-  conditions: PlayerCondition[]
+  /**
+   * The 5e conditions and the Custom Conditions players see (ADR-0025), each written out as one line with when it ends
+   * (ADR-0027); never free-text tags.
+   */
+  conditions: StripConditionView[]
   /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
   concentrating?: true
   /** The Group (ADR-0015) it is in, one of `TurnOrderStripView.groups`; null outside any. */
   groupId: string | null
+  /** A Friendly monster (ADR-0027): its card shows the friendly side colour. False for PCs and the Lair. */
+  friendly: boolean
+  /** A PC's colour (`#rrggbb`), its own or the default PC colour; unset for monsters and the Lair. */
+  colour?: string
+}
+
+/**
+ * A Condition on a Turn Order Strip card: "☠ Poisoned · 2 end Tom". `ends` says at the start or end of whose turn it
+ * ends: `whose` is the name players see of that Combatant, null when it is the card's own turn (its own, or its Group's)
+ * or one players have not seen. Both null without a duration.
+ */
+export type StripConditionView = PlayerCondition & {
+  turnsLeft: number | null
+  ends: { at: TurnEdge; whose: string | null } | null
 }
 
 /** A Group on the Turn Order Strip, drawn as one card (ADR-0015). */
@@ -629,6 +661,8 @@ export interface StripGroupView {
   id: string
   /** The DM's name for it, else the default name made from the members players have seen. */
   name: string
+  /** Marked Friendly as a whole (ADR-0027). */
+  friendly: boolean
 }
 
 /** The Turn Order Strip (ADR-0013): live, while Combat is going on. */

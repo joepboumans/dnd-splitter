@@ -11,6 +11,7 @@ const combatant = (id: string, changes: Partial<StripCombatantView> = {}): Strip
   dead: false,
   conditions: [],
   groupId: null,
+  friendly: false,
   ...changes,
 })
 
@@ -30,8 +31,8 @@ describe('the cards of the Turn Order Strip', () => {
     const g1 = combatant('g1', { groupId: 'grp', active: true })
     const g2 = combatant('g2', { groupId: 'grp', health: 'Hurt' })
     const aria = combatant('aria', { kind: 'pc', name: 'Aria', health: null })
-    expect(cards([g1, g2, aria], [{ id: 'grp', name: 'Goblins' }])).toEqual([
-      { kind: 'group', id: 'grp', name: 'Goblins', active: true, dead: false, members: [g1, g2] },
+    expect(cards([g1, g2, aria], [{ id: 'grp', name: 'Goblins', friendly: false }])).toEqual([
+      { kind: 'group', id: 'grp', name: 'Goblins', active: true, dead: false, friendly: false, members: [g1, g2] },
       { kind: 'combatant', id: 'aria', active: false, combatant: aria },
     ])
   })
@@ -39,7 +40,7 @@ describe('the cards of the Turn Order Strip', () => {
   it('is not active while none of the members takes its turn, and is Dead only when every member is', () => {
     const g1 = combatant('g1', { groupId: 'grp', dead: true, health: 'Dead' })
     const g2 = combatant('g2', { groupId: 'grp' })
-    expect(cards([g1, g2], [{ id: 'grp', name: 'Goblins' }])[0]).toMatchObject({ active: false, dead: false })
-    expect(cards([g1, { ...g2, dead: true }], [{ id: 'grp', name: 'Goblins' }])[0]).toMatchObject({ dead: true })
+    expect(cards([g1, g2], [{ id: 'grp', name: 'Goblins', friendly: false }])[0]).toMatchObject({ active: false, dead: false })
+    expect(cards([g1, { ...g2, dead: true }], [{ id: 'grp', name: 'Goblins', friendly: false }])[0]).toMatchObject({ dead: true })
   })
 })

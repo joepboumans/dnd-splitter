@@ -46,6 +46,8 @@ export interface MonsterCombatant {
   dexMod: number
   /** Set when the DM hides its Health Description from players. */
   healthHidden?: true
+  /** Set when the DM marks it Friendly, an ally of the PCs (ADR-0027). A Group's members are all set or all not. */
+  friendly?: true
   /** Set once it has used its reaction; cleared at the start of its turn. */
   reactionUsed?: true
   /** Legendary actions used since its last turn; cleared at the start of its turn. */
@@ -70,6 +72,9 @@ export interface PcCombatant {
   /** Set once it has used its reaction; cleared at the start of its turn. */
   reactionUsed?: true
 }
+
+/** A PC's colour on the Turn Order Strip (ADR-0027) until the DM picks one. */
+export const DEFAULT_PC_COLOUR = '#3d8bfd'
 
 /** Where the Lair joins the turn order, unless the DM edits it. */
 export const LAIR_INITIATIVE = 20

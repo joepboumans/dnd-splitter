@@ -5,7 +5,7 @@ import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Group, Swords, Ungro
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, SavesLine, UsedTick } from './combatControls'
+import { FriendlyToggle, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, PcColourMark, SavesLine, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
@@ -281,6 +281,7 @@ function GroupHeader({
         onBlur={rename}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
+      <FriendlyToggle name={group.name} friendly={group.friendly} onChange={(friendly) => dispatch({ type: 'setGroupFriendly', groupId: group.id, friendly })} />
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps its initiative and place" onClick={() => dispatch({ type: 'ungroup', groupId: group.id })}>
         <Ungroup size={12} /> Ungroup
       </button>
@@ -335,9 +336,13 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
             {r.initiative ?? '–'}
           </span>
         )}
-        <span className="chip-face" style={r.token && !imageUrl ? { background: r.token.colour } : undefined}>
-          {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <User size={14} /> : r.kind === 'lair' ? <Castle size={14} /> : null}
-        </span>
+        {r.pc ? (
+          <PcColourMark pc={r.pc} dispatch={dispatch} />
+        ) : (
+          <span className="chip-face" style={r.token && !imageUrl ? { background: r.token.colour } : undefined}>
+            {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <User size={14} /> : r.kind === 'lair' ? <Castle size={14} /> : null}
+          </span>
+        )}
         <span className="row-name">{r.name}</span>
         {c?.isNew && (
           <span className="row-new" title="Placed during Combat, so it joined by itself with a rolled initiative. Goes once you change it">
@@ -352,6 +357,9 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
         {r.hp && <HpReadout hp={r.hp} />}
         {r.tokenId && (
           <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
+        )}
+        {c?.kind === 'monster' && !inGroup && (
+          <FriendlyToggle name={c.name} friendly={c.friendly} onChange={(friendly) => dispatch({ type: 'setFriendly', combatantId: c.id, friendly })} />
         )}
         {c && (c.reactionUsed !== null || c.legendary) && (
           <span className="row-pips">

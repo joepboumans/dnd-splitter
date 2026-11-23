@@ -33,6 +33,7 @@ const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantVie
   hp: { current: 7, max: 7, temp: 0 },
   health: 'Healthy',
   healthHidden: false,
+  friendly: false,
   reactionUsed: null,
   legendary: null,
   lair: null,
@@ -43,12 +44,12 @@ const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantVie
   ...extra,
 })
 
-const pack: GroupView = { id: 'G', name: 'Goblins', defaultName: 'Goblins', initiative: 10, memberIds: ['c-g1', 'c-g2'], active: true }
+const pack: GroupView = { id: 'G', name: 'Goblins', defaultName: 'Goblins', initiative: 10, memberIds: ['c-g1', 'c-g2'], active: true, friendly: false }
 
 /** Mira (PC), then the Group of g1 and g2 (g2 active), then w1. */
 const model = {
   tokens: [token('g1'), token('g2'), token('w1')],
-  pcs: [{ id: 'pc-mira', name: 'Mira', inCombat: true }],
+  pcs: [{ id: 'pc-mira', name: 'Mira', colour: null, inCombat: true }],
   combat: {
     round: 1,
     ended: [], concentrationNotices: [],

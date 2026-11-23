@@ -5,6 +5,7 @@ import {
   initiativeModifier,
   healthDescription,
   LAIR_INITIATIVE,
+  DEFAULT_PC_COLOUR,
   LAIR_NAME,
   nextTurn,
   inGivenOrder,
@@ -58,6 +59,7 @@ import type {
   ConcentrationView,
   ConcentrationNoticeView,
   PlayerConditionView,
+  StripConditionView,
   CommandResult,
   DisplaySettings,
   DmScreenModel,
@@ -225,8 +227,11 @@ const PREP_EDITS = new Set<Command['type']>([
   'changeHp',
   'setHp',
   'setHealthHidden',
+  'setFriendly',
+  'setGroupFriendly',
   'addPc',
   'renamePc',
+  'setPcColour',
   'removePc',
   'setReactionUsed',
   'setLegendaryActionsUsed',
@@ -275,10 +280,12 @@ interface StoredMapImage extends ImageSize {
   mime: string
 }
 
-/** A player character: a name only, kept in the Project between Combats. */
+/** A player character: a name and an optional colour, kept in the Project between Combats. */
 interface Pc {
   id: string
   name: string
+  /** `#rrggbb` for its Turn Order Strip card (ADR-0027); unset: `DEFAULT_PC_COLOUR`. */
+  colour?: string
 }
 
 /** A lair action the DM typed for the place itself, kept in the Project like PCs. */
@@ -862,7 +869,10 @@ export class Session {
         const c = this.combatant(command.combatantId)
         if (c.kind !== 'monster') throw new Error('Only monsters join a Group')
         if (c.groupId === group.id) return {}
-        c.initiative = groupMembers(combat.combatants, group.id)[0].initiative
+        const [first] = groupMembers(combat.combatants, group.id)
+        c.initiative = first.initiative
+        // A Group is Friendly as a whole (ADR-0027): the newcomer follows it.
+        setFlag(c, 'friendly', first.kind === 'monster' && !!first.friendly)
         c.groupId = group.id
         combat.combatants = placeAfterGroup(combat.combatants, group.id, c.id)
         tidyGroups(combat)
@@ -984,6 +994,25 @@ export class Session {
       case 'renamePc':
         this.pc(command.pcId).name = pcName(command.name)
         return {}
+      case 'setPcColour': {
+        const pc = this.pc(command.pcId)
+        if (command.colour === null) delete pc.colour
+        else if (!/^#[0-9a-f]{6}$/i.test(command.colour)) throw new Error('A PC colour is #rrggbb')
+        else pc.colour = command.colour.toLowerCase()
+        return {}
+      }
+      case 'setFriendly': {
+        const c = this.combatant(command.combatantId)
+        if (c.kind !== 'monster') throw new Error('Only monsters can be marked Friendly')
+        const members = c.groupId ? groupMembers(this.combat().combatants, c.groupId) : [c]
+        for (const m of members) setFlag(m as MonsterCombatant, 'friendly', command.friendly)
+        return {}
+      }
+      case 'setGroupFriendly': {
+        const group = this.group(command.groupId)
+        for (const m of groupMembers(this.combat().combatants, group.id)) setFlag(m as MonsterCombatant, 'friendly', command.friendly)
+        return {}
+      }
       case 'removePc': {
         this.pc(command.pcId)
         this.prep.pcs = this.prep.pcs.filter((p) => p.id !== command.pcId)
@@ -1223,38 +1252,48 @@ export class Session {
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
-      combat: this.prep.combat && this.stripView(this.prep.combat, sent.tokens, this.combatConditions(new Set(this.prep.tokens.map((t) => t.id)))),
+      combat: this.prep.combat && this.stripView(this.prep.combat, sent.tokens),
     }
   }
 
   /**
    * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
-   * seen by players), drawn as Sent. Health Descriptions and `conditions` are live; initiative is never shown.
+   * seen by players), drawn as Sent. Health Descriptions and Conditions are live; initiative is never shown.
    */
-  private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, PlayerConditionView[]>): TurnOrderStripView {
+  private stripView(combat: Combat, sentTokens: Token[]): TurnOrderStripView {
     const sent = new Map(sentTokens.map((t) => [t.id, t]))
     const shown = new Set(combat.shownIds ?? [])
     const active = activeCombatant(combat)
-    const combatants: StripCombatantView[] = []
-    for (const c of combat.combatants) {
-      if (c.kind === 'monster' && !shown.has(c.id)) continue
-      const facts = this.combatantFacts(c)
-      const groupId = (c.kind === 'monster' && c.groupId) || null
-      const concentrating = this.concentrationOf(c.id) ? { concentrating: true as const } : {}
-      const base = { id: c.id, kind: c.kind, active: c === active, conditions: (conditions[c.id] ?? []).map(({ turnsLeft: _, ...k }) => k), ...concentrating, dead: facts.dead, groupId }
-      if (c.kind !== 'monster') {
-        combatants.push({ ...base, name: facts.name, health: null })
-        continue
-      }
-      // Drawn as Sent, like the Map: the Token Label players last saw.
-      const label = sent.get(c.tokenId)?.label ?? facts.token!.label
-      combatants.push({ ...base, name: label, health: c.healthHidden ? null : facts.health })
+    const seen = combat.combatants.filter((c) => c.kind !== 'monster' || shown.has(c.id))
+    // Drawn as Sent, like the Map: a monster by the Token Label players last saw.
+    const names = new Map(seen.map((c) => [c.id, c.kind === 'monster' ? (sent.get(c.tokenId)?.label ?? this.token(c.tokenId).label) : this.combatantFacts(c).name]))
+    const groupOf = (id: string) => {
+      const c = combat.combatants.find((x) => x.id === id)
+      return (c?.kind === 'monster' && c.groupId) || null
     }
+    const combatants = seen.map((c): StripCombatantView => {
+      const facts = this.combatantFacts(c)
+      const groupId = groupOf(c.id)
+      const concentrating = this.concentrationOf(c.id) ? { concentrating: true as const } : {}
+      const conditions = conditionsOn(combat, c.id).flatMap((k): StripConditionView[] => {
+        const p = playerCondition(k)
+        if (!p) return []
+        const left = k.ends ? turnsLeft(combat, k.ends) : null
+        if (!k.ends || left === null) return [{ ...p, turnsLeft: null, ends: null }]
+        // The card's own turn goes without saying: its own, or its Group's, which its members share.
+        const own = k.ends.combatantId === c.id || (groupId !== null && groupOf(k.ends.combatantId) === groupId)
+        return [{ ...p, turnsLeft: left, ends: { at: k.ends.at, whose: own ? null : (names.get(k.ends.combatantId) ?? null) } }]
+      })
+      const base = { id: c.id, kind: c.kind, name: names.get(c.id)!, active: c === active, conditions, ...concentrating, dead: facts.dead, groupId }
+      if (c.kind === 'pc') return { ...base, health: null, friendly: false, colour: this.pc(c.pcId).colour ?? DEFAULT_PC_COLOUR }
+      if (c.kind === 'lair') return { ...base, health: null, friendly: false }
+      return { ...base, health: c.healthHidden ? null : facts.health, friendly: !!c.friendly }
+    })
     const groups = (combat.groups ?? []).flatMap((g): StripGroupView[] => {
       const seen = groupMembers(combat.combatants, g.id).filter((m) => shown.has(m.id))
       if (!seen.length) return []
       // A default name only from the members players have seen, so it never gives away one they have not.
-      return [{ id: g.id, name: groupSummary(g, seen, (m) => this.statBlockOfCombatant(m).name).name }]
+      return [{ id: g.id, name: groupSummary(g, seen, (m) => this.statBlockOfCombatant(m).name).name, friendly: isFriendlyGroup(groupMembers(combat.combatants, g.id)) }]
     })
     return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, size: this.display.stripSize ?? 1, combatants, groups }
   }
@@ -1299,7 +1338,7 @@ export class Session {
       gridOverlay: { ...this.gridOverlay },
       backdrop: { colour: this.prep.backdrop?.colour ?? null, custom: !!this.prep.backdrop?.custom },
       combat: this.prep.combat && this.combatView(this.prep.combat),
-      pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
+      pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
       recentSpells: [...this.recentSpells],
       mapPixelsNeeded: [...this.shownImageIds()].filter((id) => !this.mapPixels.has(id)),
@@ -1535,9 +1574,12 @@ export class Session {
     if (!members.every((c): c is MonsterCombatant => c.kind === 'monster')) throw new Error('Only monsters can be grouped')
     const group: CombatGroup = { id: this.newId('group') }
     const initiative = rollGroupInitiative(members.map((m) => initiativeModifier(this.statBlockOfCombatant(m))), this.rollD20)
+    // A Group is Friendly as a whole (ADR-0027): its members follow the first picked.
+    const friendly = !!(this.combatant(combatantIds[0]) as MonsterCombatant).friendly
     for (const m of members) {
       m.groupId = group.id
       m.initiative = initiative
+      setFlag(m, 'friendly', friendly)
     }
     combat.groups = [...(combat.groups ?? []), group]
     combat.combatants = placeGroupByInitiative(combat.combatants, group.id)
@@ -1887,7 +1929,7 @@ export class Session {
       round: combat.round,
       groups: (combat.groups ?? []).map((g): GroupView => {
         const members = groupMembers(combat.combatants, g.id)
-        return { ...groupSummary(g, members, (m) => this.statBlockOfCombatant(m).name), active: members.some((m) => m === active) }
+        return { ...groupSummary(g, members, (m) => this.statBlockOfCombatant(m).name), active: members.some((m) => m === active), friendly: isFriendlyGroup(members) }
       }),
       combatants: combat.combatants.map((c): CombatantView => {
         const { name, token, hp, health, dead } = this.combatantFacts(c)
@@ -1897,7 +1939,7 @@ export class Session {
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
           const reactionUsed = c.kind === 'lair' ? null : !!c.reactionUsed
-          return { ...base, reactionUsed, legendary: null, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, lair }
+          return { ...base, reactionUsed, legendary: null, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, friendly: false, lair }
         }
         const statBlock = this.statBlockOf(token)
         const perRound = legendaryPerRound(statBlock)
@@ -1908,6 +1950,7 @@ export class Session {
           hp: { ...hp },
           health,
           healthHidden: !!c.healthHidden,
+          friendly: !!c.friendly,
           reactionUsed: !!c.reactionUsed,
           legendary: perRound === null ? null : { used: c.legendaryUsed ?? 0, perRound },
           lair: null,
@@ -2254,6 +2297,18 @@ function conditionsOn(combat: Combat, combatantId: string): Condition[] {
 function setOrUnset<O extends object, K extends keyof O>(owner: O, key: K, list: NonNullable<O[K]> & unknown[]) {
   if (list.length) owner[key] = list
   else delete owner[key]
+}
+
+/** Sets or clears an optional `true` flag, so an unset one is never saved as false. */
+function setFlag<T extends object, K extends keyof T>(owner: T, key: K, on: boolean) {
+  if (on) owner[key] = true as T[K]
+  else delete owner[key]
+}
+
+/** A Group is Friendly as a whole (ADR-0027): its members are all marked or all not, so its first one says. */
+function isFriendlyGroup(members: Combatant[]): boolean {
+  const first = members[0]
+  return first?.kind === 'monster' && !!first.friendly
 }
 
 function emptyPrep(calibration: Calibration): PrepState {

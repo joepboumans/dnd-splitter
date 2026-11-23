@@ -14,6 +14,7 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
   hp: null,
   health: null,
   healthHidden: false,
+  friendly: false,
   reactionUsed: null,
   legendary: null,
   lair: null,

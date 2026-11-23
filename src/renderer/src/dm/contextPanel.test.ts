@@ -96,6 +96,7 @@ describe('what the right panel shows during Combat', () => {
     hp: null,
     health: null,
     healthHidden: false,
+  friendly: false,
     reactionUsed: null,
     legendary: null,
     lair: null,

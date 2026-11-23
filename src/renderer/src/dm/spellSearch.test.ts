@@ -17,6 +17,7 @@ const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantVie
   hp: null,
   health: null,
   healthHidden: false,
+  friendly: false,
   reactionUsed: null,
   legendary: null,
   lair: null,

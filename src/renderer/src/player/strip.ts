@@ -1,10 +1,10 @@
 // The Turn Order Strip (ADR-0013, ADR-0014): an HTML overlay above the Map, on one physical edge of the Player Display,
 // drawn as a hand of cards sized at Table Scale. It sits outside the pixi world, so it does not turn with the Player
-// Viewport, and keeps Table Scale whatever the Player Zoom.
-import { fiveELabel, type FiveECondition, type PlayerCondition } from '../../../core/conditions'
+// Viewport, and keeps Table Scale whatever the Player Zoom. Cards show their side and health in colour (ADR-0027).
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
-import type { StripCombatantView, StripEdge, TurnOrderStripView } from '../../../core/types'
+import type { StripCombatantView, StripConditionView, StripEdge, TurnOrderStripView } from '../../../core/types'
 import { handLayout } from './stripLayout'
+import { cardFill, conditionLine, healthFlashes, HEALTH_COLOURS, sideColour, type HealthFlash } from './stripLook'
 
 /** A rectangle on the page, in CSS pixels. */
 export interface Box {
@@ -35,82 +35,48 @@ export function edgeTransform(edge: StripEdge, width: number, height: number, th
   }
 }
 
-/** A glyph per 5e condition, drawn in a badge; the name is its accessible label and tooltip. */
-const CONDITION_GLYPHS: Record<FiveECondition, string> = {
-  blinded: '◉',
-  charmed: '♥',
-  deafened: '♪',
-  exhaustion: '☾',
-  frightened: '!',
-  grappled: '✊',
-  incapacitated: '✕',
-  invisible: '◌',
-  paralyzed: '⚡',
-  petrified: '◆',
-  poisoned: '☠',
-  prone: '⤓',
-  restrained: '⛓',
-  stunned: '✷',
-  unconscious: 'z',
-}
+/** The Restrained glyph: two chain links, drawn rather than ⛓, which the Player Screen's font lacks (ADR-0027). */
+const CHAIN_SVG = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+<rect x="1" y="5" width="8" height="6" rx="3" transform="rotate(-30 5 8)"/><rect x="7" y="5" width="8" height="6" rx="3" transform="rotate(-30 11 8)"/></svg>`
 
-/**
- * A 5e condition as its glyph badge; a Custom Condition (ADR-0025), which has no icon, as a small text chip with its
- * name until the Strip's final look for it is decided (#145).
- */
-function conditionIcon(condition: PlayerCondition): HTMLElement {
-  if (condition.kind === 'custom') return span('condition custom', condition.name)
-  return fiveEIcon(condition.condition)
-}
-
-function fiveEIcon(condition: FiveECondition): HTMLElement {
-  const icon = document.createElement('span')
-  icon.className = 'condition'
-  icon.setAttribute('role', 'img')
-  icon.setAttribute('aria-label', fiveELabel(condition))
-  icon.title = fiveELabel(condition)
-  icon.textContent = CONDITION_GLYPHS[condition]
-  return icon
-}
-
-/** The Concentrating symbol (GLOSSARY): players see only that it is there, never the spell or its duration. */
-function concentrationIcon(): HTMLElement {
-  const icon = document.createElement('span')
-  icon.className = 'condition concentrating'
-  icon.setAttribute('role', 'img')
-  icon.setAttribute('aria-label', 'Concentrating')
-  icon.title = 'Concentrating'
-  icon.textContent = '◎'
-  return icon
-}
+/** How long a card flashes when its Health Description changes, in ms; matches the CSS animation. */
+const FLASH_MS = 1400
 
 const STYLE = `
 .turn-order-strip { position: fixed; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; pointer-events: none;
-  font-family: system-ui, sans-serif; color: #f2ead7; z-index: 1; }
+  font-family: system-ui, sans-serif; color: #1d1a14; z-index: 1; }
 .turn-order-strip[hidden] { display: none; }
 .turn-order-strip ol { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.turn-order-strip .card { position: absolute; box-sizing: border-box; background: rgba(28, 24, 18, 0.95);
-  border: 2px solid #6b5a33; border-radius: 0.5em; overflow: hidden; transition: top 0.25s ease-out;
-  box-shadow: 0 0 0.4em rgba(0, 0, 0, 0.6); }
+.turn-order-strip .card { position: absolute; box-sizing: border-box; background: #fbf6e9; color: #1d1a14;
+  border: 0.14em solid #1d1a14; border-radius: 0.35em; overflow: hidden; transition: top 0.25s ease-out;
+  box-shadow: 0 0.1em 0.4em rgba(0, 0, 0, 0.7); }
+.turn-order-strip .band { position: absolute; left: 0; right: 0; top: 0; height: 0.45em; border-bottom: 0.07em solid #1d1a14; }
 .turn-order-strip .face { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 0.15em; padding: 0 0.2em; box-sizing: border-box; }
-.turn-order-strip .round { background: rgba(20, 17, 12, 0.92); font-weight: 700; line-height: 1.1; text-align: center; }
-.turn-order-strip li[aria-current="step"] { border-color: #ffd34d; box-shadow: 0 0 0.6em #ffd34d; background: rgba(60, 48, 18, 0.97); }
+  align-items: stretch; justify-content: center; gap: 0.12em; padding: 0.5em 0.2em 0.1em; box-sizing: border-box; }
+.turn-order-strip .round { background: #1d1a14; color: #fbf6e9; border-width: 0.08em; font-weight: 800; line-height: 1.1; text-align: center; }
+.turn-order-strip .round .face { padding: 0 0.2em; align-items: center; }
+.turn-order-strip li[aria-current="step"] { outline: 0.22em solid #000; outline-offset: 0; box-shadow: 0 0 0.6em 0.15em rgba(0, 0, 0, 0.9); }
 .turn-order-strip li.dead { filter: grayscale(1); opacity: 0.5; }
-.turn-order-strip .name { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.turn-order-strip .health { font-size: 0.85em; color: #d8c9a3; white-space: nowrap; }
-.turn-order-strip .conditions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.15em; max-width: 100%; }
-.turn-order-strip .members { display: flex; flex-direction: column; align-items: stretch; gap: 0.05em; max-width: 100%;
-  font-size: 0.85em; line-height: 1.1; }
-.turn-order-strip .member { display: flex; align-items: center; justify-content: center; gap: 0.25em; padding: 0 0.2em;
-  border-radius: 0.3em; white-space: nowrap; overflow: hidden; }
+.turn-order-strip .name { font-weight: 800; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn-order-strip .health { font-size: 0.8em; font-weight: 700; text-align: center; white-space: nowrap; }
+.turn-order-strip .lines { display: flex; flex-direction: column; gap: 0.02em; min-width: 0; font-size: 0.66em; line-height: 1.12; text-align: left; }
+.turn-order-strip .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.turn-order-strip .line .glyph { font-weight: 800; }
+.turn-order-strip .line .glyph svg { vertical-align: -0.12em; }
+.turn-order-strip .line.custom .condition-name { font-style: italic; }
+.turn-order-strip .concentrating { font-weight: 900; }
+.turn-order-strip .group { background: #1b1b1b; color: #fff; }
+.turn-order-strip .members { display: flex; flex-direction: column; align-items: stretch; gap: 0.04em; max-width: 100%;
+  font-size: 0.78em; line-height: 1.1; }
+.turn-order-strip .member { padding: 0 0.2em; border-left: 0.25em solid transparent; border-radius: 0.2em; overflow: hidden; }
+.turn-order-strip .member-head { display: flex; justify-content: space-between; gap: 0.2em; white-space: nowrap; }
 .turn-order-strip .member.active { background: #ffd34d; color: #1c1812; font-weight: 700; }
+.turn-order-strip .member.active .member-health { color: inherit !important; }
 .turn-order-strip .member s { opacity: 0.6; }
-.turn-order-strip .condition { display: inline-flex; align-items: center; justify-content: center; width: 1.1em; height: 1.1em;
-  border-radius: 50%; background: #7a1f1f; color: #fff; font-size: 0.8em; line-height: 1; }
-.turn-order-strip .condition.custom { width: auto; height: auto; padding: 0.05em 0.35em; border-radius: 0.5em; background: #1f5a52;
-  white-space: nowrap; }
-.turn-order-strip .condition.concentrating { background: #5a3d8a; }
+@keyframes strip-flash-worse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 20%, 60% { box-shadow: 0 0 0.25em 0.18em #ff3b30; } }
+@keyframes strip-flash-better { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 20%, 60% { box-shadow: 0 0 0.25em 0.18em #34c759; } }
+.turn-order-strip .flash-worse { animation: strip-flash-worse ${FLASH_MS}ms ease-out; }
+.turn-order-strip .flash-better { animation: strip-flash-better ${FLASH_MS}ms ease-out; }
 `
 
 /** Draws the Turn Order Strip into the page; `draw` again on every Player Screen model or layout change. */
@@ -121,6 +87,10 @@ export class TurnOrderStrip {
   private readonly list = document.createElement('ol')
   /** Each card, by Combatant or Group id, kept from draw to draw. */
   private cards = new Map<string, Card>()
+  /** The Strip last drawn, to see whose Health Description changed. */
+  private previous: TurnOrderStripView | null = null
+  /** Cards flashing now, by card id, until their timer ends it. */
+  private flashing = new Map<string, { flash: HealthFlash; timer: ReturnType<typeof setTimeout> }>()
 
   constructor() {
     const style = document.createElement('style')
@@ -141,9 +111,14 @@ export class TurnOrderStrip {
    */
   draw(strip: TurnOrderStripView | null, box: Box, scale: number, inchPx: number) {
     this.root.hidden = !strip
+    // Health flashes come from comparing with the Strip last drawn, so nothing flashes as Combat starts.
+    const flashes = strip ? healthFlashes(this.previous, strip) : new Map<string, HealthFlash>()
+    this.previous = strip
     if (!strip) {
       this.list.replaceChildren()
       this.cards.clear()
+      for (const { timer } of this.flashing.values()) clearTimeout(timer)
+      this.flashing.clear()
       return
     }
     const horizontal = strip.edge === 'top' || strip.edge === 'bottom'
@@ -180,6 +155,7 @@ export class TurnOrderStrip {
       const kept = this.cards.get(c.id) ?? { card: document.createElement('li'), cardFace: face() }
       cards.set(c.id, kept)
       fill(kept, c)
+      this.flash(c.id, kept.card, flashes.get(c.id))
       const { start, raised, z } = hand.cards[i]
       place(kept.card, kept.cardFace, start, width, raised, z)
       return kept.card
@@ -189,6 +165,23 @@ export class TurnOrderStrip {
     const inOrder = ordered.length === this.list.children.length && ordered.every((card, i) => this.list.children[i] === card)
     if (!inOrder) this.list.replaceChildren(...ordered)
   }
+
+  /** Starts card `id`'s health flash (`flash`), or keeps one already going through the redraw. */
+  private flash(id: string, card: HTMLElement, flash: HealthFlash | undefined) {
+    const going = this.flashing.get(id)
+    if (flash) {
+      if (going) clearTimeout(going.timer)
+      card.classList.remove('flash-worse', 'flash-better')
+      // Reading the layout restarts the animation when the same flash comes again.
+      void card.offsetWidth
+      const timer = setTimeout(() => {
+        this.flashing.delete(id)
+        card.classList.remove(flash)
+      }, FLASH_MS)
+      this.flashing.set(id, { flash, timer })
+      card.classList.add(flash)
+    } else if (going) card.classList.add(going.flash)
+  }
 }
 
 /** A Combatant's card and the part of it on the screen. */
@@ -197,44 +190,95 @@ interface Card {
   cardFace: HTMLElement
 }
 
-/** Writes a card: a Combatant's name, Health Description and Condition icons, or a Group's name and one line per member. No image or colour (ADR-0014). */
+/**
+ * Writes a card (ADR-0027): a band and border in its side's colour, a monster filled with its Health Description's
+ * colour, its name (◎ while Concentrating), Health Description and one line per Condition; or a Group's dark card with
+ * one row per member. No image (ADR-0014).
+ */
 function fill({ card, cardFace }: Card, c: StripCard) {
   const dead = c.kind === 'group' ? c.dead : c.combatant.dead
-  card.className = [c.kind === 'group' ? 'card group' : 'card', dead ? 'dead' : ''].join(' ').trim()
+  card.className = ['card', c.kind === 'group' ? 'group' : c.combatant.kind, dead ? 'dead' : ''].join(' ').trim()
   card.setAttribute('aria-label', c.kind === 'group' ? c.name : c.combatant.name)
   if (c.active) card.setAttribute('aria-current', 'step')
   else card.removeAttribute('aria-current')
+  const side = sideColour(c)
+  card.style.borderColor = side
+  card.style.background = (c.kind === 'combatant' && cardFill(c.combatant)) || ''
+  card.dataset.side = side
+  const band = card.querySelector<HTMLElement>(':scope > .band') ?? div('band')
+  band.style.background = side
   if (c.kind === 'group') fillGroup(cardFace, c.name, c.members)
   else fillCombatant(cardFace, c.combatant)
+  if (band.parentNode !== card) card.prepend(band)
   if (cardFace.parentNode !== card) card.append(cardFace)
 }
 
 function fillCombatant(cardFace: HTMLElement, c: StripCombatantView) {
-  cardFace.replaceChildren(span('name', c.name))
+  cardFace.replaceChildren(nameOf(c))
   if (c.health) cardFace.append(span('health', c.health))
-  if (c.conditions.length || c.concentrating) cardFace.append(conditionIcons(c))
+  if (c.conditions.length) cardFace.append(conditionLines(c.conditions))
 }
 
-/** A Group's card (ADR-0015): its name, then each member's Token Label and Health Description ("G1 Hurt"). The member taking its turn is highlighted; a Dead one is crossed out. */
+/** A name, with ◎ after it while Concentrating (a symbol only, never the spell or its duration). */
+function nameOf(c: StripCombatantView): HTMLElement {
+  const name = span('name', c.name)
+  if (c.concentrating) {
+    const mark = span('concentrating', ' ◎')
+    mark.setAttribute('role', 'img')
+    mark.setAttribute('aria-label', 'Concentrating')
+    mark.title = 'Concentrating'
+    name.append(mark)
+  }
+  return name
+}
+
+/**
+ * A Group's card (ADR-0015): its name, then a row per member with a health-coloured left edge, its Token Label, its
+ * Health Description in that colour and its Conditions. The member taking its turn is highlighted; a Dead one is
+ * crossed out.
+ */
 function fillGroup(cardFace: HTMLElement, name: string, members: StripCombatantView[]) {
-  const lines = document.createElement('div')
-  lines.className = 'members'
-  lines.append(
+  const rows = div('members')
+  rows.append(
     ...members.map((m) => {
-      const line = document.createElement('div')
-      line.className = m.active ? 'member active' : 'member'
-      line.dataset.combatantId = m.id
-      const text = [m.name, m.health].filter(Boolean).join(' ')
+      const row = div(m.active ? 'member active' : 'member')
+      row.dataset.combatantId = m.id
+      if (m.health) row.style.borderLeftColor = HEALTH_COLOURS[m.health]
+      const head = div('member-head')
+      const parts: (HTMLElement | string)[] = [nameOf(m)]
+      if (m.health) {
+        const health = span('member-health', m.health)
+        health.style.color = HEALTH_COLOURS[m.health]
+        parts.push(' ', health)
+      }
       if (m.dead) {
         const struck = document.createElement('s')
-        struck.textContent = text
-        line.append(struck)
-      } else line.textContent = text
-      if (m.conditions.length || m.concentrating) line.append(conditionIcons(m))
+        struck.append(...parts)
+        head.append(struck)
+      } else head.append(...parts)
+      row.append(head)
+      if (m.conditions.length) row.append(conditionLines(m.conditions))
+      return row
+    }),
+  )
+  cardFace.replaceChildren(span('name', name), rows)
+}
+
+/** One line per Condition: "☠ Poisoned · 2 end Tom", a Custom Condition's "✦ Hexed" in italics; too long ends in "…". */
+function conditionLines(conditions: StripConditionView[]): HTMLElement {
+  const lines = div('lines')
+  lines.append(
+    ...conditions.map((c) => {
+      const { glyph, name, custom, when } = conditionLine(c)
+      const line = div(custom ? 'line custom' : 'line')
+      const mark = span('glyph', glyph ?? '')
+      if (glyph === null) mark.innerHTML = CHAIN_SVG
+      line.append(mark, ' ', span('condition-name', name))
+      if (when) line.append(` · ${when}`)
       return line
     }),
   )
-  cardFace.replaceChildren(span('name', name), lines)
+  return lines
 }
 
 function span(className: string, text: string): HTMLSpanElement {
@@ -244,13 +288,10 @@ function span(className: string, text: string): HTMLSpanElement {
   return el
 }
 
-/** The Concentrating symbol (until the Strip's own look, #136), then a Combatant's 5e condition icons. */
-function conditionIcons(c: Pick<StripCombatantView, 'conditions' | 'concentrating'>): HTMLElement {
-  const icons = document.createElement('span')
-  icons.className = 'conditions'
-  if (c.concentrating) icons.append(concentrationIcon())
-  icons.append(...c.conditions.map(conditionIcon))
-  return icons
+function div(className: string): HTMLDivElement {
+  const el = document.createElement('div')
+  el.className = className
+  return el
 }
 
 /** The part of a card on the screen while it is not raised; it turns 180° when the strip's text is flipped. */

@@ -313,9 +313,9 @@ describe('what players see', () => {
       [id('Aria')]: [{ kind: '5e', condition: 'blinded', turnsLeft: 3 }],
     })
     expect(session.playerModel()!.combat!.combatants.find((c) => c.id === id('Goblin 1'))!.conditions).toEqual([
-      { kind: '5e', condition: 'poisoned' },
-      { kind: 'custom', name: 'Hexed' },
-      { kind: '5e', condition: 'prone' },
+      { kind: '5e', condition: 'poisoned', turnsLeft: null, ends: null },
+      { kind: 'custom', name: 'Hexed', turnsLeft: null, ends: null },
+      { kind: '5e', condition: 'prone', turnsLeft: null, ends: null },
     ])
 
     session.dispatch({ type: 'endCombat' })
