@@ -60,6 +60,11 @@ export interface AreaEffect {
   durationRounds?: number | null
   /** Whether a duration in Rounds ends at the start (the default) or the end of the caster's turn. */
   durationAt?: TurnEdge
+  /**
+   * Set for a Spell that needs concentration: placed in Combat, it marks its caster Concentrating, for `rounds` Rounds
+   * when the Spell's duration is in Rounds or minutes, else with no duration.
+   */
+  concentration?: { rounds?: number }
 }
 
 /** The marker colour without a damage type: the Effect Marker tools' default orange. */
@@ -197,7 +202,10 @@ export function spellCatalogue(librarySpells: readonly Spell[] = []): CatalogueS
 
 /** The area a Spell places, labelled with its name: its shape, size, damage-type colour and duration in Rounds. */
 export function areaEffectOfSpell(spell: Spell): AreaEffect {
-  return fromShape(spell.name, spell)
+  const area = fromShape(spell.name, spell)
+  if (!spell.concentration) return area
+  const inRounds = /\b(?:round|minute)s?\b/i.test(spell.duration ?? '') && typeof area.durationRounds === 'number'
+  return { ...area, concentration: inRounds ? { rounds: area.durationRounds! } : {} }
 }
 
 /** Each Spell with a pattern for its name, longest names first, so "delayed blast fireball" is found before "fireball". */
@@ -312,5 +320,6 @@ export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacemen
     colour: effect.colour,
     label: effect.label,
     ...(duration ? { duration } : {}),
+    ...(effect.concentration && casterTokenId ? { concentration: { tokenId: casterTokenId, ...effect.concentration } } : {}),
   }
 }
