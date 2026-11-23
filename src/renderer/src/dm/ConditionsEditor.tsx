@@ -9,6 +9,7 @@ import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type CustomCondition
 import type { CombatantView, CombatView, ConcentrationView, ConditionView, TurnDuration } from '../../../core/types'
 import type { Dispatch, LibraryResponse } from '../../../shared/api'
 import { api } from '../api'
+import { customConditionOnEnter, matchingCustomConditions, moveHighlight } from './customConditionBox'
 import { TurnDurationFields, wholeRounds } from './TurnDurationFields'
 
 /** "until the start of Goblin 2's turn, Round 3". */
@@ -146,8 +147,8 @@ export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant:
 }
 
 /**
- * The Custom Condition box (ADR-0025): typing shows the Library's matching Custom Conditions, and a click on one, or
- * Enter on its exact name, puts it on. A name not in the list is put on and saved to the Library at once, with the
+ * The Custom Condition box (ADR-0025): typing shows the Library's matching Custom Conditions, and a click on one puts
+ * it on; Up and Down highlight one, and Enter puts on the highlighted one, else the one of exactly the typed name. A name not in the list is put on and saved to the Library at once, with the
  * description typed beside it. Each suggestion's description can be edited, and its × forgets it; chips already
  * placed stay.
  */
@@ -169,8 +170,9 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
     setError(r.ok ? null : r.error)
   }
 
+  const [highlight, setHighlight] = useState<number | null>(null)
   const key = customConditionKey(name)
-  const matching = saved.filter((s) => customConditionKey(s.name).includes(key))
+  const matching = matchingCustomConditions(name, saved)
   const known = saved.find((s) => customConditionKey(s.name) === key)
   const has = (n: string) => c.conditions.some((k) => k.kind === 'custom' && customConditionKey(k.name) === customConditionKey(n))
 
@@ -179,13 +181,24 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
     if (!r.ok) return false
     setName('')
     setDescription('')
+    setHighlight(null)
     return true
   }
   const add = async () => {
-    if (!key) return
-    if (known) return void put(known)
-    const entry: CustomCondition = { name: name.trim(), ...(description.trim() ? { description: description.trim() } : {}) }
+    const pick = customConditionOnEnter(name, matching, highlight)
+    if (!pick) return
+    if ('saved' in pick) return void put(pick.saved)
+    const entry: CustomCondition = { name: pick.typed, ...(description.trim() ? { description: description.trim() } : {}) }
     if (await put(entry)) showLibrary(await api.addCustomCondition(entry))
+  }
+  /** Up and Down move the highlight through the suggestions, Enter adds; the keys stay in the box. */
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') void add()
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      e.stopPropagation()
+      setHighlight(moveHighlight(highlight, e.key === 'ArrowDown' ? 1 : -1, matching.length))
+    }
   }
   const saveDescription = async () => {
     if (!editing) return
@@ -200,8 +213,11 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
           value={name}
           placeholder="Custom Condition (players see it)"
           aria-label={`New Custom Condition on ${c.name}`}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && void add()}
+          onChange={(e) => {
+            setName(e.target.value)
+            setHighlight(null)
+          }}
+          onKeyDown={onKey}
         />
         <button className="small" onClick={() => void add()} disabled={!key}>
           Add
@@ -219,7 +235,7 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
       {error && <p className="error">{error}</p>}
       {matching.length > 0 && (
         <ul className="custom-condition-suggestions" aria-label="Saved Custom Conditions">
-          {matching.map((s) =>
+          {matching.map((s, i) =>
             editing && customConditionKey(editing.name) === customConditionKey(s.name) ? (
               <li key={s.name} className="row">
                 <input
@@ -238,7 +254,13 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
               </li>
             ) : (
               <li key={s.name} className="row">
-                <button className="small custom-condition-pick" title={s.description ?? s.name} disabled={has(s.name)} onClick={() => void put(s)}>
+                <button
+                  className={`small custom-condition-pick${i === highlight ? ' highlighted' : ''}`}
+                  aria-current={i === highlight ? 'true' : undefined}
+                  title={s.description ?? s.name}
+                  disabled={has(s.name)}
+                  onClick={() => void put(s)}
+                >
                   {s.name}
                 </button>
                 <button className="chip-remove" aria-label={`Edit the description of ${s.name}`} title="Edit the description" onClick={() => setEditing({ name: s.name, description: s.description ?? '' })}>

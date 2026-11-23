@@ -42,16 +42,24 @@ test('a Custom Condition named in one Project is suggested in the next, and can 
     await expect(chip).toHaveAttribute('title', /Cursed by the warlock/)
     await expect(chip).not.toHaveAttribute('title', /DM only/)
 
-    // In a new Project, typing shows it; a click puts it on.
+    // In a new Project, typing shows it; Down highlights it and Enter puts it on.
     const second = await newFight(dm, 'Keep')
     const box = second.detail.getByRole('textbox', { name: `New Custom Condition on ${second.active}` })
     await box.fill('he')
     const suggestions = second.detail.getByRole('list', { name: 'Saved Custom Conditions' })
     await expect(suggestions.getByRole('button', { name: 'Hexed', exact: true })).toBeVisible()
-    await suggestions.getByRole('button', { name: 'Hexed', exact: true }).click()
+    await box.press('ArrowDown')
+    await expect(suggestions.getByRole('button', { name: 'Hexed', exact: true })).toHaveAttribute('aria-current', 'true')
+    await box.press('Enter')
     const chips = second.detail.getByRole('list', { name: `Conditions on ${second.active}` }).getByRole('listitem')
     await expect(chips).toHaveText([/^Hexed/])
     await expect(chips).toHaveAttribute('title', /Cursed by the warlock/)
+
+    // Putting it on again says why nothing happened.
+    await box.fill('hexed')
+    await box.press('Enter')
+    await expect(second.detail.getByText('Already Hexed')).toBeVisible()
+    await expect(chips).toHaveText([/^Hexed/])
 
     // The × forgets it; the chip already placed stays.
     await box.fill('he')
