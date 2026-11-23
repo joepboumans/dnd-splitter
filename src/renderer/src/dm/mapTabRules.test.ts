@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MapTabView } from '../../../core/types'
-import { deleteMapQuestion, moveMapCommand, sendWarning } from './mapTabRules'
+import { deleteMapQuestion, moveMapCommand, moveToMapChoices, sendWarning } from './mapTabRules'
 
 const tab = (id: string, name: string, tokenCount = 0, areaCount = 0): MapTabView => ({ id, name, tokenCount, areaCount })
 const maps = [tab('tavern', 'Tavern'), tab('road', 'Road'), tab('cave', 'Cave')]
@@ -48,5 +48,18 @@ describe('Move left and Move right in a Map tab’s menu', () => {
   it('has nothing to do at either end of the row', () => {
     expect(moveMapCommand(maps, 'tavern', -1)).toBeNull()
     expect(moveMapCommand(maps, 'cave', 1)).toBeNull()
+  })
+})
+
+describe('Move to Map, a Token action', () => {
+  it('lists the other Maps in tab order, each with the command that moves the Token there', () => {
+    expect(moveToMapChoices({ maps, openMapId: 'road' }, 'g1')).toEqual([
+      { name: 'Tavern', command: { type: 'moveTokenToMap', tokenId: 'g1', mapId: 'tavern' } },
+      { name: 'Cave', command: { type: 'moveTokenToMap', tokenId: 'g1', mapId: 'cave' } },
+    ])
+  })
+
+  it('has nothing to offer in a Project of one Map', () => {
+    expect(moveToMapChoices({ maps: [tab('tavern', 'Tavern')], openMapId: 'tavern' }, 'g1')).toEqual([])
   })
 })

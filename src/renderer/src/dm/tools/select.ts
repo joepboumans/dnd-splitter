@@ -18,7 +18,7 @@ interface StackPress {
  * Select: a click selects an Area, Token or Effect Marker (Shift adds or removes Areas), a double-click reveals or hides
  * an Area, dragging a Token or Effect Marker moves it, a selected marker's handles resize and turn it, and dragging
  * anywhere else pans. Tokens win over Effect Markers; Alt passes over Tokens to the markers under them. A click on
- * more than one opens the Stack picker (see `pickAt`).
+ * more than one opens the Stack picker (see `pickAt`). A right-click on a Token opens its menu.
  */
 export function selectTool(ctx: ToolContext): MapTool {
   const drag = new MarkerDrag(ctx)
@@ -68,6 +68,13 @@ export function selectTool(ctx: ToolContext): MapTool {
       const area = areaUnder(input.map)
       if (area) ctx.callbacks.onAreaClick(area, input.shift)
       else ctx.callbacks.onEmptyClick(input.shift)
+    },
+    contextMenu(input) {
+      const token = tokenDrag.tokensAt(input.map)[0]
+      if (!token) return false
+      ctx.callbacks.onTokenSelect(token.id)
+      ctx.callbacks.onTokenMenu(token.id, input.screen)
+      return true
     },
     doubleClick(p) {
       if (markersAt(p).length > 0 || tokenDrag.tokensAt(p).length > 0) return

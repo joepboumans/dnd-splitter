@@ -349,6 +349,80 @@ describe('Combat across Maps', () => {
   })
 })
 
+describe('Move to Map', () => {
+  /** Goblin 1 in the Tavern, in Combat, hurt and Prone; the Cave's Player Viewport moved off its corner; the Tavern open. */
+  function goblinToMove() {
+    const session = tavernAndCave()
+    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 100, y: 0 } })
+    session.dispatch({ type: 'openMap', mapId: mapId(session, 'Tavern') })
+    const g1 = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 150, y: 150 } }).createdId!
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'changeHp', tokenId: g1, delta: -3 })
+    const combatant = session.dmModel().combat!.combatants.find((c) => c.tokenId === g1)!
+    session.dispatch({ type: 'addCondition', combatantId: combatant.id, condition: 'prone' })
+    return { session, g1, combatant }
+  }
+
+  it("moves a Token to the centre of the other Map's Player Viewport, snapped to its Grid", () => {
+    const { session, g1 } = goblinToMove()
+    session.dispatch({ type: 'moveTokenToMap', tokenId: g1, mapId: mapId(session, 'Cave') })
+
+    expect(session.dmModel().tokens).toEqual([])
+    expect(openName(session)).toBe('Tavern')
+    session.dispatch({ type: 'openMap', mapId: mapId(session, 'Cave') })
+    const { mapRect } = session.dmModel().viewport
+    const [token] = session.dmModel().tokens
+    expect(token.id).toBe(g1)
+    expect(token.centre.x % 100).toBe(50)
+    expect(token.centre.y % 100).toBe(50)
+    expect(Math.abs(token.centre.x - (mapRect.x + mapRect.width / 2))).toBeLessThanOrEqual(50)
+    expect(Math.abs(token.centre.y - (mapRect.y + mapRect.height / 2))).toBeLessThanOrEqual(50)
+  })
+
+  it('keeps its HP, Conditions, Stat Block and Combatant', () => {
+    const { session, g1, combatant } = goblinToMove()
+    session.dispatch({ type: 'moveTokenToMap', tokenId: g1, mapId: mapId(session, 'Cave') })
+
+    const moved = session.dmModel().combat!.combatants.find((c) => c.id === combatant.id)!
+    expect(moved).toMatchObject({ tokenId: g1, mapId: mapId(session, 'Cave'), hp: { current: 4, max: 7 } })
+    expect(moved.conditions.map((c) => c.label)).toEqual(['Prone'])
+    session.dispatch({ type: 'openMap', mapId: mapId(session, 'Cave') })
+    expect(session.dmModel().tokens[0]).toMatchObject({ name: 'Goblin 1', combatantId: combatant.id, hp: { current: 4 }, statBlock: { ac: 15 } })
+  })
+
+  it('is an Unsent Change on both Maps', () => {
+    const { session, g1 } = goblinToMove()
+    session.dispatch({ type: 'openMap', mapId: mapId(session, 'Cave') })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'openMap', mapId: mapId(session, 'Tavern') })
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'moveTokenToMap', tokenId: g1, mapId: mapId(session, 'Cave') })
+    expect(session.dmModel().unsent).toMatchObject({ removedTokens: 1 })
+    session.dispatch({ type: 'openMap', mapId: mapId(session, 'Cave') })
+    expect(session.dmModel().unsent.tokenIds).toEqual([g1])
+  })
+
+  it('is undone as one step, which opens the Map it left and brings the Token back there', () => {
+    const { session, g1 } = goblinToMove()
+    session.dispatch({ type: 'moveTokenToMap', tokenId: g1, mapId: mapId(session, 'Cave') })
+    session.dispatch({ type: 'openMap', mapId: mapId(session, 'Cave') })
+    session.dispatch({ type: 'undo' })
+
+    expect(openName(session)).toBe('Tavern')
+    expect(session.dmModel().tokens).toMatchObject([{ id: g1, centre: { x: 150, y: 150 }, hp: { current: 4 } }])
+    session.dispatch({ type: 'openMap', mapId: mapId(session, 'Cave') })
+    expect(session.dmModel().tokens).toEqual([])
+  })
+
+  it('refuses the Map the Token is already on, or a Map that is not there', () => {
+    const { session, g1 } = goblinToMove()
+    expect(() => session.dispatch({ type: 'moveTokenToMap', tokenId: g1, mapId: mapId(session, 'Tavern') })).toThrow(/already/)
+    expect(() => session.dispatch({ type: 'moveTokenToMap', tokenId: g1, mapId: 'nowhere' })).toThrow(/Map/)
+    expect(session.dmModel().tokens.map((t) => t.id)).toEqual([g1])
+  })
+})
+
 describe('saving several Maps', () => {
   it('keeps every Map with its own state, the open Map and the shown Map', () => {
     const session = tavernAndCave()

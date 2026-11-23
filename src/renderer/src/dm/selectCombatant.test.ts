@@ -9,6 +9,7 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
   initiative: 10,
   tokenId: kind === 'monster' ? `token-${id}` : null,
   mapId: null,
+  statBlock: null,
   pcId: kind === 'pc' ? `pc-${id}` : null,
   active: false,
   dead: false,

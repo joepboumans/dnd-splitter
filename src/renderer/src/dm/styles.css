@@ -388,4 +388,9 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .stack-picker button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; text-align: left; background: none; border: none; border-radius: 4px; color: var(--text); }
 .stack-picker button.active { background: var(--panel-2); }
 .stack-picker .stack-icon { flex: none; width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+.token-menu { position: fixed; z-index: 30; min-width: 160px; padding: 4px; display: flex; flex-direction: column; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+.token-menu-heading { padding: 2px 8px; }
+.token-menu button { border-radius: 4px; text-align: left; }
+.token-menu button:hover:not(:disabled) { background: var(--panel-2); }
+.move-to-map { position: relative; }
 .stack-picker .stack-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

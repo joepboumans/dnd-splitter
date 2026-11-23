@@ -91,6 +91,7 @@ describe('what the right panel shows during Combat', () => {
     initiative: 10,
     tokenId,
     mapId: null,
+    statBlock: null,
     pcId: kind === 'pc' ? id : null,
     active: false,
     dead: false,

@@ -196,6 +196,22 @@ describe('what the Turn banner shows', () => {
     expect(lair?.rows).toEqual(['# Lich', 'Tether', '# This place', 'Falling Rocks'])
   })
 
+  it('finds the Stat Blocks of monsters whose Tokens are on another Map', () => {
+    const session = fight([dragon, goblin], [15, 10])
+    session.dispatch({ type: 'addMap', bytes: fakePng(600, 400), name: 'Cave' })
+
+    const banner = turnOf(session, 'Goblin 1')
+    expect(banner.statBlock?.ac).toBe(15)
+    expect(outline(banner)).toEqual([
+      { title: 'Actions', rows: ['Scimitar', 'Shortbow', '# Bonus actions', 'Dash', '# Reactions', 'Duck'] },
+      { title: 'Traits', rows: ['Nimble Escape'] },
+      { title: 'Legendary', rows: ['# Dragon 1', 'Detect', 'Tail Attack'] },
+      { title: 'Lair', rows: ['Magma Eruption'] },
+    ])
+    const goblinToken = banner.active.tokenId
+    expect(banner.sections[0].rows[0]).toMatchObject({ casterTokenId: goblinToken })
+  })
+
   it('carries the Lair Combatant for its Used this round tick, on every turn', () => {
     const session = fight([lich, goblin], [15, 10])
     expect(turnOf(session, 'Goblin 1').lair?.name).toBe('Lair')
