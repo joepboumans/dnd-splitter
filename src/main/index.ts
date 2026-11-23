@@ -409,6 +409,7 @@ function registerIpc() {
       if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
       const path = picked.filePaths[0]
       const opened = Session.load(new Uint8Array(readFileSync(path)))
+      takeInCustomConditions(opened)
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
       opened.dispatch({ type: 'blackOutPlayerScreen' })
       replaceSession(opened, path)
@@ -505,6 +506,15 @@ function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
   }
 }
 
+/** Runs a Library change and answers with the Library after it. */
+function libraryChange(run: (store: LibraryStore) => void): Promise<LibraryResponse> {
+  return libraryCall(() => {
+    const store = libraryStore()
+    run(store)
+    return { ok: true, library: store.load() }
+  })()
+}
+
 /** Runs a Library change and answers with the Library after it and the Stat Block it made or changed. */
 function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse {
   try {
@@ -513,6 +523,18 @@ function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse 
     return { ok: true, library: store.load(), id }
   } catch (error) {
     return { ok: false, error: (error as Error).message }
+  }
+}
+
+/**
+ * On opening a Project (ADR-0025): its Custom Conditions the Library lacks are added to the Library without asking.
+ * An unusable Library never stops the Project from opening.
+ */
+function takeInCustomConditions(opened: Session) {
+  try {
+    libraryStore().mergeCustomConditions(opened.customConditions())
+  } catch {
+    // The Library reports its own error when the DM opens it.
   }
 }
 
@@ -611,6 +633,9 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
+  ipcMain.handle(IPC.addCustomCondition, (_event, entry: unknown) => libraryChange((store) => store.addCustomCondition(entry)))
+  ipcMain.handle(IPC.updateCustomCondition, (_event, name: string, description: string) => libraryChange((store) => store.updateCustomCondition(name, description)))
+  ipcMain.handle(IPC.deleteCustomCondition, (_event, name: string) => libraryChange((store) => store.deleteCustomCondition(name)))
 
   ipcMain.handle(IPC.importLibrary, async (event, format: string): Promise<LibraryFilesImportResponse> => {
     try {
@@ -707,6 +732,7 @@ function openLastProject() {
   if (!path || !bytes) return
   try {
     session = Session.load(bytes)
+    takeInCustomConditions(session)
     if (isRecoveryFile(path)) recoveryFile = path
     else filePath = path
   } catch (error) {

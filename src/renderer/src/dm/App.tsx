@@ -51,8 +51,8 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
-      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal)' },
+      { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
+      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell picked in the Spell search goes back to its Effect Marker tool), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
@@ -119,7 +119,11 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Place (Library)', action: 'Pick a Stat Block to place Tokens of' },
       { keys: 'Click (Place Token)', action: 'Place a Token; each click places another. Shift: Off-Grid. Esc stops' },
-      { keys: 'Drag a Token (Select)', action: 'Move it; Shift: Off-Grid' },
+      { keys: 'Drag a Token (Select)', action: 'Move it; Shift: Off-Grid. A readout above it shows its speeds and how far it moves' },
+      { keys: 'Click (Path)', action: 'With one Token selected, add a waypoint from where it is (snapped to Square centres; free points for an Off-Grid Token). Without one, select the Token clicked. A readout above the Token shows its speeds (amber once passed, red past double) and the feet' },
+      { keys: 'Enter or double-click (Path)', action: 'Move the Token along the Path; it keeps the dashed Path until Send, when players see it travel. Ctrl+Z then takes back the whole move; a later drag or Revert drops the Path' },
+      { keys: 'Esc (Path)', action: 'Cancel the Path being drawn, keeping the Token selected' },
+      { keys: 'Ctrl+Z, Backspace or right-click (Path)', action: 'Take back the last waypoint' },
       { keys: 'Delete / Backspace', action: 'Remove the selected Token (while drawing a Polygon, Backspace takes back a corner instead)' },
     ],
   },
@@ -134,9 +138,12 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
       { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). The Turn banner above the Map shows the new turn; the selection stays' },
       { keys: 'Shift+N', action: 'Previous turn' },
+      { keys: 'Move a monster in its turn', action: 'Paths, drags and arrow-key steps add up in the readout above its Token ("Moved 35 ft"), counting every second diagonal as 10 ft; it starts at 0 as its turn (or its Group\'s) starts, and Previous turn or Ctrl+Z bring the count back. A move in another Combatant\'s turn does not count, so the readout shows it apart ("not its turn: 20 ft"). Players never see it' },
       { keys: 'Click a line in the Turn banner', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
       { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
+      { keys: 'Click a PC\'s mark (on its row or in its detail window)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row' },
+      { keys: '↑/↓ and Enter (Custom Condition box)', action: 'Highlight a saved Custom Condition and put it on; with none highlighted, Enter puts on the one of exactly the typed name, else saves the typed name as a new one' },
       { keys: 'Drag a row\'s grip (⋮⋮)', action: 'On the Start combat screen and in the Combat Tracker during Combat: the row follows the pointer and the others slide aside to show where it lands; its initiative stays (typing a new one later moves it by initiative again). A monster whose gap is inside a Group (indented, under its header or between or just under its members) joins it; anywhere else it is out of every Group, so a member dragged out leaves it right there. PCs and the Lair skip over Groups. Esc, or letting go outside the list, cancels. Near the top or bottom edge the list scrolls. Begin keeps the order of the Start combat screen' },
       { keys: 'Drag a Group header\'s grip (⋮⋮)', action: 'Moves the whole Group as one block (it shows as its header with +N members while dragged); members keep their order and shared initiative. Groups are never merged by dragging: use Group (G)' },
       { keys: 'Ctrl-click / Shift-click a row', action: 'Select several monster rows (Shift: every row between); the detail window shows the one clicked' },
@@ -411,12 +418,17 @@ export function App() {
       const arrow = arrowMove(e.key, toolRef.current, selectionRef.current)
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault()
+        // While a Path is being drawn, undo takes back its last waypoint (ADR-0026).
+        if (!e.shiftKey && viewRef.current?.undoDraft()) return
         dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         dispatch({ type: 'redo' })
       } else if (e.key === 'Escape') {
+        // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
+        const drawingPath = toolRef.current === 'path' && !!viewRef.current?.hasWorkInProgress()
         viewRef.current?.cancelDraft()
+        if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
         setTool(after.tool)
         setCalibrationPoints([])

@@ -38,14 +38,24 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     await expect(player.getByText('Round 1')).toBeVisible()
     // Order only: never an initiative number on a card.
     await expect(strip.getByRole('listitem').first()).toHaveText(/^G\d+Healthy$/)
-    // 5e conditions show as icons, live; free-text tags stay with the DM.
+    // 5e conditions show as a line each, live; free-text tags stay with the DM.
     const firstId = await player.evaluate(() => window.__playerModel!.combat!.combatants[0].id)
     await dm.evaluate(async (combatantId) => {
       await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, condition: 'poisoned' })
       await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, tag: 'Hexed' })
     }, firstId)
-    await expect(strip.getByRole('listitem').first().getByRole('img', { name: 'Poisoned' })).toBeVisible()
+    await expect(strip.getByRole('listitem').first().locator('.line')).toHaveText(['☠ Poisoned'])
     await expect(strip.getByText('Hexed')).toHaveCount(0)
+    // A Custom Condition (ADR-0025): players see its name marked ✦, in italics (ADR-0027).
+    const blessed = await dm.evaluate(async (combatantId) => {
+      const r = await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Blessed', description: '+1d4' } })
+      return r.ok ? r.result.createdId! : null
+    }, firstId)
+    await expect(strip.getByRole('listitem').first().locator('.line.custom')).toHaveText('✦ Blessed')
+    await expect(strip.getByRole('listitem').first().getByText('Blessed', { exact: true })).toHaveCSS('font-style', 'italic')
+    await expect(strip.getByText('+1d4')).toHaveCount(0)
+    await dm.evaluate((conditionId) => window.dndSplitter.dispatch({ type: 'removeCondition', conditionId: conditionId! }), blessed)
+    await expect(strip.getByText('Blessed')).toHaveCount(0)
 
     // Default: the left (short) edge of a landscape Player Display, reading upright for players on that side.
     const onLeft = await box(strip)
@@ -198,4 +208,35 @@ test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Player
     expect((await box(card)).width).toBeCloseTo(before.width * 2, 0)
     expect(await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(textBefore * 2, 1)
     await expect(size.getByRole('button', { name: '2×' })).toHaveAttribute('aria-pressed', 'true')
+  }))
+
+test('a Goblin marked Friendly gets a green band on the Player Screen, and its card turns from green to yellow when hurt', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await arenaWithGoblins(dm, 2)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await startCombat(dm)
+    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    await expect(strip.getByRole('listitem')).toHaveCount(2)
+    const card = strip.getByRole('listitem', { name: 'G1' })
+    const band = card.locator('.band')
+    // An enemy: the red NPC band, on a card filled Healthy green.
+    await expect(band).toHaveCSS('background-color', 'rgb(179, 38, 30)')
+    await expect(card).toHaveCSS('background-color', 'rgb(63, 185, 80)')
+
+    // Marked Friendly from its tracker row: green band, live, without Send.
+    await dm.getByRole('checkbox', { name: 'Friendly: Goblin 1' }).check()
+    await expect(band).toHaveCSS('background-color', 'rgb(15, 122, 58)')
+    await expect(card).toHaveCSS('border-top-color', 'rgb(15, 122, 58)')
+
+    // 1 damage of 7 HP: Hurt, so the card turns yellow, and flashes red as it gets worse.
+    // Through the Combat Tracker's row: another panel can show a box of the same name.
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('1')
+    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
+    await expect(card).toHaveCSS('background-color', 'rgb(227, 195, 65)')
+    await expect(card).toHaveText(/^G1Hurt$/)
+    await expect(card).toHaveClass(/flash-worse/)
   }))

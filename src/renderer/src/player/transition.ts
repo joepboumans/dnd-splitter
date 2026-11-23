@@ -1,5 +1,5 @@
 // The Send transition on the Player Screen: pure timing logic, no Pixi, so it can be unit-tested.
-import type { EffectMarkerView, PlayerScreenModel, Point } from '../../../core/types'
+import type { EffectMarkerView, PlayerScreenModel, PlayerTokenView, Point } from '../../../core/types'
 
 /**
  * Where the Player Viewport sits: its centre in Map pixels, the Map's rotation on the glass in degrees, and the Player
@@ -101,6 +101,91 @@ export class MarkerFades {
   shown(): { marker: EffectMarkerView; alpha: number }[] {
     return this.entries.map(({ marker, alpha }) => ({ marker, alpha }))
   }
+}
+
+/** How long a Token takes per Square of its Path on Send, and at most in all (ADR-0026). */
+export const GLIDE_MS_PER_SQUARE = 200
+export const GLIDE_MAX_MS = 2000
+
+interface Glide {
+  /** Where it goes, from where players saw it. */
+  route: Point[]
+  /** Distance along `route` at each of its points, in Map pixels. */
+  along: number[]
+  durationMs: number
+  elapsedMs: number
+}
+
+/**
+ * Tokens travelling their Path on Send (ADR-0026): each Token whose Send carries a Path glides along its waypoints from
+ * where players saw it, at about 0.2 s per Square and at most about 2 s, all at the same time. Tokens without a Path
+ * jump, as do Tokens players had not seen and every Token when the screen snaps.
+ */
+export class TokenGlides {
+  /** Where each Token is going: its Sent centre. */
+  private targets = new Map<string, Point>()
+  /** The Path each Token's latest Send carried, to tell that Send arriving again from a new one. */
+  private paths = new Map<string, Point[] | undefined>()
+  private glides = new Map<string, Glide>()
+
+  get running(): boolean {
+    return [...this.glides.values()].some((g) => g.elapsedMs < g.durationMs)
+  }
+
+  /** The Tokens players see now, with their Map's pixels per Square. */
+  update(tokens: PlayerTokenView[], pixelsPerSquare: number, opts: { snap: boolean }) {
+    const targets = new Map<string, Point>()
+    const paths = new Map<string, Point[] | undefined>()
+    const glides = new Map<string, Glide>()
+    for (const t of tokens) {
+      targets.set(t.id, t.centre)
+      paths.set(t.id, t.path)
+      const before = this.targets.get(t.id)
+      const going = this.glides.get(t.id)
+      if (opts.snap || !before) continue
+      // Not moved by this Send, or the same Send again (the main process re-sends it on every DM edit): stay on course.
+      // A Path counts as a move even where it ends where it started.
+      const newPath = !!t.path && !samePath(this.paths.get(t.id), t.path)
+      if (!newPath && samePoint(before, t.centre)) {
+        if (going) glides.set(t.id, going)
+        continue
+      }
+      if (!t.path || t.path.length < 2) continue
+      const route = [this.centre(t.id) ?? before, ...t.path.slice(1)]
+      const along = [0]
+      for (let i = 1; i < route.length; i++) along.push(along[i - 1] + Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y))
+      const squares = along[along.length - 1] / pixelsPerSquare
+      glides.set(t.id, { route, along, durationMs: Math.min(GLIDE_MAX_MS, squares * GLIDE_MS_PER_SQUARE), elapsedMs: 0 })
+    }
+    this.targets = targets
+    this.paths = paths
+    this.glides = glides
+  }
+
+  tick(deltaMs: number) {
+    for (const g of this.glides.values()) g.elapsedMs = Math.min(g.durationMs, g.elapsedMs + deltaMs)
+  }
+
+  /** Where to draw a Token right now; undefined for one players do not see. */
+  centre(id: string): Point | undefined {
+    const g = this.glides.get(id)
+    if (!g || g.elapsedMs >= g.durationMs) return this.targets.get(id)
+    const distance = (g.elapsedMs / g.durationMs) * g.along[g.along.length - 1]
+    const i = Math.max(1, g.along.findIndex((d) => d >= distance))
+    const [from, to] = [g.route[i - 1], g.route[i]]
+    const leg = g.along[i] - g.along[i - 1]
+    const k = leg > 0 ? (distance - g.along[i - 1]) / leg : 1
+    return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k }
+  }
+}
+
+function samePoint(a: Point, b: Point): boolean {
+  return a.x === b.x && a.y === b.y
+}
+
+function samePath(a: Point[] | undefined, b: Point[] | undefined): boolean {
+  if (!a || !b) return a === b
+  return a.length === b.length && a.every((p, i) => samePoint(p, b[i]))
 }
 
 /**

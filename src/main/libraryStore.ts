@@ -22,6 +22,8 @@ import {
   type StatBlock,
 } from '../core/library'
 import { addFeatureTemplate, deleteFeatureTemplate, readFeatureTemplates, updateFeatureTemplate } from '../core/libraryFeatureTemplates'
+import { addCustomCondition, deleteCustomCondition, mergeCustomConditions, readCustomConditions, updateCustomCondition } from '../core/libraryCustomConditions'
+import type { CustomCondition } from '../core/conditions'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
 import { downloadOpen5eCreatures, type FetchImpl, listOpen5eDocuments, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
@@ -75,6 +77,7 @@ export class LibraryStore {
       spells: parsed.spells,
       spellErrors: parsed.spellErrors,
       ...featureTemplatesView(json),
+      customConditions: readCustomConditions(json),
     }
   }
 
@@ -222,6 +225,31 @@ export class LibraryStore {
     this.writeJson(deleteFeatureTemplate(this.readJson(), index))
   }
 
+  /** Saves a new Custom Condition (ADR-0025); throws, writing nothing, when it has no name or the name is taken. */
+  addCustomCondition(entry: unknown) {
+    this.writeJson(addCustomCondition(this.readJson(), entry as CustomCondition))
+  }
+
+  /** Sets a Custom Condition's description; an empty one takes it off. */
+  updateCustomCondition(name: string, description: string) {
+    this.writeJson(updateCustomCondition(this.readJson(), String(name), String(description ?? '')))
+  }
+
+  /** Takes a Custom Condition off the list; chips already placed keep their Project's copy. */
+  deleteCustomCondition(name: string) {
+    this.writeJson(deleteCustomCondition(this.readJson(), String(name)))
+  }
+
+  /**
+   * On opening a Project (ADR-0025): adds its Custom Conditions whose names the Library lacks, without asking; a name
+   * already there keeps the Library's description. Writes only when something is added.
+   */
+  mergeCustomConditions(project: CustomCondition[]) {
+    const before = this.readJson()
+    const json = mergeCustomConditions(before, project)
+    if (json !== before) this.writeJson(json)
+  }
+
   /**
    * Imports several files of one format at once (ADR-0020): files in name order, each file's entries in its own order.
    * A file that could not be read, or is not JSON or not this format, is reported with its error and the others are
@@ -349,6 +377,7 @@ const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {
   spellErrors: [],
   featureTemplates: [],
   featureTemplateErrors: [],
+  customConditions: [],
 }
 
 /** The Library's own Feature Templates as the drawer shows them (ADR-0019). */

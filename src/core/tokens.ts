@@ -24,6 +24,12 @@ export function snapTokenCentre(p: Point, size: CreatureSize, c: Calibration): P
   return fromSquares({ col: Math.round(col - half) + half, row: Math.round(row - half) + half }, c)
 }
 
+/** Whether `p` is where a Token of `size` snaps to: a Token there is on the Grid, not Off-Grid. */
+export function isOnGrid(p: Point, size: CreatureSize, c: Calibration): boolean {
+  const snapped = snapTokenCentre(p, size, c)
+  return Math.abs(snapped.x - p.x) <= 1e-6 && Math.abs(snapped.y - p.y) <= 1e-6
+}
+
 /** The Token Label for the `number`th Token of a Stat Block: its initials and the number, such as G1 or GB2. */
 export function tokenLabel(name: string, number: number): string {
   const initials = name

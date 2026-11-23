@@ -1,8 +1,8 @@
 // The small controls the Combat Tracker's rows and the detail window share (ADR-0013, ADR-0015): HP box, initiative,
 // HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
-import { Eye, EyeOff, X } from 'lucide-react'
+import { Eye, EyeOff, Handshake, User, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { parseHpChange, type Hp, type Save } from '../../../core/combat'
+import { DEFAULT_PC_COLOUR, parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -102,6 +102,34 @@ export function HealthToggle({ combatant: c, dispatch }: { combatant: CombatantV
     >
       {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {c.health}
     </button>
+  )
+}
+
+/**
+ * The Friendly switch (ADR-0027) of a monster, or of a Group as a whole: players see its Turn Order Strip card with the
+ * friendly band. Setting a Group member's sets its Group's.
+ */
+export function FriendlyToggle({ name, friendly, onChange }: { name: string; friendly: boolean; onChange: (friendly: boolean) => void }) {
+  return (
+    <label
+      className={`check friendly-toggle${friendly ? ' on' : ''}`}
+      title={friendly ? 'Friendly: players see a green band on its Turn Order Strip card' : 'Mark Friendly, an ally of the PCs: a green band on its Turn Order Strip card'}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <input type="checkbox" checked={friendly} aria-label={`Friendly: ${name}`} onChange={(e) => onChange(e.target.checked)} />
+      <Handshake size={12} /> Friendly
+    </label>
+  )
+}
+
+/** A PC's colour (ADR-0027) on its Turn Order Strip card, shown as its mark and picked by clicking it; unset is the default PC colour. */
+export function PcColourMark({ pc, dispatch }: { pc: { id: string; name: string; colour: string | null }; dispatch: Dispatch }) {
+  const colour = pc.colour ?? DEFAULT_PC_COLOUR
+  return (
+    <label className="chip-face pc-colour" style={{ background: colour, color: '#fff' }} title="This PC’s colour on the Turn Order Strip: click to pick another" onClick={(e) => e.stopPropagation()}>
+      <User size={14} />
+      <input type="color" value={colour} aria-label={`Colour of ${pc.name}`} onChange={(e) => dispatch({ type: 'setPcColour', pcId: pc.id, colour: e.target.value })} />
+    </label>
   )
 }
 

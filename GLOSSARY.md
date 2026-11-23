@@ -122,7 +122,7 @@ The picture of a Stat Block, shrunk to at most 512 px and stored as WebP. The Li
 _Avoid_: Portrait, avatar, artwork
 
 **Path**:
-The route the DM plans for a Token, waypoint by waypoint, measured in feet with every second diagonal Square counting 10 ft. On the next Send, players see the Token travel along it.
+The route the DM plans for a Token, waypoint by waypoint, measured in feet with every second diagonal Square counting 10 ft. On the next Send, players see the Token travel along it (ADR-0026).
 _Avoid_: Route, trail, movement line
 
 **Stack picker**:
@@ -242,8 +242,9 @@ _Avoid_: Concentration condition
 
 **Turn Order Strip**:
 The hand of cards on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
-Descriptions and the Conditions players see while Combat is active. Each card's colour band tells PCs (each in its own
-colour), enemies and Friendly monsters apart. Cards sit half off the screen and the active one slides out; its text can
+Descriptions and the Conditions players see while Combat is active. Each card's colour band tells PCs (each in its PC
+colour, which the DM picks, else blue), enemies and Friendly monsters apart, and a monster's card is filled with its
+Health Description's colour (ADR-0027). Cards sit half off the screen and the active one slides out; its text can
 be flipped to face the other side of the table, and its Strip size draws it up to 3× bigger on top of Table Scale. It
 stays on that edge when the Player Viewport rotates.
 _Avoid_: Initiative bar, sidebar

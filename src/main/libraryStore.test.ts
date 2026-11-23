@@ -39,7 +39,7 @@ describe('LibraryStore', () => {
   it('sets up an empty Library in an empty folder, and leaves an existing one alone', () => {
     const fresh = join(folder, 'new')
     ensureLibraryFolder(fresh)
-    expect(new LibraryStore(fresh).load()).toEqual({ folder: fresh, error: null, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [] })
+    expect(new LibraryStore(fresh).load()).toEqual({ folder: fresh, error: null, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [], customConditions: [] })
 
     write([goblin])
     ensureLibraryFolder(folder)
@@ -223,6 +223,31 @@ describe('LibraryStore', () => {
       store.deleteFeatureTemplate(0)
       expect(readJson()).toEqual({ schemaVersion: 1, statBlocks: [goblin], featureTemplates: [{ ...bite, name: 'Big Claw' }] })
       expect(() => store.saveFeatureTemplate(null, { ...bite, template: '{atk}' })).toThrow('needs an ability')
+    })
+  })
+
+  describe('Custom Conditions (ADR-0025)', () => {
+    it('adds, edits and deletes them, and loads them with the Library', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      store.addCustomCondition({ name: 'Hexed', description: 'Cursed' })
+      store.addCustomCondition({ name: 'Blessed' })
+      store.updateCustomCondition('blessed', '+1d4 to attacks and saves')
+      expect(store.load().customConditions).toEqual([{ name: 'Hexed', description: 'Cursed' }, { name: 'Blessed', description: '+1d4 to attacks and saves' }])
+
+      store.deleteCustomCondition('Hexed')
+      expect(readJson()).toEqual({ schemaVersion: 1, statBlocks: [goblin], customConditions: [{ name: 'Blessed', description: '+1d4 to attacks and saves' }] })
+    })
+
+    it("takes in an opened Project's Custom Conditions, writing only when one is new", () => {
+      write([goblin], { customConditions: [{ name: 'Hexed', description: 'Library text' }] })
+      const store = new LibraryStore(folder)
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+      store.mergeCustomConditions([{ name: 'Hexed', description: 'Project text' }])
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+
+      store.mergeCustomConditions([{ name: 'Hexed', description: 'Project text' }, { name: 'Marked' }])
+      expect(store.load().customConditions).toEqual([{ name: 'Hexed', description: 'Library text' }, { name: 'Marked' }])
     })
   })
 

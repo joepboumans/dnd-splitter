@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nextTurn, previousTurn, type Combat, type Combatant } from './combat'
-import { boundaryAfter, isDue, type TurnBoundary } from './turnExpiry'
+import { boundaryAfter, isDue, turnsLeft, type TurnBoundary } from './turnExpiry'
 
 const monster = (id: string, initiative: number, statBlockId = id): Combatant => ({ id, kind: 'monster', tokenId: `t-${id}`, statBlockId, initiative, dexMod: 0 })
 
@@ -105,5 +105,85 @@ describe('turn-boundary expiry', () => {
     for (let i = 0; i < 12; i++) Object.assign(combat, nextTurn(combat, alive))
     expect(combat.round).toBe(5)
     expect(isDue(combat, boundary)).toBe(false)
+  })
+})
+
+describe('turns left', () => {
+  const next = (combat: Combat) => Object.assign(combat, nextTurn(combat, alive))
+
+  it('counts the ending edge still to come at the end of a later Combatant’s turn, dropping as that turn ends', () => {
+    const combat = fight()
+    // Petrified, ends at the end of C's turn, 5 Rounds on.
+    const boundary = boundaryAfter(combat, 'c', 'end', 5)
+    expect(turnsLeft(combat, boundary)).toBe(5)
+    next(combat) // B
+    expect(turnsLeft(combat, boundary)).toBe(5)
+    next(combat) // C: its turn has started, not ended
+    expect(turnsLeft(combat, boundary)).toBe(5)
+    next(combat) // D: C's turn has ended
+    expect(turnsLeft(combat, boundary)).toBe(4)
+  })
+
+  it('counts the start of an earlier Combatant’s turn, dropping as it starts, across Round changes', () => {
+    const combat = fight()
+    Object.assign(combat, { activeId: 'c' })
+    const boundary = boundaryAfter(combat, 'b', 'start', 2) // B's turn in Round 3
+    expect(turnsLeft(combat, boundary)).toBe(2)
+    next(combat) // D
+    next(combat) // Round 2, A
+    expect(turnsLeft(combat, boundary)).toBe(2)
+    next(combat) // Round 2, B: that start has come
+    expect(turnsLeft(combat, boundary)).toBe(1)
+  })
+
+  it('at (1), the next ending edge makes it due', () => {
+    const combat = fight()
+    const boundary = boundaryAfter(combat, 'b', 'end', 1)
+    expect(turnsLeft(combat, boundary)).toBe(1)
+    next(combat) // B
+    expect(turnsLeft(combat, boundary)).toBe(1)
+    expect(isDue(combat, boundary)).toBe(false)
+    next(combat) // C: B's turn has ended
+    expect(isDue(combat, boundary)).toBe(true)
+  })
+
+  it('on the ending Combatant’s own turn, reads the Rounds chosen: the end of the turn being taken does not count', () => {
+    const combat = fight()
+    // Petrified, ends at the end of A's turn, 5 Rounds on, set during A's turn.
+    const petrified = boundaryAfter(combat, 'a', 'end', 5)
+    expect(turnsLeft(combat, petrified)).toBe(5)
+    next(combat) // B: the turn it was set in has ended
+    expect(turnsLeft(combat, petrified)).toBe(5)
+    for (let i = 0; i < 4; i++) next(combat) // Round 2, B: A's next turn has ended
+    expect(turnsLeft(combat, petrified)).toBe(4)
+
+    const end = boundaryAfter(fight(), 'a', 'end', 1) // until the end of A's next turn
+    const fresh = fight()
+    expect(turnsLeft(fresh, end)).toBe(1)
+    for (let i = 0; i < 4; i++) next(fresh) // Round 2, A: still (1)
+    expect(turnsLeft(fresh, end)).toBe(1)
+    expect(isDue(fresh, end)).toBe(false)
+    next(fresh) // the next edge removes it
+    expect(isDue(fresh, end)).toBe(true)
+
+    next(combat)
+    const start = boundaryAfter(combat, 'c', 'start', 1) // on C's turn: the start of its next one
+    expect(turnsLeft(combat, start)).toBe(1)
+  })
+
+  it('goes back up with Previous turn', () => {
+    const combat = fight()
+    const boundary = boundaryAfter(combat, 'a', 'start', 3) // A's turn in Round 4
+    for (let i = 0; i < 4; i++) next(combat) // Round 2, A
+    expect(turnsLeft(combat, boundary)).toBe(2)
+    Object.assign(combat, previousTurn(combat, alive)) // Round 1, D
+    expect(turnsLeft(combat, boundary)).toBe(3)
+  })
+
+  it('has no count once the ending Combatant has left the turn order', () => {
+    const combat = fight()
+    const boundary = boundaryAfter(combat, 'c', 'start', 2)
+    combat.combatants = combat.combatants.filter((c) => c.id !== 'c')
+    expect(turnsLeft(combat, boundary)).toBeNull()
   })
 })

@@ -46,9 +46,9 @@ describe('the Turn Order Strip in the Player Screen model', () => {
       flipped: false,
       size: 1,
       combatants: [
-        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [], groupId: null },
-        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [], groupId: null },
-        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [], groupId: null },
+        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [], groupId: null, friendly: false },
+        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [], groupId: null, friendly: false },
+        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [], groupId: null, friendly: false, colour: '#3d8bfd' },
       ],
       groups: [],
     })
@@ -165,13 +165,13 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     const ids = session.dmModel().combat!.combatants.map((c) => c.id)
     const groupId = session.dispatch({ type: 'groupCombatants', combatantIds: ids }).createdId!
 
-    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Goblins' }])
+    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Goblins', friendly: false }])
     expect(strip(session)!.combatants.map((c) => [c.name, c.groupId])).toEqual([
       ['G1', groupId],
       ['G2', groupId],
     ])
     session.dispatch({ type: 'renameGroup', groupId, name: 'Ambush' })
-    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Ambush' }])
+    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Ambush', friendly: false }])
   })
 
   it('leaves out a Group none of whose members players have seen', () => {
@@ -330,7 +330,49 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     session.dispatch({ type: 'addCondition', combatantId: g1.id, tag: 'Hexed' })
     session.dispatch({ type: 'addCondition', combatantId: g1.id, condition: 'prone' })
 
-    expect(strip(session)!.combatants[0].conditions).toEqual(['poisoned', 'prone'])
+    expect(strip(session)!.combatants[0].conditions).toEqual([
+      { kind: '5e', condition: 'poisoned', turnsLeft: null, ends: null },
+      { kind: '5e', condition: 'prone', turnsLeft: null, ends: null },
+    ])
+  })
+
+  it('tells for each Condition its turns left, start or end, and whose turn, left out when it is the card’s own (ADR-0027)', () => {
+    const session = arena([10, 3, 12, 15])
+    place(session, goblin, 150)
+    place(session, ogre, 450)
+    const hidden = place(session, ogre, 650)
+    session.dispatch({ type: 'updateToken', tokenId: hidden, changes: { hiddenFromPlayers: true } })
+    session.dispatch({ type: 'addPc', name: 'Aria' })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    const id = (name: string) => session.dmModel().combat!.combatants.find((c) => c.name === name)!.id
+    const conditionsOf = (name: string) => strip(session)!.combatants.find((c) => c.name === name)!.conditions
+
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'poisoned', ends: { combatantId: id('Goblin 1'), at: 'end', rounds: 2 } })
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed' }, ends: { combatantId: id('Aria'), at: 'start', rounds: 3 } })
+    // Ending on the turn of a Combatant players have not seen: they are not told whose, only that it is someone's.
+    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'frightened', ends: { combatantId: id('Ogre 2'), at: 'end', rounds: 1 } })
+
+    // Set on G1's own turn: it reads the Rounds chosen.
+    expect(conditionsOf('G1')).toEqual([
+      { kind: '5e', condition: 'poisoned', turnsLeft: 2, ends: { at: 'end', whose: null } },
+      { kind: 'custom', name: 'Hexed', turnsLeft: 3, ends: { at: 'start', whose: 'Aria' } },
+    ])
+    // Not whose, but not the card's own turn either.
+    expect(conditionsOf('Aria')).toEqual([{ kind: '5e', condition: 'frightened', turnsLeft: 1, ends: { at: 'end', whose: '?' } }])
+  })
+
+  it('leaves out whose turn a Group member’s Condition ends on when it is a member of the same Group, whose turn is the card’s own', () => {
+    const session = arena([10, 3, 12])
+    place(session, goblin, 150)
+    place(session, goblin, 250)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    const [g1, g2] = session.dmModel().combat!.combatants.map((c) => c.id)
+    session.dispatch({ type: 'groupCombatants', combatantIds: [g1, g2] })
+
+    session.dispatch({ type: 'addCondition', combatantId: g1, condition: 'prone', ends: { combatantId: g2, at: 'start', rounds: 1 } })
+    expect(strip(session)!.combatants.find((c) => c.id === g1)!.conditions).toEqual([{ kind: '5e', condition: 'prone', turnsLeft: 1, ends: { at: 'start', whose: null } }])
   })
 
   it('shows the Lair as "Lair", in its place in the order', () => {

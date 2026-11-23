@@ -1,8 +1,9 @@
 import type { HealthDescription, Hp } from './combat'
-import type { FiveECondition } from './conditions'
+import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
 import type { StripSize } from './stripSize'
+import type { Movement } from './movement'
 
 /**
  * A point in Map pixels: the Grid's space, in which the Map's first Map Piece lies pixel for pixel unless moved
@@ -161,6 +162,12 @@ export type Command =
   /** Moves a Token's centre to `to`, snapped like a placed one unless `offGrid`. */
   | { type: 'moveToken'; tokenId: string; to: Point; offGrid?: boolean }
   /**
+   * Moves a Token along a Path (ADR-0026): through `waypoints` from where it is, to the last one. On the Grid each
+   * waypoint snaps like a placed Token; an Off-Grid Token's stay where they are. The Token keeps the Path until Send,
+   * when players see it travel along it; a later drag, arrow-key step or Revert drops it.
+   */
+  | { type: 'moveTokenAlongPath'; tokenId: string; waypoints: Point[] }
+  /**
    * The arrow keys: moves the selected Tokens and Effect Marker `by` whole Squares in one step. A Token or Origin on
    * the Grid stays snapped; an Off-Grid one moves exactly and stays Off-Grid. A run of nudges of the same selection,
    * with no other command between, is one undo step. `run` names the run: the DM Screen starts a new one whenever the
@@ -253,9 +260,18 @@ export type Command =
   | { type: 'setHp'; tokenId: string; hp: Partial<Hp> }
   /** Hides a monster Combatant's Health Description from players, or shows it again. */
   | { type: 'setHealthHidden'; combatantId: string; hidden: boolean }
+  /**
+   * Marks a monster Combatant Friendly (an ally of the PCs), or not. In a Group it sets the Group as a whole: its
+   * members follow.
+   */
+  | { type: 'setFriendly'; combatantId: string; friendly: boolean }
+  /** Marks a Group Friendly, or not; every member follows, and so does a monster that joins it later. */
+  | { type: 'setGroupFriendly'; groupId: string; friendly: boolean }
   /** Adds a PC to the Project, and to the Combat if one is going on. */
   | { type: 'addPc'; name: string }
   | { type: 'renamePc'; pcId: string; name: string }
+  /** Sets a PC's colour (`#rrggbb`) for its Turn Order Strip card; null goes back to the default PC colour. */
+  | { type: 'setPcColour'; pcId: string; colour: string | null }
   /** Removes a PC from the Project and from the Combat. */
   | { type: 'removePc'; pcId: string }
   /** Ticks (or clears) a monster Combatant's "Reaction used"; cleared at the start of its turn. */
@@ -269,13 +285,26 @@ export type Command =
   | { type: 'updateLairAction'; lairActionId: string; name?: string; text?: string }
   | { type: 'removeLairAction'; lairActionId: string }
   /**
-   * Puts a 5e `condition` or a free-text `tag` on a Combatant, optionally ending at the start or end of the chosen
+   * Puts a 5e `condition`, a `custom` Condition (ADR-0025) or a free-text `tag` on a Combatant, optionally ending at the start or end of the chosen
    * Combatant's turn `rounds` Rounds on (1: its next turn). Returns the Condition's id.
    */
-  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; tag?: string; ends?: TurnDuration }
+  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; custom?: CustomCondition; tag?: string; ends?: TurnDuration }
   | { type: 'removeCondition'; conditionId: string }
   /** Gives a Condition a duration, or (null) takes it off. */
   | { type: 'setConditionDuration'; conditionId: string; ends: TurnDuration | null }
+  /**
+   * Marks a Combatant Concentrating, optionally naming the `spell` and ending like a Condition. A mark it already has
+   * is replaced, which ends it (see `CombatView.concentrationNotices`).
+   */
+  | { type: 'setConcentration'; combatantId: string; spell?: string; ends?: TurnDuration }
+  /** The DM ends a Combatant's Concentrating mark. */
+  | { type: 'clearConcentration'; combatantId: string }
+  /** Gives a Concentrating mark a duration, or (null) takes it off. */
+  | { type: 'setConcentrationDuration'; combatantId: string; ends: TurnDuration | null }
+  /** Lost on a Concentration save notice: the mark ends. */
+  | { type: 'loseConcentration'; noticeId: string }
+  /** Kept on a Concentration save notice, or done with an offer of Effect Markers to remove: the notice goes. */
+  | { type: 'dismissConcentrationNotice'; noticeId: string }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
   /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
@@ -366,6 +395,11 @@ export interface PlayerTokenView {
   diameterPx: number
   /** Its marks while its Token is a Combatant (ADR-0013); unset otherwise. */
   marks?: TokenMarks
+  /**
+   * The waypoints of the Path its last Send moved it along (ADR-0026), from where it was to `centre`, so the Player
+   * Screen can show it travel; unset when that Send moved it any other way or not at all.
+   */
+  path?: Point[]
 }
 
 /** The Health Descriptions players see as a mark on a Token. Healthy and Hurt show nothing. */
@@ -376,6 +410,8 @@ export interface TokenMarks {
   /** In the turn being taken. */
   active: boolean
   health: HealthMark | null
+  /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
+  concentrating?: true
 }
 
 /** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
@@ -400,6 +436,13 @@ export interface TokenView extends PlayerTokenView {
   /** Its Combatant while it is in the Combat, else null. */
   combatantId: string | null
   marks?: DmTokenMarks
+  /** Its unsent Path (ADR-0026), from where its move started to `centre`; unset without one. */
+  path?: Point[]
+  /**
+   * How far it moved in its turn (or its Group's) and the diagonals counted, while it is a Combatant (ADR-0026);
+   * unset outside Combat. `ownTurn`: it is that turn now, so a move would count. Never shown to players.
+   */
+  moved?: Movement & { ownTurn: boolean }
 }
 
 /** A Combatant as the DM Screen's turn order shows it. */
@@ -421,6 +464,8 @@ export interface CombatantView {
   hp: Hp | null
   health: HealthDescription | null
   healthHidden: boolean
+  /** A monster the DM marked Friendly, or one in a Friendly Group; false for PCs and the Lair. */
+  friendly: boolean
   /** Whether it has used its reaction; every monster and PC has one, the Lair none (null). */
   reactionUsed: boolean | null
   /** Legendary actions used since its turn; null unless it is a monster whose Stat Block has legendary actions. */
@@ -429,6 +474,8 @@ export interface CombatantView {
   lair: LairView | null
   /** Its Conditions, in the order added. */
   conditions: ConditionView[]
+  /** Its Concentrating mark, else null. */
+  concentrating: ConcentrationView | null
   /** The Group it is in (see `CombatView.groups`), else null. Monsters only. */
   groupId: string | null
   /** Its Token was placed during Combat and joined by itself; the DM has not changed it since (ADR-0015). */
@@ -448,6 +495,8 @@ export interface GroupView {
   memberIds: string[]
   /** Its turn is going on: one of its members is the active Combatant. */
   active: boolean
+  /** Marked Friendly as a whole: every member is. */
+  friendly: boolean
 }
 
 /** The Lair Combatant's list and its one "used this round" tick (ADR-0013). */
@@ -473,14 +522,35 @@ export interface TurnDuration {
 
 export interface ConditionView {
   id: string
-  kind: '5e' | 'tag'
-  /** The 5e condition id, or the tag text. */
+  kind: '5e' | 'custom' | 'tag'
+  /** The 5e condition id, the Custom Condition's name, or the tag text. */
   name: string
-  /** "Poisoned", or the tag text. */
+  /** "Poisoned", the Custom Condition's name, or the tag text. */
   label: string
+  /** A Custom Condition's description (the Project's copy), for the chip's tooltip. */
+  description?: string
   /** At the start or end of that Combatant's turn in that Round; null without a duration. */
   ends: { combatantId: string; combatantName: string; at: TurnEdge; round: number } | null
+  /** How many more times its ending turn edge comes round, counting the one that ends it: "Petrified (5)". Null without a duration, or once the Combatant it ends with has left Combat. */
+  turnsLeft: number | null
 }
+
+/** A Combatant's Concentrating mark as the DM sees it: "Concentrating: Hold Person (3)". */
+export interface ConcentrationView {
+  /** The spell the DM named, else null. */
+  spell: string | null
+  /** As a Condition's. */
+  ends: ConditionView['ends']
+  turnsLeft: number | null
+}
+
+/**
+ * A notice about Concentrating in the Combat Tracker (DM only): a Concentration save to make after damage, with Kept
+ * and Lost, or, once a mark ended, the Effect Markers that Combatant's Token cast, each offered for removal.
+ */
+export type ConcentrationNoticeView =
+  | { id: string; kind: 'save'; combatantName: string; dc: number }
+  | { id: string; kind: 'markers'; combatantName: string; spell: string | null; markers: { id: string; label: string }[] }
 
 export interface CombatView {
   round: number
@@ -490,15 +560,22 @@ export interface CombatView {
   groups: GroupView[]
   /** The Conditions and Effect Markers that ran out on the last Next turn, for the tracker's notice. */
   ended: EndedView[]
+  /** Concentration saves to make and Effect Markers offered for removal, oldest first. */
+  concentrationNotices: ConcentrationNoticeView[]
 }
 
-/** A Condition (on the Combatant named) or Effect Marker (not an instantaneous one) whose duration ran out. */
-export type EndedView = { kind: 'condition'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
+/**
+ * A Condition or Concentrating mark (on the Combatant named) or Effect Marker (not an instantaneous one) whose
+ * duration ran out. A mark's label is "Concentrating" or "Concentrating: Hold Person".
+ */
+export type EndedView = { kind: 'condition' | 'concentration'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
 
-/** A player character: a name only, kept in the Project between Combats. */
+/** A player character: a name and an optional colour, kept in the Project between Combats. */
 export interface PcView {
   id: string
   name: string
+  /** The colour the DM picked for it (`#rrggbb`); null: the default PC colour. */
+  colour: string | null
   inCombat: boolean
 }
 
@@ -554,10 +631,29 @@ export interface StripCombatantView {
   active: boolean
   /** A Dead monster, greyed until the DM removes it. */
   dead: boolean
-  /** The 5e conditions players see as icons; never free-text tags. */
-  conditions: FiveECondition[]
+  /**
+   * The 5e conditions and the Custom Conditions players see (ADR-0025), each written out as one line with when it ends
+   * (ADR-0027); never free-text tags.
+   */
+  conditions: StripConditionView[]
+  /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
+  concentrating?: true
   /** The Group (ADR-0015) it is in, one of `TurnOrderStripView.groups`; null outside any. */
   groupId: string | null
+  /** A Friendly monster (ADR-0027): its card shows the friendly side colour. False for PCs and the Lair. */
+  friendly: boolean
+  /** A PC's colour (`#rrggbb`), its own or the default PC colour; unset for monsters and the Lair. */
+  colour?: string
+}
+
+/**
+ * A Condition on a Turn Order Strip card: "☠ Poisoned · 2 end Tom". `ends` says at the start or end of whose turn it
+ * ends: `whose` is the name players see of that Combatant, null when it is the card's own turn (its own, or its Group's),
+ * and "?" (`UNSEEN_WHOSE`) for one players have not seen. Both null without a duration.
+ */
+export type StripConditionView = PlayerCondition & {
+  turnsLeft: number | null
+  ends: { at: TurnEdge; whose: string | null } | null
 }
 
 /** A Group on the Turn Order Strip, drawn as one card (ADR-0015). */
@@ -565,6 +661,8 @@ export interface StripGroupView {
   id: string
   /** The DM's name for it, else the default name made from the members players have seen. */
   name: string
+  /** Marked Friendly as a whole (ADR-0027). */
+  friendly: boolean
 }
 
 /** The Turn Order Strip (ADR-0013): live, while Combat is going on. */
@@ -605,11 +703,15 @@ export interface PlayerScreenModel {
   /** The Turn Order Strip while Combat is going on, else null. Live, without Send (ADR-0013). */
   combat: TurnOrderStripView | null
   /**
-   * The 5e conditions on each Combatant, by Combatant id, for the Turn Order Strip's icons (live, ADR-0013). Only PCs
-   * and Combatants whose Token players see; free-text tags never. Empty outside Combat.
+   * The 5e and Custom Conditions (ADR-0025) on each Combatant, by Combatant id, with their turns left, for the Turn
+   * Order Strip (live, ADR-0013). Only PCs and Combatants whose Token players see; free-text tags never. Empty outside
+   * Combat.
    */
-  combatConditions: Record<string, FiveECondition[]>
+  combatConditions: Record<string, PlayerConditionView[]>
 }
+
+/** A 5e or Custom Condition players see, with its turns left as the DM sees it (null without a duration). */
+export type PlayerConditionView = PlayerCondition & { turnsLeft: number | null }
 
 export interface AreaView {
   id: string

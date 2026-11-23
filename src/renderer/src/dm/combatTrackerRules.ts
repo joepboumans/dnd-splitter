@@ -65,6 +65,8 @@ export interface TrackerRow {
   ac: number | null
   hp: Hp | null
   saves: Save[] | null
+  /** A PC row's PC, for its colour (ADR-0027); null for monsters and the Lair. */
+  pc: PcView | null
 }
 
 /** What the Combat Tracker lists from a DM Screen model. */
@@ -77,7 +79,7 @@ function groupFacts(combatant: CombatantView | null, groups: GroupView[]): Pick<
 }
 
 /** A row: a monster's (with its Token) or a PC's or the Lair's (`token` null, so no AC, HP or saves). */
-function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<TrackerRow, 'tokenId' | 'pcId'>, token: TokenView | null, combatant: CombatantView | null, groups: GroupView[] = []): TrackerRow {
+function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<TrackerRow, 'tokenId' | 'pcId'>, token: TokenView | null, combatant: CombatantView | null, groups: GroupView[] = [], pc: PcView | null = null): TrackerRow {
   return {
     ...groupFacts(combatant, groups),
     key,
@@ -92,6 +94,7 @@ function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<Trac
     ac: token?.statBlock.ac ?? null,
     hp: token?.hp ?? null,
     saves: token ? sixSaves(token.statBlock) : null,
+    pc,
   }
 }
 
@@ -99,8 +102,8 @@ function tokenRow(token: TokenView, combatant: CombatantView | null, groups: Gro
   return row(`token:${token.id}`, 'monster', token.name, { tokenId: token.id, pcId: null }, token, combatant, groups)
 }
 
-function otherRow(key: string, kind: TrackerRow['kind'], name: string, pcId: string | null, combatant: CombatantView | null): TrackerRow {
-  return row(key, kind, name, { tokenId: null, pcId }, null, combatant)
+function otherRow(key: string, kind: TrackerRow['kind'], name: string, pcId: string | null, combatant: CombatantView | null, pc: PcView | null = null): TrackerRow {
+  return row(key, kind, name, { tokenId: null, pcId }, null, combatant, [], pc)
 }
 
 /**
@@ -108,7 +111,7 @@ function otherRow(key: string, kind: TrackerRow['kind'], name: string, pcId: str
  * turn order, then in `notInCombat` the Tokens and PCs that are not in it.
  */
 export function trackerRows(model: TrackerModel): { rows: TrackerRow[]; notInCombat: TrackerRow[] } {
-  const pcRow = (pc: PcView, combatant: CombatantView | null) => otherRow(`pc:${pc.id}`, 'pc', pc.name, pc.id, combatant)
+  const pcRow = (pc: PcView, combatant: CombatantView | null) => otherRow(`pc:${pc.id}`, 'pc', pc.name, pc.id, combatant, pc)
   const { combat } = model
   if (!combat) return { rows: [...model.tokens.map((t) => tokenRow(t, null)), ...model.pcs.map((p) => pcRow(p, null))], notInCombat: [] }
   const rows = combat.combatants.flatMap((c): TrackerRow[] => {

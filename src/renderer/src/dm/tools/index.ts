@@ -3,6 +3,7 @@ import { calibrateTool } from './calibrate'
 import type { MapTool, ToolContext } from './context'
 import { cornersTool } from './corners'
 import { effectMarkerTool } from './effectMarker'
+import { pathTool } from './path'
 import { polygonTool } from './polygon'
 import { mapPiecesTool } from './mapPieces'
 import { isMarkerTool, type Tool } from './rail'
@@ -11,7 +12,7 @@ import { selectTool } from './select'
 import { placeTokenTool } from './token'
 import { viewportTool } from './viewport'
 
-export type { MapTool, MapViewCallbacks, Placing, Preview, ToolContext } from './context'
+export type { MapTool, MapViewCallbacks, MovingToken, Placing, Preview, ToolContext } from './context'
 export { pastDragThreshold } from './context'
 export { markersAsDragged } from './markerDrag'
 
@@ -23,6 +24,8 @@ export function createTool(tool: Tool, ctx: ToolContext): MapTool {
       return selectTool(ctx)
     case 'viewport':
       return viewportTool(ctx)
+    case 'path':
+      return pathTool(ctx)
     case 'polygon':
       return polygonTool(ctx)
     case 'rectangle':

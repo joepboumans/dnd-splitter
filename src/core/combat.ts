@@ -1,6 +1,8 @@
 // Combat rules (ADR-0013): Health Descriptions, HP changes, initiative order and turns. Pure functions; the Session
 // keeps the state and the Undo history.
+import type { Concentration, ConcentrationNotice } from './concentration'
 import type { Condition } from './conditions'
+import type { Movement } from './movement'
 import { ABILITIES, abilityModifier, type Ability, type StatBlock } from './library'
 
 export interface Save {
@@ -44,6 +46,8 @@ export interface MonsterCombatant {
   dexMod: number
   /** Set when the DM hides its Health Description from players. */
   healthHidden?: true
+  /** Set when the DM marks it Friendly, an ally of the PCs (ADR-0027). A Group's members are all set or all not. */
+  friendly?: true
   /** Set once it has used its reaction; cleared at the start of its turn. */
   reactionUsed?: true
   /** Legendary actions used since its last turn; cleared at the start of its turn. */
@@ -52,6 +56,10 @@ export interface MonsterCombatant {
   groupId?: string
   /** Set when its Token was placed during Combat and joined by itself (ADR-0015); cleared once the DM changes it. */
   isNew?: true
+  /** How far its Token moved in its turn (ADR-0026), or its Group's; unset: not at all. Reset as the turn starts. */
+  moved?: Movement
+  /** What `moved` was when its turn last started, so Previous turn can bring it back. Unset: nothing. */
+  movedBefore?: Movement
 }
 
 /** A PC Combatant: a name only (see the Project's PCs); players track their own HP. */
@@ -64,6 +72,9 @@ export interface PcCombatant {
   /** Set once it has used its reaction; cleared at the start of its turn. */
   reactionUsed?: true
 }
+
+/** A PC's colour on the Turn Order Strip (ADR-0027) until the DM picks one. */
+export const DEFAULT_PC_COLOUR = '#3d8bfd'
 
 /** Where the Lair joins the turn order, unless the DM edits it. */
 export const LAIR_INITIATIVE = 20
@@ -193,9 +204,15 @@ export interface Combat {
   conditions?: Condition[]
   /** Conditions whose duration ran out, kept so Previous turn can bring them back. Unset: none. */
   endedConditions?: Condition[]
+  /** The Concentrating marks, at most one per Combatant, in the order set. Unset: none. */
+  concentration?: Concentration[]
+  /** Concentrating marks whose duration ran out, kept so Previous turn can bring them back. Unset: none. */
+  endedConcentration?: Concentration[]
+  /** The DM's Concentration notices (saves to make, Effect Markers offered for removal), oldest first. Unset: none. */
+  concentrationNotices?: ConcentrationNotice[]
   /**
-   * The ids of the Conditions and Effect Markers whose duration ran out on the last Next turn, for the tracker's notice
-   * (instantaneous Effect Markers go without one). Unset: none.
+   * The ids of the Conditions, Concentrating marks and Effect Markers whose duration ran out on the last Next turn, for
+   * the tracker's notice (instantaneous Effect Markers go without one). Unset: none.
    */
   endedNotice?: string[]
   /**
@@ -214,6 +231,11 @@ export function turnIndexOf(combat: Pick<Combat, 'combatants'>, combatantId: str
 }
 
 /** The Combatant whose turn it is; null with nobody in the turn order. */
+/** A Combatant's Group (ADR-0015): only a monster is in one. */
+export function combatantGroup(c: Combatant): string | null {
+  return c.kind === 'monster' ? (c.groupId ?? null) : null
+}
+
 export function activeCombatant(combat: Pick<Combat, 'combatants' | 'activeId'>): Combatant | null {
   return combat.combatants.find((c) => c.id === combat.activeId) ?? null
 }

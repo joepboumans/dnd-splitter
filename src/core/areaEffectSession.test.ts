@@ -209,7 +209,7 @@ describe('Effect Markers placed in Combat expire', () => {
     session.dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { duration: { rounds: 1, combatantId: dragon.id, at: 'end' } } })
 
     // Round 1, the Mage's turn: the dragon's next turn is still this Round.
-    expect(session.dmModel().effectMarkers[0].expiry).toEqual({ combatantId: dragon.id, at: 'end', round: 1 })
+    expect(session.dmModel().effectMarkers[0].expiry).toEqual({ combatantId: dragon.id, at: 'end', round: 1, rounds: 1 })
     session.dispatch({ type: 'nextTurn' })
     expect(markerLabels(session)).toEqual(['Fireball'])
     session.dispatch({ type: 'nextTurn' })
@@ -223,7 +223,7 @@ describe('Effect Markers placed in Combat expire', () => {
 
     const web = placeFrom(session, mageId, { ...effect(mage, 'Fireball'), label: 'Web', durationRounds: 1 }, { x: 500, y: 500 })
 
-    expect(web.expiry).toEqual({ combatantId: mageCombatant.id, at: 'start', round: 2 })
+    expect(web.expiry).toEqual({ combatantId: mageCombatant.id, at: 'start', round: 2, rounds: 1 })
   })
 
   it("a duration read as \"until the end of its next turn\" ends at the end of its caster's next turn", () => {
@@ -233,7 +233,7 @@ describe('Effect Markers placed in Combat expire', () => {
 
     const cloud = placeFrom(session, dragonId, { ...effect(adultRedDragon, 'Fire Breath'), durationRounds: 1, durationAt: 'end' }, { x: 650, y: 150 })
 
-    expect(cloud.expiry).toEqual({ combatantId: dragonCombatant.id, at: 'end', round: 1 })
+    expect(cloud.expiry).toEqual({ combatantId: dragonCombatant.id, at: 'end', round: 1, rounds: 1 })
   })
 
   it('outside Combat it has no expiry and stays until deleted', () => {

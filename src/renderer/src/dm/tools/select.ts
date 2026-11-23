@@ -88,5 +88,6 @@ export function selectTool(ctx: ToolContext): MapTool {
       return preview
     },
     draggedMarker: () => drag.inProgress(),
+    movingToken: () => tokenDrag.moving(),
   }
 }

@@ -2,6 +2,7 @@ import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
+import type { CustomCondition } from '../core/conditions'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
@@ -77,6 +78,8 @@ export interface LibraryView {
   featureTemplates: LibraryFeatureTemplate[]
   /** Feature Templates that were skipped, and why. */
   featureTemplateErrors: LibraryEntryError[]
+  /** The DM's Custom Conditions (ADR-0025), suggested in every Project's Conditions editor. */
+  customConditions: CustomCondition[]
 }
 
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
@@ -147,6 +150,12 @@ export interface DndSplitterApi {
   /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
   saveFeatureTemplate(index: number | null, entry: FeatureTemplate): Promise<LibraryResponse>
   deleteFeatureTemplate(index: number): Promise<LibraryResponse>
+  /** Saves a new Custom Condition (ADR-0025) to the Library; a name already there (ignoring case) is refused. */
+  addCustomCondition(entry: CustomCondition): Promise<LibraryResponse>
+  /** Sets the description of the Library's Custom Condition called `name`; empty takes it off. */
+  updateCustomCondition(name: string, description: string): Promise<LibraryResponse>
+  /** Takes a Custom Condition off the Library's list; chips already placed stay. */
+  deleteCustomCondition(name: string): Promise<LibraryResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
   importLibrary(format: string): Promise<LibraryFilesImportResponse>
   /** Tells, once the DM has picked the files of an `importLibrary`, how many there are, for the busy note. */
@@ -205,6 +214,9 @@ export const IPC = {
   deleteSpell: 'library:delete-spell',
   saveFeatureTemplate: 'library:save-feature-template',
   deleteFeatureTemplate: 'library:delete-feature-template',
+  addCustomCondition: 'library:add-custom-condition',
+  updateCustomCondition: 'library:update-custom-condition',
+  deleteCustomCondition: 'library:delete-custom-condition',
   importLibrary: 'library:import',
   importFilesPicked: 'library:import-files-picked',
   exportLibrary: 'library:export',

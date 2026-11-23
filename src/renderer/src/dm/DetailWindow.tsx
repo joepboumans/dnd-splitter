@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcName, SavesLine, UsedTick } from './combatControls'
+import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, UsedTick } from './combatControls'
 import type { DetailView } from './combatTrackerRules'
 import { ConditionChips, ConditionEditor } from './ConditionsEditor'
 import { ColourField } from './fields'
@@ -59,6 +59,7 @@ function CombatantControls({ combat, combatant: c, dispatch }: { combat: CombatV
           <InitiativeField combatant={c} dispatch={dispatch} />
         </label>
         {c.health && <HealthToggle combatant={c} dispatch={dispatch} />}
+        {c.kind === 'monster' && <FriendlyToggle name={c.name} friendly={c.friendly} onChange={(friendly) => dispatch({ type: 'setFriendly', combatantId: c.id, friendly })} />}
       </div>
       <div className="row wrap">
         {c.reactionUsed !== null && (
@@ -164,14 +165,22 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
   )
 }
 
-/** A PC: a name only, kept in the Project between Combats. */
+/** A PC: a name and its Turn Order Strip colour, kept in the Project between Combats. */
 function PcDetails({ model, pc, inCombat, dispatch }: { model: DmScreenModel; pc: PcView; inCombat: boolean; dispatch: Dispatch }) {
   return (
     <>
-      <label className="field">
-        <span>Name</span>
-        <PcName pc={pc} dispatch={dispatch} />
-      </label>
+      <div className="row">
+        <PcColourMark pc={pc} dispatch={dispatch} />
+        <label className="field">
+          <span>Name</span>
+          <PcName pc={pc} dispatch={dispatch} />
+        </label>
+        {pc.colour && (
+          <button className="small" title="Back to the default PC colour on the Turn Order Strip" onClick={() => dispatch({ type: 'setPcColour', pcId: pc.id, colour: null })}>
+            Default colour
+          </button>
+        )}
+      </div>
       <div className="row">
         {model.combat && !inCombat && (
           <button className="primary" onClick={() => dispatch({ type: 'addToCombat', pcIds: [pc.id] })}>
