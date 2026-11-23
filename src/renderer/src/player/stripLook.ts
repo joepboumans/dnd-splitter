@@ -57,21 +57,30 @@ export function healthFlashes(previous: TurnOrderStripView | null, next: TurnOrd
   return flashes
 }
 
-/** A glyph per 5e condition; Restrained is drawn as a picture (null), as ⛓ is missing from the Player Screen's font. */
-const CONDITION_GLYPHS: Record<FiveECondition, string | null> = {
+/**
+ * A glyph drawn as a picture where no font character works on every Player Screen: ⛓ (Restrained) and ✊ (Grappled)
+ * are missing from the common DejaVu fonts and draw as empty boxes, and ✊ and ⚡ (Paralyzed) come out as colour emoji
+ * where an emoji font is installed (ADR-0027).
+ */
+export interface ConditionPicture {
+  picture: 'chain' | 'fist' | 'bolt'
+}
+
+/** A glyph per 5e condition: a character, or a picture. */
+const CONDITION_GLYPHS: Record<FiveECondition, string | ConditionPicture> = {
   blinded: '◉',
   charmed: '♥',
   deafened: '♪',
   exhaustion: '☾',
   frightened: '!',
-  grappled: '✊',
+  grappled: { picture: 'fist' },
   incapacitated: '✕',
   invisible: '◌',
-  paralyzed: '⚡',
+  paralyzed: { picture: 'bolt' },
   petrified: '◆',
   poisoned: '☠',
   prone: '⤓',
-  restrained: null,
+  restrained: { picture: 'chain' },
   stunned: '✷',
   unconscious: 'z',
 }
@@ -79,9 +88,9 @@ const CONDITION_GLYPHS: Record<FiveECondition, string | null> = {
 /** The glyph before a Custom Condition's name, which is written in italics. */
 export const CUSTOM_GLYPH = '✦'
 
-/** One Condition line, "☠ Poisoned · 2 end Tom": glyph (null: the Restrained picture), name and when it ends. */
+/** One Condition line, "☠ Poisoned · 2 end Tom": glyph (a character or a picture), name and when it ends. */
 export interface ConditionLine {
-  glyph: string | null
+  glyph: string | ConditionPicture
   name: string
   custom: boolean
   /** "N start|end Whose", whose left out on the card's own turn; null without a duration. */

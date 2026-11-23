@@ -97,6 +97,11 @@ describe('a Condition line: "glyph Name · N start|end Whose"', () => {
   })
 
   it('draws Restrained as a picture rather than ⛓, which the Player Screen’s font lacks', () => {
-    expect(conditionLine({ kind: '5e', condition: 'restrained', turnsLeft: null, ends: null })).toEqual({ glyph: null, name: 'Restrained', custom: false, when: null })
+    expect(conditionLine({ kind: '5e', condition: 'restrained', turnsLeft: null, ends: null })).toEqual({ glyph: { picture: 'chain' }, name: 'Restrained', custom: false, when: null })
+  })
+
+  it('draws Grappled and Paralyzed as pictures rather than ✊ and ⚡, which come out as colour emoji or empty boxes', () => {
+    expect(conditionLine({ kind: '5e', condition: 'grappled', turnsLeft: null, ends: null }).glyph).toEqual({ picture: 'fist' })
+    expect(conditionLine({ kind: '5e', condition: 'paralyzed', turnsLeft: null, ends: null }).glyph).toEqual({ picture: 'bolt' })
   })
 })

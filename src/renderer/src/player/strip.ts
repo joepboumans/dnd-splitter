@@ -5,7 +5,7 @@ import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, StripEdge, TurnOrderStripView } from '../../../core/types'
 import { handLayout } from './stripLayout'
 import { CardFlashes, FLASH_MS } from './cardFlashes'
-import { cardFill, conditionLine, HEALTH_COLOURS, sideColour } from './stripLook'
+import { cardFill, conditionLine, HEALTH_COLOURS, sideColour, type ConditionPicture } from './stripLook'
 
 /** A rectangle on the page, in CSS pixels. */
 export interface Box {
@@ -36,9 +36,18 @@ export function edgeTransform(edge: StripEdge, width: number, height: number, th
   }
 }
 
-/** The Restrained glyph: two chain links, drawn rather than ⛓, which the Player Screen's font lacks (ADR-0027). */
-const CHAIN_SVG = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
-<rect x="1" y="5" width="8" height="6" rx="3" transform="rotate(-30 5 8)"/><rect x="7" y="5" width="8" height="6" rx="3" transform="rotate(-30 11 8)"/></svg>`
+/** Condition glyphs drawn as pictures in the text's colour (ADR-0027; see `ConditionPicture`). */
+const PICTURES: Record<ConditionPicture['picture'], string> = {
+  // Two chain links, for Restrained.
+  chain: `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+<rect x="1" y="5" width="8" height="6" rx="3" transform="rotate(-30 5 8)"/><rect x="7" y="5" width="8" height="6" rx="3" transform="rotate(-30 11 8)"/></svg>`,
+  // A clenched fist, for Grappled: four knuckles over a palm, the thumb across.
+  fist: `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" fill="currentColor">
+<rect x="2" y="3" width="3" height="5" rx="1.5"/><rect x="5.2" y="2.5" width="3" height="5.5" rx="1.5"/><rect x="8.4" y="2.5" width="3" height="5.5" rx="1.5"/>
+<rect x="11.6" y="3.5" width="2.6" height="4.5" rx="1.3"/><path d="M2 7.5h12.2v3.5a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z"/></svg>`,
+  // A lightning bolt, for Paralyzed.
+  bolt: `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" fill="currentColor"><path d="M9.5 0.5 3 9h4.5l-1.5 6.5L13 7H8.5z"/></svg>`,
+}
 
 const STYLE = `
 .turn-order-strip { position: fixed; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; pointer-events: none;
@@ -252,8 +261,8 @@ function conditionLines(conditions: StripConditionView[]): HTMLElement {
     ...conditions.map((c) => {
       const { glyph, name, custom, when } = conditionLine(c)
       const line = div(custom ? 'line custom' : 'line')
-      const mark = span('glyph', glyph ?? '')
-      if (glyph === null) mark.innerHTML = CHAIN_SVG
+      const mark = span('glyph', typeof glyph === 'string' ? glyph : '')
+      if (typeof glyph !== 'string') mark.innerHTML = PICTURES[glyph.picture]
       line.append(mark, ' ', span('condition-name', name))
       if (when) line.append(` · ${when}`)
       return line
