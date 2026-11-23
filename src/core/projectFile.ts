@@ -2,7 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 13
+export const FORMAT_VERSION = 14
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -136,6 +136,9 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   },
   // Format 13 saves the Recent Spells of the Spell search (ADR-0022). Earlier Projects have none.
   12: (state) => ({ ...state, recentSpells: [] }),
+  // Format 14 keeps a copy of the Custom Conditions the Project's Combatants were given (ADR-0025). Earlier Projects
+  // had none.
+  13: (state) => ({ ...state, customConditions: [] }),
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {

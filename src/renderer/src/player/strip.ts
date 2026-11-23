@@ -1,7 +1,7 @@
 // The Turn Order Strip (ADR-0013, ADR-0014): an HTML overlay above the Map, on one physical edge of the Player Display,
 // drawn as a hand of cards sized at Table Scale. It sits outside the pixi world, so it does not turn with the Player
 // Viewport, and keeps Table Scale whatever the Player Zoom.
-import { fiveELabel, type FiveECondition } from '../../../core/conditions'
+import { fiveELabel, type FiveECondition, type PlayerCondition } from '../../../core/conditions'
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripEdge, TurnOrderStripView } from '../../../core/types'
 import { handLayout } from './stripLayout'
@@ -54,7 +54,16 @@ const CONDITION_GLYPHS: Record<FiveECondition, string> = {
   unconscious: 'z',
 }
 
-function conditionIcon(condition: FiveECondition): HTMLElement {
+/**
+ * A 5e condition as its glyph badge; a Custom Condition (ADR-0025), which has no icon, as a small text chip with its
+ * name until the Strip's final look for it is decided (#145).
+ */
+function conditionIcon(condition: PlayerCondition): HTMLElement {
+  if (condition.kind === 'custom') return span('condition custom', condition.name)
+  return fiveEIcon(condition.condition)
+}
+
+function fiveEIcon(condition: FiveECondition): HTMLElement {
   const icon = document.createElement('span')
   icon.className = 'condition'
   icon.setAttribute('role', 'img')
@@ -88,6 +97,8 @@ const STYLE = `
 .turn-order-strip .member s { opacity: 0.6; }
 .turn-order-strip .condition { display: inline-flex; align-items: center; justify-content: center; width: 1.1em; height: 1.1em;
   border-radius: 50%; background: #7a1f1f; color: #fff; font-size: 0.8em; line-height: 1; }
+.turn-order-strip .condition.custom { width: auto; height: auto; padding: 0.05em 0.35em; border-radius: 0.5em; background: #4a2c6b;
+  white-space: nowrap; }
 `
 
 /** Draws the Turn Order Strip into the page; `draw` again on every Player Screen model or layout change. */
@@ -221,7 +232,7 @@ function span(className: string, text: string): HTMLSpanElement {
   return el
 }
 
-function conditionIcons(conditions: FiveECondition[]): HTMLElement {
+function conditionIcons(conditions: PlayerCondition[]): HTMLElement {
   const icons = document.createElement('span')
   icons.className = 'conditions'
   icons.append(...conditions.map(conditionIcon))

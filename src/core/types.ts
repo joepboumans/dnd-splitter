@@ -1,5 +1,5 @@
 import type { HealthDescription, Hp } from './combat'
-import type { FiveECondition } from './conditions'
+import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
 import type { StripSize } from './stripSize'
@@ -269,10 +269,10 @@ export type Command =
   | { type: 'updateLairAction'; lairActionId: string; name?: string; text?: string }
   | { type: 'removeLairAction'; lairActionId: string }
   /**
-   * Puts a 5e `condition` or a free-text `tag` on a Combatant, optionally ending at the start or end of the chosen
+   * Puts a 5e `condition`, a `custom` Condition (ADR-0025) or a free-text `tag` on a Combatant, optionally ending at the start or end of the chosen
    * Combatant's turn `rounds` Rounds on (1: its next turn). Returns the Condition's id.
    */
-  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; tag?: string; ends?: TurnDuration }
+  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; custom?: CustomCondition; tag?: string; ends?: TurnDuration }
   | { type: 'removeCondition'; conditionId: string }
   /** Gives a Condition a duration, or (null) takes it off. */
   | { type: 'setConditionDuration'; conditionId: string; ends: TurnDuration | null }
@@ -473,11 +473,13 @@ export interface TurnDuration {
 
 export interface ConditionView {
   id: string
-  kind: '5e' | 'tag'
-  /** The 5e condition id, or the tag text. */
+  kind: '5e' | 'custom' | 'tag'
+  /** The 5e condition id, the Custom Condition's name, or the tag text. */
   name: string
-  /** "Poisoned", or the tag text. */
+  /** "Poisoned", the Custom Condition's name, or the tag text. */
   label: string
+  /** A Custom Condition's description (the Project's copy), for the chip's tooltip. */
+  description?: string
   /** At the start or end of that Combatant's turn in that Round; null without a duration. */
   ends: { combatantId: string; combatantName: string; at: TurnEdge; round: number } | null
 }
@@ -554,8 +556,8 @@ export interface StripCombatantView {
   active: boolean
   /** A Dead monster, greyed until the DM removes it. */
   dead: boolean
-  /** The 5e conditions players see as icons; never free-text tags. */
-  conditions: FiveECondition[]
+  /** The 5e conditions players see as icons and the Custom Conditions they see by name (ADR-0025); never free-text tags. */
+  conditions: PlayerCondition[]
   /** The Group (ADR-0015) it is in, one of `TurnOrderStripView.groups`; null outside any. */
   groupId: string | null
 }
@@ -605,10 +607,10 @@ export interface PlayerScreenModel {
   /** The Turn Order Strip while Combat is going on, else null. Live, without Send (ADR-0013). */
   combat: TurnOrderStripView | null
   /**
-   * The 5e conditions on each Combatant, by Combatant id, for the Turn Order Strip's icons (live, ADR-0013). Only PCs
-   * and Combatants whose Token players see; free-text tags never. Empty outside Combat.
+   * The 5e and Custom Conditions (ADR-0025) on each Combatant, by Combatant id, for the Turn Order Strip (live,
+   * ADR-0013). Only PCs and Combatants whose Token players see; free-text tags never. Empty outside Combat.
    */
-  combatConditions: Record<string, FiveECondition[]>
+  combatConditions: Record<string, PlayerCondition[]>
 }
 
 export interface AreaView {

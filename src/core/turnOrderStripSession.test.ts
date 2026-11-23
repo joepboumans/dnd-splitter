@@ -330,7 +330,7 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     session.dispatch({ type: 'addCondition', combatantId: g1.id, tag: 'Hexed' })
     session.dispatch({ type: 'addCondition', combatantId: g1.id, condition: 'prone' })
 
-    expect(strip(session)!.combatants[0].conditions).toEqual(['poisoned', 'prone'])
+    expect(strip(session)!.combatants[0].conditions).toEqual([{ kind: '5e', condition: 'poisoned' }, { kind: '5e', condition: 'prone' }])
   })
 
   it('shows the Lair as "Lair", in its place in the order', () => {

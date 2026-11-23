@@ -1,3 +1,4 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
@@ -51,6 +52,77 @@ describe('Conditions on Combatants', () => {
     expect(() => session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'stunned' })).toThrow()
     expect(() => session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'sleepy' as never })).toThrow()
     expect(() => session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), tag: '  ' })).toThrow()
+  })
+})
+
+describe('Custom Conditions', () => {
+  it('puts a named Custom Condition on a Combatant, with its description, and takes it off', () => {
+    const { session, id } = fight()
+    const hexed = session.dispatch({ type: 'addCondition', combatantId: id('Goblin 2'), custom: { name: ' Hexed ', description: 'Disadvantage on checks with one ability' } }).createdId!
+    const chip = session.dmModel().combat!.combatants.find((c) => c.name === 'Goblin 2')!.conditions[0]
+    expect(chip).toMatchObject({ kind: 'custom', name: 'Hexed', label: 'Hexed', description: 'Disadvantage on checks with one ability' })
+
+    session.dispatch({ type: 'removeCondition', conditionId: hexed })
+    expect(conditionsOf(session, 'Goblin 2')).toEqual([])
+  })
+
+  it('refuses a Custom Condition without a name, or one the Combatant already has', () => {
+    const { session, id } = fight()
+    expect(() => session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: '  ' } })).toThrow()
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed' } })
+    expect(() => session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'hexed' } })).toThrow('Already Hexed')
+  })
+
+  it('ends after its duration like any other Condition', () => {
+    const { session, id } = fight()
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed' }, ends: { combatantId: id('Goblin 2'), at: 'start', rounds: 1 } })
+    session.dispatch({ type: 'nextTurn' })
+    expect(conditionsOf(session, 'Goblin 1')).toEqual([])
+    expect(notice(session)).toEqual(['Hexed on Goblin 1'])
+  })
+})
+
+describe("the Project's own Custom Conditions", () => {
+  it('keeps a copy of each Custom Condition put on a Combatant, once per name, after the Combat ends', () => {
+    const { session, id } = fight()
+    expect(session.customConditions()).toEqual([])
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed', description: 'Cursed' } })
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 2'), custom: { name: 'hexed', description: 'Cursed' } })
+    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), custom: { name: 'Blessed' } })
+    session.dispatch({ type: 'endCombat' })
+    expect(session.customConditions()).toEqual([{ name: 'Hexed', description: 'Cursed' }, { name: 'Blessed' }])
+  })
+
+  it('takes the description it was last added with; chips already placed keep theirs', () => {
+    const { session, id } = fight()
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed', description: 'Cursed' } })
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 2'), custom: { name: 'Hexed', description: 'Cursed by Kaelen' } })
+    expect(session.customConditions()).toEqual([{ name: 'Hexed', description: 'Cursed by Kaelen' }])
+    const descriptions = session.dmModel().combat!.combatants.flatMap((c) => c.conditions.map((k) => k.description))
+    expect(descriptions).toEqual(['Cursed', 'Cursed by Kaelen'])
+  })
+
+  it('are saved with the Project, chips and list alike', () => {
+    const { session, id } = fight()
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed', description: 'Cursed' } })
+    const reopened = Session.load(session.save())
+    expect(reopened.customConditions()).toEqual([{ name: 'Hexed', description: 'Cursed' }])
+    expect(reopened.dmModel().combat!.combatants[0].conditions).toMatchObject([{ kind: 'custom', name: 'Hexed', description: 'Cursed' }])
+  })
+
+  it('a format 13 Project has none', () => {
+    const files = unzipSync(new Session().save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    const { customConditions: _gone, ...v13State } = json.state
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 13, state: v13State }))
+    expect(Session.load(zipSync(files)).customConditions()).toEqual([])
+  })
+
+  it('a new Project starts with none', () => {
+    const { session, id } = fight()
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed' } })
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(100, 100), name: 'Next' })
+    expect(session.customConditions()).toEqual([])
   })
 })
 
@@ -186,19 +258,29 @@ describe('Conditions and the rest of the tracker', () => {
 })
 
 describe('what players see', () => {
-  it('only the 5e conditions, by Combatant, for Combatants players were Sent; never free-text tags', () => {
+  it('the 5e and Custom Conditions, by Combatant, for Combatants players were Sent; never free-text tags', () => {
     const { session, id } = fight()
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 750, y: 150 } })
     session.dispatch({ type: 'addToCombat', tokenIds: [session.dmModel().tokens.at(-1)!.id] })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'poisoned' })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), tag: 'Marked by the Ranger' })
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed', description: 'Cursed by the warlock' } })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'prone' })
     session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'blinded' })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 4'), condition: 'stunned' })
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 4'), custom: { name: 'Hexed' } })
 
     // Live, without another Send (ADR-0013); Goblin 4's Token has not been Sent yet.
-    expect(session.playerModel()!.combatConditions).toEqual({ [id('Goblin 1')]: ['poisoned', 'prone'], [id('Aria')]: ['blinded'] })
+    expect(session.playerModel()!.combatConditions).toEqual({
+      [id('Goblin 1')]: [
+        { kind: '5e', condition: 'poisoned' },
+        { kind: 'custom', name: 'Hexed' },
+        { kind: '5e', condition: 'prone' },
+      ],
+      [id('Aria')]: [{ kind: '5e', condition: 'blinded' }],
+    })
+    expect(session.playerModel()!.combat!.combatants.find((c) => c.id === id('Goblin 1'))!.conditions).toEqual(session.playerModel()!.combatConditions[id('Goblin 1')])
 
     session.dispatch({ type: 'endCombat' })
     expect(session.playerModel()!.combatConditions).toEqual({})

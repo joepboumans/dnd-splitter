@@ -46,6 +46,15 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     }, firstId)
     await expect(strip.getByRole('listitem').first().getByRole('img', { name: 'Poisoned' })).toBeVisible()
     await expect(strip.getByText('Hexed')).toHaveCount(0)
+    // A Custom Condition (ADR-0025) has no icon yet: players see its name as a small text chip.
+    const blessed = await dm.evaluate(async (combatantId) => {
+      const r = await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Blessed', description: '+1d4' } })
+      return r.ok ? r.result.createdId! : null
+    }, firstId)
+    await expect(strip.getByRole('listitem').first().getByText('Blessed', { exact: true })).toBeVisible()
+    await expect(strip.getByText('+1d4')).toHaveCount(0)
+    await dm.evaluate((conditionId) => window.dndSplitter.dispatch({ type: 'removeCondition', conditionId: conditionId! }), blessed)
+    await expect(strip.getByText('Blessed')).toHaveCount(0)
 
     // Default: the left (short) edge of a landscape Player Display, reading upright for players on that side.
     const onLeft = await box(strip)

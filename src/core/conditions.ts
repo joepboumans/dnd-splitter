@@ -1,4 +1,5 @@
-// Conditions on Combatants (ADR-0013): the 15 5e conditions and the DM's free-text tags, each with an optional duration.
+// Conditions on Combatants (ADR-0013): the 15 5e conditions, the DM's named Custom Conditions (ADR-0025) and free-text
+// tags, each with an optional duration.
 import type { TurnBoundary } from './turnExpiry'
 
 /** The 15 conditions of the 5e rules, by id; players see these as icons on the Turn Order Strip. */
@@ -30,9 +31,40 @@ export function fiveELabel(id: FiveECondition): string {
   return id[0].toUpperCase() + id.slice(1)
 }
 
-/** A Condition on one Combatant: a 5e condition or a free-text tag (DM-only), ending at `ends` if set. */
-export type Condition = { id: string; combatantId: string; ends?: TurnBoundary } & ({ kind: '5e'; condition: FiveECondition } | { kind: 'tag'; tag: string })
+/**
+ * A Custom Condition (ADR-0025): named once by the DM, reused in every Project and seen by players. The Library keeps
+ * the app-wide list and each Project a copy of those it uses.
+ */
+export interface CustomCondition {
+  name: string
+  description?: string
+}
+
+/** Custom Condition names are unique ignoring case. */
+export function customConditionKey(name: string): string {
+  return name.trim().toLowerCase()
+}
+
+/**
+ * A Condition on one Combatant: a 5e condition, a Custom Condition (with the Project's copy of its description) or a
+ * free-text tag (DM-only), ending at `ends` if set.
+ */
+export type Condition = { id: string; combatantId: string; ends?: TurnBoundary } & (
+  | { kind: '5e'; condition: FiveECondition }
+  | ({ kind: 'custom' } & CustomCondition)
+  | { kind: 'tag'; tag: string }
+)
 
 export function conditionLabel(c: Condition): string {
-  return c.kind === '5e' ? fiveELabel(c.condition) : c.tag
+  return c.kind === '5e' ? fiveELabel(c.condition) : c.kind === 'custom' ? c.name : c.tag
+}
+
+/** A Condition as players see it on the Turn Order Strip: a 5e condition or a Custom Condition by name, never a tag. */
+export type PlayerCondition = { kind: '5e'; condition: FiveECondition } | { kind: 'custom'; name: string }
+
+/** What players may see of a Condition; null for a tag, which is the DM's only. */
+export function playerCondition(c: Condition): PlayerCondition | null {
+  if (c.kind === '5e') return { kind: '5e', condition: c.condition }
+  if (c.kind === 'custom') return { kind: 'custom', name: c.name }
+  return null
 }

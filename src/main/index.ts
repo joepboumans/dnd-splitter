@@ -409,6 +409,7 @@ function registerIpc() {
       if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
       const path = picked.filePaths[0]
       const opened = Session.load(new Uint8Array(readFileSync(path)))
+      takeInCustomConditions(opened)
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
       opened.dispatch({ type: 'blackOutPlayerScreen' })
       replaceSession(opened, path)
@@ -516,6 +517,18 @@ function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse 
   }
 }
 
+/**
+ * On opening a Project (ADR-0025): its Custom Conditions the Library lacks are added to the Library without asking.
+ * An unusable Library never stops the Project from opening.
+ */
+function takeInCustomConditions(opened: Session) {
+  try {
+    libraryStore().mergeCustomConditions(opened.customConditions())
+  } catch {
+    // The Library reports its own error when the DM opens it.
+  }
+}
+
 async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<BytesResponse> {
   try {
     return { ok: true, bytes: await run() }
@@ -608,6 +621,24 @@ function registerLibraryIpc() {
   ipcMain.handle(IPC.deleteFeatureTemplate, (_event, index: number) =>
     libraryCall(() => {
       libraryStore().deleteFeatureTemplate(index)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
+  ipcMain.handle(IPC.addCustomCondition, (_event, entry: unknown) =>
+    libraryCall(() => {
+      libraryStore().addCustomCondition(entry)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
+  ipcMain.handle(IPC.updateCustomCondition, (_event, name: string, description: string) =>
+    libraryCall(() => {
+      libraryStore().updateCustomCondition(name, description)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
+  ipcMain.handle(IPC.deleteCustomCondition, (_event, name: string) =>
+    libraryCall(() => {
+      libraryStore().deleteCustomCondition(name)
       return { ok: true, library: libraryStore().load() }
     })(),
   )
@@ -707,6 +738,7 @@ function openLastProject() {
   if (!path || !bytes) return
   try {
     session = Session.load(bytes)
+    takeInCustomConditions(session)
     if (isRecoveryFile(path)) recoveryFile = path
     else filePath = path
   } catch (error) {

@@ -24,7 +24,7 @@ import {
 } from './combat'
 import { moveBlock } from './dragOrder'
 import { contentId, mapImageId } from './contentId'
-import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
+import { conditionLabel, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type CustomCondition, type PlayerCondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
@@ -347,6 +347,8 @@ interface SavedState {
   statBlocks: Record<string, ProjectStatBlock>
   /** The Recent Spells' names, most recent first (format 12). */
   recentSpells: string[]
+  /** A copy of every Custom Condition put on a Combatant, by name, in the order first used (format 14, ADR-0025). */
+  customConditions: CustomCondition[]
 }
 
 export interface SessionOptions {
@@ -409,6 +411,11 @@ export class Session {
   private statBlocks = new Map<string, ProjectStatBlock>()
   /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
   private recentSpells: string[] = []
+  /**
+   * The Project's copy of every Custom Condition its Combatants were given (ADR-0025), so it carries them to another
+   * Library. Kept out of undo, like `statBlocks`, and never trimmed: the Combat that used them may be over.
+   */
+  private projectCustomConditions: CustomCondition[] = []
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -525,6 +532,7 @@ export class Session {
       sent: this.sent,
       statBlocks: {},
       recentSpells: [...this.recentSpells],
+      customConditions: this.customConditions(),
     }
     // Only what a Token uses is saved: Stat Blocks of deleted Tokens and images no Token shows any more are dropped.
     const tokens = [...this.prep.tokens, ...(this.sent?.tokens ?? [])]
@@ -560,6 +568,7 @@ export class Session {
     session.tokenImages = new Map(Object.entries(tokenImages))
     session.statBlocks = new Map(Object.entries(state.statBlocks))
     session.recentSpells = [...state.recentSpells]
+    session.projectCustomConditions = state.customConditions.map((c) => ({ ...c }))
     for (const t of [...session.prep.tokens, ...(session.sent?.tokens ?? [])]) {
       if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
       // A Token whose image is missing from the file is drawn as a plain circle.
@@ -567,6 +576,11 @@ export class Session {
     }
     session.markShownCards()
     return session
+  }
+
+  /** The Project's copy of the Custom Conditions its Combatants were given (ADR-0025), for merging into the Library on open. */
+  customConditions(): CustomCondition[] {
+    return this.projectCustomConditions.map((c) => ({ ...c }))
   }
 
   /** A Token Image's WebP bytes, for renderers to load, or null if the Project has no image with that id. */
@@ -1151,7 +1165,7 @@ export class Session {
    * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
    * seen by players), drawn as Sent. Health Descriptions and `conditions` are live; initiative is never shown.
    */
-  private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
+  private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, PlayerCondition[]>): TurnOrderStripView {
     const sent = new Map(sentTokens.map((t) => [t.id, t]))
     const shown = new Set(combat.shownIds ?? [])
     const active = activeCombatant(combat)
@@ -1315,6 +1329,7 @@ export class Session {
     this.statBlocks = new Map()
     this.tokenImages = new Map()
     this.recentSpells = []
+    this.projectCustomConditions = []
     this.revealed = new Set()
     this.sent = null
     this.undoStack = []
@@ -1654,6 +1669,18 @@ export class Session {
       const has = combat.conditions?.some((c) => c.combatantId === combatantId && c.kind === '5e' && c.condition === command.condition)
       if (has) throw new Error(`Already ${fiveELabel(command.condition)}`)
       condition = { ...base, kind: '5e', condition: command.condition }
+    } else if (command.custom !== undefined) {
+      const name = command.custom.name?.trim()
+      if (!name) throw new Error('A Custom Condition needs a name')
+      const key = customConditionKey(name)
+      const has = combat.conditions?.find((c) => c.combatantId === combatantId && c.kind === 'custom' && customConditionKey(c.name) === key)
+      if (has) throw new Error(`Already ${conditionLabel(has)}`)
+      const description = command.custom.description?.trim()
+      const copy: CustomCondition = { name, ...(description ? { description } : {}) }
+      condition = { ...base, kind: 'custom', ...copy }
+      const known = this.projectCustomConditions.findIndex((c) => customConditionKey(c.name) === key)
+      if (known < 0) this.projectCustomConditions = [...this.projectCustomConditions, copy]
+      else this.projectCustomConditions = this.projectCustomConditions.map((c, i) => (i === known ? { ...copy, name: c.name } : c))
     } else {
       const tag = command.tag?.trim()
       if (!tag) throw new Error('A tag needs some text')
@@ -1677,8 +1704,9 @@ export class Session {
     return conditionsOn(combat, combatantId).map((c) => ({
         id: c.id,
         kind: c.kind,
-        name: c.kind === '5e' ? c.condition : c.tag,
+        name: c.kind === '5e' ? c.condition : c.kind === 'custom' ? c.name : c.tag,
         label: conditionLabel(c),
+        ...(c.kind === 'custom' && c.description ? { description: c.description } : {}),
         ends: c.ends ? { ...c.ends, combatantName: nameOf(c.ends.combatantId) } : null,
       }))
   }
@@ -1703,14 +1731,14 @@ export class Session {
     return { name: token.name, token, hp, health, dead: health === 'Dead' }
   }
 
-  /** The 5e conditions players see, by Combatant: PCs, and monsters whose Token is among `tokenIds`. */
-  private combatConditions(tokenIds: Set<string>): Record<string, FiveECondition[]> {
+  /** The 5e and Custom Conditions players see, by Combatant: PCs, and monsters whose Token is among `tokenIds`. */
+  private combatConditions(tokenIds: Set<string>): Record<string, PlayerCondition[]> {
     const combat = this.prep.combat
-    const seen: Record<string, FiveECondition[]> = {}
+    const seen: Record<string, PlayerCondition[]> = {}
     for (const c of combat?.combatants ?? []) {
       if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) continue
-      const fiveE = conditionsOn(combat!, c.id).flatMap((k) => (k.kind === '5e' ? [k.condition] : []))
-      if (fiveE.length) seen[c.id] = fiveE
+      const shown = conditionsOn(combat!, c.id).flatMap((k) => playerCondition(k) ?? [])
+      if (shown.length) seen[c.id] = shown
     }
     return seen
   }
