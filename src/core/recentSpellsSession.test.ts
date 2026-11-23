@@ -1,6 +1,7 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
+import { format17Files } from './testing'
 
 const recent = (session: Session) => session.dmModel().recentSpells
 
@@ -34,7 +35,7 @@ describe('Recent Spells', () => {
   })
 
   it('an older Project without them loads with none', () => {
-    const files = unzipSync(new Session().save())
+    const files = format17Files(new Session().save())
     const json = JSON.parse(strFromU8(files['project.json']))
     const { recentSpells: _gone, ...v12State } = json.state
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 12, state: v12State }))
