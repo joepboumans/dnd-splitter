@@ -23,6 +23,7 @@ import {
   type PcCombatant,
 } from './combat'
 import { moveBlock } from './dragOrder'
+import { pathDistance } from './movement'
 import { contentId, mapImageId } from './contentId'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
@@ -748,8 +749,11 @@ export class Session {
       }
       case 'moveToken': {
         const token = this.token(command.tokenId)
+        const from = token.centre
         token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.prep.calibration)
         delete token.path
+        // A drag counts as the shortest Square route from where it started (ADR-0026).
+        this.countMove(token, [from, token.centre])
         return {}
       }
       case 'moveTokenAlongPath':
@@ -868,7 +872,9 @@ export class Session {
         const combat = this.combat()
         const step = command.type === 'nextTurn' ? nextTurn : previousTurn
         const before = combat.activeId
+        const leaving = activeCombatant(combat)
         Object.assign(combat, step(combat, (c) => this.isDead(c)))
+        if (combat.activeId !== before) this.stepMovement(combat, leaving, activeCombatant(combat), command.type === 'nextTurn')
         // A turn starting gives back its reaction, legendary actions and lair action; stepping back never does.
         if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(activeCombatant(combat))
         this.stepDurations(combat, command.type === 'nextTurn')
@@ -1827,6 +1833,7 @@ export class Session {
       hp: { ...hp },
       health,
       combatantId: combatant?.id ?? null,
+      ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }) } }),
       ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
       ...(combatant && {
         marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
@@ -1862,6 +1869,42 @@ export class Session {
     if (path.length < 2) throw new Error('A Path needs a waypoint away from the Token')
     token.centre = path[path.length - 1]
     token.path = path
+    this.countMove(token, path)
+  }
+
+  /**
+   * Adds a move through `points` to the movement this turn of the Token's monster Combatant (ADR-0026), if it is that
+   * Combatant's turn or its Group's: measured on the Grid, carrying the diagonal parity on, unless a point is Off-Grid.
+   */
+  private countMove(token: Token, points: Point[]) {
+    const combat = this.prep.combat
+    const c = this.combatantOfToken(token.id)
+    const active = combat && activeCombatant(combat)
+    if (!c || !active || !(active === c || (c.groupId !== undefined && combatantGroup(active) === c.groupId))) return
+    const cal = this.prep.calibration
+    const offGrid = points.some((p) => !samePoint(snapTokenCentre(p, token.size, cal), p))
+    const before = c.moved ?? { feet: 0, diagonals: 0 }
+    const move = pathDistance(points, cal, { offGrid, diagonals: before.diagonals })
+    c.moved = { feet: before.feet + move.feet, diagonals: move.diagonals }
+  }
+
+  /**
+   * A turn starts or (Previous turn) is taken back: a monster's movement this turn starts at 0, or goes back to what it
+   * was. A Group's members start afresh together as its turn starts, not at each member's (ADR-0026).
+   */
+  private stepMovement(combat: Combat, from: Combatant | null, to: Combatant | null, forward: boolean) {
+    const starting = forward ? to : from
+    const other = forward ? from : to
+    if (starting?.kind !== 'monster') return
+    const group = starting.groupId
+    if (group !== undefined && other && combatantGroup(other) === group) return
+    const members = group === undefined ? [starting] : combat.combatants.filter((c): c is MonsterCombatant => c.kind === 'monster' && c.groupId === group)
+    for (const c of members) {
+      const restored = forward ? undefined : c.movedBefore
+      if (forward) setOrDelete(c, 'movedBefore', c.moved)
+      else delete c.movedBefore
+      setOrDelete(c, 'moved', restored)
+    }
   }
 
   /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
@@ -1870,8 +1913,10 @@ export class Session {
     const step = { x: by.col * c.pixelsPerSquare, y: by.row * c.pixelsPerSquare }
     for (const id of tokenIds) {
       const token = this.token(id)
+      const from = token.centre
       token.centre = movedKeepingSnap(token.centre, step, (p) => snapTokenCentre(p, token.size, c))
       delete token.path
+      this.countMove(token, [from, token.centre])
     }
     if (markerId) {
       const marker = this.marker(markerId)
@@ -2096,6 +2141,12 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
 }
 
 /** Which selection a nudge moves, in which run, so consecutive nudges of the same selection in one run share one undo step. */
+/** Sets `owner[key]` to `value`, or deletes it for undefined, so unset fields stay out of the saved Project. */
+function setOrDelete<O extends object, K extends keyof O>(owner: O, key: K, value: O[K] | undefined) {
+  if (value === undefined) delete owner[key]
+  else owner[key] = value
+}
+
 function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
   return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null, command.run ?? null])
 }

@@ -3,6 +3,7 @@ import type { FiveECondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
 import type { StripSize } from './stripSize'
+import type { Movement } from './movement'
 
 /**
  * A point in Map pixels: the Grid's space, in which the Map's first Map Piece lies pixel for pixel unless moved
@@ -413,6 +414,11 @@ export interface TokenView extends PlayerTokenView {
   marks?: DmTokenMarks
   /** Its unsent Path (ADR-0026), from where its move started to `centre`; unset without one. */
   path?: Point[]
+  /**
+   * How far it moved in its turn (or its Group's) and the diagonals counted, while it is a Combatant (ADR-0026);
+   * unset outside Combat. Never shown to players.
+   */
+  moved?: Movement
 }
 
 /** A Combatant as the DM Screen's turn order shows it. */
