@@ -380,7 +380,7 @@ function sourceOf(monster: Json): string | undefined {
 
 function importMonster(monster: unknown, index: number): ConvertedEntry {
   const label = isRecord(monster) && typeof monster.name === 'string' && monster.name.trim() ? monster.name : `Entry ${index + 1}`
-  const skip = (skipped: string): ConvertedEntry => ({ index, label, skipped, notes: [] })
+  const skip = (skipped: string): ConvertedEntry => ({ index, label, kind: 'statBlock', skipped, notes: [] })
   if (!isRecord(monster)) return skip('Is not a monster object')
   const name = typeof monster.name === 'string' ? monster.name.trim() : ''
   if (!name) return skip('Has no name')
@@ -482,7 +482,7 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
   else if (monster.hasToken === true) notes.push("5etools' own token image is not imported; only web URLs in the file are")
   const source = sourceOf(monster)
   if (source) statBlock.source = source
-  return { index, label, statBlock, notes }
+  return { index, label, kind: 'statBlock', statBlock, notes }
 }
 
 // ---------------------------------------------------------------- Spells (ADR-0028)

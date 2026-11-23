@@ -90,7 +90,7 @@ describe('5etools Spell import (#124)', () => {
   it('reads monsters and spells from one file, numbering the spells after the monsters', () => {
     const goblin = { name: 'Goblin', size: ['S'], ac: [15], hp: { average: 7, formula: '2d6' }, speed: { walk: 30 } }
     const entries = spellsOf(JSON.stringify({ monster: [goblin], spell: [shield, fireball] }))
-    expect(entries.map((e) => [e.index, e.label, e.kind ?? 'statBlock'])).toEqual([
+    expect(entries.map((e) => [e.index, e.label, e.kind])).toEqual([
       [0, 'Goblin', 'statBlock'],
       [1, 'Shield', 'spell'],
       [2, 'Fireball', 'spell'],

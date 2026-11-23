@@ -7,23 +7,21 @@
 import type { Spell, StatBlock } from '../library'
 import type { SpellFields } from '../spellDraft'
 
-/** What happened to one entry of an imported file. */
-export interface ConvertedEntry {
+/** What happened to one entry of an imported file: the Stat Block or Spell made from it, or why it was skipped. */
+export type ConvertedEntry = {
   /** Position of the entry in the file: its list's entries come after those of the lists before it. */
   index: number
   /** The entry's name when it has one, to tell the DM which entry this is. */
   label: string
-  /** `spell` for an entry of the file's spell list; left out for a Stat Block entry. */
-  kind?: 'spell'
-  /** The Stat Block made from the entry; left out when the entry was skipped or is a spell. */
-  statBlock?: StatBlock
-  /** The Spell made from a spell entry (ADR-0028); left out when it was skipped. */
-  spell?: SpellFields
-  /** Why the entry was skipped, such as `NO_AREA`; set exactly when there is no Stat Block or Spell. */
-  skipped?: string
   /** Things worth knowing about an imported entry, such as data folded into its notes or left out. */
   notes: string[]
-}
+} & (
+  | { kind: 'statBlock'; statBlock: StatBlock; spell?: never; skipped?: never }
+  /** A spell entry (ADR-0028). */
+  | { kind: 'spell'; spell: SpellFields; statBlock?: never; skipped?: never }
+  /** Why the entry was skipped, such as `NO_AREA`; `kind` is the list it came from. */
+  | { kind: 'statBlock' | 'spell'; skipped: string; statBlock?: never; spell?: never }
+)
 
 export type ConverterImport =
   | { ok: true; entries: ConvertedEntry[] }

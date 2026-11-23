@@ -353,22 +353,22 @@ export function readPickedFile(path: string): PickedFile {
  * rule (ADR-0020) and Spells under the same-name rule (ADR-0028), and the per-entry report.
  */
 function addConverted(before: string, entries: ConvertedEntry[]): { json: string; report: ImportReport } {
-  const statBlocks = entries.filter((e) => e.statBlock)
-  const spells = entries.filter((e) => e.spell)
+  const statBlocks = entries.filter((e): e is Extract<ConvertedEntry, { statBlock: StatBlock }> => e.statBlock !== undefined)
+  const spells = entries.filter((e): e is Extract<ConvertedEntry, { spell: object }> => e.spell !== undefined)
   // The converter's id is made from the entry's name; leaving it out lets the Library make it from the final name,
   // so a copy gets "goblin-copy" rather than keeping a free "goblin" next to the DM's own Goblin with another id.
   const withStatBlocks = importStatBlocks(
     before,
-    statBlocks.map((e) => withoutId(e.statBlock!)),
+    statBlocks.map((e) => withoutId(e.statBlock)),
   )
   const withSpells = importSpells(
     withStatBlocks.json,
     spells.map((e) => e.spell),
   )
   const report: ImportReport = { added: [], skipped: [] }
-  const kindOf = (entry: ConvertedEntry) => (entry.kind ? { kind: entry.kind } : {})
-  for (const entry of entries)
-    if (!entry.statBlock && !entry.spell) report.skipped.push({ index: entry.index, label: entry.label, ...kindOf(entry), reason: entry.skipped ?? 'Skipped' })
+  // The report names only a Spell's kind; a Stat Block's is left out.
+  const kindOf = (entry: ConvertedEntry) => (entry.kind === 'spell' ? { kind: entry.kind } : {})
+  for (const entry of entries) if (entry.skipped !== undefined) report.skipped.push({ index: entry.index, label: entry.label, ...kindOf(entry), reason: entry.skipped })
   const record = (entry: ConvertedEntry, outcome: ImportOutcome) => {
     const base = { index: entry.index, label: entry.label, ...kindOf(entry) }
     if (outcome.kind === 'added') report.added.push({ ...base, id: outcome.id, name: outcome.name, notes: entry.notes })

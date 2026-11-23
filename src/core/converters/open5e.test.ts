@@ -71,6 +71,7 @@ describe('Open5e import', () => {
         {
           index: 0,
           label: 'Goblin',
+          kind: 'statBlock',
           notes: [],
           statBlock: {
             id: 'goblin',
@@ -386,6 +387,7 @@ describe('Open5e v2 records (ADR-0021)', () => {
       {
         index: 0,
         label: 'Aboleth',
+        kind: 'statBlock',
         notes: [],
         statBlock: {
           id: 'aboleth',

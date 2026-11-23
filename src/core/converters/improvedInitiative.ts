@@ -122,7 +122,7 @@ const LEGENDARY_INTRO = /^The .+ can take (\d+) legendary actions?(?:[,.]| choos
 
 function importCreature(creature: unknown, index: number): ConvertedEntry {
   const label = (isRecord(creature) && textOf(creature.Name)) || `Entry ${index + 1}`
-  const skip = (skipped: string): ConvertedEntry => ({ index, label, skipped, notes: [] })
+  const skip = (skipped: string): ConvertedEntry => ({ index, label, kind: 'statBlock', skipped, notes: [] })
   if (!isRecord(creature)) return skip('Is not a stat block object')
   const name = textOf(creature.Name)
   if (!name) return skip('Has no name')
@@ -206,7 +206,7 @@ function importCreature(creature: unknown, index: number): ConvertedEntry {
   if (image && /^https?:\/\//i.test(image)) statBlock.image = image
   const source = textOf(creature.Source)
   if (source) statBlock.source = source
-  return { index, label, statBlock, notes }
+  return { index, label, kind: 'statBlock', statBlock, notes }
 }
 
 /** A creature's stored value: an object, or the JSON string older exports keep it in. */

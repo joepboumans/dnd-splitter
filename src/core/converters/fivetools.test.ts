@@ -45,6 +45,7 @@ describe('5etools import', () => {
         {
           index: 0,
           label: 'Goblin',
+          kind: 'statBlock',
           notes: [],
           statBlock: {
             id: 'goblin',

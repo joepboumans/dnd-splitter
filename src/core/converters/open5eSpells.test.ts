@@ -115,7 +115,7 @@ describe('Open5e Spell import (#124)', () => {
   it('reads spells next to monsters in one file', () => {
     const goblin = { name: 'Goblin', size: 'Small', armor_class: 15, hit_points: 7, speed: { walk: 30 } }
     const imported = open5e.importFile(JSON.stringify({ results: [goblin, v2Fireball] }))
-    expect(imported.ok && imported.entries.map((e) => [e.index, e.label, e.kind ?? 'statBlock'])).toEqual([
+    expect(imported.ok && imported.entries.map((e) => [e.index, e.label, e.kind])).toEqual([
       [0, 'Goblin', 'statBlock'],
       [1, 'Fireball', 'spell'],
     ])

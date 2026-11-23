@@ -62,6 +62,7 @@ describe('Improved Initiative import', () => {
         {
           index: 0,
           label: 'Giant Rat',
+          kind: 'statBlock',
           notes: [],
           statBlock: {
             id: 'giant-rat',

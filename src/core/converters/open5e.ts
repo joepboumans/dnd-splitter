@@ -76,7 +76,7 @@ function features(list: unknown): StatBlockFeature[] | undefined {
 
 function importMonster(monster: unknown, index: number): ConvertedEntry {
   const label = (isRecord(monster) && textOf(monster.name)) || `Entry ${index + 1}`
-  const skip = (skipped: string): ConvertedEntry => ({ index, label, skipped, notes: [] })
+  const skip = (skipped: string): ConvertedEntry => ({ index, label, kind: 'statBlock', skipped, notes: [] })
   if (!isRecord(monster)) return skip('Is not a monster object')
   if (isV2Record(monster)) return importV2Creature(monster, index, label)
   const name = textOf(monster.name)
@@ -133,7 +133,7 @@ function importMonster(monster: unknown, index: number): ConvertedEntry {
   if (isWebUrl(monster.img_main)) statBlock.image = monster.img_main
   const source = v1DocumentName(monster)
   if (source) statBlock.source = source
-  return { index, label, statBlock, notes }
+  return { index, label, kind: 'statBlock', statBlock, notes }
 }
 
 // ---------------------------------------------------------------- Import: v2 records
@@ -224,7 +224,7 @@ function v2Senses(creature: Json): string | undefined {
 }
 
 function importV2Creature(creature: Json, index: number, label: string): ConvertedEntry {
-  const skip = (skipped: string): ConvertedEntry => ({ index, label, skipped, notes: [] })
+  const skip = (skipped: string): ConvertedEntry => ({ index, label, kind: 'statBlock', skipped, notes: [] })
   const name = textOf(creature.name)
   if (!name) return skip('Has no name')
   const sizeField = isRecord(creature.size) ? creature.size : {}
@@ -278,7 +278,7 @@ function importV2Creature(creature: Json, index: number, label: string): Convert
   }
   const source = isRecord(creature.document) ? open5eDocumentName(creature.document) : undefined
   if (source) statBlock.source = source
-  return { index, label, statBlock, notes: [] }
+  return { index, label, kind: 'statBlock', statBlock, notes: [] }
 }
 
 /**

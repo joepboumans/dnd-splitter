@@ -50,7 +50,7 @@ describe('Improved Initiative Spell import (#124)', () => {
   it('skips a spell without an area, saying so, and reads creatures and spells from one file', () => {
     const goblin = { Name: 'Goblin', Type: 'Small humanoid', HP: { Value: 7 }, AC: { Value: 15 }, Speed: ['30 ft.'] }
     const entries = entriesOf({ 'Creatures.goblin': goblin, 'Spells.shield': shield, 'ImprovedInitiative.Spells.fb': JSON.stringify(fireball) })
-    expect(entries.map((e) => [e.index, e.label, e.kind ?? 'statBlock', e.skipped])).toEqual([
+    expect(entries.map((e) => [e.index, e.label, e.kind, e.skipped])).toEqual([
       [0, 'Goblin', 'statBlock', undefined],
       [1, 'Shield', 'spell', 'No area'],
       [2, 'Fire Burst', 'spell', undefined],
