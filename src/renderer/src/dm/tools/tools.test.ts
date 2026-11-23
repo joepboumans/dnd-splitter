@@ -685,6 +685,12 @@ describe('Path', () => {
     expect(tool.movingToken!()).toEqual({ tokenId: 'token-1', points })
   })
 
+  it('says no Token is moving once the Path is finished and the mouse rests on its end', () => {
+    const { tool } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.move(at(120, 130))
+    expect(tool.movingToken!()).toBeNull()
+  })
+
   it('without one Token selected a click on a Token selects it, and a drag elsewhere pans', () => {
     const { tool, sent, calls } = setUp('path', { model: withGoblin() })
     expect(tool.press(at(120, 130))).toBe(true)

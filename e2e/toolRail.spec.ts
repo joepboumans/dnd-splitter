@@ -7,7 +7,7 @@ test('the tool rail shows each tool with a tooltip, and M cycles the Effect Mark
     const tool = (name: string) => rail.getByRole('button', { name, exact: true })
 
     // The help button sits under the tools; it is not a tool.
-    const order = ['Select', 'Player Viewport', 'Polygon', 'Rectangle', 'Edit corners', 'Sphere', 'Cone', 'Line', 'Cube', 'Map Pieces', 'Calibrate', 'Help']
+    const order = ['Select', 'Player Viewport', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Sphere', 'Cone', 'Line', 'Cube', 'Map Pieces', 'Calibrate', 'Help']
     await expect(rail.getByRole('button')).toHaveCount(order.length)
     expect(await rail.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')))).toEqual(order)
     await expect(tool('Rectangle')).toHaveAttribute('title', /^Rectangle \(B\)/)

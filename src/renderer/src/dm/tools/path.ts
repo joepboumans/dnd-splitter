@@ -107,7 +107,7 @@ export function pathTool(ctx: ToolContext): MapTool {
     },
     movingToken() {
       const r = route()
-      return r ? { tokenId: r.token.id, points: r.points } : null
+      return r && r.points.length >= 2 ? { tokenId: r.token.id, points: r.points } : null
     },
   }
 }
