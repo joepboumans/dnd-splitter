@@ -554,8 +554,8 @@ export class Session {
   /** The selection the last command nudged, while a run of arrow-key moves goes on; any other command ends the run. */
   private nudgeRun: string | null = null
 
-  /** The open Map. */
-  private get map(): MapState {
+  /** The open Map's state (ADR-0029): its Map Pieces, Areas, Tokens and Effect Markers. */
+  private get openMapState(): MapState {
     return this.prep.maps.find((m) => m.id === this.openMapId)!
   }
 
@@ -680,7 +680,7 @@ export class Session {
     const sent = this.view.sent
     const unsent = this.unsentChanges()
     if (!sent || unsent.count - (unsent.otherMapShown ? 1 : 0) === 0) return {}
-    const map = this.map
+    const map = this.openMapState
     const before: HistoryStep = { prep: structuredClone(this.prep), mapId: map.id, openMapId: map.id, live: this.liveState(map.id) }
     const reverted: MapState = structuredClone({
       id: map.id,
@@ -896,19 +896,19 @@ export class Session {
         if (![0, 90, 180, 270].includes(command.rotation)) throw new Error('A Map Piece turns in steps of 90°')
         const centre = this.pieceCentre(piece)
         piece.rotation = command.rotation
-        Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), this.map.calibration, centre))
+        Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), this.openMapState.calibration, centre))
         return {}
       }
       case 'reorderMapPiece': {
         const piece = this.mapPiece(command.mapPieceId)
-        const others = this.map.pieces.filter((p) => p !== piece)
-        this.map.pieces = command.to === 'front' ? [...others, piece] : [piece, ...others]
+        const others = this.openMapState.pieces.filter((p) => p !== piece)
+        this.openMapState.pieces = command.to === 'front' ? [...others, piece] : [piece, ...others]
         return {}
       }
       case 'removeMapPiece': {
         const piece = this.mapPiece(command.mapPieceId)
-        if (this.map.pieces.length === 1) throw new Error('A Map keeps at least one Map Piece; Import Map starts over with another')
-        this.map.pieces = this.map.pieces.filter((p) => p !== piece)
+        if (this.openMapState.pieces.length === 1) throw new Error('A Map keeps at least one Map Piece; Import Map starts over with another')
+        this.openMapState.pieces = this.openMapState.pieces.filter((p) => p !== piece)
         this.resampleBackdrop()
         return {}
       }
@@ -919,8 +919,8 @@ export class Session {
         if (!(command.squares > 0)) throw new Error('Squares between corners must be positive')
         const piece = this.pieceToCalibrate(command.mapPieceId, command.a)
         // The corners are clicked on the Map; the piece's Calibration is in its own image's pixels.
-        const a = mapToPiece(command.a, piece, this.map.calibration)
-        const b = mapToPiece(command.b, piece, this.map.calibration)
+        const a = mapToPiece(command.a, piece, this.openMapState.calibration)
+        const b = mapToPiece(command.b, piece, this.openMapState.calibration)
         const span = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))
         this.calibratePiece(piece, { pixelsPerSquare: span / command.squares, offsetX: a.x, offsetY: a.y })
         return {}
@@ -933,7 +933,7 @@ export class Session {
       case 'addArea': {
         const area: Area = { id: this.newId('area'), name: command.name, shapes: command.shapes.map((s) => this.makeShape(s)) }
         if (command.inverse) area.inverse = true
-        this.map.areas.push(area)
+        this.openMapState.areas.push(area)
         return { createdId: area.id }
       }
       case 'renameArea':
@@ -942,7 +942,7 @@ export class Session {
       case 'removeArea':
         this.area(command.areaId)
         // Its Reveal State stays put, so undoing the delete restores what players had seen.
-        this.map.areas = this.map.areas.filter((a) => a.id !== command.areaId)
+        this.openMapState.areas = this.openMapState.areas.filter((a) => a.id !== command.areaId)
         return {}
       case 'setAreaInverse': {
         const area = this.area(command.areaId)
@@ -983,7 +983,7 @@ export class Session {
         this.reservedMarkerId = null
         // Before it is on the Map, so a mark this replaces never offers the new marker for removal.
         this.concentrateOn(marker, command.marker.concentration)
-        this.map.markers.push(marker)
+        this.openMapState.markers.push(marker)
         return { createdId: marker.id }
       }
       case 'updateEffectMarker':
@@ -1010,7 +1010,7 @@ export class Session {
       case 'moveToken': {
         const token = this.token(command.tokenId)
         const from = token.centre
-        token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.map.calibration)
+        token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.openMapState.calibration)
         delete token.path
         // A drag counts as the shortest Square route from where it started (ADR-0026).
         this.countMove(token, [from, token.centre])
@@ -1030,9 +1030,9 @@ export class Session {
         return {}
       case 'removeToken':
         this.token(command.tokenId)
-        this.map.tokens = this.map.tokens.filter((t) => t.id !== command.tokenId)
+        this.openMapState.tokens = this.openMapState.tokens.filter((t) => t.id !== command.tokenId)
         this.dropCombatantsWithoutTokens()
-        delete this.map.tokenHp[command.tokenId]
+        delete this.openMapState.tokenHp[command.tokenId]
         return {}
       case 'startCombat':
         return this.startCombat(command)
@@ -1288,7 +1288,7 @@ export class Session {
         this.inProgress = command.inProgress && this.resolveInProgress(command.inProgress)
         return {}
       case 'movePlayerViewport':
-        this.moveViewportTo(this.squarePosition(toSquares(command.topLeft, this.map.calibration)))
+        this.moveViewportTo(this.squarePosition(toSquares(command.topLeft, this.openMapState.calibration)))
         return {}
       case 'rotatePlayerViewport': {
         const r = this.liveViewportView().mapRect
@@ -1308,7 +1308,7 @@ export class Session {
       }
       case 'fitPlayerViewportToMap': {
         const fit = this.fitZoom()
-        const edge = this.mapEdge(this.map.pieces, this.map.calibration)
+        const edge = this.mapEdge(this.openMapState.pieces, this.openMapState.calibration)
         if (fit === null || !edge) throw new Error('Import a Map first')
         this.view.viewport.zoom = clampZoom(fit, this.minZoom())
         if (isTableScale(this.view.viewport.zoom)) this.view.viewport.zoom = 1
@@ -1351,12 +1351,12 @@ export class Session {
         return {}
       case 'setBackdropColour':
         if (!isBackdropColour(command.colour)) throw new Error('Backdrop colour must look like #rrggbb')
-        this.map.backdrop = { colour: command.colour.toLowerCase(), custom: true }
+        this.openMapState.backdrop = { colour: command.colour.toLowerCase(), custom: true }
         return {}
       case 'resetBackdropColour': {
-        const colour = this.sampleBackdrop(this.map.pieces, this.map.calibration)
+        const colour = this.sampleBackdrop(this.openMapState.pieces, this.openMapState.calibration)
         if (!colour) throw new Error('The Map image is still loading; try again in a moment')
-        this.map.backdrop = { colour }
+        this.openMapState.backdrop = { colour }
         return {}
       }
       case 'provideMapPixels':
@@ -1370,7 +1370,7 @@ export class Session {
         this.view.sent = this.snapshotForSend()
         this.shownMapId = this.openMapId
         // Players see each Path once, on this Send (ADR-0026).
-        for (const t of this.map.tokens) delete t.path
+        for (const t of this.openMapState.tokens) delete t.path
         return {}
       case 'blackOutPlayerScreen':
         for (const live of this.mapLive.values()) live.sent = null
@@ -1410,9 +1410,9 @@ export class Session {
    * never a step of its own.
    */
   private resampleBackdrop() {
-    if (this.map.backdrop?.custom) return
-    const colour = this.sampleBackdrop(this.map.pieces, this.map.calibration)
-    if (colour) this.map.backdrop = { colour }
+    if (this.openMapState.backdrop?.custom) return
+    const colour = this.sampleBackdrop(this.openMapState.pieces, this.openMapState.calibration)
+    if (colour) this.openMapState.backdrop = { colour }
   }
 
   /**
@@ -1420,9 +1420,9 @@ export class Session {
    * Backdrops existed. Each Map's last Send gets one sampled with its own Calibration, so this never makes an Unsent Change.
    */
   private fillMissingBackdrops() {
-    if (!this.map.backdrop) {
-      const colour = this.sampleBackdrop(this.map.pieces, this.map.calibration)
-      if (colour) this.map.backdrop = { colour }
+    if (!this.openMapState.backdrop) {
+      const colour = this.sampleBackdrop(this.openMapState.pieces, this.openMapState.calibration)
+      if (colour) this.openMapState.backdrop = { colour }
     }
     for (const { sent } of this.mapLive.values()) {
       if (!sent || sent.backdrop) continue
@@ -1434,14 +1434,14 @@ export class Session {
   /** The DM Screen's state as players would see it if Sent now. */
   private snapshotForSend(): SentState {
     return structuredClone({
-      calibration: this.map.calibration,
-      pieces: this.map.pieces,
-      areas: this.map.areas,
+      calibration: this.openMapState.calibration,
+      pieces: this.openMapState.pieces,
+      areas: this.openMapState.areas,
       revealedAreaIds: [...this.view.revealed],
       viewport: this.viewportPosition(),
       gridOverlay: this.view.gridOverlay,
-      ...(this.map.backdrop ? { backdrop: this.map.backdrop } : {}),
-      tokens: this.map.tokens,
+      ...(this.openMapState.backdrop ? { backdrop: this.openMapState.backdrop } : {}),
+      tokens: this.openMapState.tokens,
     })
   }
 
@@ -1563,16 +1563,16 @@ export class Session {
       maps: this.hasMaps() ? this.prep.maps.map((m) => this.mapTab(m)) : [],
       openMapId: this.hasMaps() ? this.openMapId : null,
       shownMapId: this.shownMapId,
-      map: this.mapInfo(this.map.id, this.map.pieces, this.map.calibration),
-      calibration: { ...this.map.calibration },
-      areas: this.map.areas.map((a) => this.areaView(a)),
-      tokens: this.map.tokens.map((t) => this.tokenView(t)),
-      effectMarkers: this.map.markers.map((m) => this.markerView(m, this.map.calibration)),
+      map: this.mapInfo(this.openMapState.id, this.openMapState.pieces, this.openMapState.calibration),
+      calibration: { ...this.openMapState.calibration },
+      areas: this.openMapState.areas.map((a) => this.areaView(a)),
+      tokens: this.openMapState.tokens.map((t) => this.tokenView(t)),
+      effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       viewport: this.liveViewportView(),
       playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
       gridOverlay: { dm: this.dmGridOverlay, player: this.view.gridOverlay },
-      backdrop: { colour: this.map.backdrop?.colour ?? null, custom: !!this.map.backdrop?.custom },
+      backdrop: { colour: this.openMapState.backdrop?.colour ?? null, custom: !!this.openMapState.backdrop?.custom },
       combat: this.prep.combat && this.combatView(this.prep.combat),
       pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
@@ -1607,14 +1607,14 @@ export class Session {
     const sent = this.view.sent
     if (!sent) {
       // Players have never seen this Map, so the Map itself is unsent, plus every Area on it.
-      const areaIds = this.map.areas.map((a) => a.id)
-      const tokenIds = this.map.tokens.map((t) => t.id)
+      const areaIds = this.openMapState.areas.map((a) => a.id)
+      const tokenIds = this.openMapState.tokens.map((t) => t.id)
       return { ...none, nothingSent: true, areaIds, tokenIds, count: 1 + areaIds.length + tokenIds.length }
     }
 
     const sentRevealed = new Set(sent.revealedAreaIds)
     const sentAreas = new Map(sent.areas.map((a) => [a.id, a]))
-    const areaIds = this.map.areas
+    const areaIds = this.openMapState.areas
       .filter((a) => {
         const was = sentAreas.get(a.id)
         return (
@@ -1625,13 +1625,13 @@ export class Session {
         )
       })
       .map((a) => a.id)
-    const liveAreaIds = new Set(this.map.areas.map((a) => a.id))
+    const liveAreaIds = new Set(this.openMapState.areas.map((a) => a.id))
     const removed = sent.areas.filter((a) => !liveAreaIds.has(a.id)).length
 
     const sentTokens = new Map(sent.tokens.map((t) => [t.id, t]))
     // A Path counts even where it ends where the Token was: players would see it travel (ADR-0026).
-    const tokenIds = this.map.tokens.filter((t) => t.path || !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
-    const liveTokenIds = new Set(this.map.tokens.map((t) => t.id))
+    const tokenIds = this.openMapState.tokens.filter((t) => t.path || !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
+    const liveTokenIds = new Set(this.openMapState.tokens.map((t) => t.id))
     const removedTokens = sent.tokens.filter((t) => !liveTokenIds.has(t.id)).length
 
     // A Map Piece's Calibration counts as calibration; where pieces lie, and which there are, as Map Pieces.
@@ -1639,12 +1639,12 @@ export class Session {
     const placements = (pieces: MapPiece[]) => pieces.map(({ calibration: _calibration, ...placement }) => placement)
     const sentPieceIds = new Set(sent.pieces.map((p) => p.id))
     const calibration =
-      !sameJson(sent.calibration, this.map.calibration) ||
-      !sameJson(calibrations(sent.pieces.filter((p) => this.map.pieces.some((q) => q.id === p.id))), calibrations(this.map.pieces.filter((p) => sentPieceIds.has(p.id))))
-    const mapPieces = !sameJson(placements(sent.pieces), placements(this.map.pieces))
+      !sameJson(sent.calibration, this.openMapState.calibration) ||
+      !sameJson(calibrations(sent.pieces.filter((p) => this.openMapState.pieces.some((q) => q.id === p.id))), calibrations(this.openMapState.pieces.filter((p) => sentPieceIds.has(p.id))))
+    const mapPieces = !sameJson(placements(sent.pieces), placements(this.openMapState.pieces))
     const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
     const gridOverlay = sent.gridOverlay !== this.view.gridOverlay
-    const backdrop = (sent.backdrop?.colour ?? null) !== (this.map.backdrop?.colour ?? null)
+    const backdrop = (sent.backdrop?.colour ?? null) !== (this.openMapState.backdrop?.colour ?? null)
     const otherMapShown = this.shownMapId !== this.openMapId
     const flags = [otherMapShown, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {
@@ -1710,28 +1710,28 @@ export class Session {
 
   /** Adds a Map Piece just right of the Map, level with its top (ADR-0017). */
   private addMapPiece(bytes: Uint8Array, format: 'image' | 'dd2vtt', name?: string): string {
-    const edge = this.mapEdge(this.map.pieces, this.map.calibration)
+    const edge = this.mapEdge(this.openMapState.pieces, this.openMapState.calibration)
     if (!edge) throw new Error('Import a Map first')
-    const grid = this.map.calibration
+    const grid = this.openMapState.calibration
     const parsed = format === 'dd2vtt' ? parseDd2vtt(bytes) : { image: bytes, calibration: { pixelsPerSquare: grid.pixelsPerSquare, offsetX: 0, offsetY: 0 } }
     const imageId = mapImageId(parsed.image)
     if (!this.mapImages.has(imageId)) this.mapImages.set(imageId, { ...readImageInfo(parsed.image), bytes: parsed.image })
     const calibration = normaliseCalibration(parsed.calibration)
     const piece: MapPiece = {
       id: this.newId('mappiece'),
-      name: name ?? `Map Piece ${this.map.pieces.length + 1}`,
+      name: name ?? `Map Piece ${this.openMapState.pieces.length + 1}`,
       imageId,
       calibration,
       ...placeRightOf(edge, { calibration }, grid),
       rotation: 0,
     }
-    this.map.pieces.push(piece)
+    this.openMapState.pieces.push(piece)
     this.resampleBackdrop()
     return piece.id
   }
 
   private mapPiece(id: string): MapPiece {
-    const piece = this.map.pieces.find((p) => p.id === id)
+    const piece = this.openMapState.pieces.find((p) => p.id === id)
     if (!piece) throw new Error(`No Map Piece with id ${id}`)
     return piece
   }
@@ -1743,16 +1743,16 @@ export class Session {
   /** The middle of a Map Piece's image, in Map pixels. */
   private pieceCentre(piece: MapPiece): Point {
     const image = this.imageOf(piece)
-    return pieceToMap({ x: image.width / 2, y: image.height / 2 }, piece, this.map.calibration)
+    return pieceToMap({ x: image.width / 2, y: image.height / 2 }, piece, this.openMapState.calibration)
   }
 
   /** The Map Piece a calibration command is for: the one named, else the front one under `at`, else the only one. */
   private pieceToCalibrate(id: string | undefined, at?: Point): MapPiece {
     if (id !== undefined) return this.mapPiece(id)
-    const pieces = this.map.pieces
+    const pieces = this.openMapState.pieces
     if (pieces.length === 0) throw new Error('Import a Map first')
     if (pieces.length === 1) return pieces[0]
-    const under = at && frontPieceAt(pieces, at, (p) => pieceBounds(p, this.imageOf(p), this.map.calibration))
+    const under = at && frontPieceAt(pieces, at, (p) => pieceBounds(p, this.imageOf(p), this.openMapState.calibration))
     if (!under) throw new Error('Pick the Map Piece to calibrate')
     return under
   }
@@ -1764,15 +1764,15 @@ export class Session {
    */
   private calibratePiece(piece: MapPiece, input: Calibration) {
     const calibration = normaliseCalibration(input)
-    const grid = this.map.calibration
-    if (this.map.pieces.length === 1) {
+    const grid = this.openMapState.calibration
+    if (this.openMapState.pieces.length === 1) {
       const scale = pieceScale(piece, grid)
       const origin = pieceToMap({ x: calibration.offsetX, y: calibration.offsetY }, piece, grid)
       const next = normaliseCalibration({ pixelsPerSquare: calibration.pixelsPerSquare * scale, offsetX: origin.x, offsetY: origin.y })
       piece.col = Math.round((origin.x - next.offsetX) / next.pixelsPerSquare)
       piece.row = Math.round((origin.y - next.offsetY) / next.pixelsPerSquare)
       piece.calibration = calibration
-      this.map.calibration = next
+      this.openMapState.calibration = next
     } else {
       const centre = this.pieceCentre(piece)
       piece.calibration = calibration
@@ -1788,11 +1788,11 @@ export class Session {
 
   /** The image ids of every Map Piece, on the DM Screen (the open Map) or the Player Screen (the shown Map). */
   private shownImageIds(): Set<string> {
-    return new Set([...this.map.pieces, ...(this.shownSent()?.pieces ?? [])].map((p) => p.imageId))
+    return new Set([...this.openMapState.pieces, ...(this.shownSent()?.pieces ?? [])].map((p) => p.imageId))
   }
 
   private area(id: string): Area {
-    const area = this.map.areas.find((a) => a.id === id)
+    const area = this.openMapState.areas.find((a) => a.id === id)
     if (!area) throw new Error(`No Area with id ${id}`)
     return area
   }
@@ -1805,7 +1805,7 @@ export class Session {
 
   /** A Token on the open Map, which Map-level commands act on. */
   private token(id: string): Token {
-    const token = this.map.tokens.find((t) => t.id === id)
+    const token = this.openMapState.tokens.find((t) => t.id === id)
     if (!token) throw new Error(`No Token with id ${id}`)
     return token
   }
@@ -1918,7 +1918,7 @@ export class Session {
   private startCombat(command: Extract<Command, { type: 'startCombat' }>): CommandResult {
     if (this.prep.combat) throw new Error('Combat is already going on; End combat first')
     const groups = command.groups ?? []
-    const ids = command.tokenIds ?? this.map.tokens.map((t) => t.id)
+    const ids = command.tokenIds ?? this.openMapState.tokens.map((t) => t.id)
     const combat: Combat = { round: 1, activeId: null, combatants: [], ...(command.lair === false ? { lairOut: true } : {}) }
     this.prep.combat = combat
     const pcIds = command.pcIds ?? this.prep.pcs.map((p) => p.id)
@@ -2282,7 +2282,7 @@ export class Session {
   /** Places a Token, copying its Stat Block and Token Image into the Project; returns its id. */
   private addToken(statBlock: StatBlock, image: Uint8Array | undefined, at: Point, offGrid?: boolean): string {
     if (!statBlock?.id || !statBlock.name || tokenSquares(statBlock.size) === undefined) throw new Error('Pick a Stat Block to place')
-    const centre = offGrid ? finitePoint(at) : snapTokenCentre(at, statBlock.size, this.map.calibration)
+    const centre = offGrid ? finitePoint(at) : snapTokenCentre(at, statBlock.size, this.openMapState.calibration)
     let imageId: string | undefined
     if (image) {
       if (readImageInfo(image).mime !== 'image/webp') throw new Error('A Token Image must be WebP')
@@ -2306,7 +2306,7 @@ export class Session {
       ...(imageId ? { imageId } : {}),
       hiddenFromPlayers: false,
     }
-    this.map.tokens.push(token)
+    this.openMapState.tokens.push(token)
     return token.id
   }
 
@@ -2328,11 +2328,11 @@ export class Session {
     const health = healthDescription(hp)
     const combatant = this.combatantOfToken(t.id)
     return {
-      ...playerTokenView(t, this.map.calibration),
+      ...playerTokenView(t, this.openMapState.calibration),
       name: t.name,
       size: t.size,
       hiddenFromPlayers: t.hiddenFromPlayers,
-      visibleToPlayers: tokenVisibleToPlayers(t, this.map.areas, this.view.revealed, this.map.calibration),
+      visibleToPlayers: tokenVisibleToPlayers(t, this.openMapState.areas, this.view.revealed, this.openMapState.calibration),
       statBlock: structuredClone(statBlock),
       hp: { ...hp },
       health,
@@ -2364,7 +2364,7 @@ export class Session {
    * snapped as a placed Token; an Off-Grid one's waypoints stay as given.
    */
   private moveAlongPath(token: Token, waypoints: Point[]) {
-    const c = this.map.calibration
+    const c = this.openMapState.calibration
     const onGrid = isOnGrid(token.centre, token.size, c)
     const path = [token.centre]
     for (const p of waypoints) {
@@ -2384,13 +2384,13 @@ export class Session {
   private countMove(token: Token, points: Point[]) {
     const c = this.combatantOfToken(token.id)
     if (!c || !takingTurn(this.combat(), c)) return
-    const cal = this.map.calibration
+    const cal = this.openMapState.calibration
     c.moved = addMove(c.moved, points, cal, points.some((p) => !isOnGrid(p, token.size, cal)))
   }
 
   /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
   private nudge(tokenIds: string[], markerId: string | null, by: SquarePosition) {
-    const c = this.map.calibration
+    const c = this.openMapState.calibration
     const step = { x: by.col * c.pixelsPerSquare, y: by.row * c.pixelsPerSquare }
     for (const id of tokenIds) {
       const token = this.token(id)
@@ -2406,7 +2406,7 @@ export class Session {
   }
 
   private marker(id: string): EffectMarker {
-    const marker = this.map.markers.find((m) => m.id === id)
+    const marker = this.openMapState.markers.find((m) => m.id === id)
     if (!marker) throw new Error(`No Effect Marker with id ${id}`)
     return marker
   }
@@ -2422,7 +2422,7 @@ export class Session {
       return v
     }
     // Origins snap to half-Square points, so odd-Square-wide Lines and cubes cover whole Squares.
-    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : snapToHalfSquare(changes.origin, this.map.calibration)
+    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : snapToHalfSquare(changes.origin, this.openMapState.calibration)
     if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
     if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
     if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)
@@ -2501,7 +2501,7 @@ export class Session {
 
   /** Nearest Grid intersection, in Map pixels. */
   private snapToGrid(p: Point): Point {
-    return snapToGrid(p, this.map.calibration)
+    return snapToGrid(p, this.openMapState.calibration)
   }
 
   private areaView(a: Area): AreaView {
@@ -2559,7 +2559,7 @@ export class Session {
   }
 
   private centreViewportOn(centre: Point) {
-    const { col, row } = toSquares(centre, this.map.calibration)
+    const { col, row } = toSquares(centre, this.openMapState.calibration)
     const { squaresAcross, squaresDown } = this.liveViewportView()
     this.moveViewportTo(this.squarePosition({ col: col - squaresAcross / 2, row: row - squaresDown / 2 }))
   }
@@ -2576,12 +2576,12 @@ export class Session {
   }
 
   private liveViewportView(): PlayerViewportView {
-    return viewportView(this.map.calibration, this.viewportPosition(), this.display)
+    return viewportView(this.openMapState.calibration, this.viewportPosition(), this.display)
   }
 
   /** The Player Zoom that fits the whole Map at the DM Screen's current rotation and Calibration. */
   private fitZoom(): number | null {
-    return fitMapZoom(this.mapEdge(this.map.pieces, this.map.calibration), this.map.calibration, this.display, this.view.viewport.rotation, squarePxFor(this.display))
+    return fitMapZoom(this.mapEdge(this.openMapState.pieces, this.openMapState.calibration), this.openMapState.calibration, this.display, this.view.viewport.rotation, squarePxFor(this.display))
   }
 
   private minZoom(): number {
