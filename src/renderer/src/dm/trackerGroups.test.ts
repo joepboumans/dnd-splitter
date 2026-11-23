@@ -27,6 +27,7 @@ const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantVie
   name: id,
   initiative: 10,
   tokenId: id,
+  mapId: null,
   pcId: null,
   active: false,
   dead: false,

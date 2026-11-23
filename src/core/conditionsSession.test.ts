@@ -1,8 +1,8 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng } from './testing'
+import { fakePng, format17Files } from './testing'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
 
@@ -116,7 +116,7 @@ describe("the Project's own Custom Conditions", () => {
   })
 
   it('a format 15 Project has none', () => {
-    const files = unzipSync(new Session().save())
+    const files = format17Files(new Session().save())
     const json = JSON.parse(strFromU8(files['project.json']))
     const { customConditions: _gone, ...v15State } = json.state
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 15, state: v15State }))
@@ -124,10 +124,16 @@ describe("the Project's own Custom Conditions", () => {
   })
 
   it('a new Project starts with none', () => {
+    const session = new Session()
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(100, 100), name: 'Next' })
+    expect(session.customConditions()).toEqual([])
+  })
+
+  it('another Map added to the Project keeps them: Combat belongs to the Project (ADR-0029)', () => {
     const { session, id } = fight()
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed' } })
     session.dispatch({ type: 'importImageMap', bytes: fakePng(100, 100), name: 'Next' })
-    expect(session.customConditions()).toEqual([])
+    expect(session.customConditions()).toEqual([{ name: 'Hexed' }])
   })
 })
 

@@ -6,6 +6,7 @@ export function describeUnsent(u: UnsentChanges): string {
   if (u.nothingSent) return 'Nothing has been Sent yet: the Player Screen is black.'
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   const parts = [
+    u.otherMapShown && 'players see another Map',
     u.areaIds.length > 0 && plural(u.areaIds.length, 'Area'),
     u.removed > 0 && `${u.removed} deleted`,
     u.tokenIds.length > 0 && plural(u.tokenIds.length, 'Token'),

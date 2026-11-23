@@ -14,14 +14,14 @@ const calibration = { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 }
 
 describe('opening a format 11 Project', () => {
   it('names its one Map Piece after the Project', () => {
-    const file = readProjectFile<{ prep: { pieces: { name: string }[] } }>(
+    const file = readProjectFile<{ prep: { maps: { pieces: { name: string }[] }[] } }>(
       format11File({ projectName: 'Crypt', idCounter: 3, prep: { calibration }, sent: null }),
     )
-    expect(file.state.prep.pieces.map((p) => p.name)).toEqual(['Crypt'])
+    expect(file.state.prep.maps[0].pieces.map((p) => p.name)).toEqual(['Crypt'])
   })
 
   it('names its one Map Piece "Map Piece 1" when the Project has no name', () => {
-    const file = readProjectFile<{ prep: { pieces: { name: string }[] } }>(format11File({ idCounter: 3, prep: { calibration }, sent: null }))
-    expect(file.state.prep.pieces.map((p) => p.name)).toEqual(['Map Piece 1'])
+    const file = readProjectFile<{ prep: { maps: { pieces: { name: string }[] }[] } }>(format11File({ idCounter: 3, prep: { calibration }, sent: null }))
+    expect(file.state.prep.maps[0].pieces.map((p) => p.name)).toEqual(['Map Piece 1'])
   })
 })
