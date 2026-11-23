@@ -99,7 +99,9 @@ describe('managing Maps', () => {
   it('deletes a Map with its Tokens and Areas, opening its neighbour, but never the last Map', () => {
     const session = tavernAndCave()
     session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 150, y: 150 } })
-    expect(session.dmModel().maps.find((m) => m.name === 'Cave')).toMatchObject({ tokenCount: 1, areaCount: 0 })
+    expect(session.dmModel().maps.find((m) => m.name === 'Cave')).toMatchObject({ tokenCount: 1, areaCount: 0, inCombatCount: 0 })
+    session.dispatch({ type: 'startCombat' })
+    expect(session.dmModel().maps.find((m) => m.name === 'Cave')).toMatchObject({ tokenCount: 1, inCombatCount: 1 })
 
     session.dispatch({ type: 'removeMap', mapId: mapId(session, 'Cave') })
     expect(maps(session)).toEqual(['Tavern'])
@@ -115,6 +117,23 @@ describe('managing Maps', () => {
     expect(session.playerModel()!.map).toMatchObject({ width: 600, height: 400 })
     session.dispatch({ type: 'send' })
     expect(session.playerModel()!.map).toMatchObject({ width: 1000, height: 1000 })
+  })
+
+  it("deleting the shown Map leaves players its Effect Markers until the next Send, after undo and redo and reopening too", () => {
+    const session = tavernAndCave()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 300, y: 200 }, sizeFt: 20, label: 'Fireball' } })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'removeMap', mapId: mapId(session, 'Cave') })
+    const labels = (s: Session) => s.playerModel()!.effectMarkers.map((m) => m.label)
+
+    expect(labels(session)).toEqual(['Fireball'])
+    session.dispatch({ type: 'undo' })
+    session.dispatch({ type: 'redo' })
+    expect(labels(session)).toEqual(['Fireball'])
+    expect(labels(Session.load(session.save()))).toEqual(['Fireball'])
+
+    session.dispatch({ type: 'send' })
+    expect(labels(session)).toEqual([])
   })
 
   it('opening a Map is not an edit: nothing to undo and nothing unsent', () => {

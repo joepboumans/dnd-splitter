@@ -64,6 +64,7 @@ import type {
   CommandResult,
   DisplaySettings,
   DmScreenModel,
+  MapTabView,
   EffectDuration,
   EffectKind,
   EffectMarkerChanges,
@@ -424,6 +425,8 @@ interface SavedState {
   idCounter: number
   /** The Stat Block copies the Tokens were placed with, live and Sent, on every Map, by copy id. */
   statBlocks: Record<string, ProjectStatBlock>
+  /** The Effect Markers of the shown Map as it was deleted, which players keep seeing until the next Send. */
+  deletedShownMarkers?: EffectMarker[]
   /** The Recent Spells' names, most recent first (format 12). */
   recentSpells: string[]
   /**
@@ -506,6 +509,11 @@ export class Session {
   private openMapId = BLANK_MAP_ID
   /** The Map players see: the one last Sent, or null while the Player Screen is black. May have been deleted since. */
   private shownMapId: string | null = null
+  /**
+   * The Effect Markers the shown Map had when it left the Project (deleted, or its adding undone), which players keep
+   * seeing until the next Send; null while the shown Map is in the Project. Kept out of undo, like the Sent states.
+   */
+  private deletedShownMarkers: EffectMarker[] | null = null
   /** Each Map's Reveal State, Player Viewport, player grid overlay and last Send, by Map id (see `MapLive`). */
   private mapLive = new Map<string, MapLive>([[BLANK_MAP_ID, newLive()]])
   private display: DisplaySettings = { ...DEFAULT_DISPLAY }
@@ -578,12 +586,31 @@ export class Session {
     return this.shownMapId === null ? null : (this.mapLive.get(this.shownMapId)?.sent ?? null)
   }
 
+  private mapTab(map: MapState): MapTabView {
+    const inCombat = new Set(this.prep.combat?.combatants.flatMap((c) => (c.kind === 'monster' ? [c.tokenId] : [])))
+    const inCombatCount = map.tokens.filter((t) => inCombat.has(t.id)).length
+    return { id: map.id, name: map.name, tokenCount: map.tokens.length, areaCount: map.areas.length, inCombatCount }
+  }
+
+  /** The shown Map, unless the Player Screen is black or the shown Map was deleted since. */
+  private shownMap(): MapState | undefined {
+    return this.prep.maps.find((m) => m.id === this.shownMapId)
+  }
+
+  /** Once the shown Map leaves the Project, players keep the Effect Markers it had then until the next Send. */
+  private keepDeletedShownMarkers(shownBefore: MapState | undefined) {
+    if (this.shownMapId === null || this.shownMap()) this.deletedShownMarkers = null
+    else if (shownBefore?.id === this.shownMapId) this.deletedShownMarkers = structuredClone(shownBefore.markers)
+  }
+
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
     const run = command.type === 'nudge' ? nudgeKey(command) : null
     const continuesRun = run !== null && run === this.nudgeRun
     this.nudgeRun = null
+    const shownBefore = this.shownMap()
     const result = this.run(command, continuesRun)
+    this.keepDeletedShownMarkers(shownBefore)
     this.nudgeRun = run
     if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
     this.markShownCards()
@@ -708,6 +735,7 @@ export class Session {
       statBlocks: {},
       recentSpells: [...this.recentSpells],
       customConditions: this.customConditions(),
+      ...(this.deletedShownMarkers ? { deletedShownMarkers: this.deletedShownMarkers } : {}),
     }
     const sents = Object.values(mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
     // Only what a Token uses is saved: Stat Blocks of deleted Tokens and images no Token shows any more are dropped.
@@ -735,6 +763,7 @@ export class Session {
     session.prep = state.prep
     session.openMapId = state.prep.maps.some((m) => m.id === state.openMapId) ? state.openMapId : state.prep.maps[0].id
     session.shownMapId = state.shownMapId
+    session.deletedShownMarkers = state.deletedShownMarkers ?? null
     session.mapLive = new Map(
       Object.entries(state.mapLive).map(([id, l]) => [id, { revealed: new Set(l.revealedAreaIds), viewport: { ...l.viewport }, gridOverlay: l.gridOverlay, sent: l.sent }]),
     )
@@ -1498,12 +1527,12 @@ export class Session {
   }
 
   /**
-   * The shown Map's current Effect Markers (ADR-0029: no other Map's reach players) with the in-progress one in its
+   * The shown Map's current Effect Markers (ADR-0029: no other Map's reach players), or those it had when deleted, with the in-progress one in its
    * place (or added last) while the DM drags on the shown Map, less those hidden from players.
    */
   private markersPlayersSee(): EffectMarker[] {
-    const shown = this.prep.maps.find((m) => m.id === this.shownMapId)
-    if (!shown) return []
+    const shown = this.shownMap()
+    if (!shown) return (this.deletedShownMarkers ?? []).filter((m) => !m.hiddenFromPlayers)
     const dragged = shown.id === this.openMapId ? this.inProgress : null
     const markers = shown.markers.map((m) => (m.id === dragged?.id ? dragged : m))
     if (dragged && !shown.markers.some((m) => m.id === dragged.id)) markers.push(dragged)
@@ -1531,7 +1560,7 @@ export class Session {
   dmModel(): DmScreenModel {
     return {
       projectName: this.projectName,
-      maps: this.hasMaps() ? this.prep.maps.map((m) => ({ id: m.id, name: m.name, tokenCount: m.tokens.length, areaCount: m.areas.length })) : [],
+      maps: this.hasMaps() ? this.prep.maps.map((m) => this.mapTab(m)) : [],
       openMapId: this.hasMaps() ? this.openMapId : null,
       shownMapId: this.shownMapId,
       map: this.mapInfo(this.map.id, this.map.pieces, this.map.calibration),

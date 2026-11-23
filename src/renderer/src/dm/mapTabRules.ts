@@ -15,10 +15,14 @@ export function switchTo(model: Pick<DmScreenModel, 'maps' | 'openMapId' | 'show
   return model.maps.find((m) => m.id === model.openMapId)?.name ?? null
 }
 
-/** The question Delete in a Map tab's menu asks first: "Delete Cave and its 6 Tokens and 3 Areas?" */
+/**
+ * The question Delete in a Map tab's menu asks first: "Delete Cave and its 6 Tokens (2 in Combat) and 3 Areas?". The
+ * Combatants of its Tokens leave Combat at once, while players keep seeing the Map until the next Send.
+ */
 export function deleteMapQuestion(tab: MapTabView): string {
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-  const parts = [tab.tokenCount > 0 && plural(tab.tokenCount, 'Token'), tab.areaCount > 0 && plural(tab.areaCount, 'Area')].filter(Boolean)
+  const inCombat = tab.inCombatCount > 0 ? ` (${tab.inCombatCount} in Combat)` : ''
+  const parts = [tab.tokenCount > 0 && plural(tab.tokenCount, 'Token') + inCombat, tab.areaCount > 0 && plural(tab.areaCount, 'Area')].filter(Boolean)
   return parts.length > 0 ? `Delete ${tab.name} and its ${parts.join(' and ')}?` : `Delete ${tab.name}?`
 }
 

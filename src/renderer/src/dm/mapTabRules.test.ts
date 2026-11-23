@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { MapTabView } from '../../../core/types'
 import { deleteMapQuestion, moveMapCommand, moveToMapChoices, sendWarning } from './mapTabRules'
 
-const tab = (id: string, name: string, tokenCount = 0, areaCount = 0): MapTabView => ({ id, name, tokenCount, areaCount })
+const tab = (id: string, name: string, tokenCount = 0, areaCount = 0, inCombatCount = 0): MapTabView => ({ id, name, tokenCount, areaCount, inCombatCount })
 const maps = [tab('tavern', 'Tavern'), tab('road', 'Road'), tab('cave', 'Cave')]
 
 describe('the Send button’s warning that players switch Map', () => {
@@ -36,6 +36,11 @@ describe('the question before deleting a Map', () => {
     expect(deleteMapQuestion(tab('cave', 'Cave', 2, 0))).toBe('Delete Cave and its 2 Tokens?')
     expect(deleteMapQuestion(tab('cave', 'Cave', 0, 4))).toBe('Delete Cave and its 4 Areas?')
     expect(deleteMapQuestion(tab('cave', 'Cave'))).toBe('Delete Cave?')
+  })
+
+  it('says how many of its Tokens are in Combat, as their Combatants leave it at once', () => {
+    expect(deleteMapQuestion(tab('cave', 'Cave', 6, 3, 2))).toBe('Delete Cave and its 6 Tokens (2 in Combat) and 3 Areas?')
+    expect(deleteMapQuestion(tab('cave', 'Cave', 1, 0, 1))).toBe('Delete Cave and its 1 Token (1 in Combat)?')
   })
 })
 

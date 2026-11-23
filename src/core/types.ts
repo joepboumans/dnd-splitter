@@ -753,9 +753,10 @@ export interface AreaView {
 export interface MapTabView {
   id: string
   name: string
-  /** How many Tokens and Areas are on it, for the question before deleting it. */
+  /** How many Tokens and Areas are on it, and how many of those Tokens are in Combat, for the question before deleting it. */
   tokenCount: number
   areaCount: number
+  inCombatCount: number
 }
 
 export interface DmScreenModel {
