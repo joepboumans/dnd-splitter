@@ -68,3 +68,16 @@ export function stepTurnEnds<T>(combat: Combat, forward: boolean, things: TurnEn
   const back = things.ended.filter((t) => !due(t))
   return { live: [...things.live, ...back], ended: things.ended.filter((t) => !back.includes(t)), justEnded: [] }
 }
+
+/**
+ * How many more times `boundary`'s turn edge must come round, counting the one at which it ends: "Petrified (5)". It
+ * drops by one each time that edge passes; at 1 the next one ends it. Null once its Combatant has left the turn order,
+ * as it then never ends.
+ */
+export function turnsLeft(combat: Combat, boundary: TurnBoundary): number | null {
+  const target = turnIndexOf(combat, boundary.combatantId)
+  if (target < 0) return null
+  const now: Moment = [combat.round, turnIndexOf(combat, combat.activeId), 0]
+  const firstRound = compare([combat.round, target, EDGE[boundary.at]], now) > 0 ? combat.round : combat.round + 1
+  return Math.max(0, boundary.round - firstRound + 1)
+}

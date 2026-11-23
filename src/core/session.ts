@@ -24,7 +24,7 @@ import {
 } from './combat'
 import { moveBlock } from './dragOrder'
 import { contentId, mapImageId } from './contentId'
-import { conditionLabel, fiveELabel, isFiveECondition, type Condition, type FiveECondition } from './conditions'
+import { conditionLabel, fiveELabel, isFiveECondition, type Condition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
@@ -32,7 +32,7 @@ import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { withRecentSpell } from './spells'
 import { groupMembers, groupSummary, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from './groups'
-import { boundaryAfter, stepTurnEnds, type TurnBoundary } from './turnExpiry'
+import { boundaryAfter, stepTurnEnds, turnsLeft, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect, type ImageSize } from './mapPieces'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
@@ -53,6 +53,7 @@ import type {
   LairView,
   TurnDuration,
   ConditionView,
+  PlayerConditionView,
   CommandResult,
   DisplaySettings,
   DmScreenModel,
@@ -1151,7 +1152,7 @@ export class Session {
    * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
    * seen by players), drawn as Sent. Health Descriptions and `conditions` are live; initiative is never shown.
    */
-  private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, FiveECondition[]>): TurnOrderStripView {
+  private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, PlayerConditionView[]>): TurnOrderStripView {
     const sent = new Map(sentTokens.map((t) => [t.id, t]))
     const shown = new Set(combat.shownIds ?? [])
     const active = activeCombatant(combat)
@@ -1160,7 +1161,7 @@ export class Session {
       if (c.kind === 'monster' && !shown.has(c.id)) continue
       const facts = this.combatantFacts(c)
       const groupId = (c.kind === 'monster' && c.groupId) || null
-      const base = { id: c.id, kind: c.kind, active: c === active, conditions: conditions[c.id] ?? [], dead: facts.dead, groupId }
+      const base = { id: c.id, kind: c.kind, active: c === active, conditions: (conditions[c.id] ?? []).map((k) => k.condition), dead: facts.dead, groupId }
       if (c.kind !== 'monster') {
         combatants.push({ ...base, name: facts.name, health: null })
         continue
@@ -1680,6 +1681,7 @@ export class Session {
         name: c.kind === '5e' ? c.condition : c.tag,
         label: conditionLabel(c),
         ends: c.ends ? { ...c.ends, combatantName: nameOf(c.ends.combatantId) } : null,
+        turnsLeft: c.ends ? turnsLeft(combat, c.ends) : null,
       }))
   }
 
@@ -1704,12 +1706,12 @@ export class Session {
   }
 
   /** The 5e conditions players see, by Combatant: PCs, and monsters whose Token is among `tokenIds`. */
-  private combatConditions(tokenIds: Set<string>): Record<string, FiveECondition[]> {
+  private combatConditions(tokenIds: Set<string>): Record<string, PlayerConditionView[]> {
     const combat = this.prep.combat
-    const seen: Record<string, FiveECondition[]> = {}
+    const seen: Record<string, PlayerConditionView[]> = {}
     for (const c of combat?.combatants ?? []) {
       if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) continue
-      const fiveE = conditionsOn(combat!, c.id).flatMap((k) => (k.kind === '5e' ? [k.condition] : []))
+      const fiveE = conditionsOn(combat!, c.id).flatMap((k) => (k.kind === '5e' ? [{ condition: k.condition, turnsLeft: k.ends ? turnsLeft(combat!, k.ends) : null }] : []))
       if (fiveE.length) seen[c.id] = fiveE
     }
     return seen

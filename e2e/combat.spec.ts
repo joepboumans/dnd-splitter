@@ -132,14 +132,18 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
     await row.getByRole('combobox', { name: 'Start or end of the turn' }).selectOption('start')
     await row.getByRole('combobox', { name: 'Whose turn' }).selectOption({ label: other })
     await row.getByRole('button', { name: 'Stunned' }).click()
+    // A Condition with a duration shows its turns left; its tooltip says when it ends.
     const chips = row.getByRole('list', { name: `Conditions on ${active}` })
-    await expect(chips.getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
+    await expect(chips.getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
+    await expect(chips.getByRole('listitem').nth(1)).toHaveAttribute('title', `Stunned, until the start of ${other}'s turn, Round 1`)
 
-    await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
+    await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
+    const banner = dm.getByRole('region', { name: 'Turn banner' })
+    await expect(banner.getByRole('list', { name: 'Conditions this turn' }).getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
 
     // Next moves the turn to the other Goblin, shown in the Turn banner while the detail window stays on the one
     // selected; the notice sits under the Combat Tracker's header.
-    const who = dm.getByRole('region', { name: 'Turn banner' }).getByRole('region', { name: 'Whose turn' })
+    const who = banner.getByRole('region', { name: 'Whose turn' })
     await expect(who).toContainText(active)
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
@@ -151,7 +155,7 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
     // Previous moves the turn back, with the Condition restored.
     await dm.keyboard.press('Shift+N')
     await expect(who).toContainText(active)
-    await expect(chips.getByRole('listitem')).toHaveText([/^Hexed/, /^Stunned/])
+    await expect(chips.getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
     await expect(tracker.getByRole('status')).toHaveCount(0)
   }))
 
