@@ -832,7 +832,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(17)
+    expect(json.formatVersion).toBe(18)
     expect(Object.keys(files)).toContain(`map-images/${session.dmModel().map!.pieces[0].imageId}.png`)
   })
 
@@ -882,7 +882,7 @@ describe('saving and loading a .dndsplit Project', () => {
     const loaded = Session.load(saved)
 
     const json = JSON.parse(strFromU8(unzipSync(saved)['project.json']))
-    expect(json.state.sent).not.toHaveProperty('markers')
+    expect(Object.values(json.state.mapLive)).toEqual([expect.objectContaining({ sent: expect.not.objectContaining({ markers: expect.anything() }) })])
     expect(loaded.playerModel()!.effectMarkers.map((m) => m.label)).toEqual(['Breath', 'Fireball'])
   })
 
@@ -981,7 +981,8 @@ describe('saving and loading a .dndsplit Project', () => {
 
     expect(loaded.dmModel().unsent.count).toBe(0)
     expect(loaded.playerModel()!.effectMarkers.map((m) => [m.label, m.origin])).toEqual([['Fire, moved', { x: 500, y: 500 }]])
-    expect(JSON.parse(strFromU8(unzipSync(loaded.save())['project.json'])).state.sent).not.toHaveProperty('markers')
+    const saved = JSON.parse(strFromU8(unzipSync(loaded.save())['project.json'])).state
+    expect(saved.mapLive[saved.openMapId].sent).not.toHaveProperty('markers')
   })
 
   it('saves a Project with no Map yet', () => {
@@ -1169,13 +1170,15 @@ describe('Send', () => {
     expect(now.calibration.pixelsPerSquare).toBe(100)
   })
 
-  it('blacks out the Player Screen when a new Map is imported, until the next Send', () => {
+  it('keeps showing players the Map Sent when another Map is imported, until the next Send (ADR-0029)', () => {
     const session = sessionWithMap()
     session.dispatch({ type: 'send' })
 
     session.dispatch({ type: 'importImageMap', bytes: fakePng(700, 700) })
 
-    expect(session.playerModel()).toBeNull()
+    expect(session.playerModel()!.map).toMatchObject({ width: 1400, height: 1400 })
+    session.dispatch({ type: 'send' })
+    expect(session.playerModel()!.map).toMatchObject({ width: 700, height: 700 })
   })
 
 
@@ -1365,6 +1368,7 @@ describe('Unsent Changes', () => {
     expect(unsent(session)).toEqual({
       count: 0,
       nothingSent: false,
+      otherMapShown: false,
       areaIds: [],
       removed: 0,
       tokenIds: [],

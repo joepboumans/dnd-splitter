@@ -278,7 +278,7 @@ describe('Map Pieces (ADR-0017)', () => {
       expect(session.dmModel().backdrop).toEqual({ colour: '#336699', custom: true })
     })
   })
-  it('starts over with one Map Piece on Import Map, and blacks out the Player Screen', () => {
+  it('adds a Map of one Map Piece on Import Map, while players keep seeing the Map Sent until the next Send (ADR-0029)', () => {
     const session = cryptWith100pxGrid()
     session.dispatch({ type: 'addMapPiece', format: 'dd2vtt', bytes: towerDd2vtt(), name: 'Tower' })
     session.dispatch({ type: 'send' })
@@ -286,7 +286,7 @@ describe('Map Pieces (ADR-0017)', () => {
     session.dispatch({ type: 'importImageMap', bytes: fakePng(800, 600), name: 'Inn' })
 
     expect(session.dmModel().map!.pieces.map((p) => p.name)).toEqual(['Inn'])
-    expect(session.playerModel()).toBeNull()
+    expect(session.playerModel()!.map!.pieces.map((p) => p.name)).toEqual(['Crypt', 'Tower'])
   })
 
   it('refuses a Map Piece before there is a Map', () => {

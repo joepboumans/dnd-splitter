@@ -179,10 +179,17 @@ const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
   'importImageMap',
   'importDd2vtt',
   'blackOutPlayerScreen',
+  'addMap',
+  'removeMap',
+  'openMap',
 ])
 
 /** Commands that are prep edits and so go through undo/redo. */
 const PREP_EDITS = new Set<Command['type']>([
+  'addMap',
+  'renameMap',
+  'reorderMaps',
+  'removeMap',
   'addMapPiece',
   'moveMapPiece',
   'turnMapPiece',
@@ -296,11 +303,17 @@ interface LairAction {
   text: string
 }
 
-/** Everything undo/redo covers: prep edits and the combat tracker. */
-interface PrepState {
+/**
+ * One Map of the Project (ADR-0029): what the DM prepares on it. Undo covers it. Its Reveal State, Player Viewport,
+ * grid overlay and last Send are in its `MapLive`.
+ */
+interface MapState {
+  /** The id of its first image (a content hash), made unique within the Project. */
+  id: string
+  name: string
   /** The Grid, in Map pixels. */
   calibration: Calibration
-  /** The Map's pieces in drawing order, the front one last; empty without a Map. */
+  /** The Map's pieces in drawing order, the front one last; empty only on the blank Map of a Project not yet imported. */
   pieces: MapPiece[]
   areas: Area[]
   markers: EffectMarker[]
@@ -308,20 +321,29 @@ interface PrepState {
   backdrop?: Backdrop
   tokens: Token[]
   /**
-   * The Combat going on, or null (ADR-0013). Live like Effect Markers: never an Unsent Change, kept by Revert. Its
-   * monster Combatants always name Tokens in `tokens`.
-   */
-  combat: Combat | null
-  pcs: Pc[]
-  /** The Project's own lair actions; they join the Lair of every Combat. */
-  lairActions: LairAction[]
-  /**
-   * Monster HP by Token id, for Tokens whose HP the DM has changed; the others are on their Stat Block's HP. Kept
+   * Monster HP by Token id, for its Tokens whose HP the DM has changed; the others are on their Stat Block's HP. Kept
    * apart from `tokens` because the tracker is live: Send and Revert never touch it.
    */
   tokenHp: Record<string, Hp>
   /** Effect Markers whose duration ran out in this Combat, kept so Previous turn can bring them back (ADR-0013). Unset: none. */
   endedMarkers?: EffectMarker[]
+}
+
+/** Everything undo/redo covers: every Map's prep edits and the Project's combat tracker (ADR-0029). */
+interface PrepState {
+  /**
+   * The Project's Maps, in the order of their tabs. A Project not yet imported holds one blank Map without Map Pieces,
+   * which no view lists; importing replaces it.
+   */
+  maps: MapState[]
+  /**
+   * The Combat going on, or null (ADR-0013). Live like Effect Markers: never an Unsent Change, kept by Revert. It
+   * belongs to the Project: its monster Combatants name Tokens on any of the Maps.
+   */
+  combat: Combat | null
+  pcs: Pc[]
+  /** The Project's own lair actions; they join the Lair of every Combat. */
+  lairActions: LairAction[]
 }
 
 /**
@@ -330,10 +352,17 @@ interface PrepState {
  */
 interface HistoryStep {
   prep: PrepState
+  /**
+   * The Map the step touched, which undoing or redoing it opens first (ADR-0029); null for a step on the Project's own
+   * parts, such as Combat or the PCs, which leaves the open Map as it is.
+   */
+  mapId: string | null
+  /** The Map open when the step was taken: opened instead when `mapId` is gone, as after undoing Add Map. */
+  openMapId: string
   live?: LiveState
 }
 
-/** DM Screen state outside PrepState that Revert discards. */
+/** DM Screen state of one Map outside PrepState that Revert discards. */
 interface LiveState {
   revealedAreaIds: string[]
   viewport: ViewportPosition
@@ -341,8 +370,22 @@ interface LiveState {
 }
 
 /**
- * What the Player Screen shows: the DM Screen's state at the last Send (ADR 0006). Effect Markers are not in it:
- * players always see the current ones (ADR 0008).
+ * One Map's state outside undo: its Reveal State, its Player Viewport and Player Screen grid overlay, and its last Send.
+ * Kept for a deleted Map too, so undo brings it back as it was, and players keep seeing a deleted shown Map until the
+ * next Send.
+ */
+interface MapLive {
+  /** Ids of revealed Areas. Kept out of PrepState so undo never re-hides anything. */
+  revealed: Set<string>
+  viewport: ViewportPosition
+  gridOverlay: boolean
+  /** The Map's last Send, so its Unsent Changes are counted against it; null until it is first Sent. */
+  sent: SentState | null
+}
+
+/**
+ * What the Player Screen shows: the shown Map's state at its last Send (ADR 0006). Effect Markers are not in it:
+ * players always see the shown Map's current ones (ADR 0008).
  */
 interface SentState {
   calibration: Calibration
@@ -356,20 +399,28 @@ interface SentState {
   tokens: Token[]
 }
 
-/** The JSON part of a `.dndsplit` file. */
+/** A Map's `MapLive` as the Project file stores it. */
+interface SavedMapLive {
+  revealedAreaIds: string[]
+  viewport: ViewportPosition
+  gridOverlay: boolean
+  sent: SentState | null
+}
+
+/** The JSON part of a `.dndsplit` file (format 18, ADR-0029). */
 interface SavedState {
   projectName: string
-  /** Null without a Map. */
-  mapId: string | null
   prep: PrepState
-  revealedAreaIds: string[]
+  /** Each Map's state outside undo, by Map id: every Map in `prep`, and the shown Map even when deleted. */
+  mapLive: Record<string, SavedMapLive>
+  openMapId: string
+  /** The Map players see, or null while the Player Screen is black. */
+  shownMapId: string | null
   display: DisplaySettings
-  viewport: ViewportPosition
-  gridOverlay: { dm: boolean; player: boolean }
+  /** The DM Screen's grid overlay; each Map keeps the Player Screen's. */
+  dmGridOverlay: boolean
   idCounter: number
-  /** The last Send, so reopening restores what players had seen; null if nothing was Sent. */
-  sent: SentState | null
-  /** The Stat Block copies the Tokens were placed with, live and Sent, by copy id. */
+  /** The Stat Block copies the Tokens were placed with, live and Sent, on every Map, by copy id. */
   statBlocks: Record<string, ProjectStatBlock>
   /** The Recent Spells' names, most recent first (format 12). */
   recentSpells: string[]
@@ -387,6 +438,53 @@ export interface SessionOptions {
 
 const rollD20 = () => 1 + Math.floor(Math.random() * 20)
 
+/** The id of the blank Map a Project holds before its first import. */
+const BLANK_MAP_ID = ''
+
+/**
+ * Commands on the Project's own parts (Combat, PCs, lair actions): their undo steps touch no Map, so undoing them
+ * leaves the open Map open. HP changes touch the Map of their Token instead (see `touchedMap`).
+ */
+const PROJECT_EDITS = new Set<Command['type']>([
+  'startCombat',
+  'endCombat',
+  'addToCombat',
+  'removeCombatant',
+  'setInitiative',
+  'moveCombatant',
+  'moveGroup',
+  'nextTurn',
+  'previousTurn',
+  'groupCombatants',
+  'joinGroup',
+  'leaveGroup',
+  'ungroup',
+  'renameGroup',
+  'setHealthHidden',
+  'setFriendly',
+  'setGroupFriendly',
+  'addPc',
+  'renamePc',
+  'setPcColour',
+  'removePc',
+  'setReactionUsed',
+  'setLegendaryActionsUsed',
+  'setLairUsed',
+  'addLairAction',
+  'updateLairAction',
+  'removeLairAction',
+  'addCondition',
+  'removeCondition',
+  'setConditionDuration',
+  'setConcentration',
+  'clearConcentration',
+  'setConcentrationDuration',
+  'loseConcentration',
+  'dismissConcentrationNotice',
+  'renameMap',
+  'reorderMaps',
+])
+
 export class Session {
   private readonly rollD20: () => number
 
@@ -395,24 +493,23 @@ export class Session {
   }
 
   private projectName = 'Untitled'
-  /** Set once a Map is imported; a new one for each Map imported. */
-  private mapId: string | null = null
   /**
-   * Map Piece images by id, a content hash. Kept out of PrepState so undo never copies image bytes; only ever added to
-   * while the Project is open, so undo and Revert can always bring back a removed Map Piece. Saving drops the unused.
+   * Map Piece images by id, a content hash, for every Map. Kept out of PrepState so undo never copies image bytes;
+   * only ever added to while the Project is open, so undo and Revert can always bring back a removed Map Piece or Map.
+   * Saving drops the unused.
    */
   private mapImages = new Map<string, StoredMapImage>()
-  private prep: PrepState = emptyPrep({ ...DEFAULT_CALIBRATION })
-  /** Ids of revealed Areas. Kept out of PrepState so undo never re-hides anything. */
-  private revealed = new Set<string>()
+  private prep: PrepState = emptyPrep()
+  /** The Map the DM Screen shows and edits (ADR-0029); every Map-level command acts on it. */
+  private openMapId = BLANK_MAP_ID
+  /** The Map players see: the one last Sent, or null while the Player Screen is black. May have been deleted since. */
+  private shownMapId: string | null = null
+  /** Each Map's Reveal State, Player Viewport, player grid overlay and last Send, by Map id (see `MapLive`). */
+  private mapLive = new Map<string, MapLive>([[BLANK_MAP_ID, newLive()]])
   private display: DisplaySettings = { ...DEFAULT_DISPLAY }
-  private viewportSquare = { col: 0, row: 0 }
-  private viewportRotation: Rotation = 0
-  private viewportZoom = 1
-  private gridOverlay = { dm: true, player: false }
+  /** The DM Screen's grid overlay, the same on every Map. */
+  private dmGridOverlay = true
   private idCounter = 0
-  /** Null until the first Send, and again after a new Map is imported. */
-  private sent: SentState | null = null
   /**
    * The Effect Marker the DM is dragging, as players see it (ADR 0008), or null. Transient: kept out of PrepState,
    * Unsent Changes, the DM Screen model and the saved Project.
@@ -427,28 +524,57 @@ export class Session {
   /** Map Piece images' pixels by image id, for sampling the Backdrop colour; provided by the DM Screen, never saved. */
   private mapPixels = new Map<string, MapPixels>()
   /**
-   * Token Images by id, a content hash. Kept out of PrepState so undo never copies image bytes; only ever added to
-   * while the Project is open, so undo can always bring back a Token's image. Saving drops the unused ones.
+   * Token Images by id, a content hash, one pool for every Map. Kept out of PrepState so undo never copies image bytes;
+   * only ever added to while the Project is open, so undo can always bring back a Token's image. Saving drops the
+   * unused ones.
    */
   private tokenImages = new Map<string, Uint8Array>()
   /**
-   * The Stat Block copies Tokens were placed with, by copy id, a content hash: Tokens placed from the same unchanged
-   * Stat Block share one copy, and editing it in the Library makes a new copy for the Tokens placed after. Kept out
-   * of PrepState for the same reason as `tokenImages`: undo never loses the Stat Block of a Token that Revert or redo
-   * can bring back.
+   * The Stat Block copies Tokens were placed with, by copy id, a content hash, one pool for every Map: Tokens placed
+   * from the same unchanged Stat Block share one copy, and editing it in the Library makes a new copy for the Tokens
+   * placed after. Kept out of PrepState for the same reason as `tokenImages`: undo never loses the Stat Block of a
+   * Token that Revert or redo can bring back.
    */
   private statBlocks = new Map<string, ProjectStatBlock>()
   /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
   private recentSpells: string[] = []
-  /**
-   * The Project's copy of every Custom Condition its Combatants were given (ADR-0025), so it carries them to another
-   * Library. Kept out of undo, like `statBlocks`, and never trimmed: the Combat that used them may be over.
-   */
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
   /** The selection the last command nudged, while a run of arrow-key moves goes on; any other command ends the run. */
   private nudgeRun: string | null = null
+
+  /** The open Map. */
+  private get map(): MapState {
+    return this.prep.maps.find((m) => m.id === this.openMapId)!
+  }
+
+  /** The open Map's state outside undo. */
+  private get view(): MapLive {
+    return this.liveOf(this.openMapId)
+  }
+
+  private liveOf(mapId: string): MapLive {
+    let live = this.mapLive.get(mapId)
+    if (!live) this.mapLive.set(mapId, (live = newLive()))
+    return live
+  }
+
+  /** Whether a Map was imported: before that the Project holds only its blank Map. */
+  private hasMaps(): boolean {
+    return this.prep.maps[0].pieces.length > 0
+  }
+
+  private mapById(id: string): MapState {
+    const map = this.hasMaps() ? this.prep.maps.find((m) => m.id === id) : undefined
+    if (!map) throw new Error(`No Map with id ${id}`)
+    return map
+  }
+
+  /** The last Send of the shown Map: what the Player Screen shows, or null while it is black. */
+  private shownSent(): SentState | null {
+    return this.shownMapId === null ? null : (this.mapLive.get(this.shownMapId)?.sent ?? null)
+  }
 
   /** Applies one command. A command that throws leaves the Project unchanged. */
   dispatch(command: Command): CommandResult {
@@ -463,23 +589,40 @@ export class Session {
   }
 
   /** `continuesRun`: the command is one more nudge in a run, so it joins the run's undo step. */
-  private run(command: Command, continuesRun = false): CommandResult {
-    if (command.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
-    if (command.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
-    if (command.type === 'revert') return this.revert()
+  private run(input: Command, continuesRun = false): CommandResult {
+    if (input.type === 'undo') return this.stepHistory(this.undoStack, this.redoStack)
+    if (input.type === 'redo') return this.stepHistory(this.redoStack, this.undoStack)
+    if (input.type === 'revert') return this.revert()
+    // Importing into a Project that has Maps adds one (ADR-0029) rather than starting over.
+    const command: Command =
+      (input.type === 'importImageMap' || input.type === 'importDd2vtt') && this.hasMaps()
+        ? { type: 'addMap', bytes: input.bytes, format: input.type === 'importDd2vtt' ? 'dd2vtt' : 'image', ...(input.name !== undefined ? { name: input.name } : {}) }
+        : input
     if (!PREP_EDITS.has(command.type)) return this.apply(command)
 
     const before = structuredClone(this.prep)
+    const openBefore = this.openMapId
+    const touched = this.touchedMap(command)
     let result: CommandResult
     try {
       this.clearNewMarks(command)
       result = this.apply(command)
     } catch (error) {
       this.prep = before
+      this.openMapId = openBefore
       throw error
     }
-    if (!continuesRun) this.pushUndo({ prep: before })
+    // Add Map touches the Map it adds, which only exists now.
+    if (!continuesRun) this.pushUndo({ prep: before, mapId: command.type === 'addMap' ? this.openMapId : touched, openMapId: openBefore })
     return result
+  }
+
+  /** The Map an edit is about to touch, for its undo step (see `HistoryStep.mapId`). */
+  private touchedMap(command: Command): string | null {
+    if (command.type === 'removeMap') return command.mapId
+    if (command.type === 'changeHp' || command.type === 'setHp') return this.mapOfToken(command.tokenId)?.id ?? null
+    if (command.type === 'removeEffectMarker') return this.mapOfMarker(command.markerId)?.id ?? this.openMapId
+    return PROJECT_EDITS.has(command.type) ? null : this.openMapId
   }
 
   /** A monster that joined by itself (ADR-0015) stops being marked new once the DM changes it or its Token. */
@@ -499,71 +642,73 @@ export class Session {
   }
 
   /**
-   * Discards exactly the Unsent Changes, as one undo step, so the DM Screen shows players' view again. Area names,
-   * which players never see, and Effect Markers, which players already see as they are (ADR 0008), stay as they
-   * are. Does nothing before the first Send or when nothing is unsent.
+   * Discards exactly the open Map's Unsent Changes, as one undo step, so the DM Screen shows players' view of it again.
+   * Area names, which players never see, and Effect Markers, which players already see as they are (ADR 0008), stay as
+   * they are. Does nothing before the Map's first Send or when nothing of it is unsent.
    */
   private revert(): CommandResult {
-    const sent = this.sent
-    if (!sent || this.unsentChanges().count === 0) return {}
-    const before: HistoryStep = { prep: structuredClone(this.prep), live: this.liveState() }
-    this.restore({
-      prep: structuredClone({
-        calibration: sent.calibration,
-        pieces: sent.pieces,
-        areas: revertedAreas(this.prep.areas, sent.areas),
-        markers: this.prep.markers,
-        ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
-        tokens: revertedTokens(this.prep.tokens, sent.tokens),
-        // The tracker is live (ADR-0013), so Revert leaves it, less any Combatant whose Token is gone again.
-        combat: this.prep.combat,
-        pcs: this.prep.pcs,
-        lairActions: this.prep.lairActions,
-        tokenHp: this.prep.tokenHp,
-      }),
-      live: { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay },
+    const sent = this.view.sent
+    const unsent = this.unsentChanges()
+    if (!sent || unsent.count - (unsent.otherMapShown ? 1 : 0) === 0) return {}
+    const map = this.map
+    const before: HistoryStep = { prep: structuredClone(this.prep), mapId: map.id, openMapId: map.id, live: this.liveState(map.id) }
+    const reverted: MapState = structuredClone({
+      id: map.id,
+      name: map.name,
+      calibration: sent.calibration,
+      pieces: sent.pieces,
+      areas: revertedAreas(map.areas, sent.areas),
+      markers: map.markers,
+      ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
+      tokens: revertedTokens(map.tokens, sent.tokens),
+      // The tracker is live (ADR-0013), so Revert leaves HP, and the Combat less any Combatant whose Token is gone again.
+      tokenHp: map.tokenHp,
     })
+    this.prep.maps = this.prep.maps.map((m) => (m === map ? reverted : m))
+    this.restoreLive(map.id, { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay })
     this.dropCombatantsWithoutTokens()
     this.pushUndo(before)
     return {}
   }
 
-  private liveState(): LiveState {
-    return {
-      revealedAreaIds: [...this.revealed],
-      viewport: this.viewportPosition(),
-      gridOverlay: this.gridOverlay.player,
-    }
+  private liveState(mapId: string): LiveState {
+    const live = this.liveOf(mapId)
+    return { revealedAreaIds: [...live.revealed], viewport: { ...live.viewport }, gridOverlay: live.gridOverlay }
   }
 
-  private restore(step: HistoryStep) {
-    this.prep = step.prep
-    if (!step.live) return
-    this.revealed = new Set(step.live.revealedAreaIds)
-    this.viewportSquare = { col: step.live.viewport.col, row: step.live.viewport.row }
-    this.viewportRotation = step.live.viewport.rotation
-    this.viewportZoom = step.live.viewport.zoom
-    this.gridOverlay.player = step.live.gridOverlay
+  private restoreLive(mapId: string, state: LiveState) {
+    const live = this.liveOf(mapId)
+    live.revealed = new Set(state.revealedAreaIds)
+    live.viewport = { ...state.viewport }
+    live.gridOverlay = state.gridOverlay
   }
 
   /** Serialises the Project to `.dndsplit` bytes. Undo history is not saved. */
   save(): Uint8Array {
+    const saved = (id: string, map: MapState | undefined): SavedMapLive => {
+      const live = this.liveOf(id)
+      const revealedAreaIds = [...live.revealed].filter((a) => map?.areas.some((x) => x.id === a))
+      return { revealedAreaIds, viewport: { ...live.viewport }, gridOverlay: live.gridOverlay, sent: live.sent }
+    }
+    const mapLive: Record<string, SavedMapLive> = {}
+    for (const map of this.prep.maps) mapLive[map.id] = saved(map.id, map)
+    if (this.shownMapId !== null && !mapLive[this.shownMapId]) mapLive[this.shownMapId] = saved(this.shownMapId, undefined)
     const state: SavedState = {
       projectName: this.projectName,
-      mapId: this.mapId,
       prep: this.prep,
-      revealedAreaIds: [...this.revealed].filter((id) => this.prep.areas.some((a) => a.id === id)),
+      mapLive,
+      openMapId: this.openMapId,
+      shownMapId: this.shownMapId,
       display: this.display,
-      viewport: this.viewportPosition(),
-      gridOverlay: this.gridOverlay,
+      dmGridOverlay: this.dmGridOverlay,
       idCounter: this.idCounter,
-      sent: this.sent,
       statBlocks: {},
       recentSpells: [...this.recentSpells],
       customConditions: this.customConditions(),
     }
+    const sents = Object.values(mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
     // Only what a Token uses is saved: Stat Blocks of deleted Tokens and images no Token shows any more are dropped.
-    const tokens = [...this.prep.tokens, ...(this.sent?.tokens ?? [])]
+    const tokens = [...this.prep.maps.flatMap((m) => m.tokens), ...sents.flatMap((s) => s.tokens)]
     for (const { statBlockCopyId } of tokens) state.statBlocks[statBlockCopyId] = this.statBlocks.get(statBlockCopyId)!
     const tokenImages: Record<string, Uint8Array> = {}
     for (const { imageId } of tokens) {
@@ -571,7 +716,7 @@ export class Session {
       if (bytes) tokenImages[imageId] = bytes
     }
     const mapImages: Record<string, StoredMapImage> = {}
-    for (const { imageId } of [...this.prep.pieces, ...(this.sent?.pieces ?? [])]) mapImages[imageId] = this.mapImages.get(imageId)!
+    for (const { imageId } of [...this.prep.maps.flatMap((m) => m.pieces), ...sents.flatMap((s) => s.pieces)]) mapImages[imageId] = this.mapImages.get(imageId)!
     return writeProjectFile(state, mapImages, tokenImages)
   }
 
@@ -579,24 +724,24 @@ export class Session {
     const { state, mapImages, tokenImages } = readProjectFile<SavedState>(bytes)
     const session = new Session(options)
     for (const [id, image] of Object.entries(mapImages)) session.mapImages.set(id, { ...readImageInfo(image), bytes: image })
-    for (const piece of [...state.prep.pieces, ...(state.sent?.pieces ?? [])]) {
+    const sents = Object.values(state.mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
+    for (const piece of [...state.prep.maps.flatMap((m) => m.pieces), ...sents.flatMap((s) => s.pieces)]) {
       if (!session.mapImages.has(piece.imageId)) throw new Error(`Project file is missing the image of Map Piece ${piece.name}`)
     }
-    session.mapId = state.mapId
     session.projectName = state.projectName
     session.prep = state.prep
-    session.revealed = new Set(state.revealedAreaIds)
+    session.openMapId = state.prep.maps.some((m) => m.id === state.openMapId) ? state.openMapId : state.prep.maps[0].id
+    session.shownMapId = state.shownMapId
+    session.mapLive = new Map(
+      Object.entries(state.mapLive).map(([id, l]) => [id, { revealed: new Set(l.revealedAreaIds), viewport: { ...l.viewport }, gridOverlay: l.gridOverlay, sent: l.sent }]),
+    )
     session.display = state.display
-    session.viewportSquare = { col: state.viewport.col, row: state.viewport.row }
-    session.viewportRotation = state.viewport.rotation
-    session.viewportZoom = state.viewport.zoom
-    session.gridOverlay = state.gridOverlay
+    session.dmGridOverlay = state.dmGridOverlay
     session.idCounter = state.idCounter
-    session.sent = state.sent
     session.tokenImages = new Map(Object.entries(tokenImages))
     session.statBlocks = new Map(Object.entries(state.statBlocks))
     session.recentSpells = [...state.recentSpells]
-    for (const t of [...session.prep.tokens, ...(session.sent?.tokens ?? [])]) {
+    for (const t of [...session.prep.maps.flatMap((m) => m.tokens), ...sents.flatMap((s) => s.tokens)]) {
       if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
       // A Token whose image is missing from the file is drawn as a plain circle.
       if (t.imageId && !session.tokenImages.has(t.imageId)) delete t.imageId
@@ -629,12 +774,17 @@ export class Session {
     return this.mapImages.get(imageId)?.bytes ?? null
   }
 
+  /** Undoes or redoes one step, first opening the Map it touched (ADR-0029). */
   private stepHistory(from: HistoryStep[], to: HistoryStep[]): CommandResult {
     const target = from.pop()
     if (target) {
-      to.push({ prep: this.prep, ...(target.live ? { live: this.liveState() } : {}) })
+      const live = target.live && target.mapId !== null ? { live: this.liveState(target.mapId) } : {}
+      to.push({ prep: this.prep, mapId: target.mapId, openMapId: this.openMapId, ...live })
       const shown = this.prep.combat?.shownIds ?? []
-      this.restore(target)
+      this.prep = target.prep
+      const exists = (id: string | null): id is string => id !== null && this.prep.maps.some((m) => m.id === id)
+      this.openMapId = [target.mapId, this.openMapId, target.openMapId].find(exists) ?? this.prep.maps[0].id
+      if (target.live && target.mapId !== null) this.restoreLive(target.mapId, target.live)
       // A step taken before a Map Piece's pixels arrived holds the colour sampled without them.
       this.resampleBackdrop()
       // Undo never takes a card off the Turn Order Strip while its Combatant fights on: players have seen it.
@@ -647,10 +797,10 @@ export class Session {
     return {}
   }
 
-  /** Marks the cards players can see now as shown (ADR-0015): monster Combatants whose Sent Token they see. */
+  /** Marks the cards players can see now as shown (ADR-0015): monster Combatants whose Token on the shown Map they see. */
   private markShownCards() {
     const combat = this.prep.combat
-    const sent = this.sent
+    const sent = this.shownSent()
     if (!combat || !sent) return
     const revealed = new Set(sent.revealedAreaIds)
     const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration)).map((t) => t.id))
@@ -670,6 +820,36 @@ export class Session {
         this.newProject(parsed.image, parsed.calibration, command.name)
         return {}
       }
+      case 'addMap':
+        return { createdId: this.addMap(command.bytes, command.format ?? 'image', command.name) }
+      case 'renameMap': {
+        const name = command.name.trim()
+        if (!name) throw new Error('A Map needs a name')
+        this.mapById(command.mapId).name = name
+        return {}
+      }
+      case 'reorderMaps': {
+        const map = this.mapById(command.mapId)
+        if (!Number.isFinite(command.toIndex)) throw new Error('A Map moves to a place in the order')
+        const others = this.prep.maps.filter((m) => m !== map)
+        others.splice(Math.max(0, Math.min(others.length, Math.round(command.toIndex))), 0, map)
+        this.prep.maps = others
+        return {}
+      }
+      case 'removeMap': {
+        const map = this.mapById(command.mapId)
+        if (this.prep.maps.length === 1) throw new Error('A Project keeps at least one Map')
+        const index = this.prep.maps.indexOf(map)
+        this.prep.maps = this.prep.maps.filter((m) => m !== map)
+        if (this.openMapId === map.id) this.openMapId = (this.prep.maps[index] ?? this.prep.maps[index - 1]).id
+        // Its Tokens' Combatants go with them; players keep seeing it, if it is the shown Map, until the next Send.
+        this.dropCombatantsWithoutTokens()
+        return {}
+      }
+      case 'openMap':
+        this.openMapId = this.mapById(command.mapId).id
+        this.fillMissingBackdrops()
+        return {}
       case 'addMapPiece':
         return { createdId: this.addMapPiece(command.bytes, command.format, command.name) }
       case 'moveMapPiece': {
@@ -684,19 +864,19 @@ export class Session {
         if (![0, 90, 180, 270].includes(command.rotation)) throw new Error('A Map Piece turns in steps of 90°')
         const centre = this.pieceCentre(piece)
         piece.rotation = command.rotation
-        Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), this.prep.calibration, centre))
+        Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), this.map.calibration, centre))
         return {}
       }
       case 'reorderMapPiece': {
         const piece = this.mapPiece(command.mapPieceId)
-        const others = this.prep.pieces.filter((p) => p !== piece)
-        this.prep.pieces = command.to === 'front' ? [...others, piece] : [piece, ...others]
+        const others = this.map.pieces.filter((p) => p !== piece)
+        this.map.pieces = command.to === 'front' ? [...others, piece] : [piece, ...others]
         return {}
       }
       case 'removeMapPiece': {
         const piece = this.mapPiece(command.mapPieceId)
-        if (this.prep.pieces.length === 1) throw new Error('A Map keeps at least one Map Piece; Import Map starts over with another')
-        this.prep.pieces = this.prep.pieces.filter((p) => p !== piece)
+        if (this.map.pieces.length === 1) throw new Error('A Map keeps at least one Map Piece; Import Map starts over with another')
+        this.map.pieces = this.map.pieces.filter((p) => p !== piece)
         this.resampleBackdrop()
         return {}
       }
@@ -707,8 +887,8 @@ export class Session {
         if (!(command.squares > 0)) throw new Error('Squares between corners must be positive')
         const piece = this.pieceToCalibrate(command.mapPieceId, command.a)
         // The corners are clicked on the Map; the piece's Calibration is in its own image's pixels.
-        const a = mapToPiece(command.a, piece, this.prep.calibration)
-        const b = mapToPiece(command.b, piece, this.prep.calibration)
+        const a = mapToPiece(command.a, piece, this.map.calibration)
+        const b = mapToPiece(command.b, piece, this.map.calibration)
         const span = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))
         this.calibratePiece(piece, { pixelsPerSquare: span / command.squares, offsetX: a.x, offsetY: a.y })
         return {}
@@ -721,7 +901,7 @@ export class Session {
       case 'addArea': {
         const area: Area = { id: this.newId('area'), name: command.name, shapes: command.shapes.map((s) => this.makeShape(s)) }
         if (command.inverse) area.inverse = true
-        this.prep.areas.push(area)
+        this.map.areas.push(area)
         return { createdId: area.id }
       }
       case 'renameArea':
@@ -730,7 +910,7 @@ export class Session {
       case 'removeArea':
         this.area(command.areaId)
         // Its Reveal State stays put, so undoing the delete restores what players had seen.
-        this.prep.areas = this.prep.areas.filter((a) => a.id !== command.areaId)
+        this.map.areas = this.map.areas.filter((a) => a.id !== command.areaId)
         return {}
       case 'setAreaInverse': {
         const area = this.area(command.areaId)
@@ -769,16 +949,19 @@ export class Session {
         // Only a marker that can be placed uses up an id.
         marker.id = this.reservedMarkerId ?? this.newId('marker')
         this.reservedMarkerId = null
-        this.prep.markers.push(marker)
+        this.map.markers.push(marker)
         return { createdId: marker.id }
       }
       case 'updateEffectMarker':
         this.applyMarkerChanges(this.marker(command.markerId), command.changes)
         return {}
-      case 'removeEffectMarker':
-        this.marker(command.markerId)
-        this.prep.markers = this.prep.markers.filter((m) => m.id !== command.markerId)
+      case 'removeEffectMarker': {
+        // On any Map: a Concentrating caster's markers are offered for removal wherever they are (ADR-0029).
+        const map = this.mapOfMarker(command.markerId)
+        if (!map) throw new Error(`No Effect Marker with id ${command.markerId}`)
+        map.markers = map.markers.filter((m) => m.id !== command.markerId)
         return {}
+      }
       case 'addToken': {
         const tokenId = this.addToken(command.statBlock, command.tokenImage, command.at, command.offGrid)
         // During Combat it joins at once (ADR-0015), marked new until the DM changes it.
@@ -793,7 +976,7 @@ export class Session {
       case 'moveToken': {
         const token = this.token(command.tokenId)
         const from = token.centre
-        token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.prep.calibration)
+        token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.map.calibration)
         delete token.path
         // A drag counts as the shortest Square route from where it started (ADR-0026).
         this.countMove(token, [from, token.centre])
@@ -810,16 +993,16 @@ export class Session {
         return {}
       case 'removeToken':
         this.token(command.tokenId)
-        this.prep.tokens = this.prep.tokens.filter((t) => t.id !== command.tokenId)
+        this.map.tokens = this.map.tokens.filter((t) => t.id !== command.tokenId)
         this.dropCombatantsWithoutTokens()
-        delete this.prep.tokenHp[command.tokenId]
+        delete this.map.tokenHp[command.tokenId]
         return {}
       case 'startCombat':
         return this.startCombat(command)
       case 'endCombat':
         this.combat()
         this.prep.combat = null
-        delete this.prep.endedMarkers
+        for (const map of this.prep.maps) delete map.endedMarkers
         return {}
       case 'addToCombat':
         if (command.lair) delete this.combat().lairOut
@@ -977,15 +1160,15 @@ export class Session {
       }
       case 'changeHp': {
         if (!Number.isInteger(command.delta)) throw new Error('Damage and healing must be whole numbers')
-        this.prep.tokenHp[command.tokenId] = applyHpChange(this.tokenHp(this.token(command.tokenId)), command.delta)
+        this.mapOfToken(command.tokenId)!.tokenHp[command.tokenId] = applyHpChange(this.tokenHp(this.anyToken(command.tokenId)), command.delta)
         this.afterHpChange(command.tokenId, -command.delta)
         return {}
       }
       case 'setHp': {
-        const hp = { ...this.tokenHp(this.token(command.tokenId)), ...command.hp }
+        const hp = { ...this.tokenHp(this.anyToken(command.tokenId)), ...command.hp }
         if (![hp.current, hp.max, hp.temp].every((v) => Number.isInteger(v) && v >= 0)) throw new Error('HP must be a whole number, 0 or more')
         if (hp.max < 1) throw new Error('Max HP must be at least 1')
-        this.prep.tokenHp[command.tokenId] = { ...hp, current: Math.min(hp.current, hp.max) }
+        this.mapOfToken(command.tokenId)!.tokenHp[command.tokenId] = { ...hp, current: Math.min(hp.current, hp.max) }
         this.afterHpChange(command.tokenId, 0)
         return {}
       }
@@ -1073,11 +1256,11 @@ export class Session {
         this.inProgress = command.inProgress && this.resolveInProgress(command.inProgress)
         return {}
       case 'movePlayerViewport':
-        this.viewportSquare = this.squarePosition(toSquares(command.topLeft, this.prep.calibration))
+        this.moveViewportTo(this.squarePosition(toSquares(command.topLeft, this.map.calibration)))
         return {}
       case 'rotatePlayerViewport': {
         const r = this.liveViewportView().mapRect
-        this.viewportRotation = command.rotation
+        this.view.viewport.rotation = command.rotation
         this.centreViewportOn({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
         return {}
       }
@@ -1086,17 +1269,17 @@ export class Session {
         return {}
       case 'zoomPlayerViewport': {
         const r = this.liveViewportView().mapRect
-        this.viewportZoom = clampZoom(command.zoom, this.minZoom())
-        if (isTableScale(this.viewportZoom)) this.viewportZoom = 1
+        this.view.viewport.zoom = clampZoom(command.zoom, this.minZoom())
+        if (isTableScale(this.view.viewport.zoom)) this.view.viewport.zoom = 1
         this.centreViewportOn({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
         return {}
       }
       case 'fitPlayerViewportToMap': {
         const fit = this.fitZoom()
-        const edge = this.mapEdge(this.prep.pieces, this.prep.calibration)
+        const edge = this.mapEdge(this.map.pieces, this.map.calibration)
         if (fit === null || !edge) throw new Error('Import a Map first')
-        this.viewportZoom = clampZoom(fit, this.minZoom())
-        if (isTableScale(this.viewportZoom)) this.viewportZoom = 1
+        this.view.viewport.zoom = clampZoom(fit, this.minZoom())
+        if (isTableScale(this.view.viewport.zoom)) this.view.viewport.zoom = 1
         this.centreViewportOn({ x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 })
         return {}
       }
@@ -1127,7 +1310,8 @@ export class Session {
         this.display = { ...this.display, stripEdge: oppositeEdge(stripEdgeOf(this.display)) }
         return {}
       case 'setGridOverlay':
-        this.gridOverlay[command.screen] = command.visible
+        if (command.screen === 'dm') this.dmGridOverlay = command.visible
+        else this.view.gridOverlay = command.visible
         return {}
       case 'addRecentSpell':
         if (!command.name.trim()) throw new Error('A Spell needs a name')
@@ -1135,12 +1319,12 @@ export class Session {
         return {}
       case 'setBackdropColour':
         if (!isBackdropColour(command.colour)) throw new Error('Backdrop colour must look like #rrggbb')
-        this.prep.backdrop = { colour: command.colour.toLowerCase(), custom: true }
+        this.map.backdrop = { colour: command.colour.toLowerCase(), custom: true }
         return {}
       case 'resetBackdropColour': {
-        const colour = this.sampleBackdrop(this.prep.pieces, this.prep.calibration)
+        const colour = this.sampleBackdrop(this.map.pieces, this.map.calibration)
         if (!colour) throw new Error('The Map image is still loading; try again in a moment')
-        this.prep.backdrop = { colour }
+        this.map.backdrop = { colour }
         return {}
       }
       case 'provideMapPixels':
@@ -1150,18 +1334,21 @@ export class Session {
         this.fillMissingBackdrops()
         return {}
       case 'send':
-        this.sent = this.snapshotForSend()
+        // Players switch to the open Map, if they saw another (ADR-0029).
+        this.view.sent = this.snapshotForSend()
+        this.shownMapId = this.openMapId
         // Players see each Path once, on this Send (ADR-0026).
-        for (const t of this.prep.tokens) delete t.path
+        for (const t of this.map.tokens) delete t.path
         return {}
       case 'blackOutPlayerScreen':
-        this.sent = null
+        for (const live of this.mapLive.values()) live.sent = null
+        this.shownMapId = null
         return {}
       case 'setRevealed':
         command.areaIds.forEach((id) => this.area(id))
         for (const id of command.areaIds) {
-          if (command.revealed) this.revealed.add(id)
-          else this.revealed.delete(id)
+          if (command.revealed) this.view.revealed.add(id)
+          else this.view.revealed.delete(id)
         }
         return {}
       default:
@@ -1191,51 +1378,52 @@ export class Session {
    * never a step of its own.
    */
   private resampleBackdrop() {
-    if (this.prep.backdrop?.custom) return
-    const colour = this.sampleBackdrop(this.prep.pieces, this.prep.calibration)
-    if (colour) this.prep.backdrop = { colour }
+    if (this.map.backdrop?.custom) return
+    const colour = this.sampleBackdrop(this.map.pieces, this.map.calibration)
+    if (colour) this.map.backdrop = { colour }
   }
 
   /**
-   * Samples a Backdrop colour wherever there is none yet: a Map just imported, or a Project saved before Backdrops
-   * existed. The last Send gets one sampled with its own Calibration, so this never makes an Unsent Change.
+   * Samples a Backdrop colour wherever there is none yet: a Map just imported or opened, or a Project saved before
+   * Backdrops existed. Each Map's last Send gets one sampled with its own Calibration, so this never makes an Unsent Change.
    */
   private fillMissingBackdrops() {
-    if (!this.prep.backdrop) {
-      const colour = this.sampleBackdrop(this.prep.pieces, this.prep.calibration)
-      if (colour) this.prep.backdrop = { colour }
+    if (!this.map.backdrop) {
+      const colour = this.sampleBackdrop(this.map.pieces, this.map.calibration)
+      if (colour) this.map.backdrop = { colour }
     }
-    if (this.sent && !this.sent.backdrop) {
-      const colour = this.sampleBackdrop(this.sent.pieces, this.sent.calibration)
-      if (colour) this.sent.backdrop = { colour }
+    for (const { sent } of this.mapLive.values()) {
+      if (!sent || sent.backdrop) continue
+      const colour = this.sampleBackdrop(sent.pieces, sent.calibration)
+      if (colour) sent.backdrop = { colour }
     }
   }
 
   /** The DM Screen's state as players would see it if Sent now. */
   private snapshotForSend(): SentState {
     return structuredClone({
-      calibration: this.prep.calibration,
-      pieces: this.prep.pieces,
-      areas: this.prep.areas,
-      revealedAreaIds: [...this.revealed],
+      calibration: this.map.calibration,
+      pieces: this.map.pieces,
+      areas: this.map.areas,
+      revealedAreaIds: [...this.view.revealed],
       viewport: this.viewportPosition(),
-      gridOverlay: this.gridOverlay.player,
-      ...(this.prep.backdrop ? { backdrop: this.prep.backdrop } : {}),
-      tokens: this.prep.tokens,
+      gridOverlay: this.view.gridOverlay,
+      ...(this.map.backdrop ? { backdrop: this.map.backdrop } : {}),
+      tokens: this.map.tokens,
     })
   }
 
   /** Where the DM Screen's Player Viewport is, in the shape a Send and the Project file store it. */
   private viewportPosition(): ViewportPosition {
-    return { ...this.viewportSquare, rotation: this.viewportRotation, zoom: this.viewportZoom }
+    return { ...this.view.viewport }
   }
 
   /**
-   * What the Player Screen shows: the last Send plus the current Effect Markers, or null (black) before the first
-   * Send, so Effect Markers appear only once there is a Map to show them on.
+   * What the Player Screen shows: the shown Map's last Send plus its current Effect Markers, or null (black) before the
+   * first Send, so Effect Markers appear only once there is a Map to show them on.
    */
   playerModel(): PlayerScreenModel | null {
-    const sent = this.sent
+    const sent = this.shownSent()
     if (!sent) return null
     // The display describes the physical Player Display, so it applies at once rather than on Send.
     const squarePx = squarePxFor(this.display)
@@ -1244,7 +1432,7 @@ export class Session {
     const conditions = this.combatConditions(new Set(tokens.map((t) => t.id)))
     const tokenViews = tokens.map((t) => this.playerTokenWithMarks(t, sent.calibration))
     return {
-      map: this.mapInfo(sent.pieces, sent.calibration),
+      map: this.mapInfo(this.shownMapId!, sent.pieces, sent.calibration),
       calibration: { ...sent.calibration },
       viewport: viewportView(sent.calibration, sent.viewport, this.display),
       display: { ...this.display, squarePx, scale: squarePx / sent.calibration.pixelsPerSquare },
@@ -1276,7 +1464,7 @@ export class Session {
     const active = activeCombatant(combat)
     const seen = combat.combatants.filter((c) => c.kind !== 'monster' || shown.has(c.id))
     // Drawn as Sent, like the Map: a monster by the Token Label players last saw.
-    const names = new Map(seen.map((c) => [c.id, c.kind === 'monster' ? (sent.get(c.tokenId)?.label ?? this.token(c.tokenId).label) : this.combatantFacts(c).name]))
+    const names = new Map(seen.map((c) => [c.id, c.kind === 'monster' ? (sent.get(c.tokenId)?.label ?? this.anyToken(c.tokenId).label) : this.combatantFacts(c).name]))
     const groupOf = (id: string) => {
       const c = combat.combatants.find((x) => x.id === id)
       return (c?.kind === 'monster' && c.groupId) || null
@@ -1306,11 +1494,16 @@ export class Session {
     return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, size: this.display.stripSize ?? 1, combatants, groups }
   }
 
-  /** The current Effect Markers with the in-progress one in its place (or added last), less those hidden from players. */
+  /**
+   * The shown Map's current Effect Markers (ADR-0029: no other Map's reach players) with the in-progress one in its
+   * place (or added last) while the DM drags on the shown Map, less those hidden from players.
+   */
   private markersPlayersSee(): EffectMarker[] {
-    const dragged = this.inProgress
-    const markers = this.prep.markers.map((m) => (m.id === dragged?.id ? dragged : m))
-    if (dragged && !this.prep.markers.some((m) => m.id === dragged.id)) markers.push(dragged)
+    const shown = this.prep.maps.find((m) => m.id === this.shownMapId)
+    if (!shown) return []
+    const dragged = shown.id === this.openMapId ? this.inProgress : null
+    const markers = shown.markers.map((m) => (m.id === dragged?.id ? dragged : m))
+    if (dragged && !shown.markers.some((m) => m.id === dragged.id)) markers.push(dragged)
     return markers.filter((m) => !m.hiddenFromPlayers)
   }
 
@@ -1335,16 +1528,19 @@ export class Session {
   dmModel(): DmScreenModel {
     return {
       projectName: this.projectName,
-      map: this.mapInfo(this.prep.pieces, this.prep.calibration),
-      calibration: { ...this.prep.calibration },
-      areas: this.prep.areas.map((a) => this.areaView(a)),
-      tokens: this.prep.tokens.map((t) => this.tokenView(t)),
-      effectMarkers: this.prep.markers.map((m) => this.markerView(m, this.prep.calibration)),
+      maps: this.hasMaps() ? this.prep.maps.map((m) => ({ id: m.id, name: m.name, tokenCount: m.tokens.length, areaCount: m.areas.length })) : [],
+      openMapId: this.hasMaps() ? this.openMapId : null,
+      shownMapId: this.shownMapId,
+      map: this.mapInfo(this.map.id, this.map.pieces, this.map.calibration),
+      calibration: { ...this.map.calibration },
+      areas: this.map.areas.map((a) => this.areaView(a)),
+      tokens: this.map.tokens.map((t) => this.tokenView(t)),
+      effectMarkers: this.map.markers.map((m) => this.markerView(m, this.map.calibration)),
       viewport: this.liveViewportView(),
-      playerZoom: { sent: this.sent?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
+      playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
-      gridOverlay: { ...this.gridOverlay },
-      backdrop: { colour: this.prep.backdrop?.colour ?? null, custom: !!this.prep.backdrop?.custom },
+      gridOverlay: { dm: this.dmGridOverlay, player: this.view.gridOverlay },
+      backdrop: { colour: this.map.backdrop?.colour ?? null, custom: !!this.map.backdrop?.custom },
       combat: this.prep.combat && this.combatView(this.prep.combat),
       pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
@@ -1357,13 +1553,14 @@ export class Session {
   }
 
   /**
-   * Compares the DM Screen's state with the last Send, counting only what players would see change. Effect Markers
-   * never count: players already see them (ADR 0008).
+   * Compares the open Map with its last Send, counting only what players would see change, plus one when players see
+   * another Map (ADR-0029). Effect Markers never count: players already see them (ADR 0008).
    */
   private unsentChanges(): UnsentChanges {
     const none: UnsentChanges = {
       count: 0,
       nothingSent: false,
+      otherMapShown: false,
       areaIds: [],
       removed: 0,
       tokenIds: [],
@@ -1374,35 +1571,35 @@ export class Session {
       gridOverlay: false,
       backdrop: false,
     }
-    if (!this.mapId) return none
-    const sent = this.sent
+    if (!this.hasMaps()) return none
+    const sent = this.view.sent
     if (!sent) {
-      // The Player Screen is black, so the Map itself is unsent, plus every Area on it.
-      const areaIds = this.prep.areas.map((a) => a.id)
-      const tokenIds = this.prep.tokens.map((t) => t.id)
+      // Players have never seen this Map, so the Map itself is unsent, plus every Area on it.
+      const areaIds = this.map.areas.map((a) => a.id)
+      const tokenIds = this.map.tokens.map((t) => t.id)
       return { ...none, nothingSent: true, areaIds, tokenIds, count: 1 + areaIds.length + tokenIds.length }
     }
 
     const sentRevealed = new Set(sent.revealedAreaIds)
     const sentAreas = new Map(sent.areas.map((a) => [a.id, a]))
-    const areaIds = this.prep.areas
+    const areaIds = this.map.areas
       .filter((a) => {
         const was = sentAreas.get(a.id)
         return (
           !was ||
-          sentRevealed.has(a.id) !== this.revealed.has(a.id) ||
+          sentRevealed.has(a.id) !== this.view.revealed.has(a.id) ||
           !!was.inverse !== !!a.inverse ||
           !sameJson(was.shapes, a.shapes)
         )
       })
       .map((a) => a.id)
-    const liveAreaIds = new Set(this.prep.areas.map((a) => a.id))
+    const liveAreaIds = new Set(this.map.areas.map((a) => a.id))
     const removed = sent.areas.filter((a) => !liveAreaIds.has(a.id)).length
 
     const sentTokens = new Map(sent.tokens.map((t) => [t.id, t]))
     // A Path counts even where it ends where the Token was: players would see it travel (ADR-0026).
-    const tokenIds = this.prep.tokens.filter((t) => t.path || !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
-    const liveTokenIds = new Set(this.prep.tokens.map((t) => t.id))
+    const tokenIds = this.map.tokens.filter((t) => t.path || !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
+    const liveTokenIds = new Set(this.map.tokens.map((t) => t.id))
     const removedTokens = sent.tokens.filter((t) => !liveTokenIds.has(t.id)).length
 
     // A Map Piece's Calibration counts as calibration; where pieces lie, and which there are, as Map Pieces.
@@ -1410,16 +1607,18 @@ export class Session {
     const placements = (pieces: MapPiece[]) => pieces.map(({ calibration: _calibration, ...placement }) => placement)
     const sentPieceIds = new Set(sent.pieces.map((p) => p.id))
     const calibration =
-      !sameJson(sent.calibration, this.prep.calibration) ||
-      !sameJson(calibrations(sent.pieces.filter((p) => this.prep.pieces.some((q) => q.id === p.id))), calibrations(this.prep.pieces.filter((p) => sentPieceIds.has(p.id))))
-    const mapPieces = !sameJson(placements(sent.pieces), placements(this.prep.pieces))
+      !sameJson(sent.calibration, this.map.calibration) ||
+      !sameJson(calibrations(sent.pieces.filter((p) => this.map.pieces.some((q) => q.id === p.id))), calibrations(this.map.pieces.filter((p) => sentPieceIds.has(p.id))))
+    const mapPieces = !sameJson(placements(sent.pieces), placements(this.map.pieces))
     const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
-    const gridOverlay = sent.gridOverlay !== this.gridOverlay.player
-    const backdrop = (sent.backdrop?.colour ?? null) !== (this.prep.backdrop?.colour ?? null)
-    const flags = [calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
+    const gridOverlay = sent.gridOverlay !== this.view.gridOverlay
+    const backdrop = (sent.backdrop?.colour ?? null) !== (this.map.backdrop?.colour ?? null)
+    const otherMapShown = this.shownMapId !== this.openMapId
+    const flags = [otherMapShown, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {
       count: areaIds.length + removed + tokenIds.length + removedTokens + flags,
       nothingSent: false,
+      otherMapShown,
       areaIds,
       removed,
       tokenIds,
@@ -1432,55 +1631,75 @@ export class Session {
     }
   }
 
+  /** Starts the Project over with one Map, made from an image: the first import (ADR-0029). */
   private newProject(imageBytes: Uint8Array, calibration: Calibration, name?: string) {
     const image = { ...readImageInfo(imageBytes), bytes: imageBytes }
     const imageId = mapImageId(imageBytes)
-    this.mapId = imageId
     this.mapImages = new Map([[imageId, image]])
     this.projectName = name ?? 'Untitled'
-    this.prep = emptyPrep(calibration)
-    // The one Map Piece lies pixel for pixel on the Grid, which is its own Calibration.
-    this.prep.pieces = [{ id: this.newId('mappiece'), name: this.projectName, imageId, calibration: { ...calibration }, col: 0, row: 0, rotation: 0 }]
+    this.prep = { ...emptyPrep(), maps: [this.newMap(imageId, this.projectName, calibration, imageId)] }
+    this.openMapId = imageId
+    this.shownMapId = null
+    this.mapLive = new Map([[imageId, newLive()]])
     this.statBlocks = new Map()
     this.tokenImages = new Map()
     this.recentSpells = []
-    this.revealed = new Set()
-    this.sent = null
     this.undoStack = []
     this.redoStack = []
-    this.viewportSquare = { col: 0, row: 0 }
-    this.viewportRotation = 0
-    this.viewportZoom = 1
     // Re-importing the same image keeps its pixels: the DM Screen already has it, so it would not provide them again.
     const pixels = this.mapPixels.get(imageId)
     this.mapPixels = new Map(pixels ? [[imageId, pixels]] : [])
     this.fillMissingBackdrops()
   }
 
+  /**
+   * Adds a Map to the Project from an image or `.dd2vtt`, as the first import makes one, and opens it (ADR-0029). Its
+   * id is its image's, made unique among every Map the Project has had. Returns its id.
+   */
+  private addMap(bytes: Uint8Array, format: 'image' | 'dd2vtt', name?: string): string {
+    const parsed = format === 'dd2vtt' ? parseDd2vtt(bytes) : { image: bytes, calibration: { ...DEFAULT_CALIBRATION } }
+    const image = { ...readImageInfo(parsed.image), bytes: parsed.image }
+    const imageId = mapImageId(parsed.image)
+    if (!this.mapImages.has(imageId)) this.mapImages.set(imageId, image)
+    let id = imageId
+    for (let n = 2; this.mapLive.has(id) || this.prep.maps.some((m) => m.id === id); n++) id = `${imageId}-${n}`
+    this.prep.maps.push(this.newMap(id, name?.trim() || `Map ${this.prep.maps.length + 1}`, parsed.calibration, imageId))
+    this.mapLive.set(id, newLive())
+    this.openMapId = id
+    this.fillMissingBackdrops()
+    return id
+  }
+
+  /** A Map of one Map Piece, which lies pixel for pixel on the Grid: the Grid is its own Calibration. */
+  private newMap(id: string, name: string, calibration: Calibration, imageId: string): MapState {
+    const piece: MapPiece = { id: this.newId('mappiece'), name, imageId, calibration: { ...calibration }, col: 0, row: 0, rotation: 0 }
+    return { ...emptyMap(id, name, calibration), pieces: [piece] }
+  }
+
   /** Adds a Map Piece just right of the Map, level with its top (ADR-0017). */
   private addMapPiece(bytes: Uint8Array, format: 'image' | 'dd2vtt', name?: string): string {
-    const edge = this.mapEdge(this.prep.pieces, this.prep.calibration)
+    const edge = this.mapEdge(this.map.pieces, this.map.calibration)
     if (!edge) throw new Error('Import a Map first')
-    const grid = this.prep.calibration
+    const grid = this.map.calibration
     const parsed = format === 'dd2vtt' ? parseDd2vtt(bytes) : { image: bytes, calibration: { pixelsPerSquare: grid.pixelsPerSquare, offsetX: 0, offsetY: 0 } }
     const imageId = mapImageId(parsed.image)
     if (!this.mapImages.has(imageId)) this.mapImages.set(imageId, { ...readImageInfo(parsed.image), bytes: parsed.image })
     const calibration = normaliseCalibration(parsed.calibration)
     const piece: MapPiece = {
       id: this.newId('mappiece'),
-      name: name ?? `Map Piece ${this.prep.pieces.length + 1}`,
+      name: name ?? `Map Piece ${this.map.pieces.length + 1}`,
       imageId,
       calibration,
       ...placeRightOf(edge, { calibration }, grid),
       rotation: 0,
     }
-    this.prep.pieces.push(piece)
+    this.map.pieces.push(piece)
     this.resampleBackdrop()
     return piece.id
   }
 
   private mapPiece(id: string): MapPiece {
-    const piece = this.prep.pieces.find((p) => p.id === id)
+    const piece = this.map.pieces.find((p) => p.id === id)
     if (!piece) throw new Error(`No Map Piece with id ${id}`)
     return piece
   }
@@ -1492,16 +1711,16 @@ export class Session {
   /** The middle of a Map Piece's image, in Map pixels. */
   private pieceCentre(piece: MapPiece): Point {
     const image = this.imageOf(piece)
-    return pieceToMap({ x: image.width / 2, y: image.height / 2 }, piece, this.prep.calibration)
+    return pieceToMap({ x: image.width / 2, y: image.height / 2 }, piece, this.map.calibration)
   }
 
   /** The Map Piece a calibration command is for: the one named, else the front one under `at`, else the only one. */
   private pieceToCalibrate(id: string | undefined, at?: Point): MapPiece {
     if (id !== undefined) return this.mapPiece(id)
-    const pieces = this.prep.pieces
+    const pieces = this.map.pieces
     if (pieces.length === 0) throw new Error('Import a Map first')
     if (pieces.length === 1) return pieces[0]
-    const under = at && frontPieceAt(pieces, at, (p) => pieceBounds(p, this.imageOf(p), this.prep.calibration))
+    const under = at && frontPieceAt(pieces, at, (p) => pieceBounds(p, this.imageOf(p), this.map.calibration))
     if (!under) throw new Error('Pick the Map Piece to calibrate')
     return under
   }
@@ -1513,15 +1732,15 @@ export class Session {
    */
   private calibratePiece(piece: MapPiece, input: Calibration) {
     const calibration = normaliseCalibration(input)
-    const grid = this.prep.calibration
-    if (this.prep.pieces.length === 1) {
+    const grid = this.map.calibration
+    if (this.map.pieces.length === 1) {
       const scale = pieceScale(piece, grid)
       const origin = pieceToMap({ x: calibration.offsetX, y: calibration.offsetY }, piece, grid)
       const next = normaliseCalibration({ pixelsPerSquare: calibration.pixelsPerSquare * scale, offsetX: origin.x, offsetY: origin.y })
       piece.col = Math.round((origin.x - next.offsetX) / next.pixelsPerSquare)
       piece.row = Math.round((origin.y - next.offsetY) / next.pixelsPerSquare)
       piece.calibration = calibration
-      this.prep.calibration = next
+      this.map.calibration = next
     } else {
       const centre = this.pieceCentre(piece)
       piece.calibration = calibration
@@ -1535,13 +1754,13 @@ export class Session {
     return unionRect(pieces.map((p) => pieceBounds(p, this.imageOf(p), grid)))
   }
 
-  /** The image ids of every Map Piece, on the DM Screen or the Player Screen. */
+  /** The image ids of every Map Piece, on the DM Screen (the open Map) or the Player Screen (the shown Map). */
   private shownImageIds(): Set<string> {
-    return new Set([...this.prep.pieces, ...(this.sent?.pieces ?? [])].map((p) => p.imageId))
+    return new Set([...this.map.pieces, ...(this.shownSent()?.pieces ?? [])].map((p) => p.imageId))
   }
 
   private area(id: string): Area {
-    const area = this.prep.areas.find((a) => a.id === id)
+    const area = this.map.areas.find((a) => a.id === id)
     if (!area) throw new Error(`No Area with id ${id}`)
     return area
   }
@@ -1552,10 +1771,33 @@ export class Session {
     return index
   }
 
+  /** A Token on the open Map, which Map-level commands act on. */
   private token(id: string): Token {
-    const token = this.prep.tokens.find((t) => t.id === id)
+    const token = this.map.tokens.find((t) => t.id === id)
     if (!token) throw new Error(`No Token with id ${id}`)
     return token
+  }
+
+  /** A Token on any Map: Combat carries across Maps, so a Combatant's Token may be on another (ADR-0029). */
+  private anyToken(id: string): Token {
+    const token = this.mapOfToken(id)?.tokens.find((t) => t.id === id)
+    if (!token) throw new Error(`No Token with id ${id}`)
+    return token
+  }
+
+  /** The Map a Token is on. */
+  private mapOfToken(id: string): MapState | undefined {
+    return this.prep.maps.find((m) => m.tokens.some((t) => t.id === id))
+  }
+
+  /** The Map an Effect Marker is on. */
+  private mapOfMarker(id: string): MapState | undefined {
+    return this.prep.maps.find((m) => m.markers.some((x) => x.id === id))
+  }
+
+  /** The Effect Markers on every Map. */
+  private allMarkers(): EffectMarker[] {
+    return this.prep.maps.flatMap((m) => m.markers)
   }
 
   private combat(): Combat {
@@ -1620,7 +1862,7 @@ export class Session {
   /** A Token's HP: as the DM set it, else its Stat Block's. */
   private tokenHp(t: Token): Hp {
     const fromStatBlock = this.statBlockOf(t).hp
-    return this.prep.tokenHp[t.id] ?? { current: fromStatBlock, max: fromStatBlock, temp: 0 }
+    return this.mapOfToken(t.id)?.tokenHp[t.id] ?? { current: fromStatBlock, max: fromStatBlock, temp: 0 }
   }
 
   private statBlockOf(t: Token): ProjectStatBlock {
@@ -1632,19 +1874,19 @@ export class Session {
 
   /** A monster Combatant's Stat Block, through its Token. */
   private statBlockOfCombatant(c: MonsterCombatant): StatBlock {
-    return this.statBlockOf(this.token(c.tokenId))
+    return this.statBlockOf(this.anyToken(c.tokenId))
   }
 
   /** A monster on 0 HP: still on the Map, but its turns are skipped. */
   private isDead(c: Combatant): boolean {
-    return c.kind === 'monster' && this.tokenHp(this.token(c.tokenId)).current <= 0
+    return c.kind === 'monster' && this.tokenHp(this.anyToken(c.tokenId)).current <= 0
   }
 
   /** Starts Combat with the given Tokens (else every Token, ADR-0015) and every PC, on the top living turn of Round 1. */
   private startCombat(command: Extract<Command, { type: 'startCombat' }>): CommandResult {
     if (this.prep.combat) throw new Error('Combat is already going on; End combat first')
     const groups = command.groups ?? []
-    const ids = command.tokenIds ?? this.prep.tokens.map((t) => t.id)
+    const ids = command.tokenIds ?? this.map.tokens.map((t) => t.id)
     const combat: Combat = { round: 1, activeId: null, combatants: [], ...(command.lair === false ? { lairOut: true } : {}) }
     this.prep.combat = combat
     const pcIds = command.pcIds ?? this.prep.pcs.map((p) => p.id)
@@ -1668,7 +1910,7 @@ export class Session {
     pcIds: string[],
     { groups = [], initiatives = {} }: { groups?: GroupSpec[]; initiatives?: Record<string, number | null> } = {},
   ) {
-    const tokens = [...new Set(tokenIds)].map((id) => this.token(id))
+    const tokens = [...new Set(tokenIds)].map((id) => this.anyToken(id))
     const pcs = [...new Set(pcIds)].map((id) => this.pc(id))
     const inCombat = new Set(combat.combatants.flatMap((c) => (c.kind === 'monster' ? [c.tokenId] : c.kind === 'pc' ? [c.pcId] : [])))
     const added: Combatant[] = []
@@ -1678,7 +1920,7 @@ export class Session {
     // Each Group to make, by its Tokens that join now: its id and its one roll, made when its first Token comes.
     const groupOf = new Map<string, { spec: GroupSpec; tokens: Token[]; group?: CombatGroup; initiative?: number }>()
     for (const spec of groups) {
-      const entry = { spec, tokens: [...new Set(spec.tokenIds)].filter((id) => !inCombat.has(id)).map((id) => this.token(id)) }
+      const entry = { spec, tokens: [...new Set(spec.tokenIds)].filter((id) => !inCombat.has(id)).map((id) => this.anyToken(id)) }
       if (entry.tokens.length < 2) throw new Error('A Group needs two or more Tokens')
       for (const t of entry.tokens) {
         if (groupOf.has(t.id)) throw new Error(`${t.name} is in two Groups`)
@@ -1721,7 +1963,7 @@ export class Session {
     const groups = new Map<string, LairView['groups'][number]>()
     for (const c of combat.combatants) {
       if (c.kind !== 'monster' || groups.has(c.statBlockId)) continue
-      const token = this.token(c.tokenId)
+      const token = this.anyToken(c.tokenId)
       const statBlock = this.statBlockOf(token)
       if (statBlock.lairActions?.length) groups.set(c.statBlockId, { name: statBlock.name, tokenId: token.id, actions: structuredClone(statBlock.lairActions) })
     }
@@ -1836,7 +2078,7 @@ export class Session {
     const combatant = this.combatantOfToken(tokenId)
     if (!combatant || !concentrationOf(this.prep.combat, combatant.id)) return
     const combat = this.combat()
-    if (this.tokenHp(this.token(tokenId)).current <= 0) this.endConcentration(combatant.id)
+    if (this.tokenHp(this.anyToken(tokenId)).current <= 0) this.endConcentration(combatant.id)
     else if (damage > 0) {
       const notice: ConcentrationNotice = { id: this.newId('notice'), kind: 'save', combatantId: combatant.id, dc: concentrationSaveDc(damage) }
       combat.concentrationNotices = [...(combat.concentrationNotices ?? []), notice]
@@ -1859,7 +2101,7 @@ export class Session {
   private offerCastMarkers(combat: Combat, mark: Concentration) {
     const notices = withoutSaves(combat.concentrationNotices ?? [], mark.combatantId)
     const c = combat.combatants.find((x) => x.id === mark.combatantId)
-    const markerIds = c?.kind === 'monster' ? this.prep.markers.filter((m) => m.casterTokenId === c.tokenId).map((m) => m.id) : []
+    const markerIds = c?.kind === 'monster' ? this.allMarkers().filter((m) => m.casterTokenId === c.tokenId).map((m) => m.id) : []
     if (markerIds.length) notices.push({ id: this.newId('notice'), kind: 'markers', combatantId: mark.combatantId, ...(mark.spell ? { spell: mark.spell } : {}), markerIds, markId: mark.id })
     setOrUnset(combat, 'concentrationNotices', notices)
   }
@@ -1897,7 +2139,7 @@ export class Session {
   private dropCombatantsWithoutTokens() {
     const combat = this.prep.combat
     if (!combat) return
-    const tokenIds = new Set(this.prep.tokens.map((t) => t.id))
+    const tokenIds = new Set(this.prep.maps.flatMap((m) => m.tokens).map((t) => t.id))
     for (const c of [...combat.combatants]) if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) this.removeCombatant(c.id)
   }
 
@@ -1907,7 +2149,7 @@ export class Session {
    */
   private combatantFacts(c: Combatant): { name: string; token: Token | null; hp: Hp | null; health: HealthDescription | null; dead: boolean } {
     if (c.kind !== 'monster') return { name: c.kind === 'pc' ? this.pc(c.pcId).name : LAIR_NAME, token: null, hp: null, health: null, dead: false }
-    const token = this.token(c.tokenId)
+    const token = this.anyToken(c.tokenId)
     const hp = this.tokenHp(token)
     const health = healthDescription(hp)
     return { name: token.name, token, hp, health, dead: health === 'Dead' }
@@ -1941,13 +2183,14 @@ export class Session {
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
           const reactionUsed = c.kind === 'lair' ? null : !!c.reactionUsed
-          return { ...base, reactionUsed, legendary: null, tokenId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, friendly: false, lair }
+          return { ...base, reactionUsed, legendary: null, tokenId: null, mapId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, friendly: false, lair }
         }
         const statBlock = this.statBlockOf(token)
         const perRound = legendaryPerRound(statBlock)
         return {
           ...base,
           tokenId: token.id,
+          mapId: this.mapOfToken(token.id)!.id,
           pcId: null,
           hp: { ...hp },
           health,
@@ -1965,7 +2208,7 @@ export class Session {
         const mark = combat.endedConcentration?.find((x) => x.id === id)
         const holder = mark && combat.combatants.find((x) => x.id === mark.combatantId)
         if (mark) return holder ? [{ kind: 'concentration', label: concentrationLabel(mark), combatantName: this.combatantFacts(holder).name }] : []
-        const m = this.prep.endedMarkers?.find((x) => x.id === id)
+        const m = this.prep.maps.flatMap((x) => x.endedMarkers ?? []).find((x) => x.id === id)
         return m ? [{ kind: 'effectMarker', label: m.label || 'Effect Marker' }] : []
       }),
       concentrationNotices: (combat.concentrationNotices ?? []).flatMap((n): ConcentrationNoticeView[] => {
@@ -1973,7 +2216,7 @@ export class Session {
         if (n.kind === 'save') return [{ id: n.id, kind: 'save', combatantName, dc: n.dc }]
         // Effect Markers already removed drop out of the offer, and with none left so does the notice.
         const markers = n.markerIds.flatMap((id) => {
-          const m = this.prep.markers.find((x) => x.id === id)
+          const m = this.allMarkers().find((x) => x.id === id)
           return m ? [{ id: m.id, label: m.label || 'Effect Marker' }] : []
         })
         return markers.length ? [{ id: n.id, kind: 'markers', combatantName, spell: n.spell ?? null, markers }] : []
@@ -1984,7 +2227,7 @@ export class Session {
   /** Places a Token, copying its Stat Block and Token Image into the Project; returns its id. */
   private addToken(statBlock: StatBlock, image: Uint8Array | undefined, at: Point, offGrid?: boolean): string {
     if (!statBlock?.id || !statBlock.name || tokenSquares(statBlock.size) === undefined) throw new Error('Pick a Stat Block to place')
-    const centre = offGrid ? finitePoint(at) : snapTokenCentre(at, statBlock.size, this.prep.calibration)
+    const centre = offGrid ? finitePoint(at) : snapTokenCentre(at, statBlock.size, this.map.calibration)
     let imageId: string | undefined
     if (image) {
       if (readImageInfo(image).mime !== 'image/webp') throw new Error('A Token Image must be WebP')
@@ -1993,7 +2236,8 @@ export class Session {
     }
     const { image: _libraryPath, ...copy } = statBlock
     const statBlockCopyId = this.keepStatBlockCopy(copy)
-    const number = 1 + Math.max(0, ...this.prep.tokens.filter((t) => t.statBlockId === statBlock.id).map((t) => t.number))
+    // Numbered across the Project, as the Combat Tracker lists every Map's Tokens together (ADR-0029).
+    const number = 1 + Math.max(0, ...this.prep.maps.flatMap((m) => m.tokens).filter((t) => t.statBlockId === statBlock.id).map((t) => t.number))
     const token: Token = {
       id: this.newId('token'),
       statBlockId: statBlock.id,
@@ -2007,7 +2251,7 @@ export class Session {
       ...(imageId ? { imageId } : {}),
       hiddenFromPlayers: false,
     }
-    this.prep.tokens.push(token)
+    this.map.tokens.push(token)
     return token.id
   }
 
@@ -2029,11 +2273,11 @@ export class Session {
     const health = healthDescription(hp)
     const combatant = this.combatantOfToken(t.id)
     return {
-      ...playerTokenView(t, this.prep.calibration),
+      ...playerTokenView(t, this.map.calibration),
       name: t.name,
       size: t.size,
       hiddenFromPlayers: t.hiddenFromPlayers,
-      visibleToPlayers: tokenVisibleToPlayers(t, this.prep.areas, this.revealed, this.prep.calibration),
+      visibleToPlayers: tokenVisibleToPlayers(t, this.map.areas, this.view.revealed, this.map.calibration),
       statBlock: structuredClone(statBlock),
       hp: { ...hp },
       health,
@@ -2065,7 +2309,7 @@ export class Session {
    * snapped as a placed Token; an Off-Grid one's waypoints stay as given.
    */
   private moveAlongPath(token: Token, waypoints: Point[]) {
-    const c = this.prep.calibration
+    const c = this.map.calibration
     const onGrid = isOnGrid(token.centre, token.size, c)
     const path = [token.centre]
     for (const p of waypoints) {
@@ -2085,13 +2329,13 @@ export class Session {
   private countMove(token: Token, points: Point[]) {
     const c = this.combatantOfToken(token.id)
     if (!c || !takingTurn(this.combat(), c)) return
-    const cal = this.prep.calibration
+    const cal = this.map.calibration
     c.moved = addMove(c.moved, points, cal, points.some((p) => !isOnGrid(p, token.size, cal)))
   }
 
   /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
   private nudge(tokenIds: string[], markerId: string | null, by: SquarePosition) {
-    const c = this.prep.calibration
+    const c = this.map.calibration
     const step = { x: by.col * c.pixelsPerSquare, y: by.row * c.pixelsPerSquare }
     for (const id of tokenIds) {
       const token = this.token(id)
@@ -2107,7 +2351,7 @@ export class Session {
   }
 
   private marker(id: string): EffectMarker {
-    const marker = this.prep.markers.find((m) => m.id === id)
+    const marker = this.map.markers.find((m) => m.id === id)
     if (!marker) throw new Error(`No Effect Marker with id ${id}`)
     return marker
   }
@@ -2123,7 +2367,7 @@ export class Session {
       return v
     }
     // Origins snap to half-Square points, so odd-Square-wide Lines and cubes cover whole Squares.
-    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : snapToHalfSquare(changes.origin, this.prep.calibration)
+    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : snapToHalfSquare(changes.origin, this.map.calibration)
     if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
     if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
     if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)
@@ -2156,7 +2400,9 @@ export class Session {
    */
   private stepDurations(combat: Combat, forward: boolean) {
     const conditions = stepTurnEnds(combat, forward, { live: combat.conditions ?? [], ended: combat.endedConditions ?? [] }, (c) => c.ends)
-    const markers = stepTurnEnds(combat, forward, { live: this.prep.markers, ended: this.prep.endedMarkers ?? [] }, (m) => m.expiry)
+    // Effect Markers end on every Map: Combat carries across them (ADR-0029).
+    const markerSteps = this.prep.maps.map((map) => ({ map, step: stepTurnEnds(combat, forward, { live: map.markers, ended: map.endedMarkers ?? [] }, (m) => m.expiry) }))
+    const justEndedMarkers = markerSteps.flatMap(({ step }) => step.justEnded)
     const marks = stepTurnEnds(combat, forward, { live: combat.concentration ?? [], ended: combat.endedConcentration ?? [] }, (m) => m.ends)
     setOrUnset(combat, 'conditions', conditions.live)
     setOrUnset(combat, 'endedConditions', conditions.ended)
@@ -2167,13 +2413,15 @@ export class Session {
     for (const mark of marks.justEnded) this.offerCastMarkers(combat, mark)
     // A mark brought back takes back the removal offer its ending raised.
     setOrUnset(combat, 'concentrationNotices', withoutOffersOf(combat.concentrationNotices ?? [], live))
-    this.prep.markers = markers.live
-    setOrUnset(this.prep, 'endedMarkers', markers.ended)
+    for (const { map, step } of markerSteps) {
+      map.markers = step.live
+      setOrUnset(map, 'endedMarkers', step.ended)
+    }
     // Instantaneous Effect Markers go without a notice.
-    const notice = [...conditions.justEnded, ...marks.justEnded, ...markers.justEnded.filter((m) => !m.expiry?.instantaneous)].map((x) => x.id)
+    const notice = [...conditions.justEnded, ...marks.justEnded, ...justEndedMarkers.filter((m) => !m.expiry?.instantaneous)].map((x) => x.id)
     setOrUnset(combat, 'endedNotice', notice)
     // A drag of a marker that just went is over.
-    if (markers.justEnded.length) this.inProgress = null
+    if (justEndedMarkers.length) this.inProgress = null
   }
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
@@ -2198,23 +2446,23 @@ export class Session {
 
   /** Nearest Grid intersection, in Map pixels. */
   private snapToGrid(p: Point): Point {
-    return snapToGrid(p, this.prep.calibration)
+    return snapToGrid(p, this.map.calibration)
   }
 
   private areaView(a: Area): AreaView {
     return {
       id: a.id,
       name: a.name,
-      revealed: this.revealed.has(a.id),
+      revealed: this.view.revealed.has(a.id),
       inverse: !!a.inverse,
       shapes: a.shapes.map((s) => ({ id: s.id, kind: s.kind, points: s.points.map((p) => ({ ...p })) })),
     }
   }
 
-  private mapInfo(pieces: MapPiece[], grid: Calibration): MapInfo | null {
+  private mapInfo(id: string, pieces: MapPiece[], grid: Calibration): MapInfo | null {
     const edge = this.mapEdge(pieces, grid)
-    if (!this.mapId || !edge) return null
-    return { id: this.mapId, ...edge, pieces: pieces.map((p) => this.pieceView(p, grid)) }
+    if (!edge) return null
+    return { id, ...edge, pieces: pieces.map((p) => this.pieceView(p, grid)) }
   }
 
   private pieceView(piece: MapPiece, grid: Calibration): MapPieceView {
@@ -2237,23 +2485,29 @@ export class Session {
   }
 
   private centreViewportOn(centre: Point) {
-    const { col, row } = toSquares(centre, this.prep.calibration)
+    const { col, row } = toSquares(centre, this.map.calibration)
     const { squaresAcross, squaresDown } = this.liveViewportView()
-    this.viewportSquare = this.squarePosition({ col: col - squaresAcross / 2, row: row - squaresDown / 2 })
+    this.moveViewportTo(this.squarePosition({ col: col - squaresAcross / 2, row: row - squaresDown / 2 }))
+  }
+
+  /** Moves the open Map's Player Viewport, keeping its rotation and Player Zoom. */
+  private moveViewportTo({ col, row }: SquarePosition) {
+    const { rotation, zoom } = this.view.viewport
+    this.view.viewport = { col, row, rotation, zoom }
   }
 
   /** A top-left corner in Squares, on whole Squares at Table Scale (ADR 0003) and as given otherwise (ADR 0009). */
   private squarePosition({ col, row }: SquarePosition): SquarePosition {
-    return isTableScale(this.viewportZoom) ? { col: Math.round(col), row: Math.round(row) } : { col, row }
+    return isTableScale(this.view.viewport.zoom) ? { col: Math.round(col), row: Math.round(row) } : { col, row }
   }
 
   private liveViewportView(): PlayerViewportView {
-    return viewportView(this.prep.calibration, this.viewportPosition(), this.display)
+    return viewportView(this.map.calibration, this.viewportPosition(), this.display)
   }
 
   /** The Player Zoom that fits the whole Map at the DM Screen's current rotation and Calibration. */
   private fitZoom(): number | null {
-    return fitMapZoom(this.mapEdge(this.prep.pieces, this.prep.calibration), this.prep.calibration, this.display, this.viewportRotation, squarePxFor(this.display))
+    return fitMapZoom(this.mapEdge(this.map.pieces, this.map.calibration), this.map.calibration, this.display, this.view.viewport.rotation, squarePxFor(this.display))
   }
 
   private minZoom(): number {
@@ -2291,8 +2545,18 @@ function isFriendlyGroup(members: Combatant[]): boolean {
   return first?.kind === 'monster' && !!first.friendly
 }
 
-function emptyPrep(calibration: Calibration): PrepState {
-  return { calibration, pieces: [], areas: [], markers: [], tokens: [], combat: null, pcs: [], lairActions: [], tokenHp: {} }
+/** A Project not yet imported: one blank Map, and nothing shared yet. */
+function emptyPrep(): PrepState {
+  return { maps: [emptyMap(BLANK_MAP_ID, 'Untitled', { ...DEFAULT_CALIBRATION })], combat: null, pcs: [], lairActions: [] }
+}
+
+function emptyMap(id: string, name: string, calibration: Calibration): MapState {
+  return { id, name, calibration, pieces: [], areas: [], markers: [], tokens: [], tokenHp: {} }
+}
+
+/** A Map's state outside undo before anything is revealed, moved or Sent: the Player Viewport at the Grid origin at Table Scale. */
+function newLive(): MapLive {
+  return { revealed: new Set(), viewport: { col: 0, row: 0, rotation: 0, zoom: 1 }, gridOverlay: false, sent: null }
 }
 
 /** How many legendary actions a Stat Block takes per round (3 when left out), or null without legendary actions. */
