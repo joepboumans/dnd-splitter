@@ -23,8 +23,8 @@ see a Custom Condition next to it. Colour fixes the first two; written-out lines
 - **Groups**: a dark card with the NPC band (green when the Group is Friendly), one row per member with a health-coloured
   left edge, its Token Label, its Health Description in that colour and its Conditions.
 - **Conditions as lines**: one line each, "glyph Name · N start|end Whose". N is the turns left; Whose is the Combatant
-  whose turn it ends on, left out when that is the card's own turn (its own, or its Group's), or a Combatant players have
-  not seen. Custom Conditions get ✦ and italics. Long lines end in "…". Restrained is drawn as a small chain picture,
+  whose turn it ends on, left out when that is the card's own turn (its own, or its Group's), and "?" for a Combatant
+  players have not seen, so it never reads as the card's own turn. Custom Conditions get ✦ and italics. Long lines end in "…". Restrained is drawn as a small chain picture,
   since ⛓ is missing from the Player Screen's font. Concentrating is ◎ after the name.
 - **Active card**: raised as before, with a thick dark outline and a dark shadow rather than a gold glow, which clashed
   with the health colours.

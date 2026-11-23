@@ -350,7 +350,7 @@ describe('the Turn Order Strip in the Player Screen model', () => {
 
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'poisoned', ends: { combatantId: id('Goblin 1'), at: 'end', rounds: 2 } })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed' }, ends: { combatantId: id('Aria'), at: 'start', rounds: 3 } })
-    // Ending on the turn of a Combatant players have not seen: they are not told whose.
+    // Ending on the turn of a Combatant players have not seen: they are not told whose, only that it is someone's.
     session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'frightened', ends: { combatantId: id('Ogre 2'), at: 'end', rounds: 1 } })
 
     // Set on G1's own turn: it reads the Rounds chosen.
@@ -358,7 +358,8 @@ describe('the Turn Order Strip in the Player Screen model', () => {
       { kind: '5e', condition: 'poisoned', turnsLeft: 2, ends: { at: 'end', whose: null } },
       { kind: 'custom', name: 'Hexed', turnsLeft: 3, ends: { at: 'start', whose: 'Aria' } },
     ])
-    expect(conditionsOf('Aria')).toEqual([{ kind: '5e', condition: 'frightened', turnsLeft: 1, ends: { at: 'end', whose: null } }])
+    // Not whose, but not the card's own turn either.
+    expect(conditionsOf('Aria')).toEqual([{ kind: '5e', condition: 'frightened', turnsLeft: 1, ends: { at: 'end', whose: '?' } }])
   })
 
   it('leaves out whose turn a Group member’s Condition ends on when it is a member of the same Group, whose turn is the card’s own', () => {

@@ -648,8 +648,8 @@ export interface StripCombatantView {
 
 /**
  * A Condition on a Turn Order Strip card: "☠ Poisoned · 2 end Tom". `ends` says at the start or end of whose turn it
- * ends: `whose` is the name players see of that Combatant, null when it is the card's own turn (its own, or its Group's)
- * or one players have not seen. Both null without a duration.
+ * ends: `whose` is the name players see of that Combatant, null when it is the card's own turn (its own, or its Group's),
+ * and "?" (`UNSEEN_WHOSE`) for one players have not seen. Both null without a duration.
  */
 export type StripConditionView = PlayerCondition & {
   turnsLeft: number | null

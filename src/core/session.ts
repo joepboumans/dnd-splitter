@@ -41,7 +41,7 @@ import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceTo
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
 import { STRIP_SIZES } from './stripSize'
-import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
+import { oppositeEdge, STRIP_EDGES, stripEdgeOf, UNSEEN_WHOSE } from './turnOrderStrip'
 import { DEFAULT_TOKEN_COLOUR, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
@@ -1292,7 +1292,8 @@ export class Session {
         if (!k.ends || left === null) return [{ ...p, turnsLeft: null, ends: null }]
         // The card's own turn goes without saying: its own, or its Group's, which its members share.
         const own = k.ends.combatantId === c.id || (groupId !== null && groupOf(k.ends.combatantId) === groupId)
-        return [{ ...p, turnsLeft: left, ends: { at: k.ends.at, whose: own ? null : (names.get(k.ends.combatantId) ?? null) } }]
+        // One players have not seen is not named, but "?" keeps it from reading as the card's own turn.
+        return [{ ...p, turnsLeft: left, ends: { at: k.ends.at, whose: own ? null : (names.get(k.ends.combatantId) ?? UNSEEN_WHOSE) } }]
       })
       const base = { id: c.id, kind: c.kind, name: names.get(c.id)!, active: c === active, conditions, ...concentrating, dead: facts.dead, groupId }
       if (c.kind === 'pc') return { ...base, health: null, friendly: false, colour: this.pc(c.pcId).colour ?? DEFAULT_PC_COLOUR }
