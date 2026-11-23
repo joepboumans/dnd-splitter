@@ -178,6 +178,7 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
 
   const put = async (condition: CustomCondition) => {
     const r = await dispatch({ type: 'addCondition', combatantId: c.id, custom: condition, ...(ends ? { ends } : {}) })
+    setError(r.ok ? null : r.error)
     if (!r.ok) return false
     setName('')
     setDescription('')
@@ -216,6 +217,7 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
           onChange={(e) => {
             setName(e.target.value)
             setHighlight(null)
+            setError(null)
           }}
           onKeyDown={onKey}
         />
