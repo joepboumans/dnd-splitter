@@ -62,6 +62,11 @@ export interface EffectMarkerInput {
    * given: see `EffectMarkerView.expiry`.
    */
   duration?: EffectDuration | null
+  /**
+   * Placed from a Spell that needs concentration, cast by the Token `tokenId`: in Combat that Token's Combatant is
+   * marked Concentrating with the label as the spell, for `rounds` Rounds if set, replacing any mark it had. Not stored.
+   */
+  concentration?: { tokenId: string; rounds?: number }
 }
 
 /**
@@ -73,7 +78,7 @@ export type EffectDuration = 'instantaneous' | (Pick<TurnDuration, 'rounds'> & P
 /** When an Effect Marker placed in Combat is removed; `instantaneous` ones go without a notice. */
 export type EffectMarkerExpiry = TurnBoundary & { instantaneous?: true }
 
-export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind'>>
+export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind' | 'concentration'>>
 
 /**
  * An Effect Marker the DM is still dragging: either a new one being dragged out, or changes to an existing one

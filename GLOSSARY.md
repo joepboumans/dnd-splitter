@@ -237,7 +237,7 @@ _Avoid_: Note, label, Custom Condition
 **Concentrating**:
 The mark on a Combatant that is holding a concentration spell, at most one at a time, optionally naming the spell and
 ending like a Condition. Players see only that it is there. Damage to a Concentrating monster reminds the DM of the
-Concentration save it calls for.
+Concentration save it calls for. Placing a concentration Spell from a caster during Combat sets it, naming the Spell.
 _Avoid_: Concentration condition
 
 **Turn Order Strip**:
