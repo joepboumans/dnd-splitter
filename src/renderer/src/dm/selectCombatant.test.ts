@@ -18,6 +18,7 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
   legendary: null,
   lair: null,
   conditions: [],
+  concentrating: null,
   groupId: null,
   isNew: false,
   ...extra,

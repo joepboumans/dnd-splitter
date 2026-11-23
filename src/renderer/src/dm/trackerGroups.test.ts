@@ -37,6 +37,7 @@ const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantVie
   legendary: null,
   lair: null,
   conditions: [],
+  concentrating: null,
   groupId: null,
   isNew: false,
   ...extra,
@@ -50,7 +51,7 @@ const model = {
   pcs: [{ id: 'pc-mira', name: 'Mira', inCombat: true }],
   combat: {
     round: 1,
-    ended: [],
+    ended: [], concentrationNotices: [],
     groups: [pack],
     combatants: [
       { ...combatant('mira'), kind: 'pc' as const, tokenId: null, pcId: 'pc-mira', name: 'Mira', hp: null, health: null },

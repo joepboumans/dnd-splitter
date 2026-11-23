@@ -8,7 +8,7 @@ import type { Dispatch } from '../../../shared/api'
 import { HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, SavesLine, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
-import { ConditionChips, EndedNotice } from './ConditionsEditor'
+import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
 import { DragGrip } from './DragGrip'
 import { useRowDrag, type LineProps } from './rowDrag'
 import type { Selection } from './selectTool'
@@ -91,6 +91,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
     <aside className="combat-tracker" aria-label="Combat Tracker" style={{ width }}>
       <TrackerHeader model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />
       {combat && <EndedNotice combat={combat} />}
+      {combat && <ConcentrationNotices combat={combat} dispatch={dispatch} />}
       <ol className={`tracker-rows ${drag.listClass}`} aria-label={combat ? 'Turn order' : 'Tokens and PCs'} ref={listRef}>
         {turnOrder}
       </ol>
@@ -371,7 +372,7 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
         )}
       </div>
       {r.saves && <SavesLine saves={r.saves} />}
-      {c && c.conditions.length > 0 && (
+      {c && (c.conditions.length > 0 || c.concentrating) && (
         <ConditionChips combatant={c} dispatch={dispatch} />
       )}
     </li>

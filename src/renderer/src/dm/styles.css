@@ -311,6 +311,8 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .condition-chips { list-style: none; margin: 2px 0 0 20px; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
 .condition-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; padding: 0 2px 0 6px; border-radius: 9px; background: #2b3a4a; }
 .condition-chip.tag { background: transparent; border: 1px dashed var(--muted); }
+.condition-chip.concentrating { background: #3d2d55; }
+.concentration-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .condition-ends { opacity: 0.7; }
 .chip-remove { background: none; border: 0; padding: 1px; color: inherit; cursor: pointer; }
 .condition-editor { margin: 4px 0 2px 20px; display: flex; flex-direction: column; gap: 4px; }

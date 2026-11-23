@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { startCombat, withApp } from './electronApp'
+import { showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the detail window, damage, Undo, Esc', () =>
@@ -236,4 +236,64 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await pick('Lair')
     await expect(panel.getByText('Falling Rocks.')).toBeVisible()
     await expect(turnOrder.getByRole('listitem', { name: 'Lair', exact: true })).toHaveCount(1)
+  }))
+
+test('Concentrating: damage reminds the DM of the save; Lost ends it and offers its Effect Marker for removal', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 30, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
+      if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+      const goblin1 = await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 245, y: 105 } })
+      await api.dispatch({ type: 'startCombat' })
+      // Goblin 1 casts Hold Person: its Effect Marker names Goblin 1's Token as its caster.
+      if (goblin1.ok) {
+        const tokenId = goblin1.result.createdId!
+        await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 385, y: 385 }, sizeFt: 5, label: 'Hold Person', duration: { rounds: 10, tokenId } } })
+      }
+    }, png)
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
+    const panel = dm.getByRole('region', { name: 'Detail window' })
+    const markers = dm.locator('.sidebar').getByRole('region', { name: 'Effect Markers' }).getByRole('listitem')
+    await expect(markers).toHaveText([/Hold Person/])
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    await expect(strip.getByRole('listitem')).toHaveCount(2)
+    const goblin1 = turnOrder.getByRole('listitem', { name: 'Goblin 1', exact: true })
+    await goblin1.locator('.row-name').click()
+
+    // The Conditions editor marks Goblin 1 Concentrating on Hold Person; its row and Detail window show the mark.
+    await panel.getByRole('button', { name: 'Conditions of Goblin 1' }).click()
+    await panel.getByRole('textbox', { name: 'Concentration spell of Goblin 1' }).fill('Hold Person')
+    await panel.getByRole('button', { name: 'Concentrate' }).click()
+    await expect(goblin1.getByRole('list', { name: 'Conditions on Goblin 1' }).getByRole('listitem')).toHaveText(['Concentrating: Hold Person'])
+    await expect(panel.getByRole('list', { name: 'Conditions on Goblin 1' }).getByRole('listitem')).toHaveText(['Concentrating: Hold Person'])
+    // Players see only a symbol on its Strip card, never the spell.
+    await expect(strip.getByRole('listitem', { name: 'G1' }).getByRole('img', { name: 'Concentrating' })).toBeVisible()
+    await expect(strip.getByText('Hold Person')).toHaveCount(0)
+
+    // 24 damage leaves it standing, with a Concentration save to make: DC 12.
+    await panel.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('24')
+    await panel.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
+    const notice = tracker.getByRole('status').filter({ hasText: 'Concentration save' })
+    await expect(notice).toHaveText(/Goblin 1: Concentration save, DC 12/)
+
+    // Lost ends the mark and offers the Hold Person marker for removal; nothing goes by itself.
+    await notice.getByRole('button', { name: 'Lost' }).click()
+    await expect(goblin1.getByRole('list', { name: 'Conditions on Goblin 1' })).toHaveCount(0)
+    await expect(notice).toHaveCount(0)
+    const offer = tracker.getByRole('status').filter({ hasText: 'Goblin 1 stopped concentrating on Hold Person' })
+    await offer.getByRole('button', { name: 'Remove Hold Person' }).click()
+    await expect(offer).toHaveCount(0)
+    await dm.keyboard.press('Escape')
+    await expect(markers).toHaveCount(0)
   }))

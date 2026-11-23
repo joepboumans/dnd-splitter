@@ -24,6 +24,7 @@ import {
 } from './combat'
 import { moveBlock } from './dragOrder'
 import { contentId, mapImageId } from './contentId'
+import { concentrationLabel, concentrationSaveDc, type Concentration, type ConcentrationNotice } from './concentration'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
@@ -53,6 +54,8 @@ import type {
   LairView,
   TurnDuration,
   ConditionView,
+  ConcentrationView,
+  ConcentrationNoticeView,
   PlayerConditionView,
   CommandResult,
   DisplaySettings,
@@ -111,6 +114,8 @@ interface EffectMarker {
   hiddenFromPlayers: boolean
   /** Set when it ends with a turn in Combat (ADR-0013); saved Projects from before have none. */
   expiry?: EffectMarkerExpiry
+  /** The Token whose spell or feature placed it, when its duration named one: offered for removal when its Concentrating ends. */
+  casterTokenId?: string
 }
 
 /** A monster or NPC on the Map (ADR-0010). */
@@ -225,6 +230,11 @@ const PREP_EDITS = new Set<Command['type']>([
   'addCondition',
   'removeCondition',
   'setConditionDuration',
+  'setConcentration',
+  'clearConcentration',
+  'setConcentrationDuration',
+  'loseConcentration',
+  'dismissConcentrationNotice',
 ])
 
 export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
@@ -879,9 +889,45 @@ export class Session {
         else delete condition.ends
         return {}
       }
+      case 'setConcentration': {
+        const combat = this.combat()
+        const combatantId = this.combatant(command.combatantId).id
+        const ends = command.ends && this.turnBoundary(command.ends)
+        const spell = command.spell?.trim()
+        const mark: Concentration = { id: this.newId('concentration'), combatantId, ...(spell ? { spell } : {}), ...(ends ? { ends } : {}) }
+        this.endConcentration(combatantId)
+        combat.concentration = [...(combat.concentration ?? []), mark]
+        return { createdId: mark.id }
+      }
+      case 'loseConcentration': {
+        const notice = this.concentrationNotice(command.noticeId)
+        if (notice.kind !== 'save') throw new Error('Only a Concentration save can be lost')
+        this.endConcentration(notice.combatantId)
+        return {}
+      }
+      case 'dismissConcentrationNotice': {
+        const combat = this.combat()
+        this.concentrationNotice(command.noticeId)
+        setOrUnset(combat, 'concentrationNotices', combat.concentrationNotices!.filter((n) => n.id !== command.noticeId))
+        return {}
+      }
+      case 'clearConcentration': {
+        const c = this.combatant(command.combatantId)
+        if (!this.concentrationOf(c.id)) throw new Error('Not Concentrating')
+        this.endConcentration(c.id)
+        return {}
+      }
+      case 'setConcentrationDuration': {
+        const mark = this.concentrationOf(this.combatant(command.combatantId).id)
+        if (!mark) throw new Error('Not Concentrating')
+        if (command.ends) mark.ends = this.turnBoundary(command.ends)
+        else delete mark.ends
+        return {}
+      }
       case 'changeHp': {
         if (!Number.isInteger(command.delta)) throw new Error('Damage and healing must be whole numbers')
         this.prep.tokenHp[command.tokenId] = applyHpChange(this.tokenHp(this.token(command.tokenId)), command.delta)
+        this.afterHpChange(command.tokenId, -command.delta)
         return {}
       }
       case 'setHp': {
@@ -889,6 +935,7 @@ export class Session {
         if (![hp.current, hp.max, hp.temp].every((v) => Number.isInteger(v) && v >= 0)) throw new Error('HP must be a whole number, 0 or more')
         if (hp.max < 1) throw new Error('Max HP must be at least 1')
         this.prep.tokenHp[command.tokenId] = { ...hp, current: Math.min(hp.current, hp.max) }
+        this.afterHpChange(command.tokenId, 0)
         return {}
       }
       case 'setHealthHidden': {
@@ -1161,7 +1208,8 @@ export class Session {
       if (c.kind === 'monster' && !shown.has(c.id)) continue
       const facts = this.combatantFacts(c)
       const groupId = (c.kind === 'monster' && c.groupId) || null
-      const base = { id: c.id, kind: c.kind, active: c === active, conditions: (conditions[c.id] ?? []).map((k) => k.condition), dead: facts.dead, groupId }
+      const concentrating = this.concentrationOf(c.id) ? { concentrating: true as const } : {}
+      const base = { id: c.id, kind: c.kind, active: c === active, conditions: (conditions[c.id] ?? []).map((k) => k.condition), ...concentrating, dead: facts.dead, groupId }
       if (c.kind !== 'monster') {
         combatants.push({ ...base, name: facts.name, health: null })
         continue
@@ -1636,6 +1684,13 @@ export class Session {
       for (const c of kept) if (c.ends?.combatantId === id) delete c.ends
       setOrUnset(combat, key, kept)
     }
+    // So does its Concentrating mark, with its notices.
+    for (const key of ['concentration', 'endedConcentration'] as const) {
+      const kept = (combat[key] ?? []).filter((m) => m.combatantId !== id)
+      for (const m of kept) if (m.ends?.combatantId === id) delete m.ends
+      setOrUnset(combat, key, kept)
+    }
+    setOrUnset(combat, 'concentrationNotices', (combat.concentrationNotices ?? []).filter((n) => n.combatantId !== id))
   }
 
   private condition(id: string): Condition {
@@ -1668,6 +1723,65 @@ export class Session {
   private turnBoundary(duration: TurnDuration): TurnBoundary {
     if (duration.at !== 'start' && duration.at !== 'end') throw new Error('A duration ends at the start or end of a turn')
     return boundaryAfter(this.combat(), this.combatant(duration.combatantId).id, duration.at, duration.rounds)
+  }
+
+  private concentrationNotice(id: string): ConcentrationNotice {
+    const notice = this.combat().concentrationNotices?.find((n) => n.id === id)
+    if (!notice) throw new Error(`No Concentration notice with id ${id}`)
+    return notice
+  }
+
+  /**
+   * After a Token's HP changed by `damage` (0 or less: none): a Concentrating monster on 0 HP stops Concentrating; one
+   * still standing that took damage has a Concentration save to make.
+   */
+  private afterHpChange(tokenId: string, damage: number) {
+    const combatant = this.combatantOfToken(tokenId)
+    if (!combatant || !this.concentrationOf(combatant.id)) return
+    const combat = this.combat()
+    if (this.tokenHp(this.token(tokenId)).current <= 0) this.endConcentration(combatant.id)
+    else if (damage > 0) {
+      const notice: ConcentrationNotice = { id: this.newId('notice'), kind: 'save', combatantId: combatant.id, dc: concentrationSaveDc(damage) }
+      combat.concentrationNotices = [...(combat.concentrationNotices ?? []), notice]
+    }
+  }
+
+  /** The Combatant's Concentrating mark, if it has one. */
+  private concentrationOf(combatantId: string): Concentration | undefined {
+    return this.prep.combat?.concentration?.find((m) => m.combatantId === combatantId)
+  }
+
+  /**
+   * Ends a Combatant's Concentrating mark, if it has one: its save notices go, and the Effect Markers its Token cast are
+   * offered for removal (nothing is removed by itself).
+   */
+  private endConcentration(combatantId: string) {
+    const combat = this.combat()
+    const mark = this.concentrationOf(combatantId)
+    if (!mark) return
+    setOrUnset(combat, 'concentration', combat.concentration!.filter((m) => m !== mark))
+    this.offerCastMarkers(combat, mark)
+  }
+
+  /** After a Combatant's mark ended: drops its save notices and offers the Effect Markers its Token cast, if any. */
+  private offerCastMarkers(combat: Combat, mark: Concentration) {
+    const notices = (combat.concentrationNotices ?? []).filter((n) => !(n.kind === 'save' && n.combatantId === mark.combatantId))
+    const c = combat.combatants.find((x) => x.id === mark.combatantId)
+    const markerIds = c?.kind === 'monster' ? this.prep.markers.filter((m) => m.casterTokenId === c.tokenId).map((m) => m.id) : []
+    if (markerIds.length) notices.push({ id: this.newId('notice'), kind: 'markers', combatantId: mark.combatantId, ...(mark.spell ? { spell: mark.spell } : {}), markerIds })
+    setOrUnset(combat, 'concentrationNotices', notices)
+  }
+
+  private concentrationView(combat: Combat, combatantId: string): ConcentrationView | null {
+    const mark = combat.concentration?.find((m) => m.combatantId === combatantId)
+    if (!mark) return null
+    const ends = mark.ends ? { ...mark.ends, combatantName: this.combatantName(combat, mark.ends.combatantId) } : null
+    return { spell: mark.spell ?? null, ends, turnsLeft: mark.ends ? turnsLeft(combat, mark.ends) : null }
+  }
+
+  private combatantName(combat: Combat, id: string): string {
+    const c = combat.combatants.find((x) => x.id === id)
+    return c ? this.combatantFacts(c).name : ''
   }
 
   private conditionViews(combat: Combat, combatantId: string): ConditionView[] {
@@ -1729,7 +1843,7 @@ export class Session {
         const { name, token, hp, health, dead } = this.combatantFacts(c)
         const groupId = (c.kind === 'monster' && c.groupId) || null
         const isNew = c.kind === 'monster' && !!c.isNew
-        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: c === active, conditions: this.conditionViews(combat, c.id), dead, groupId, isNew }
+        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: c === active, conditions: this.conditionViews(combat, c.id), concentrating: this.concentrationView(combat, c.id), dead, groupId, isNew }
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
           const reactionUsed = c.kind === 'lair' ? null : !!c.reactionUsed
@@ -1753,8 +1867,21 @@ export class Session {
         const c = combat.endedConditions?.find((x) => x.id === id)
         const on = c && combat.combatants.find((x) => x.id === c.combatantId)
         if (c) return on ? [{ kind: 'condition', label: conditionLabel(c), combatantName: this.combatantFacts(on).name }] : []
+        const mark = combat.endedConcentration?.find((x) => x.id === id)
+        const holder = mark && combat.combatants.find((x) => x.id === mark.combatantId)
+        if (mark) return holder ? [{ kind: 'concentration', label: concentrationLabel(mark), combatantName: this.combatantFacts(holder).name }] : []
         const m = this.prep.endedMarkers?.find((x) => x.id === id)
         return m ? [{ kind: 'effectMarker', label: m.label || 'Effect Marker' }] : []
+      }),
+      concentrationNotices: (combat.concentrationNotices ?? []).flatMap((n): ConcentrationNoticeView[] => {
+        const combatantName = this.combatantName(combat, n.combatantId)
+        if (n.kind === 'save') return [{ id: n.id, kind: 'save', combatantName, dc: n.dc }]
+        // Effect Markers already removed drop out of the offer, and with none left so does the notice.
+        const markers = n.markerIds.flatMap((id) => {
+          const m = this.prep.markers.find((x) => x.id === id)
+          return m ? [{ id: m.id, label: m.label || 'Effect Marker' }] : []
+        })
+        return markers.length ? [{ id: n.id, kind: 'markers', combatantName, spell: n.spell ?? null, markers }] : []
       }),
     }
   }
@@ -1817,7 +1944,7 @@ export class Session {
       health,
       combatantId: combatant?.id ?? null,
       ...(combatant && {
-        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
+        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label), ...(this.concentrationOf(combatant.id) ? { concentrating: true as const } : {}) },
       }),
     }
   }
@@ -1832,7 +1959,8 @@ export class Session {
     if (!combatant) return view
     const { health } = this.combatantFacts(combatant)
     const shown = !combatant.healthHidden && (health === 'Bloodied' || health === 'Looking Rough' || health === 'Dead')
-    return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null } }
+    const concentrating = this.concentrationOf(combatant.id) ? { concentrating: true as const } : {}
+    return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null, ...concentrating } }
   }
 
   /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
@@ -1874,6 +2002,8 @@ export class Session {
     if (changes.label !== undefined) marker.label = changes.label
     if (changes.hiddenFromPlayers !== undefined) marker.hiddenFromPlayers = changes.hiddenFromPlayers
     if (changes.duration !== undefined) {
+      // The caster stays its caster when the DM later changes how long it lasts.
+      if (changes.duration && changes.duration !== 'instantaneous' && changes.duration.tokenId !== undefined) marker.casterTokenId = changes.duration.tokenId
       const expiry = this.markerExpiry(changes.duration)
       if (expiry) marker.expiry = expiry
       else delete marker.expiry
@@ -1898,12 +2028,18 @@ export class Session {
   private stepDurations(combat: Combat, forward: boolean) {
     const conditions = stepTurnEnds(combat, forward, { live: combat.conditions ?? [], ended: combat.endedConditions ?? [] }, (c) => c.ends)
     const markers = stepTurnEnds(combat, forward, { live: this.prep.markers, ended: this.prep.endedMarkers ?? [] }, (m) => m.expiry)
+    const marks = stepTurnEnds(combat, forward, { live: combat.concentration ?? [], ended: combat.endedConcentration ?? [] }, (m) => m.ends)
     setOrUnset(combat, 'conditions', conditions.live)
     setOrUnset(combat, 'endedConditions', conditions.ended)
+    // A mark brought back by Previous turn never stands beside one the DM set since: that Combatant keeps the newer one.
+    const live = marks.live.filter((m, i) => !marks.live.some((n, j) => j < i && n.combatantId === m.combatantId))
+    setOrUnset(combat, 'concentration', live)
+    setOrUnset(combat, 'endedConcentration', marks.ended.filter((m) => !live.includes(m)))
+    for (const mark of marks.justEnded) this.offerCastMarkers(combat, mark)
     this.prep.markers = markers.live
     setOrUnset(this.prep, 'endedMarkers', markers.ended)
     // Instantaneous Effect Markers go without a notice.
-    const notice = [...conditions.justEnded, ...markers.justEnded.filter((m) => !m.expiry?.instantaneous)].map((x) => x.id)
+    const notice = [...conditions.justEnded, ...marks.justEnded, ...markers.justEnded.filter((m) => !m.expiry?.instantaneous)].map((x) => x.id)
     setOrUnset(combat, 'endedNotice', notice)
     // A drag of a marker that just went is over.
     if (markers.justEnded.length) this.inProgress = null

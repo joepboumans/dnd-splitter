@@ -2,7 +2,8 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { turnBanner, type TurnBanner as Banner, type TurnBannerRow } from '../../../core/turnBanner'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { chipText, endsText } from './ConditionsEditor'
+import { Brain } from 'lucide-react'
+import { chipText, concentrationText, concentrationTitle, endsText } from './ConditionsEditor'
 import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
@@ -99,8 +100,14 @@ function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
           {c.reactionUsed !== null && <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />}
         </div>
       )}
-      {banner.conditions.length > 0 && (
+      {(banner.conditions.length > 0 || c.concentrating) && (
         <ul className="condition-chips turn-conditions" aria-label="Conditions this turn">
+          {c.concentrating && (
+            <li className="condition-chip concentrating" title={concentrationTitle(c.concentrating)}>
+              <Brain size={10} aria-hidden />
+              {concentrationText(c.concentrating)}
+            </li>
+          )}
           {banner.conditions.map(({ condition: k, bearer, endsThisTurn }) => (
             <li
               key={k.id}

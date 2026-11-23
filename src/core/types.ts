@@ -276,6 +276,19 @@ export type Command =
   | { type: 'removeCondition'; conditionId: string }
   /** Gives a Condition a duration, or (null) takes it off. */
   | { type: 'setConditionDuration'; conditionId: string; ends: TurnDuration | null }
+  /**
+   * Marks a Combatant Concentrating, optionally naming the `spell` and ending like a Condition. A mark it already has
+   * is replaced, which ends it (see `CombatView.concentrationNotices`).
+   */
+  | { type: 'setConcentration'; combatantId: string; spell?: string; ends?: TurnDuration }
+  /** The DM ends a Combatant's Concentrating mark. */
+  | { type: 'clearConcentration'; combatantId: string }
+  /** Gives a Concentrating mark a duration, or (null) takes it off. */
+  | { type: 'setConcentrationDuration'; combatantId: string; ends: TurnDuration | null }
+  /** Lost on a Concentration save notice: the mark ends. */
+  | { type: 'loseConcentration'; noticeId: string }
+  /** Kept on a Concentration save notice, or done with an offer of Effect Markers to remove: the notice goes. */
+  | { type: 'dismissConcentrationNotice'; noticeId: string }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
   /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
@@ -376,6 +389,8 @@ export interface TokenMarks {
   /** In the turn being taken. */
   active: boolean
   health: HealthMark | null
+  /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
+  concentrating?: true
 }
 
 /** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
@@ -429,6 +444,8 @@ export interface CombatantView {
   lair: LairView | null
   /** Its Conditions, in the order added. */
   conditions: ConditionView[]
+  /** Its Concentrating mark, else null. */
+  concentrating: ConcentrationView | null
   /** The Group it is in (see `CombatView.groups`), else null. Monsters only. */
   groupId: string | null
   /** Its Token was placed during Combat and joined by itself; the DM has not changed it since (ADR-0015). */
@@ -484,6 +501,23 @@ export interface ConditionView {
   turnsLeft: number | null
 }
 
+/** A Combatant's Concentrating mark as the DM sees it: "Concentrating: Hold Person (3)". */
+export interface ConcentrationView {
+  /** The spell the DM named, else null. */
+  spell: string | null
+  /** As a Condition's. */
+  ends: ConditionView['ends']
+  turnsLeft: number | null
+}
+
+/**
+ * A notice about Concentrating in the Combat Tracker (DM only): a Concentration save to make after damage, with Kept
+ * and Lost, or, once a mark ended, the Effect Markers that Combatant's Token cast, each offered for removal.
+ */
+export type ConcentrationNoticeView =
+  | { id: string; kind: 'save'; combatantName: string; dc: number }
+  | { id: string; kind: 'markers'; combatantName: string; spell: string | null; markers: { id: string; label: string }[] }
+
 export interface CombatView {
   round: number
   /** In turn order. */
@@ -492,10 +526,15 @@ export interface CombatView {
   groups: GroupView[]
   /** The Conditions and Effect Markers that ran out on the last Next turn, for the tracker's notice. */
   ended: EndedView[]
+  /** Concentration saves to make and Effect Markers offered for removal, oldest first. */
+  concentrationNotices: ConcentrationNoticeView[]
 }
 
-/** A Condition (on the Combatant named) or Effect Marker (not an instantaneous one) whose duration ran out. */
-export type EndedView = { kind: 'condition'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
+/**
+ * A Condition or Concentrating mark (on the Combatant named) or Effect Marker (not an instantaneous one) whose
+ * duration ran out. A mark's label is "Concentrating" or "Concentrating: Hold Person".
+ */
+export type EndedView = { kind: 'condition' | 'concentration'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
 
 /** A player character: a name only, kept in the Project between Combats. */
 export interface PcView {
@@ -558,6 +597,8 @@ export interface StripCombatantView {
   dead: boolean
   /** The 5e conditions players see as icons; never free-text tags. */
   conditions: FiveECondition[]
+  /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
+  concentrating?: true
   /** The Group (ADR-0015) it is in, one of `TurnOrderStripView.groups`; null outside any. */
   groupId: string | null
 }
