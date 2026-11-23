@@ -63,7 +63,12 @@ export function selectCombatant(combatant: Pick<CombatantView, 'id' | 'tokenId'>
   return { areaIds: [], markerId: null, combatantId: combatant.id }
 }
 
-/** Whether a Combatant is selected: a monster through its Token, a PC through its PC, the Lair itself (see {@link selectCombatant}). */
+/** Choosing a monster whose Token is on another Map than the open one opens that Map; null otherwise. */
+export function mapToOpen(combatant: Pick<CombatantView, 'mapId'>, openMapId: string | null): Command | null {
+  return combatant.mapId && combatant.mapId !== openMapId ? { type: 'openMap', mapId: combatant.mapId } : null
+}
+
+/** Whether a Combatant is selected:a monster through its Token, a PC through its PC, the Lair itself (see {@link selectCombatant}). */
 export function isCombatantSelected(selection: Selection, combatant: Pick<CombatantView, 'id' | 'tokenId'> & { pcId?: string | null }): boolean {
   if (combatant.tokenId) return selection.tokenId === combatant.tokenId
   if (combatant.pcId) return selection.pcId === combatant.pcId

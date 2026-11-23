@@ -349,7 +349,7 @@ function SelectedMapPiece({ piece, pieces, dispatch }: { piece: MapPieceView; pi
         <button
           className="danger"
           disabled={pieces.length === 1}
-          title={pieces.length === 1 ? 'A Map keeps at least one Map Piece; Import Map starts over with another' : 'Remove it from the Map (Delete). Areas, Tokens and Effect Markers stay.'}
+          title={pieces.length === 1 ? 'A Map keeps at least one Map Piece; Import Map adds another Map to the Project' : 'Remove it from the Map (Delete). Areas, Tokens and Effect Markers stay.'}
           onClick={() => dispatch({ type: 'removeMapPiece', mapPieceId: piece.id })}
         >
           Remove Map Piece

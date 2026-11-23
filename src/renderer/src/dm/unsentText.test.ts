@@ -26,7 +26,12 @@ describe('the Send button’s description of Unsent Changes', () => {
     expect(describeUnsent({ ...none, count: 2, calibration: true, mapPieces: true })).toBe('Unsent: Calibration, Map Pieces.')
   })
 
-  it('says players see another Map when the open Map is not the shown one', () => {
-    expect(describeUnsent({ ...none, count: 2, otherMapShown: true, tokenIds: ['t'] })).toBe('Unsent: players see another Map, 1 Token.')
+  it('says players switch to the open Map when they see another one', () => {
+    expect(describeUnsent({ ...none, count: 2, otherMapShown: true, tokenIds: ['t'] }, 'Cave')).toBe('Unsent: players switch to Cave, 1 Token.')
+  })
+
+  it('says players switch to a Map never Sent, rather than that the Player Screen is black', () => {
+    expect(describeUnsent({ ...none, count: 1, nothingSent: true }, 'Cave')).toBe('Cave was never Sent: players switch to it.')
+    expect(describeUnsent({ ...none, count: 1, nothingSent: true })).toBe('Nothing has been Sent yet: the Player Screen is black.')
   })
 })

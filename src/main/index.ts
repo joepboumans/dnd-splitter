@@ -359,6 +359,13 @@ function registerIpc() {
       const source = picked.filePaths[0]
       const bytes = new Uint8Array(readFileSync(source))
       const name = basename(source, extname(source))
+      const format = extname(source).toLowerCase() === '.dd2vtt' ? 'dd2vtt' : 'image'
+      // A Project with Maps gets one more (ADR-0029); it opens, and players keep their Map until the next Send.
+      if (session.dmModel().maps.length > 0) {
+        const result = session.dispatch({ type: 'addMap', bytes, format, name })
+        changed()
+        return { ok: true, result }
+      }
       const next = new Session()
       next.dispatch(
         extname(source).toLowerCase() === '.dd2vtt' ? { type: 'importDd2vtt', bytes, name } : { type: 'importImageMap', bytes, name },

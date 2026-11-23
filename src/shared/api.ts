@@ -108,6 +108,7 @@ export type Dispatch = (command: Command) => Promise<DispatchResponse>
 export interface DndSplitterApi {
   // DM Screen
   dispatch(command: Command): Promise<DispatchResponse>
+  /** Lets the DM pick an image or `.dd2vtt`: a new Project from it, or with a Map open, one more Map (its id is `createdId`). */
   importMap(): Promise<DispatchResponse>
   /** Lets the DM pick an image or `.dd2vtt` and adds it to the Map as a Map Piece (ADR-0017); its id is `createdId`. */
   addMapPiece(): Promise<DispatchResponse>
