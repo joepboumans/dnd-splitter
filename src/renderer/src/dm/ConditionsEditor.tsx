@@ -73,7 +73,8 @@ export function ConditionChips({ combatant: c, dispatch }: { combatant: Combatan
 /**
  * Toggles for the 15 5e conditions, a box for a Custom Condition, a box for a tag and the Concentrating control. A
  * duration set here goes on each Condition or Concentrating mark added while it is set: it ends at the start or end of
- * the chosen Combatant's turn, after N Rounds (1: that Combatant's next turn).
+ * the chosen Combatant's turn, after N Rounds (1: that Combatant's next turn). Set duration gives an existing
+ * Concentrating mark that duration, or takes its duration off, without ending it.
  */
 export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant: CombatantView; combat: CombatView; dispatch: Dispatch }) {
   const [tag, setTag] = useState('')
@@ -122,6 +123,16 @@ export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant:
         <button className="small" onClick={concentrate} title={c.concentrating ? 'Replaces its Concentrating mark, which ends it' : 'Mark it Concentrating; players see only a symbol'}>
           <Brain size={12} /> Concentrate
         </button>
+        {c.concentrating && (
+          <button
+            className="small"
+            aria-label={`Set the duration of ${c.name}'s Concentrating`}
+            title={ends ? 'Give its Concentrating mark the duration below, without ending it' : 'Take the duration off its Concentrating mark, without ending it'}
+            onClick={() => void dispatch({ type: 'setConcentrationDuration', combatantId: c.id, ends: ends ?? null })}
+          >
+            Set duration
+          </button>
+        )}
       </div>
       <div className="row wrap condition-duration">
         <label className="check">

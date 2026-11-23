@@ -281,6 +281,15 @@ test('Concentrating: damage reminds the DM of the save; Lost ends it and offers 
     await expect(strip.getByRole('listitem', { name: 'G1' }).getByRole('img', { name: 'Concentrating' })).toBeVisible()
     await expect(strip.getByText('Hold Person')).toHaveCount(0)
 
+    // Its duration changes without ending it: no removal offer.
+    await panel.getByRole('checkbox', { name: 'Ends after a duration' }).check()
+    await panel.getByRole('button', { name: 'Set the duration of Goblin 1\'s Concentrating' }).click()
+    await expect(goblin1.getByRole('list', { name: 'Conditions on Goblin 1' }).getByRole('listitem')).toHaveText(['Concentrating: Hold Person (1)'])
+    await panel.getByRole('checkbox', { name: 'Ends after a duration' }).uncheck()
+    await panel.getByRole('button', { name: 'Set the duration of Goblin 1\'s Concentrating' }).click()
+    await expect(goblin1.getByRole('list', { name: 'Conditions on Goblin 1' }).getByRole('listitem')).toHaveText(['Concentrating: Hold Person'])
+    await expect(tracker.getByRole('status').filter({ hasText: 'stopped concentrating' })).toHaveCount(0)
+
     // 24 damage leaves it standing, with a Concentration save to make: DC 12.
     await panel.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('24')
     await panel.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
