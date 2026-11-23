@@ -40,9 +40,11 @@ books (PHB and XPHB, SRD 5.1 and 5.2), so the import needed rules for missing ar
   import lists documents holding creatures or spells, with both counts and the licence, and has a Creatures / Spells
   choice; Spells get the document's source, as Stat Blocks do.
 - **Routes out**: exporting the whole Library writes its Spells next to its Stat Blocks; exporting chosen Stat Blocks
-  writes no Spells. 5etools keeps the area in fields: the shape in `areaTags` and, with the size, in a self-centred
-  `range` (the casting range is not in the Library, so a point-centred spell is written as self-centred), plus
-  `damageInflict` and `duration` with `concentration`. The Open5e-shaped file writes `shape_type`, `shape_size`,
+  writes no Spells, since the DM chose what to export and ticking Stat Blocks names no Spells. 5etools keeps the shape
+  in `areaTags`. A cone or line, centred on the caster, keeps its size in a self-centred `range`. A sphere, cube or
+  cylinder is centred on a point the caster chooses at a casting range the Library does not hold, so it gets a
+  `{ "type": "special" }` range and its area words ("20-foot-radius sphere") as the first entry, which the import reads
+  as its area and takes off the text again. `damageInflict` and `duration` with `concentration` carry the rest. The Open5e-shaped file writes `shape_type`, `shape_size`,
   `shape_size_unit`, `damage_types`, `duration` and `concentration`. Improved Initiative has no such fields, so the area
   and damage go into the first paragraph of `Description` ("20-foot-radius sphere, fire damage"), which its import
   takes off the text again. A Line width other than 5 ft that the text does not give has no field anywhere and is
@@ -59,5 +61,9 @@ books (PHB and XPHB, SRD 5.1 and 5.2), so the import needed rules for missing ar
   than a number, and a copy suffix would break Stat Blocks' Spellcasting finding the spell by name.
 - Compare with the SRD spell including its text: rejected, the built-in table has no text, so nothing would ever match
   and a bulk SRD import would hide the whole table.
+- Write every Spell to 5etools with a self-centred `range`: rejected, other tools would read Fireball as centred on
+  the caster.
+- Export the Spells next to chosen Stat Blocks too: rejected, the DM chose what to export, and a Stat Block's
+  Spellcasting names spells, not Library Spells, so there is nothing to pick them by.
 - Export only to 5etools, the one format with area fields: rejected, the other formats can carry the area in prose
   (Improved Initiative) or in an Open5e-shaped file for other tools, and their import reads it back.
