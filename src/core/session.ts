@@ -14,6 +14,7 @@ import {
   refreshAtTurnStart,
   sortByInitiative,
   activeCombatant,
+  combatantGroup,
   type Combat,
   type Combatant,
   type CombatGroup,
@@ -24,7 +25,7 @@ import {
   type PcCombatant,
 } from './combat'
 import { moveBlock } from './dragOrder'
-import { pathDistance } from './movement'
+import { addMove, stepMovement, takingTurn } from './movement'
 import { contentId, mapImageId } from './contentId'
 import { concentrationLabel, concentrationSaveDc, type Concentration, type ConcentrationNotice } from './concentration'
 import { conditionLabel, conditionName, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type CustomCondition } from './conditions'
@@ -919,7 +920,7 @@ export class Session {
         const before = combat.activeId
         const leaving = activeCombatant(combat)
         Object.assign(combat, step(combat, (c) => this.isDead(c)))
-        if (combat.activeId !== before) this.stepMovement(combat, leaving, activeCombatant(combat), command.type === 'nextTurn')
+        if (combat.activeId !== before) stepMovement(combat, leaving, activeCombatant(combat), command.type === 'nextTurn')
         // A turn starting gives back its reaction, legendary actions and lair action; stepping back never does.
         if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(activeCombatant(combat))
         this.stepDurations(combat, command.type === 'nextTurn')
@@ -2042,7 +2043,7 @@ export class Session {
       hp: { ...hp },
       health,
       combatantId: combatant?.id ?? null,
-      ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }), ownTurn: this.takingTurn(combatant) } }),
+      ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }), ownTurn: takingTurn(this.prep.combat!, combatant) } }),
       ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
       ...(combatant && {
         marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label), ...(this.concentrationOf(combatant.id) ? { concentrating: true as const } : {}) },
@@ -2088,38 +2089,9 @@ export class Session {
    */
   private countMove(token: Token, points: Point[]) {
     const c = this.combatantOfToken(token.id)
-    if (!c || !this.takingTurn(c)) return
+    if (!c || !takingTurn(this.combat(), c)) return
     const cal = this.prep.calibration
-    const offGrid = points.some((p) => !isOnGrid(p, token.size, cal))
-    const before = c.moved ?? { feet: 0, diagonals: 0 }
-    const move = pathDistance(points, cal, { offGrid, diagonals: before.diagonals })
-    c.moved = { feet: before.feet + move.feet, diagonals: move.diagonals }
-  }
-
-  /** Whether it is `c`'s turn, or its Group's: the turn its moves count in (ADR-0026). */
-  private takingTurn(c: Combatant): boolean {
-    const active = this.prep.combat && activeCombatant(this.prep.combat)
-    const group = combatantGroup(c)
-    return !!active && (active === c || (group !== null && combatantGroup(active) === group))
-  }
-
-  /**
-   * A turn starts or (Previous turn) is taken back: a monster's movement this turn starts at 0, or goes back to what it
-   * was. A Group's members start afresh together as its turn starts, not at each member's (ADR-0026).
-   */
-  private stepMovement(combat: Combat, from: Combatant | null, to: Combatant | null, forward: boolean) {
-    const starting = forward ? to : from
-    const other = forward ? from : to
-    if (starting?.kind !== 'monster') return
-    const group = starting.groupId
-    if (group !== undefined && other && combatantGroup(other) === group) return
-    const members = group === undefined ? [starting] : combat.combatants.filter((c): c is MonsterCombatant => c.kind === 'monster' && c.groupId === group)
-    for (const c of members) {
-      const restored = forward ? undefined : c.movedBefore
-      if (forward) setOrDelete(c, 'movedBefore', c.moved)
-      else delete c.movedBefore
-      setOrDelete(c, 'moved', restored)
-    }
+    c.moved = addMove(c.moved, points, cal, points.some((p) => !isOnGrid(p, token.size, cal)))
   }
 
   /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
@@ -2379,12 +2351,6 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
 }
 
 /** Which selection a nudge moves, in which run, so consecutive nudges of the same selection in one run share one undo step. */
-/** Sets `owner[key]` to `value`, or deletes it for undefined, so unset fields stay out of the saved Project. */
-function setOrDelete<O extends object, K extends keyof O>(owner: O, key: K, value: O[K] | undefined) {
-  if (value === undefined) delete owner[key]
-  else owner[key] = value
-}
-
 function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
   return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null, command.run ?? null])
 }
@@ -2395,7 +2361,6 @@ function movedKeepingSnap(from: Point, step: Point, snap: (p: Point) => Point): 
   return samePoint(snap(from), from) ? snap(to) : to
 }
 
-/** Whether two Map points are the same, allowing for rounding. */
 /** The Conditions on a Combatant that players may see, each as they see it with its turns left, and when it ends. */
 function playerConditionsOn(combat: Combat, combatantId: string): { view: PlayerConditionView; ends: TurnBoundary | undefined }[] {
   return conditionsOn(combat, combatantId).flatMap((k) => {
@@ -2404,14 +2369,11 @@ function playerConditionsOn(combat: Combat, combatantId: string): { view: Player
   })
 }
 
+/** Whether two Map points are the same, allowing for rounding. */
 function samePoint(a: Point, b: Point): boolean {
   return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 }
 
-/** A Combatant's Group, for the drag rule: only a monster is in one. */
-function combatantGroup(c: Combatant): string | null {
-  return c.kind === 'monster' ? (c.groupId ?? null) : null
-}
 
 /** A whole-number initiative the DM gave, else null. */
 function wholeOrNull(n: number | null | undefined): number | null {

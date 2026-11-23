@@ -231,6 +231,11 @@ export function turnIndexOf(combat: Pick<Combat, 'combatants'>, combatantId: str
 }
 
 /** The Combatant whose turn it is; null with nobody in the turn order. */
+/** A Combatant's Group (ADR-0015): only a monster is in one. */
+export function combatantGroup(c: Combatant): string | null {
+  return c.kind === 'monster' ? (c.groupId ?? null) : null
+}
+
 export function activeCombatant(combat: Pick<Combat, 'combatants' | 'activeId'>): Combatant | null {
   return combat.combatants.find((c) => c.id === combat.activeId) ?? null
 }
