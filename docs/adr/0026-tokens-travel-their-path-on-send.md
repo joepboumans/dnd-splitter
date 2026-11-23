@@ -35,6 +35,16 @@ watch it happen on Send, and see during Combat how far each monster has already 
   The count lives in the Combat, so undo takes a move off it, and Previous turn brings back the count it had before its
   turn started. Players never see it.
 
+## Considered options
+
+- Sending each step of a move on its own: rejected, it is what the DM did before; players see a string of jumps rather
+  than one move, and every step costs a Send.
+- Drawing a Path by dragging: rejected, a drag already moves a Token, and clicked waypoints give exact Squares.
+- Showing players the Path line: rejected, the glide already shows the route, and a line left on the Map after the move
+  would clutter it.
+- Counting every diagonal Square as 5 ft: rejected, a diagonal then covers half again as much ground for the same feet;
+  the 5-10-5 rule keeps distances close to true and is as easy to read.
+
 ## Consequences
 
 - The Project file keeps unsent and Sent Paths and the movement this turn (format 14).
