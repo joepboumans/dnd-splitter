@@ -44,7 +44,7 @@ flowchart LR
   end
 
   subgraph local["Local storage (userData and chosen folders)"]
-    projectFiles["Project files<br/>.dndsplit: Map, Areas, Tokens, Combat,<br/>last Send, no Undo history"]
+    projectFiles["Project files<br/>.dndsplit: one or more Maps (Areas, Tokens,<br/>each Map's last Send), Combat, PCs,<br/>no Undo history"]
     settings["settings.json<br/>last Project, Player Display,<br/>panel widths, Library folder"]
     libraryFolder["Library folder<br/>library.json + images/"]
     importFiles["Files the DM imports<br/>map images, .dd2vtt,<br/>5etools, Open5e, Improved Initiative"]
@@ -64,11 +64,12 @@ flowchart LR
   app <-->|read and write| projectFiles
   app <-->|read and write| settings
   app <-->|"read Library, store images,<br/>take in a Project's Custom Conditions"| libraryFolder
-  importFiles -->|import Map Pieces or Library entries| app
-  app <-->|HTTPS when downloading an Open5e document| open5e
+  importFiles -->|"import Maps, Map Pieces<br/>or Library entries"| app
+  app <-->|"HTTPS when downloading an Open5e<br/>document's creatures or spells"| open5e
 ```
 
-- A Project saves to one self-contained `.dndsplit` file (ADR-0005). Autosave is debounced by 800 ms; an unsaved
+- A Project saves to one self-contained `.dndsplit` file (ADR-0005) holding one or more Maps and the parts they
+  share, such as Combat and the PCs (ADR-0029). Autosave is debounced by 800 ms; an unsaved
   Project autosaves to `userData/unsaved/` so it never overwrites another Project.
 - The Library lives outside any Project: `library.json` (Stat Blocks, Spells, Feature Templates, Custom Conditions)
   plus `images/`. A Project file carries its own copies of the Stat Blocks, Token Images and Custom Conditions its
@@ -195,8 +196,8 @@ flowchart LR
   end
 
   subgraph state["Session state"]
-    prep["Live DM state<br/>prep, reveal, viewport, display"]
-    sent["sent: last Send snapshot<br/>null until first Send = player black"]
+    prep["Live DM state<br/>prep (every Map), open Map,<br/>each Map's reveal and viewport, display"]
+    sent["Each Map's last Send, and the shown Map<br/>(null until first Send = player black)"]
   end
 
   subgraph playerRenderer["Player renderer"]
@@ -229,7 +230,7 @@ flowchart LR
   bytes --> ui
   bytes --> playerUi
 
-  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
+  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
   note -.-> handlers
 ```
 
@@ -237,10 +238,11 @@ Each kind of command takes its own path:
 
 | Command kind | Examples | Player Screen | Autosave / Undo |
 | --- | --- | --- | --- |
-| Prep edit | Map Pieces, Areas, Tokens, Token Paths, viewport, grid overlay | Unchanged until `send` | Autosaved; most prep edits are undoable (Reveal State is not). |
-| Send | `send` | Publishes the current snapshot; black ends | Autosaved; not an Undo step. |
+| Prep edit | Map Pieces, Areas, Tokens, Token Paths, viewport, grid overlay, Move to Map (`moveTokenToMap`) | Unchanged until `send` | Autosaved; most prep edits are undoable (Reveal State is not). |
+| Map tabs | `addMap`, `renameMap`, `reorderMaps`, `removeMap`, `openMap` | Unchanged; a deleted shown Map stays up, with its Effect Markers, until `send` | Autosaved; undoable except `openMap`, which is no edit and never an Unsent Change. |
+| Send | `send` | Publishes the open Map's snapshot and makes it the shown Map; black ends | Autosaved; not an Undo step. |
 | Live Effect Marker | `showInProgressEffectMarker` | Player model only, at pointer rate | Neither saved nor undoable while dragging. |
-| Committed Effect Marker | `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` | Immediate, through `broadcast` | Autosaved and undoable. |
+| Committed Effect Marker | `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` | Immediate, through `broadcast`, for markers on the shown Map only | Autosaved and undoable. |
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
 | Revert | `revert` | DM Screen matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
@@ -253,14 +255,15 @@ The three pushes:
 
 | Model | Built from | Sent to |
 | --- | --- | --- |
-| `DmScreenModel` | Live prep, Reveal State, viewport, display, Combat, Backdrop, Undo availability and an `unsent` diff against the last Send. | DM Screen via `model:dm`. |
-| `PlayerScreenModel` | The last Send, plus live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see) and the live display; `null` means black. | Player Screen via `model:player`. |
+| `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
+| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see) and the live display; `null` means black. | Player Screen via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths. | DM Screen via `app:status`. |
 
 ### Send vs live
 
 The central rule: the Player Screen follows the last Send (ADR-0006), except Effect Markers (ADR-0008), Combat
-(ADR-0013) and the physical display settings, which are live.
+(ADR-0013) and the physical display settings, which are live. Players see one Map, the shown Map: the one last Sent.
+The DM edits the open Map, which may be another (ADR-0029).
 
 ```mermaid
 sequenceDiagram
@@ -279,25 +282,25 @@ sequenceDiagram
   Main-->>DM: model:dm (live DM state, Unsent Changes)
   Main-->>DM: app:status (dirty)
   Main-->>Player: model:player
-  Note over Player: Built from the last Send, so Map,<br/>Areas, Tokens and viewport do not change.<br/>Effect Markers and Combat stay live.
+  Note over Player: Built from the shown Map's last Send, so Map,<br/>Areas, Tokens and viewport do not change.<br/>Its Effect Markers and Combat stay live.
 
   Note over DM,Player: Send
   DM->>Preload: dispatch({ type: 'send' })
   Preload->>Main: IPC dm:dispatch
   Main->>Main: refuse while the Player Screen is Hidden
   Main->>Session: dispatch(send)
-  Session->>Session: sent = snapshotForSend(), then drop the Tokens' Paths
+  Session->>Session: the open Map's sent = snapshotForSend(),<br/>it becomes the shown Map, then drop the Tokens' Paths
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>Player: model:player (the new Sent state, with each seen Token's Path)
   Main-->>DM: model:dm (Unsent Changes cleared) and app:status
-  Note over Player: The first Send ends the black screen.<br/>The Player Viewport eases to its Sent position.<br/>A Token with a Path glides along it (ADR-0026),<br/>other Tokens jump.
+  Note over Player: The first Send ends the black screen.<br/>On the same Map, the Player Viewport eases to its<br/>Sent position and a Token with a Path glides along it<br/>(ADR-0026), other Tokens jump. Another Map switches.
 
   Note over DM,Player: Live Effect Marker drag and commit (ADR-0008)
   DM->>Preload: dispatch({ type: 'showInProgressEffectMarker', ... })
   Preload->>Main: IPC dm:dispatch
   Main->>Session: dispatch(...)
   Main-->>Player: model:player only
-  Note over Main: No autosave and no DM model:<br/>the DM Screen draws its own drag preview.
+  Note over Main: No autosave and no DM model:<br/>the DM Screen draws its own drag preview.<br/>A drag on a Map that is not shown never reaches players.
   DM->>Preload: dispatch(addEffectMarker / updateEffectMarker / removeEffectMarker)
   Main->>Session: apply and record undo history
   Main->>Main: changed(): autosave.schedule() and broadcast()
@@ -315,7 +318,7 @@ sequenceDiagram
 
   Note over DM,Player: Revert
   DM->>Preload: dispatch({ type: 'revert' })
-  Main->>Session: restore the last Sent prep and live view state, drop unsent Paths
+  Main->>Session: restore the open Map's last Sent prep and live view state, drop unsent Paths
   Session->>Session: one Undo step. Effect Markers and Combat are left as they are
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>DM: model:dm (matches the last Send again)
@@ -324,8 +327,12 @@ sequenceDiagram
 
 - `PlayerScreenModel` is built from the `sent` snapshot, not from the live DM state. Before the first Send it is
   `null`, and the Player Screen stays black. Opening another Project blackens it again until the next Send.
-- `playerModel()` overlays the current Effect Markers and the current Combat on the Sent Map, Areas, Tokens and
-  viewport. Combat reaches players only for Tokens they see, so a Condition never gives away a hidden Token.
+- `playerModel()` overlays the shown Map's current Effect Markers and the current Combat on its Sent Map, Areas,
+  Tokens and viewport. Combat reaches players only for Tokens they see, so a Condition never gives away a hidden
+  Token. Effect Markers on other Maps never reach players. Deleting the shown Map leaves it up, with the Effect Markers
+  it had then, until the next Send.
+- Send sends the open Map. When players see another Map, the Send button warns "Send: players switch to Cave", and
+  that switch counts as one Unsent Change.
 - Diagonal, resolution and Turn Order Strip edge come from the current `display`, so Table Scale changes take effect
   at once. The Player Viewport position and Player Zoom still wait for Send.
 - The Player Screen draws, bottom to top: Backdrop, Map Pieces, Grid, Tokens, Fog, Effect Markers, then the parts of
@@ -369,7 +376,15 @@ sequenceDiagram
   Main-->>DM: model:dm and app:status
   Main-->>Player: model:player = null (black) until the next Send
 
-  Note over Main,Player: Import a new Map
+  Note over Main,Player: Import Map into a Project that has Maps (ADR-0029)
+  DM->>Main: invoke importMap()
+  Main->>Main: showOpenDialog(image or .dd2vtt) and read bytes
+  Main->>Session: dispatch(addMap) into the existing Session
+  Main->>Main: changed(): autosave.schedule() and broadcast()
+  Main-->>DM: model:dm with the new Map open
+  Main-->>Player: model:player unchanged until the next Send
+
+  Note over Main,Player: Import Map before the first Map
   DM->>Main: invoke importMap()
   Main->>Main: showOpenDialog(image or .dd2vtt) and read bytes
   Main->>Session: new Session, dispatch(importImageMap or importDd2vtt)
@@ -538,8 +553,8 @@ only stateful object.
 
 - **Entrypoints:** `index.ts` (barrel for main: `Session`, `grid`, `types`, `tableScale`, `mapSize`, `backdrop`,
   `FORMAT_VERSION`), `session.ts` (`Session`: dispatch, undo/redo, Send, Revert, `dmModel()`/`playerModel()`,
-  `save()`/`load()`), `types.ts` (the `Command` union and both screen models), `projectFile.ts` (the `.dndsplit`
-  format). Main also imports `converters`, `library`, `libraryCustomConditions` and `open5eWeb` directly; renderers
+  `save()`/`load()`, the Maps of a Project and Move to Map), `types.ts` (the `Command` union and both screen models),
+  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `converters`, `library`, `libraryCustomConditions` and `open5eWeb` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
