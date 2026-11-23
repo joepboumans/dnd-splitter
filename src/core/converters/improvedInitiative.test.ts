@@ -35,7 +35,7 @@ const rat = {
   ImageURL: '',
 }
 
-/** The shape of Improved Initiative's "export all data" file, with the parts that are not creatures. */
+/** The shape of Improved Initiative's "export all data" file, with the parts that are not creatures or spells. */
 const backup = (creatures: Record<string, unknown>) =>
   JSON.stringify({
     'ImprovedInitiative.Spells': '[]',
@@ -45,7 +45,6 @@ const backup = (creatures: Record<string, unknown>) =>
     ...creatures,
     'PersistentCharacters.abc': { Id: 'abc', Name: 'Ellumyr', StatBlock: { ...rat, Name: 'Ellumyr' } },
     'SavedEncounters.fight': { Id: 'fight', Combatants: [{ StatBlock: rat }] },
-    'Spells.xyz': { Id: 'xyz', Name: 'Synaptic Static' },
   })
 
 const imported = (creature: object) => {
@@ -56,7 +55,7 @@ const imported = (creature: object) => {
 }
 
 describe('Improved Initiative import', () => {
-  it('turns a creature in an export into a Stat Block, leaving out characters, encounters and spells', () => {
+  it('turns a creature in an export into a Stat Block, leaving out characters and encounters', () => {
     expect(improvedInitiative.importFile(backup({ 'Creatures.Giant_Rat': rat }))).toEqual({
       ok: true,
       entries: [

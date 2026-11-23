@@ -7,9 +7,11 @@ import {
   deleteSpell,
   deleteStatBlock,
   DUPLICATE_REASONS,
+  type ImportOutcome,
   duplicateStatBlock,
   emptyLibraryJson,
   imageNeedsPreparing,
+  importSpells,
   importStatBlocks,
   isImageUrl,
   LIBRARY_FILE,
@@ -26,7 +28,7 @@ import { addCustomCondition, deleteCustomCondition, mergeCustomConditions, readC
 import type { CustomCondition } from '../core/conditions'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
-import { downloadOpen5eCreatures, type FetchImpl, listOpen5eDocuments, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
+import { downloadOpen5e, type FetchImpl, listOpen5eDocuments, type Open5eContent, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
 import type { LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
 
@@ -289,7 +291,7 @@ export class LibraryStore {
   /** The documents the last listing gave, by key: an import takes only a key, and its source comes from here. */
   private open5eListed = new Map<string, Open5eDocument>()
 
-  /** Every Open5e document that holds creatures, for the "From Open5e…" dialog (ADR-0021). */
+  /** Every Open5e document that holds creatures or spells, for the "From Open5e…" dialog (ADR-0021, ADR-0028). */
   async open5eDocuments(): Promise<Open5eDocument[]> {
     const documents = await listOpen5eDocuments(this.fetchImpl)
     this.open5eListed = new Map(documents.map((d) => [d.key, d]))
@@ -297,26 +299,33 @@ export class LibraryStore {
   }
 
   /**
-   * Downloads every creature of an Open5e document and imports them as a file import would, each with the document's
-   * source (ADR-0021). Only a document the last listing gave can be imported, and its source is the one worked out
-   * then, so nothing but the key comes from the renderer. The Library is written once, after the last page: a failed
-   * page or a cancel (through `signal`) throws and leaves it as it was, so a document is never half imported.
+   * Downloads every creature of an Open5e document, or every spell (ADR-0028), and imports them as a file import would,
+   * each with the document's source (ADR-0021). Only a document the last listing gave can be imported, and its source
+   * is the one worked out then, so nothing but the key comes from the renderer. The Library is written once, after the
+   * last page: a failed page or a cancel (through `signal`) throws and leaves it as it was, so a document is never half
+   * imported.
    */
-  async importOpen5eDocument(documentKey: string, options: Open5eDownloadOptions = {}): Promise<ImportReport> {
+  async importOpen5eDocument(documentKey: string, options: Open5eDownloadOptions = {}, content: Open5eContent = 'creatures'): Promise<ImportReport> {
     const listed = typeof documentKey === 'string' ? this.open5eListed.get(documentKey) : undefined
     if (!listed) throw new Error(`"${String(documentKey)}" is not one Open5e listed; list the documents again`)
-    const records = await downloadOpen5eCreatures(this.fetchImpl, listed.key, options)
+    const records = await downloadOpen5e(this.fetchImpl, content === 'spells' ? 'spells' : 'creatures', listed.key, options)
     options.signal?.throwIfAborted()
-    const entries = importOpen5eRecords(records).map((entry) => (entry.statBlock ? { ...entry, statBlock: { ...entry.statBlock, source: listed.source } } : entry))
+    const source = listed.source
+    const entries = importOpen5eRecords(records).map((entry) =>
+      entry.statBlock ? { ...entry, statBlock: { ...entry.statBlock, source } } : entry.spell ? { ...entry, spell: { ...entry.spell, source } } : entry,
+    )
     return this.importConverted(entries)
   }
 
-  /** The Library, or only the Stat Blocks with the given ids, as a file in an outside format. */
+  /**
+   * The whole Library, Stat Blocks and Spells (ADR-0028), as a file in an outside format; or only the Stat Blocks with
+   * the given ids, when the DM chose which to export.
+   */
   exportFile(converter: LibraryConverter, ids?: string[]): ConverterExport {
     const parsed = parseLibrary(this.readJson())
     if (!parsed.ok) throw new Error(parsed.error)
-    const chosen = ids ? parsed.statBlocks.filter((s) => ids.includes(s.id)) : parsed.statBlocks
-    return converter.exportFile(chosen)
+    if (ids) return converter.exportFile(parsed.statBlocks.filter((s) => ids.includes(s.id)))
+    return converter.exportFile(parsed.statBlocks, parsed.spells)
   }
 
   /** A ready Token Image's bytes, for showing it on the DM Screen. */
@@ -339,25 +348,38 @@ export function readPickedFile(path: string): PickedFile {
   }
 }
 
-/** `importConverted` without the write: the Library's text after adding the entries, and the per-entry report. */
+/**
+ * `importConverted` without the write: the Library's text after adding the entries, Stat Blocks under the duplicate
+ * rule (ADR-0020) and Spells under the same-name rule (ADR-0028), and the per-entry report.
+ */
 function addConverted(before: string, entries: ConvertedEntry[]): { json: string; report: ImportReport } {
-  const imported = entries.filter((e) => e.statBlock)
+  const statBlocks = entries.filter((e) => e.statBlock)
+  const spells = entries.filter((e) => e.spell)
   // The converter's id is made from the entry's name; leaving it out lets the Library make it from the final name,
   // so a copy gets "goblin-copy" rather than keeping a free "goblin" next to the DM's own Goblin with another id.
-  const { json, outcomes } = importStatBlocks(
+  const withStatBlocks = importStatBlocks(
     before,
-    imported.map((e) => withoutId(e.statBlock!)),
+    statBlocks.map((e) => withoutId(e.statBlock!)),
+  )
+  const withSpells = importSpells(
+    withStatBlocks.json,
+    spells.map((e) => e.spell),
   )
   const report: ImportReport = { added: [], skipped: [] }
-  for (const entry of entries) if (!entry.statBlock) report.skipped.push({ index: entry.index, label: entry.label, reason: entry.skipped ?? 'Skipped' })
-  imported.forEach((entry, i) => {
-    const outcome = outcomes[i]!
-    if (outcome.kind === 'added') report.added.push({ index: entry.index, label: entry.label, id: outcome.id, name: outcome.name, notes: entry.notes })
-    else if (outcome.kind === 'rejected') report.skipped.push({ index: entry.index, label: entry.label, reason: outcome.message })
-    else report.skipped.push({ index: entry.index, label: entry.label, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
-  })
+  const kindOf = (entry: ConvertedEntry) => (entry.kind ? { kind: entry.kind } : {})
+  for (const entry of entries)
+    if (!entry.statBlock && !entry.spell) report.skipped.push({ index: entry.index, label: entry.label, ...kindOf(entry), reason: entry.skipped ?? 'Skipped' })
+  const record = (entry: ConvertedEntry, outcome: ImportOutcome) => {
+    const base = { index: entry.index, label: entry.label, ...kindOf(entry) }
+    if (outcome.kind === 'added') report.added.push({ ...base, id: outcome.id, name: outcome.name, notes: entry.notes })
+    else if (outcome.kind === 'rejected') report.skipped.push({ ...base, reason: outcome.message })
+    else report.skipped.push({ ...base, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
+  }
+  statBlocks.forEach((entry, i) => record(entry, withStatBlocks.outcomes[i]!))
+  spells.forEach((entry, i) => record(entry, withSpells.outcomes[i]!))
+  report.added.sort((a, b) => a.index - b.index)
   report.skipped.sort((a, b) => a.index - b.index)
-  return { json, report }
+  return { json: withSpells.json, report }
 }
 
 const withoutId = ({ id: _id, ...fields }: StatBlock) => fields

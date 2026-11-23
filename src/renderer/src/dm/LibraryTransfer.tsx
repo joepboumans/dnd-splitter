@@ -4,18 +4,17 @@ import { CONVERTERS } from '../../../core/converters'
 import type { FileImportReport, ImportReport } from '../../../core/converters/converter'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { addedLine, importSummary, isNoArea, plural } from './importReport'
 import { Open5eImportDialog } from './Open5eImportDialog'
 
 type Outcome =
   | { kind: 'import'; files: FileImportReport[] }
-  | { kind: 'export'; format: string; path: string; count: number; notes: { label: string; message: string }[] }
+  | { kind: 'export'; format: string; path: string; count: number; spellCount: number; notes: { label: string; message: string }[] }
   | { kind: 'error'; message: string }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /**
  * Import into and export from the Library in outside formats (ADR-0011), one row per converter. Export takes the
- * whole Library, or the Stat Blocks the DM ticks while choosing.
+ * whole Library, Spells included (ADR-0028), or the Stat Blocks the DM ticks while choosing.
  */
 export function LibraryTransfer({
   onImported,
@@ -64,7 +63,7 @@ export function LibraryTransfer({
       if (!response.ok) return { kind: 'error', message: response.error }
       if (!response.path) return null
       onChoose(null)
-      return { kind: 'export', format, path: response.path, count: response.count, notes: response.notes }
+      return { kind: 'export', format, path: response.path, count: response.count, spellCount: response.spellCount, notes: response.notes }
     })
 
   const exportLabel = chosen ? `Export ${plural(chosen.size, 'chosen Stat Block')}` : 'Export the whole Library'
@@ -89,7 +88,7 @@ export function LibraryTransfer({
             className="small"
             disabled={busy}
             onClick={() => setFromOpen5e(true)}
-            title="Download a whole Open5e document, such as the SRD 5.1, into the Library"
+            title="Download a whole Open5e document's creatures or spells, such as the SRD 5.1, into the Library"
           >
             <Globe size={14} /> From Open5e…
           </button>
@@ -97,7 +96,7 @@ export function LibraryTransfer({
         {CONVERTERS.map((converter) => (
           <div className="row" key={converter.id}>
             <span className="library-format">{converter.name}</span>
-            <button className="small" disabled={busy} onClick={() => void importFrom(converter.id)} title={`Add the monsters in a ${converter.name} file to the Library`}>
+            <button className="small" disabled={busy} onClick={() => void importFrom(converter.id)} title={`Add the monsters and spells in a ${converter.name} file to the Library`}>
               <FileDown size={14} /> Import…
             </button>
             <button className="small" disabled={busy || chosen?.size === 0} onClick={() => void exportTo(converter.id)} title={exportLabel}>
@@ -111,9 +110,10 @@ export function LibraryTransfer({
       {fromOpen5e && (
         <Open5eImportDialog
           onClose={() => setFromOpen5e(false)}
-          onImported={(library, report, open5eDocument) => {
+          onImported={(library, report, open5eDocument, content) => {
             onImported(library)
-            setOutcome({ kind: 'import', files: [{ name: `Open5e: ${open5eDocument.name}`, ok: true, report }] })
+            const name = `Open5e: ${open5eDocument.name}${content === 'spells' ? ' spells' : ''}`
+            setOutcome({ kind: 'import', files: [{ name, ok: true, report }] })
             setFromOpen5e(false)
           }}
         />
@@ -139,7 +139,7 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
     return (
       <div className="library-report">
         <div className="row">
-          <span>{`Exported ${plural(outcome.count, 'Stat Block')} to ${outcome.path}`}</span>
+          <span>{`Exported ${plural(outcome.count, 'Stat Block')}${outcome.spellCount ? ` and ${plural(outcome.spellCount, 'Spell')}` : ''} to ${outcome.path}`}</span>
           {dismiss}
         </div>
         {outcome.notes.length > 0 && (
@@ -155,35 +155,31 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
       </div>
     )
   const { files } = outcome
-  const reports = files.flatMap((f) => (f.ok ? [f.report] : []))
-  const added = reports.reduce((n, r) => n + r.added.length, 0)
-  const skipped = reports.flatMap((r) => r.skipped)
-  const already = skipped.filter((s) => s.duplicate).length
-  const sourcesAdded = skipped.filter((s) => s.duplicate === 'sourceAdded').length
-  const otherSkips = skipped.length - already
-  const failed = files.length - reports.length
+  const summary = importSummary(files)
   // Files that failed come first and start open; with a single file its list shows straight away (ADR-0020).
   const ordered = [...files.filter((f) => !f.ok), ...files.filter((f) => f.ok)]
   return (
     <div className="library-report">
       <div className="row">
-        <span>
-          {[
-            `Imported ${plural(added, 'Stat Block')}${files.length > 1 ? ` from ${plural(files.length, 'file')}` : ''}`,
-            failed ? `${plural(failed, 'file')} not imported` : '',
-            otherSkips ? `skipped ${otherSkips}` : '',
-            already ? `${already} already in the Library${sourcesAdded ? ` (${plural(sourcesAdded, 'source')} added)` : ''}` : '',
-          ]
-            .filter(Boolean)
-            .join(', ')}
-        </span>
+        <span>{summary.line}</span>
         {dismiss}
       </div>
+      {summary.noArea.length > 0 && (
+        // Spells without an area are listed apart, closed, so a bulk import's many do not bury the rest (ADR-0028).
+        <details className="library-report-file">
+          <summary>{`${summary.noArea.length} skipped: no area`}</summary>
+          <ul className="list compact" aria-label="Spells skipped for having no area">
+            {summary.noArea.map((name, i) => (
+              <li key={i}>
+                <span>{name}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {ordered.map((f, i) => (
         <details key={`${i} ${f.name}`} className="library-report-file" open={!f.ok || files.length === 1}>
-          <summary className={f.ok ? undefined : 'error'}>
-            {f.ok ? `${f.name}: ${plural(f.report.added.length, 'Stat Block')} added` : `${f.name}: not imported`}
-          </summary>
+          <summary className={f.ok ? undefined : 'error'}>{f.ok ? `${f.name}: ${addedLine(f.report.added)} added` : `${f.name}: not imported`}</summary>
           {f.ok ? <EntryList report={f.report} /> : <span className="error">{f.error}</span>}
         </details>
       ))}
@@ -201,12 +197,14 @@ function EntryList({ report: { added, skipped } }: { report: ImportReport }) {
           <span className="muted">{[a.name !== a.label ? `Added as a copy of ${a.label}` : '', ...a.notes].filter(Boolean).join('. ')}</span>
         </li>
       ))}
-      {skipped.map((s) => (
-        <li key={`s${s.index}`}>
-          <span className={s.duplicate ? undefined : 'error'}>{s.label}</span>
-          <span className="muted">{s.duplicate ? s.reason : `Skipped: ${s.reason}`}</span>
-        </li>
-      ))}
+      {skipped
+        .filter((s) => !isNoArea(s))
+        .map((s) => (
+          <li key={`s${s.index}`}>
+            <span className={s.duplicate ? undefined : 'error'}>{s.label}</span>
+            <span className="muted">{s.duplicate ? s.reason : `Skipped: ${s.reason}`}</span>
+          </li>
+        ))}
     </ul>
   )
 }

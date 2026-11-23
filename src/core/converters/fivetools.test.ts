@@ -250,7 +250,7 @@ describe('5etools import', () => {
 
   it.each([
     ['not JSON', '{', 'not valid JSON'],
-    ['not a monster file', JSON.stringify({ spell: [] }), 'no "monster" list'],
+    ['not a monster or spell file', JSON.stringify({ item: [] }), 'no "monster" or "spell" list'],
   ])('refuses a file that is %s', (_, text, message) => {
     expect(fivetools.importFile(text)).toEqual({ ok: false, error: expect.stringContaining(message) })
   })

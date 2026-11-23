@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addSpell, deleteSpell, parseLibrary, updateSpell, validateSpell } from './library'
+import { addSpell, deleteSpell, importSpells, parseLibrary, updateSpell, validateSpell } from './library'
 
 const library = (extra: object) => JSON.stringify({ schemaVersion: 1, statBlocks: [], ...extra })
 
@@ -108,5 +108,107 @@ describe('editing Library Spells', () => {
   it('checks a Spell the way loading does', () => {
     expect(validateSpell(mist)).toEqual(mist)
     expect(validateSpell({ ...mist, width: 0 })).toMatch(/width/)
+  })
+})
+
+describe("a Spell's source and concentration (#124)", () => {
+  it('reads source and concentration, leaving both out when unset', () => {
+    const parsed = parseLibrary(
+      library({
+        spells: [
+          { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, source: 'XPHB · p. 274' },
+          { id: 'cloudkill', name: 'Cloudkill', shape: 'sphere', size: 20, duration: 'Up to 10 minutes', concentration: true },
+          mist,
+        ],
+      }),
+    )
+
+    expect(parsed.ok && parsed.spells).toEqual([
+      { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, source: 'XPHB · p. 274' },
+      { id: 'cloudkill', name: 'Cloudkill', shape: 'sphere', size: 20, duration: 'Up to 10 minutes', concentration: true },
+      mist,
+    ])
+  })
+
+  it('refuses a source that is not text or a concentration that is not true or false', () => {
+    expect(validateSpell({ ...mist, source: 5 })).toMatch(/source/)
+    expect(validateSpell({ ...mist, concentration: 'yes' })).toMatch(/concentration/)
+  })
+
+  it('lets two Library Spells share a name when their sources differ', () => {
+    const json = library({ spells: [{ id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, source: 'PHB' }] })
+
+    const result = addSpell(json, { name: 'Fireball', shape: 'sphere', size: 20, source: 'XPHB', concentration: false })
+
+    expect(result.id).toBe('fireball-2')
+    expect(spellsOf(result.json)[1]).toEqual({ id: 'fireball-2', name: 'Fireball', shape: 'sphere', size: 20, source: 'XPHB', concentration: false })
+    expect(() => addSpell(json, { name: 'fireball', shape: 'cone', size: 5, source: 'PHB' })).toThrow(/Fireball/)
+  })
+})
+
+describe('importing Spells under the same-name rule (#124)', () => {
+  const xphbFireball = { name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', text: 'A fiery explosion.', source: 'XPHB · p. 274' }
+
+  it('adds a Spell with an id made from its name, keeping its source', () => {
+    const flameOrb = { ...xphbFireball, name: 'Flame Orb' }
+    const { json, outcomes } = importSpells(library({}), [flameOrb])
+    expect(outcomes).toEqual([{ kind: 'added', id: 'flame-orb', name: 'Flame Orb' }])
+    expect(spellsOf(json)).toEqual([{ id: 'flame-orb', ...flameOrb }])
+  })
+
+  it('skips a Spell identical, apart from id and source, to one in the Library or earlier in the import', () => {
+    const json = library({ spells: [{ id: 'mine', ...xphbFireball, source: 'PHB' }] })
+
+    const result = importSpells(json, [{ ...xphbFireball, name: 'FIREBALL ' }, mist, { ...mist, source: 'Homebrew' }])
+
+    expect(result.outcomes).toEqual([
+      { kind: 'already', id: 'mine' },
+      { kind: 'added', id: 'mist', name: 'Mist' },
+      { kind: 'already', id: 'mist' },
+    ])
+    expect(spellsOf(result.json).map((s) => s.id)).toEqual(['mine', 'mist'])
+  })
+
+  it('skips a Spell that places the same area as the built-in SRD 5.1 spell of its name, whatever its text', () => {
+    const srd = { name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', text: 'SRD text.', source: 'SRD 5.1' }
+    const concentration = { name: 'Cloudkill', shape: 'sphere', size: 20, damageType: 'poison', duration: 'Up to 10 minutes', concentration: true }
+
+    const { outcomes } = importSpells(library({}), [srd, concentration])
+
+    expect(outcomes).toEqual([
+      { kind: 'already', id: 'srd:fireball' },
+      { kind: 'already', id: 'srd:cloudkill' },
+    ])
+  })
+
+  it('adds the same name with different data as its own entry, never replacing the one there', () => {
+    const json = library({ spells: [{ id: 'fireball', ...xphbFireball }] })
+
+    const result = importSpells(json, [
+      { ...xphbFireball, size: 40, source: 'Homebrew' },
+      { ...xphbFireball, shape: 'cube', source: undefined },
+    ])
+
+    expect(result.outcomes).toEqual([
+      { kind: 'added', id: 'fireball-2', name: 'Fireball' },
+      { kind: 'added', id: 'fireball-3', name: 'Fireball' },
+    ])
+    expect(spellsOf(result.json).map((s) => [s.size, s.shape, s.source])).toEqual([
+      [20, 'sphere', 'XPHB · p. 274'],
+      [40, 'sphere', 'Homebrew'],
+      [20, 'cube', undefined],
+    ])
+  })
+
+  it('counts a Line without a width as 5 ft wide, no duration as instantaneous and no concentration as false', () => {
+    const json = library({ spells: [{ id: 'bolt', name: 'Bolt', shape: 'line', size: 60 }] })
+
+    const { outcomes } = importSpells(json, [{ name: 'Bolt', shape: 'line', size: 60, width: 5, duration: 'Instantaneous', concentration: false }])
+
+    expect(outcomes).toEqual([{ kind: 'already', id: 'bolt' }])
+  })
+
+  it('rejects an invalid Spell with the loading message', () => {
+    expect(importSpells(library({}), [{ name: 'Bad', shape: 'blob', size: 5 }]).outcomes).toEqual([{ kind: 'rejected', message: expect.stringMatching(/shape/) }])
   })
 })

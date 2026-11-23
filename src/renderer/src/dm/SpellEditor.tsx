@@ -96,6 +96,13 @@ export function SpellEditor({
       <EditorField label="Duration">
         <input aria-label="Duration" value={draft.duration} placeholder="Up to 1 minute" onChange={(e) => set({ duration: e.target.value })} />
       </EditorField>
+      <label className="row">
+        <input type="checkbox" aria-label="Concentration" checked={draft.concentration} onChange={(e) => set({ concentration: e.target.checked })} />
+        Concentration
+      </label>
+      <EditorField label="Source">
+        <input aria-label="Source" value={draft.source} placeholder="Such as XPHB; blank for your own" onChange={(e) => set({ source: e.target.value })} />
+      </EditorField>
       <label className="editor-notes">
         <span className="muted">Text</span>
         <textarea aria-label="Text" rows={3} value={draft.text} onChange={(e) => set({ text: e.target.value })} />
