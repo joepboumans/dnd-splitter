@@ -24,7 +24,7 @@ import {
 } from './combat'
 import { moveBlock } from './dragOrder'
 import { contentId, mapImageId } from './contentId'
-import { conditionLabel, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type CustomCondition, type PlayerCondition } from './conditions'
+import { conditionLabel, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type CustomCondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
@@ -32,7 +32,7 @@ import { readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { withRecentSpell } from './spells'
 import { groupMembers, groupSummary, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from './groups'
-import { boundaryAfter, stepTurnEnds, type TurnBoundary } from './turnExpiry'
+import { boundaryAfter, stepTurnEnds, turnsLeft, type TurnBoundary } from './turnExpiry'
 import { calibrationFromMapSize } from './mapSize'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect, type ImageSize } from './mapPieces'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
@@ -53,6 +53,7 @@ import type {
   LairView,
   TurnDuration,
   ConditionView,
+  PlayerConditionView,
   CommandResult,
   DisplaySettings,
   DmScreenModel,
@@ -1165,7 +1166,7 @@ export class Session {
    * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
    * seen by players), drawn as Sent. Health Descriptions and `conditions` are live; initiative is never shown.
    */
-  private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, PlayerCondition[]>): TurnOrderStripView {
+  private stripView(combat: Combat, sentTokens: Token[], conditions: Record<string, PlayerConditionView[]>): TurnOrderStripView {
     const sent = new Map(sentTokens.map((t) => [t.id, t]))
     const shown = new Set(combat.shownIds ?? [])
     const active = activeCombatant(combat)
@@ -1174,7 +1175,7 @@ export class Session {
       if (c.kind === 'monster' && !shown.has(c.id)) continue
       const facts = this.combatantFacts(c)
       const groupId = (c.kind === 'monster' && c.groupId) || null
-      const base = { id: c.id, kind: c.kind, active: c === active, conditions: conditions[c.id] ?? [], dead: facts.dead, groupId }
+      const base = { id: c.id, kind: c.kind, active: c === active, conditions: (conditions[c.id] ?? []).map(({ turnsLeft: _, ...k }) => k), dead: facts.dead, groupId }
       if (c.kind !== 'monster') {
         combatants.push({ ...base, name: facts.name, health: null })
         continue
@@ -1708,6 +1709,7 @@ export class Session {
         label: conditionLabel(c),
         ...(c.kind === 'custom' && c.description ? { description: c.description } : {}),
         ends: c.ends ? { ...c.ends, combatantName: nameOf(c.ends.combatantId) } : null,
+        turnsLeft: c.ends ? turnsLeft(combat, c.ends) : null,
       }))
   }
 
@@ -1731,13 +1733,16 @@ export class Session {
     return { name: token.name, token, hp, health, dead: health === 'Dead' }
   }
 
-  /** The 5e and Custom Conditions players see, by Combatant: PCs, and monsters whose Token is among `tokenIds`. */
-  private combatConditions(tokenIds: Set<string>): Record<string, PlayerCondition[]> {
+  /** The 5e and Custom Conditions players see, by Combatant, with their turns left: PCs, and monsters whose Token is among `tokenIds`. */
+  private combatConditions(tokenIds: Set<string>): Record<string, PlayerConditionView[]> {
     const combat = this.prep.combat
-    const seen: Record<string, PlayerCondition[]> = {}
+    const seen: Record<string, PlayerConditionView[]> = {}
     for (const c of combat?.combatants ?? []) {
       if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) continue
-      const shown = conditionsOn(combat!, c.id).flatMap((k) => playerCondition(k) ?? [])
+      const shown = conditionsOn(combat!, c.id).flatMap((k) => {
+        const p = playerCondition(k)
+        return p ? [{ ...p, turnsLeft: k.ends ? turnsLeft(combat!, k.ends) : null }] : []
+      })
       if (shown.length) seen[c.id] = shown
     }
     return seen

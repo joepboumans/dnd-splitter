@@ -257,6 +257,38 @@ describe('Conditions and the rest of the tracker', () => {
   })
 })
 
+describe('turns left', () => {
+  const chips = (session: Session, name: string) =>
+    session
+      .dmModel()
+      .combat!.combatants.find((c) => c.name === name)!
+      .conditions.map((c) => [c.label, c.turnsLeft])
+
+  it('counts down each Condition with a duration as its ending turn edge passes; none without one', () => {
+    const { session, id } = fight()
+    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'petrified', ends: { combatantId: id('Goblin 2'), at: 'end', rounds: 2 } })
+    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), tag: 'Hexed', ends: { combatantId: id('Goblin 2'), at: 'start', rounds: 1 } })
+    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'prone' })
+    expect(chips(session, 'Aria')).toEqual([['Petrified', 2], ['Hexed', 1], ['Prone', null]])
+
+    session.dispatch({ type: 'nextTurn' }) // Goblin 2: Hexed ends
+    session.dispatch({ type: 'nextTurn' }) // Goblin 3: Goblin 2's turn has ended
+    expect(chips(session, 'Aria')).toEqual([['Petrified', 1], ['Prone', null]])
+
+    session.dispatch({ type: 'previousTurn' }) // Goblin 2 again: Hexed stays ended, at its start
+    expect(chips(session, 'Aria')).toEqual([['Petrified', 2], ['Prone', null]])
+    session.dispatch({ type: 'previousTurn' }) // Goblin 1
+    expect(chips(session, 'Aria')).toEqual([['Petrified', 2], ['Prone', null], ['Hexed', 1]])
+  })
+
+  it('has no count once the ending Combatant leaves Combat', () => {
+    const { session, id } = fight()
+    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'stunned', ends: { combatantId: id('Goblin 3'), at: 'start', rounds: 1 } })
+    session.dispatch({ type: 'removeCombatant', combatantId: id('Goblin 3') })
+    expect(chips(session, 'Aria')).toEqual([['Stunned', null]])
+  })
+})
+
 describe('what players see', () => {
   it('the 5e and Custom Conditions, by Combatant, for Combatants players were Sent; never free-text tags', () => {
     const { session, id } = fight()
@@ -267,20 +299,24 @@ describe('what players see', () => {
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), tag: 'Marked by the Ranger' })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed', description: 'Cursed by the warlock' } })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'prone' })
-    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'blinded' })
+    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'blinded', ends: { combatantId: id('Aria'), at: 'start', rounds: 3 } })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 4'), condition: 'stunned' })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 4'), custom: { name: 'Hexed' } })
 
-    // Live, without another Send (ADR-0013); Goblin 4's Token has not been Sent yet.
+    // Live, without another Send (ADR-0013); Goblin 4's Token has not been Sent yet. Each carries its turns left.
     expect(session.playerModel()!.combatConditions).toEqual({
       [id('Goblin 1')]: [
-        { kind: '5e', condition: 'poisoned' },
-        { kind: 'custom', name: 'Hexed' },
-        { kind: '5e', condition: 'prone' },
+        { kind: '5e', condition: 'poisoned', turnsLeft: null },
+        { kind: 'custom', name: 'Hexed', turnsLeft: null },
+        { kind: '5e', condition: 'prone', turnsLeft: null },
       ],
-      [id('Aria')]: [{ kind: '5e', condition: 'blinded' }],
+      [id('Aria')]: [{ kind: '5e', condition: 'blinded', turnsLeft: 3 }],
     })
-    expect(session.playerModel()!.combat!.combatants.find((c) => c.id === id('Goblin 1'))!.conditions).toEqual(session.playerModel()!.combatConditions[id('Goblin 1')])
+    expect(session.playerModel()!.combat!.combatants.find((c) => c.id === id('Goblin 1'))!.conditions).toEqual([
+      { kind: '5e', condition: 'poisoned' },
+      { kind: 'custom', name: 'Hexed' },
+      { kind: '5e', condition: 'prone' },
+    ])
 
     session.dispatch({ type: 'endCombat' })
     expect(session.playerModel()!.combatConditions).toEqual({})
