@@ -4,7 +4,8 @@
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, StripEdge, TurnOrderStripView } from '../../../core/types'
 import { handLayout } from './stripLayout'
-import { cardFill, conditionLine, healthFlashes, HEALTH_COLOURS, sideColour, type HealthFlash } from './stripLook'
+import { CardFlashes, FLASH_MS } from './cardFlashes'
+import { cardFill, conditionLine, HEALTH_COLOURS, sideColour } from './stripLook'
 
 /** A rectangle on the page, in CSS pixels. */
 export interface Box {
@@ -38,9 +39,6 @@ export function edgeTransform(edge: StripEdge, width: number, height: number, th
 /** The Restrained glyph: two chain links, drawn rather than ⛓, which the Player Screen's font lacks (ADR-0027). */
 const CHAIN_SVG = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
 <rect x="1" y="5" width="8" height="6" rx="3" transform="rotate(-30 5 8)"/><rect x="7" y="5" width="8" height="6" rx="3" transform="rotate(-30 11 8)"/></svg>`
-
-/** How long a card flashes when its Health Description changes, in ms; matches the CSS animation. */
-const FLASH_MS = 1400
 
 const STYLE = `
 .turn-order-strip { position: fixed; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; pointer-events: none;
@@ -87,10 +85,7 @@ export class TurnOrderStrip {
   private readonly list = document.createElement('ol')
   /** Each card, by Combatant or Group id, kept from draw to draw. */
   private cards = new Map<string, Card>()
-  /** The Strip last drawn, to see whose Health Description changed. */
-  private previous: TurnOrderStripView | null = null
-  /** Cards flashing now, by card id, until their timer ends it. */
-  private flashing = new Map<string, { flash: HealthFlash; timer: ReturnType<typeof setTimeout> }>()
+  private readonly flashes = new CardFlashes()
 
   constructor() {
     const style = document.createElement('style')
@@ -111,14 +106,10 @@ export class TurnOrderStrip {
    */
   draw(strip: TurnOrderStripView | null, box: Box, scale: number, inchPx: number) {
     this.root.hidden = !strip
-    // Health flashes come from comparing with the Strip last drawn, so nothing flashes as Combat starts.
-    const flashes = strip ? healthFlashes(this.previous, strip) : new Map<string, HealthFlash>()
-    this.previous = strip
     if (!strip) {
       this.list.replaceChildren()
       this.cards.clear()
-      for (const { timer } of this.flashing.values()) clearTimeout(timer)
-      this.flashing.clear()
+      this.flashes.draw(null, () => undefined)
       return
     }
     const horizontal = strip.edge === 'top' || strip.edge === 'bottom'
@@ -155,32 +146,16 @@ export class TurnOrderStrip {
       const kept = this.cards.get(c.id) ?? { card: document.createElement('li'), cardFace: face() }
       cards.set(c.id, kept)
       fill(kept, c)
-      this.flash(c.id, kept.card, flashes.get(c.id))
       const { start, raised, z } = hand.cards[i]
       place(kept.card, kept.cardFace, start, width, raised, z)
       return kept.card
     })
     this.cards = cards
+    // Health flashes come from comparing with the Strip last drawn, so nothing flashes as Combat starts.
+    this.flashes.draw(strip, (id) => cards.get(id)?.card)
     // Only reorder the list when the turn order changed: moving an element would cut its slide short.
     const inOrder = ordered.length === this.list.children.length && ordered.every((card, i) => this.list.children[i] === card)
     if (!inOrder) this.list.replaceChildren(...ordered)
-  }
-
-  /** Starts card `id`'s health flash (`flash`), or keeps one already going through the redraw. */
-  private flash(id: string, card: HTMLElement, flash: HealthFlash | undefined) {
-    const going = this.flashing.get(id)
-    if (flash) {
-      if (going) clearTimeout(going.timer)
-      card.classList.remove('flash-worse', 'flash-better')
-      // Reading the layout restarts the animation when the same flash comes again.
-      void card.offsetWidth
-      const timer = setTimeout(() => {
-        this.flashing.delete(id)
-        card.classList.remove(flash)
-      }, FLASH_MS)
-      this.flashing.set(id, { flash, timer })
-      card.classList.add(flash)
-    } else if (going) card.classList.add(going.flash)
   }
 }
 
