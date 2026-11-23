@@ -1,9 +1,10 @@
-import { CircleQuestionMark, Images, Crosshair, MapPin, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { CircleQuestionMark, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
 import { MARKER_ICONS, nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
 
 const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,
   viewport: Scan,
+  path: Footprints,
   polygon: Pentagon,
   rectangle: Square,
   corners: VectorSquare,

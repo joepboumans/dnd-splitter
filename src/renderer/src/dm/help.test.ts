@@ -7,6 +7,7 @@ describe('the help overlay’s tool list', () => {
     expect(toolHelp().map((row) => [row.keys, row.action])).toEqual([
       ['S', 'Select (default)'],
       ['V', 'Player Viewport'],
+      ['W', 'Path'],
       ['P', 'Polygon'],
       ['B', 'Rectangle'],
       ['E', 'Edit corners'],

@@ -8,16 +8,16 @@ export function markerContains(marker: EffectMarkerView, p: Point, originRadius:
 }
 
 /**
- * The dashes of a closed polygon's outline, as [from, to] pairs. The dash pattern carries on around corners, so short
- * edges still look dashed.
+ * The dashes of a closed polygon's outline (or with `closed` false, an open line's), as [from, to] pairs. The dash
+ * pattern carries on around corners, so short edges still look dashed.
  */
-export function dashSegments(polygon: Point[], dash: number, gap: number): [Point, Point][] {
+export function dashSegments(polygon: Point[], dash: number, gap: number, closed = true): [Point, Point][] {
   const segments: [Point, Point][] = []
   if (!(dash > 0) || !(gap >= 0) || polygon.length < 2) return segments
   // Distance into the current dash (when drawing) or gap (when not).
   let drawing = true
   let left = dash
-  for (let i = 0; i < polygon.length; i++) {
+  for (let i = 0; i < (closed ? polygon.length : polygon.length - 1); i++) {
     const a = polygon[i]
     const b = polygon[(i + 1) % polygon.length]
     const length = Math.hypot(b.x - a.x, b.y - a.y)
