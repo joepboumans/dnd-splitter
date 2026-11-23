@@ -2,7 +2,7 @@ import { Box, Circle, Cone, Minus, type LucideIcon } from 'lucide-react'
 import type { EffectKind } from '../../../../core/types'
 
 /** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
-export type Tool = 'select' | 'viewport' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
+export type Tool = 'select' | 'viewport' | 'path' | 'polygon' | 'rectangle' | 'corners' | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
 
 export interface ToolInfo {
   tool: Tool
@@ -30,6 +30,12 @@ export const RAIL_GROUPS: ToolInfo[][] = [
   [
     { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area, Token or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag a Token or Effect Marker to move it (Shift: Off-Grid). A click on several Tokens or Effect Markers opens the Stack picker; Alt+click picks the Effect Marker under a Token.' },
     { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; at Table Scale it snaps to whole Squares. Arrow keys nudge it one Square. Scroll over it to zoom (Shift: no snapping); + and - step the zoom, 0 goes back to Table Scale.' },
+    {
+      tool: 'path',
+      name: 'Path',
+      key: 'w',
+      hint: 'With one Token selected, click to add waypoints from where it is; they snap to Square centres (an Off-Grid Token takes free points). Enter or a double-click moves the Token along the Path, which players see it travel on Send; Esc cancels, Ctrl+Z or Backspace takes back the last waypoint. Without a Token selected, click one to select it.',
+    },
   ],
   [
     { tool: 'polygon', name: 'Polygon', key: 'p', hint: 'Click Grid corners (Shift: place a corner Off-Grid); click the first corner, double-click or press Enter to finish. Right-click or Backspace takes back the last corner; Esc cancels.' },

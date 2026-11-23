@@ -21,11 +21,12 @@ const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantVie
   legendary: null,
   lair: null,
   conditions: [],
+  concentrating: null,
   groupId: null,
   isNew: false,
   ...extra,
 })
-const combat = (combatants: CombatantView[]): CombatView => ({ round: 1, groups: [], combatants, ended: [] })
+const combat = (combatants: CombatantView[]): CombatView => ({ round: 1, groups: [], combatants, ended: [], concentrationNotices: [] })
 const goblinsTurn = combat([combatant('mage'), combatant('goblin', { active: true })])
 
 describe('the Spell search caster', () => {

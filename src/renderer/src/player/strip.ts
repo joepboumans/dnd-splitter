@@ -73,6 +73,17 @@ function fiveEIcon(condition: FiveECondition): HTMLElement {
   return icon
 }
 
+/** The Concentrating symbol (GLOSSARY): players see only that it is there, never the spell or its duration. */
+function concentrationIcon(): HTMLElement {
+  const icon = document.createElement('span')
+  icon.className = 'condition concentrating'
+  icon.setAttribute('role', 'img')
+  icon.setAttribute('aria-label', 'Concentrating')
+  icon.title = 'Concentrating'
+  icon.textContent = '◎'
+  return icon
+}
+
 const STYLE = `
 .turn-order-strip { position: fixed; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; pointer-events: none;
   font-family: system-ui, sans-serif; color: #f2ead7; z-index: 1; }
@@ -97,8 +108,9 @@ const STYLE = `
 .turn-order-strip .member s { opacity: 0.6; }
 .turn-order-strip .condition { display: inline-flex; align-items: center; justify-content: center; width: 1.1em; height: 1.1em;
   border-radius: 50%; background: #7a1f1f; color: #fff; font-size: 0.8em; line-height: 1; }
-.turn-order-strip .condition.custom { width: auto; height: auto; padding: 0.05em 0.35em; border-radius: 0.5em; background: #4a2c6b;
+.turn-order-strip .condition.custom { width: auto; height: auto; padding: 0.05em 0.35em; border-radius: 0.5em; background: #1f5a52;
   white-space: nowrap; }
+.turn-order-strip .condition.concentrating { background: #5a3d8a; }
 `
 
 /** Draws the Turn Order Strip into the page; `draw` again on every Player Screen model or layout change. */
@@ -200,7 +212,7 @@ function fill({ card, cardFace }: Card, c: StripCard) {
 function fillCombatant(cardFace: HTMLElement, c: StripCombatantView) {
   cardFace.replaceChildren(span('name', c.name))
   if (c.health) cardFace.append(span('health', c.health))
-  if (c.conditions.length) cardFace.append(conditionIcons(c.conditions))
+  if (c.conditions.length || c.concentrating) cardFace.append(conditionIcons(c))
 }
 
 /** A Group's card (ADR-0015): its name, then each member's Token Label and Health Description ("G1 Hurt"). The member taking its turn is highlighted; a Dead one is crossed out. */
@@ -218,7 +230,7 @@ function fillGroup(cardFace: HTMLElement, name: string, members: StripCombatantV
         struck.textContent = text
         line.append(struck)
       } else line.textContent = text
-      if (m.conditions.length) line.append(conditionIcons(m.conditions))
+      if (m.conditions.length || m.concentrating) line.append(conditionIcons(m))
       return line
     }),
   )
@@ -232,10 +244,12 @@ function span(className: string, text: string): HTMLSpanElement {
   return el
 }
 
-function conditionIcons(conditions: PlayerCondition[]): HTMLElement {
+/** The Concentrating symbol (until the Strip's own look, #136), then a Combatant's 5e condition icons. */
+function conditionIcons(c: Pick<StripCombatantView, 'conditions' | 'concentrating'>): HTMLElement {
   const icons = document.createElement('span')
   icons.className = 'conditions'
-  icons.append(...conditions.map(conditionIcon))
+  if (c.concentrating) icons.append(concentrationIcon())
+  icons.append(...c.conditions.map(conditionIcon))
   return icons
 }
 

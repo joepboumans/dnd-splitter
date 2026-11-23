@@ -3,6 +3,7 @@ import type { CustomCondition, FiveECondition, PlayerCondition } from './conditi
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
 import type { StripSize } from './stripSize'
+import type { Movement } from './movement'
 
 /**
  * A point in Map pixels: the Grid's space, in which the Map's first Map Piece lies pixel for pixel unless moved
@@ -161,6 +162,12 @@ export type Command =
   /** Moves a Token's centre to `to`, snapped like a placed one unless `offGrid`. */
   | { type: 'moveToken'; tokenId: string; to: Point; offGrid?: boolean }
   /**
+   * Moves a Token along a Path (ADR-0026): through `waypoints` from where it is, to the last one. On the Grid each
+   * waypoint snaps like a placed Token; an Off-Grid Token's stay where they are. The Token keeps the Path until Send,
+   * when players see it travel along it; a later drag, arrow-key step or Revert drops it.
+   */
+  | { type: 'moveTokenAlongPath'; tokenId: string; waypoints: Point[] }
+  /**
    * The arrow keys: moves the selected Tokens and Effect Marker `by` whole Squares in one step. A Token or Origin on
    * the Grid stays snapped; an Off-Grid one moves exactly and stays Off-Grid. A run of nudges of the same selection,
    * with no other command between, is one undo step. `run` names the run: the DM Screen starts a new one whenever the
@@ -276,6 +283,19 @@ export type Command =
   | { type: 'removeCondition'; conditionId: string }
   /** Gives a Condition a duration, or (null) takes it off. */
   | { type: 'setConditionDuration'; conditionId: string; ends: TurnDuration | null }
+  /**
+   * Marks a Combatant Concentrating, optionally naming the `spell` and ending like a Condition. A mark it already has
+   * is replaced, which ends it (see `CombatView.concentrationNotices`).
+   */
+  | { type: 'setConcentration'; combatantId: string; spell?: string; ends?: TurnDuration }
+  /** The DM ends a Combatant's Concentrating mark. */
+  | { type: 'clearConcentration'; combatantId: string }
+  /** Gives a Concentrating mark a duration, or (null) takes it off. */
+  | { type: 'setConcentrationDuration'; combatantId: string; ends: TurnDuration | null }
+  /** Lost on a Concentration save notice: the mark ends. */
+  | { type: 'loseConcentration'; noticeId: string }
+  /** Kept on a Concentration save notice, or done with an offer of Effect Markers to remove: the notice goes. */
+  | { type: 'dismissConcentrationNotice'; noticeId: string }
   /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
   | { type: 'send' }
   /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
@@ -366,6 +386,11 @@ export interface PlayerTokenView {
   diameterPx: number
   /** Its marks while its Token is a Combatant (ADR-0013); unset otherwise. */
   marks?: TokenMarks
+  /**
+   * The waypoints of the Path its last Send moved it along (ADR-0026), from where it was to `centre`, so the Player
+   * Screen can show it travel; unset when that Send moved it any other way or not at all.
+   */
+  path?: Point[]
 }
 
 /** The Health Descriptions players see as a mark on a Token. Healthy and Hurt show nothing. */
@@ -376,6 +401,8 @@ export interface TokenMarks {
   /** In the turn being taken. */
   active: boolean
   health: HealthMark | null
+  /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
+  concentrating?: true
 }
 
 /** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
@@ -400,6 +427,13 @@ export interface TokenView extends PlayerTokenView {
   /** Its Combatant while it is in the Combat, else null. */
   combatantId: string | null
   marks?: DmTokenMarks
+  /** Its unsent Path (ADR-0026), from where its move started to `centre`; unset without one. */
+  path?: Point[]
+  /**
+   * How far it moved in its turn (or its Group's) and the diagonals counted, while it is a Combatant (ADR-0026);
+   * unset outside Combat. Never shown to players.
+   */
+  moved?: Movement
 }
 
 /** A Combatant as the DM Screen's turn order shows it. */
@@ -429,6 +463,8 @@ export interface CombatantView {
   lair: LairView | null
   /** Its Conditions, in the order added. */
   conditions: ConditionView[]
+  /** Its Concentrating mark, else null. */
+  concentrating: ConcentrationView | null
   /** The Group it is in (see `CombatView.groups`), else null. Monsters only. */
   groupId: string | null
   /** Its Token was placed during Combat and joined by itself; the DM has not changed it since (ADR-0015). */
@@ -486,6 +522,23 @@ export interface ConditionView {
   turnsLeft: number | null
 }
 
+/** A Combatant's Concentrating mark as the DM sees it: "Concentrating: Hold Person (3)". */
+export interface ConcentrationView {
+  /** The spell the DM named, else null. */
+  spell: string | null
+  /** As a Condition's. */
+  ends: ConditionView['ends']
+  turnsLeft: number | null
+}
+
+/**
+ * A notice about Concentrating in the Combat Tracker (DM only): a Concentration save to make after damage, with Kept
+ * and Lost, or, once a mark ended, the Effect Markers that Combatant's Token cast, each offered for removal.
+ */
+export type ConcentrationNoticeView =
+  | { id: string; kind: 'save'; combatantName: string; dc: number }
+  | { id: string; kind: 'markers'; combatantName: string; spell: string | null; markers: { id: string; label: string }[] }
+
 export interface CombatView {
   round: number
   /** In turn order. */
@@ -494,10 +547,15 @@ export interface CombatView {
   groups: GroupView[]
   /** The Conditions and Effect Markers that ran out on the last Next turn, for the tracker's notice. */
   ended: EndedView[]
+  /** Concentration saves to make and Effect Markers offered for removal, oldest first. */
+  concentrationNotices: ConcentrationNoticeView[]
 }
 
-/** A Condition (on the Combatant named) or Effect Marker (not an instantaneous one) whose duration ran out. */
-export type EndedView = { kind: 'condition'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
+/**
+ * A Condition or Concentrating mark (on the Combatant named) or Effect Marker (not an instantaneous one) whose
+ * duration ran out. A mark's label is "Concentrating" or "Concentrating: Hold Person".
+ */
+export type EndedView = { kind: 'condition' | 'concentration'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
 
 /** A player character: a name only, kept in the Project between Combats. */
 export interface PcView {
@@ -560,6 +618,8 @@ export interface StripCombatantView {
   dead: boolean
   /** The 5e conditions players see as icons and the Custom Conditions they see by name (ADR-0025); never free-text tags. */
   conditions: PlayerCondition[]
+  /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
+  concentrating?: true
   /** The Group (ADR-0015) it is in, one of `TurnOrderStripView.groups`; null outside any. */
   groupId: string | null
 }

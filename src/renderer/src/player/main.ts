@@ -2,7 +2,7 @@
 import 'pixi.js/unsafe-eval'
 import { Application, Container, Graphics } from 'pixi.js'
 import { pixelsPerInch } from '../../../core/tableScale'
-import type { PlayerScreenModel, Rect } from '../../../core/types'
+import type { PlayerScreenModel, Point, Rect } from '../../../core/types'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
@@ -12,12 +12,14 @@ import { drawMarkers } from '../render/markers'
 import { TokenLayer } from '../render/tokens'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
-import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
+import { MarkerFades, snapsOnReceive, TokenGlides, ViewportTransition } from './transition'
 
 declare global {
   interface Window {
     /** Latest Player Screen model (null = black), read by the end-to-end smoke test. */
     __playerModel?: PlayerScreenModel | null
+    /** Where each Token is drawn right now, by id, as it travels its Path (ADR-0026); read by end-to-end tests. */
+    __playerTokenCentres?: Record<string, Point>
   }
 }
 
@@ -55,6 +57,8 @@ async function start() {
   // live (ADR 0008).
   const viewport = new ViewportTransition()
   const fades = new MarkerFades()
+  // Tokens whose Send carries a Path travel along it (ADR-0026).
+  const glides = new TokenGlides()
   const strip = new TurnOrderStrip()
 
   /** The Turn Order Strip on its edge of the Player Display, which is letterboxed when Windowed. */
@@ -109,6 +113,14 @@ async function start() {
     const r = next.viewport.mapRect
     viewport.send({ centre: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, rotation: next.viewport.rotation, zoom: next.viewport.zoom }, { snap })
     fades.update(next.effectMarkers, { snap })
+    glides.update(next.tokens, next.calibration.pixelsPerSquare, { snap })
+  }
+
+  /** Where each Token is drawn now: on its way along its Path, or where it was Sent. */
+  function tokenCentres(): Map<string, Point> {
+    const centres = new Map((model?.tokens ?? []).map((t) => [t.id, glides.centre(t.id) ?? t.centre]))
+    window.__playerTokenCentres = Object.fromEntries(centres)
+    return centres
   }
 
   function render() {
@@ -133,7 +145,8 @@ async function start() {
     }
     fog.view.visible = !!map
     fog.backdrop.visible &&= !!map
-    tokens.draw(map ? model.tokens : [], -world.rotation)
+    const centres = tokenCentres()
+    tokens.draw(map ? model.tokens.map((t) => ({ ...t, centre: centres.get(t.id)! })) : [], -world.rotation)
     drawFadingMarkers()
     layout()
   }
@@ -147,6 +160,10 @@ async function start() {
     if (viewport.running) {
       viewport.tick(ticker.deltaMS)
       layout()
+    }
+    if (glides.running) {
+      glides.tick(ticker.deltaMS)
+      tokens.moveTo(tokenCentres())
     }
     if (fades.running) {
       const count = fades.shown().length

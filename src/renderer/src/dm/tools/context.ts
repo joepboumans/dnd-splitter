@@ -69,8 +69,11 @@ export interface PointerInput {
 
 /** What a Tool shows while it works, in Map pixels; MapView draws it in the Tool colour at a constant screen size. */
 export interface Preview {
-  /** 2 px lines; `fill` adds a translucent fill. A closed one with a `radius` is a circle around `points[0]`. */
-  lines: { points: Point[]; closed: boolean; fill?: boolean; radius?: number }[]
+  /**
+   * 2 px lines; `fill` adds a translucent fill. A closed one with a `radius` is a circle around `points[0]`. `dashed`
+   * draws an open one dashed, as a Path.
+   */
+  lines: { points: Point[]; closed: boolean; fill?: boolean; radius?: number; dashed?: true }[]
   /** Dots whose `radius` is in screen pixels. `handle` is a draggable handle; `ring` an unfilled circle. */
   dots: { at: Point; radius: number; style: 'solid' | 'faint' | 'ring' | 'handle' }[]
   /** Grid calibration clicks, drawn as crosses in their own colour. */
@@ -98,6 +101,8 @@ export interface MapTool {
   doubleClick?(map: Point): void
   /** Right-click (no drag) or Backspace: takes back the last thing clicked out. Returns whether it did. */
   takeBack?(): boolean
+  /** Ctrl+Z: takes back the last step of what is being drawn instead of undoing in the Session. Returns whether it did. */
+  undoDraft?(): boolean
   /** The mouse wheel over the Map. Returns true when the Tool used it, so the DM's view does not zoom. */
   wheel?(map: Point, delta: Point, shift: boolean): boolean
   /** Enter: finishes what is drawn. Returns whether it did. */
@@ -118,6 +123,17 @@ export interface MapTool {
   preview(): Preview
   /** An Effect Marker being moved or resized, so the marker layer draws it as it would be if released now. */
   draggedMarker?(): InProgressEffectMarker | null
+  /**
+   * The Token being dragged or given a Path, and the route it would take if let go or finished now, from where it is,
+   * so the movement readout can measure it (ADR-0026). Null when none is.
+   */
+  movingToken?(): MovingToken | null
+}
+
+/** A Token on the move: its id and its route in Map pixels, starting where it is. */
+export interface MovingToken {
+  tokenId: string
+  points: Point[]
 }
 
 /** Sends a command and tells the DM if the Session refused it. Resolves to the id it created, if any. */

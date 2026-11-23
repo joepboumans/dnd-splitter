@@ -617,3 +617,96 @@ describe('Map Pieces', () => {
     expect(calls).toEqual([])
   })
 })
+
+describe('Path', () => {
+  const withGoblin = (centre: Point = { x: 125, y: 125 }) => model({ tokens: [token('token-1', centre)] })
+  const selected = { ...emptySelection, tokenId: 'token-1' }
+
+  it('adds a waypoint at the Square centre of each click and moves the Token along them on Enter', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin(), selection: selected })
+    expect(tool.press(at(230, 110))).toBe(true)
+    tool.release(at(230, 110))
+    tool.press(at(260, 240))
+    tool.release(at(260, 240))
+
+    expect(tool.busy()).toBe(true)
+    expect(tool.finish!()).toBe(true)
+    await settle()
+
+    expect(sent).toEqual([{ type: 'moveTokenAlongPath', tokenId: 'token-1', waypoints: [{ x: 225, y: 125 }, { x: 275, y: 225 }] }])
+    expect(tool.busy()).toBe(false)
+  })
+
+  it('uses free points for an Off-Grid Token', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin({ x: 113, y: 131 }), selection: selected })
+    tool.press(at(230, 110))
+    tool.finish!()
+    await settle()
+    expect(sent).toEqual([{ type: 'moveTokenAlongPath', tokenId: 'token-1', waypoints: [{ x: 230, y: 110 }] }])
+  })
+
+  it('finishes on a double-click, which adds no extra waypoint', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.press(at(230, 110))
+    tool.press(at(330, 110))
+    tool.press(at(330, 110))
+    tool.doubleClick!({ x: 330, y: 110 })
+    await settle()
+    expect(sent).toEqual([{ type: 'moveTokenAlongPath', tokenId: 'token-1', waypoints: [{ x: 225, y: 125 }, { x: 325, y: 125 }] }])
+  })
+
+  it('Escape cancels: nothing moves', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.press(at(230, 110))
+    tool.cancel()
+    expect(tool.finish!()).toBe(false)
+    await settle()
+    expect(sent).toEqual([])
+  })
+
+  it('undo while drawing takes back the last waypoint', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.press(at(230, 110))
+    tool.press(at(330, 110))
+    expect(tool.undoDraft!()).toBe(true)
+    tool.finish!()
+    await settle()
+    expect(sent).toEqual([{ type: 'moveTokenAlongPath', tokenId: 'token-1', waypoints: [{ x: 225, y: 125 }] }])
+    expect(tool.undoDraft!()).toBe(false)
+  })
+
+  it('previews the Path as a dashed line to the mouse, and says which Token is moving where', () => {
+    const { tool } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.press(at(230, 110))
+    tool.move(at(240, 260))
+
+    const points = [{ x: 125, y: 125 }, { x: 225, y: 125 }, { x: 225, y: 275 }]
+    expect(tool.preview().lines).toEqual([{ points, closed: false, dashed: true }])
+    expect(tool.movingToken!()).toEqual({ tokenId: 'token-1', points })
+  })
+
+  it('says no Token is moving once the Path is finished and the mouse rests on its end', () => {
+    const { tool } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.move(at(120, 130))
+    expect(tool.movingToken!()).toBeNull()
+  })
+
+  it('without one Token selected a click on a Token selects it, and a drag elsewhere pans', () => {
+    const { tool, sent, calls } = setUp('path', { model: withGoblin() })
+    expect(tool.press(at(120, 130))).toBe(true)
+    expect(calls).toEqual([['onTokenSelect', 'token-1']])
+    expect(tool.press(at(500, 130))).toBe(false)
+    expect(sent).toEqual([])
+    expect(tool.busy()).toBe(false)
+  })
+})
+
+describe('Select: the Token being dragged', () => {
+  it('says which Token is moving where while it is dragged', () => {
+    const { tool } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })] }) })
+    tool.press(at(125, 125))
+    expect(tool.movingToken!()).toBeNull()
+    tool.move(at(330, 225))
+    expect(tool.movingToken!()).toEqual({ tokenId: 'token-1', points: [{ x: 125, y: 125 }, { x: 325, y: 225 }] })
+  })
+})

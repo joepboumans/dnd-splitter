@@ -1,6 +1,8 @@
 // Combat rules (ADR-0013): Health Descriptions, HP changes, initiative order and turns. Pure functions; the Session
 // keeps the state and the Undo history.
+import type { Concentration, ConcentrationNotice } from './concentration'
 import type { Condition } from './conditions'
+import type { Movement } from './movement'
 import { ABILITIES, abilityModifier, type Ability, type StatBlock } from './library'
 
 export interface Save {
@@ -52,6 +54,10 @@ export interface MonsterCombatant {
   groupId?: string
   /** Set when its Token was placed during Combat and joined by itself (ADR-0015); cleared once the DM changes it. */
   isNew?: true
+  /** How far its Token moved in its turn (ADR-0026), or its Group's; unset: not at all. Reset as the turn starts. */
+  moved?: Movement
+  /** What `moved` was when its turn last started, so Previous turn can bring it back. Unset: nothing. */
+  movedBefore?: Movement
 }
 
 /** A PC Combatant: a name only (see the Project's PCs); players track their own HP. */
@@ -193,9 +199,15 @@ export interface Combat {
   conditions?: Condition[]
   /** Conditions whose duration ran out, kept so Previous turn can bring them back. Unset: none. */
   endedConditions?: Condition[]
+  /** The Concentrating marks, at most one per Combatant, in the order set. Unset: none. */
+  concentration?: Concentration[]
+  /** Concentrating marks whose duration ran out, kept so Previous turn can bring them back. Unset: none. */
+  endedConcentration?: Concentration[]
+  /** The DM's Concentration notices (saves to make, Effect Markers offered for removal), oldest first. Unset: none. */
+  concentrationNotices?: ConcentrationNotice[]
   /**
-   * The ids of the Conditions and Effect Markers whose duration ran out on the last Next turn, for the tracker's notice
-   * (instantaneous Effect Markers go without one). Unset: none.
+   * The ids of the Conditions, Concentrating marks and Effect Markers whose duration ran out on the last Next turn, for
+   * the tracker's notice (instantaneous Effect Markers go without one). Unset: none.
    */
   endedNotice?: string[]
   /**

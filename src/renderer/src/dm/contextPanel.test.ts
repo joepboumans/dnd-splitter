@@ -100,6 +100,7 @@ describe('what the right panel shows during Combat', () => {
     legendary: null,
     lair: null,
     conditions: [],
+    concentrating: null,
     groupId: null,
     isNew: false,
   })
@@ -110,7 +111,7 @@ describe('what the right panel shows during Combat', () => {
   const fighting = {
     ...model,
     tokens: [{ ...boss, combatantId: 'c-grukk' }, minion],
-    combat: { round: 1, groups: [], combatants: [grukk, mira, lair], ended: [] },
+    combat: { round: 1, groups: [], combatants: [grukk, mira, lair], ended: [], concentrationNotices: [] },
   }
 
   it('the lists with nothing selected: the turn order is in the Combat Tracker, not the right panel', () => {

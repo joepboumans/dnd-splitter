@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
-import type { DmTokenMarks, PlayerTokenView, TokenMarks } from '../../../core/types'
+import type { DmTokenMarks, PlayerTokenView, Point, TokenMarks } from '../../../core/types'
 import { tokenImageBlob } from './tokenImage'
 
 /** A Token as drawn; the DM Screen fades the ones players cannot see, and adds the HP ring to its marks. */
@@ -8,6 +8,7 @@ export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; mar
 const TURN_GOLD = 0xffc83d
 const BLOOD_RED = 0xc81e1e
 const CONDITION_DOT = 0xb36bff
+const CONCENTRATION_BLUE = 0x3a6fd8
 
 /**
  * Draws Tokens in Map pixels (ADR-0010): the Token Image in a circle, or a coloured circle, with the Token Label.
@@ -31,6 +32,15 @@ export class TokenLayer {
     for (const token of tokens) this.discs.circle(token.centre.x, token.centre.y, token.diameterPx / 2)
     if (tokens.length > 0) this.discs.fill(0xffffff)
     this.freeUnused(new Set(tokens.flatMap((t) => (t.imageId ? [t.imageId] : []))))
+  }
+
+  /** Moves Tokens already drawn to new centres, by id, as they travel their Path on Send (ADR-0026). */
+  moveTo(centres: Map<string, Point>) {
+    this.last.tokens = this.last.tokens.map((t) => ({ ...t, centre: centres.get(t.id) ?? t.centre }))
+    this.last.tokens.forEach((t, i) => this.view.children[i]?.position.set(t.centre.x, t.centre.y))
+    this.discs.clear()
+    for (const t of this.last.tokens) this.discs.circle(t.centre.x, t.centre.y, t.diameterPx / 2)
+    if (this.last.tokens.length > 0) this.discs.fill(0xffffff)
   }
 
   /** Sets just the label rotation, as the Player Viewport eases round. */
@@ -112,7 +122,8 @@ export class TokenLayer {
 
 /**
  * A Combatant's marks (ADR-0013): a gold halo on its turn, the DM's HP ring, and, turned like the Token Label so they
- * read upright, the Dead cross, the Bloodied (one drop) or Looking Rough (two drops) badge and the Condition dots.
+ * read upright, the Dead cross, the Bloodied (one drop) or Looking Rough (two drops) badge, the Condition dots and the
+ * Concentrating symbol.
  */
 function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, ring: number, labelRotation: number) {
   const dead = marks.health === 'Dead'
@@ -159,7 +170,21 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     dots.fill({ color: CONDITION_DOT }).stroke({ color: 0xffffff, width: Math.max(1, dot * 0.35) })
     turned.addChild(dots)
   }
+  if (marks.concentrating) turned.addChild(concentrationBadge(r))
   group.addChild(turned)
+}
+
+/** The Concentrating symbol at the Token's upper left: two rings, never the spell or its duration. */
+function concentrationBadge(r: number): Graphics {
+  const size = Math.max(5, r * 0.3)
+  const cx = -r * 0.72
+  const cy = -r * 0.72
+  return new Graphics({ label: 'concentrating' })
+    .circle(cx, cy, size)
+    .fill({ color: CONCENTRATION_BLUE })
+    .stroke({ color: 0xffffff, width: Math.max(1, size * 0.18) })
+    .circle(cx, cy, size * 0.45)
+    .stroke({ color: 0xffffff, width: Math.max(1, size * 0.22) })
 }
 
 /** A round badge at the Token's upper right with one drop (Bloodied) or two (Looking Rough). */

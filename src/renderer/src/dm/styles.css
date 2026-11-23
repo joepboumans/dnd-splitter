@@ -72,6 +72,11 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .right-side { flex: none; position: relative; display: flex; min-height: 0; }
 .library-overlay { position: absolute; top: 0; bottom: 0; right: 0; z-index: 6; display: flex; box-shadow: -6px 0 20px rgba(0, 0, 0, 0.5); }
 .map-host canvas { display: block; }
+/* The movement readout above a Token (ADR-0026): its speeds, amber once passed and red past double, then the feet moved. */
+.token-readout { position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 1; padding: 3px 8px; border-radius: 6px; background: rgba(16, 18, 22, 0.85); border: 1px solid var(--line); font-size: 12px; font-weight: 600; line-height: 1.4; text-align: center; white-space: nowrap; }
+.token-readout .speed.amber { color: var(--amber); }
+.token-readout .speed.red { color: var(--danger); }
+.token-readout .moved { color: var(--muted); }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
 .sidebar { width: 330px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
 /* A panel's inner edge (ADR-0014): drag it to make the panel wider or narrower. It straddles the panel's border. */
@@ -311,10 +316,12 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .condition-chips { list-style: none; margin: 2px 0 0 20px; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
 .condition-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; padding: 0 2px 0 6px; border-radius: 9px; background: #2b3a4a; }
 .condition-chip.tag { background: transparent; border: 1px dashed var(--muted); }
-.condition-chip.custom { background: #4a2c6b; }
+.condition-chip.custom { background: #1f4f4a; }
 .custom-conditions { display: flex; flex-direction: column; gap: 3px; }
 .custom-condition-suggestions { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
 .custom-condition-suggestions li { gap: 0; }
+.condition-chip.concentrating { background: #3d2d55; }
+.concentration-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .condition-ends { opacity: 0.7; }
 .chip-remove { background: none; border: 0; padding: 1px; color: inherit; cursor: pointer; }
 .condition-editor { margin: 4px 0 2px 20px; display: flex; flex-direction: column; gap: 4px; }

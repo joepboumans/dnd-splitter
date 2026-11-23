@@ -110,11 +110,11 @@ describe("the Project's own Custom Conditions", () => {
     expect(reopened.dmModel().combat!.combatants[0].conditions).toMatchObject([{ kind: 'custom', name: 'Hexed', description: 'Cursed' }])
   })
 
-  it('a format 13 Project has none', () => {
+  it('a format 15 Project has none', () => {
     const files = unzipSync(new Session().save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    const { customConditions: _gone, ...v13State } = json.state
-    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 13, state: v13State }))
+    const { customConditions: _gone, ...v15State } = json.state
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 15, state: v15State }))
     expect(Session.load(zipSync(files)).customConditions()).toEqual([])
   })
 

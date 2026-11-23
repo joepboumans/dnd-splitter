@@ -2,7 +2,7 @@
 import type { CreatureSize } from '../../../../core/library'
 import { snapTokenCentre, tokenSquares } from '../../../../core/tokens'
 import type { Point, TokenView } from '../../../../core/types'
-import { emptyPreview, offGridFlag, pastDragThreshold, run, type MapTool, type PointerInput, type Preview, type ToolContext } from './context'
+import { emptyPreview, offGridFlag, pastDragThreshold, run, type MapTool, type MovingToken, type PointerInput, type Preview, type ToolContext } from './context'
 
 /** The circle a Token would cover with its centre near `p`: snapped, or exactly at `p` with Shift. */
 function landing(ctx: ToolContext, p: Point, size: CreatureSize, offGrid: boolean): Preview['lines'][number] {
@@ -88,6 +88,14 @@ export class TokenDrag {
 
   cancel() {
     this.gesture = null
+  }
+
+  /** The Token being dragged and where it would land, snapped as the Session will snap it. */
+  moving(): MovingToken | null {
+    const g = this.gesture
+    if (!g?.dragged) return null
+    const { calibration } = this.ctx.model()
+    return { tokenId: g.token.id, points: [g.token.centre, g.shift ? g.at : snapTokenCentre(g.at, g.token.size, calibration)] }
   }
 
   addPreview(preview: Preview) {

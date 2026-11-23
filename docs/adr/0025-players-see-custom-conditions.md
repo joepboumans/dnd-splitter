@@ -19,7 +19,7 @@ third kind of Condition: the DM names it once, it is offered again in every Proj
   `library.json`, each `{ name, description? }`, names unique ignoring case. It is edited only from the Conditions
   editor: a new name typed there goes on the Combatant and into the list with no separate Save step, a suggestion's
   description can be edited, and its × takes it off the list. Chips already placed stay.
-- **The Project carries its own copy** (format 14): the name and description of every Custom Condition its Combatants
+- **The Project carries its own copy** (format 16): the name and description of every Custom Condition its Combatants
   were given, kept after the Combat ends, so a Project never depends on the Library (ADR-0005). Each chip keeps the
   description it was added with.
 - **Merge on open**: opening a Project adds its Custom Conditions whose names the Library lacks, without asking. A name

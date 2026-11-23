@@ -27,6 +27,16 @@ describe('dashSegments', () => {
   })
 })
 
+describe('dashSegments of an open line', () => {
+  it('leaves out the closing edge, as for a Path', () => {
+    const dashes = dashSegments([{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 30 }], 10, 5, false)
+    const drawn = dashes.reduce((sum, [a, b]) => sum + Math.hypot(b.x - a.x, b.y - a.y), 0)
+    // 60 of line in a 15-long pattern: 40 of it drawn, none back along the diagonal.
+    expect(drawn).toBeCloseTo(40)
+    expect(dashes.every(([a, b]) => a.x === b.x || a.y === b.y)).toBe(true)
+  })
+})
+
 describe('dashSegments across a corner', () => {
   it('splits a dash that runs past a corner onto the next edge', () => {
     const triangle = [
