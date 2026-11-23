@@ -37,6 +37,15 @@ a fight can carry from one Map to the next.
   an Unsent Change on both Maps; undoing it opens the Map it left. The open Map stays open: the Combat Tracker row
   opens the Token's new Map.
 
+## Considered options
+
+- One Combat per Map: rejected, fights cross Maps (the party flees down the stairs and the monsters follow), and a
+  Combat per Map would split one fight's turn order, rounds and Conditions in two.
+- One file per Map, with the Combat and PCs in a file beside them: rejected, the DM would still open files mid-session,
+  and Save, Revert and undo would have to keep several files in step.
+- A separate undo history per Map: rejected, an edit can touch two Maps (Move to Map) or none (Combat, PCs), and the
+  DM expects Ctrl+Z to undo the last thing they did, whichever Map it was on.
+
 ## Consequences
 
 - File format 18 stores the Maps list, the shared parts, each Map's Reveal State, Player Viewport, grid overlay and last
