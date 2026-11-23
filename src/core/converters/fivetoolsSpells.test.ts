@@ -114,7 +114,7 @@ describe('5etools Spell import (#124)', () => {
     ])
   })
 
-  it('writes Spells into a "spell" list, keeping the area in areaTags and a self-centred range', () => {
+  it('writes Spells into a "spell" list, keeping the area in areaTags, and a self-centred range or the area words first', () => {
     const exported = fivetools.exportFile(
       [],
       [
@@ -129,11 +129,11 @@ describe('5etools Spell import (#124)', () => {
       {
         name: 'Storm',
         source: 'DnDSplitter',
-        range: { type: 'cylinder', distance: { type: 'feet', amount: 10 } },
+        range: { type: 'special' },
         areaTags: ['Y'],
         damageInflict: ['lightning'],
         duration: [{ type: 'timed', duration: { type: 'minute', amount: 1 }, concentration: true }],
-        entries: ['Crackles.', 'Loudly.'],
+        entries: ['10-foot-radius cylinder', 'Crackles.', 'Loudly.'],
       },
       {
         name: 'Bolt',
@@ -145,6 +145,33 @@ describe('5etools Spell import (#124)', () => {
       },
     ])
     expect(exported.notes).toEqual([{ label: 'Bolt', message: '5etools has no field for its 10 ft line width, and its text does not give it, so it comes back 5 ft wide' }])
+  })
+
+  it('writes a point-centred Spell such as Fireball with a special range and its area as the first entry, and reads it back the same', () => {
+    const own = { id: 'fireball', name: 'Fireball', shape: 'sphere' as const, size: 20, damageType: 'fire' as const, duration: 'Instantaneous', text: 'A bright streak.' }
+    const exported = JSON.parse(fivetools.exportFile([], [own]).text).spell[0]
+
+    expect(exported.range).toEqual({ type: 'special' })
+    expect(exported.areaTags).toEqual(['S'])
+    expect(exported.entries).toEqual(['20-foot-radius sphere', 'A bright streak.'])
+
+    const [entry] = spellsOf(JSON.stringify({ spell: [exported] }))
+    expect(entry!.spell).toEqual({ name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', text: 'A bright streak.' })
+  })
+
+  it('reads back exported cubes and cylinders as point-centred too', () => {
+    const exported = fivetools.exportFile(
+      [],
+      [
+        { id: 'mist', name: 'Mist', shape: 'cube', size: 20 },
+        { id: 'pillar', name: 'Pillar', shape: 'cylinder', size: 10 },
+      ],
+    )
+    const entries = spellsOf(exported.text)
+    expect(entries.map((e) => [e.spell?.shape, e.spell?.size, e.spell?.text])).toEqual([
+      ['cube', 20, undefined],
+      ['cylinder', 10, undefined],
+    ])
   })
 
   it('still refuses a file with neither a monster nor a spell list', () => {
