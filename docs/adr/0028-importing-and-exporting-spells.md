@@ -27,7 +27,8 @@ books (PHB and XPHB, SRD 5.1 and 5.2), so the import needed rules for missing ar
   - A Spell that places the same area as the **built-in SRD 5.1** spell of its name (same shape, size, width, damage
     type, duration and concentration) is skipped too, whatever its text, so a bulk import does not hide the SRD table
     under copies with longer text. The built-in table writes a concentration spell's duration as "Up to …", which is
-    what marks it as one.
+    what marks it as one. Durations are compared ignoring case and a "Concentration, " or "Up to " lead (the
+    concentration flag is compared on its own), since 5etools and Open5e word the same duration differently.
   - The same name with other data is added as its own entry, keeping its name: no "(copy)" suffix, since the source
     tells them apart. Two Library Spells may therefore share a name when their sources differ; the editor still refuses
     a second Spell with the same name and source.

@@ -837,17 +837,32 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
 }
 
 /**
+ * A duration as the built-in SRD 5.1 table is compared with: lower case, single spaces, without a "Concentration, "
+ * or "Up to " lead, which the concentration flag stands for. "Concentration, up to 10 Minutes" is "10 minutes".
+ */
+function srdDuration(duration: string): string {
+  return duration
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^concentration,?\s*/, '')
+    .replace(/^up to\s+/, '')
+}
+
+/**
  * The text two Spells share exactly when they are the same Spell under the same-name rule (ADR-0028): every field but
  * `id` and `source`, the name ignoring case, with a Line's missing width as 5, a missing duration as instantaneous and
- * a missing concentration as false. `areaOnly` compares just what the built-in SRD 5.1 table holds, leaving out the text.
+ * a missing concentration as false. `areaOnly` compares just what the built-in SRD 5.1 table holds, leaving out the
+ * text and comparing the duration by `srdDuration`, as other books word it differently.
  */
 function comparableSpell(spell: Spell, areaOnly = false): string {
   const { id: _id, source: _source, text, ...fields } = spell
+  const duration = spell.duration ?? 'Instantaneous'
   return canonicalJson({
     ...fields,
     name: spellKey(spell.name),
     width: spell.shape === 'line' ? (spell.width ?? 5) : undefined,
-    duration: spell.duration ?? 'Instantaneous',
+    duration: areaOnly ? srdDuration(duration) : duration,
     concentration: spell.concentration === true,
     text: areaOnly ? undefined : text?.trim() || undefined,
   })
