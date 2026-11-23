@@ -42,7 +42,7 @@ watch it happen on Send, and see during Combat how far each monster has already 
 - Drawing a Path by dragging: rejected, a drag already moves a Token, and clicked waypoints give exact Squares.
 - Showing players the Path line: rejected, the glide already shows the route, and a line left on the Map after the move
   would clutter it.
-- Counting every diagonal Square as 5 ft: rejected, a diagonal then covers half again as much ground for the same feet;
+- Counting every diagonal Square as 5 ft: rejected, a diagonal Square then covers about 40% more ground for the same feet;
   the 5-10-5 rule keeps distances close to true and is as easy to read.
 
 ## Consequences
