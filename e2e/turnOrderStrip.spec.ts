@@ -232,8 +232,10 @@ test('a Goblin marked Friendly gets a green band on the Player Screen, and its c
     await expect(card).toHaveCSS('border-top-color', 'rgb(15, 122, 58)')
 
     // 1 damage of 7 HP: Hurt, so the card turns yellow, and flashes red as it gets worse.
-    await dm.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('1')
-    await dm.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
+    // Through the Combat Tracker's row: another panel can show a box of the same name.
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('1')
+    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect(card).toHaveCSS('background-color', 'rgb(227, 195, 65)')
     await expect(card).toHaveText(/^G1Hurt$/)
     await expect(card).toHaveClass(/flash-worse/)
