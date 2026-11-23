@@ -506,6 +506,15 @@ function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
   }
 }
 
+/** Runs a Library change and answers with the Library after it. */
+function libraryChange(run: (store: LibraryStore) => void): Promise<LibraryResponse> {
+  return libraryCall(() => {
+    const store = libraryStore()
+    run(store)
+    return { ok: true, library: store.load() }
+  })()
+}
+
 /** Runs a Library change and answers with the Library after it and the Stat Block it made or changed. */
 function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse {
   try {
@@ -624,24 +633,9 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
-  ipcMain.handle(IPC.addCustomCondition, (_event, entry: unknown) =>
-    libraryCall(() => {
-      libraryStore().addCustomCondition(entry)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.updateCustomCondition, (_event, name: string, description: string) =>
-    libraryCall(() => {
-      libraryStore().updateCustomCondition(name, description)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.deleteCustomCondition, (_event, name: string) =>
-    libraryCall(() => {
-      libraryStore().deleteCustomCondition(name)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
+  ipcMain.handle(IPC.addCustomCondition, (_event, entry: unknown) => libraryChange((store) => store.addCustomCondition(entry)))
+  ipcMain.handle(IPC.updateCustomCondition, (_event, name: string, description: string) => libraryChange((store) => store.updateCustomCondition(name, description)))
+  ipcMain.handle(IPC.deleteCustomCondition, (_event, name: string) => libraryChange((store) => store.deleteCustomCondition(name)))
 
   ipcMain.handle(IPC.importLibrary, async (event, format: string): Promise<LibraryFilesImportResponse> => {
     try {
