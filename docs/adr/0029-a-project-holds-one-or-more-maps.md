@@ -31,7 +31,8 @@ a fight can carry from one Map to the next.
   open; an HP change touches its Token's Map.
 - **Adding and deleting Maps**: Add Map works like the first import, named after the file, and opens the new Map.
   Importing into a Project that has Maps adds one. The last Map can't be deleted. Deleting the shown Map is allowed;
-  players keep seeing it until the next Send. Its Tokens leave the Combat.
+  players keep seeing it, with the Effect Markers it had then, until the next Send. Its Tokens' Combatants leave the
+  Combat at once, which the delete question says ("Delete Cave and its 6 Tokens (2 in Combat) and 3 Areas?").
 - **Move to Map**: a Token moves to another Map, to the centre of that Map's Player Viewport snapped to its Grid, so it
   lands where the DM would show it. It keeps its id, so its HP, Conditions, Stat Block and Combatant stay with it. It is
   an Unsent Change on both Maps; undoing it opens the Map it left. The open Map stays open: the Combat Tracker row
