@@ -11,7 +11,7 @@ import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
 import { DragGrip } from './DragGrip'
 import { useRowDrag, type LineProps } from './rowDrag'
-import type { Selection } from './selectTool'
+import { mapToOpen, type Selection } from './selectTool'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
 export interface CombatTrackerProps {
@@ -64,7 +64,12 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
         inGapGroup={!!drag.gapGroup && (lifted || r.group?.id === drag.gapGroup)}
         lineProps={key ? drag.lineProps(key) : undefined}
         dispatch={dispatch}
-        onSelect={(e) => setSelection(selectRow(r, selection, list, clickModifiers(e)))}
+        onSelect={(e) => {
+          setSelection(selectRow(r, selection, list, clickModifiers(e)))
+          // A monster whose Token is on another Map: its Map opens, so the Token shows selected there.
+          const open = c && mapToOpen(c, model.openMapId)
+          if (open) void dispatch(open)
+        }}
         onGrip={c && key ? (e) => drag.start(e, { rowId: c.id }) : undefined}
       />
     )

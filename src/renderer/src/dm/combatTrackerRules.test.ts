@@ -141,6 +141,22 @@ describe('the rows of the Combat Tracker', () => {
       ['pc:pc-bo', null, null],
     ])
   })
+
+  it('during Combat: lists a monster whose Token is on another Map, with its HP from its Combatant', () => {
+    const hp = { current: 4, max: 7, temp: 0 }
+    const model = {
+      tokens: [],
+      pcs: [],
+      combat: {
+        round: 1,
+        groups: [],
+        ended: [], concentrationNotices: [],
+        combatants: [combatant('c-g1', 'monster', { name: 'Goblin 1', tokenId: 'g1', mapId: 'cave', hp })],
+      },
+    }
+    const [row] = trackerRows(model).rows
+    expect([row.key, row.kind, row.name, row.tokenId, row.combatant?.id, row.hp]).toEqual(['token:g1', 'monster', 'Goblin 1', 'g1', 'c-g1', hp])
+  })
 })
 
 describe('selecting a row', () => {

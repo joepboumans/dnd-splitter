@@ -1,0 +1,83 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { solidPng } from './pngFixture'
+
+test('the DM adds a second Map from its tab row, Sends it, and the Player Screen shows it (ADR-0029)', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Tavern' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
+    }, png)
+    const tabs = dm.getByRole('tablist', { name: 'Maps' })
+    const tab = (name: string) => tabs.getByRole('tab', { name, exact: true })
+    await expect(tabs.getByRole('tab')).toHaveText(['Tavern'])
+    await expect(tab('Tavern')).toHaveAttribute('aria-selected', 'true')
+
+    // Players see the Tavern: its tab gets the eye.
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    const send = dm.getByRole('button', { name: /^(Send|Nothing to send)/ })
+    await send.click()
+    await expect(tab('Tavern')).toHaveAccessibleDescription('Shown to players')
+    const shownMapId = () => player.evaluate(() => window.__playerModel?.map?.id ?? null)
+    const tavernId = await shownMapId()
+    expect(tavernId).not.toBeNull()
+    // A fight starts in the Tavern; Combat belongs to the Project, so it goes on when another Map opens.
+    await startCombat(dm)
+
+    // + adds a Map from an image file to this Project, and opens it; players keep the Tavern.
+    const userData = await app.evaluate(({ app }) => app.getPath('userData'))
+    const cavePath = join(userData, 'Cave.png')
+    writeFileSync(cavePath, solidPng(420, 280, [90, 60, 60]))
+    await app.evaluate(({ dialog }, filePaths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog
+    }, [cavePath])
+    await tabs.getByRole('button', { name: 'Add Map' }).click()
+    await expect(tabs.getByRole('tab')).toHaveText(['Tavern', 'Cave'])
+    await expect(tab('Cave')).toHaveAttribute('aria-selected', 'true')
+    await expect(tab('Tavern')).toHaveAccessibleDescription('Shown to players')
+    expect(await shownMapId()).toBe(tavernId)
+
+    // The Send button warns that players switch; Send shows them the Cave.
+    await expect(send).toHaveText('Send: players switch to Cave')
+    await send.click()
+    await expect.poll(shownMapId).not.toBe(tavernId)
+    await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width ?? null)).toBe(420)
+    await expect(tab('Cave')).toHaveAccessibleDescription('Shown to players')
+    await expect(send).toHaveText('Nothing to send')
+
+    // A double-click renames a Map.
+    await tab('Cave').dblclick()
+    await tabs.getByRole('textbox', { name: 'Map name' }).fill('Deep Cave')
+    await tabs.getByRole('textbox', { name: 'Map name' }).press('Enter')
+    await expect(tabs.getByRole('tab')).toHaveText(['Tavern', 'Deep Cave'])
+
+    // Its menu moves it left.
+    await tabs.getByRole('button', { name: 'Deep Cave menu' }).click()
+    await tabs.getByRole('menuitem', { name: 'Move left' }).click()
+    await expect(tabs.getByRole('tab')).toHaveText(['Deep Cave', 'Tavern'])
+
+    // Choosing the Goblin's row in the Combat Tracker opens the Tavern, where its Token is.
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    await tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
+    await expect(tab('Tavern')).toHaveAttribute('aria-selected', 'true')
+    await expect(send).toHaveText('Send: players switch to Tavern')
+
+    // Delete asks first, counting what goes with the Map.
+    let question = ''
+    dm.once('dialog', (d) => {
+      question = d.message()
+      void d.accept()
+    })
+    await tabs.getByRole('button', { name: 'Tavern menu' }).click()
+    await tabs.getByRole('menuitem', { name: 'Delete…' }).click()
+    await expect(tabs.getByRole('tab')).toHaveText(['Deep Cave'])
+    expect(question).toBe('Delete Tavern and its 1 Token?')
+  }))
