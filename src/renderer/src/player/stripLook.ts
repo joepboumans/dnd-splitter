@@ -1,6 +1,6 @@
 // How a Turn Order Strip card looks (ADR-0027): the colour of its side, its health fill, the health flash and its
 // Condition lines. Pure, so the Strip's DOM code only has to apply them.
-import type { HealthDescription } from '../../../core/combat'
+import { DEFAULT_PC_COLOUR, type HealthDescription } from '../../../core/combat'
 import { fiveELabel, type FiveECondition } from '../../../core/conditions'
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, TurnOrderStripView } from '../../../core/types'
@@ -23,7 +23,7 @@ const HEALTH_ORDER: HealthDescription[] = ['Healthy', 'Hurt', 'Bloodied', 'Looki
 export function sideColour(card: StripCard): string {
   if (card.kind === 'group') return card.friendly ? SIDE_COLOURS.friendly : SIDE_COLOURS.npc
   const c = card.combatant
-  if (c.kind === 'pc') return c.colour ?? SIDE_COLOURS.npc
+  if (c.kind === 'pc') return c.colour ?? DEFAULT_PC_COLOUR
   if (c.kind === 'lair') return SIDE_COLOURS.lair
   return c.friendly ? SIDE_COLOURS.friendly : SIDE_COLOURS.npc
 }

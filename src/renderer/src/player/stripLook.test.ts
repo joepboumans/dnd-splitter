@@ -28,6 +28,10 @@ describe('the side colour of a Turn Order Strip card (ADR-0027)', () => {
     expect(sideColour(card(combatant('lair', { kind: 'lair', health: null })))).toBe('#555555')
   })
 
+  it('is the default PC colour for a PC without one', () => {
+    expect(sideColour(card(combatant('aria', { kind: 'pc', health: null })))).toBe('#3d8bfd')
+  })
+
   it('is red for a Group, and green for a Friendly one', () => {
     const members = [combatant('g1', { groupId: 'grp' }), combatant('g2', { groupId: 'grp' })]
     expect(sideColour(stripCards(view(members, [{ id: 'grp', name: 'Goblins', friendly: false }]))[0])).toBe('#b3261e')
