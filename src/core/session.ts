@@ -1863,8 +1863,13 @@ export class Session {
   private concentrationView(combat: Combat, combatantId: string): ConcentrationView | null {
     const mark = combat.concentration?.find((m) => m.combatantId === combatantId)
     if (!mark) return null
-    const ends = mark.ends ? { ...mark.ends, combatantName: this.combatantName(combat, mark.ends.combatantId) } : null
-    return { spell: mark.spell ?? null, ends, turnsLeft: mark.ends ? turnsLeft(combat, mark.ends) : null }
+    return { spell: mark.spell ?? null, ends: this.endsView(combat, mark.ends), turnsLeft: mark.ends ? turnsLeft(combat, mark.ends) : null }
+  }
+
+  /** When a Condition or Concentration ends, as the DM sees it: with the name of the Combatant whose turn it is. */
+  private endsView(combat: Combat, ends: TurnBoundary | undefined): ConditionView['ends'] {
+    if (!ends) return null
+    return { combatantId: ends.combatantId, combatantName: this.combatantName(combat, ends.combatantId), at: ends.at, round: ends.round }
   }
 
   private combatantName(combat: Combat, id: string): string {
@@ -1873,17 +1878,13 @@ export class Session {
   }
 
   private conditionViews(combat: Combat, combatantId: string): ConditionView[] {
-    const nameOf = (id: string) => {
-      const c = combat.combatants.find((x) => x.id === id)
-      return c ? this.combatantFacts(c).name : ''
-    }
     return conditionsOn(combat, combatantId).map((c) => ({
         id: c.id,
         kind: c.kind,
         name: c.kind === '5e' ? c.condition : c.kind === 'custom' ? c.name : c.tag,
         label: conditionLabel(c),
         ...(c.kind === 'custom' && c.description ? { description: c.description } : {}),
-        ends: c.ends ? { ...c.ends, combatantName: nameOf(c.ends.combatantId) } : null,
+        ends: this.endsView(combat, c.ends),
         turnsLeft: c.ends ? turnsLeft(combat, c.ends) : null,
       }))
   }

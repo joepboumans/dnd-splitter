@@ -353,9 +353,9 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     // Ending on the turn of a Combatant players have not seen: they are not told whose.
     session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'frightened', ends: { combatantId: id('Ogre 2'), at: 'end', rounds: 1 } })
 
-    // G1 is taking its turn, so the end of this one counts too.
+    // Set on G1's own turn: it reads the Rounds chosen.
     expect(conditionsOf('G1')).toEqual([
-      { kind: '5e', condition: 'poisoned', turnsLeft: 3, ends: { at: 'end', whose: null } },
+      { kind: '5e', condition: 'poisoned', turnsLeft: 2, ends: { at: 'end', whose: null } },
       { kind: 'custom', name: 'Hexed', turnsLeft: 3, ends: { at: 'start', whose: 'Aria' } },
     ])
     expect(conditionsOf('Aria')).toEqual([{ kind: '5e', condition: 'frightened', turnsLeft: 1, ends: { at: 'end', whose: null } }])

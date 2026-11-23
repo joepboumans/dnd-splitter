@@ -147,13 +147,27 @@ describe('turns left', () => {
     expect(isDue(combat, boundary)).toBe(true)
   })
 
-  it('on the ending Combatant’s own turn, counts the end of the turn being taken too', () => {
+  it('on the ending Combatant’s own turn, reads the Rounds chosen: the end of the turn being taken does not count', () => {
     const combat = fight()
-    const end = boundaryAfter(combat, 'a', 'end', 1) // the end of A's next turn
-    expect(turnsLeft(combat, end)).toBe(2)
+    // Petrified, ends at the end of A's turn, 5 Rounds on, set during A's turn.
+    const petrified = boundaryAfter(combat, 'a', 'end', 5)
+    expect(turnsLeft(combat, petrified)).toBe(5)
+    next(combat) // B: the turn it was set in has ended
+    expect(turnsLeft(combat, petrified)).toBe(5)
+    for (let i = 0; i < 4; i++) next(combat) // Round 2, B: A's next turn has ended
+    expect(turnsLeft(combat, petrified)).toBe(4)
+
+    const end = boundaryAfter(fight(), 'a', 'end', 1) // until the end of A's next turn
+    const fresh = fight()
+    expect(turnsLeft(fresh, end)).toBe(1)
+    for (let i = 0; i < 4; i++) next(fresh) // Round 2, A: still (1)
+    expect(turnsLeft(fresh, end)).toBe(1)
+    expect(isDue(fresh, end)).toBe(false)
+    next(fresh) // the next edge removes it
+    expect(isDue(fresh, end)).toBe(true)
+
     next(combat)
-    expect(turnsLeft(combat, end)).toBe(1)
-    const start = boundaryAfter(combat, 'b', 'start', 1) // on B's turn: the start of its next one
+    const start = boundaryAfter(combat, 'c', 'start', 1) // on C's turn: the start of its next one
     expect(turnsLeft(combat, start)).toBe(1)
   })
 

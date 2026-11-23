@@ -10,6 +10,11 @@ export interface TurnBoundary {
   combatantId: string
   at: TurnEdge
   round: number
+  /**
+   * The Rounds chosen when it was set, which `turnsLeft` never exceeds: set on the ending Combatant's own turn, the end
+   * of the turn being taken is not counted. Unset in boundaries saved before it was kept.
+   */
+  rounds?: number
 }
 
 /** A point in the Combat's timeline: Round, turn index, then 0 for a turn's start and 1 for its end. */
@@ -31,7 +36,7 @@ export function boundaryAfter(combat: Combat, combatantId: string, at: TurnEdge,
   if (target < 0) throw new Error(`No Combatant with id ${combatantId}`)
   const active = turnIndexOf(combat, combat.activeId)
   const first = target > active ? combat.round : combat.round + 1
-  return { combatantId, at, round: first + rounds - 1 }
+  return { combatantId, at, round: first + rounds - 1, rounds }
 }
 
 /**
@@ -71,13 +76,15 @@ export function stepTurnEnds<T>(combat: Combat, forward: boolean, things: TurnEn
 
 /**
  * How many more times `boundary`'s turn edge must come round, counting the one at which it ends: "Petrified (5)". It
- * drops by one each time that edge passes; at 1 the next one ends it. Null once its Combatant has left the turn order,
- * as it then never ends.
+ * reads the Rounds chosen when set, and drops by one each time that edge passes; at 1 the next one ends it. Set at the
+ * end of the ending Combatant's own turn while taking it, the end of that turn does not count. Null once its Combatant
+ * has left the turn order, as it then never ends.
  */
 export function turnsLeft(combat: Combat, boundary: TurnBoundary): number | null {
   const target = turnIndexOf(combat, boundary.combatantId)
   if (target < 0) return null
   const now: Moment = [combat.round, turnIndexOf(combat, combat.activeId), 0]
   const firstRound = compare([combat.round, target, EDGE[boundary.at]], now) > 0 ? combat.round : combat.round + 1
-  return Math.max(0, boundary.round - firstRound + 1)
+  const left = Math.max(0, boundary.round - firstRound + 1)
+  return boundary.rounds === undefined ? left : Math.min(boundary.rounds, left)
 }
