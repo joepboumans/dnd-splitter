@@ -252,6 +252,19 @@ describe('Tokens travel their Path on Send', () => {
     expect(glides.centre('t')).toEqual(b)
   })
 
+  it('glides a Path that ends where it started', () => {
+    const glides = glidesFromA()
+    glides.update([playerToken('t', a, [a, b, a])], 100, { snap: false })
+
+    expect(glides.running).toBe(true)
+    glides.tick(400)
+    expect(glides.centre('t')).toEqual(b)
+    glides.update([playerToken('t', a, [a, b, a])], 100, { snap: false })
+    expect(glides.centre('t')).toEqual(b)
+    glides.tick(400)
+    expect(glides.centre('t')).toEqual(a)
+  })
+
   it('jumps when the screen snaps, or when players had not seen the Token before', () => {
     const glides = glidesFromA()
     glides.update([playerToken('t', c, [a, b, c]), playerToken('new', b, [a, b])], 100, { snap: false })

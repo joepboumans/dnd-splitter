@@ -124,6 +124,8 @@ interface Glide {
 export class TokenGlides {
   /** Where each Token is going: its Sent centre. */
   private targets = new Map<string, Point>()
+  /** The Path each Token's latest Send carried, to tell that Send arriving again from a new one. */
+  private paths = new Map<string, Point[] | undefined>()
   private glides = new Map<string, Glide>()
 
   get running(): boolean {
@@ -133,14 +135,18 @@ export class TokenGlides {
   /** The Tokens players see now, with their Map's pixels per Square. */
   update(tokens: PlayerTokenView[], pixelsPerSquare: number, opts: { snap: boolean }) {
     const targets = new Map<string, Point>()
+    const paths = new Map<string, Point[] | undefined>()
     const glides = new Map<string, Glide>()
     for (const t of tokens) {
       targets.set(t.id, t.centre)
+      paths.set(t.id, t.path)
       const before = this.targets.get(t.id)
       const going = this.glides.get(t.id)
       if (opts.snap || !before) continue
-      // The same Send again (the main process re-sends it on every DM edit): stay on course.
-      if (samePoint(before, t.centre)) {
+      // Not moved by this Send, or the same Send again (the main process re-sends it on every DM edit): stay on course.
+      // A Path counts as a move even where it ends where it started.
+      const newPath = !!t.path && !samePath(this.paths.get(t.id), t.path)
+      if (!newPath && samePoint(before, t.centre)) {
         if (going) glides.set(t.id, going)
         continue
       }
@@ -152,6 +158,7 @@ export class TokenGlides {
       glides.set(t.id, { route, along, durationMs: Math.min(GLIDE_MAX_MS, squares * GLIDE_MS_PER_SQUARE), elapsedMs: 0 })
     }
     this.targets = targets
+    this.paths = paths
     this.glides = glides
   }
 
@@ -174,6 +181,11 @@ export class TokenGlides {
 
 function samePoint(a: Point, b: Point): boolean {
   return a.x === b.x && a.y === b.y
+}
+
+function samePath(a: Point[] | undefined, b: Point[] | undefined): boolean {
+  if (!a || !b) return a === b
+  return a.length === b.length && a.every((p, i) => samePoint(p, b[i]))
 }
 
 /**
