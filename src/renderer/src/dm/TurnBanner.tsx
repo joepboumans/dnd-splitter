@@ -2,8 +2,7 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { turnBanner, type TurnBanner as Banner, type TurnBannerRow } from '../../../core/turnBanner'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { Brain } from 'lucide-react'
-import { chipText, concentrationText, concentrationTitle, endsText } from './ConditionsEditor'
+import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
 import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
@@ -102,16 +101,11 @@ function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
       )}
       {(banner.conditions.length > 0 || c.concentrating) && (
         <ul className="condition-chips turn-conditions" aria-label="Conditions this turn">
-          {c.concentrating && (
-            <li className="condition-chip concentrating" title={concentrationTitle(c.concentrating)}>
-              <Brain size={10} aria-hidden />
-              {concentrationText(c.concentrating)}
-            </li>
-          )}
+          {c.concentrating && <ConcentratingChip mark={c.concentrating} name={c.name} />}
           {banner.conditions.map(({ condition: k, bearer, endsThisTurn }) => (
             <li
               key={k.id}
-              className={`condition-chip ${k.kind === 'tag' ? 'tag' : 'five-e'}${endsThisTurn ? ' ends-this-turn' : ''}`}
+              className={`condition-chip ${CHIP_CLASS[k.kind]}${endsThisTurn ? ' ends-this-turn' : ''}`}
               title={endsThisTurn ? `Ends at the ${k.ends!.at} of this turn` : k.ends ? `${k.label}, ${endsText(k.ends)}` : undefined}
             >
               {chipText(k)}

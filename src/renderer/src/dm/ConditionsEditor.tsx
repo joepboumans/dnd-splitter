@@ -5,6 +5,7 @@
 // undoable.
 import { Bell, Brain, Pencil, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { concentrationLabel } from '../../../core/concentration'
 import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type CustomCondition } from '../../../core/conditions'
 import type { CombatantView, CombatView, ConcentrationView, ConditionView, TurnDuration } from '../../../core/types'
 import type { Dispatch, LibraryResponse } from '../../../shared/api'
@@ -17,9 +18,14 @@ export function endsText(ends: NonNullable<ConditionView['ends']>): string {
   return `until the ${ends.at} of ${ends.combatantName}'s turn, Round ${ends.round}`
 }
 
+/** A chip's label with its turns left, "Petrified (5)", else just the label. */
+function withTurnsLeft(label: string, turnsLeft: number | null): string {
+  return turnsLeft === null ? label : `${label} (${turnsLeft})`
+}
+
 /** What a Condition chip reads: "Petrified (5)" with its turns left, else just its label. */
 export function chipText(k: ConditionView): string {
-  return k.turnsLeft === null ? k.label : `${k.label} (${k.turnsLeft})`
+  return withTurnsLeft(k.label, k.turnsLeft)
 }
 
 /** A chip's tooltip: its label, a Custom Condition's description, "(DM only)" for a tag, and its duration. */
@@ -29,17 +35,32 @@ function chipTitle(k: ConditionView): string {
   return `${k.label}${seen}${description}${k.ends ? `, ${endsText(k.ends)}` : ''}`
 }
 
-const CHIP_CLASS: Record<ConditionView['kind'], string> = { '5e': 'five-e', custom: 'custom', tag: 'tag' }
+/** The class that gives each kind of Condition chip its look. */
+export const CHIP_CLASS: Record<ConditionView['kind'], string> = { '5e': 'five-e', custom: 'custom', tag: 'tag' }
 
 /** "Concentrating: Hold Person (3)": the spell if named, and its turns left like a Condition's. */
-export function concentrationText(k: ConcentrationView): string {
-  const label = k.spell ? `Concentrating: ${k.spell}` : 'Concentrating'
-  return k.turnsLeft === null ? label : `${label} (${k.turnsLeft})`
+function concentrationText(k: ConcentrationView): string {
+  return withTurnsLeft(concentrationLabel(k), k.turnsLeft)
 }
 
 /** Its tooltip: what players see, and when it ends. */
-export function concentrationTitle(k: ConcentrationView): string {
+function concentrationTitle(k: ConcentrationView): string {
   return `${k.spell ? `Concentrating on ${k.spell}` : 'Concentrating'}${k.ends ? `, ${endsText(k.ends)}` : ''} (players see only a symbol)`
+}
+
+/** A Concentrating chip, with a × to end the mark when `onEnd` is given. */
+export function ConcentratingChip({ mark, name, onEnd }: { mark: ConcentrationView; name: string; onEnd?: () => void }) {
+  return (
+    <li className="condition-chip concentrating" title={concentrationTitle(mark)}>
+      <Brain size={10} aria-hidden />
+      {concentrationText(mark)}
+      {onEnd && (
+        <button className="chip-remove" aria-label={`End Concentrating on ${name}`} onClick={onEnd}>
+          <X size={10} />
+        </button>
+      )}
+    </li>
+  )
 }
 
 /**
@@ -50,15 +71,7 @@ export function ConditionChips({ combatant: c, dispatch }: { combatant: Combatan
   if (c.conditions.length === 0 && !c.concentrating) return null
   return (
     <ul className="condition-chips" aria-label={`Conditions on ${c.name}`}>
-      {c.concentrating && (
-        <li className="condition-chip concentrating" title={concentrationTitle(c.concentrating)}>
-          <Brain size={10} aria-hidden />
-          {concentrationText(c.concentrating)}
-          <button className="chip-remove" aria-label={`End Concentrating on ${c.name}`} onClick={() => dispatch({ type: 'clearConcentration', combatantId: c.id })}>
-            <X size={10} />
-          </button>
-        </li>
-      )}
+      {c.concentrating && <ConcentratingChip mark={c.concentrating} name={c.name} onEnd={() => dispatch({ type: 'clearConcentration', combatantId: c.id })} />}
       {c.conditions.map((k) => (
         <li key={k.id} className={`condition-chip ${CHIP_CLASS[k.kind]}`} title={chipTitle(k)}>
           {chipText(k)}

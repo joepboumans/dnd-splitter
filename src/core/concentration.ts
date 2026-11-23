@@ -26,6 +26,6 @@ export function concentrationSaveDc(damage: number): number {
 }
 
 /** "Concentrating: Hold Person", or "Concentrating" without a spell named. */
-export function concentrationLabel(mark: Pick<Concentration, 'spell'>): string {
+export function concentrationLabel(mark: { spell?: string | null }): string {
   return mark.spell ? `Concentrating: ${mark.spell}` : 'Concentrating'
 }
