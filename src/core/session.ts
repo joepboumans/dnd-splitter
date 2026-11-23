@@ -68,6 +68,7 @@ import type {
   EffectKind,
   EffectMarkerChanges,
   EffectMarkerExpiry,
+  EffectMarkerInput,
   EffectMarkerView,
   InProgressEffectMarker,
   MapInfo,
@@ -949,6 +950,8 @@ export class Session {
         // Only a marker that can be placed uses up an id.
         marker.id = this.reservedMarkerId ?? this.newId('marker')
         this.reservedMarkerId = null
+        // Before it is on the Map, so a mark this replaces never offers the new marker for removal.
+        this.concentrateOn(marker, command.marker.concentration)
         this.map.markers.push(marker)
         return { createdId: marker.id }
       }
@@ -1124,14 +1127,9 @@ export class Session {
         return {}
       }
       case 'setConcentration': {
-        const combat = this.combat()
+        this.combat()
         const combatantId = this.combatant(command.combatantId).id
-        const ends = command.ends && this.turnBoundary(command.ends)
-        const spell = command.spell?.trim()
-        const mark: Concentration = { id: this.newId('concentration'), combatantId, ...(spell ? { spell } : {}), ...(ends ? { ends } : {}) }
-        this.endConcentration(combatantId)
-        combat.concentration = [...(combat.concentration ?? []), mark]
-        return { createdId: mark.id }
+        return { createdId: this.markConcentrating(combatantId, command.spell, command.ends && this.turnBoundary(command.ends)) }
       }
       case 'loseConcentration': {
         const notice = this.concentrationNotice(command.noticeId)
@@ -2083,6 +2081,28 @@ export class Session {
       const notice: ConcentrationNotice = { id: this.newId('notice'), kind: 'save', combatantId: combatant.id, dc: concentrationSaveDc(damage) }
       combat.concentrationNotices = [...(combat.concentrationNotices ?? []), notice]
     }
+  }
+
+  /** Marks a Combatant Concentrating, replacing (and so ending) any mark it had; returns the new mark's id. */
+  private markConcentrating(combatantId: string, spell: string | undefined, ends: TurnBoundary | undefined): string {
+    const combat = this.combat()
+    const name = spell?.trim()
+    const mark: Concentration = { id: this.newId('concentration'), combatantId, ...(name ? { spell: name } : {}), ...(ends ? { ends } : {}) }
+    this.endConcentration(combatantId)
+    combat.concentration = [...(combat.concentration ?? []), mark]
+    return mark.id
+  }
+
+  /**
+   * After placing an Effect Marker from a concentration Spell: in Combat, its caster's Combatant is marked Concentrating
+   * on it, and the marker is that Token's to offer for removal once the mark ends. Outside Combat nothing happens.
+   */
+  private concentrateOn(marker: EffectMarker, concentration: EffectMarkerInput['concentration']) {
+    const caster = concentration && this.combatantOfToken(concentration.tokenId)
+    if (!concentration || !caster) return
+    marker.casterTokenId = concentration.tokenId
+    const ends = concentration.rounds ? this.turnBoundary({ combatantId: caster.id, at: 'start', rounds: concentration.rounds }) : undefined
+    this.markConcentrating(caster.id, marker.label, ends)
   }
 
   /**
