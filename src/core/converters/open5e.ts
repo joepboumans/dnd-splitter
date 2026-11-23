@@ -1,5 +1,6 @@
 /**
- * The Open5e converter (ADR-0011, ADR-0021): Open5e monster records to Stat Blocks and back. It reads records in the
+ * The Open5e converter (ADR-0011, ADR-0021): Open5e monster records to Stat Blocks and back, and spell records
+ * (v1 or v2 `/spells/`) to Spells and back (ADR-0028). It reads records in the
  * shape of Open5e's v1 `/monsters/` API and of its v2 `/creatures/` API, also mixed in one file, and writes v1. A
  * file is either a bare list of records or an API page (`{ "results": [...] }`). Every Open5e quirk stays in here:
  * capitalised sizes, ability scores and saves spelt out, speed objects, empty strings and nulls for missing fields,
@@ -18,8 +19,11 @@ import {
   type StatBlock,
   type StatBlockFeature,
   XP_BY_CR,
+  type Spell,
 } from '../library'
-import type { ConvertedEntry, ConverterExport, ConverterImport, LibraryConverter } from './converter'
+import { AREA_SHAPES, type AreaShape } from '../areaEffects'
+import { lineWidthNote, spellDuration, spellFromFacts } from '../spellImport'
+import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
 
@@ -351,9 +355,47 @@ function importFile(text: string): ConverterImport {
   return { ok: true, entries: importOpen5eRecords(list) }
 }
 
-/** Open5e records already read, v1 or v2, such as the pages the web import downloads: one report entry each. */
+// ---------------------------------------------------------------- Spells (ADR-0028)
+
+/** A `/spells/` record, v1 or v2: it has a casting time, which no monster has. */
+const isSpellRecord = (record: unknown): record is Json => isRecord(record) && 'casting_time' in record
+
+const FEET_PER: Record<string, number> = { feet: 1, foot: 1, ft: 1, miles: 5280, mile: 5280 }
+
+/** v2's `shape_type`, `shape_size` and `shape_size_unit`, when it gives all three. */
+function v2Area(spell: Json): { shape: AreaShape; size: number } | undefined {
+  const shape = AREA_SHAPES.find((s) => s === textOf(spell.shape_type)?.toLowerCase())
+  const per = FEET_PER[textOf(spell.shape_size_unit)?.toLowerCase() ?? 'feet']
+  const size = spell.shape_size
+  return shape && per && typeof size === 'number' && size > 0 ? { shape, size: size * per } : undefined
+}
+
+/** v2's `concentration: true`, or v1's `concentration: "yes"` and `requires_concentration: true`. */
+const needsConcentration = (spell: Json) => [spell.concentration, spell.requires_concentration].some((c) => c === true || (typeof c === 'string' && /^yes$/i.test(c.trim())))
+
+function importSpell(spell: Json, index: number): ConvertedEntry {
+  const label = textOf(spell.name) ?? `Entry ${index + 1}`
+  const skip = (skipped: string): ConvertedEntry => ({ index, label, kind: 'spell', skipped, notes: [] })
+  const name = textOf(spell.name)
+  if (!name) return skip('Has no name')
+  const concentration = needsConcentration(spell)
+  const duration = textOf(spell.duration)
+  const damageTypes = Array.isArray(spell.damage_types) ? spell.damage_types.map((t) => (isRecord(t) ? (t.key ?? t.name) : t)) : undefined
+  const converted = spellFromFacts({
+    name,
+    text: [textOf(spell.desc), textOf(spell.higher_level)].filter(Boolean).join('\n'),
+    source: isRecord(spell.document) ? open5eDocumentName(spell.document) : v1DocumentName(spell),
+    area: v2Area(spell),
+    damageTypes,
+    duration: duration && spellDuration(duration, concentration),
+    concentration,
+  })
+  return converted ? { index, label, kind: 'spell', spell: converted, notes: [] } : skip(NO_AREA)
+}
+
+/** Open5e records already read, v1 or v2, monsters and spells, such as the pages the web import downloads: one report entry each. */
 export function importOpen5eRecords(records: unknown[]): ConvertedEntry[] {
-  return records.map(importMonster)
+  return records.map((record, index) => (isSpellRecord(record) ? importSpell(record, index) : importMonster(record, index)))
 }
 
 // ---------------------------------------------------------------- Export
@@ -436,9 +478,34 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
   return monster
 }
 
-function exportFile(statBlocks: StatBlock[]): ConverterExport {
+/**
+ * A Spell in the shape of an Open5e v2 spell (ADR-0028): its area in `shape_type`, `shape_size` and
+ * `shape_size_unit`, its damage type in `damage_types`, and its duration as v2 writes it, without the "Up to" that
+ * `concentration` stands for. Open5e has no field for a Line's width.
+ */
+function exportSpell(spell: Spell, notes: ConverterExport['notes']): Json {
+  const widthNote = lineWidthNote(spell, 'Open5e')
+  if (widthNote) notes.push({ label: spell.name, message: widthNote })
+  const duration = (spell.duration ?? 'Instantaneous').trim()
+  return {
+    key: spell.id,
+    name: spell.name,
+    desc: spell.text ?? '',
+    higher_level: '',
+    casting_time: '',
+    duration: (spell.concentration ? duration.replace(/^up to\s+/i, '') : duration).toLowerCase(),
+    concentration: spell.concentration === true,
+    shape_type: spell.shape,
+    shape_size: spell.size,
+    shape_size_unit: 'feet',
+    damage_types: spell.damageType ? [spell.damageType] : [],
+    document: { name: spell.source ?? '' },
+  }
+}
+
+function exportFile(statBlocks: StatBlock[], spells: Spell[] = []): ConverterExport {
   const notes: ConverterExport['notes'] = []
-  const results = statBlocks.map((s) => exportMonster(s, notes))
+  const results = [...statBlocks.map((s) => exportMonster(s, notes)), ...spells.map((s) => exportSpell(s, notes))]
   return { text: `${JSON.stringify({ count: results.length, next: null, previous: null, results }, null, 2)}\n`, notes }
 }
 

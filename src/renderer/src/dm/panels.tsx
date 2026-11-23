@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { damageColour, spellCatalogue } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
 import { turnedBy } from '../../../core/mapPieces'
-import { searchSpells, spellKey } from '../../../core/spells'
+import { searchSpells, spellKey, spellTitle } from '../../../core/spells'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
 import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, MapPieceView, Point, Rotation } from '../../../core/types'
@@ -154,7 +154,7 @@ function SpellSearch({ model, selection, librarySpells, onPick }: { model: DmScr
         <input
           type="search"
           aria-label="Spell search"
-          placeholder='Name, shape or damage, e.g. "fire cone"'
+          placeholder='Name, shape, damage or source, e.g. "fire cone"'
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -176,10 +176,10 @@ function SpellSearch({ model, selection, librarySpells, onPick }: { model: DmScr
         <ul className="list spell-results" aria-label="Spells">
           {results.map((spell) => (
             <li key={spell.id}>
-              <button type="button" className="spell-result" onClick={() => onPick(spell)} title={`Place ${spell.name}`}>
+              <button type="button" className="spell-result" onClick={() => onPick(spell)} title={`Place ${spellTitle(spell, catalogue)}`}>
                 <span className="swatch" style={{ background: damageColour(spell.damageType) }} title={spell.damageType ?? 'No damage type'} />
                 <span className="spell-name">
-                  <strong>{spell.name}</strong>
+                  <strong>{spellTitle(spell, catalogue)}</strong>
                   {!query.trim() && recent.has(spellKey(spell.name)) && <span className="muted small"> · recent</span>}
                   <span className="muted small"> {spellSummary(spell)}</span>
                   {spell.text && <span className="spell-text muted small">{spell.text}</span>}

@@ -17,11 +17,14 @@ export interface SpellDraft {
   /** '' for no damage type. */
   damageType: DamageType | ''
   duration: string
+  concentration: boolean
   text: string
+  /** Where it came from (#124); '' for the DM's own. */
+  source: string
 }
 
 export function blankSpellDraft(): SpellDraft {
-  return { name: '', shape: 'sphere', size: '', width: '', damageType: '', duration: '', text: '' }
+  return { name: '', shape: 'sphere', size: '', width: '', damageType: '', duration: '', concentration: false, text: '', source: '' }
 }
 
 export function draftFromSpell(spell: SpellFields): SpellDraft {
@@ -32,7 +35,9 @@ export function draftFromSpell(spell: SpellFields): SpellDraft {
     width: spell.width === undefined ? '' : String(spell.width),
     damageType: spell.damageType ?? '',
     duration: spell.duration ?? '',
+    concentration: spell.concentration === true,
     text: spell.text ?? '',
+    source: spell.source ?? '',
   }
 }
 
@@ -47,7 +52,9 @@ export function spellFromDraft(draft: SpellDraft): SpellDraftResult {
   if (draft.shape === 'line' && draft.width.trim()) entry.width = wholeNumberOrText(draft.width)
   if (draft.damageType) entry.damageType = draft.damageType
   if (draft.duration.trim()) entry.duration = draft.duration.trim()
+  if (draft.concentration) entry.concentration = true
   if (draft.text.trim()) entry.text = draft.text.trim()
+  if (draft.source.trim()) entry.source = draft.source.trim()
 
   const checked = validateSpell(entry)
   if (typeof checked === 'string') return { ok: false, error: checked }

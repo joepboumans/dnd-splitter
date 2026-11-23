@@ -1,9 +1,9 @@
 /**
  * The Improved Initiative converter (ADR-0011): creatures from an Improved Initiative export to Stat Blocks and back.
  * Improved Initiative's "export all data" file holds the whole app's storage: creatures, player characters, spells,
- * encounters and settings. Only the creatures (`Creatures.<id>`, or `ImprovedInitiative.Creatures.<id>` with a JSON
- * string in older exports) become Stat Blocks; everything else is left out. A plain list of Improved Initiative stat
- * blocks, or a single one, also imports. Every Improved Initiative quirk stays in here: size inside the type line,
+ * encounters and settings. The creatures (`Creatures.<id>`, or `ImprovedInitiative.Creatures.<id>` with a JSON
+ * string in older exports) become Stat Blocks and the spells (`Spells.<id>`) Spells (ADR-0028); everything else is
+ * left out. A plain list of Improved Initiative stat blocks or spells, or a single stat block, also imports. Every Improved Initiative quirk stays in here: size inside the type line,
  * lists for speed, senses and damage types, `{ Name, Modifier }` saves and skills, `Usage` beside a feature's name,
  * and an initiative modifier added on top of the Dex modifier.
  */
@@ -19,8 +19,10 @@ import {
   type StatBlock,
   type StatBlockFeature,
   XP_BY_CR,
+  type Spell,
 } from '../library'
-import type { ConvertedEntry, ConverterExport, ConverterImport, LibraryConverter } from './converter'
+import { spellAreaWords, spellDuration, spellFromFacts } from '../spellImport'
+import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
 
@@ -218,22 +220,70 @@ function storedValue(value: unknown): unknown {
 }
 
 const CREATURE_KEY = /^(?:ImprovedInitiative\.)?Creatures\.(.+)$/
+const SPELL_KEY = /^(?:ImprovedInitiative\.)?Spells\.(.+)$/
 
-/** The creatures in a file, or undefined when it is not an Improved Initiative file. */
-function creaturesIn(root: unknown): unknown[] | undefined {
-  if (Array.isArray(root)) return root
+/** An Improved Initiative spell (`common/Spell.ts`): it has a casting time or school, and no HP. */
+const isSpell = (value: unknown) => isRecord(value) && ('CastingTime' in value || 'School' in value) && !('HP' in value)
+
+/** The creatures and spells in a file, or undefined when it is not an Improved Initiative file. */
+function recordsIn(root: unknown): { creatures: unknown[]; spells: unknown[] } | undefined {
+  if (Array.isArray(root)) return { creatures: root.filter((r) => !isSpell(r)), spells: root.filter(isSpell) }
   if (!isRecord(root)) return undefined
   // One stat block on its own, as Improved Initiative's stat block editor shows it.
-  if ('HP' in root && 'AC' in root && 'Name' in root) return [root]
+  if ('HP' in root && 'AC' in root && 'Name' in root) return { creatures: [root], spells: [] }
   const keys = Object.keys(root)
-  if (!keys.some((k) => k.startsWith('ImprovedInitiative.') || CREATURE_KEY.test(k))) return undefined
-  // Old and new exports can both name a creature; keep the first of each id.
-  const byId = new Map<string, unknown>()
-  for (const key of keys) {
-    const match = CREATURE_KEY.exec(key)
-    if (match && !byId.has(match[1]!)) byId.set(match[1]!, storedValue(root[key]))
+  if (!keys.some((k) => k.startsWith('ImprovedInitiative.') || CREATURE_KEY.test(k) || SPELL_KEY.test(k))) return undefined
+  // Old and new exports can both name an entry; keep the first of each id.
+  const byKey = (pattern: RegExp) => {
+    const byId = new Map<string, unknown>()
+    for (const key of keys) {
+      const match = pattern.exec(key)
+      if (match && !byId.has(match[1]!)) byId.set(match[1]!, storedValue(root[key]))
+    }
+    return [...byId.values()]
   }
-  return [...byId.values()]
+  return { creatures: byKey(CREATURE_KEY), spells: byKey(SPELL_KEY) }
+}
+
+/** The area line an export writes first in a spell's Description, such as "20-foot-radius sphere, fire damage". */
+function areaLine(spell: Pick<Spell, 'shape' | 'size' | 'width' | 'damageType'>): string {
+  return [spellAreaWords(spell), spell.damageType && `${spell.damageType} damage`].filter(Boolean).join(', ')
+}
+
+/**
+ * A spell's Description as the area facts and the text: an area line this converter wrote first is taken off the
+ * text, so a Spell exported and imported again is the same Spell; any other Description is all text.
+ */
+function descriptionOf(description: string): { text: string; facts: string } {
+  const [first, ...rest] = description.split('\n\n')
+  const fromFirst = first && spellFromFacts({ name: 'x', text: first })
+  if (fromFirst && areaLine(fromFirst) === first.trim()) return { text: rest.join('\n\n'), facts: first }
+  return { text: description, facts: description }
+}
+
+function importSpell(spell: unknown, index: number): ConvertedEntry {
+  const label = (isRecord(spell) && textOf(spell.Name)) || `Entry ${index + 1}`
+  const skip = (skipped: string): ConvertedEntry => ({ index, label, kind: 'spell', skipped, notes: [] })
+  if (!isRecord(spell)) return skip('Is not a spell object')
+  const name = textOf(spell.Name)
+  if (!name) return skip('Has no name')
+  const { text, facts } = descriptionOf(textOf(spell.Description) ?? '')
+  const area = spellFromFacts({ name, text: facts })
+  if (!area) return skip(NO_AREA)
+  const written = textOf(spell.Duration)
+  const concentration = !!written && /^(concentration\b|up to\b)/i.test(written)
+  const duration = written?.replace(/^concentration,?\s*/i, '')
+  const converted = spellFromFacts({
+    name,
+    text,
+    source: textOf(spell.Source),
+    area: { shape: area.shape, size: area.size },
+    damageTypes: area.damageType ? [area.damageType] : undefined,
+    duration: duration && spellDuration(duration, concentration),
+    concentration,
+  })!
+  if (area.width !== undefined) converted.width = area.width
+  return { index, label, kind: 'spell', spell: converted, notes: [] }
 }
 
 function importFile(text: string): ConverterImport {
@@ -243,9 +293,11 @@ function importFile(text: string): ConverterImport {
   } catch (error) {
     return { ok: false, error: `The file is not valid JSON: ${(error as Error).message}` }
   }
-  const list = creaturesIn(root)
-  if (!list) return { ok: false, error: 'The file is neither an Improved Initiative export nor a list of Improved Initiative stat blocks' }
-  return { ok: true, entries: list.map(importCreature) }
+  const records = recordsIn(root)
+  if (!records) return { ok: false, error: 'The file is neither an Improved Initiative export nor a list of Improved Initiative stat blocks or spells' }
+  const creatures = records.creatures.map(importCreature)
+  const spells = records.spells.map((spell, i) => importSpell(spell, creatures.length + i))
+  return { ok: true, entries: [...creatures, ...spells] }
 }
 
 // ---------------------------------------------------------------- Export
@@ -302,11 +354,40 @@ function exportCreature(s: StatBlock, notes: ConverterExport['notes']): Json {
   }
 }
 
-function exportFile(statBlocks: StatBlock[]): ConverterExport {
+/**
+ * A Spell as an Improved Initiative spell (ADR-0028): it has no area or damage field, so both go into the first line of
+ * the Description ("20-foot-radius sphere, fire damage"), and concentration into the Duration. Level, school and the
+ * like are not in the Library and are written blank.
+ */
+function exportSpell(spell: Spell): Json {
+  const duration = (spell.duration ?? 'Instantaneous').trim()
+  return {
+    Id: spell.id,
+    Version: EXPORT_VERSION,
+    Name: spell.name,
+    Path: '',
+    Source: spell.source ?? '',
+    Level: 0,
+    School: '',
+    CastingTime: '',
+    Range: '',
+    Components: '',
+    Duration: spell.concentration ? `Concentration, ${duration.charAt(0).toLowerCase()}${duration.slice(1)}` : duration,
+    Classes: [],
+    Description: [areaLine(spell), spell.text].filter(Boolean).join('\n\n'),
+    Ritual: false,
+  }
+}
+
+function exportFile(statBlocks: StatBlock[], spells: Spell[] = []): ConverterExport {
   const notes: ConverterExport['notes'] = []
-  // The shape of Improved Initiative's own creature export: an id list, then one `Creatures.<id>` key per creature.
+  // The shape of Improved Initiative's own export: an id list, then one `Creatures.<id>` (or `Spells.<id>`) key each.
   const root: Json = { Creatures: statBlocks.map((s) => s.id) }
   for (const s of statBlocks) root[`Creatures.${s.id}`] = exportCreature(s, notes)
+  if (spells.length) {
+    root.Spells = spells.map((s) => s.id)
+    for (const s of spells) root[`Spells.${s.id}`] = exportSpell(s)
+  }
   return { text: `${JSON.stringify(root, null, 2)}\n`, notes }
 }
 

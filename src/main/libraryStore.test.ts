@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fivetools } from '../core/converters/fivetools'
+import { improvedInitiative } from '../core/converters/improvedInitiative'
+import { open5e } from '../core/converters/open5e'
 import { aboleth, CC_BY, creaturePage, documentRecord, emberImp, recordedOpen5e } from '../core/converters/open5eV2Fixtures'
 import { ensureLibraryFolder, LibraryStore, readPickedFile } from './libraryStore'
 
@@ -430,6 +432,70 @@ describe('LibraryStore', () => {
       expect(names(store.exportFile(fivetools).text)).toEqual(['Goblin', 'Orc'])
       expect(names(store.exportFile(fivetools, ['orc']).text)).toEqual(['Orc'])
     })
+
+    describe('Spells (ADR-0028)', () => {
+      const spellFile = JSON.stringify({
+        spell: [
+          { name: 'Acid Wave', source: 'HB', range: { type: 'line', distance: { type: 'feet', amount: 60 } }, duration: [{ type: 'instant' }], entries: ['A wave of acid, {@damage 6d6} acid damage.'] },
+          { name: 'Shield', source: 'XPHB', range: { type: 'point', distance: { type: 'self' } }, duration: [{ type: 'timed', duration: { type: 'round', amount: 1 } }], entries: ['A barrier.'] },
+          { name: 'Fireball', source: 'XPHB', page: 274, range: { type: 'point', distance: { type: 'feet', amount: 150 } }, duration: [{ type: 'instant' }], entries: ['A 20-foot-radius Sphere, 8d6 Fire damage.'], damageInflict: ['fire'] },
+        ],
+      })
+
+      it('adds the spells with an area as Spells, and reports the one without an area as skipped', () => {
+        write([goblin])
+        const store = new LibraryStore(folder)
+
+        const report = importOne(store, spellFile)
+
+        expect(report).toEqual({
+          added: [{ index: 0, label: 'Acid Wave', kind: 'spell', id: 'acid-wave', name: 'Acid Wave', notes: [] }],
+          skipped: [
+            { index: 1, label: 'Shield', kind: 'spell', reason: 'No area' },
+            { index: 2, label: 'Fireball', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' },
+          ],
+        })
+        expect(store.load().spells).toEqual([
+          { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 5, damageType: 'acid', duration: 'Instantaneous', text: 'A wave of acid, 6d6 acid damage.', source: 'HB' },
+        ])
+        expect(store.load().statBlocks.map((s) => s.id)).toEqual(['goblin'])
+      })
+
+      const ownSpells = [
+        { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 10, damageType: 'acid', duration: 'Instantaneous', text: 'A 60-foot line that is 10 feet wide.\nIt burns.', source: 'HB' },
+        { id: 'mist', name: 'Mist', shape: 'cube', size: 20 },
+        { id: 'storm-pillar', name: 'Storm Pillar', shape: 'cylinder', size: 10, damageType: 'lightning', duration: 'Up to 1 minute', concentration: true, text: 'Lightning crackles.' },
+        { id: 'frost-fan', name: 'Frost Fan', shape: 'cone', size: 30, damageType: 'cold', duration: 'Until dispelled' },
+        { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 40, damageType: 'fire', duration: '1 hour', text: 'A big one.' },
+      ]
+
+      it.each([
+        ['5etools', fivetools],
+        ['Open5e', open5e],
+        ['Improved Initiative', improvedInitiative],
+      ])('exports Spells next to the Stat Blocks as %s, and importing that file again finds every one already in the Library', (_, converter) => {
+        // A Goblin with ability scores, which every format can hold, so the Stat Block comes back the same too.
+        const abilities = { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }
+        write([{ ...goblin, abilities }], { spells: ownSpells })
+        const store = new LibraryStore(folder)
+        const before = readJson()
+
+        const [file] = store.importFiles(converter, [{ name: 'library.json', text: store.exportFile(converter).text }])
+
+        if (!file!.ok) throw new Error(file!.error)
+        expect(file!.report.added).toEqual([])
+        expect(file!.report.skipped.map((s) => [s.label, s.kind, s.reason])).toEqual([
+          ['Goblin', undefined, 'Already in the Library'],
+          ...ownSpells.map((s) => [s.name, 'spell', 'Already in the Library']),
+        ])
+        expect(readJson()).toEqual(before)
+      })
+
+      it('exports only the chosen Stat Blocks, without Spells, when the DM chooses', () => {
+        write([goblin], { spells: ownSpells })
+        expect(JSON.parse(new LibraryStore(folder).exportFile(fivetools, ['goblin']).text).spell).toBeUndefined()
+      })
+    })
   })
 
   describe('import from Open5e on the web (ADR-0021)', () => {
@@ -440,8 +506,17 @@ describe('LibraryStore', () => {
     const recorded = (): Record<string, unknown> => ({
       'https://api.open5e.com/v2/documents/?format=json': creaturePage([documentRecord('srd-2014', 'System Reference Document 5.1', 'Wizards of the Coast', [CC_BY])], 1),
       'https://api.open5e.com/v2/creatures/?format=json&document__key=srd-2014&limit=1': creaturePage([aboleth], 325),
+      'https://api.open5e.com/v2/spells/?format=json&document__key=srd-2014&limit=1': creaturePage([], 3),
       [page1]: creaturePage([aboleth, { name: 'Broken' }], 3, page2),
       [page2]: creaturePage([emberImp], 3),
+      'https://api.open5e.com/v2/spells/?format=json&document__key=srd-2014&limit=100': creaturePage(
+        [
+          { key: 'srd_acid-wave', name: 'Acid Wave', desc: 'A 60-foot line of acid.', casting_time: 'action', duration: 'instantaneous', concentration: false, damage_types: ['acid'], document: { key: 'srd-2014', name: 'System Reference Document 5.1' } },
+          { key: 'srd_shield', name: 'Shield', desc: 'A barrier.', casting_time: 'reaction', duration: '1 round', concentration: false, document: { key: 'srd-2014', name: 'System Reference Document 5.1' } },
+          { key: 'srd_fireball', name: 'Fireball', desc: 'Boom.', casting_time: 'action', duration: 'instantaneous', concentration: false, shape_type: 'sphere', shape_size: 20, shape_size_unit: 'feet', damage_types: ['fire'], document: { key: 'srd-2014', name: 'System Reference Document 5.1' } },
+        ],
+        3,
+      ),
     })
     /** A store that has listed the documents, as the dialog does before it offers any. */
     const listedStore = async (responses: Record<string, unknown> = recorded()) => {
@@ -535,7 +610,24 @@ describe('LibraryStore', () => {
     it('lists the documents through the same fetch', async () => {
       const store = new LibraryStore(folder, recordedOpen5e(recorded()).fetch)
 
-      expect(await store.open5eDocuments()).toEqual([expect.objectContaining({ key: 'srd-2014', creatureCount: 325, source })])
+      expect(await store.open5eDocuments()).toEqual([expect.objectContaining({ key: 'srd-2014', creatureCount: 325, spellCount: 3, source })])
+    })
+
+    it("adds a document's spells with an area as Spells with the document's source, skipping the rest (ADR-0028)", async () => {
+      write([goblin])
+      const store = await listedStore()
+
+      const report = await store.importOpen5eDocument('srd-2014', {}, 'spells')
+
+      expect(report).toEqual({
+        added: [{ index: 0, label: 'Acid Wave', kind: 'spell', id: 'acid-wave', name: 'Acid Wave', notes: [] }],
+        skipped: [
+          { index: 1, label: 'Shield', kind: 'spell', reason: 'No area' },
+          { index: 2, label: 'Fireball', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' },
+        ],
+      })
+      expect(readJson().spells).toEqual([{ id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 5, damageType: 'acid', duration: 'Instantaneous', text: 'A 60-foot line of acid.', source }])
+      expect(statBlocks().map((s) => s.name)).toEqual(['Goblin'])
     })
   })
 })

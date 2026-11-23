@@ -11,6 +11,7 @@ describe('the Spell editor draft', () => {
       damageType: 'lightning' as const,
       duration: 'Instantaneous',
       text: 'Dex save, 8d6 lightning.',
+      source: 'XPHB · p. 293',
     }
 
     const draft = draftFromSpell(full)
@@ -24,6 +25,16 @@ describe('the Spell editor draft', () => {
     const draft = { ...blankSpellDraft(), name: '  Mist  ', size: ' 20 ' }
 
     expect(spellFromDraft(draft)).toEqual({ ok: true, spell: { name: 'Mist', shape: 'sphere', size: 20 } })
+  })
+
+  it('keeps concentration only when ticked (#124)', () => {
+    const spell = { name: 'Cloudkill', shape: 'sphere' as const, size: 20, duration: 'Up to 10 minutes', concentration: true }
+
+    const draft = draftFromSpell(spell)
+
+    expect(draft.concentration).toBe(true)
+    expect(spellFromDraft(draft)).toEqual({ ok: true, spell })
+    expect(spellFromDraft({ ...draft, concentration: false })).toEqual({ ok: true, spell: { name: 'Cloudkill', shape: 'sphere', size: 20, duration: 'Up to 10 minutes' } })
   })
 
   it('keeps a width only for a line', () => {
