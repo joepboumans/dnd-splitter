@@ -215,6 +215,7 @@ const PREP_EDITS = new Set<Command['type']>([
   'addToken',
   'moveToken',
   'moveTokenAlongPath',
+  'moveTokenToMap',
   'nudge',
   'updateToken',
   'removeToken',
@@ -621,7 +622,8 @@ export class Session {
   /** The Map an edit is about to touch, for its undo step (see `HistoryStep.mapId`). */
   private touchedMap(command: Command): string | null {
     if (command.type === 'removeMap') return command.mapId
-    if (command.type === 'changeHp' || command.type === 'setHp') return this.mapOfToken(command.tokenId)?.id ?? null
+    // Move to Map touches both Maps; undoing it opens the one the Token left.
+    if (command.type === 'changeHp' || command.type === 'setHp' || command.type === 'moveTokenToMap') return this.mapOfToken(command.tokenId)?.id ?? null
     if (command.type === 'removeEffectMarker') return this.mapOfMarker(command.markerId)?.id ?? this.openMapId
     return PROJECT_EDITS.has(command.type) ? null : this.openMapId
   }
@@ -987,6 +989,9 @@ export class Session {
       }
       case 'moveTokenAlongPath':
         this.moveAlongPath(this.token(command.tokenId), command.waypoints)
+        return {}
+      case 'moveTokenToMap':
+        this.moveTokenToMap(command.tokenId, command.mapId)
         return {}
       case 'nudge':
         this.nudge(command.tokenIds, command.markerId ?? null, command.by)
@@ -2203,7 +2208,7 @@ export class Session {
         if (c.kind !== 'monster' || !token || !hp) {
           const lair = c.kind === 'lair' ? { used: !!c.used, groups: this.lairGroups(combat) } : null
           const reactionUsed = c.kind === 'lair' ? null : !!c.reactionUsed
-          return { ...base, reactionUsed, legendary: null, tokenId: null, mapId: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, friendly: false, lair }
+          return { ...base, reactionUsed, legendary: null, tokenId: null, mapId: null, statBlock: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, friendly: false, lair }
         }
         const statBlock = this.statBlockOf(token)
         const perRound = legendaryPerRound(statBlock)
@@ -2211,6 +2216,7 @@ export class Session {
           ...base,
           tokenId: token.id,
           mapId: this.mapOfToken(token.id)!.id,
+          statBlock: structuredClone(statBlock),
           pcId: null,
           hp: { ...hp },
           health,
@@ -2502,6 +2508,25 @@ export class Session {
       scale: pieceScale(piece, grid),
       bounds: pieceBounds(piece, image, grid),
     }
+  }
+
+  /**
+   * Move to Map: takes a Token, with its HP, off its Map and puts it at the centre of the other Map's Player Viewport,
+   * snapped to that Map's Grid. Its Combatant names it by id, so it keeps its place in the Combat and its Conditions.
+   */
+  private moveTokenToMap(tokenId: string, mapId: string) {
+    const token = this.anyToken(tokenId)
+    const from = this.mapOfToken(tokenId)!
+    const to = this.mapById(mapId)
+    if (to === from) throw new Error(`${token.name} is already on ${to.name}`)
+    const { mapRect } = viewportView(to.calibration, this.liveOf(to.id).viewport, this.display)
+    token.centre = snapTokenCentre({ x: mapRect.x + mapRect.width / 2, y: mapRect.y + mapRect.height / 2 }, token.size, to.calibration)
+    delete token.path
+    from.tokens = from.tokens.filter((t) => t !== token)
+    to.tokens.push(token)
+    const hp = from.tokenHp[tokenId]
+    delete from.tokenHp[tokenId]
+    if (hp) to.tokenHp[tokenId] = hp
   }
 
   private centreViewportOn(centre: Point) {

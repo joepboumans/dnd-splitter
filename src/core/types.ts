@@ -186,6 +186,11 @@ export type Command =
    */
   | { type: 'moveTokenAlongPath'; tokenId: string; waypoints: Point[] }
   /**
+   * Move to Map (ADR-0029): moves a Token to another Map, to the centre of that Map's Player Viewport snapped to its
+   * Grid. It keeps its HP, Conditions, Stat Block and Combatant; an Unsent Change on both Maps. The open Map stays open.
+   */
+  | { type: 'moveTokenToMap'; tokenId: string; mapId: string }
+  /**
    * The arrow keys: moves the selected Tokens and Effect Marker `by` whole Squares in one step. A Token or Origin on
    * the Grid stays snapped; an Off-Grid one moves exactly and stays Off-Grid. A run of nudges of the same selection,
    * with no other command between, is one undo step. `run` names the run: the DM Screen starts a new one whenever the
@@ -474,6 +479,8 @@ export interface CombatantView {
   tokenId: string | null
   /** The Map its Token is on; monsters only. Selecting its row on the DM Screen opens that Map. */
   mapId: string | null
+  /** Its Token's Stat Block, on whichever Map the Token is; monsters only. */
+  statBlock: Omit<StatBlock, 'image'> | null
   /** PCs only. */
   pcId: string | null
   /** Its turn is being taken. In a Group's turn only the member taking it; see `GroupView.active` for the rest. */

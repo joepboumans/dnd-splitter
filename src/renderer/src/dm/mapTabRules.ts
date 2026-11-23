@@ -29,3 +29,14 @@ export function moveMapCommand(maps: MapTabView[], mapId: string, by: -1 | 1): C
   if (index < 0 || toIndex < 0 || toIndex >= maps.length) return null
   return { type: 'reorderMaps', mapId, toIndex }
 }
+
+/** One choice of Move to Map: a Map other than the open one, and the command that moves the Token there. */
+export interface MoveToMapChoice {
+  name: string
+  command: Command
+}
+
+/** What Move to Map offers for a Token on the open Map: every other Map, in tab order; none in a Project of one Map. */
+export function moveToMapChoices(model: Pick<DmScreenModel, 'maps' | 'openMapId'>, tokenId: string): MoveToMapChoice[] {
+  return model.maps.filter((m) => m.id !== model.openMapId).map((m) => ({ name: m.name, command: { type: 'moveTokenToMap', tokenId, mapId: m.id } }))
+}

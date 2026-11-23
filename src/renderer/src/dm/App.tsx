@@ -7,6 +7,7 @@ import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } fr
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
+import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
@@ -83,6 +84,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: '+ (after the tabs), or Import Map', action: 'Add a Map to this Project from an image or .dd2vtt; it opens' },
       { keys: 'Send on another Map', action: 'The Send button reads "Send: players switch to <Map>"; Send shows players the open Map' },
       { keys: 'Click a Combat Tracker row on another Map', action: 'Open the Map its Token is on' },
+      { keys: 'Right-click a Token (Select), or Move to Map… in its detail window', action: 'Move to Map: the Token goes to the middle of that Map\'s Player Viewport, keeping its HP, Conditions and place in Combat; players see it after Send' },
     ],
   },
   {
@@ -139,6 +141,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter or double-click (Path)', action: 'Move the Token along the Path; it keeps the dashed Path until Send, when players see it travel. Ctrl+Z then takes back the whole move; a later drag or Revert drops the Path' },
       { keys: 'Esc (Path)', action: 'Cancel the Path being drawn, keeping the Token selected' },
       { keys: 'Ctrl+Z, Backspace or right-click (Path)', action: 'Take back the last waypoint' },
+      { keys: 'Right-click a Token (Select)', action: 'Select it and open its menu: Move to Map' },
       { keys: 'Delete / Backspace', action: 'Remove the selected Token (while drawing a Polygon, Backspace takes back a corner instead)' },
     ],
   },
@@ -195,6 +198,8 @@ export function App() {
   const [tool, setTool] = useState<Tool>('select')
   /** The Stack picker, while it is open. */
   const [stackPicker, setStackPicker] = useState<StackPickerState | null>(null)
+  /** A Token's menu (Move to Map), while it is open. */
+  const [tokenMenu, setTokenMenu] = useState<TokenMenuState | null>(null)
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -270,6 +275,9 @@ export function App() {
       onStackPicker(items, at) {
         setStackPicker({ items, at })
       },
+      onTokenMenu(tokenId, at) {
+        setTokenMenu({ tokenId, at })
+      },
       /** The new marker is selected, back in Select; with Alt held the tool stays active so more can be placed. */
       onMarkerPlaced(markerId, keepTool) {
         setSelection(selectMarker(markerId))
@@ -316,6 +324,7 @@ export function App() {
   useEffect(() => {
     viewRef.current?.setTool(tool)
     setStackPicker(null)
+    setTokenMenu(null)
     // The map view drops its calibration corners on a tool change; keep the panel's two-corner flow in step.
     setCalibrationPoints([])
   }, [tool])
@@ -753,6 +762,7 @@ export function App() {
           onClose={() => setStackPicker(null)}
         />
       )}
+      {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}

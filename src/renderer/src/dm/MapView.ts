@@ -107,7 +107,11 @@ export class MapView {
       placingEffect: () => this.placingEffect,
       dispatch: api.dispatch,
       // The Stack picker opens at a page point; Tools only know canvas points.
-      callbacks: { ...callbacks, onStackPicker: (items, screen) => callbacks.onStackPicker(items, this.pagePoint(screen)) },
+      callbacks: {
+        ...callbacks,
+        onStackPicker: (items, screen) => callbacks.onStackPicker(items, this.pagePoint(screen)),
+        onTokenMenu: (tokenId, screen) => callbacks.onTokenMenu(tokenId, this.pagePoint(screen)),
+      },
       refresh: () => {
         this.drawMarkerLayer()
         this.drawOverlays()
@@ -572,7 +576,9 @@ export class MapView {
     if (!this.model?.map) return
     const input = this.input(e)
     if (pan?.click === 'primary') this.tool.click?.({ ...input, map: pan.mapPoint, shift: pan.shift || e.shiftKey, alt: pan.alt || e.altKey })
-    else if (pan?.click === 'secondary') this.takeBack()
+    else if (pan?.click === 'secondary') {
+      if (!this.takeBack()) this.tool.contextMenu?.({ ...input, map: pan.mapPoint, screen: pan.startScreen })
+    }
     else if (this.held) {
       this.held = false
       this.tool.release(input)
