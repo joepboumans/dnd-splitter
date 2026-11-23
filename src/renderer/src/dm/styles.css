@@ -72,6 +72,11 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .right-side { flex: none; position: relative; display: flex; min-height: 0; }
 .library-overlay { position: absolute; top: 0; bottom: 0; right: 0; z-index: 6; display: flex; box-shadow: -6px 0 20px rgba(0, 0, 0, 0.5); }
 .map-host canvas { display: block; }
+/* The movement readout above a Token (ADR-0026): its speeds, amber once passed and red past double, then the feet moved. */
+.token-readout { position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 1; padding: 3px 8px; border-radius: 6px; background: rgba(16, 18, 22, 0.85); border: 1px solid var(--line); font-size: 12px; font-weight: 600; line-height: 1.4; text-align: center; white-space: nowrap; }
+.token-readout .speed.amber { color: var(--amber); }
+.token-readout .speed.red { color: var(--danger); }
+.token-readout .moved { color: var(--muted); }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
 .sidebar { width: 330px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
 /* A panel's inner edge (ADR-0014): drag it to make the panel wider or narrower. It straddles the panel's border. */

@@ -23,6 +23,7 @@ import {
   type PcCombatant,
 } from './combat'
 import { moveBlock } from './dragOrder'
+import { pathDistance } from './movement'
 import { contentId, mapImageId } from './contentId'
 import { concentrationLabel, concentrationSaveDc, type Concentration, type ConcentrationNotice } from './concentration'
 import { conditionLabel, fiveELabel, isFiveECondition, type Condition } from './conditions'
@@ -136,6 +137,11 @@ interface Token {
   /** The Token Image (see `tokenImages`), copied from its Stat Block when placed. */
   imageId?: string
   hiddenFromPlayers: boolean
+  /**
+   * Its Path (ADR-0026), from where the move started to `centre`. Live: an Unsent Change, dropped by a later drag and at
+   * Send. Sent: the Path that Send moved it along, which players see it travel.
+   */
+  path?: Point[]
 }
 
 /** A Stat Block as copied into the Project when a Token is placed: the Library's image path means nothing here. */
@@ -197,6 +203,7 @@ const PREP_EDITS = new Set<Command['type']>([
   'resetBackdropColour',
   'addToken',
   'moveToken',
+  'moveTokenAlongPath',
   'nudge',
   'updateToken',
   'removeToken',
@@ -753,9 +760,16 @@ export class Session {
       }
       case 'moveToken': {
         const token = this.token(command.tokenId)
+        const from = token.centre
         token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.prep.calibration)
+        delete token.path
+        // A drag counts as the shortest Square route from where it started (ADR-0026).
+        this.countMove(token, [from, token.centre])
         return {}
       }
+      case 'moveTokenAlongPath':
+        this.moveAlongPath(this.token(command.tokenId), command.waypoints)
+        return {}
       case 'nudge':
         this.nudge(command.tokenIds, command.markerId ?? null, command.by)
         return {}
@@ -869,7 +883,9 @@ export class Session {
         const combat = this.combat()
         const step = command.type === 'nextTurn' ? nextTurn : previousTurn
         const before = combat.activeId
+        const leaving = activeCombatant(combat)
         Object.assign(combat, step(combat, (c) => this.isDead(c)))
+        if (combat.activeId !== before) this.stepMovement(combat, leaving, activeCombatant(combat), command.type === 'nextTurn')
         // A turn starting gives back its reaction, legendary actions and lair action; stepping back never does.
         if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(activeCombatant(combat))
         this.stepDurations(combat, command.type === 'nextTurn')
@@ -1082,6 +1098,8 @@ export class Session {
         return {}
       case 'send':
         this.sent = this.snapshotForSend()
+        // Players see each Path once, on this Send (ADR-0026).
+        for (const t of this.prep.tokens) delete t.path
         return {}
       case 'blackOutPlayerScreen':
         this.sent = null
@@ -1321,7 +1339,8 @@ export class Session {
     const removed = sent.areas.filter((a) => !liveAreaIds.has(a.id)).length
 
     const sentTokens = new Map(sent.tokens.map((t) => [t.id, t]))
-    const tokenIds = this.prep.tokens.filter((t) => !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
+    // A Path counts even where it ends where the Token was: players would see it travel (ADR-0026).
+    const tokenIds = this.prep.tokens.filter((t) => t.path || !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
     const liveTokenIds = new Set(this.prep.tokens.map((t) => t.id))
     const removedTokens = sent.tokens.filter((t) => !liveTokenIds.has(t.id)).length
 
@@ -1943,6 +1962,8 @@ export class Session {
       hp: { ...hp },
       health,
       combatantId: combatant?.id ?? null,
+      ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }) } }),
+      ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
       ...(combatant && {
         marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label), ...(this.concentrationOf(combatant.id) ? { concentrating: true as const } : {}) },
       }),
@@ -1954,7 +1975,7 @@ export class Session {
    * Tokens players can see get here, so a mark never gives away a hidden or Fogged one.
    */
   private playerTokenWithMarks(t: Token, calibration: Calibration): PlayerTokenView {
-    const view = playerTokenView(t, calibration)
+    const view = sentTokenView(t, calibration)
     const combatant = this.combatantOfToken(t.id)
     if (!combatant) return view
     const { health } = this.combatantFacts(combatant)
@@ -1963,13 +1984,69 @@ export class Session {
     return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null, ...concentrating } }
   }
 
+  /**
+   * Moves a Token through `waypoints` and keeps the Path (ADR-0026). A Token on the Grid stays on it, each waypoint
+   * snapped as a placed Token; an Off-Grid one's waypoints stay as given.
+   */
+  private moveAlongPath(token: Token, waypoints: Point[]) {
+    const c = this.prep.calibration
+    const onGrid = samePoint(snapTokenCentre(token.centre, token.size, c), token.centre)
+    const path = [token.centre]
+    for (const p of waypoints) {
+      const at = onGrid ? snapTokenCentre(p, token.size, c) : finitePoint(p)
+      if (!samePoint(at, path[path.length - 1])) path.push(at)
+    }
+    if (path.length < 2) throw new Error('A Path needs a waypoint away from the Token')
+    token.centre = path[path.length - 1]
+    token.path = path
+    this.countMove(token, path)
+  }
+
+  /**
+   * Adds a move through `points` to the movement this turn of the Token's monster Combatant (ADR-0026), if it is that
+   * Combatant's turn or its Group's: measured on the Grid, carrying the diagonal parity on, unless a point is Off-Grid.
+   */
+  private countMove(token: Token, points: Point[]) {
+    const combat = this.prep.combat
+    const c = this.combatantOfToken(token.id)
+    const active = combat && activeCombatant(combat)
+    if (!c || !active || !(active === c || (c.groupId !== undefined && combatantGroup(active) === c.groupId))) return
+    const cal = this.prep.calibration
+    const offGrid = points.some((p) => !samePoint(snapTokenCentre(p, token.size, cal), p))
+    const before = c.moved ?? { feet: 0, diagonals: 0 }
+    const move = pathDistance(points, cal, { offGrid, diagonals: before.diagonals })
+    c.moved = { feet: before.feet + move.feet, diagonals: move.diagonals }
+  }
+
+  /**
+   * A turn starts or (Previous turn) is taken back: a monster's movement this turn starts at 0, or goes back to what it
+   * was. A Group's members start afresh together as its turn starts, not at each member's (ADR-0026).
+   */
+  private stepMovement(combat: Combat, from: Combatant | null, to: Combatant | null, forward: boolean) {
+    const starting = forward ? to : from
+    const other = forward ? from : to
+    if (starting?.kind !== 'monster') return
+    const group = starting.groupId
+    if (group !== undefined && other && combatantGroup(other) === group) return
+    const members = group === undefined ? [starting] : combat.combatants.filter((c): c is MonsterCombatant => c.kind === 'monster' && c.groupId === group)
+    for (const c of members) {
+      const restored = forward ? undefined : c.movedBefore
+      if (forward) setOrDelete(c, 'movedBefore', c.moved)
+      else delete c.movedBefore
+      setOrDelete(c, 'moved', restored)
+    }
+  }
+
   /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
   private nudge(tokenIds: string[], markerId: string | null, by: SquarePosition) {
     const c = this.prep.calibration
     const step = { x: by.col * c.pixelsPerSquare, y: by.row * c.pixelsPerSquare }
     for (const id of tokenIds) {
       const token = this.token(id)
+      const from = token.centre
       token.centre = movedKeepingSnap(token.centre, step, (p) => snapTokenCentre(p, token.size, c))
+      delete token.path
+      this.countMove(token, [from, token.centre])
     }
     if (markerId) {
       const marker = this.marker(markerId)
@@ -2202,6 +2279,12 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
 }
 
 /** Which selection a nudge moves, in which run, so consecutive nudges of the same selection in one run share one undo step. */
+/** Sets `owner[key]` to `value`, or deletes it for undefined, so unset fields stay out of the saved Project. */
+function setOrDelete<O extends object, K extends keyof O>(owner: O, key: K, value: O[K] | undefined) {
+  if (value === undefined) delete owner[key]
+  else owner[key] = value
+}
+
 function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
   return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null, command.run ?? null])
 }
@@ -2240,7 +2323,7 @@ function pcName(name: string): string {
 /** The Tokens players were Sent, under the names the DM has given them since: names never reach players. */
 function revertedTokens(live: Token[], sent: Token[]): Token[] {
   const names = new Map(live.map((t) => [t.id, t.name]))
-  return sent.map((t) => ({ ...t, name: names.get(t.id) ?? t.name }))
+  return sent.map(({ path: _sentPath, ...t }) => ({ ...t, name: names.get(t.id) ?? t.name }))
 }
 
 /** What players see of a Token, to tell which Tokens have Unsent Changes; undefined for none. */
@@ -2284,6 +2367,11 @@ function playerTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenVi
     centre: { ...t.centre },
     diameterPx: tokenSquares(t.size) * calibration.pixelsPerSquare,
   }
+}
+
+/** A Sent Token as players see it, with the Path that Send moved it along (ADR-0026). */
+function sentTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
+  return { ...playerTokenView(t, calibration), ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}) }
 }
 
 /** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */

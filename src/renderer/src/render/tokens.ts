@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
-import type { DmTokenMarks, PlayerTokenView, TokenMarks } from '../../../core/types'
+import type { DmTokenMarks, PlayerTokenView, Point, TokenMarks } from '../../../core/types'
 import { tokenImageBlob } from './tokenImage'
 
 /** A Token as drawn; the DM Screen fades the ones players cannot see, and adds the HP ring to its marks. */
@@ -32,6 +32,15 @@ export class TokenLayer {
     for (const token of tokens) this.discs.circle(token.centre.x, token.centre.y, token.diameterPx / 2)
     if (tokens.length > 0) this.discs.fill(0xffffff)
     this.freeUnused(new Set(tokens.flatMap((t) => (t.imageId ? [t.imageId] : []))))
+  }
+
+  /** Moves Tokens already drawn to new centres, by id, as they travel their Path on Send (ADR-0026). */
+  moveTo(centres: Map<string, Point>) {
+    this.last.tokens = this.last.tokens.map((t) => ({ ...t, centre: centres.get(t.id) ?? t.centre }))
+    this.last.tokens.forEach((t, i) => this.view.children[i]?.position.set(t.centre.x, t.centre.y))
+    this.discs.clear()
+    for (const t of this.last.tokens) this.discs.circle(t.centre.x, t.centre.y, t.diameterPx / 2)
+    if (this.last.tokens.length > 0) this.discs.fill(0xffffff)
   }
 
   /** Sets just the label rotation, as the Player Viewport eases round. */

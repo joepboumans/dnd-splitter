@@ -3,6 +3,7 @@ import type { FiveECondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
 import type { StripSize } from './stripSize'
+import type { Movement } from './movement'
 
 /**
  * A point in Map pixels: the Grid's space, in which the Map's first Map Piece lies pixel for pixel unless moved
@@ -160,6 +161,12 @@ export type Command =
   | { type: 'addToken'; statBlock: StatBlock; tokenImage?: Uint8Array; at: Point; offGrid?: boolean }
   /** Moves a Token's centre to `to`, snapped like a placed one unless `offGrid`. */
   | { type: 'moveToken'; tokenId: string; to: Point; offGrid?: boolean }
+  /**
+   * Moves a Token along a Path (ADR-0026): through `waypoints` from where it is, to the last one. On the Grid each
+   * waypoint snaps like a placed Token; an Off-Grid Token's stay where they are. The Token keeps the Path until Send,
+   * when players see it travel along it; a later drag, arrow-key step or Revert drops it.
+   */
+  | { type: 'moveTokenAlongPath'; tokenId: string; waypoints: Point[] }
   /**
    * The arrow keys: moves the selected Tokens and Effect Marker `by` whole Squares in one step. A Token or Origin on
    * the Grid stays snapped; an Off-Grid one moves exactly and stays Off-Grid. A run of nudges of the same selection,
@@ -379,6 +386,11 @@ export interface PlayerTokenView {
   diameterPx: number
   /** Its marks while its Token is a Combatant (ADR-0013); unset otherwise. */
   marks?: TokenMarks
+  /**
+   * The waypoints of the Path its last Send moved it along (ADR-0026), from where it was to `centre`, so the Player
+   * Screen can show it travel; unset when that Send moved it any other way or not at all.
+   */
+  path?: Point[]
 }
 
 /** The Health Descriptions players see as a mark on a Token. Healthy and Hurt show nothing. */
@@ -415,6 +427,13 @@ export interface TokenView extends PlayerTokenView {
   /** Its Combatant while it is in the Combat, else null. */
   combatantId: string | null
   marks?: DmTokenMarks
+  /** Its unsent Path (ADR-0026), from where its move started to `centre`; unset without one. */
+  path?: Point[]
+  /**
+   * How far it moved in its turn (or its Group's) and the diagonals counted, while it is a Combatant (ADR-0026);
+   * unset outside Combat. Never shown to players.
+   */
+  moved?: Movement
 }
 
 /** A Combatant as the DM Screen's turn order shows it. */

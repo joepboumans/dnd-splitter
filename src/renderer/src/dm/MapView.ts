@@ -16,6 +16,8 @@ import type { PlacingEffect } from './placeEffect'
 import { createTool, markersAsDragged, pastDragThreshold, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import type { Tool } from './tools/rail'
 import { keepViewInPlace, type CanvasOrigin } from './stableView'
+import { movementReadout } from './movementReadout'
+import { selectedTokenIds } from './selectTool'
 
 export type { MapViewCallbacks }
 
@@ -23,6 +25,8 @@ const SELECTED_COLOUR = 0xffd34d
 /** What the active Tool previews in. */
 const TOOL_COLOUR = 0xffd34d
 const CALIBRATION_COLOUR = 0xff4df0
+/** Unsent Paths (ADR-0026). */
+const PATH_COLOUR = 0x7fd4ff
 /** Largest side of the texture a selected Inverse Area's highlight is drawn into. */
 const MAX_HIGHLIGHT_SIZE = 2048
 
@@ -88,6 +92,8 @@ export class MapView {
   /** Removes the window and document listeners `init` adds. */
   private readonly listeners = new AbortController()
   private readonly toolContext: ToolContext
+  /** The movement readout above a Token (ADR-0026): HTML over the canvas, so it reads crisply at any zoom. */
+  private readonly readout = document.createElement('div')
 
   constructor(
     private readonly host: HTMLElement,
@@ -124,6 +130,11 @@ export class MapView {
       return
     }
     this.host.appendChild(this.app.canvas)
+    this.readout.className = 'token-readout'
+    this.readout.setAttribute('role', 'status')
+    this.readout.setAttribute('aria-label', 'Movement')
+    this.readout.hidden = true
+    this.host.appendChild(this.readout)
     // The host also changes size without the window resizing: the Combat Tracker or a docked detail window opens or
     // closes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.
     this.canvasOrigin = this.hostOrigin()
@@ -162,6 +173,7 @@ export class MapView {
   destroy() {
     this.resizeObserver?.disconnect()
     this.listeners.abort()
+    this.readout.remove()
     this.tool.cancel()
     this.destroyed = true
     for (const region of this.highlightRegions.values()) region.destroy()
@@ -240,6 +252,13 @@ export class MapView {
     const finished = this.tool.finish?.() ?? false
     if (finished) this.drawOverlays()
     return finished
+  }
+
+  /** Ctrl+Z: the Tool takes back the last step of what it is drawing (a Path's waypoint). Returns whether it did. */
+  undoDraft(): boolean {
+    const taken = this.tool.undoDraft?.() ?? false
+    if (taken) this.drawOverlays()
+    return taken
   }
 
   /** Right-click or Backspace: the Tool takes back the last thing clicked out, such as a Polygon corner. */
@@ -404,6 +423,15 @@ export class MapView {
     const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
     if (token) this.outlines.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: SELECTED_COLOUR, width: 3 * px })
 
+    // Each unsent Path (ADR-0026): a dashed line with a dot at each waypoint.
+    for (const t of this.model.tokens) {
+      if (!t.path) continue
+      for (const [a, b] of dashSegments(t.path, 10 * px, 6 * px, false)) this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)
+      this.outlines.stroke({ color: PATH_COLOUR, width: 2 * px })
+      for (const p of t.path.slice(1)) this.outlines.circle(p.x, p.y, 4 * px)
+      this.outlines.fill(PATH_COLOUR)
+    }
+
     // The Player Viewport, with the edge that is the top of the glass drawn thicker; amber when not at Table Scale.
     const r = viewport.mapRect
     const zoomed = !isTableScale(viewport.zoom)
@@ -425,6 +453,43 @@ export class MapView {
       : `Player Viewport · top of glass = thick edge`
 
     this.drawPreview(px)
+    this.drawReadout()
+  }
+
+  /**
+   * The movement readout (ADR-0026) above the Token being dragged or given a Path, else the one selected Token: its
+   * speeds, and how far it moves.
+   */
+  private drawReadout() {
+    const model = this.model
+    const moving = model?.map ? (this.tool.movingToken?.() ?? null) : null
+    const ids = selectedTokenIds(this.selection)
+    const id = moving?.tokenId ?? (ids.length === 1 ? ids[0] : null)
+    const token = model?.map && id ? model.tokens.find((t) => t.id === id) : undefined
+    const readout = token && movementReadout(token, moving?.points ?? null, model!.calibration)
+    this.readout.hidden = !readout
+    if (!token || !readout) return
+    const top = this.world.toGlobal({ x: token.centre.x, y: token.centre.y - token.diameterPx / 2 })
+    this.readout.style.left = `${top.x}px`
+    this.readout.style.top = `${top.y - 8}px`
+    this.readout.replaceChildren()
+    if (readout.speeds.length) {
+      const line = document.createElement('div')
+      readout.speeds.forEach((s, i) => {
+        if (i > 0) line.append(' · ')
+        const span = document.createElement('span')
+        span.className = `speed ${s.level}`
+        span.textContent = s.text
+        line.append(span)
+      })
+      this.readout.append(line)
+    }
+    if (readout.moved) {
+      const line = document.createElement('div')
+      line.className = 'moved'
+      line.textContent = readout.moved
+      this.readout.append(line)
+    }
   }
 
   /** What the active Tool previews, drawn at a constant size on screen. */
@@ -437,6 +502,7 @@ export class MapView {
       const [first, ...rest] = line.points
       if (!first) continue
       if (line.radius !== undefined) d.circle(first.x, first.y, line.radius)
+      else if (line.dashed) for (const [a, b] of dashSegments(line.points, 10 * px, 6 * px, false)) d.moveTo(a.x, a.y).lineTo(b.x, b.y)
       else if (line.closed) d.poly(line.points.flatMap((p) => [p.x, p.y]))
       else {
         d.moveTo(first.x, first.y)
