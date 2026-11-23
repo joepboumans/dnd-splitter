@@ -107,15 +107,18 @@ Spell search together with the built-in SRD 5.1 spells. A Library without `spell
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `id` | yes | Unique among the Library's Spells. The app makes one from the name, such as `acid-wave`. |
-| `name` | yes | Shown in the Spell search. No two Library Spells share a name (ignoring case). A Spell with the name of an SRD spell, such as `"Fireball"`, replaces the SRD one everywhere, Stat Blocks' Spellcasting included. |
+| `name` | yes | Shown in the Spell search. Two Library Spells share a name (ignoring case) only when their `source` differs; the Spell search then shows the source after the name, such as "Fireball · XPHB". A Spell with the name of an SRD spell, such as `"Fireball"`, replaces the SRD one everywhere, Stat Blocks' Spellcasting included. |
 | `shape` | yes | `sphere`, `cone`, `line`, `cube` or `cylinder` (drawn as a circle). |
 | `size` | yes | Whole feet above 0: the radius, length or side. |
 | `width` | no | A line's width in feet; 5 when left out. |
 | `damageType` | no | A 5e damage type such as `"fire"`, which picks the marker colour. |
 | `duration` | no | Written like a spell's, such as `"Up to 1 minute"`; instantaneous when left out. |
 | `text` | no | Free text shown with the search result. |
+| `concentration` | no | `true` when the Spell needs Concentration; left out means no. |
+| `source` | no | Where it came from, book first, such as `"XPHB · p. 274"` or `"SRD 5.2 · CC-BY-4.0, via Open5e"` (ADR-0028); left out for the DM's own. The Spell search matches it too. |
 
-These are the same fields as a feature's `effect`, plus `id`, `name` and `text`. Other fields are kept when the app
+These are the same fields as a feature's `effect`, plus `id`, `name`, `text`, `concentration` and `source`. Both were
+added without a schema version change, as optional fields an older app keeps when it rewrites the file. Other fields are kept when the app
 rewrites the file. An Effect Marker placed from a Spell is a copy: editing or deleting the Spell later does not change
 markers already on the Map.
 
@@ -158,9 +161,26 @@ plus notes on what the format cannot hold.
   again adds nothing and never a second copy. An identical entry fills in the `source` of a Stat Block that has none,
   reported as "Already in the Library, source added" (ADR-0023).
 - Image web URLs in an imported file are kept, and the next Reload downloads and shrinks them like any Token Image.
+- Spells (ADR-0028): every format's file may hold spells next to its monsters, and they become Library Spells. The
+  area comes from the format's fields where it has any (5etools: a self-centred `range` such as
+  `{ "type": "line", "distance": { "type": "feet", "amount": 100 } }`, with `areaTags` telling a cylinder; Open5e v2:
+  `shape_type`, `shape_size`, `shape_size_unit`), else from the spell's text the way feature text is read ("20-foot-radius
+  sphere", "15-foot Emanation", "100-foot-long, 5-foot-wide Line"). A Line's width comes from the text, else 5 ft. The
+  damage type comes from 5etools `damageInflict` or Open5e `damage_types` (the first 5e type), else the text; duration
+  and concentration from the structured fields. A spell with no area after both is skipped as "No area", and the report
+  lists those apart ("112 skipped: no area"). A Spell identical to a Library Spell apart from `id` and `source` (with a
+  Line's missing width as 5, a missing duration as instantaneous and a missing concentration as false), or placing the
+  same area as the built-in SRD 5.1 spell of its name whatever its text, is skipped as "Already in the Library"; the
+  same name with other data is added as its own entry, never as a copy. Export writes the Library's Spells next to its
+  Stat Blocks when the whole Library is exported (not when the DM chose Stat Blocks); a Spell exported and imported
+  again is "Already in the Library" in every format.
 - **5etools**: reads a `{ "monster": [...] }` file, as 5etools homebrew uses. Tagged text such as `{@hit 4}` becomes
   plain text, and spellcasting becomes a trait or action. Fluff, extra sizes, mythic actions, variants and pointers
-  to lair actions are folded into `text`. A 2024 monster's `initiative` becomes `initiativeBonus`: a number as it is,
+  to lair actions are folded into `text`. A `{ "spell": [...] }` list (in the same file or its own) gives Spells:
+  `entries` and `entriesHigherLevel` become `text`, `source` and `page` the `source`, and `duration` the duration
+  ("Up to 1 minute" with concentration). Export writes each Spell into a `spell` list with its shape in `areaTags`,
+  its shape and size in a self-centred `range`, `damageInflict`, `duration` with `concentration`, and `text` as
+  `entries`; a Line's width other than 5 ft that its text does not give is noted as lost. A 2024 monster's `initiative` becomes `initiativeBonus`: a number as it is,
   `{ "initiative": n }` as `n`, and `{ "proficiency": 1 }` (or `2` for expertise) as the Dex modifier plus that many
   times the proficiency bonus of its CR. `_copy` entries are skipped, since the monster they copy is not in the file. `source` and `page` become
   `source`, such as `"MM · p. 166"`.
@@ -184,15 +204,23 @@ plus notes on what the format cannot hold.
   it already has a bracket. v2 has no legendary intro, so the per-round count is left at 3. A relative illustration
   URL is made absolute on `https://api.open5e.com` and becomes the Token Image, and the `document` gives `source`
   ("SRD 5.1", "SRD 5.2", or the document's name).
-- **From Open5e on the web** (ADR-0021): "From Open5e…" lists every Open5e document that holds creatures, with its
-  creature count, publisher and licence, SRD 5.1 first and preselected, SRD 5.2 second, then the rest A-Z. The
+  A record with `casting_time` is a spell (v1 `/spells/` or v2 `/spells/`): `desc` and `higher_level` become `text`,
+  the document the `source`, v2's lower-case `duration` plus `concentration` (or v1's `"yes"`, or
+  `requires_concentration`) the duration and concentration. Export writes each Spell after the monsters as a v2-shaped
+  spell: `key`, `name`, `desc`, `duration` (without the "Up to" that `concentration` stands for), `concentration`,
+  `shape_type`, `shape_size`, `shape_size_unit` `"feet"`, `damage_types` and `document.name`.
+- **From Open5e on the web** (ADR-0021): "From Open5e…" lists every Open5e document that holds creatures or spells,
+  with its creature and spell counts, publisher and licence, SRD 5.1 first and preselected, SRD 5.2 second, then the rest A-Z. The
   chosen document is downloaded whole through the v2 API (in pages of 100, with progress and Cancel) and goes through
   the Open5e converter and the duplicate rule like a file import. The Library is written once, at the end: a failed
   page or Cancel adds nothing and offers Retry. Every Stat Block gets a `source` such as
-  `"SRD 5.1 · CC-BY-4.0, via Open5e"`.
+  `"SRD 5.1 · CC-BY-4.0, via Open5e"`. A Spells choice downloads the document's spells instead (ADR-0028), each Spell
+  getting the same `source`.
 - **Improved Initiative**: reads the app's "export all data" file, taking only its creatures (`Creatures.<id>`, or the
-  older `ImprovedInitiative.Creatures.<id>` holding a JSON string) and leaving out player characters, encounters,
-  spells and settings. A plain list of Improved Initiative stat blocks, or a single one, also imports. The size comes
+  older `ImprovedInitiative.Creatures.<id>` holding a JSON string) and its spells (`Spells.<id>`, or
+  `ImprovedInitiative.Spells.<id>`), and leaving out player characters, encounters and settings. A plain list of
+  Improved Initiative stat blocks or spells, or a single stat block, also imports. A spell's area and damage type come
+  from its `Description`, and a `Duration` starting "Concentration," or "Up to" makes it a concentration Spell. The size comes
   from the start of `Type` and the rest is the type line; a type line with no size (some exports write `undefined`)
   makes the creature Medium, with a note. `Source` becomes `source` (an empty one is left out). The brackets around the `AC` and `HP` notes are dropped, list fields
   (speed, senses, languages, damage types) are joined with commas, and a feature's `Usage` is added to its name, such
@@ -202,4 +230,7 @@ plus notes on what the format cannot hold.
   advantage are folded into `text`. A creature with 0 HP is skipped, and ability scores outside 1 to 30 are left out.
   Export writes the shape of Improved Initiative's own export, a `Creatures` id list plus one `Creatures.<id>` stat
   block each, with the standard legendary action intro in `Description`; colour, lair actions and local images are
-  left out, `source` is written to `Source`, and a Stat Block without ability scores gets 10 in each.
+  left out, `source` is written to `Source`, and a Stat Block without ability scores gets 10 in each. Spells are
+  written as a `Spells` id list plus one `Spells.<id>` each, the area and damage as the first paragraph of
+  `Description` ("20-foot-radius sphere, fire damage"), which an import takes off the text again, and concentration as
+  a `Duration` such as "Concentration, up to 1 minute".

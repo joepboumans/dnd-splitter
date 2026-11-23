@@ -168,7 +168,7 @@ Two Stat Blocks that describe the same monster: equal once their id, Source and 
 _Avoid_: Duplicate (a duplicate is a copy the DM makes on purpose), same name
 
 **Source**:
-Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks are identical (ADR-0020, ADR-0021). The Library filters group it by the part before the first " · " (ADR-0023).
+Where a Stat Block or Spell came from, as free text on it, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks, or two Spells, are identical (ADR-0020, ADR-0021, ADR-0028). The Spell search shows it after the name when two Spells share one. The Library filters group it by the part before the first " · " (ADR-0023).
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
 **Spell**:

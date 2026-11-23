@@ -3,7 +3,7 @@
  * Parsing is lenient per Stat Block: one bad entry is reported and skipped, never hiding the others.
  */
 
-import { AREA_SHAPES, isDamageType, type FeatureEffect } from './areaEffects'
+import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect } from './areaEffects'
 import { templateProblem } from './templatePlaceholders'
 import { spellKey } from './spells'
 
@@ -86,6 +86,10 @@ export interface Spell extends FeatureEffect {
   id: string
   name: string
   text?: string
+  /** Where it came from, such as "XPHB · p. 274" or "SRD 5.2 · CC-BY-4.0, via Open5e"; unset for the DM's own (#124). */
+  source?: string
+  /** Whether it needs Concentration; unset means no. */
+  concentration?: boolean
 }
 
 export interface LibraryEntryError {
@@ -282,13 +286,22 @@ export function readEffect(value: unknown): FeatureEffect | string {
 /** The Spell, or what is wrong with it. */
 function readSpell(entry: unknown): Spell | string {
   if (!isRecord(entry)) return 'Must be an object'
-  const { id, name, text } = entry
+  const { id, name, text, source, concentration } = entry
   if (typeof id !== 'string' || !id.trim()) return 'Needs an "id"'
   if (typeof name !== 'string' || !name.trim()) return 'Needs a "name"'
   if (text !== undefined && typeof text !== 'string') return '"text" must be text'
+  if (source !== undefined && typeof source !== 'string') return '"source" must be text'
+  if (concentration !== undefined && typeof concentration !== 'boolean') return '"concentration" must be true or false'
   const effect = readEffect(entry)
   if (typeof effect === 'string') return effect
-  return { id, name, ...effect, ...(text !== undefined ? { text } : {}) }
+  return {
+    id,
+    name,
+    ...effect,
+    ...(text !== undefined ? { text } : {}),
+    ...(source !== undefined ? { source } : {}),
+    ...(concentration !== undefined ? { concentration } : {}),
+  }
 }
 
 /**
@@ -756,9 +769,10 @@ export function deleteStatBlock(json: string, id: string): string {
 //
 // Like the Stat Block changes above: each takes the `library.json` text and returns the new text, changing only the
 // `spells` list (added when the file has none) and keeping unknown fields as written. An invalid Spell throws and
-// nothing is written. Two Library Spells never share a name (ignoring case), so the Spell search has one of each.
+// nothing is written. Two Library Spells share a name (ignoring case) only when their sources differ (#124), so the
+// Spell search can tell them apart by source.
 
-const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'text']
+const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'text', 'source', 'concentration']
 
 /** Checks one Spell the way loading does: the Spell as the app reads it, or what is wrong with it. */
 export function validateSpell(entry: unknown): Spell | string {
@@ -770,14 +784,15 @@ function spellList(root: LibraryRoot): unknown[] {
   return root.spells as unknown[]
 }
 
-/** The checked Spell, or throws when it is invalid or another Library Spell (not `exceptId`) has its name. */
+/** The checked Spell, or throws when it is invalid or another Library Spell (not `exceptId`) has its name and source. */
 function checkedSpell(spells: unknown[], entry: Record<string, unknown>, exceptId?: string): Spell {
   const checked = readSpell(entry)
   if (typeof checked === 'string') throw new Error(checked)
   const key = spellKey(checked.name)
   const clash = spells.find((e) => {
     const name = entryField(e, 'name')
-    return entryField(e, 'id') !== exceptId && name !== undefined && spellKey(name) === key
+    const source = isRecord(e) && typeof e.source === 'string' ? e.source : undefined
+    return entryField(e, 'id') !== exceptId && name !== undefined && spellKey(name) === key && source === checked.source
   })
   if (clash) throw new Error(`Another Spell is already called "${entryField(clash, 'name')}"`)
   return checked
@@ -819,6 +834,58 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   const checked = checkedSpell(spells, { ...edited, id }, id)
   spells[index] = { ...checked, ...unknownSpellFields(spells[index]) }
   return serialise(root)
+}
+
+/**
+ * The text two Spells share exactly when they are the same Spell under the same-name rule (ADR-0028): every field but
+ * `id` and `source`, the name ignoring case, with a Line's missing width as 5, a missing duration as instantaneous and
+ * a missing concentration as false. `areaOnly` compares just what the built-in SRD 5.1 table holds, leaving out the text.
+ */
+function comparableSpell(spell: Spell, areaOnly = false): string {
+  const { id: _id, source: _source, text, ...fields } = spell
+  return canonicalJson({
+    ...fields,
+    name: spellKey(spell.name),
+    width: spell.shape === 'line' ? (spell.width ?? 5) : undefined,
+    duration: spell.duration ?? 'Instantaneous',
+    concentration: spell.concentration === true,
+    text: areaOnly ? undefined : text?.trim() || undefined,
+  })
+}
+
+/** Whether two Spells are the same under the same-name rule (ADR-0028), `id` and `source` left out. */
+export function sameSpell(a: Spell, b: Spell): boolean {
+  return comparableSpell(a) === comparableSpell(b)
+}
+
+/**
+ * Adds imported Spells to the Library under the same-name rule (ADR-0028): a Spell identical to one already there (or
+ * added earlier in the same import), or placing the same area as the built-in SRD 5.1 spell of its name, is skipped as
+ * `already`; one that differs is added as its own entry, keeping its name and source, with an id made from its name.
+ * An invalid one is rejected with the loading message.
+ */
+export function importSpells(json: string, entries: unknown[]): { json: string; outcomes: ImportOutcome[] } {
+  const root = editableRoot(json)
+  const spells = spellList(root)
+  const known = spells.map((entry) => readSpell(entry)).filter((s): s is Spell => typeof s !== 'string')
+  const ids = new Set(spells.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
+  const srd = new Map(SRD_SPELLS.map(({ kind: _kind, ...s }) => [spellKey(s.name), s]))
+  const outcomes = entries.map((entry): ImportOutcome => {
+    if (!isRecord(entry)) return { kind: 'rejected', message: 'Must be an object' }
+    const name = typeof entry.name === 'string' ? entry.name.trim() : entry.name
+    const id = freeId(typeof name === 'string' ? idFromName(name) : 'spell', ids)
+    const checked = readSpell({ ...entry, id, name })
+    if (typeof checked === 'string') return { kind: 'rejected', message: checked }
+    const same = known.find((s) => sameSpell(s, checked))
+    if (same) return { kind: 'already', id: same.id }
+    const builtIn = srd.get(spellKey(checked.name))
+    if (builtIn && comparableSpell(builtIn, true) === comparableSpell(checked, true)) return { kind: 'already', id: builtIn.id }
+    spells.push({ ...checked, ...unknownSpellFields(entry) })
+    known.push(checked)
+    ids.add(id)
+    return { kind: 'added', id, name: checked.name }
+  })
+  return { json: serialise(root), outcomes }
 }
 
 /** Removes a Spell from the Library. */

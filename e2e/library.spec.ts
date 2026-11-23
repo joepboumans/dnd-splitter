@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { withApp } from './electronApp'
+import { browserWindowShowing, mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** Opens the Library drawer from the top bar and returns it. */
@@ -374,4 +374,60 @@ test('the DM imports several 5etools files at once, with a bad one reported and 
     await importFiles()
     await expect(report).toContainText('Imported 0 Stat Blocks from 3 files, 1 file not imported, 3 already in the Library')
     await expect(library.getByRole('heading', { level: 2 })).toHaveText('Library (14)')
+  }))
+
+test('the DM imports Spells from a 5etools file, skipping one without an area, and places the imported Fireball (ADR-0028)', () =>
+  withApp(async (app, dm) => {
+    const dmWindow = await browserWindowShowing(app, 'dm.html')
+    await expect.poll(() => dmWindow.evaluate((w) => w?.isMaximized() ?? false)).toBe(true)
+    const library = await openLibrary(dm)
+    const userData = await app.evaluate(({ app }) => app.getPath('userData'))
+    const path = join(userData, 'spells-hb.json')
+    const instant = [{ type: 'instant' }]
+    writeFileSync(
+      path,
+      JSON.stringify({
+        spell: [
+          { name: 'Fireball', source: 'HB', range: { type: 'point', distance: { type: 'feet', amount: 150 } }, duration: instant, entries: ['A 30-foot-radius sphere of flame, 10d6 fire damage.'], damageInflict: ['fire'] },
+          { name: 'Shield', source: 'HB', range: { type: 'point', distance: { type: 'self' } }, duration: [{ type: 'timed', duration: { type: 'round', amount: 1 } }], entries: ['A barrier.'] },
+          { name: 'Acid Wave', source: 'HB', range: { type: 'line', distance: { type: 'feet', amount: 60 } }, duration: instant, entries: ['6d6 acid damage.'] },
+        ],
+      }),
+    )
+    await app.evaluate(({ dialog }, filePaths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog
+    }, [path])
+
+    await library.getByText('Import and export').click()
+    await library.locator('.library-transfer .row', { hasText: '5etools' }).getByRole('button', { name: 'Import…' }).click()
+
+    const report = library.locator('.library-report')
+    await expect(report).toContainText('Imported 2 Spells, 1 skipped: no area')
+    await report.getByText('1 skipped: no area', { exact: true }).click()
+    await expect(report.getByRole('list', { name: 'Spells skipped for having no area' })).toHaveText('Shield')
+    await expect(library.getByRole('region', { name: 'Spells' }).getByRole('heading')).toHaveText('Spells (2)')
+    await dm.keyboard.press('l')
+    await expect(library).toBeHidden()
+
+    // Place it from the Spell search on a Map: the imported 30 ft Fireball, not the SRD's 20 ft one.
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await dm.waitForTimeout(300)
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Spells' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+    }, [...solidPng(700, 700, [60, 90, 60])])
+    await dm.waitForTimeout(300)
+    const screen = (await mapFit(dm)).onPage
+    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Sphere', exact: true }).click()
+    const search = dm.getByRole('searchbox', { name: 'Spell search' })
+    await search.fill('Fireball')
+    await expect(dm.getByRole('list', { name: 'Spells' }).getByRole('listitem').first()).toContainText('Sphere · 30 ft radius · fire')
+    await search.press('Enter')
+    const at = screen(350, 350)
+    await dm.mouse.click(at.x, at.y)
+
+    const selected = dm.locator('.sidebar').getByRole('region', { name: 'Selected Effect Marker' })
+    await expect(selected.getByRole('heading', { name: 'Fireball' })).toBeVisible()
+    await expect(selected.getByRole('spinbutton').nth(0)).toHaveValue('30')
   }))

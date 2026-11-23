@@ -6,7 +6,7 @@ import type { CustomCondition } from '../core/conditions'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
-import type { Open5eDocument, Open5eProgress } from '../core/open5eWeb'
+import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
 /** A Map Piece image as the screens decode it. */
@@ -89,9 +89,9 @@ export type LibraryEditResponse = { ok: true; library: LibraryView; id: string }
 export type LibraryImportResponse = { ok: true; library: LibraryView; report: ImportReport | null } | { ok: false; error: string }
 /** After a file import: the Library as it is now and, per picked file, what happened to each entry; `files` is null when cancelled. */
 export type LibraryFilesImportResponse = { ok: true; library: LibraryView; files: FileImportReport[] | null } | { ok: false; error: string }
-/** After an export: where the file went (null when cancelled), how many Stat Blocks it holds, and what was left out. */
+/** After an export: where the file went (null when cancelled), how many Stat Blocks and Spells it holds, and what was left out. */
 export type LibraryExportResponse =
-  | { ok: true; path: string | null; count: number; notes: ConverterExport['notes'] }
+  | { ok: true; path: string | null; count: number; spellCount: number; notes: ConverterExport['notes'] }
   | { ok: false; error: string }
 /** The Open5e documents that hold creatures, in the order the dialog lists them (ADR-0021). */
 export type Open5eDocumentsResponse = { ok: true; documents: Open5eDocument[] } | { ok: false; error: string }
@@ -162,14 +162,14 @@ export interface DndSplitterApi {
   onImportFilesPicked(listener: (count: number) => void): () => void
   /** Lets the DM save the Library, or only the given Stat Blocks, as a file in an outside format. */
   exportLibrary(format: string, statBlockIds?: string[]): Promise<LibraryExportResponse>
-  /** Lists the Open5e documents that hold creatures (ADR-0021). */
+  /** Lists the Open5e documents that hold creatures or spells (ADR-0021, ADR-0028). */
   open5eDocuments(): Promise<Open5eDocumentsResponse>
   /**
-   * Downloads a whole Open5e document, by the key `open5eDocuments` listed it under, into the Library, written once at
-   * the end. Its progress events carry `downloadId`. `report` is null when cancelled; a failed page answers an error.
-   * Either way the Library is unchanged.
+   * Downloads a whole Open5e document's creatures, or its spells, by the key `open5eDocuments` listed it under, into
+   * the Library, written once at the end. Its progress events carry `downloadId`. `report` is null when cancelled; a
+   * failed page answers an error. Either way the Library is unchanged.
    */
-  importOpen5eDocument(documentKey: string, downloadId: number): Promise<LibraryImportResponse>
+  importOpen5eDocument(documentKey: string, downloadId: number, content: Open5eContent): Promise<LibraryImportResponse>
   /** Cancels the Open5e download under way, if any. */
   cancelOpen5eImport(): Promise<void>
   onOpen5eProgress(listener: (progress: Open5eProgressEvent) => void): () => void
