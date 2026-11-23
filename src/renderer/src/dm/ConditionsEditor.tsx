@@ -4,7 +4,7 @@
 // control in the editor, and the Concentration notices (saves to make, Effect Markers offered for removal). Live and
 // undoable.
 import { Bell, Brain, Pencil, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { concentrationLabel } from '../../../core/concentration'
 import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type CustomCondition } from '../../../core/conditions'
 import type { CombatantView, CombatView, ConcentrationView, ConditionView, TurnDuration } from '../../../core/types'
@@ -206,7 +206,7 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
     if (await put(entry)) showLibrary(await api.addCustomCondition(entry))
   }
   /** Up and Down move the highlight through the suggestions, Enter adds; the keys stay in the box. */
-  const onKey = (e: React.KeyboardEvent) => {
+  const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Enter') void add()
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
