@@ -280,6 +280,19 @@ test('Concentrating: damage reminds the DM of the save; Lost ends it and offers 
     // Players see only a symbol on its Strip card, never the spell.
     await expect(strip.getByRole('listitem', { name: 'G1' }).getByRole('img', { name: 'Concentrating' })).toBeVisible()
     await expect(strip.getByText('Hold Person')).toHaveCount(0)
+    // A name too long for its card is cut short, but the symbol stays on the card.
+    const label = 'Goblin Warchief of the Sunken Marsh'
+    const g1 = await player.evaluate(() => window.__playerModel!.tokens.find((t) => t.label === 'G1')!.id)
+    await dm.evaluate(({ tokenId, label }) => window.dndSplitter.dispatch({ type: 'updateToken', tokenId, changes: { label } }), { tokenId: g1, label })
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    const longCard = strip.getByRole('listitem', { name: label })
+    const symbol = longCard.getByRole('img', { name: 'Concentrating' })
+    await expect(symbol).toBeVisible()
+    const [card, mark] = [(await longCard.boundingBox())!, (await symbol.boundingBox())!]
+    expect(mark.x).toBeGreaterThanOrEqual(card.x - 1)
+    expect(mark.y).toBeGreaterThanOrEqual(card.y - 1)
+    expect(mark.x + mark.width).toBeLessThanOrEqual(card.x + card.width + 1)
+    expect(mark.y + mark.height).toBeLessThanOrEqual(card.y + card.height + 1)
 
     // Its duration changes without ending it: no removal offer.
     await panel.getByRole('checkbox', { name: 'Ends after a duration' }).check()

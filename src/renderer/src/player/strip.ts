@@ -56,6 +56,9 @@ const STYLE = `
 .turn-order-strip li[aria-current="step"] { outline: 0.22em solid #000; outline-offset: 0; box-shadow: 0 0 0.6em 0.15em rgba(0, 0, 0, 0.9); }
 .turn-order-strip li.dead { filter: grayscale(1); opacity: 0.5; }
 .turn-order-strip .name { font-weight: 800; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn-order-strip .name-row { display: flex; justify-content: center; align-items: baseline; gap: 0.2em; min-width: 0; max-width: 100%; }
+.turn-order-strip .name-row .name { flex: 0 1 auto; min-width: 0; }
+.turn-order-strip .name-row .concentrating { flex: none; }
 .turn-order-strip .health { font-size: 0.8em; font-weight: 700; text-align: center; white-space: nowrap; }
 .turn-order-strip .lines { display: flex; flex-direction: column; gap: 0.02em; min-width: 0; font-size: 0.66em; line-height: 1.12; text-align: left; }
 .turn-order-strip .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -194,17 +197,20 @@ function fillCombatant(cardFace: HTMLElement, c: StripCombatantView) {
   if (c.conditions.length) cardFace.append(conditionLines(c.conditions))
 }
 
-/** A name, with ◎ after it while Concentrating (a symbol only, never the spell or its duration). */
+/**
+ * A name, with ◎ after it while Concentrating (a symbol only, never the spell or its duration). The symbol sits beside
+ * the name rather than in it, so a long name cut short with "…" keeps it.
+ */
 function nameOf(c: StripCombatantView): HTMLElement {
   const name = span('name', c.name)
-  if (c.concentrating) {
-    const mark = span('concentrating', ' ◎')
-    mark.setAttribute('role', 'img')
-    mark.setAttribute('aria-label', 'Concentrating')
-    mark.title = 'Concentrating'
-    name.append(mark)
-  }
-  return name
+  if (!c.concentrating) return name
+  const mark = span('concentrating', '◎')
+  mark.setAttribute('role', 'img')
+  mark.setAttribute('aria-label', 'Concentrating')
+  mark.title = 'Concentrating'
+  const row = span('name-row', '')
+  row.append(name, mark)
+  return row
 }
 
 /**
