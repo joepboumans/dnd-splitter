@@ -21,7 +21,7 @@ Start from the system's shape as documented and as the code has it:
 
 1. Read `docs/architecture/README.md`, the hand-kept diagrams and module sections.
 2. Run `npm run arch:module`. It writes the current import graphs to `docs/architecture/generated/`.
-3. Show the user `docs/architecture/generated/overview.md`: the seven modules and the imports between them.
+3. Show the user `docs/architecture/generated/overview.md`: the modules and the imports between them.
 4. Report **drift**: every place where a hand-kept diagram or a module section disagrees with the generated graphs, such as a link the code no longer has or an import the page doesn't show. List each with the diagram or section it touches and what the code says, or state that the page matches the code.
 
 The step is done when the user has seen the overview and the drift list. Drift is a finding in its own right; a module that keeps drifting is a hint for where to look next.
