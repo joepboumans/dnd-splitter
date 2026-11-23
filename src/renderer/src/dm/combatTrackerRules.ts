@@ -79,10 +79,11 @@ function groupFacts(combatant: CombatantView | null, groups: GroupView[]): Pick<
 }
 
 /**
- * A row: a monster's (with its Token, or without when the Token is on another Map: then no AC or saves) or a PC's or
- * the Lair's (`token` null, so no AC, HP or saves).
+ * A row: a monster's (with its Token, or without when the Token is on another Map: then its HP, AC and saves come from
+ * its Combatant) or a PC's or the Lair's (`token` null, so no AC, HP or saves).
  */
 function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<TrackerRow, 'tokenId' | 'pcId'>, token: TokenView | null, combatant: CombatantView | null, groups: GroupView[] = [], pc: PcView | null = null): TrackerRow {
+  const statBlock = token?.statBlock ?? combatant?.statBlock ?? null
   return {
     ...groupFacts(combatant, groups),
     key,
@@ -94,9 +95,9 @@ function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<Trac
     initiative: combatant?.initiative ?? null,
     active: combatant?.active ?? false,
     dead: combatant?.dead ?? false,
-    ac: token?.statBlock.ac ?? null,
+    ac: statBlock?.ac ?? null,
     hp: token?.hp ?? combatant?.hp ?? null,
-    saves: token ? sixSaves(token.statBlock) : null,
+    saves: statBlock ? sixSaves(statBlock) : null,
     pc,
   }
 }

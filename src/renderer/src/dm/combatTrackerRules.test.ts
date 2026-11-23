@@ -143,8 +143,9 @@ describe('the rows of the Combat Tracker', () => {
     ])
   })
 
-  it('during Combat: lists a monster whose Token is on another Map, with its HP from its Combatant', () => {
+  it('during Combat: lists a monster whose Token is on another Map, with its HP from its Combatant and AC and saves from its Stat Block', () => {
     const hp = { current: 4, max: 7, temp: 0 }
+    const statBlock = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, savingThrows: { dex: 6 } }
     const model = {
       tokens: [],
       pcs: [],
@@ -152,11 +153,12 @@ describe('the rows of the Combat Tracker', () => {
         round: 1,
         groups: [],
         ended: [], concentrationNotices: [],
-        combatants: [combatant('c-g1', 'monster', { name: 'Goblin 1', tokenId: 'g1', mapId: 'cave', hp })],
+        combatants: [combatant('c-g1', 'monster', { name: 'Goblin 1', tokenId: 'g1', mapId: 'cave', statBlock, hp })],
       },
     }
     const [row] = trackerRows(model).rows
-    expect([row.key, row.kind, row.name, row.tokenId, row.combatant?.id, row.hp]).toEqual(['token:g1', 'monster', 'Goblin 1', 'g1', 'c-g1', hp])
+    expect([row.key, row.kind, row.name, row.tokenId, row.combatant?.id, row.hp, row.ac]).toEqual(['token:g1', 'monster', 'Goblin 1', 'g1', 'c-g1', hp, 15])
+    expect(row.saves!.map((s) => s.bonus)).toEqual([-1, 6, 0, 0, -1, -1])
   })
 })
 
