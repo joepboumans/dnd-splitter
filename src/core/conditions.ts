@@ -56,7 +56,12 @@ export type Condition = { id: string; combatantId: string; ends?: TurnBoundary }
 )
 
 export function conditionLabel(c: Condition): string {
-  return c.kind === '5e' ? fiveELabel(c.condition) : c.kind === 'custom' ? c.name : c.tag
+  return c.kind === '5e' ? fiveELabel(c.condition) : conditionName(c)
+}
+
+/** What names a Condition: a 5e condition's id, a Custom Condition's name or a tag's text. */
+export function conditionName(c: Condition): string {
+  return c.kind === '5e' ? c.condition : c.kind === 'custom' ? c.name : c.tag
 }
 
 /** A Condition as players see it on the Turn Order Strip: a 5e condition or a Custom Condition by name, never a tag. */

@@ -27,7 +27,7 @@ import { moveBlock } from './dragOrder'
 import { pathDistance } from './movement'
 import { contentId, mapImageId } from './contentId'
 import { concentrationLabel, concentrationSaveDc, type Concentration, type ConcentrationNotice } from './concentration'
-import { conditionLabel, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type CustomCondition } from './conditions'
+import { conditionLabel, conditionName, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type CustomCondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
@@ -1014,15 +1014,14 @@ export class Session {
       case 'setFriendly': {
         const c = this.combatant(command.combatantId)
         if (c.kind !== 'monster') throw new Error('Only monsters can be marked Friendly')
-        const members = c.groupId ? groupMembers(this.combat().combatants, c.groupId) : [c]
-        for (const m of members) setFlag(m as MonsterCombatant, 'friendly', command.friendly)
+        // A Group is Friendly as a whole (ADR-0027).
+        if (c.groupId) this.setGroupFriendly(c.groupId, command.friendly)
+        else setFlag(c, 'friendly', command.friendly)
         return {}
       }
-      case 'setGroupFriendly': {
-        const group = this.group(command.groupId)
-        for (const m of groupMembers(this.combat().combatants, group.id)) setFlag(m as MonsterCombatant, 'friendly', command.friendly)
+      case 'setGroupFriendly':
+        this.setGroupFriendly(this.group(command.groupId).id, command.friendly)
         return {}
-      }
       case 'removePc': {
         this.pc(command.pcId)
         this.prep.pcs = this.prep.pcs.filter((p) => p.id !== command.pcId)
@@ -1285,15 +1284,12 @@ export class Session {
       const facts = this.combatantFacts(c)
       const groupId = groupOf(c.id)
       const concentrating = this.concentrationOf(c.id) ? { concentrating: true as const } : {}
-      const conditions = conditionsOn(combat, c.id).flatMap((k): StripConditionView[] => {
-        const p = playerCondition(k)
-        if (!p) return []
-        const left = k.ends ? turnsLeft(combat, k.ends) : null
-        if (!k.ends || left === null) return [{ ...p, turnsLeft: null, ends: null }]
+      const conditions = playerConditionsOn(combat, c.id).map(({ view, ends }): StripConditionView => {
+        if (!ends || view.turnsLeft === null) return { ...view, turnsLeft: null, ends: null }
         // The card's own turn goes without saying: its own, or its Group's, which its members share.
-        const own = k.ends.combatantId === c.id || (groupId !== null && groupOf(k.ends.combatantId) === groupId)
+        const own = ends.combatantId === c.id || (groupId !== null && groupOf(ends.combatantId) === groupId)
         // One players have not seen is not named, but "?" keeps it from reading as the card's own turn.
-        return [{ ...p, turnsLeft: left, ends: { at: k.ends.at, whose: own ? null : (names.get(k.ends.combatantId) ?? UNSEEN_WHOSE) } }]
+        return { ...view, ends: { at: ends.at, whose: own ? null : (names.get(ends.combatantId) ?? UNSEEN_WHOSE) } }
       })
       const base = { id: c.id, kind: c.kind, name: names.get(c.id)!, active: c === active, conditions, ...concentrating, dead: facts.dead, groupId }
       if (c.kind === 'pc') return { ...base, health: null, friendly: false, colour: this.pc(c.pcId).colour ?? DEFAULT_PC_COLOUR }
@@ -1814,6 +1810,11 @@ export class Session {
     return condition.id
   }
 
+  /** Marks every member of a Group Friendly, or not: a Group is Friendly as a whole (ADR-0027). */
+  private setGroupFriendly(groupId: string, friendly: boolean) {
+    for (const m of groupMembers(this.combat().combatants, groupId)) setFlag(m as MonsterCombatant, 'friendly', friendly)
+  }
+
   /** When a Condition or Effect Marker with this duration, set now, ends. */
   private turnBoundary(duration: TurnDuration): TurnBoundary {
     if (duration.at !== 'start' && duration.at !== 'end') throw new Error('A duration ends at the start or end of a turn')
@@ -1888,7 +1889,7 @@ export class Session {
     return conditionsOn(combat, combatantId).map((c) => ({
         id: c.id,
         kind: c.kind,
-        name: c.kind === '5e' ? c.condition : c.kind === 'custom' ? c.name : c.tag,
+        name: conditionName(c),
         label: conditionLabel(c),
         ...(c.kind === 'custom' && c.description ? { description: c.description } : {}),
         ends: this.endsView(combat, c.ends),
@@ -1922,10 +1923,7 @@ export class Session {
     const seen: Record<string, PlayerConditionView[]> = {}
     for (const c of combat?.combatants ?? []) {
       if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) continue
-      const shown = conditionsOn(combat!, c.id).flatMap((k) => {
-        const p = playerCondition(k)
-        return p ? [{ ...p, turnsLeft: k.ends ? turnsLeft(combat!, k.ends) : null }] : []
-      })
+      const shown = playerConditionsOn(combat!, c.id).map(({ view }) => view)
       if (shown.length) seen[c.id] = shown
     }
     return seen
@@ -2398,6 +2396,14 @@ function movedKeepingSnap(from: Point, step: Point, snap: (p: Point) => Point): 
 }
 
 /** Whether two Map points are the same, allowing for rounding. */
+/** The Conditions on a Combatant that players may see, each as they see it with its turns left, and when it ends. */
+function playerConditionsOn(combat: Combat, combatantId: string): { view: PlayerConditionView; ends: TurnBoundary | undefined }[] {
+  return conditionsOn(combat, combatantId).flatMap((k) => {
+    const p = playerCondition(k)
+    return p ? [{ view: { ...p, turnsLeft: k.ends ? turnsLeft(combat, k.ends) : null }, ends: k.ends }] : []
+  })
+}
+
 function samePoint(a: Point, b: Point): boolean {
   return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 }
