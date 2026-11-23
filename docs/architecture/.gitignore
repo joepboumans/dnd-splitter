@@ -1,5 +1,0 @@
-# On-demand renders (SVG/PNG/other) - never commit.
-.rendered/
-
-# Local tool downloads/caches for arch rendering.
-.tools/

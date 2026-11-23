@@ -152,3 +152,6 @@ vite.config.ts.timestamp-*
 release/
 test-results/
 playwright-report/
+
+# Generated module graphs (npm run arch:module) - never commit.
+docs/architecture/generated/
