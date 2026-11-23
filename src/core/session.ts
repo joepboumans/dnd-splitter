@@ -130,6 +130,11 @@ interface Token {
   /** The Token Image (see `tokenImages`), copied from its Stat Block when placed. */
   imageId?: string
   hiddenFromPlayers: boolean
+  /**
+   * Its Path (ADR-0026), from where the move started to `centre`. Live: an Unsent Change, dropped by a later drag and at
+   * Send. Sent: the Path that Send moved it along, which players see it travel.
+   */
+  path?: Point[]
 }
 
 /** A Stat Block as copied into the Project when a Token is placed: the Library's image path means nothing here. */
@@ -191,6 +196,7 @@ const PREP_EDITS = new Set<Command['type']>([
   'resetBackdropColour',
   'addToken',
   'moveToken',
+  'moveTokenAlongPath',
   'nudge',
   'updateToken',
   'removeToken',
@@ -743,8 +749,12 @@ export class Session {
       case 'moveToken': {
         const token = this.token(command.tokenId)
         token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.prep.calibration)
+        delete token.path
         return {}
       }
+      case 'moveTokenAlongPath':
+        this.moveAlongPath(this.token(command.tokenId), command.waypoints)
+        return {}
       case 'nudge':
         this.nudge(command.tokenIds, command.markerId ?? null, command.by)
         return {}
@@ -1034,6 +1044,8 @@ export class Session {
         return {}
       case 'send':
         this.sent = this.snapshotForSend()
+        // Players see each Path once, on this Send (ADR-0026).
+        for (const t of this.prep.tokens) delete t.path
         return {}
       case 'blackOutPlayerScreen':
         this.sent = null
@@ -1272,7 +1284,8 @@ export class Session {
     const removed = sent.areas.filter((a) => !liveAreaIds.has(a.id)).length
 
     const sentTokens = new Map(sent.tokens.map((t) => [t.id, t]))
-    const tokenIds = this.prep.tokens.filter((t) => !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
+    // A Path counts even where it ends where the Token was: players would see it travel (ADR-0026).
+    const tokenIds = this.prep.tokens.filter((t) => t.path || !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
     const liveTokenIds = new Set(this.prep.tokens.map((t) => t.id))
     const removedTokens = sent.tokens.filter((t) => !liveTokenIds.has(t.id)).length
 
@@ -1814,6 +1827,7 @@ export class Session {
       hp: { ...hp },
       health,
       combatantId: combatant?.id ?? null,
+      ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
       ...(combatant && {
         marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label) },
       }),
@@ -1825,12 +1839,29 @@ export class Session {
    * Tokens players can see get here, so a mark never gives away a hidden or Fogged one.
    */
   private playerTokenWithMarks(t: Token, calibration: Calibration): PlayerTokenView {
-    const view = playerTokenView(t, calibration)
+    const view = sentTokenView(t, calibration)
     const combatant = this.combatantOfToken(t.id)
     if (!combatant) return view
     const { health } = this.combatantFacts(combatant)
     const shown = !combatant.healthHidden && (health === 'Bloodied' || health === 'Looking Rough' || health === 'Dead')
     return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null } }
+  }
+
+  /**
+   * Moves a Token through `waypoints` and keeps the Path (ADR-0026). A Token on the Grid stays on it, each waypoint
+   * snapped as a placed Token; an Off-Grid one's waypoints stay as given.
+   */
+  private moveAlongPath(token: Token, waypoints: Point[]) {
+    const c = this.prep.calibration
+    const onGrid = samePoint(snapTokenCentre(token.centre, token.size, c), token.centre)
+    const path = [token.centre]
+    for (const p of waypoints) {
+      const at = onGrid ? snapTokenCentre(p, token.size, c) : finitePoint(p)
+      if (!samePoint(at, path[path.length - 1])) path.push(at)
+    }
+    if (path.length < 2) throw new Error('A Path needs a waypoint away from the Token')
+    token.centre = path[path.length - 1]
+    token.path = path
   }
 
   /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
@@ -1840,6 +1871,7 @@ export class Session {
     for (const id of tokenIds) {
       const token = this.token(id)
       token.centre = movedKeepingSnap(token.centre, step, (p) => snapTokenCentre(p, token.size, c))
+      delete token.path
     }
     if (markerId) {
       const marker = this.marker(markerId)
@@ -2102,7 +2134,7 @@ function pcName(name: string): string {
 /** The Tokens players were Sent, under the names the DM has given them since: names never reach players. */
 function revertedTokens(live: Token[], sent: Token[]): Token[] {
   const names = new Map(live.map((t) => [t.id, t.name]))
-  return sent.map((t) => ({ ...t, name: names.get(t.id) ?? t.name }))
+  return sent.map(({ path: _sentPath, ...t }) => ({ ...t, name: names.get(t.id) ?? t.name }))
 }
 
 /** What players see of a Token, to tell which Tokens have Unsent Changes; undefined for none. */
@@ -2146,6 +2178,11 @@ function playerTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenVi
     centre: { ...t.centre },
     diameterPx: tokenSquares(t.size) * calibration.pixelsPerSquare,
   }
+}
+
+/** A Sent Token as players see it, with the Path that Send moved it along (ADR-0026). */
+function sentTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
+  return { ...playerTokenView(t, calibration), ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}) }
 }
 
 /** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
