@@ -440,9 +440,9 @@ export interface TokenView extends PlayerTokenView {
   path?: Point[]
   /**
    * How far it moved in its turn (or its Group's) and the diagonals counted, while it is a Combatant (ADR-0026);
-   * unset outside Combat. Never shown to players.
+   * unset outside Combat. `ownTurn`: it is that turn now, so a move would count. Never shown to players.
    */
-  moved?: Movement
+  moved?: Movement & { ownTurn: boolean }
 }
 
 /** A Combatant as the DM Screen's turn order shows it. */

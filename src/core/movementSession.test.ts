@@ -33,6 +33,15 @@ describe('movement this turn', () => {
     expect(movedFeet(session, w)).toBe(0)
   })
 
+  it('tells the DM Screen whether it is the monster\'s own turn, so a move now would count', () => {
+    const { session, g, w } = inCombat()
+    const ownTurn = (tokenId: string) => session.dmModel().tokens.find((t) => t.id === tokenId)!.moved?.ownTurn
+
+    expect([ownTurn(g), ownTurn(w)]).toEqual([true, false])
+    session.dispatch({ type: 'nextTurn' })
+    expect([ownTurn(g), ownTurn(w)]).toEqual([false, true])
+  })
+
   it('counts a drag as the shortest Square route from start to end', () => {
     const { session, g } = inCombat()
 

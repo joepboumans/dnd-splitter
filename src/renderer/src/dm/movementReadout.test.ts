@@ -33,12 +33,21 @@ describe('the movement readout above a Token', () => {
   })
 
   it('in Combat shows the feet moved this turn, plus the move in progress', () => {
-    const moved = { feet: 35, diagonals: 1 }
+    const moved = { feet: 35, diagonals: 1, ownTurn: true }
     expect(movementReadout(bear({ moved }), null, grid)!.moved).toBe('Moved 35 ft')
     // A diagonal after an odd one costs 10.
     const readout = movementReadout(bear({ moved }), [sq(0, 0), sq(1, 1), sq(3, 1)], grid)!
     expect(readout.moved).toBe('Moved 35 ft (+20)')
     expect(readout.speeds.map((s) => s.level)).toEqual(['amber', 'ok', 'amber'])
+  })
+
+  it('in Combat outside its own turn shows the move in progress apart, as it does not count, colouring by the turn\'s total', () => {
+    const moved = { feet: 25, diagonals: 1, ownTurn: false }
+    expect(movementReadout(bear({ moved }), null, grid)!.moved).toBe('Moved 25 ft')
+    // Four Squares, which would take it past Walk if they counted.
+    const readout = movementReadout(bear({ moved }), [sq(0, 0), sq(4, 0)], grid)!
+    expect(readout.moved).toBe('Moved 25 ft · not its turn: 20 ft')
+    expect(readout.speeds.map((s) => s.level)).toEqual(['ok', 'ok', 'ok'])
   })
 
   it('measures an Off-Grid Token\'s move in Squares', () => {

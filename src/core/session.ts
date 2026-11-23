@@ -2036,7 +2036,7 @@ export class Session {
       hp: { ...hp },
       health,
       combatantId: combatant?.id ?? null,
-      ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }) } }),
+      ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }), ownTurn: this.takingTurn(combatant) } }),
       ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
       ...(combatant && {
         marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label), ...(this.concentrationOf(combatant.id) ? { concentrating: true as const } : {}) },
@@ -2081,15 +2081,20 @@ export class Session {
    * Combatant's turn or its Group's: measured on the Grid, carrying the diagonal parity on, unless a point is Off-Grid.
    */
   private countMove(token: Token, points: Point[]) {
-    const combat = this.prep.combat
     const c = this.combatantOfToken(token.id)
-    const active = combat && activeCombatant(combat)
-    if (!c || !active || !(active === c || (c.groupId !== undefined && combatantGroup(active) === c.groupId))) return
+    if (!c || !this.takingTurn(c)) return
     const cal = this.prep.calibration
     const offGrid = points.some((p) => !samePoint(snapTokenCentre(p, token.size, cal), p))
     const before = c.moved ?? { feet: 0, diagonals: 0 }
     const move = pathDistance(points, cal, { offGrid, diagonals: before.diagonals })
     c.moved = { feet: before.feet + move.feet, diagonals: move.diagonals }
+  }
+
+  /** Whether it is `c`'s turn, or its Group's: the turn its moves count in (ADR-0026). */
+  private takingTurn(c: Combatant): boolean {
+    const active = this.prep.combat && activeCombatant(this.prep.combat)
+    const group = combatantGroup(c)
+    return !!active && (active === c || (group !== null && combatantGroup(active) === group))
   }
 
   /**
