@@ -2,6 +2,7 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { turnBanner, type TurnBanner as Banner, type TurnBannerRow } from '../../../core/turnBanner'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
+import { chipText, endsText } from './ConditionsEditor'
 import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
@@ -104,9 +105,9 @@ function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
             <li
               key={k.id}
               className={`condition-chip ${k.kind === 'tag' ? 'tag' : 'five-e'}${endsThisTurn ? ' ends-this-turn' : ''}`}
-              title={endsThisTurn ? `Ends at the ${k.ends!.at} of this turn` : undefined}
+              title={endsThisTurn ? `Ends at the ${k.ends!.at} of this turn` : k.ends ? `${k.label}, ${endsText(k.ends)}` : undefined}
             >
-              {k.label}
+              {chipText(k)}
               {bearer.id !== c.id && ` on ${bearer.name}`}
               {endsThisTurn && <span className="condition-ends"> · ends at {k.ends!.at} of turn</span>}
             </li>

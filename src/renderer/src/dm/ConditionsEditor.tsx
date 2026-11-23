@@ -9,8 +9,13 @@ import type { Dispatch } from '../../../shared/api'
 import { TurnDurationFields, wholeRounds } from './TurnDurationFields'
 
 /** "until the start of Goblin 2's turn, Round 3". */
-function endsText(ends: NonNullable<ConditionView['ends']>): string {
+export function endsText(ends: NonNullable<ConditionView['ends']>): string {
   return `until the ${ends.at} of ${ends.combatantName}'s turn, Round ${ends.round}`
+}
+
+/** What a Condition chip reads: "Petrified (5)" with its turns left, else just its label. */
+export function chipText(k: ConditionView): string {
+  return k.turnsLeft === null ? k.label : `${k.label} (${k.turnsLeft})`
 }
 
 /** A Combatant's Conditions as chips, each with a × to remove it. Tags are marked as seen by the DM only. */
@@ -20,8 +25,7 @@ export function ConditionChips({ combatant: c, dispatch }: { combatant: Combatan
     <ul className="condition-chips" aria-label={`Conditions on ${c.name}`}>
       {c.conditions.map((k) => (
         <li key={k.id} className={`condition-chip ${k.kind === 'tag' ? 'tag' : 'five-e'}`} title={`${k.label}${k.kind === 'tag' ? ' (DM only)' : ''}${k.ends ? `, ${endsText(k.ends)}` : ''}`}>
-          {k.label}
-          {k.ends && <span className="condition-ends"> · {k.ends.at === 'start' ? '▸' : '◂'}{k.ends.combatantName} R{k.ends.round}</span>}
+          {chipText(k)}
           <button className="chip-remove" aria-label={`Remove ${k.label} from ${c.name}`} onClick={() => dispatch({ type: 'removeCondition', conditionId: k.id })}>
             <X size={10} />
           </button>

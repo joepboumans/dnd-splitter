@@ -499,6 +499,8 @@ export interface ConditionView {
   label: string
   /** At the start or end of that Combatant's turn in that Round; null without a duration. */
   ends: { combatantId: string; combatantName: string; at: TurnEdge; round: number } | null
+  /** How many more times its ending turn edge comes round, counting the one that ends it: "Petrified (5)". Null without a duration, or once the Combatant it ends with has left Combat. */
+  turnsLeft: number | null
 }
 
 export interface CombatView {
@@ -624,10 +626,16 @@ export interface PlayerScreenModel {
   /** The Turn Order Strip while Combat is going on, else null. Live, without Send (ADR-0013). */
   combat: TurnOrderStripView | null
   /**
-   * The 5e conditions on each Combatant, by Combatant id, for the Turn Order Strip's icons (live, ADR-0013). Only PCs
+   * The 5e conditions on each Combatant, by Combatant id, with their turns left, for the Turn Order Strip (live, ADR-0013). Only PCs
    * and Combatants whose Token players see; free-text tags never. Empty outside Combat.
    */
-  combatConditions: Record<string, FiveECondition[]>
+  combatConditions: Record<string, PlayerConditionView[]>
+}
+
+/** A 5e condition players see, with its turns left as the DM sees it (null without a duration). */
+export interface PlayerConditionView {
+  condition: FiveECondition
+  turnsLeft: number | null
 }
 
 export interface AreaView {
