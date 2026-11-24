@@ -62,6 +62,7 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
 
     // ↑/↓ and Enter pick too.
     await click(360, 350)
+    await expect(picker).toBeVisible()
     await dm.keyboard.press('ArrowDown')
     await dm.keyboard.press('ArrowDown')
     await dm.keyboard.press('Enter')
