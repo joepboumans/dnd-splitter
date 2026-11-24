@@ -24,6 +24,8 @@ export interface MapViewCallbacks {
    * order to list them) at `screen`, the pointer's canvas point.
    */
   onStackPicker(items: Picked[], screen: Point): void
+  /** A right-click on a Token in the Select tool: open its menu (Move to Map) at `screen`, the pointer's canvas point. */
+  onTokenMenu(tokenId: string, screen: Point): void
   onShapeDrawn(shape: ShapeInput): void
   /** An Effect Marker tool placed a marker; `keepTool` when Alt was held at release, so the tool stays active. */
   onMarkerPlaced(markerId: string, keepTool: boolean): void
@@ -101,6 +103,8 @@ export interface MapTool {
   doubleClick?(map: Point): void
   /** Right-click (no drag) or Backspace: takes back the last thing clicked out. Returns whether it did. */
   takeBack?(): boolean
+  /** A right-click (no drag) that took nothing back: opens the menu of what is under it. Returns whether it did. */
+  contextMenu?(input: PointerInput): boolean
   /** Ctrl+Z: takes back the last step of what is being drawn instead of undoing in the Session. Returns whether it did. */
   undoDraft?(): boolean
   /** The mouse wheel over the Map. Returns true when the Tool used it, so the DM's view does not zoom. */

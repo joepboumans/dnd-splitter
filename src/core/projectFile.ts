@@ -2,7 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 17
+export const FORMAT_VERSION = 18
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -148,6 +148,26 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 17 keeps Friendly monsters and PC colours (ADR-0027). Earlier Projects have none, so nothing changes; the
   // bump stops older versions from dropping them.
   16: (state) => state,
+  // Format 18 holds several Maps (ADR-0029). The one Map becomes the first, named after the Project, with its Reveal
+  // State, Player Viewport, player grid overlay and last Send; it is both open and, if it was Sent, shown. A Project
+  // without a Map gets the blank Map (id '') a new Project starts with.
+  17: (state) => {
+    const { prep, mapId, revealedAreaIds, viewport, gridOverlay, sent, ...rest } = state as Record<string, unknown> & {
+      prep: Record<string, unknown>
+      gridOverlay?: { dm: boolean; player: boolean }
+    }
+    const { combat, pcs, lairActions, ...map } = prep
+    const id = typeof mapId === 'string' ? mapId : ''
+    const name = typeof state.projectName === 'string' && state.projectName.trim() ? state.projectName : 'Untitled'
+    return {
+      ...rest,
+      prep: { maps: [{ id, name, ...map }], combat, pcs, lairActions },
+      mapLive: { [id]: { revealedAreaIds: revealedAreaIds ?? [], viewport, gridOverlay: gridOverlay?.player ?? false, sent: sent ?? null } },
+      openMapId: id,
+      shownMapId: sent ? id : null,
+      dmGridOverlay: gridOverlay?.dm ?? true,
+    }
+  },
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {

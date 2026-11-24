@@ -359,6 +359,13 @@ function registerIpc() {
       const source = picked.filePaths[0]
       const bytes = new Uint8Array(readFileSync(source))
       const name = basename(source, extname(source))
+      const format = extname(source).toLowerCase() === '.dd2vtt' ? 'dd2vtt' : 'image'
+      // A Project with Maps gets one more (ADR-0029); it opens, and players keep their Map until the next Send.
+      if (session.dmModel().maps.length > 0) {
+        const result = session.dispatch({ type: 'addMap', bytes, format, name })
+        changed()
+        return { ok: true, result }
+      }
       const next = new Session()
       next.dispatch(
         extname(source).toLowerCase() === '.dd2vtt' ? { type: 'importDd2vtt', bytes, name } : { type: 'importImageMap', bytes, name },
@@ -662,16 +669,19 @@ function registerLibraryIpc() {
     try {
       const converter = converterById(format)
       const exported = libraryStore().exportFile(converter, statBlockIds)
-      const all = libraryStore().load().statBlocks
+      const library = libraryStore().load()
+      const all = library.statBlocks
       const count = statBlockIds ? all.filter((s) => statBlockIds.includes(s.id)).length : all.length
+      // Spells go with the whole Library, not with Stat Blocks the DM chose (ADR-0028).
+      const spellCount = statBlockIds ? 0 : library.spells.length
       const target = await dialog.showSaveDialog(dmWindow!, {
         title: `Export the Library as a ${converter.name} file`,
         defaultPath: join(app.getPath('documents'), `library-${converter.id}.${converter.extensions[0]}`),
         filters: [{ name: `${converter.name} file`, extensions: converter.extensions }],
       })
-      if (target.canceled || !target.filePath) return { ok: true, path: null, count, notes: exported.notes }
+      if (target.canceled || !target.filePath) return { ok: true, path: null, count, spellCount, notes: exported.notes }
       writeFileAtomic(target.filePath, new TextEncoder().encode(exported.text))
-      return { ok: true, path: target.filePath, count, notes: exported.notes }
+      return { ok: true, path: target.filePath, count, spellCount, notes: exported.notes }
     } catch (error) {
       return { ok: false, error: (error as Error).message }
     }
@@ -693,9 +703,10 @@ function registerOpen5eIpc() {
   })
 
   // Only the key comes from the renderer; the store takes the name and source from its own listing (ADR-0021).
-  ipcMain.handle(IPC.importOpen5eDocument, async (event, documentKey: unknown, downloadId: unknown): Promise<LibraryImportResponse> => {
+  ipcMain.handle(IPC.importOpen5eDocument, async (event, documentKey: unknown, downloadId: unknown, content: unknown): Promise<LibraryImportResponse> => {
     if (typeof documentKey !== 'string' || !/^[a-z0-9_-]{1,100}$/i.test(documentKey)) return { ok: false, error: 'Not an Open5e document key' }
     if (typeof downloadId !== 'number' || !Number.isFinite(downloadId)) return { ok: false, error: 'Not a download id' }
+    if (content !== 'creatures' && content !== 'spells') return { ok: false, error: 'Not creatures or spells' }
     open5eDownload?.abort()
     const download = new AbortController()
     open5eDownload = download
@@ -707,7 +718,7 @@ function registerOpen5eIpc() {
           if (!download.signal.aborted && !event.sender.isDestroyed())
             event.sender.send(IPC.open5eProgress, { ...progress, downloadId } satisfies Open5eProgressEvent)
         },
-      })
+      }, content)
       return { ok: true, library: store.load(), report }
     } catch (error) {
       if (download.signal.aborted) return { ok: true, library: libraryStore().load(), report: null }

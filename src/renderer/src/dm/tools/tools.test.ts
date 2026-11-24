@@ -504,6 +504,21 @@ describe('Select: Tokens', () => {
     await settle()
     expect(sent).toEqual([])
   })
+
+  it('a right-click on a Token selects it and opens its menu there, the top-most one of a crowd', () => {
+    const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 }), token('token-2', { x: 135, y: 125 })] }) })
+    expect(tool.contextMenu?.(at(130, 120))).toBe(true)
+    expect(calls).toEqual([
+      ['onTokenSelect', 'token-2'],
+      ['onTokenMenu', 'token-2', { x: 130, y: 120 }],
+    ])
+  })
+
+  it('a right-click off every Token opens no menu', () => {
+    const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })] }) })
+    expect(tool.contextMenu?.(at(400, 400))).toBe(false)
+    expect(calls).toEqual([])
+  })
 })
 
 describe('Select: a crowd of Tokens and Effect Markers', () => {

@@ -60,6 +60,11 @@ export interface AreaEffect {
   durationRounds?: number | null
   /** Whether a duration in Rounds ends at the start (the default) or the end of the caster's turn. */
   durationAt?: TurnEdge
+  /**
+   * Set for a Spell that needs concentration: placed in Combat, it marks its caster Concentrating, for `rounds` Rounds
+   * when the Spell's duration is in Rounds or minutes, else with no duration.
+   */
+  concentration?: { rounds?: number }
 }
 
 /** The marker colour without a damage type: the Effect Marker tools' default orange. */
@@ -144,7 +149,7 @@ export function durationInText(text: string): Pick<AreaEffect, 'durationRounds' 
 }
 
 /** The first damage type a text deals, as in "taking 63 (18d6) fire damage". */
-function damageTypeIn(text: string): DamageType | undefined {
+export function damageTypeIn(text: string): DamageType | undefined {
   const pattern = /\b([a-z]+)\s+damage\b/gi
   for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
     const type = m[1].toLowerCase()
@@ -164,11 +169,14 @@ interface SrdSpell {
 
 /** A Spell in the Spell search's catalogue: a built-in SRD 5.1 one, or one of the Library's own. */
 export interface CatalogueSpell extends Spell {
-  source: 'srd' | 'library'
+  kind: 'srd' | 'library'
 }
 
-/** The built-in SRD 5.1 (2014) area spells. Their ids start with "srd:", which an id made from a name never does. */
-const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[]).map((s) => ({
+/**
+ * The built-in SRD 5.1 (2014) area spells. Their ids start with "srd:", which an id made from a name never does. The
+ * table writes a concentration spell's duration as "Up to 1 minute", so that is what marks it as one.
+ */
+export const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[]).map((s) => ({
   id: `srd:${spellKey(s.name)}`,
   name: s.name,
   shape: s.shape as AreaShape,
@@ -176,7 +184,8 @@ const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[]).map((s
   ...(s.width ? { width: s.width } : {}),
   ...(isDamageType(s.damageType) ? { damageType: s.damageType } : {}),
   duration: s.duration,
-  source: 'srd',
+  ...(/^up to\b/i.test(s.duration) ? { concentration: true } : {}),
+  kind: 'srd',
 }))
 
 /**
@@ -187,13 +196,16 @@ export function spellCatalogue(librarySpells: readonly Spell[] = []): CatalogueS
   const own = new Set(librarySpells.map((s) => spellKey(s.name)))
   return [
     ...SRD_SPELLS.filter((s) => !own.has(spellKey(s.name))),
-    ...librarySpells.map((s): CatalogueSpell => ({ ...s, source: 'library' })),
+    ...librarySpells.map((s): CatalogueSpell => ({ ...s, kind: 'library' })),
   ].sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** The area a Spell places, labelled with its name: its shape, size, damage-type colour and duration in Rounds. */
 export function areaEffectOfSpell(spell: Spell): AreaEffect {
-  return fromShape(spell.name, spell)
+  const area = fromShape(spell.name, spell)
+  if (!spell.concentration) return area
+  const inRounds = /\b(?:round|minute)s?\b/i.test(spell.duration ?? '') && typeof area.durationRounds === 'number'
+  return { ...area, concentration: inRounds ? { rounds: area.durationRounds! } : {} }
 }
 
 /** Each Spell with a pattern for its name, longest names first, so "delayed blast fireball" is found before "fireball". */
@@ -308,5 +320,6 @@ export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacemen
     colour: effect.colour,
     label: effect.label,
     ...(duration ? { duration } : {}),
+    ...(effect.concentration && casterTokenId ? { concentration: { tokenId: casterTokenId, ...effect.concentration } } : {}),
   }
 }

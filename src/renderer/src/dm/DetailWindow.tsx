@@ -9,6 +9,7 @@ import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList
 import type { DetailView } from './combatTrackerRules'
 import { ConditionChips, ConditionEditor } from './ConditionsEditor'
 import { ColourField } from './fields'
+import { MoveToMapButton } from './MoveToMap'
 import { Panel } from './Panel'
 import { StatBlockView } from './StatBlockView'
 import { useTokenImageUrl } from './useTokenImageUrl'
@@ -156,6 +157,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
         <button className="danger" onClick={() => dispatch({ type: 'removeToken', tokenId: token.id })}>
           Delete Token
         </button>
+        {model.maps.length > 1 && <MoveToMapButton model={model} tokenId={token.id} dispatch={dispatch} />}
       </div>
       <div className="token-stat-block">
         <SavesLine saves={sixSaves(token.statBlock)} />

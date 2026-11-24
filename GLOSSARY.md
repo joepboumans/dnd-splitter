@@ -58,6 +58,14 @@ _Avoid_: Scene, encounter, save, campaign
 One named battlemap in a Project, made of one or more Map Pieces laid on one Grid, with its own Areas, Reveal State, Effect Markers, Tokens and Player Viewport. Its edge is the bounding rectangle of its Map Pieces. The DM works on the open Map; players see the Map last Sent.
 _Avoid_: Battlemap, background, level, floor, scene
 
+**Open Map**:
+The Map the DM Screen shows and edits. Opening another Map is not an edit: it is never undone and never an Unsent Change.
+_Avoid_: Current map, active map, selected map
+
+**Shown Map**:
+The Map players see: the one last Sent. Send makes the open Map the shown Map.
+_Avoid_: Live map, player map, displayed map
+
 **Map Piece**:
 One imported image that forms part of the Map, with its own Calibration. It is scaled so its Squares match the Grid and placed in whole Squares, turned in steps of 90°. Map Pieces may overlap, and the newest is drawn on top unless the DM reorders them. Adding, moving, turning, reordering and removing a Map Piece are Unsent Changes.
 _Avoid_: Tile, section, map image, layer
@@ -168,7 +176,7 @@ Two Stat Blocks that describe the same monster: equal once their id, Source and 
 _Avoid_: Duplicate (a duplicate is a copy the DM makes on purpose), same name
 
 **Source**:
-Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks are identical (ADR-0020, ADR-0021). The Library filters group it by the part before the first " · " (ADR-0023).
+Where a Stat Block or Spell came from, as free text on it, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks, or two Spells, are identical (ADR-0020, ADR-0021, ADR-0028). The Spell search shows it after the name when two Spells share one. The Library filters group it by the part before the first " · " (ADR-0023).
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
 **Spell**:
@@ -237,7 +245,7 @@ _Avoid_: Note, label, Custom Condition
 **Concentrating**:
 The mark on a Combatant that is holding a concentration spell, at most one at a time, optionally naming the spell and
 ending like a Condition. Players see only that it is there. Damage to a Concentrating monster reminds the DM of the
-Concentration save it calls for.
+Concentration save it calls for. Placing a concentration Spell from a caster during Combat sets it, naming the Spell.
 _Avoid_: Concentration condition
 
 **Turn Order Strip**:

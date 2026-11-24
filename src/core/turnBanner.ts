@@ -45,12 +45,12 @@ export function turnBanner(model: DmScreenModel): TurnBanner | null {
   const combat = model.combat
   const active = combat?.combatants.find((c) => c.active)
   if (!combat || !active) return null
-  const token = active.kind === 'monster' ? (model.tokens.find((t) => t.id === active.tokenId) ?? null) : null
-  const statBlock = token?.statBlock ?? null
+  // From the Combatant, not the open Map's Tokens: its Token may be on another Map (ADR-0029).
+  const statBlock = active.statBlock
   const features = (list: StatBlockFeature[] | undefined, casterTokenId: string | null, dimmed = false): TurnBannerRow[] =>
     (list ?? []).map((feature) => ({ kind: 'feature', feature, summary: featureOneLiner(feature.text), casterTokenId, dimmed }))
   const headed = (label: string, rows: TurnBannerRow[]): TurnBannerRow[] => (rows.length ? [{ kind: 'heading', label }, ...rows] : [])
-  const tokenId = token?.id ?? null
+  const tokenId = active.tokenId
   const sections: TurnBannerSection[] = [
     {
       title: 'Actions',
@@ -64,7 +64,7 @@ export function turnBanner(model: DmScreenModel): TurnBanner | null {
         .filter((c) => c.legendary && !c.dead)
         .flatMap((c): TurnBannerRow[] => [
           { kind: 'legendary', combatant: c, dimmed: c.active },
-          ...features(model.tokens.find((t) => t.id === c.tokenId)?.statBlock.legendaryActions, c.tokenId, c.active),
+          ...features(c.statBlock?.legendaryActions, c.tokenId, c.active),
         ]),
     },
     {
