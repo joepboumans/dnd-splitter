@@ -68,7 +68,7 @@ export function FileDialog({
         {saveStatusText(status)}
       </p>
       <div className="row wrap">
-        <button onClick={run(api.importMap)} title="Start a new Project from one image or .dd2vtt">
+        <button onClick={run(api.importMap)} title={model?.map ? 'Add a Map to this Project from an image or .dd2vtt' : 'Start a new Project from one image or .dd2vtt'}>
           Import Map…
         </button>
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">

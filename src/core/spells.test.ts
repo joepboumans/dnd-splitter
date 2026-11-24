@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { areaEffectOfSpell, areaEffectsOf, spellCatalogue } from './areaEffects'
 import type { Spell } from './library'
-import { searchSpells, spellKey } from './spells'
+import { searchSpells, spellKey, spellTitle } from './spells'
 
 const names = (spells: { name: string }[]) => spells.map((s) => s.name)
 
@@ -38,7 +38,7 @@ const byName = (name: string, spells = spellCatalogue()) => spells.find((s) => s
 describe('spellCatalogue', () => {
   it('holds the SRD 5.1 area spells, by name', () => {
     const fireball = byName('Fireball')
-    expect(fireball).toMatchObject({ name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', source: 'srd' })
+    expect(fireball).toMatchObject({ name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', kind: 'srd' })
     const names = spellCatalogue().map((s) => s.name)
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
   })
@@ -51,8 +51,8 @@ describe('spellCatalogue', () => {
 
     const catalogue = spellCatalogue(library)
 
-    expect(byName('Acid Wave', catalogue)).toMatchObject({ source: 'library', size: 60 })
-    expect(catalogue.filter((s) => s.name.toLowerCase() === 'fireball')).toEqual([{ ...library[1], source: 'library' }])
+    expect(byName('Acid Wave', catalogue)).toMatchObject({ kind: 'library', size: 60 })
+    expect(catalogue.filter((s) => s.name.toLowerCase() === 'fireball')).toEqual([{ ...library[1], kind: 'library' }])
     expect(catalogue.length).toBe(spellCatalogue().length + 1)
   })
 })
@@ -95,5 +95,27 @@ describe('spellKey', () => {
   it('makes names that differ only in case or surrounding spaces the same Spell', () => {
     expect(spellKey('  Fireball ')).toBe(spellKey('fireball'))
     expect(spellKey('Fireball')).not.toBe(spellKey('Fire Ball'))
+  })
+})
+
+describe('Spells that share a name (#124)', () => {
+  const library: Spell[] = [
+    { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', source: 'XPHB · p. 274' },
+    { id: 'fireball-2', name: 'Fireball', shape: 'sphere', size: 40, damageType: 'fire', source: 'SRD 5.2 · CC-BY-4.0, via Open5e' },
+    { id: 'fireball-3', name: 'fireball', shape: 'sphere', size: 30, damageType: 'fire' },
+    { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, source: 'Homebrew' },
+  ]
+  const catalogue = spellCatalogue(library)
+
+  it('lists each, showing the source after the name, and the name alone for one without a source or without a clash', () => {
+    const fireballs = searchSpells(catalogue, 'fireball').filter((s) => spellKey(s.name) === 'fireball')
+    expect(fireballs.map((s) => spellTitle(s, catalogue))).toEqual(expect.arrayContaining(['Fireball · XPHB', 'Fireball · SRD 5.2', 'fireball']))
+    expect(fireballs).toHaveLength(3)
+    expect(spellTitle(byName('Acid Wave', catalogue)!, catalogue)).toBe('Acid Wave')
+  })
+
+  it('matches the source in the fuzzy search', () => {
+    expect(searchSpells(catalogue, 'fireball xphb').map((s) => s.id)).toEqual(['fireball'])
+    expect(searchSpells(catalogue, 'homebrew').map((s) => s.id)).toEqual(['acid-wave'])
   })
 })

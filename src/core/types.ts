@@ -62,6 +62,11 @@ export interface EffectMarkerInput {
    * given: see `EffectMarkerView.expiry`.
    */
   duration?: EffectDuration | null
+  /**
+   * Placed from a Spell that needs concentration, cast by the Token `tokenId`: in Combat that Token's Combatant is
+   * marked Concentrating with the label as the spell, for `rounds` Rounds if set, replacing any mark it had. Not stored.
+   */
+  concentration?: { tokenId: string; rounds?: number }
 }
 
 /**
@@ -73,7 +78,7 @@ export type EffectDuration = 'instantaneous' | (Pick<TurnDuration, 'rounds'> & P
 /** When an Effect Marker placed in Combat is removed; `instantaneous` ones go without a notice. */
 export type EffectMarkerExpiry = TurnBoundary & { instantaneous?: true }
 
-export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind'>>
+export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind' | 'concentration'>>
 
 /**
  * An Effect Marker the DM is still dragging: either a new one being dragged out, or changes to an existing one
@@ -109,6 +114,19 @@ export interface MapPixels {
 export type Command =
   | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
   | { type: 'importDd2vtt'; bytes: Uint8Array; name?: string }
+  /**
+   * Adds a Map to the Project from an image or `.dd2vtt`, the way a first import makes one, named after the file (`name`),
+   * and opens it. Undoable. Returns its id.
+   */
+  | { type: 'addMap'; bytes: Uint8Array; format?: 'image' | 'dd2vtt'; name?: string }
+  /** Renames a Map. */
+  | { type: 'renameMap'; mapId: string; name: string }
+  /** Moves a Map to `toIndex` in the Project's order of Maps. */
+  | { type: 'reorderMaps'; mapId: string; toIndex: number }
+  /** Deletes a Map with its Tokens and Areas; the last Map stays. Deleting the shown Map takes effect on the next Send. */
+  | { type: 'removeMap'; mapId: string }
+  /** Makes a Map the open Map, the one the DM Screen shows and edits. Not an edit: never undone, never an Unsent Change. */
+  | { type: 'openMap'; mapId: string }
   /**
    * Adds an image or `.dd2vtt` as a Map Piece (ADR-0017), just right of the Map and level with its top. An image takes
    * the Grid's pixels per Square until calibrated; a `.dd2vtt` brings its own Calibration. Returns its id.
@@ -167,6 +185,11 @@ export type Command =
    * when players see it travel along it; a later drag, arrow-key step or Revert drops it.
    */
   | { type: 'moveTokenAlongPath'; tokenId: string; waypoints: Point[] }
+  /**
+   * Move to Map (ADR-0029): moves a Token to another Map, to the centre of that Map's Player Viewport snapped to its
+   * Grid. It keeps its HP, Conditions, Stat Block and Combatant; an Unsent Change on both Maps. The open Map stays open.
+   */
+  | { type: 'moveTokenToMap'; tokenId: string; mapId: string }
   /**
    * The arrow keys: moves the selected Tokens and Effect Marker `by` whole Squares in one step. A Token or Origin on
    * the Grid stays snapped; an Off-Grid one moves exactly and stays Off-Grid. A run of nudges of the same selection,
@@ -305,9 +328,9 @@ export type Command =
   | { type: 'loseConcentration'; noticeId: string }
   /** Kept on a Concentration save notice, or done with an offer of Effect Markers to remove: the notice goes. */
   | { type: 'dismissConcentrationNotice'; noticeId: string }
-  /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
+  /** Makes the Player Screen show the open Map as the DM Screen has it now (ADR 0006); it becomes the shown Map. */
   | { type: 'send' }
-  /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
+  /** Forgets every Map's last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
   | { type: 'blackOutPlayerScreen' }
   /** Discards every Unsent Change so the DM Screen matches the last Send again; undoable. */
   | { type: 'revert' }
@@ -331,7 +354,7 @@ export interface CommandResult {
 
 /** The Map (ADR-0017): its edge, the bounding rectangle of its Map Pieces in Map pixels, and the pieces. */
 export interface MapInfo extends Rect {
-  /** Changes whenever a new Map is imported. */
+  /** The Map's id: it changes whenever another Map is opened, Sent or imported. */
   id: string
   /** In drawing order: the last is drawn on top. */
   pieces: MapPieceView[]
@@ -454,6 +477,10 @@ export interface CombatantView {
   initiative: number | null
   /** Monsters only. */
   tokenId: string | null
+  /** The Map its Token is on; monsters only. Selecting its row on the DM Screen opens that Map. */
+  mapId: string | null
+  /** Its Token's Stat Block, on whichever Map the Token is; monsters only. */
+  statBlock: Omit<StatBlock, 'image'> | null
   /** PCs only. */
   pcId: string | null
   /** Its turn is being taken. In a Group's turn only the member taking it; see `GroupView.active` for the rest. */
@@ -722,8 +749,25 @@ export interface AreaView {
   shapes: { id: string; kind: ShapeInput['kind']; points: Point[] }[]
 }
 
+/** One Map of the Project, as its tab on the DM Screen shows it. */
+export interface MapTabView {
+  id: string
+  name: string
+  /** How many Tokens and Areas are on it, and how many of those Tokens are in Combat, for the question before deleting it. */
+  tokenCount: number
+  areaCount: number
+  inCombatCount: number
+}
+
 export interface DmScreenModel {
   projectName: string
+  /** The Project's Maps in order; empty before the first Map is imported. */
+  maps: MapTabView[]
+  /** The Map the DM Screen shows and edits (`map`), or null before the first Map is imported. */
+  openMapId: string | null
+  /** The Map players see: the one last Sent, or null while the Player Screen is black. It may have been deleted since. */
+  shownMapId: string | null
+  /** The open Map. */
   map: MapInfo | null
   calibration: Calibration
   areas: AreaView[]
@@ -756,12 +800,14 @@ export interface DmScreenModel {
   unsent: UnsentChanges
 }
 
-/** What the DM Screen shows that players cannot see yet, compared with the last Send. */
+/** What the DM Screen shows of the open Map that players cannot see yet, compared with that Map's last Send. */
 export interface UnsentChanges {
   /** How many Unsent Changes there are; what the Send button reads. */
   count: number
-  /** True when there is a Map but nothing has been Sent yet, so the Player Screen is black. Counts as one change. */
+  /** True when the open Map has never been Sent (or the Player Screen was blacked out since). Counts as one change. */
   nothingSent: boolean
+  /** True when the open Map was Sent before but players now see another Map, so Send switches them. Counts as one change. */
+  otherMapShown: boolean
   /** Areas whose Shapes, Inverse flag or Reveal State differ from the last Send, or that are new. Area names never reach players, so renames do not count. */
   areaIds: string[]
   /** Areas deleted since the last Send; counted but not listed, since they are gone from the sidebar. */

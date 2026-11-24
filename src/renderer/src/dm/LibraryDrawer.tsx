@@ -2,7 +2,7 @@ import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, Trash
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { damageColour } from '../../../core/areaEffects'
 import { activeFilterCount, filterStatBlocks, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
-import { searchSpells } from '../../../core/spells'
+import { searchSpells, spellTitle } from '../../../core/spells'
 import type { LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { SpellEditor } from './SpellEditor'
@@ -259,7 +259,7 @@ export function LibraryDrawer({
                   <li key={spell.id} className={spell.id === selectedSpellId ? 'selected' : undefined}>
                     <span className="token-swatch" style={{ background: damageColour(spell.damageType) }} />
                     <span className="name" onClick={() => setSelectedSpellId(spell.id === selectedSpellId ? null : spell.id)} title="Click to see the Spell">
-                      {spell.name}
+                      {spellTitle(spell, library.spells)}
                     </span>
                     <span className="muted small">{spellSummary(spell)}</span>
                   </li>
@@ -344,9 +344,11 @@ function SpellDetails({ spell, onEdit, onDelete }: { spell: Spell; onEdit: () =>
         )}
       </div>
       <h3>{spell.name}</h3>
+      {spell.source && <p className="muted small">{spell.source}</p>}
       <p className="small">
         {spellSummary(spell)}
         {spell.duration ? ` · ${spell.duration}` : ''}
+        {spell.concentration ? ' · Concentration' : ''}
       </p>
       {spell.text && <p className="small spell-text">{spell.text}</p>}
     </div>

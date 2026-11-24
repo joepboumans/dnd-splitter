@@ -38,7 +38,19 @@ Skip all preambles and keep prose brief. Use the user's domain language from `GL
 
 ### Summary
 
-Pick the smallest view that makes the key point clear.
+**Shape change** (as defined under "Architecture diagrams" in `AGENTS.md`): the Summary shows the changed part in Mermaid as a **Before** and an **After** subgraph side by side, cropped to the modules, processes or channels the change touches; the rest of the system stays out. GitHub draws no diff for diagrams, so the two halves carry the comparison. Start from the matching diagram in `docs/architecture/README.md`, or from `npm run arch:module` output for import changes; the After half matches what this PR puts on that page.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    dmB["renderer-dm"] --> coreB["core"]
+  end
+  subgraph After
+    dmA["renderer-dm"] --> renderA["renderer-render"] --> coreA["core"]
+  end
+```
+
+Every other PR: pick the smallest view that makes the key point clear.
 
 - Show logic or an algorithm as pseudocode:
 

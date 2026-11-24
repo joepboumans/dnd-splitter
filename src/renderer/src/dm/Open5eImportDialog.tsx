@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ImportReport } from '../../../core/converters/converter'
-import type { Open5eDocument, Open5eProgress } from '../../../core/open5eWeb'
+import type { Open5eContent, Open5eDocument, Open5eProgress } from '../../../core/open5eWeb'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog } from './dialogs'
@@ -13,21 +13,25 @@ type Step =
   | { kind: 'failed'; error: string }
   | { kind: 'cancelled' }
 
+const countOf = (d: Open5eDocument, content: Open5eContent) => (content === 'spells' ? d.spellCount : d.creatureCount)
+const noun = (content: Open5eContent, n: number) => (content === 'spells' ? (n === 1 ? 'spell' : 'spells') : n === 1 ? 'creature' : 'creatures')
+
 /**
- * "From Open5e…" (ADR-0021): pick an Open5e document that holds creatures, and the app downloads all of them into
- * the Library. A failed page or Cancel adds nothing and offers Retry; a finished import closes the dialog with the
- * same per-entry report as a file import.
+ * "From Open5e…" (ADR-0021): pick an Open5e document and whether to bring in its creatures or its spells (ADR-0028),
+ * and the app downloads all of them into the Library. A failed page or Cancel adds nothing and offers Retry; a
+ * finished import closes the dialog with the same per-entry report as a file import.
  */
 export function Open5eImportDialog({
   onImported,
   onClose,
 }: {
-  /** Called with the Library and report once a document is in. */
-  onImported: (library: LibraryView, report: ImportReport, document: Open5eDocument) => void
+  /** Called with the Library and report once a document's creatures or spells are in. */
+  onImported: (library: LibraryView, report: ImportReport, document: Open5eDocument, content: Open5eContent) => void
   onClose: () => void
 }) {
   const [documents, setDocuments] = useState<Open5eDocument[]>([])
   const [chosen, setChosen] = useState<string | null>(null)
+  const [content, setContent] = useState<Open5eContent>('creatures')
   const [step, setStep] = useState<Step>({ kind: 'listing' })
   /** The id of the download under way; progress from any other, such as one just cancelled, is ignored. */
   const downloadId = useRef(0)
@@ -51,16 +55,18 @@ export function Open5eImportDialog({
   }, [])
 
   const chosenDocument = documents.find((d) => d.key === chosen)
+  const expected = chosenDocument ? countOf(chosenDocument, content) : 0
 
   const download = async () => {
-    if (!chosenDocument) return
+    if (!chosenDocument || !expected) return
     const id = ++downloadId.current
-    setStep({ kind: 'downloading', progress: { loaded: 0, total: chosenDocument.creatureCount } })
-    const response = await api.importOpen5eDocument(chosenDocument.key, id)
+    const what = content
+    setStep({ kind: 'downloading', progress: { loaded: 0, total: expected } })
+    const response = await api.importOpen5eDocument(chosenDocument.key, id, what)
     if (id !== downloadId.current) return
     if (!response.ok) return setStep({ kind: 'failed', error: response.error })
     if (!response.report) return setStep({ kind: 'cancelled' })
-    onImported(response.library, response.report, chosenDocument)
+    onImported(response.library, response.report, chosenDocument, what)
   }
 
   const close = () => {
@@ -70,7 +76,7 @@ export function Open5eImportDialog({
 
   return (
     <Dialog title="Import from Open5e" onClose={close} className="open5e-import">
-      {step.kind === 'listing' && <p className="muted">Asking Open5e which documents hold creatures…</p>}
+      {step.kind === 'listing' && <p className="muted">Asking Open5e which documents hold creatures and spells…</p>}
       {step.kind === 'listFailed' && (
         <>
           <p className="error" role="alert">{`Could not list Open5e's documents: ${step.error}`}</p>
@@ -84,7 +90,26 @@ export function Open5eImportDialog({
       )}
       {step.kind !== 'listing' && step.kind !== 'listFailed' && (
         <>
-          <p className="muted small">The whole document comes in; delete what you don't need afterwards. Entries already in the Library are skipped.</p>
+          <p className="muted small">
+            The whole document comes in; delete what you don't need afterwards. Entries already in the Library are skipped, and so are spells without an area.
+          </p>
+          <div className="row" role="radiogroup" aria-label="What to import">
+            {(['creatures', 'spells'] as const).map((c) => (
+              <label key={c}>
+                <input
+                  type="radio"
+                  name="open5e-content"
+                  checked={content === c}
+                  disabled={step.kind === 'downloading'}
+                  onChange={() => {
+                    setContent(c)
+                    if (step.kind !== 'choosing') setStep({ kind: 'choosing' })
+                  }}
+                />
+                {c === 'spells' ? 'Spells' : 'Creatures'}
+              </label>
+            ))}
+          </div>
           <ul className="list open5e-documents" aria-label="Open5e documents">
             {documents.map((d) => (
               <li key={d.key}>
@@ -100,15 +125,17 @@ export function Open5eImportDialog({
                     }}
                   />
                   <span className="open5e-document-name">{d.name}</span>
-                  <span className="muted small">{[`${d.creatureCount} creature${d.creatureCount === 1 ? '' : 's'}`, d.publisher, d.licence].filter(Boolean).join(' · ')}</span>
+                  <span className="muted small">
+                    {[`${d.creatureCount} ${noun('creatures', d.creatureCount)}`, `${d.spellCount} ${noun('spells', d.spellCount)}`, d.publisher, d.licence].filter(Boolean).join(' · ')}
+                  </span>
                 </label>
               </li>
             ))}
           </ul>
           {step.kind === 'downloading' && (
             <div className="open5e-progress">
-              <progress value={step.progress.loaded} max={step.progress.total || chosenDocument?.creatureCount || 1} aria-label="Download progress" />
-              <span className="muted small">{`${step.progress.loaded} of ${step.progress.total || chosenDocument?.creatureCount || '?'} creatures downloaded`}</span>
+              <progress value={step.progress.loaded} max={step.progress.total || expected || 1} aria-label="Download progress" />
+              <span className="muted small">{`${step.progress.loaded} of ${step.progress.total || expected || '?'} ${noun(content, 2)} downloaded`}</span>
             </div>
           )}
           {step.kind === 'failed' && (
@@ -120,7 +147,12 @@ export function Open5eImportDialog({
               <button onClick={() => void api.cancelOpen5eImport()}>Cancel</button>
             ) : (
               <>
-                <button className="primary" disabled={!chosenDocument} onClick={() => void download()}>
+                <button
+                  className="primary"
+                  disabled={!expected}
+                  onClick={() => void download()}
+                  title={chosenDocument && !expected ? `${chosenDocument.name} has no ${content}` : undefined}
+                >
                   {step.kind === 'failed' || step.kind === 'cancelled' ? 'Retry' : 'Import'}
                 </button>
                 <button onClick={close}>Close</button>

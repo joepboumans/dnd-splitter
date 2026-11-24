@@ -78,8 +78,12 @@ function groupFacts(combatant: CombatantView | null, groups: GroupView[]): Pick<
   return { group, firstInGroup: !!group && group.memberIds[0] === combatant?.id, inActiveTurn: !!combatant?.active || !!group?.active }
 }
 
-/** A row: a monster's (with its Token) or a PC's or the Lair's (`token` null, so no AC, HP or saves). */
+/**
+ * A row: a monster's (with its Token, or without when the Token is on another Map: then its HP, AC and saves come from
+ * its Combatant) or a PC's or the Lair's (`token` null, so no AC, HP or saves).
+ */
 function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<TrackerRow, 'tokenId' | 'pcId'>, token: TokenView | null, combatant: CombatantView | null, groups: GroupView[] = [], pc: PcView | null = null): TrackerRow {
+  const statBlock = token?.statBlock ?? combatant?.statBlock ?? null
   return {
     ...groupFacts(combatant, groups),
     key,
@@ -91,9 +95,9 @@ function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<Trac
     initiative: combatant?.initiative ?? null,
     active: combatant?.active ?? false,
     dead: combatant?.dead ?? false,
-    ac: token?.statBlock.ac ?? null,
-    hp: token?.hp ?? null,
-    saves: token ? sixSaves(token.statBlock) : null,
+    ac: statBlock?.ac ?? null,
+    hp: token?.hp ?? combatant?.hp ?? null,
+    saves: statBlock ? sixSaves(statBlock) : null,
     pc,
   }
 }
@@ -121,7 +125,9 @@ export function trackerRows(model: TrackerModel): { rows: TrackerRow[]; notInCom
       return [pc ? pcRow(pc, c) : otherRow(`pc:${c.pcId}`, 'pc', c.name, c.pcId, c)]
     }
     const token = model.tokens.find((t) => t.id === c.tokenId)
-    return token ? [tokenRow(token, c, combat.groups)] : []
+    if (token) return [tokenRow(token, c, combat.groups)]
+    // Its Token is on another Map (ADR-0029): still listed, from its Combatant; choosing it opens that Map.
+    return c.tokenId ? [row(`token:${c.tokenId}`, 'monster', c.name, { tokenId: c.tokenId, pcId: null }, null, c, combat.groups)] : []
   })
   const notInCombat = [...model.tokens.filter((t) => !t.combatantId).map((t) => tokenRow(t, null)), ...model.pcs.filter((p) => !p.inCombat).map((p) => pcRow(p, null))]
   return { rows, notInCombat }
