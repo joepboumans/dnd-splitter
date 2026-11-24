@@ -1,7 +1,7 @@
 // The Stack picker (GLOSSARY): which of the Tokens and Effect Markers under a click the DM means. What it lists, and in
 // what order, is `pickAt` in tools/stackPick.ts; this only draws the list and takes the choice.
 import { EyeOff } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { DmScreenModel, EffectMarkerView, Point, TokenView } from '../../../core/types'
 import { matchPicked, stackPickerKey, type Picked } from './tools/stackPick'
 import { MARKER_ICONS, MARKER_NAMES } from './tools/rail'
@@ -37,7 +37,8 @@ export function StackPicker({ state, model, onPick, onClose }: { state: StackPic
   const latest = useRef({ rows, active, onPick, onClose })
   latest.current = { rows, active, onPick, onClose }
 
-  useEffect(() => {
+  // A layout effect, so the keys are caught from the moment the picker shows, before the first paint.
+  useLayoutEffect(() => {
     function onKey(e: KeyboardEvent) {
       const { rows, active, onPick, onClose } = latest.current
       const does = stackPickerKey(e.key, active, rows.length)

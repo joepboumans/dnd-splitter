@@ -11,11 +11,10 @@ import { currentElectronDisplaySetup } from '../src/shared/electronDisplay.mjs'
  */
 export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>): Promise<void> {
   const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
-  // The same display backend as `npm start` (ADR 0007): Wayland on WSL, XWayland on native Linux Wayland desktops.
-  const display = currentElectronDisplaySetup()
+  const display = displayForTests()
   const app = await electron.launch({
     args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args],
-    env: { ...process.env, ...display.env, DND_SPLITTER_USER_DATA: userData },
+    env: { ...display.env, DND_SPLITTER_USER_DATA: userData },
   })
   try {
     await body(app, await windowFor(app, 'dm.html'))
@@ -23,6 +22,24 @@ export async function withApp(body: (app: ElectronApplication, dm: Page) => Prom
     await app.close()
     rmSync(userData, { recursive: true, force: true })
   }
+}
+
+/**
+ * The display the app's windows open on. Normally the same backend as `npm start` (ADR 0007): Wayland on WSL,
+ * XWayland on native Linux Wayland desktops. With `E2E_HIDDEN=1` (`npm run test:e2e:hidden`, run inside
+ * `xvfb-run`) they open on Xvfb's invisible X screen instead, so the tests never take the desktop's focus or
+ * cursor. Wayland is cut off there so Electron can't reach the real desktop.
+ */
+function displayForTests(): { env: Record<string, string>; args: string[] } {
+  const env = { ...process.env } as Record<string, string>
+  if (process.env.E2E_HIDDEN !== '1') {
+    const display = currentElectronDisplaySetup()
+    return { env: { ...env, ...display.env }, args: display.args }
+  }
+  if (process.platform !== 'linux' || !env.DISPLAY) throw new Error('E2E_HIDDEN=1 needs Linux and an X server: run it inside xvfb-run')
+  delete env.WAYLAND_DISPLAY
+  env.XDG_SESSION_TYPE = 'x11'
+  return { env, args: ['--ozone-platform=x11'] }
 }
 
 /** Waits for the window showing `page` (e.g. `player.html`) and returns it. */
