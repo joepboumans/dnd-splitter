@@ -1,0 +1,291 @@
+<!doctype html>
+<!--
+  PROTOTYPE (throwaway), wayfinder ticket "How should Fog clearing feel on the Map?" (#180).
+  Standalone, not part of the app: open this file in a browser. Three ways the DM could make Clearings (ADR-0030) on a
+  busy Map, switchable with the bar at the bottom (Alt+←/→) or ?variant=A|B|C:
+    A  One Fog brush with modifiers: drag clears, Alt+drag fogs back, Shift+drag a rectangle, click a circle.
+    B  Separate tools on a rail: Clear brush, Fog brush, Clear rectangle, Clear circle, each with its own size.
+    C  Whole Squares: the brush paints Grid Squares; the first Square decides clear or fog back.
+  Common to all: Clearings wait for Send (the inset shows the Player Screen as last Sent), one stroke = one undo step
+  (Ctrl+Z / Ctrl+Shift+Z), Fog everything, Soft Edge slider. Nothing is saved.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE: Fog clearing</title>
+<style>
+  :root { --bg: #15171c; --panel: #1d2027; --panel-2: #252932; --line: #333845; --text: #e6e8ee; --muted: #8d93a3; --accent: #5ee0ff; --accent-ink: #062530; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px system-ui, sans-serif; display: flex; height: 100vh; overflow: hidden; }
+  button { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; cursor: pointer; }
+  button.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.primary { background: #2a6f80; border-color: #3a8fa3; }
+  #rail { width: 48px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; padding: 6px; }
+  #rail button { width: 36px; height: 36px; padding: 0; font-size: 16px; }
+  #stage { flex: 1; position: relative; overflow: hidden; }
+  #map { position: absolute; left: 0; top: 0; cursor: none; }
+  #inset { position: absolute; right: 12px; top: 12px; border: 2px solid #444; box-shadow: 0 4px 16px #000a; }
+  #insetLabel { position: absolute; right: 12px; top: -2px; transform: translateY(0); font-size: 11px; color: var(--muted); background: var(--bg); padding: 0 4px; }
+  #side { width: 290px; background: var(--panel); border-left: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  #side h2 { font-size: 14px; margin: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  kbd { background: #111318; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  pre { background: #111318; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 11px; white-space: pre-wrap; margin: 0; }
+  .switcher { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 999px; background: #ffe14d; color: #111; font: 600 12px system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6); }
+  .switcher button { background: transparent; border: 0; color: #111; padding: 2px 6px; }
+</style>
+</head>
+<body>
+<nav id="rail"></nav>
+<div id="stage"><canvas id="map"></canvas><canvas id="inset"></canvas></div>
+<aside id="side"></aside>
+<div class="switcher"><button id="prev">‹</button><span id="vlabel"></span><button id="next">›</button></div>
+<script>
+// ---------------------------------------------------------------------------------------------------------------------
+const SQ = 40, COLS = 30, ROWS = 20, W = COLS * SQ, H = ROWS * SQ
+const VARIANTS = { A: 'One brush + modifiers', B: 'Separate tools', C: 'Whole Squares' }
+const KEYS = Object.keys(VARIANTS)
+let variant = new URLSearchParams(location.search).get('variant')
+if (!KEYS.includes(variant)) variant = 'A'
+
+// --- a busy Map: forest clearing with ruins, drawn once -------------------------------------------------------------
+let seed = 7
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+const mapCanvas = document.createElement('canvas'); mapCanvas.width = W; mapCanvas.height = H
+;(() => {
+  const g = mapCanvas.getContext('2d')
+  g.fillStyle = '#5b6b3a'; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${40 + rnd() * 50},${60 + rnd() * 40},${20 + rnd() * 20},0.35)`; g.beginPath(); g.arc(rnd() * W, rnd() * H, 4 + rnd() * 14, 0, 7); g.fill() }
+  g.strokeStyle = '#8a7a5a'; g.lineWidth = 60; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 520); g.bezierCurveTo(300, 420, 700, 640, W, 360); g.stroke()
+  // ruined walls
+  g.fillStyle = '#9a958a'
+  for (const [x, y, w, h] of [[480, 160, 240, 20], [480, 160, 20, 200], [700, 160, 20, 90], [480, 340, 110, 20], [860, 600, 20, 160], [860, 600, 160, 20]]) g.fillRect(x, y, w, h)
+  // pillars and rocks
+  for (let i = 0; i < 26; i++) { const x = rnd() * W, y = rnd() * H, r = 8 + rnd() * 22; g.fillStyle = '#7d7a74'; g.beginPath(); for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.28, rr = r * (0.7 + rnd() * 0.4); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) } g.fill() }
+  // trees
+  for (let i = 0; i < 70; i++) { const x = rnd() * W, y = rnd() * H, r = 18 + rnd() * 30; g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(x + 6, y + 6, r, 0, 7); g.fill(); g.fillStyle = `rgb(${30 + rnd() * 30},${80 + rnd() * 40},${30 + rnd() * 20})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill() }
+  g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 1
+  for (let c = 0; c <= COLS; c++) { g.beginPath(); g.moveTo(c * SQ, 0); g.lineTo(c * SQ, H); g.stroke() }
+  for (let r = 0; r <= ROWS; r++) { g.beginPath(); g.moveTo(0, r * SQ); g.lineTo(W, r * SQ); g.stroke() }
+})()
+const TOKENS = [[260, 300, 'G1'], [620, 260, 'G2'], [940, 680, 'OG'], [1100, 140, 'W1']]
+
+// --- state: strokes in Map coordinates (ADR-0030), the last Send, undo history -----------------------------------
+let strokes = [], sent = [], undo = [], redo = []
+let softEdge = 6
+const sizes = { brush: 1, circle: 3 } // in Squares: brush radius, circle radius
+let tool = 'brush' // A: 'brush'; B: 'clearBrush' | 'fogBrush' | 'rect' | 'circle'; C: 'cells'
+let draft = null, pointer = null
+function commit(s) { undo.push(strokes); redo = []; strokes = [...strokes, s] }
+function setStrokes(next) { undo.push(strokes); redo = []; strokes = next }
+
+// --- drawing -------------------------------------------------------------------------------------------------------
+function shapePath(g, s) {
+  g.beginPath()
+  if (s.kind === 'brush') {
+    g.lineWidth = s.r * 2; g.lineCap = 'round'; g.lineJoin = 'round'
+    g.moveTo(s.pts[0][0], s.pts[0][1]); for (const p of s.pts) g.lineTo(p[0], p[1])
+    if (s.pts.length === 1) g.lineTo(s.pts[0][0] + 0.01, s.pts[0][1])
+    g.stroke()
+  } else if (s.kind === 'rect') { g.rect(s.x, s.y, s.w, s.h); g.fill() }
+  else if (s.kind === 'circle') { g.arc(s.cx, s.cy, s.r, 0, 7); g.fill() }
+  else if (s.kind === 'cells') { for (const [c, r] of s.cells) g.rect(c * SQ, r * SQ, SQ, SQ); g.fill() }
+}
+/** Where the Fog is (alpha 1) after replaying the strokes in order. */
+function fogMask(list) {
+  const m = document.createElement('canvas'); m.width = W; m.height = H
+  const g = m.getContext('2d')
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H)
+  for (const s of list) {
+    g.globalCompositeOperation = s.op === 'clear' ? 'destination-out' : 'source-over'
+    g.fillStyle = g.strokeStyle = '#000'
+    shapePath(g, s)
+  }
+  return m
+}
+function drawFog(g, list, opaque, t) {
+  const mask = fogMask(list)
+  const f = document.createElement('canvas'); f.width = W; f.height = H
+  const fg = f.getContext('2d')
+  fg.filter = `blur(${softEdge}px)`; fg.drawImage(mask, 0, 0); fg.filter = 'none'
+  fg.globalCompositeOperation = 'source-in'
+  if (opaque) {
+    fg.fillStyle = '#1a1c24'; fg.fillRect(0, 0, W, H)
+    fg.globalCompositeOperation = 'source-atop'; fg.globalAlpha = 0.25; for (let i = 0; i < 6; i++) { fg.fillStyle = i % 2 ? '#2a2d38' : '#111'; fg.beginPath(); fg.arc((i * 230 + t * 0.02) % (W + 200) - 100, 200 + ((i * 170) % 500), 220, 0, 7); fg.fill() }
+    fg.globalAlpha = 1
+  } else { fg.fillStyle = 'rgba(14,16,30,0.78)'; fg.fillRect(0, 0, W, H) }
+  g.drawImage(f, 0, 0)
+}
+function drawTokens(g) {
+  for (const [x, y, l] of TOKENS) { g.fillStyle = '#c0392b'; g.beginPath(); g.arc(x, y, 17, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 12px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(l, x, y) }
+}
+
+const cv = document.getElementById('map'), ctx = cv.getContext('2d')
+const inset = document.getElementById('inset'), ictx = inset.getContext('2d')
+cv.width = W; cv.height = H; inset.width = W; inset.height = H
+function layout() {
+  const st = document.getElementById('stage').getBoundingClientRect()
+  const k = Math.min((st.width - 20) / W, (st.height - 70) / H)
+  cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px'; cv.style.left = (st.width - W * k) / 2 + 'px'; cv.style.top = '10px'
+  inset.style.width = W * 0.22 + 'px'; inset.style.height = H * 0.22 + 'px'
+}
+addEventListener('resize', layout)
+
+function frame(t) {
+  ctx.clearRect(0, 0, W, H); ctx.drawImage(mapCanvas, 0, 0); drawTokens(ctx)
+  drawFog(ctx, draft ? [...strokes, draft] : strokes, false, t)
+  drawCursor()
+  ictx.clearRect(0, 0, W, H); ictx.drawImage(mapCanvas, 0, 0); drawTokens(ictx); drawFog(ictx, sent, true, t)
+  ictx.fillStyle = '#ffe14d'; ictx.font = 'bold 44px system-ui'; ictx.textAlign = 'left'; ictx.fillText('Player Screen (last Send)', 20, 56)
+  requestAnimationFrame(frame)
+}
+
+function drawCursor() {
+  if (!pointer) return
+  const [x, y] = pointer
+  ctx.save(); ctx.lineWidth = 2; ctx.setLineDash([6, 4])
+  const fogBack = pointerMode() === 'fog'
+  ctx.strokeStyle = fogBack ? '#ff8a65' : '#5ee0ff'
+  const t = activeTool()
+  if (t === 'cells') {
+    const n = sizes.brush, [c, r] = cellAt(x, y), h = Math.floor((n - 1) / 2)
+    ctx.strokeRect((c - h) * SQ, (r - h) * SQ, n * SQ, n * SQ)
+  } else if (t === 'rect') { ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke() }
+  else if (t === 'circle') { ctx.beginPath(); ctx.arc(x, y, sizes.circle * SQ, 0, 7); ctx.stroke() }
+  else { ctx.beginPath(); ctx.arc(x, y, sizes.brush * SQ, 0, 7); ctx.stroke() }
+  ctx.restore()
+}
+
+// --- input ---------------------------------------------------------------------------------------------------------
+let mods = { alt: false, shift: false }, down = null
+const snap = (v) => Math.round(v / SQ) * SQ
+const cellAt = (x, y) => [Math.floor(x / SQ), Math.floor(y / SQ)]
+function toMap(e) { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H] }
+/** The tool the current gesture uses. */
+function activeTool() {
+  if (variant === 'A') return mods.shift ? 'rect' : 'brush'
+  if (variant === 'C') return mods.shift ? 'cellRect' : 'cells'
+  return tool === 'clearBrush' || tool === 'fogBrush' ? 'brush' : tool
+}
+/** Clear or fog back. */
+function pointerMode() {
+  if (variant === 'A') return mods.alt ? 'fog' : 'clear'
+  if (variant === 'B') return tool === 'fogBrush' || mods.alt ? 'fog' : 'clear'
+  return cMode ?? (pointer && isFogged(...cellAt(...pointer)) ? 'clear' : 'fog')
+}
+let cMode = null
+function isFogged(c, r) {
+  const g = fogMask(strokes).getContext('2d').getImageData(c * SQ + SQ / 2, r * SQ + SQ / 2, 1, 1).data
+  return g[3] > 128
+}
+function cellsAround(c, r) { const n = sizes.brush, h = Math.floor((n - 1) / 2), out = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push([c - h + i, r - h + j]); return out }
+
+cv.addEventListener('pointerdown', (e) => {
+  cv.setPointerCapture(e.pointerId); mods = { alt: e.altKey, shift: e.shiftKey }
+  const p = toMap(e); down = p
+  if (variant === 'C') cMode = isFogged(...cellAt(...p)) ? 'clear' : 'fog'
+  const t = activeTool(), op = pointerMode()
+  if (t === 'brush') draft = { op, kind: 'brush', r: sizes.brush * SQ, pts: [p] }
+  else if (t === 'rect') draft = { op, kind: 'rect', x: p[0], y: p[1], w: 0, h: 0 }
+  else if (t === 'circle') draft = { op, kind: 'circle', cx: snap(p[0]), cy: snap(p[1]), r: sizes.circle * SQ }
+  else if (t === 'cells') draft = { op, kind: 'cells', cells: cellsAround(...cellAt(...p)) }
+  else if (t === 'cellRect') draft = { op, kind: 'cells', cells: [cellAt(...p)], from: cellAt(...p) }
+})
+cv.addEventListener('pointermove', (e) => {
+  pointer = toMap(e); if (!down) mods = { alt: e.altKey, shift: e.shiftKey }
+  if (!draft) return
+  const p = pointer
+  if (draft.kind === 'brush') draft.pts.push(p)
+  else if (draft.kind === 'rect') {
+    // B snaps rectangles to the Grid like Area Shapes; A's are free (it is a brush tool).
+    const s = variant === 'B' ? snap : (v) => v
+    const x0 = s(Math.min(down[0], p[0])), y0 = s(Math.min(down[1], p[1])), x1 = s(Math.max(down[0], p[0])), y1 = s(Math.max(down[1], p[1]))
+    Object.assign(draft, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 })
+  } else if (draft.kind === 'circle') { const d = Math.hypot(p[0] - draft.cx, p[1] - draft.cy); if (d > SQ / 2) { draft.r = Math.max(SQ, Math.round(d / SQ) * SQ); sizes.circle = draft.r / SQ } }
+  else if (draft.from) {
+    const [c0, r0] = draft.from, [c1, r1] = cellAt(...p), cells = []
+    for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) cells.push([c, r])
+    draft.cells = cells
+  } else if (draft.kind === 'cells') { const add = cellsAround(...cellAt(...p)).filter(([c, r]) => !draft.cells.some(([a, b]) => a === c && b === r)); draft.cells.push(...add) }
+  render()
+})
+cv.addEventListener('pointerup', (e) => {
+  if (!draft) return
+  const moved = Math.hypot(pointer[0] - down[0], pointer[1] - down[1]) > 6
+  // A: a click without a drag clears a circle the size of the brush ×2, so one click opens a gap in the cover.
+  if (variant === 'A' && draft.kind === 'brush' && !moved) draft = { op: draft.op, kind: 'circle', cx: down[0], cy: down[1], r: sizes.brush * 2 * SQ }
+  if (draft.kind !== 'rect' || (draft.w > 2 && draft.h > 2)) commit(draft)
+  draft = null; down = null; cMode = null; render()
+})
+cv.addEventListener('pointerleave', () => { pointer = null })
+addEventListener('keydown', (e) => {
+  mods = { alt: e.altKey, shift: e.shiftKey }
+  if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return switchVariant(e.key === 'ArrowLeft' ? -1 : 1) }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? doRedo() : doUndo() }
+  if (e.key === '[') { sizes.brush = Math.max(variant === 'C' ? 1 : 0.5, sizes.brush - (variant === 'C' ? 1 : 0.5)); render() }
+  if (e.key === ']') { sizes.brush = Math.min(6, sizes.brush + (variant === 'C' ? 1 : 0.5)); render() }
+  if (variant === 'B' && 'bfrc'.includes(e.key)) { tool = { b: 'clearBrush', f: 'fogBrush', r: 'rect', c: 'circle' }[e.key]; render() }
+  if (e.key === 'Alt') e.preventDefault()
+})
+addEventListener('keyup', (e) => { mods = { alt: e.altKey, shift: e.shiftKey } })
+function doUndo() { if (!undo.length) return; redo.push(strokes); strokes = undo.pop(); render() }
+function doRedo() { if (!redo.length) return; undo.push(strokes); strokes = redo.pop(); render() }
+
+// --- side panel, rail, switcher -------------------------------------------------------------------------------------
+function unsent() { return JSON.stringify(strokes) === JSON.stringify(sent) ? 0 : Math.abs(strokes.length - sent.length) || 1 }
+function railButton(t, icon, title) { return `<button class="${tool === t ? 'active' : ''}" data-tool="${t}" title="${title}">${icon}</button>` }
+function render() {
+  document.getElementById('vlabel').textContent = `${variant} (${VARIANTS[variant]})`
+  const rail = document.getElementById('rail')
+  rail.innerHTML = variant === 'B'
+    ? railButton('clearBrush', 'B', 'Clear brush (B)') + railButton('fogBrush', 'F', 'Fog brush (F)') + railButton('rect', 'R', 'Clear rectangle (R)') + railButton('circle', 'C', 'Clear circle (C)')
+    : `<button class="active" title="${variant === 'A' ? 'Fog brush' : 'Fog Squares'}">${variant === 'A' ? 'B' : 'S'}</button>`
+  rail.querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => { tool = b.dataset.tool; render() }))
+  const help = {
+    A: `<b>Fog brush</b> (one tool)<br>Drag: clear · <kbd>Alt</kbd>+drag: fog back<br><kbd>Shift</kbd>+drag: clear a rectangle (<kbd>Shift+Alt</kbd>: fog one)<br>Click: clear a circle (2× brush)<br><kbd>[</kbd> <kbd>]</kbd> brush size`,
+    B: `<b>Separate tools</b> on the rail<br><kbd>B</kbd> Clear brush · <kbd>F</kbd> Fog brush · <kbd>R</kbd> Clear rectangle (snaps to Grid) · <kbd>C</kbd> Clear circle (click = centre on a Grid point, drag = radius)<br><kbd>Alt</kbd> with any tool fogs back instead<br><kbd>[</kbd> <kbd>]</kbd> brush size`,
+    C: `<b>Fog Squares</b> (one tool)<br>Drag paints whole Squares. Starting on fog clears, starting on a cleared Square fogs back<br><kbd>Shift</kbd>+drag: a block of Squares<br><kbd>[</kbd> <kbd>]</kbd> brush 1×1 to 6×6`,
+  }[variant]
+  const brushText = variant === 'C' ? `${sizes.brush}×${sizes.brush} Squares` : `radius ${sizes.brush * 5} ft`
+  document.getElementById('side').innerHTML = `
+    <h2>Fog clearing</h2>
+    <div class="small">${help}</div>
+    <div class="row"><span class="muted">Brush</span><button id="sm">−</button><span>${brushText}</span><button id="lg">+</button></div>
+    ${variant === 'B' ? `<div class="row"><span class="muted">Circle</span><span>radius ${sizes.circle * 5} ft</span></div>` : ''}
+    <div class="row"><span class="muted">Soft Edge</span><input id="soft" type="range" min="0" max="20" value="${softEdge}"></div>
+    <div class="row"><button id="undo" ${undo.length ? '' : 'disabled'}>Undo</button><button id="redo" ${redo.length ? '' : 'disabled'}>Redo</button><button id="all">Fog everything</button></div>
+    <div class="row"><button class="primary" id="send">${unsent() ? 'Send changes' : 'Nothing to send'}</button><button id="revert" ${unsent() ? '' : 'disabled'}>Revert</button></div>
+    <pre>variant ${variant}
+tool ${activeTool()} · ${pointerMode()}
+strokes ${strokes.length} (sent ${sent.length})
+undo ${undo.length} · redo ${redo.length}
+${strokes.slice(-4).map((s) => `${s.op} ${s.kind}${s.kind === 'brush' ? ` ${s.pts.length} pts` : s.kind === 'cells' ? ` ${s.cells.length} sq` : ''}`).join('\n')}</pre>
+    <p class="muted small">Inset, top right: what players see, as of the last Send. Clearings wait for Send (ADR-0030).</p>`
+  const step = variant === 'C' ? 1 : 0.5
+  document.getElementById('sm').onclick = () => { sizes.brush = Math.max(step, sizes.brush - step); render() }
+  document.getElementById('lg').onclick = () => { sizes.brush = Math.min(6, sizes.brush + step); render() }
+  document.getElementById('soft').oninput = (e) => { softEdge = Number(e.target.value) }
+  document.getElementById('undo').onclick = doUndo
+  document.getElementById('redo').onclick = doRedo
+  document.getElementById('all').onclick = () => { if (strokes.length) { setStrokes([]); render() } }
+  document.getElementById('send').onclick = () => { sent = strokes; render() }
+  document.getElementById('revert').onclick = () => { setStrokes(sent); render() }
+}
+function switchVariant(d) {
+  variant = KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length]
+  const q = new URLSearchParams(location.search); q.set('variant', variant); history.replaceState(null, '', `?${q}`)
+  if (variant === 'B') tool = 'clearBrush'
+  sizes.brush = variant === 'C' ? 2 : 1
+  render()
+}
+document.getElementById('prev').onclick = () => switchVariant(-1)
+document.getElementById('next').onclick = () => switchVariant(1)
+if (variant === 'B') tool = 'clearBrush'
+if (variant === 'C') sizes.brush = 2
+layout(); render(); requestAnimationFrame(frame)
+</script>
+</body>
+</html>
