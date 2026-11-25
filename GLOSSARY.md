@@ -28,6 +28,10 @@ _Avoid_: Pending, draft, dirty
 Discarding all Unsent Changes so the DM Screen matches what players see again. Revert leaves Effect Markers as they are.
 _Avoid_: Reset, discard, rollback
 
+**Map box**:
+A small box that floats centred at the bottom of the Map on the DM Screen, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
+_Avoid_: Popup, toolbar, HUD, floating panel, bar
+
 **Player Display**:
 The physical monitor, laid flat on the table, that the Player Screen runs Fullscreen on. The DM picks it in the Player Screen settings, and it is remembered.
 _Avoid_: Second monitor, table screen
@@ -107,18 +111,22 @@ _Avoid_: Background (reserved for the app's own window colours), border, padding
 Whether an Area is revealed or hidden. There is no third state.
 _Avoid_: Explored, dimmed, visibility level
 
+**Clearing**:
+A part of the Map the DM has cleared of Fog by hand, with the Fog brush or a one-drag or one-click clear, for Maps where drawing Areas around every bit of cover is too slow. It belongs to no Area, has no name and no Reveal State: it stays clear until the DM brushes Fog back over it. Each Map has its own Clearings, and they wait for Send. Brushing Fog back removes only Clearings and never fogs part of a revealed Area (ADR-0030).
+_Avoid_: Hole, painted fog, explored area, revealed patch
+
 **Fog**:
-The animated dark mist covering hidden Areas. It is opaque on the Player Screen and a translucent tint on the DM Screen.
+The animated dark mist covering every part of the Map that is in neither a revealed Area nor a Clearing. It is opaque on the Player Screen and a translucent tint on the DM Screen.
 _Avoid_: Fog of war, mask, black-out
 
 **Soft Edge**:
-The narrow band along an Area's edge where the Fog thins out instead of stopping at a hard line.
+The narrow band along the edge of an Area or a Clearing where the Fog thins out instead of stopping at a hard line.
 _Avoid_: Feather, blur, glow, fade (the reveal animation)
 
 ## Tokens
 
 **Token**:
-A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area, unless it is hidden on its own (ADR-0016).
+A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area or a Clearing, unless it is hidden on its own (ADR-0016).
 _Avoid_: Mini, piece, figure, monster (for the thing on the Map)
 
 **Token Label**:
