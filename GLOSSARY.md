@@ -148,7 +148,7 @@ _Avoid_: Menu, popup, chooser
 ## Library
 
 **Library**:
-The DM's collection of Stat Blocks, Spells and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
+The DM's collection of Stat Blocks, Spells, Lair Actions and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
 _Avoid_: Bestiary, compendium, database, monster list
 
 **Library Schema**:
@@ -202,7 +202,7 @@ The point an Effect Marker is measured from: the centre of a sphere, the tip of 
 _Avoid_: Anchor, pivot
 
 **Spell search**:
-The fuzzy search in the side panel while an Effect Marker tool is active. Picking a Spell starts placing it, from the selected Token or, in Combat, from the Token whose turn it is.
+The fuzzy search in the Library drawer's Spells tab, over every Spell, built-in and the Library's own, with the Spells filters. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031).
 _Avoid_: Spell picker, spell browser, quick find
 
 **Recent Spells**:
@@ -223,8 +223,14 @@ _Avoid_: Creature, entity, unit
 
 **Lair**:
 The one Combatant at initiative 20 that lists the lair actions of every NPC in the fight that has them, plus any the DM
-typed for the place itself.
+typed for the place itself or added from Lair Actions.
 _Avoid_: Lair action entry, environment
+
+**Lair Actions**:
+A named list of lair actions kept in the Library, such as "Haunted Crypt", for the DM to add to the Lair of any
+Project. Adding copies them into the Project, headed by the list's name; changing the list later never changes a
+Project (ADR-0031). The Library drawer's Lair Actions tab also shows the lair actions on Stat Blocks.
+_Avoid_: Lair (that is the Combatant), lair set, lair template, environment
 
 **Round**:
 One pass through the turn order, counted from 1 when Combat starts.
