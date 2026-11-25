@@ -112,7 +112,7 @@ Whether an Area is revealed or hidden. There is no third state.
 _Avoid_: Explored, dimmed, visibility level
 
 **Clearing**:
-A part of the Map the DM has cleared of Fog by hand, with the Fog brush or a one-drag or one-click clear, for Maps where drawing Areas around every bit of cover is too slow. It belongs to no Area, has no name and no Reveal State: it stays clear until the DM brushes Fog back over it. Each Map has its own Clearings, and they wait for Send. Brushing Fog back removes only Clearings and never fogs part of a revealed Area (ADR-0030).
+A part of the Map the DM has cleared of Fog by hand with the Fog tool (a Grid-snapped rectangle or an Off-Grid round brush), for Maps where drawing Areas around every bit of cover is too slow. It belongs to no Area, has no name and no Reveal State: it stays clear until the DM brushes Fog back over it. Each Map has its own Clearings, and they wait for Send. Brushing Fog back removes only Clearings and never fogs part of a revealed Area (ADR-0030).
 _Avoid_: Hole, painted fog, explored area, revealed patch
 
 **Fog**:

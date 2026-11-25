@@ -18,8 +18,9 @@ now also clear Fog by hand, making **Clearings**, without setting up any Area.
   restores them.
 - **Tokens**: a Token is seen when any part of it overlaps a revealed Area or a Clearing (extends ADR-0016).
 - **Soft Edge** like Areas.
-- **Tools**: a Fog brush that clears, the same brush fogging back, a rectangle drag that clears, a click that clears a
-  circle, and Fog everything (removes all Clearings on the open Map). How they feel is decided by prototype.
+- **Tools**: one Fog tool (key F) with two modes, switched by pressing F again: **Fog rectangle** (default, snaps to
+  the Grid) and **Fog brush** (round, always Off-Grid). Drag clears; Shift+drag fogs back; Fog everything removes all
+  Clearings on the open Map. Decided by prototype in [#180](https://github.com/joepboumans/dnd-splitter/issues/180).
 - **Stored as strokes**: each Map keeps an ordered list of clear and fog-back strokes (brush paths, rectangles,
   circles) in Map coordinates, replayed to draw the Fog.
 
