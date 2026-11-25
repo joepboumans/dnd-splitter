@@ -11,6 +11,7 @@ import type { Dispatch } from '../../../shared/api'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
 import { MarkerDuration } from './MarkerDuration'
+import { MarkerListC, MarkerPanelA, useMarkerVariant } from './MarkerPanelPrototype'
 import { Panel } from './Panel'
 import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selection } from './selectTool'
 import { SIZE_NAMES } from './StatBlockView'
@@ -62,7 +63,10 @@ interface DrawTargetInfo {
  */
 export function ContextPanel(props: ContextPanelProps) {
   const { model, dispatch, tool, selection, setSelection } = props
-  const view = panelView(model, selection, tool)
+  const variant = useMarkerVariant() // PROTOTYPE
+  const realView = panelView(model, selection, tool)
+  // PROTOTYPE: B and C show the lists while a marker is selected (B edits it under the Map, C inside the list).
+  const view = realView.kind === 'marker' && (variant === 'B' || variant === 'C') ? ({ kind: 'lists' } as const) : realView
   const clear = () => setSelection(emptySelection)
   const target: DrawTargetInfo | null = drawsShape(tool)
     ? {
@@ -78,6 +82,7 @@ export function ContextPanel(props: ContextPanelProps) {
     case 'areas':
       return <AreasSelectionPanel areas={view.areas} dispatch={dispatch} drawTarget={target} onClose={clear} />
     case 'marker':
+      if (variant === 'A') return <MarkerPanelA key={view.marker.id} marker={view.marker} combat={model.combat} dispatch={dispatch} onClose={clear} />
       return <EffectMarkerPanel key={view.marker.id} marker={view.marker} combat={model.combat} dispatch={dispatch} onClose={clear} />
     case 'tool':
       return <ToolPanel {...props} drawTarget={target} />
@@ -85,7 +90,7 @@ export function ContextPanel(props: ContextPanelProps) {
       return (
         <>
           <AreasListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
-          <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
+          {variant === 'C' ? <MarkerListC model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} /> : <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />}
           {model.map && <BackdropPanel model={model} dispatch={dispatch} />}
         </>
       )

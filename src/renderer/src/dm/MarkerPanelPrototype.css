@@ -1,0 +1,38 @@
+/* PROTOTYPE (throwaway): Effect Marker panel variants, see MarkerPanelPrototype.tsx. */
+.proto-switcher { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 999px; background: #ffe14d; color: #111; font: 600 12px system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6); }
+.proto-switcher button { background: transparent; border: 0; color: #111; cursor: pointer; padding: 2px; }
+.proto-label { flex: 1; min-width: 0; }
+.proto-rot .field > span:first-child { display: none; }
+.proto-rot input[type='number'] { width: 60px; }
+.rounds { width: 4em; }
+.proto-picks { gap: 4px; }
+.proto-dgrid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; margin-top: 6px; }
+.proto-dgrid > span:nth-child(odd) { color: var(--muted); font-size: 12px; }
+.proto-dgrid select { width: 100%; }
+/* A */
+.proto-a { display: flex; flex-direction: column; gap: 10px; }
+.proto-a-head .muted { flex: 1; }
+.proto-a-look { gap: 6px; }
+.proto-a-pair { display: flex; gap: 12px; flex-wrap: wrap; }
+.proto-a-pair > label, .proto-a-block { display: flex; flex-direction: column; gap: 4px; }
+.proto-a small, .proto-bar small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.proto-a .field > span:first-child:empty { display: none; }
+.proto-card { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.proto-card > div { flex: 1; min-width: 0; }
+/* B */
+.proto-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px 10px; padding-bottom: 44px; background: var(--panel); border-top: 1px solid var(--line); }
+.proto-bar-group { display: inline-flex; align-items: center; gap: 6px; position: relative; }
+.proto-bar-kind { color: var(--muted); font-size: 12px; }
+.proto-bar .proto-label { width: 160px; }
+.proto-bar .field > span:first-child:empty { display: none; }
+.proto-bar-end { margin-left: auto; }
+.proto-pop { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 20; width: 300px; padding: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+/* C */
+.proto-c li { flex-direction: column; align-items: stretch; }
+.proto-c-line { cursor: pointer; }
+.proto-c-line .muted { white-space: nowrap; }
+.proto-c-body { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 6px 8px; align-items: baseline; padding: 6px 2px 4px 36px; }
+.proto-c-body > span:nth-child(odd) { color: var(--muted); font-size: 12px; }
+.proto-c-body .field > span:first-child:empty { display: none; }
+.proto-c-body .field > span:first-child { min-width: 0; }
+.proto-c-body input[type='color'] { width: 28px; flex: none; }

@@ -18,6 +18,7 @@ import type { Placing } from './tools'
 import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
 import { ContextPanel } from './panels'
+import { MarkerBarB, MarkerVariantSwitcher, useMarkerVariant } from './MarkerPanelPrototype'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
@@ -201,6 +202,7 @@ export function App() {
   /** A Token's menu (Move to Map), while it is open. */
   const [tokenMenu, setTokenMenu] = useState<TokenMenuState | null>(null)
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
+  const markerVariant = useMarkerVariant() // PROTOTYPE
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'help' | 'startCombat' | null>(null)
@@ -696,6 +698,8 @@ export function App() {
             )}
           </div>
           </div>
+          {/* PROTOTYPE: variant B edits the selected Effect Marker in a bar under the Map */}
+          {markerVariant === 'B' && model && <MarkerBarB key={selection.markerId ?? ''} model={model} markerId={selection.markerId} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />}
         </div>
         {resizer('rightPanel')}
         <div className="right-side">
@@ -739,6 +743,7 @@ export function App() {
           )}
         </div>
       </main>
+      <MarkerVariantSwitcher />
       </LibrarySpellsContext.Provider>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (
