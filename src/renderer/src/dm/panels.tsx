@@ -66,7 +66,7 @@ export function ContextPanel(props: ContextPanelProps) {
   const variant = useMarkerVariant() // PROTOTYPE
   const realView = panelView(model, selection, tool)
   // PROTOTYPE: B and C show the lists while a marker is selected (B edits it under the Map, C inside the list).
-  const view = realView.kind === 'marker' && (variant === 'B' || variant === 'C') ? ({ kind: 'lists' } as const) : realView
+  const view = realView.kind === 'marker' && (variant === 'B' || variant === 'B2' || variant === 'C') ? ({ kind: 'lists' } as const) : realView
   const clear = () => setSelection(emptySelection)
   const target: DrawTargetInfo | null = drawsShape(tool)
     ? {

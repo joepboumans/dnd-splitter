@@ -18,7 +18,7 @@ import type { Placing } from './tools'
 import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
 import { ContextPanel } from './panels'
-import { MarkerBarB, MarkerVariantSwitcher, useMarkerVariant } from './MarkerPanelPrototype'
+import { MarkerBarB, MarkerBoxB2, MarkerVariantSwitcher, useMarkerVariant } from './MarkerPanelPrototype'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
@@ -699,6 +699,7 @@ export function App() {
           </div>
           </div>
           {/* PROTOTYPE: variant B edits the selected Effect Marker in a bar under the Map */}
+          {markerVariant === 'B2' && model && <MarkerBoxB2 key={selection.markerId ?? ''} model={model} markerId={selection.markerId} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />}
           {markerVariant === 'B' && model && <MarkerBarB key={selection.markerId ?? ''} model={model} markerId={selection.markerId} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />}
         </div>
         {resizer('rightPanel')}

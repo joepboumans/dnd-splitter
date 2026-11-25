@@ -36,3 +36,20 @@
 .proto-c-body .field > span:first-child:empty { display: none; }
 .proto-c-body .field > span:first-child { min-width: 0; }
 .proto-c-body input[type='color'] { width: 28px; flex: none; }
+/* B2: a box floating centred over the bottom of the Map; docks as a full-width bar when the Map column is narrow. */
+.map-area { container-type: inline-size; container-name: maparea; position: relative; }
+.proto-b2-dock { position: absolute; left: 0; right: 0; bottom: 56px; display: flex; justify-content: center; pointer-events: none; z-index: 10; }
+.proto-b2 { pointer-events: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); }
+.proto-b2-line { display: flex; align-items: center; gap: 8px; }
+.proto-b2 small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.proto-b2 .proto-label { width: 180px; flex: 1; }
+.proto-b2 .field > span:first-child:empty { display: none; }
+.proto-pop-b2 { width: 340px; left: 50%; transform: translateX(-50%); }
+.proto-pop-b2 .proto-dgrid > span:nth-child(odd) { white-space: nowrap; }
+@container maparea (max-width: 620px) {
+  .proto-b2-dock { position: static; display: block; }
+  .proto-b2 { border-radius: 0; border-width: 1px 0 0; box-shadow: none; padding-bottom: 44px; }
+  .proto-b2-line { flex-wrap: wrap; }
+  .proto-pop-b2 { left: 0; transform: none; }
+}
+.proto-pop-b2 input.rounds { width: 64px; }
