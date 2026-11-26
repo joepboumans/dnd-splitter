@@ -118,7 +118,7 @@ function ToolPanel({
         </p>
       )}
       {isFogTool(tool) ? (
-        <FogOptions tool={tool} dispatch={dispatch} setTool={setTool} brushFt={fogBrushFt} setBrushFt={setFogBrushFt} />
+        <FogOptions tool={tool} dispatch={dispatch} hasClearings={model.clearings.length > 0} setTool={setTool} brushFt={fogBrushFt} setBrushFt={setFogBrushFt} />
       ) : (
         <p className="muted small">{info.hint}</p>
       )}
@@ -134,7 +134,22 @@ function ToolPanel({
 }
 
 /** The Fog tool's options (ADR-0030): its mode, the brush size, Fog everything and a one-line hint. */
-function FogOptions({ tool, dispatch, setTool, brushFt, setBrushFt }: { tool: Tool; dispatch: Dispatch; setTool: (tool: Tool) => void; brushFt: number; setBrushFt: (ft: number) => void }) {
+function FogOptions({
+  tool,
+  dispatch,
+  hasClearings,
+  setTool,
+  brushFt,
+  setBrushFt,
+}: {
+  tool: Tool
+  dispatch: Dispatch
+  /** Fog everything is off when there is nothing to fog. */
+  hasClearings: boolean
+  setTool: (tool: Tool) => void
+  brushFt: number
+  setBrushFt: (ft: number) => void
+}) {
   const brush = tool === 'fogBrush'
   return (
     <>
@@ -159,7 +174,7 @@ function FogOptions({ tool, dispatch, setTool, brushFt, setBrushFt }: { tool: To
       </div>
       <div className="field">
         <span />
-        <button onClick={() => dispatch({ type: 'fogEverything' })} title="Remove every Clearing on this Map; revealed Areas stay revealed (Ctrl+Z undoes it)">
+        <button disabled={!hasClearings} onClick={() => dispatch({ type: 'fogEverything' })} title="Remove every Clearing on this Map; revealed Areas stay revealed (Ctrl+Z undoes it)">
           Fog everything
         </button>
       </div>

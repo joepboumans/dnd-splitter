@@ -1401,6 +1401,7 @@ export class Session {
         this.openMapState.clearings = [...(this.openMapState.clearings ?? []), validStroke(command.stroke)]
         return {}
       case 'fogEverything':
+        if (!this.openMapState.clearings?.length) throw new Error('This Map has no Clearings to fog')
         delete this.openMapState.clearings
         return {}
       case 'setRevealed':

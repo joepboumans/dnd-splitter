@@ -74,6 +74,8 @@ test('on a Map with no Areas the Fog tool clears a gap players see after Send; S
     await dm.keyboard.press(']')
     await expect(options.getByLabel('Brush radius')).toHaveText('radius 7.5 ft')
     await options.getByRole('button', { name: 'Fog everything' }).click()
+    // With no Clearings left there is nothing to fog.
+    await expect(options.getByRole('button', { name: 'Fog everything' })).toBeDisabled()
     await send.click()
     await expect.poll(async () => (await seenByPlayers(player, dm)).middle, { timeout: 30_000 }).toBeLessThanOrEqual(FOG_AT_MOST)
   }))

@@ -45,6 +45,16 @@ describe('Clearings (ADR-0030)', () => {
     expect(session.dmModel().clearings).toEqual([gap, brush])
   })
 
+  it('refuses Fog everything with no Clearings, so it makes no undo step', () => {
+    const session = areaLessMap()
+    session.dispatch({ type: 'addClearingStroke', stroke: gap })
+    session.dispatch({ type: 'fogEverything' })
+    expect(() => session.dispatch({ type: 'fogEverything' })).toThrow()
+
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().clearings).toEqual([gap])
+  })
+
   it('refuses a stroke without a size', () => {
     const session = areaLessMap()
     expect(() => session.dispatch({ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'circle', centre: { x: 1, y: 1 }, radius: 0 } })).toThrow()
