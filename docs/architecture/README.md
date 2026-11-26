@@ -33,7 +33,7 @@ flowchart LR
 
   subgraph windows["Application windows"]
     dmScreen["DM Screen<br/>full Map, all controls"]
-    playerScreen["Player Screen<br/>display-only, Fog on hidden Areas"]
+    playerScreen["Player Screen<br/>display-only, Fog outside revealed Areas and Clearings"]
   end
 
   app["DnD Splitter<br/>Electron app"]

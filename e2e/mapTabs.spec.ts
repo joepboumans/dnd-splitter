@@ -137,13 +137,10 @@ test('the DM adds a second Map from its tab row, Sends it, and the Player Screen
     await expect(send).toHaveText('Send: players switch to Tavern')
 
     // Delete asks first, counting what goes with the Map.
-    let question = ''
-    dm.once('dialog', (d) => {
-      question = d.message()
-      void d.accept()
-    })
     await tabs.getByRole('button', { name: 'Tavern menu' }).click()
     await tabs.getByRole('menuitem', { name: 'Delete…' }).click()
+    const ask = dm.getByRole('alertdialog')
+    await expect(ask).toContainText('Delete Tavern and its 1 Token (1 in Combat)?')
+    await ask.getByRole('button', { name: 'Delete' }).click()
     await expect(tabs.getByRole('tab')).toHaveText(['Deep Cave'])
-    expect(question).toBe('Delete Tavern and its 1 Token?')
   }))

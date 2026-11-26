@@ -14,6 +14,7 @@ import { TokenLayer } from '../render/tokens'
 import { emptySelection, type Selection } from './selectTool'
 import type { PlacingEffect } from './placeEffect'
 import { createTool, markersAsDragged, pastDragThreshold, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
+import { FOG_BRUSH_FT } from './tools/fog'
 import type { Tool } from './tools/rail'
 import { keepViewInPlace, type CanvasOrigin } from './stableView'
 import { movementReadout } from './movementReadout'
@@ -24,6 +25,8 @@ export type { MapViewCallbacks }
 const SELECTED_COLOUR = 0xffd34d
 /** What the active Tool previews in. */
 const TOOL_COLOUR = 0xffd34d
+/** What the Fog tool previews in while Shift brushes Fog back. */
+const FOG_BACK_COLOUR = 0xff8a65
 const CALIBRATION_COLOUR = 0xff4df0
 /** Unsent Paths (ADR-0026). */
 const PATH_COLOUR = 0x7fd4ff
@@ -77,6 +80,13 @@ export class MapView {
   private placing: Placing | null = null
   /** What the Place Area tool places. */
   private placingEffect: PlacingEffect | null = null
+  /** The Fog brush's radius in feet. */
+  private fogBrushFt = FOG_BRUSH_FT.start
+  /** The last pointer move over the Map, so Shift pressed or let go without a move still reaches the Tool. */
+  private lastInput: ReturnType<MapView['input']> | null = null
+  /** What `drawClearings` last gave the Fog. */
+  private drawnClearings: DmScreenModel['clearings'] | null = null
+  private drewDraft = false
   private toolId: Tool = 'select'
   private tool: MapTool
   /** True between a press the active Tool took and its release. */
@@ -105,6 +115,7 @@ export class MapView {
       screenPx: () => 1 / this.world.scale.x,
       placing: () => this.placing,
       placingEffect: () => this.placingEffect,
+      fogBrushFt: () => this.fogBrushFt,
       dispatch: api.dispatch,
       // The Stack picker opens at a page point; Tools only know canvas points.
       callbacks: {
@@ -166,6 +177,7 @@ export class MapView {
     // arrive, so the drag ends there: a dragged Effect Marker goes back to how players saw it, as with Esc.
     const signal = this.listeners.signal
     window.addEventListener('blur', () => this.pointerLost(), { signal })
+    for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, (e) => e.key === 'Shift' && this.shiftChanged(type === 'keydown'), { signal })
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.pointerLost(), { signal })
     this.app.canvas.addEventListener('lostpointercapture', () => this.pointerLost(), { signal })
     this.app.ticker.add((t) => this.fog.tick(t.deltaMS))
@@ -232,6 +244,12 @@ export class MapView {
     this.drawOverlays()
   }
 
+  /** The Fog brush's radius in feet (ADR-0030). */
+  setFogBrushFt(ft: number) {
+    this.fogBrushFt = ft
+    this.drawOverlays()
+  }
+
   /** What the Place Area tool places; null when nothing is picked. */
   setPlacingEffect(placing: PlacingEffect | null) {
     this.placingEffect = placing
@@ -293,11 +311,6 @@ export class MapView {
     this.drawOverlays()
   }
 
-  /** The Map point at the centre of the DM's view. */
-  viewCentre(): Point {
-    return this.world.toLocal({ x: this.app.screen.width / 2, y: this.app.screen.height / 2 })
-  }
-
   /** The arrow keys with nothing selected: moves the DM's view `by` Squares (Calibration's Squares at the current zoom). */
   panBySquares(by: SquarePosition) {
     if (!this.model?.map || !this.ready) return
@@ -328,6 +341,7 @@ export class MapView {
       this.growExtent()
       this.fog.setSquareSize(calibration.pixelsPerSquare)
       this.fog.update(this.model.areas.map((a) => ({ id: a.id, fogged: !a.revealed, inverse: a.inverse, polygons: a.shapes.map((s) => s.points) })))
+      this.drawClearings()
       this.grid.visible = this.model.gridOverlay.dm || !!this.tool.showsGrid
       drawGrid(this.grid, calibration, map, 0xffffff, 0.3)
       this.fog.setBackdrop(this.model.backdrop.colour, this.grid.visible ? { calibration, colour: 0xffffff, alpha: 0.3 } : null)
@@ -400,9 +414,21 @@ export class MapView {
   }
 
   /** Lines whose width stays constant on screen, so they are redrawn when zooming. */
+  /** The open Map's Clearings, with the Fog tool's stroke being drawn as if let go now (ADR-0030). */
+  private drawClearings() {
+    const clearings = this.model?.clearings ?? []
+    const draft = this.model?.map ? this.tool.draftClearing?.() : null
+    // Pointer moves without a stroke being drawn change nothing, so they skip comparing every stroke.
+    if (!draft && !this.drewDraft && clearings === this.drawnClearings) return
+    this.drawnClearings = clearings
+    this.drewDraft = !!draft
+    this.fog.setClearings(draft ? [...clearings, draft] : clearings)
+  }
+
   private drawOverlays() {
     if (!this.ready || !this.model) return
     this.growExtent()
+    this.drawClearings()
     const px = 1 / this.world.scale.x
     const { areas, viewport } = this.model
 
@@ -502,6 +528,7 @@ export class MapView {
     const preview = this.model?.map ? this.tool.preview() : null
     this.dragLabel.visible = !!preview?.label
     if (!preview) return
+    const colour = preview.fogBack ? FOG_BACK_COLOUR : TOOL_COLOUR
     for (const line of preview.lines) {
       const [first, ...rest] = line.points
       if (!first) continue
@@ -512,8 +539,8 @@ export class MapView {
         d.moveTo(first.x, first.y)
         for (const p of rest) d.lineTo(p.x, p.y)
       }
-      if (line.fill) d.fill({ color: TOOL_COLOUR, alpha: 0.2 })
-      d.stroke({ color: TOOL_COLOUR, width: 2 * px })
+      if (line.fill) d.fill({ color: colour, alpha: 0.2 })
+      d.stroke({ color: colour, width: 2 * px })
     }
     for (const { at, radius, style } of preview.dots) {
       d.circle(at.x, at.y, radius * px)
@@ -558,6 +585,7 @@ export class MapView {
   private onPointerMove(e: FederatedPointerEvent) {
     if (!this.model?.map) return
     const input = this.input(e)
+    this.lastInput = input
     const pan = this.pan
     if (pan) {
       const dx = input.screen.x - pan.startScreen.x
@@ -583,6 +611,14 @@ export class MapView {
       this.held = false
       this.tool.release(input)
     }
+    this.drawOverlays()
+  }
+
+  /** Shift pressed or let go: the Tool sees it as a move where the pointer is, e.g. the Fog tool's outline colour. */
+  private shiftChanged(shift: boolean) {
+    if (!this.model?.map || !this.lastInput || this.lastInput.shift === shift) return
+    this.lastInput = { ...this.lastInput, shift }
+    this.tool.move(this.lastInput)
     this.drawOverlays()
   }
 

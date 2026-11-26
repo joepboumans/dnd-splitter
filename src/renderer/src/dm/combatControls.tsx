@@ -7,23 +7,22 @@ import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { Features } from './StatBlockView'
+import { TextField } from './fields'
 
 const SAVE_NAMES = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' } as const
 
 /** A PC's name, edited in place. */
 export function PcName({ pc, dispatch }: { pc: { id: string; name: string }; dispatch: Dispatch }) {
   return (
-    <input
-      key={pc.name}
+    <TextField
       className="pc-name"
-      defaultValue={pc.name}
+      value={pc.name}
       aria-label={`PC name ${pc.name}`}
-      onBlur={(e) => {
-        const name = e.target.value.trim()
-        if (!name) e.target.value = pc.name
-        else if (name !== pc.name) dispatch({ type: 'renamePc', pcId: pc.id, name })
+      onCommit={(text) => {
+        const name = text.trim()
+        if (!name) return false
+        if (name !== pc.name) dispatch({ type: 'renamePc', pcId: pc.id, name })
       }}
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
     />
   )
 }
@@ -231,23 +230,22 @@ export function LairActionList({ lairActions, dispatch, canAddLair, open }: { la
           {lairActions.map((a) => (
             <li key={a.id}>
               {a.heading && <span className="muted small lair-action-heading">{a.heading}</span>}
-              <input
-                key={a.name}
+              <TextField
                 className="lair-action-name"
-                defaultValue={a.name}
+                value={a.name}
                 aria-label={`Lair action name ${a.name}`}
-                onBlur={(e) => {
-                  const value = e.target.value.trim()
-                  if (!value) e.target.value = a.name
-                  else if (value !== a.name) dispatch({ type: 'updateLairAction', lairActionId: a.id, name: value })
+                onCommit={(text) => {
+                  const name = text.trim()
+                  if (!name) return false
+                  if (name !== a.name) dispatch({ type: 'updateLairAction', lairActionId: a.id, name })
                 }}
               />
-              <textarea
-                key={a.text}
+              <TextField
+                multiline
                 rows={2}
-                defaultValue={a.text}
+                value={a.text}
                 aria-label={`Lair action text ${a.name}`}
-                onBlur={(e) => e.target.value !== a.text && dispatch({ type: 'updateLairAction', lairActionId: a.id, text: e.target.value })}
+                onCommit={(text) => void dispatch({ type: 'updateLairAction', lairActionId: a.id, text })}
               />
               <button className="small danger" aria-label={`Remove lair action ${a.name}`} onClick={() => dispatch({ type: 'removeLairAction', lairActionId: a.id })}>
                 <X size={12} />

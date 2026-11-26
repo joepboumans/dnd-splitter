@@ -3,6 +3,7 @@ import { calibrateTool } from './calibrate'
 import type { MapTool, ToolContext } from './context'
 import { cornersTool } from './corners'
 import { effectMarkerTool } from './effectMarker'
+import { fogTool } from './fog'
 import { pathTool } from './path'
 import { polygonTool } from './polygon'
 import { mapPiecesTool } from './mapPieces'
@@ -32,6 +33,9 @@ export function createTool(tool: Tool, ctx: ToolContext): MapTool {
       return rectangleTool(ctx)
     case 'corners':
       return cornersTool(ctx)
+    case 'fogRectangle':
+    case 'fogBrush':
+      return fogTool(tool, ctx)
     case 'pieces':
       return mapPiecesTool(ctx)
     case 'calibrate':

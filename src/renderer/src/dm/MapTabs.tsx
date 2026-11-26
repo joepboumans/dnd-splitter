@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { ChevronDown, Eye, Plus } from 'lucide-react'
 import type { DmScreenModel, MapTabView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
+import { useAsk } from './dialogs'
 import { deleteMapQuestion, moveMapCommand } from './mapTabRules'
 
 /**
@@ -133,6 +134,7 @@ function RenameBox({ name, onDone }: { name: string; onDone: (name: string | nul
 function MapTabMenu({ tab, maps, dispatch, onRename, onClose }: { tab: MapTabView; maps: MapTabView[]; dispatch: Dispatch; onRename: () => void; onClose: () => void }) {
   const left = moveMapCommand(maps, tab.id, -1)
   const right = moveMapCommand(maps, tab.id, 1)
+  const ask = useAsk()
   const run = (action: () => void) => () => {
     onClose()
     action()
@@ -154,7 +156,9 @@ function MapTabMenu({ tab, maps, dispatch, onRename, onClose }: { tab: MapTabVie
         disabled={maps.length < 2}
         title={maps.length < 2 ? 'A Project keeps at least one Map' : 'Delete this Map with its Tokens and Areas (Undo with Ctrl+Z)'}
         onClick={run(() => {
-          if (confirm(deleteMapQuestion(tab))) void dispatch({ type: 'removeMap', mapId: tab.id })
+          void ask(deleteMapQuestion(tab), 'Delete').then((ok) => {
+            if (ok) void dispatch({ type: 'removeMap', mapId: tab.id })
+          })
         })}
       >
         Delete…

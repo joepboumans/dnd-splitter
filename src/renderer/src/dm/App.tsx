@@ -4,14 +4,16 @@ import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
-import { toolForKey, type Tool } from './tools/rail'
-import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { isFogTool, toolForKey, type Tool } from './tools/rail'
+import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText, type Ask } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
+import { trackFieldUndo, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
@@ -59,10 +61,9 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'General',
     rows: [
       { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
-      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint' },
-      { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
+      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
+      { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell picked in the Spell search goes back to its Effect Marker tool), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
-      { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
     ],
@@ -114,6 +115,17 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Right-click or Backspace (Polygon)', action: 'Take back the last corner' },
       { keys: 'Drag (Rectangle)', action: 'Draw from one corner to the opposite one' },
     ],
+  },
+  {
+    title: 'Fog and Clearings',
+    rows: [
+      { keys: 'Drag (Fog rectangle)', action: 'Clear Fog from a rectangle that snaps to the Grid, without an Area; the label shows Squares across × down' },
+      { keys: 'Drag (Fog brush)', action: 'Paint Fog away along the drag, Off-Grid; a click clears one circle of the brush size' },
+      { keys: 'Shift+drag (Fog tool)', action: 'Brush Fog back over Clearings; it never fogs a revealed Area. The outline turns orange while Shift is held' },
+      { keys: '[ / ] (Fog tool)', action: 'Brush radius 2.5 ft smaller / larger (2.5 to 30 ft)' },
+      { keys: 'Fog everything (Fog tool panel)', action: 'Remove every Clearing on this Map in one undo step; revealed Areas stay revealed' },
+    ],
+    notes: ['Clearings wait for Send like Reveal State; Revert and Ctrl+Z bring the Fog back.'],
   },
   {
     title: 'Effect Markers',
@@ -198,6 +210,8 @@ export function App() {
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const [tool, setTool] = useState<Tool>('select')
+  /** The Fog brush's radius in feet (ADR-0030), kept until the app restarts. */
+  const [fogBrushFt, setFogBrushFt] = useState(FOG_BRUSH_FT.start)
   /** The Stack picker, while it is open. */
   const [stackPicker, setStackPicker] = useState<StackPickerState | null>(null)
   /** A Token's menu (Move to Map), while it is open. */
@@ -231,6 +245,9 @@ export function App() {
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
+  /** The question in the in-app confirm dialog (#139), with how to answer it. */
+  const [asking, setAsking] = useState<{ question: string; confirmLabel: string; answer: (ok: boolean) => void } | null>(null)
+  const ask = useCallback<Ask>((question, confirmLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, answer: resolve })), [])
   openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
@@ -335,6 +352,7 @@ export function App() {
   }, [tool])
   useEffect(() => viewRef.current?.setSelection(selection), [selection])
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
+  useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
   // Leaving the Place Area tool drops the picked area.
   useEffect(() => {
@@ -403,17 +421,12 @@ export function App() {
     [report, setSelection],
   )
 
-  /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
-  const centreOnMyView = useCallback(() => {
-    if (viewRef.current && modelRef.current?.map) dispatch({ type: 'centrePlayerViewport', centre: viewRef.current.viewCentre() })
-  }, [dispatch])
-
-  const revertToPlayers = useCallback(() => {
+  const revertToPlayers = useCallback(async () => {
     const unsent = modelRef.current?.unsent
     if (!unsent || unsent.count === 0) return
     const changes = `${unsent.count} Unsent Change${unsent.count === 1 ? '' : 's'}`
-    if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
-  }, [dispatch])
+    if (await ask(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`, 'Revert')) dispatch({ type: 'revert' })
+  }, [dispatch, ask])
 
   /**
    * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn banner shows the new turn, and the Detail
@@ -434,6 +447,19 @@ export function App() {
     if (canSend(modelRef.current, statusRef.current)) dispatch({ type: 'send' })
   }, [dispatch])
 
+  /** The Project undo or redo. While a Path is being drawn, undo takes back its last waypoint instead (ADR-0026). */
+  const projectUndo = useCallback(
+    (step: UndoStep) => {
+      if (step === 'undo' && viewRef.current?.undoDraft()) return
+      dispatch({ type: step })
+    },
+    [dispatch],
+  )
+
+  // Ctrl+Z in a text field: the field's own undo first, then the Project undo (#139). The Start combat screen keeps
+  // the keyboard to itself, so there it stops at the field.
+  useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && projectUndo(step)), [projectUndo])
+
   // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -446,12 +472,10 @@ export function App() {
       const arrow = arrowMove(e.key, toolRef.current, selectionRef.current)
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        // While a Path is being drawn, undo takes back its last waypoint (ADR-0026).
-        if (!e.shiftKey && viewRef.current?.undoDraft()) return
-        dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
+        projectUndo(e.shiftKey ? 'redo' : 'undo')
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
-        dispatch({ type: 'redo' })
+        projectUndo('redo')
       } else if (e.key === 'Escape') {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const drawingPath = toolRef.current === 'path' && !!viewRef.current?.hasWorkInProgress()
@@ -498,8 +522,8 @@ export function App() {
       } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
-      } else if (e.key.toLowerCase() === 'f' && !ctrl && !e.altKey) {
-        centreOnMyView()
+      } else if ((e.key === '[' || e.key === ']') && !ctrl && !e.altKey && isFogTool(toolRef.current)) {
+        setFogBrushFt((ft) => steppedFogBrush(ft, e.key === '[' ? -1 : 1))
       } else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !ctrl && !e.altKey && m?.map) {
         // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
         const zoom = e.key === '0' ? 1 : stepZoom(m.viewport.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
@@ -524,7 +548,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, centreOnMyView, send, setSelection, toggleHelp, turn, groupSelected])
+  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected])
 
   useEffect(() => {
     if (!error) return
@@ -576,6 +600,7 @@ export function App() {
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
 
   return (
+    <AskContext.Provider value={ask}>
     <div className="app">
       <header className="toolbar">
         <div className="tools">
@@ -611,15 +636,6 @@ export function App() {
             title={`Revert\nRevert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
           >
             <RotateCcw size={18} />
-          </button>
-          <button
-            className="icon"
-            aria-label="Centre on my view"
-            disabled={!model?.map}
-            onClick={centreOnMyView}
-            title={`Centre on my view (F)\nCentre the Player Viewport on where you are looking. Players see it after your next Send.`}
-          >
-            <Locate size={18} />
           </button>
           {!tracker.open && model && !model.combat && (
             // With the tracker closed its header's Start combat is out of reach; Begin opens the tracker (ADR-0015).
@@ -723,6 +739,9 @@ export function App() {
                   newAreaInverse={newAreaInverse}
                   setNewAreaInverse={setNewAreaInverse}
                   onAddMapPiece={addMapPiece}
+                  setTool={setTool}
+                  fogBrushFt={fogBrushFt}
+                  setFogBrushFt={setFogBrushFt}
                   onCalibrated={() => {
                     setCalibrationPoints([])
                     setTool('select')
@@ -778,6 +797,16 @@ export function App() {
           onClose={() => setStackPicker(null)}
         />
       )}
+      {asking && (
+        <ConfirmDialog
+          question={asking.question}
+          confirmLabel={asking.confirmLabel}
+          onAnswer={(ok) => {
+            setAsking(null)
+            asking.answer(ok)
+          }}
+        />
+      )}
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
@@ -785,5 +814,6 @@ export function App() {
         </div>
       )}
     </div>
+    </AskContext.Provider>
   )
 }

@@ -25,6 +25,13 @@ describe('tool shortcuts', () => {
     expect(toolForKey('w', 'select')).toBe('path')
   })
 
+  it('F picks the Fog tool in Fog rectangle, and pressing F again switches between Fog rectangle and Fog brush', () => {
+    expect(toolForKey('f', 'select')).toBe('fogRectangle')
+    expect(toolForKey('f', 'fogRectangle')).toBe('fogBrush')
+    expect(toolForKey('f', 'fogBrush')).toBe('fogRectangle')
+    expect(nameWithShortcut(railToolInfo('fogBrush'))).toBe('Fog (F)')
+  })
+
   it('other keys are not tool shortcuts', () => {
     expect(toolForKey('x', 'select')).toBeNull()
     expect(toolForKey('Shift', 'select')).toBeNull()
