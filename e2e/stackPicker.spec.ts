@@ -66,13 +66,13 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
     await dm.keyboard.press('ArrowDown')
     await dm.keyboard.press('ArrowDown')
     await dm.keyboard.press('Enter')
-    await expect(dm.locator('.sidebar').getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
     // Esc closes it without touching the selection.
     await click(360, 350)
     await expect(picker).toBeVisible()
     await dm.keyboard.press('Escape')
     await expect(picker).toHaveCount(0)
-    await expect(dm.locator('.sidebar').getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
 
     // A drag on the same spot moves the top-most Token, Goblin 2, two Squares right.
     const from = onPage(360, 350)
@@ -90,7 +90,7 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
 
     // Alt+click on Goblin 1 over the Fireball selects the Fireball.
     await click(330, 350, true)
-    await expect(dm.locator('.sidebar').getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
 
     // Goblin 1 is drawn above the Fireball: below its label it shows its own blue, not tinted by the marker.
     await dm.keyboard.press('Escape')
@@ -101,7 +101,7 @@ test('drawing a Sphere returns to Select with it selected; with Alt held at rele
   withApp(async (app, dm) => {
     const onPage = await crowd(app, dm, [])
     const tool = (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true })
-    const selected = dm.locator('.sidebar').getByRole('region', { name: 'Selected Effect Marker' })
+    const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
 
     await tool('Sphere').click()
     const a = onPage(140, 140)

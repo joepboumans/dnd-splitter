@@ -31,7 +31,7 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await expect(markers.getByRole('button', { name: 'Hide Cone from players' })).toHaveAttribute('title', 'Shown to players: click to hide')
     await markers.getByRole('button', { name: 'Hide Cone from players' }).click()
     await expect(markers.getByRole('button', { name: 'Show Cone to players' })).toHaveAttribute('title', 'Hidden from players: click to show')
-    await expect(region('Selected Effect Marker')).toHaveCount(0)
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toHaveCount(0)
     await expect(markers.getByText('hidden', { exact: true })).toHaveCount(0)
     await dm.getByRole('button', { name: 'Undo', exact: true }).click()
     await expect(markers.getByRole('button', { name: 'Hide Cone from players' })).toBeVisible()
@@ -64,14 +64,16 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await areas.getByRole('button', { name: 'Clear selection' }).click()
     await expect(region('Areas').getByRole('button', { name: 'Reveal Old crypt' })).toBeVisible()
 
-    // An Effect Marker: its options, delete and a short how-to.
+    // An Effect Marker: its options and delete are in the Map box, the right panel keeps its lists.
     await region('Effect Markers').getByText('Cone · 15 ft').click()
-    const marker = region('Selected Effect Marker')
+    const marker = dm.getByRole('region', { name: 'Selected Effect Marker' })
     await expect(marker.getByRole('spinbutton').first()).toHaveValue('15')
-    await expect(marker.getByText('Hidden from players')).toBeVisible()
-    await expect(marker.getByRole('button', { name: 'Delete Effect Marker' })).toBeVisible()
-    await expect(marker.getByText('R / Shift+R rotates')).toBeVisible()
+    await expect(marker.getByRole('button', { name: 'Shown to players: click to hide' })).toBeVisible()
+    await expect(marker.getByRole('button', { name: /^Delete Effect Marker/ })).toBeVisible()
+    await expect(marker.getByRole('button', { name: /^Rotate 45° left/ })).toHaveAttribute('title', /R \/ Shift\+R/)
+    await expect(region('Areas')).toBeVisible()
     await dm.keyboard.press('Escape')
+    await expect(marker).toHaveCount(0)
     await expect(region('Areas')).toBeVisible()
 
     // Nothing selected in another tool: that tool's options and hint.
