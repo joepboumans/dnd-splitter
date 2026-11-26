@@ -15,7 +15,8 @@ import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selecti
 import { SIZE_NAMES } from './StatBlockView'
 import type { Placing } from './tools'
 import { spellCaster, spellSummary } from './spellSearch'
-import { drawsShape, isMarkerTool, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
+import { drawsShape, isFogTool, isMarkerTool, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
+import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
 
 /** Marks a sidebar item whose changes players will only see after the next Send. */
 function UnsentTag() {
@@ -45,6 +46,10 @@ export interface ContextPanelProps {
   onPickSpell: (spell: Spell) => void
   /** Add Map Piece (ADR-0017): picks an image or `.dd2vtt` and adds it to the Map. */
   onAddMapPiece: () => void
+  setTool: (tool: Tool) => void
+  /** The Fog brush's radius in feet (ADR-0030). */
+  fogBrushFt: number
+  setFogBrushFt: (ft: number) => void
 }
 
 /** Where a Shape drawn now goes, plus whether a new Area it creates is an Inverse Area. */
@@ -103,6 +108,9 @@ function ToolPanel({
   placing,
   librarySpells,
   onPickSpell,
+  setTool,
+  fogBrushFt,
+  setFogBrushFt,
 }: ContextPanelProps & { drawTarget: DrawTargetInfo | null }) {
   const info = railToolInfo(tool)
   return (
@@ -118,7 +126,11 @@ function ToolPanel({
           )}
         </p>
       )}
-      <p className="muted small">{info.hint}</p>
+      {isFogTool(tool) ? (
+        <FogOptions tool={tool} dispatch={dispatch} setTool={setTool} brushFt={fogBrushFt} setBrushFt={setFogBrushFt} />
+      ) : (
+        <p className="muted small">{info.hint}</p>
+      )}
       <DrawTarget target={drawTarget} />
       {tool === 'viewport' && <ViewportRotation model={model} dispatch={dispatch} />}
       {tool === 'viewport' && <PlayerZoomOptions model={model} dispatch={dispatch} />}
@@ -128,6 +140,43 @@ function ToolPanel({
       )}
       {isMarkerTool(tool) && <SpellSearch model={model} selection={selection} librarySpells={librarySpells} onPick={onPickSpell} />}
     </Panel>
+  )
+}
+
+/** The Fog tool's options (ADR-0030): its mode, the brush size, Fog everything and a one-line hint. */
+function FogOptions({ tool, dispatch, setTool, brushFt, setBrushFt }: { tool: Tool; dispatch: Dispatch; setTool: (tool: Tool) => void; brushFt: number; setBrushFt: (ft: number) => void }) {
+  const brush = tool === 'fogBrush'
+  return (
+    <>
+      <div className="field">
+        <span>Mode</span>
+        <button aria-pressed={!brush} className={brush ? undefined : 'active'} onClick={() => setTool('fogRectangle')} title="Fog rectangle: snaps to the Grid (F switches)">
+          Rectangle
+        </button>
+        <button aria-pressed={brush} className={brush ? 'active' : undefined} onClick={() => setTool('fogBrush')} title="Fog brush: round and Off-Grid (F switches)">
+          Brush
+        </button>
+      </div>
+      <div className="field">
+        <span>Brush</span>
+        <button aria-label="Smaller brush" disabled={brushFt <= FOG_BRUSH_FT.min} onClick={() => setBrushFt(steppedFogBrush(brushFt, -1))} title="Smaller brush ([)">
+          −
+        </button>
+        <span aria-label="Brush radius">radius {brushFt} ft</span>
+        <button aria-label="Larger brush" disabled={brushFt >= FOG_BRUSH_FT.max} onClick={() => setBrushFt(steppedFogBrush(brushFt, 1))} title="Larger brush (])">
+          +
+        </button>
+      </div>
+      <div className="field">
+        <span />
+        <button onClick={() => dispatch({ type: 'fogEverything' })} title="Remove every Clearing on this Map; revealed Areas stay revealed (Ctrl+Z undoes it)">
+          Fog everything
+        </button>
+      </div>
+      <p className="muted small">
+        {brush ? 'Drag to paint Fog away, click for one circle; Shift+drag fogs back.' : 'Drag a rectangle to clear Fog; Shift+drag fogs back.'}
+      </p>
+    </>
   )
 }
 

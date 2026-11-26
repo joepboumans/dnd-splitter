@@ -45,7 +45,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
 }
 
 /** A Tool with a fake context that records the commands it dispatches and the callbacks it makes. */
-function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing; placingEffect?: PlacingEffect } = {}) {
+function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing; placingEffect?: PlacingEffect; fogBrushFt?: number } = {}) {
   const sent: Command[] = []
   const calls: [string, ...unknown[]][] = []
   const callbacks = new Proxy({} as MapViewCallbacks, {
@@ -57,6 +57,7 @@ function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel;
     screenPx: () => 1,
     placing: () => opts.placing ?? null,
     placingEffect: () => opts.placingEffect ?? null,
+    fogBrushFt: () => opts.fogBrushFt ?? 5,
     dispatch: async (command) => {
       sent.push(command)
       return { ok: true, result: command.type === 'addEffectMarker' ? { createdId: 'marker-9' } : {} }
@@ -153,6 +154,58 @@ describe('Rectangle', () => {
     tool.move(at(140, 10))
     tool.release(at(140, 10))
     expect(calls).toEqual([])
+  })
+})
+
+describe('Fog tool (ADR-0030)', () => {
+  it('Fog rectangle clears a Grid-snapped rectangle, with a Squares label', () => {
+    const { tool, sent } = setUp('fogRectangle')
+    tool.press(at(4, 2))
+    tool.move(at(148, 52))
+    expect(tool.preview().label?.text).toBe('3 × 1')
+    tool.release(at(148, 52))
+    expect(sent).toEqual([{ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'rectangle', x: 0, y: 0, width: 150, height: 50 } }])
+  })
+
+  it('Shift+drag fogs back, and the outline shows it while Shift is held', () => {
+    const { tool, sent } = setUp('fogRectangle')
+    tool.move(at(10, 10, true))
+    expect(tool.preview().fogBack).toBe(true)
+    tool.move(at(10, 10))
+    expect(tool.preview().fogBack).toBeUndefined()
+    tool.press(at(98, 2, true))
+    tool.move(at(2, 98, true))
+    tool.release(at(2, 98, true))
+    expect(sent).toEqual([{ type: 'addClearingStroke', stroke: { op: 'fog', kind: 'rectangle', x: 0, y: 0, width: 100, height: 100 } }])
+  })
+
+  it('Fog rectangle clears nothing for a drag with no width', () => {
+    const { tool, sent } = setUp('fogRectangle')
+    tool.press(at(0, 0))
+    tool.move(at(140, 10))
+    tool.release(at(140, 10))
+    expect(sent).toEqual([])
+  })
+
+  it('Fog brush paints along the drag, Off-Grid, at the brush size, and shows the brush outline', () => {
+    const { tool, sent } = setUp('fogBrush', { fogBrushFt: 7.5 })
+    tool.move(at(103, 107))
+    expect(tool.preview().lines).toEqual([{ points: [{ x: 103, y: 107 }], closed: true, radius: 75 }])
+    tool.press(at(103, 107))
+    tool.move(at(203, 107))
+    tool.move(at(303, 207))
+    expect(tool.draftClearing?.()).toEqual({ op: 'clear', kind: 'brush', points: [{ x: 103, y: 107 }, { x: 203, y: 107 }, { x: 303, y: 207 }], radius: 75 })
+    tool.release(at(303, 207))
+    expect(sent).toEqual([{ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'brush', points: [{ x: 103, y: 107 }, { x: 203, y: 107 }, { x: 303, y: 207 }], radius: 75 } }])
+    expect(tool.draftClearing?.()).toBeNull()
+  })
+
+  it('a click with the Fog brush stamps one circle of its size', () => {
+    const { tool, sent } = setUp('fogBrush')
+    tool.press(at(120, 130, true))
+    tool.move(at(121, 131, true))
+    tool.release(at(121, 131, true))
+    expect(sent).toEqual([{ type: 'addClearingStroke', stroke: { op: 'fog', kind: 'circle', centre: { x: 120, y: 130 }, radius: 50 } }])
   })
 })
 
