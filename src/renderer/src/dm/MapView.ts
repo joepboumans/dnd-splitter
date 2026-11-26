@@ -311,11 +311,6 @@ export class MapView {
     this.drawOverlays()
   }
 
-  /** The Map point at the centre of the DM's view. */
-  viewCentre(): Point {
-    return this.world.toLocal({ x: this.app.screen.width / 2, y: this.app.screen.height / 2 })
-  }
-
   /** The arrow keys with nothing selected: moves the DM's view `by` Squares (Calibration's Squares at the current zoom). */
   panBySquares(by: SquarePosition) {
     if (!this.model?.map || !this.ready) return

@@ -3,7 +3,7 @@ import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/libra
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -62,7 +62,6 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell picked in the Spell search goes back to its Effect Marker tool), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
-      { keys: 'Shift+F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
     ],
@@ -415,11 +414,6 @@ export function App() {
     [report, setSelection],
   )
 
-  /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
-  const centreOnMyView = useCallback(() => {
-    if (viewRef.current && modelRef.current?.map) dispatch({ type: 'centrePlayerViewport', centre: viewRef.current.viewCentre() })
-  }, [dispatch])
-
   const revertToPlayers = useCallback(() => {
     const unsent = modelRef.current?.unsent
     if (!unsent || unsent.count === 0) return
@@ -510,8 +504,6 @@ export function App() {
       } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
-      } else if (e.key.toLowerCase() === 'f' && e.shiftKey && !ctrl && !e.altKey) {
-        centreOnMyView()
       } else if ((e.key === '[' || e.key === ']') && !ctrl && !e.altKey && isFogTool(toolRef.current)) {
         setFogBrushFt((ft) => steppedFogBrush(ft, e.key === '[' ? -1 : 1))
       } else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !ctrl && !e.altKey && m?.map) {
@@ -538,7 +530,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, centreOnMyView, send, setSelection, toggleHelp, turn, groupSelected])
+  }, [dispatch, send, setSelection, toggleHelp, turn, groupSelected])
 
   useEffect(() => {
     if (!error) return
@@ -623,15 +615,6 @@ export function App() {
             title={`Revert\nRevert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
           >
             <RotateCcw size={18} />
-          </button>
-          <button
-            className="icon"
-            aria-label="Centre on my view"
-            disabled={!model?.map}
-            onClick={centreOnMyView}
-            title={`Centre on my view (Shift+F)\nCentre the Player Viewport on where you are looking. Players see it after your next Send.`}
-          >
-            <Locate size={18} />
           </button>
           {!tracker.open && model && !model.combat && (
             // With the tracker closed its header's Start combat is out of reach; Begin opens the tracker (ADR-0015).

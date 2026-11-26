@@ -6,7 +6,7 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 
 ## Using it
 
-The DM Screen has three parts. The top bar holds File, Player Screen, undo and redo, Revert, Centre on my view and
+The DM Screen has three parts. The top bar holds File, Player Screen, undo and redo, Revert and
 Send. The tool rail sits on the left. The right panel shows the selection if there is one, otherwise the active tool's
 options, otherwise the lists of Areas and Effect Markers. Hover a rail icon to see its name, shortcut and how to use it.
 The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists every shortcut and mouse control; Esc,
@@ -33,9 +33,9 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    or press F again for the round **Fog brush** (drag to paint, click for one circle, `[` and `]` for its size).
    Shift+drag brushes Fog back over these **Clearings**; it never fogs a revealed Area. **Fog everything** in the
    tool's panel removes them all. Clearings wait for Send like Reveal State.
-5. Move the Player Viewport with the **Player Viewport** tool (V) or the arrow keys. **Centre on my view** (Shift+F) jumps
-   it to where you are looking. Rotate it in the Player Viewport tool's options in the right panel. Set the Player
-   Display's diagonal in inches or cm in the **Player Screen** dialog (monitor icon). The default is 58 cm, about
+5. Move the Player Viewport with the **Player Viewport** tool (V) or the arrow keys. Rotate it in the Player Viewport
+   tool's options in the right panel. Set the Player Display's diagonal in inches or cm in the **Player Screen** dialog
+   (monitor icon). The default is 58 cm, about
    23 inches. The app detects the Player Display's resolution in physical panel pixels, ignoring the OS display
    scaling. Type another resolution to override it, or press **Use detected** to go back. When the Player Screen is
    Windowed, the app uses the typed resolution. These settings apply at once.
