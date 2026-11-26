@@ -573,7 +573,7 @@ export function idFromName(name: string): string {
 }
 
 /** `base`, or `base-2`, `base-3`… whichever is not taken yet. */
-function freeId(base: string, taken: Set<string>): string {
+export function freeId(base: string, taken: Set<string>): string {
   if (!taken.has(base)) return base
   for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`
 }

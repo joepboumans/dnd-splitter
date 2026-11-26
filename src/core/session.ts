@@ -248,6 +248,7 @@ const PREP_EDITS = new Set<Command['type']>([
   'setLegendaryActionsUsed',
   'setLairUsed',
   'addLairAction',
+  'addLairActions',
   'updateLairAction',
   'removeLairAction',
   'addCondition',
@@ -304,6 +305,8 @@ interface LairAction {
   id: string
   name: string
   text: string
+  /** The Lair Actions or Stat Block it was added from (ADR-0031), heading its group in the Lair; unset when typed. */
+  heading?: string
 }
 
 /**
@@ -476,6 +479,7 @@ const PROJECT_EDITS = new Set<Command['type']>([
   'setLegendaryActionsUsed',
   'setLairUsed',
   'addLairAction',
+  'addLairActions',
   'updateLairAction',
   'removeLairAction',
   'addCondition',
@@ -1274,6 +1278,14 @@ export class Session {
         if (this.prep.combat) this.joinLair(this.prep.combat)
         return { createdId: action.id }
       }
+      case 'addLairActions': {
+        const heading = command.heading.trim()
+        if (!heading) throw new Error('Lair actions added together need a heading')
+        const actions = command.actions.map((a) => ({ id: this.newId('lair-action'), ...lairActionText(a.name, a.text), heading }))
+        this.prep.lairActions.push(...actions)
+        if (this.prep.combat) this.joinLair(this.prep.combat)
+        return {}
+      }
       case 'updateLairAction': {
         const action = this.lairAction(command.lairActionId)
         Object.assign(action, lairActionText(command.name ?? action.name, command.text ?? action.text))
@@ -1999,8 +2011,14 @@ export class Session {
       const statBlock = this.statBlockOf(token)
       if (statBlock.lairActions?.length) groups.set(c.statBlockId, { name: statBlock.name, tokenId: token.id, actions: structuredClone(statBlock.lairActions) })
     }
-    const own = this.prep.lairActions.map(({ name, text }) => ({ name, text }))
-    return [...groups.values(), ...(own.length ? [{ name: null, tokenId: null, actions: own }] : [])]
+    // The Project's own: the typed ones, then each heading of those added from Lair Actions, in the order first added.
+    const own = new Map<string | null, LairView['groups'][number]>()
+    for (const { name, text, heading } of [...this.prep.lairActions].sort((a, b) => Number(!!a.heading) - Number(!!b.heading))) {
+      const key = heading ?? null
+      if (!own.has(key)) own.set(key, { name: key, tokenId: null, actions: [] })
+      own.get(key)!.actions.push({ name, text })
+    }
+    return [...groups.values(), ...own.values()]
   }
 
   /** Adds the one Lair at initiative 20 when it has lair actions to list, is not in the Combat yet and not left out. */

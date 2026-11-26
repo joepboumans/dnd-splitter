@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { areaEffectOfSpell, areaEffectsOf, spellCatalogue } from './areaEffects'
 import type { Spell } from './library'
-import { searchSpells, spellKey, spellTitle } from './spells'
+import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellFilterOptions, spellKey, spellTitle, type SpellFilters } from './spells'
 
 const names = (spells: { name: string }[]) => spells.map((s) => s.name)
 
@@ -54,6 +54,39 @@ describe('spellCatalogue', () => {
     expect(byName('Acid Wave', catalogue)).toMatchObject({ kind: 'library', size: 60 })
     expect(catalogue.filter((s) => s.name.toLowerCase() === 'fireball')).toEqual([{ ...library[1], kind: 'library' }])
     expect(catalogue.length).toBe(spellCatalogue().length + 1)
+  })
+})
+
+describe('the Spells filters (ADR-0031)', () => {
+  const spells = spellCatalogue([{ id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, damageType: 'acid', source: 'HB · page 3', concentration: true }])
+  const shown = (filters: Partial<SpellFilters>) => names(filterSpells(spells, { ...NO_SPELL_FILTERS, ...filters }))
+
+  it('marks a built-in Spell as from SRD 5.1, built in', () => {
+    expect(byName('Burning Hands', spells)?.source).toBe('SRD 5.1 (built-in)')
+  })
+
+  it('shows every Spell while no filter is on', () => {
+    expect(filterSpells(spells, NO_SPELL_FILTERS)).toEqual(spells)
+    expect(activeSpellFilterCount(NO_SPELL_FILTERS)).toBe(0)
+  })
+
+  it('keeps a Spell matching any pick of one filter, and only those matching every filter that is on', () => {
+    expect(shown({ shapes: ['cone'], damageTypes: ['fire'] })).toEqual(['Burning Hands'])
+    expect(shown({ shapes: ['line'], damageTypes: ['acid', 'lightning'] })).toEqual(['Acid Wave', 'Lightning Bolt'])
+    expect(shown({ sources: ['HB'] })).toEqual(['Acid Wave'])
+    expect(shown({ sources: ['HB'], concentration: [false] })).toEqual([])
+    expect(shown({ shapes: ['line'], damageTypes: ['acid', 'fire'], concentration: [true] })).toEqual(['Acid Wave', 'Wall of Fire'])
+    expect(activeSpellFilterCount({ ...NO_SPELL_FILTERS, shapes: ['line'], concentration: [true] })).toBe(2)
+  })
+
+  it('offers each Source group and damage type in the list, with how many Spells have it', () => {
+    const options = spellFilterOptions(spells)
+    expect(options.sources).toEqual([
+      { value: 'SRD 5.1 (built-in)', count: spells.length - 1 },
+      { value: 'HB', count: 1 },
+    ])
+    expect(options.damageTypes.find((o) => o.value === 'acid')).toEqual({ value: 'acid', count: 1 })
+    expect(options.shapes.map((o) => o.value)).toEqual(['cone', 'cube', 'cylinder', 'line', 'sphere'])
   })
 })
 

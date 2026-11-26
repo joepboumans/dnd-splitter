@@ -228,6 +228,44 @@ describe('the Lair Combatant', () => {
     expect(() => reopened.dispatch({ type: 'addLairAction', name: ' ', text: 'x' })).toThrow()
   })
 
+  it('Add to Lair copies Lair Actions into the Project, headed by their name, as one undo step (ADR-0031)', () => {
+    const session = arena([10])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'addLairAction', name: 'Fog', text: 'Fog fills the cave.' })
+    const crypt = [
+      { name: 'Grasping Hands', text: 'Hands burst from the floor.' },
+      { name: 'Chill', text: 'Cold.' },
+    ]
+    session.dispatch({ type: 'addLairActions', heading: 'Haunted Crypt', actions: crypt })
+    crypt[0]!.text = 'Changed in the Library afterwards.'
+    expect(session.dmModel().lairActions.map((a) => [a.heading ?? null, a.name])).toEqual([
+      [null, 'Fog'],
+      ['Haunted Crypt', 'Grasping Hands'],
+      ['Haunted Crypt', 'Chill'],
+    ])
+
+    session.dispatch({ type: 'startCombat' })
+    expect(combatant(session, 'Lair').lair!.groups).toEqual([
+      { name: null, tokenId: null, actions: [{ name: 'Fog', text: 'Fog fills the cave.' }] },
+      { name: 'Haunted Crypt', tokenId: null, actions: [{ name: 'Grasping Hands', text: 'Hands burst from the floor.' }, { name: 'Chill', text: 'Cold.' }] },
+    ])
+
+    // In Combat too; one undo takes the whole list back out.
+    session.dispatch({ type: 'addLairActions', heading: 'Swamp', actions: [{ name: 'Mire', text: 'Mud.' }] })
+    expect(combatant(session, 'Lair').lair!.groups.map((g) => g.name)).toEqual([null, 'Haunted Crypt', 'Swamp'])
+    session.dispatch({ type: 'undo' })
+    expect(combatant(session, 'Lair').lair!.groups.map((g) => g.name)).toEqual([null, 'Haunted Crypt'])
+    expect(Session.load(session.save()).dmModel().lairActions.map((a) => a.heading ?? null)).toEqual([null, 'Haunted Crypt', 'Haunted Crypt'])
+  })
+
+  it('Add to Lair brings in the Lair during Combat', () => {
+    const session = arena([10])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'addLairActions', heading: 'Adult Red Dragon', actions: [{ name: 'Magma Eruption', text: 'Magma.' }] })
+    expect(order(session)).toEqual(['Lair', 'Goblin 1'])
+  })
+
   it('a lair action typed during Combat brings in the Lair; removing the last lair action takes it out', () => {
     const session = arena([10])
     place(session, goblin, 150)
