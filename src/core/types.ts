@@ -319,6 +319,11 @@ export type Command =
   | { type: 'setLairUsed'; used: boolean }
   /** Adds a lair action of the place itself to the Project; it joins the Lair of every Combat. */
   | { type: 'addLairAction'; name: string; text: string }
+  /**
+   * Add to Lair (ADR-0031): copies Lair Actions from the Library, or a Stat Block's lair actions, into the Project's
+   * own, headed by `heading` (their name), as one undo step. Adding the same ones twice adds them twice.
+   */
+  | { type: 'addLairActions'; heading: string; actions: { name: string; text: string }[] }
   | { type: 'updateLairAction'; lairActionId: string; name?: string; text?: string }
   | { type: 'removeLairAction'; lairActionId: string }
   /**
@@ -547,11 +552,13 @@ export interface LairView {
   groups: { name: string | null; /** A Token of that Stat Block; null for the Project's own. */ tokenId: string | null; actions: StatBlockFeature[] }[]
 }
 
-/** A lair action the DM typed for the place itself, kept in the Project like PCs. */
+/** A lair action of the Project itself: typed by the DM for the place, or added from Lair Actions (ADR-0031). */
 export interface LairActionView {
   id: string
   name: string
   text: string
+  /** The name of the Lair Actions or Stat Block it was added from; unset when typed. */
+  heading?: string
 }
 
 /** When a Condition or Effect Marker ends: at the start or end of a Combatant's turn, `rounds` Rounds on (1: its next turn). */

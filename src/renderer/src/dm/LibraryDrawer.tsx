@@ -1,12 +1,11 @@
 import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { damageColour } from '../../../core/areaEffects'
 import { activeFilterCount, filterStatBlocks, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
-import { searchSpells, spellTitle } from '../../../core/spells'
-import type { LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
+import type { SpellFilters } from '../../../core/spells'
+import type { Dispatch, LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { SpellEditor } from './SpellEditor'
-import { spellSummary } from './spellSearch'
+import { LibraryLairActionsTab } from './LibraryLairActionsTab'
+import { LibrarySpellsTab } from './LibrarySpellsTab'
 import { StatBlockEditor } from './StatBlockEditor'
 import { FeatureTemplatesSection } from './FeatureTemplates'
 import { LibraryFiltersPanel } from './LibraryFiltersPanel'
@@ -16,21 +15,48 @@ import { prepareTokenImage } from './tokenImage'
 
 const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
+/** The Library drawer's tabs (ADR-0031); it reopens on the last one used until the app restarts. */
+export type LibraryTab = 'statBlocks' | 'spells' | 'lairActions'
+const TABS: { tab: LibraryTab; label: string }[] = [
+  { tab: 'statBlocks', label: 'Stat Blocks' },
+  { tab: 'spells', label: 'Spells' },
+  { tab: 'lairActions', label: 'Lair Actions' },
+]
+
 /**
  * The Library (ADR-0011) in a drawer on the right of the DM Screen, over the right panel (ADR-0015), so placed Tokens
- * show up in the Combat Tracker as they land: its Stat Blocks, searchable, with Reload and the
- * choice of folder. Place starts placing Tokens of a Stat Block on the Map.
+ * show up in the Combat Tracker as they land, with Reload and the choice of folder. Its tabs (ADR-0031): the Stat
+ * Blocks, where Place starts placing Tokens of one on the Map; every Spell, where Place starts placing one; and the
+ * Lair Actions, which Add to Lair copies into the Project.
  */
 export function LibraryDrawer({
   onClose,
+  tab,
+  onTabChange,
   filters,
   onFiltersChange,
+  spellFilters,
+  onSpellFiltersChange,
+  recentSpells,
+  casterName,
+  onPlaceSpell,
+  dispatch,
   onPlace,
   onLibraryChange,
   placingId,
   width,
 }: {
   onClose: () => void
+  tab: LibraryTab
+  onTabChange: (tab: LibraryTab) => void
+  /** The Spells filters, held by the DM Screen like the Library filters (ADR-0031). */
+  spellFilters: SpellFilters
+  onSpellFiltersChange: (filters: SpellFilters) => void
+  recentSpells: readonly string[]
+  /** Who a Spell placed now is cast from; null when it follows the mouse. */
+  casterName: string | null
+  onPlaceSpell: (spell: Spell) => void
+  dispatch: Dispatch
   /** The Library filters, held by the DM Screen so they survive closing the drawer (ADR-0023). */
   filters: LibraryFilters
   onFiltersChange: (filters: LibraryFilters) => void
@@ -51,9 +77,6 @@ export function LibraryDrawer({
   const [imageFailures, setImageFailures] = useState<Record<string, string>>({})
   /** The Stat Block being edited, 'new' while creating one, or null. */
   const [editing, setEditing] = useState<string | null>(null)
-  /** The Spell being edited, 'new' while creating one, or null (ADR-0022). */
-  const [editingSpell, setEditingSpell] = useState<string | null>(null)
-  const [selectedSpellId, setSelectedSpellId] = useState<string | null>(null)
   /** Bumped on every Reload, so an older Reload's image preparing stops. */
   const loadRound = useRef(0)
   useEffect(() => {
@@ -98,8 +121,6 @@ export function LibraryDrawer({
   const statBlocks = library ? filterStatBlocks(searchStatBlocks(library.statBlocks, query), filters) : []
   const filtered = query.trim() !== '' || activeFilterCount(filters) > 0
   const selected = library?.statBlocks.find((s) => s.id === selectedId) ?? null
-  const spells = library ? searchSpells(library.spells, query) : []
-  const selectedSpell = library?.spells.find((s) => s.id === selectedSpellId) ?? null
 
   /** Shows the Library after a change and selects the Stat Block it made or changed. */
   const afterEdit = (changed: LibraryView, id: string | null) => {
@@ -120,22 +141,8 @@ export function LibraryDrawer({
     else setError(response.error)
   }
 
-  /** Shows the Library after a Spell change and selects the Spell it made or changed. */
-  const afterSpellEdit = (changed: LibraryView, id: string | null) => {
-    setEditingSpell(null)
-    setSelectedSpellId(id)
-    show({ ok: true, library: changed })
-  }
-
-  const removeSpell = async (id: string) => {
-    const response = await api.deleteSpell(id)
-    if (response.ok) afterSpellEdit(response.library, null)
-    else setError(response.error)
-  }
-
-  if (library && !library.error && (editing || editingSpell)) {
-    const statBlock = editing && editing !== 'new' ? (library.statBlocks.find((s) => s.id === editing) ?? null) : null
-    const spell = editingSpell && editingSpell !== 'new' ? (library.spells.find((s) => s.id === editingSpell) ?? null) : null
+  if (library && !library.error && editing) {
+    const statBlock = editing !== 'new' ? (library.statBlocks.find((s) => s.id === editing) ?? null) : null
     return (
       <aside className="library-drawer" aria-label="Library" style={{ width }}>
         <header className="panel-title">
@@ -145,18 +152,14 @@ export function LibraryDrawer({
           </button>
         </header>
         <div className="library-body">
-          {editing ? (
-            <StatBlockEditor
-              key={editing}
-              statBlock={statBlock}
-              library={library}
-              onLibraryChange={(changed) => show({ ok: true, library: changed })}
-              onSaved={afterEdit}
-              onCancel={() => setEditing(null)}
-            />
-          ) : (
-            <SpellEditor key={editingSpell} spell={spell} onSaved={afterSpellEdit} onCancel={() => setEditingSpell(null)} />
-          )}
+          <StatBlockEditor
+            key={editing}
+            statBlock={statBlock}
+            library={library}
+            onLibraryChange={(changed) => show({ ok: true, library: changed })}
+            onSaved={afterEdit}
+            onCancel={() => setEditing(null)}
+          />
         </div>
       </aside>
     )
@@ -175,7 +178,7 @@ export function LibraryDrawer({
           <span className="muted small library-folder" title={library?.folder}>
             {library ? folderName(library.folder) : 'Loading…'}
           </span>
-          {library && !library.error && (
+          {library && !library.error && tab === 'statBlocks' && (
             <button className="icon" aria-label="New Stat Block" onClick={() => setEditing('new')} title="New Stat Block">
               <Plus size={16} />
             </button>
@@ -195,6 +198,30 @@ export function LibraryDrawer({
         {error && <p className="small error">{error}</p>}
         {library?.error && <p className="small error">{library.error}</p>}
         {library && !library.error && (
+          <div className="segmented library-tabs" role="tablist" aria-label="Library tabs">
+            {TABS.map((t) => (
+              <button key={t.tab} role="tab" aria-selected={t.tab === tab} className={t.tab === tab ? 'active' : ''} onClick={() => onTabChange(t.tab)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {library && !library.error && tab === 'spells' && (
+          <LibrarySpellsTab
+            library={library}
+            filters={spellFilters}
+            onFiltersChange={onSpellFiltersChange}
+            recentSpells={recentSpells}
+            casterName={casterName}
+            onPlace={onPlaceSpell}
+            onChanged={(changed) => show({ ok: true, library: changed })}
+            onError={setError}
+          />
+        )}
+        {library && !library.error && tab === 'lairActions' && (
+          <LibraryLairActionsTab library={library} dispatch={dispatch} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
+        )}
+        {library && !library.error && tab === 'statBlocks' && (
           <>
             <input type="search" placeholder="Search by name or type" aria-label="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
             <LibraryFiltersPanel statBlocks={library.statBlocks} filters={filters} onChange={onFiltersChange} />
@@ -246,30 +273,10 @@ export function LibraryDrawer({
               })}
             </ul>
             <LibraryTransfer onImported={(view) => show({ ok: true, library: view })} chosen={chosen} onChoose={setChosen} shownIds={statBlocks.map((s) => s.id)} />
-            <section className="library-spells" aria-label="Spells">
-              <div className="row">
-                <h3>{`Spells (${library.spells.length})`}</h3>
-                <button className="icon" aria-label="New Spell" onClick={() => setEditingSpell('new')} title="New Spell">
-                  <Plus size={16} />
-                </button>
-              </div>
-              {library.spells.length === 0 && <p className="muted small">No Spells of your own yet. Make one with + to find it in the Spell search.</p>}
-              <ul className="list library-spell-list">
-                {spells.map((spell) => (
-                  <li key={spell.id} className={spell.id === selectedSpellId ? 'selected' : undefined}>
-                    <span className="token-swatch" style={{ background: damageColour(spell.damageType) }} />
-                    <span className="name" onClick={() => setSelectedSpellId(spell.id === selectedSpellId ? null : spell.id)} title="Click to see the Spell">
-                      {spellTitle(spell, library.spells)}
-                    </span>
-                    <span className="muted small">{spellSummary(spell)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
             <FeatureTemplatesSection library={library} onChanged={(changed) => show({ ok: true, library: changed })} />
           </>
         )}
-        {library && library.entryErrors.length > 0 && (
+        {library && tab === 'statBlocks' && library.entryErrors.length > 0 && (
           <details className="small">
             <summary className="error">
               {library.entryErrors.length} entr{library.entryErrors.length === 1 ? 'y' : 'ies'} skipped
@@ -284,25 +291,7 @@ export function LibraryDrawer({
             </ul>
           </details>
         )}
-        {library && library.spellErrors.length > 0 && (
-          <details className="small">
-            <summary className="error">
-              {library.spellErrors.length} Spell{library.spellErrors.length === 1 ? '' : 's'} skipped
-            </summary>
-            <ul className="list compact">
-              {library.spellErrors.map((e) => (
-                <li key={e.index}>
-                  <span>{e.label}</span>
-                  <span className="muted">{e.message}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {selectedSpell && (
-          <SpellDetails spell={selectedSpell} onEdit={() => setEditingSpell(selectedSpell.id)} onDelete={() => void removeSpell(selectedSpell.id)} />
-        )}
-        {selected && (
+        {selected && tab === 'statBlocks' && (
           <StatBlockDetails
             statBlock={selected}
             warning={imageWarning(selected, imageFailures[selected.id])}
@@ -313,45 +302,6 @@ export function LibraryDrawer({
         )}
       </div>
     </aside>
-  )
-}
-
-function SpellDetails({ spell, onEdit, onDelete }: { spell: Spell; onEdit: () => void; onDelete: () => void }) {
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  useEffect(() => setConfirmDelete(false), [spell.id])
-  return (
-    <div className="library-details" aria-label={`${spell.name} Spell`}>
-      <div className="row">
-        <button onClick={onEdit} aria-label={`Edit ${spell.name}`} title="Edit this Spell">
-          <Pencil size={14} /> Edit
-        </button>
-        {confirmDelete ? (
-          <>
-            <button className="danger" onClick={onDelete}>
-              Delete {spell.name}
-            </button>
-            <button onClick={() => setConfirmDelete(false)}>Keep</button>
-          </>
-        ) : (
-          <button
-            className="danger icon"
-            onClick={() => setConfirmDelete(true)}
-            aria-label={`Delete ${spell.name}`}
-            title="Remove it from the Library; Effect Markers already placed keep their own copy"
-          >
-            <Trash2 size={14} />
-          </button>
-        )}
-      </div>
-      <h3>{spell.name}</h3>
-      {spell.source && <p className="muted small">{spell.source}</p>}
-      <p className="small">
-        {spellSummary(spell)}
-        {spell.duration ? ` · ${spell.duration}` : ''}
-        {spell.concentration ? ' · Concentration' : ''}
-      </p>
-      {spell.text && <p className="small spell-text">{spell.text}</p>}
-    </div>
   )
 }
 

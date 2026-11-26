@@ -21,15 +21,18 @@ const SIZE_HINTS: Record<AreaShape, string> = {
  */
 export function SpellEditor({
   spell,
+  builtIn = false,
   onSaved,
   onCancel,
 }: {
   /** The Spell to edit, or null for a new one. */
   spell: Spell | null
+  /** `spell` is a built-in one (ADR-0031): Save adds a Library copy with its name, which then replaces it. */
+  builtIn?: boolean
   onSaved: (library: LibraryView, id: string) => void
   onCancel: () => void
 }) {
-  const [draft, setDraft] = useState<SpellDraft>(() => (spell ? draftFromSpell(spell) : blankSpellDraft()))
+  const [draft, setDraft] = useState<SpellDraft>(() => (spell ? { ...draftFromSpell(spell), ...(builtIn ? { source: '' } : {}) } : blankSpellDraft()))
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<SpellDraft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -40,7 +43,7 @@ export function SpellEditor({
     setBusy(true)
     setSaveError(null)
     try {
-      const response = spell ? await api.updateSpell(spell.id, result.spell) : await api.createSpell(result.spell)
+      const response = spell && !builtIn ? await api.updateSpell(spell.id, result.spell) : await api.createSpell(result.spell)
       if (!response.ok) throw new Error(response.error)
       onSaved(response.library, response.id)
     } catch (error) {

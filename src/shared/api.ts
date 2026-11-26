@@ -3,6 +3,7 @@ import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { CustomCondition } from '../core/conditions'
+import type { LairActions } from '../core/libraryLairActions'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
@@ -80,6 +81,10 @@ export interface LibraryView {
   featureTemplateErrors: LibraryEntryError[]
   /** The DM's Custom Conditions (ADR-0025), suggested in every Project's Conditions editor. */
   customConditions: CustomCondition[]
+  /** The Library's own Lair Actions (ADR-0031), for the Lair of any Project. */
+  lairActions: LairActions[]
+  /** Lair Actions that were skipped, and why; `index` is the position in `lairActions` in library.json. */
+  lairActionErrors: LibraryEntryError[]
 }
 
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
@@ -148,6 +153,11 @@ export interface DndSplitterApi {
   /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
   updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
   deleteSpell(spellId: string): Promise<LibraryResponse>
+  /** Adds Lair Actions (their name and actions, no id) to the Library (ADR-0031). */
+  createLairActions(lairActions: Omit<LairActions, 'id'>): Promise<LibraryEditResponse>
+  /** Replaces Lair Actions' name and actions, keeping their id and any unknown fields. */
+  updateLairActions(id: string, lairActions: Omit<LairActions, 'id'>): Promise<LibraryEditResponse>
+  deleteLairActions(id: string): Promise<LibraryResponse>
   /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
   saveFeatureTemplate(index: number | null, entry: FeatureTemplate): Promise<LibraryResponse>
   deleteFeatureTemplate(index: number): Promise<LibraryResponse>
@@ -213,6 +223,9 @@ export const IPC = {
   createSpell: 'library:create-spell',
   updateSpell: 'library:update-spell',
   deleteSpell: 'library:delete-spell',
+  createLairActions: 'library:create-lair-actions',
+  updateLairActions: 'library:update-lair-actions',
+  deleteLairActions: 'library:delete-lair-actions',
   saveFeatureTemplate: 'library:save-feature-template',
   deleteFeatureTemplate: 'library:delete-feature-template',
   addCustomCondition: 'library:add-custom-condition',

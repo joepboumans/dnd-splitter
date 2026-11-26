@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
+import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -8,7 +9,7 @@ import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
-import { isFogTool, isMarkerTool, toolForKey, type Tool } from './tools/rail'
+import { isFogTool, toolForKey, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
 import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText, type Ask } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
@@ -24,7 +25,7 @@ import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
-import { LibraryDrawer } from './LibraryDrawer'
+import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
@@ -223,6 +224,9 @@ export function App() {
   const [libraryOpen, setLibraryOpen] = useState(false)
   /** The Library filters, kept while the drawer is closed and cleared when the app restarts (ADR-0023). */
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(NO_FILTERS)
+  /** The drawer's tab and the Spells filters, kept like the Library filters until the app restarts (ADR-0031). */
+  const [libraryTab, setLibraryTab] = useState<LibraryTab>('statBlocks')
+  const [spellFilters, setSpellFilters] = useState<SpellFilters>(NO_SPELL_FILTERS)
   /** Whether the Combat Tracker is open, and whether the DM closed it (ADR-0015). */
   const [tracker, setTracker] = useState(initialTrackerVisibility)
   /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
@@ -360,17 +364,16 @@ export function App() {
     setPlacingEffect({ effect, casterTokenId })
     setTool('area')
   }, [])
-  /** A Spell picked in the Spell search: placed from `spellCaster`, Esc going back to the Effect Marker tool. */
+  /** A Spell placed from the Spell search: placed from `spellCaster`, Esc going back to the tool used before. */
   const placeSpell = useCallback((spell: Spell) => {
-    const from = toolRef.current
-    if (!isMarkerTool(from)) return
+    // Placing another Spell while placing one keeps the tool Esc goes back to.
+    const from = toolRef.current === 'area' ? (placingEffectRef.current?.spell?.returnTo ?? 'select') : toolRef.current
     setPlacingEffect(pickSpell(spell, spellCaster(selectionRef.current, modelRef.current?.combat ?? null), from))
     setTool('area')
   }, [])
-  // The Library's Spells: read on start and again when an Effect Marker tool is picked or the Library drawer closes;
-  // while the drawer is open it passes up each Library it loads or changes, so Spells edited there are found at once.
+  // The Library's Spells: read on start and again when the Library drawer closes; while the drawer is open it passes
+  // up each Library it loads or changes, so Spells edited there are found at once.
   const libraryChanged = useCallback((library: LibraryView) => setLibrarySpells(library.spells), [])
-  const markerToolActive = isMarkerTool(tool)
   useEffect(() => {
     if (libraryOpen) return
     let current = true
@@ -380,7 +383,7 @@ export function App() {
     return () => {
       current = false
     }
-  }, [libraryOpen, markerToolActive])
+  }, [libraryOpen])
   // Leaving the Place Token tool drops the picked Stat Block.
   useEffect(() => {
     if (tool !== 'token') setPlacing(null)
@@ -590,6 +593,8 @@ export function App() {
   const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
   const selectedMarker = model?.effectMarkers.find((m) => m.id === selection.markerId)
+  const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
+  const casterName = caster ? caster.name || caster.label : null
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
   /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
@@ -733,8 +738,6 @@ export function App() {
                   placing={placing}
                   newAreaInverse={newAreaInverse}
                   setNewAreaInverse={setNewAreaInverse}
-                  librarySpells={librarySpells}
-                  onPickSpell={placeSpell}
                   onAddMapPiece={addMapPiece}
                   setTool={setTool}
                   fogBrushFt={fogBrushFt}
@@ -752,8 +755,16 @@ export function App() {
               {resizer('libraryDrawer')}
               <LibraryDrawer
                 onClose={() => setLibraryOpen(false)}
+                tab={libraryTab}
+                onTabChange={setLibraryTab}
                 filters={libraryFilters}
                 onFiltersChange={setLibraryFilters}
+                spellFilters={spellFilters}
+                onSpellFiltersChange={setSpellFilters}
+                recentSpells={model?.recentSpells ?? []}
+                casterName={casterName}
+                onPlaceSpell={placeSpell}
+                dispatch={dispatch}
                 onLibraryChange={libraryChanged}
                 onPlace={(s) => void placeFromLibrary(s)}
                 placingId={placing?.statBlock.id ?? null}

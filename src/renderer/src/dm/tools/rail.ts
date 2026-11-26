@@ -23,7 +23,7 @@ export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone
 /** The icon for each kind of Effect Marker, on the rail and wherever a marker is listed. */
 export const MARKER_ICONS: Record<EffectKind, LucideIcon> = { sphere: Circle, cone: Cone, line: Minus, cube: Box }
 
-const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Then it is back to Select with the new marker selected; hold Alt as you let go to keep the tool. Or search a Spell below and pick it to place its area. Esc returns to Select.'
+const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Then it is back to Select with the new marker selected; hold Alt as you let go to keep the tool. To place a Spell, find it in the Spells tab of the Library (L). Esc returns to Select.'
 
 /** The Fog tool, on the rail as its Fog rectangle mode, the one it starts in. */
 const FOG_INFO: ToolInfo = {
@@ -78,13 +78,13 @@ const PLACE_TOKEN: ToolInfo = {
 
 /**
  * Placing an area is not on the rail either: it starts from a "place" button on a Token's Stat Block (ADR-0013) or from
- * a Spell picked in the Spell search (ADR-0022).
+ * a Spell placed from the Spell search in the Library drawer (ADR-0022, ADR-0031).
  */
 const PLACE_AREA: ToolInfo = {
   tool: 'area',
   name: 'Place Area',
   key: '',
-  hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels, back to the Effect Marker tool when it started from the Spell search.',
+  hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels, back to the tool you were using when it started from the Spell search.',
 }
 
 export function railToolInfo(tool: Tool): ToolInfo {
