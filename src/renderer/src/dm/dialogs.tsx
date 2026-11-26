@@ -50,11 +50,13 @@ export const useAsk = () => useContext(AskContext)
 
 /**
  * The in-app replacement for the native confirm pop-up: after a native pop-up, Electron on Linux stops turning keystrokes into text
- * (#139). Enter confirms, Esc or a click outside cancels. It keeps the keyboard to itself while open, so the DM
- * Screen's shortcuts are off, and gives focus back to whatever had it.
+ * (#139). Enter confirms, or cancels with focus on Cancel; Esc or a click outside cancels; Tab stays on its two
+ * buttons. It keeps the keyboard to itself while open, so the DM Screen's shortcuts are off, and gives focus back to
+ * whatever had it.
  */
 export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: string; confirmLabel: string; onAnswer: (ok: boolean) => void }) {
   const confirmButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
   const answer = useRef(onAnswer)
   answer.current = onAnswer
   useEffect(() => {
@@ -63,10 +65,16 @@ export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: 
     // Capture phase, and every key stops here, so none reaches the DM Screen's shortcuts.
     const onKey = (e: KeyboardEvent) => {
       e.stopPropagation()
+      const buttons = [confirmButton.current, cancelButton.current]
       if (e.key === 'Enter') {
         e.preventDefault()
-        answer.current(true)
+        answer.current(document.activeElement !== cancelButton.current)
       } else if (e.key === 'Escape') answer.current(false)
+      else if (e.key === 'Tab') {
+        // Focus trap: Tab and Shift+Tab only go between the two buttons.
+        e.preventDefault()
+        buttons[document.activeElement === buttons[0] ? 1 : 0]?.focus()
+      }
     }
     window.addEventListener('keydown', onKey, true)
     return () => {
@@ -83,7 +91,9 @@ export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: 
             <button ref={confirmButton} className="danger" onClick={() => onAnswer(true)}>
               {confirmLabel}
             </button>
-            <button onClick={() => onAnswer(false)}>Cancel</button>
+            <button ref={cancelButton} onClick={() => onAnswer(false)}>
+              Cancel
+            </button>
           </div>
         </div>
       </div>
