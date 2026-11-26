@@ -628,6 +628,19 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
+  ipcMain.handle(IPC.createLairActions, (_event, lairActions: unknown) => libraryEdit((store) => store.addLairActions(lairActions)))
+  ipcMain.handle(IPC.updateLairActions, (_event, id: string, lairActions: unknown) =>
+    libraryEdit((store) => {
+      store.updateLairActions(id, lairActions)
+      return id
+    }),
+  )
+  ipcMain.handle(IPC.deleteLairActions, (_event, id: string) =>
+    libraryCall(() => {
+      libraryStore().deleteLairActions(id)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
   ipcMain.handle(IPC.saveFeatureTemplate, (_event, index: number | null, entry: unknown) =>
     libraryCall(() => {
       libraryStore().saveFeatureTemplate(index, entry)

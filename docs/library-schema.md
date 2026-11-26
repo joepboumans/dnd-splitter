@@ -95,8 +95,9 @@ duration afterwards, ending at the start or end of a chosen Combatant's turn, li
 
 ## Spells
 
-Next to the `statBlocks` list, `library.json` may hold a `spells` list of the DM's own Spells (ADR-0022), found by the
-Spell search together with the built-in SRD 5.1 spells. A Library without `spells` has none. For example:
+Next to the `statBlocks` list, `library.json` may hold a `spells` list of the DM's own Spells (ADR-0022), listed in the
+Library drawer's Spells tab and found by its Spell search together with the built-in SRD 5.1 spells (ADR-0031), which
+show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Library Spell with its name. A Library without `spells` has none. For example:
 
 ```json
 "spells": [
@@ -122,6 +123,27 @@ added without a schema version change, as optional fields an older app keeps whe
 rewrites the file. An Effect Marker placed from a Spell is a copy: editing or deleting the Spell later does not change
 markers already on the Map.
 
+## Lair Actions
+
+Next to the `statBlocks` list, `library.json` may hold a `lairActions` list (ADR-0031): named lists of lair actions,
+such as "Haunted Crypt", shared by every Project and shown in the Library drawer's Lair Actions tab. A Library
+without `lairActions` has none. For example:
+
+```json
+"lairActions": [
+  { "id": "haunted-crypt", "name": "Haunted Crypt", "actions": [{ "name": "Grasping Hands", "text": "Hands burst from the floor; DC 13 Str save or restrained." }] }
+]
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `id` | yes | Unique among the Library's Lair Actions. The app makes one from the name, such as `haunted-crypt`. |
+| `name` | yes | Heads the actions in the Lair once added. |
+| `actions` | yes | A list of `{ "name", "text" }`, in the order the Lair lists them; each needs a `name`. |
+
+They were added without a schema version change; other fields are kept when the app rewrites the file. Add to Lair
+copies the actions into the Project, headed by the name, so editing or deleting them later never changes a Project.
+
 ## Editing in the app
 
 The Library drawer creates, edits, duplicates and deletes Stat Blocks. The app writes `library.json` safely (a
@@ -142,7 +164,7 @@ again.
 ## Errors
 
 A Stat Block with a missing or wrong field is skipped and listed under the panel's "skipped" note with the reason.
-The other Stat Blocks still load. A bad Spell or Feature Template is skipped the same way. A Feature whose `template` is wrong is kept as plain text, without the template, and listed under the same note. A `spells` field that is not a list, or a file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
+The other Stat Blocks still load. A bad Spell, Feature Template or Lair Actions entry is skipped the same way. A Feature whose `template` is wrong is kept as plain text, without the template, and listed under the same note. A `spells` field that is not a list, or a file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
 instead of the list.
 
 ## Import and export

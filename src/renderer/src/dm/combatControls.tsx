@@ -230,6 +230,7 @@ export function LairActionList({ lairActions, dispatch, canAddLair, open }: { la
         <ul className="list compact" aria-label="Lair actions of this place">
           {lairActions.map((a) => (
             <li key={a.id}>
+              {a.heading && <span className="muted small lair-action-heading">{a.heading}</span>}
               <input
                 key={a.name}
                 className="lair-action-name"

@@ -71,7 +71,7 @@ flowchart LR
 - A Project saves to one self-contained `.dndsplit` file (ADR-0005) holding one or more Maps and the parts they
   share, such as Combat and the PCs (ADR-0029). Autosave is debounced by 800 ms; an unsaved
   Project autosaves to `userData/unsaved/` so it never overwrites another Project.
-- The Library lives outside any Project: `library.json` (Stat Blocks, Spells, Feature Templates, Custom Conditions)
+- The Library lives outside any Project: `library.json` (Stat Blocks, Spells, Feature Templates, Custom Conditions, Lair Actions)
   plus `images/`. A Project file carries its own copies of the Stat Blocks, Token Images and Custom Conditions its
   Tokens and Combatants use (ADR-0011, ADR-0012, ADR-0025).
 
@@ -554,7 +554,7 @@ only stateful object.
 - **Entrypoints:** `index.ts` (barrel for main: `Session`, `grid`, `types`, `tableScale`, `mapSize`, `backdrop`,
   `FORMAT_VERSION`), `session.ts` (`Session`: dispatch, undo/redo, Send, Revert, `dmModel()`/`playerModel()`,
   `save()`/`load()`, the Maps of a Project and Move to Map), `types.ts` (the `Command` union and both screen models),
-  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `converters`, `library`, `libraryCustomConditions` and `open5eWeb` directly; renderers
+  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `converters`, `library`, `libraryCustomConditions`, `libraryLairActions` and `open5eWeb` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -564,7 +564,7 @@ The Electron main process: the only owner of OS resources (windows, screens, dia
 place that constructs a `Session`. It marshals between core and the renderers through IPC.
 
 - **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
-  settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions),
+  settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions),
   `displays.ts` and `identify.ts`.
 - **Imports:** core, shared. **Imported by:** nothing.
 
