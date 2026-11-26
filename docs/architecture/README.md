@@ -165,7 +165,8 @@ flowchart TB
   the `DndSplitterApi` exposed by `src/preload/index.ts` and typed in `src/shared/api.ts`. The renderers also import
   `shared/api.ts` for its types, never for runtime calls.
 - **Preload** is a thin bridge: each `DndSplitterApi` method maps to one `ipcRenderer.invoke`, `send` or `on`, using
-  the channel names in `shared/api.ts`. No domain logic.
+  the channel names in `shared/api.ts`. The one property, `initialAppearance`, is a `sendSync` read once at load so
+  the Theme is on the page before its first paint. No domain logic.
 - **Core** is pure TypeScript shared by main and the renderers, with no IO: images arrive as bytes on commands, and
   persistence is bytes in and out of `projectFile.ts`.
 
@@ -196,7 +197,7 @@ flowchart LR
   end
 
   subgraph state["Session state"]
-    prep["Live DM state<br/>prep (every Map), open Map,<br/>each Map's reveal and viewport, display"]
+    prep["Live DM state<br/>prep (every Map), open Map,<br/>each Map's reveal, Clearings and viewport, display"]
     sent["Each Map's last Send, and the shown Map<br/>(null until first Send = player black)"]
   end
 
@@ -240,7 +241,7 @@ Each kind of command takes its own path:
 
 | Command kind | Examples | Player Screen | Autosave / Undo |
 | --- | --- | --- | --- |
-| Prep edit | Map Pieces, Areas, Tokens, Token Paths, viewport, grid overlay, Move to Map (`moveTokenToMap`) | Unchanged until `send` | Autosaved; most prep edits are undoable (Reveal State is not). |
+| Prep edit | Map Pieces, Areas, Clearings (`addClearingStroke`, `fogEverything`), Tokens, Token Paths, viewport, grid overlay, Move to Map (`moveTokenToMap`) | Unchanged until `send` | Autosaved; most prep edits are undoable (Reveal State is not). |
 | Map tabs | `addMap`, `renameMap`, `reorderMaps`, `removeMap`, `openMap` | Unchanged; a deleted shown Map stays up, with its Effect Markers, until `send` | Autosaved; undoable except `openMap`, which is no edit and never an Unsent Change. |
 | Send | `send` | Publishes the open Map's snapshot and makes it the shown Map; black ends | Autosaved; not an Undo step. |
 | Live Effect Marker | `showInProgressEffectMarker` | Player model only, at pointer rate | Neither saved nor undoable while dragging. |
@@ -284,7 +285,7 @@ sequenceDiagram
   Main-->>DM: model:dm (live DM state, Unsent Changes)
   Main-->>DM: app:status (dirty)
   Main-->>Player: model:player
-  Note over Player: Built from the shown Map's last Send, so Map,<br/>Areas, Tokens and viewport do not change.<br/>Its Effect Markers and Combat stay live.
+  Note over Player: Built from the shown Map's last Send, so Map,<br/>Areas, Clearings, Tokens and viewport do not change.<br/>Its Effect Markers and Combat stay live.
 
   Note over DM,Player: Send
   DM->>Preload: dispatch({ type: 'send' })
