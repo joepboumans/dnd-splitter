@@ -10,8 +10,9 @@ import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, isMarkerTool, toolForKey, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText, type Ask } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
+import { trackFieldUndo, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
@@ -59,8 +60,8 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'General',
     rows: [
       { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
-      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint' },
-      { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
+      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
+      { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell picked in the Spell search goes back to its Effect Marker tool), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
@@ -240,6 +241,9 @@ export function App() {
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
+  /** The question in the in-app confirm dialog (#139), with how to answer it. */
+  const [asking, setAsking] = useState<{ question: string; confirmLabel: string; answer: (ok: boolean) => void } | null>(null)
+  const ask = useCallback<Ask>((question, confirmLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, answer: resolve })), [])
   openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
@@ -414,12 +418,12 @@ export function App() {
     [report, setSelection],
   )
 
-  const revertToPlayers = useCallback(() => {
+  const revertToPlayers = useCallback(async () => {
     const unsent = modelRef.current?.unsent
     if (!unsent || unsent.count === 0) return
     const changes = `${unsent.count} Unsent Change${unsent.count === 1 ? '' : 's'}`
-    if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
-  }, [dispatch])
+    if (await ask(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`, 'Revert')) dispatch({ type: 'revert' })
+  }, [dispatch, ask])
 
   /**
    * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn banner shows the new turn, and the Detail
@@ -440,6 +444,19 @@ export function App() {
     if (canSend(modelRef.current, statusRef.current)) dispatch({ type: 'send' })
   }, [dispatch])
 
+  /** The Project undo or redo. While a Path is being drawn, undo takes back its last waypoint instead (ADR-0026). */
+  const projectUndo = useCallback(
+    (step: UndoStep) => {
+      if (step === 'undo' && viewRef.current?.undoDraft()) return
+      dispatch({ type: step })
+    },
+    [dispatch],
+  )
+
+  // Ctrl+Z in a text field: the field's own undo first, then the Project undo (#139). The Start combat screen keeps
+  // the keyboard to itself, so there it stops at the field.
+  useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && projectUndo(step)), [projectUndo])
+
   // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -452,12 +469,10 @@ export function App() {
       const arrow = arrowMove(e.key, toolRef.current, selectionRef.current)
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        // While a Path is being drawn, undo takes back its last waypoint (ADR-0026).
-        if (!e.shiftKey && viewRef.current?.undoDraft()) return
-        dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
+        projectUndo(e.shiftKey ? 'redo' : 'undo')
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
-        dispatch({ type: 'redo' })
+        projectUndo('redo')
       } else if (e.key === 'Escape') {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const drawingPath = toolRef.current === 'path' && !!viewRef.current?.hasWorkInProgress()
@@ -530,7 +545,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, send, setSelection, toggleHelp, turn, groupSelected])
+  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected])
 
   useEffect(() => {
     if (!error) return
@@ -580,6 +595,7 @@ export function App() {
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
 
   return (
+    <AskContext.Provider value={ask}>
     <div className="app">
       <header className="toolbar">
         <div className="tools">
@@ -770,6 +786,16 @@ export function App() {
           onClose={() => setStackPicker(null)}
         />
       )}
+      {asking && (
+        <ConfirmDialog
+          question={asking.question}
+          confirmLabel={asking.confirmLabel}
+          onAnswer={(ok) => {
+            setAsking(null)
+            asking.answer(ok)
+          }}
+        />
+      )}
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
@@ -777,5 +803,6 @@ export function App() {
         </div>
       )}
     </div>
+    </AskContext.Provider>
   )
 }

@@ -9,6 +9,7 @@ import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from
 import type { AreaView, DmScreenModel, EffectMarkerView, MapPieceView, Point, Rotation } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
+import { useAsk } from './dialogs'
 import { ColourField, NumberField } from './fields'
 import { Panel } from './Panel'
 import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selection } from './selectTool'
@@ -519,6 +520,7 @@ function RevealToggle({ area, dispatch }: { area: AreaView; dispatch: Dispatch }
 
 function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmScreenModel; area: AreaView; dispatch: Dispatch; drawTarget: DrawTargetInfo | null; onClose: () => void }) {
   const [renaming, setRenaming] = useState(false)
+  const ask = useAsk()
   const title = renaming ? (
     <input
       autoFocus
@@ -553,7 +555,7 @@ function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmSc
       <DrawTarget target={drawTarget} />
       <div className="row wrap">
         <button onClick={() => setRenaming(true)}>Rename</button>
-        <button className="danger" onClick={() => confirm(`Delete the Area “${area.name}”? (Undo with Ctrl+Z)`) && dispatch({ type: 'removeArea', areaId: area.id })}>
+        <button className="danger" onClick={async () => (await ask(`Delete the Area “${area.name}”? (Undo with Ctrl+Z)`, 'Delete')) && dispatch({ type: 'removeArea', areaId: area.id })}>
           Delete Area
         </button>
       </div>

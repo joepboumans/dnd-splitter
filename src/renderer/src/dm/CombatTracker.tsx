@@ -9,6 +9,7 @@ import { FriendlyToggle, HpBox, HpReadout, InitiativeField, LairActionList, lair
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
+import { useAsk } from './dialogs'
 import { DragGrip } from './DragGrip'
 import { useRowDrag, type LineProps } from './rowDrag'
 import { mapToOpen, type Selection } from './selectTool'
@@ -131,6 +132,7 @@ function TrackerHeader({
   onClose,
 }: Pick<CombatTrackerProps, 'model' | 'dispatch' | 'onTurn' | 'onStartCombat' | 'onGroup' | 'canGroup' | 'onClose'>) {
   const { combat } = model
+  const ask = useAsk()
   return (
     <header className="tracker-header" role="toolbar" aria-label="Combat Tracker controls">
       {combat && (
@@ -183,7 +185,7 @@ function TrackerHeader({
           </button>
         )}
         {combat ? (
-          <button className="danger" onClick={() => confirm('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)') && dispatch({ type: 'endCombat' })}>
+          <button className="danger" onClick={async () => (await ask('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)', 'End combat')) && dispatch({ type: 'endCombat' })}>
             End combat
           </button>
         ) : (

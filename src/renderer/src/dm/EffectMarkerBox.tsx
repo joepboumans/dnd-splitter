@@ -3,7 +3,7 @@ import { Clock, Eye, EyeOff, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 import { useRef, useState, type RefObject } from 'react'
 import type { CombatView, EffectMarkerChanges, EffectMarkerView, TurnDuration } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { ColourField, NumberField } from './fields'
+import { ColourField, NumberField, TextField } from './fields'
 import { MapBox } from './MapBox'
 import { useCloseOutside } from './MoveToMap'
 import { MARKER_NAMES } from './tools/rail'
@@ -22,15 +22,7 @@ export function EffectMarkerBox({ marker: m, combat, mapWidth, dispatch, onClose
         <span className="muted" title={`Origin at the ${ORIGIN[m.kind]}. Drag it on the Map to move it.`}>
           {MARKER_NAMES[m.kind]}
         </span>
-        <input
-          key={m.label}
-          className="map-box-label"
-          aria-label="Label"
-          defaultValue={m.label}
-          placeholder="Label, e.g. Fireball"
-          onBlur={(e) => e.target.value !== m.label && update({ label: e.target.value })}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        />
+        <TextField className="map-box-label" aria-label="Label" value={m.label} placeholder="Label, e.g. Fireball" onCommit={(label) => void update({ label })} />
         <button
           className={`icon player-visibility ${m.hiddenFromPlayers ? 'hidden' : ''}`}
           title={m.hiddenFromPlayers ? 'Hidden from players: click to show' : 'Shown to players: click to hide'}

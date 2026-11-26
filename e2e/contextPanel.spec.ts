@@ -43,7 +43,11 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await expect(region('Areas')).toHaveCount(0)
     await area.getByRole('button', { name: 'Reveal Crypt' }).click()
     await expect(area.getByRole('button', { name: 'Hide Crypt' })).toBeVisible()
-    await expect(area.getByRole('button', { name: 'Delete Area' })).toBeVisible()
+    // Delete Area asks in the in-app dialog (#139); Cancel keeps the Area.
+    await area.getByRole('button', { name: 'Delete Area' }).click()
+    await expect(dm.getByRole('alertdialog')).toContainText('Delete the Area “Crypt”?')
+    await dm.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(dm.getByRole('alertdialog')).toHaveCount(0)
     await expect(area.getByRole('list', { name: 'Shapes' }).getByRole('listitem')).toHaveCount(1)
     await area.getByRole('button', { name: 'Rename' }).click()
     await area.getByRole('textbox', { name: 'Area name' }).fill('Old crypt')

@@ -8,7 +8,7 @@ import type { Dispatch } from '../../../shared/api'
 import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, UsedTick } from './combatControls'
 import type { DetailView } from './combatTrackerRules'
 import { ConditionChips, ConditionEditor } from './ConditionsEditor'
-import { ColourField } from './fields'
+import { ColourField, TextField } from './fields'
 import { MoveToMapButton } from './MoveToMap'
 import { Panel } from './Panel'
 import { StatBlockView } from './StatBlockView'
@@ -115,27 +115,19 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
       <div className="token-fields">
         <label className="field">
           <span>Name</span>
-          <input
-            key={`name-${token.name}`}
-            defaultValue={token.name}
-            aria-label="Token name"
-            onBlur={(e) => e.target.value.trim() && e.target.value !== token.name && update({ name: e.target.value })}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-          />
+          <TextField value={token.name} aria-label="Token name" onCommit={(name) => (name.trim() ? void update({ name }) : false)} />
         </label>
         <label className="field" title="The short name players see on the Token">
           <span>Token Label</span>
-          <input
-            key={`label-${token.label}`}
-            defaultValue={token.label}
+          <TextField
+            value={token.label}
             aria-label="Token Label"
             maxLength={6}
-            onBlur={(e) => {
-              const label = e.target.value.trim()
-              if (!label) e.target.value = token.label
-              else if (label !== token.label) update({ label })
+            onCommit={(text) => {
+              const label = text.trim()
+              if (!label) return false
+              if (label !== token.label) update({ label })
             }}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
         </label>
         <label className="field">
