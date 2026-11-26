@@ -2,13 +2,17 @@ import { expect, test, type Page } from '@playwright/test'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-/** A new Project with two Goblins in Combat, all revealed; returns the detail window of the Goblin whose turn it is. */
+/**
+ * A new Map with two Goblins in Combat, all revealed; returns the detail window of the Goblin whose turn it is. Importing
+ * into a Project with Maps adds a Map (ADR-0029), so any earlier Combat ends first.
+ */
 async function newFight(dm: Page, name: string) {
   const png = [...solidPng(700, 700, [60, 90, 60])]
   await dm.evaluate(
     async ({ bytes, name }) => {
       const api = window.dndSplitter
       const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'endCombat' })
       await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
       const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
@@ -28,7 +32,7 @@ async function newFight(dm: Page, name: string) {
   return { detail, active }
 }
 
-test('a Custom Condition named in one Project is suggested in the next, and can be forgotten', () =>
+test('a Custom Condition named in one Combat is suggested on the next Map, and can be forgotten', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
 
@@ -42,7 +46,7 @@ test('a Custom Condition named in one Project is suggested in the next, and can 
     await expect(chip).toHaveAttribute('title', /Cursed by the warlock/)
     await expect(chip).not.toHaveAttribute('title', /DM only/)
 
-    // In a new Project, typing shows it; Down highlights it and Enter puts it on.
+    // On another Map, typing shows it; Down highlights it and Enter puts it on.
     const second = await newFight(dm, 'Keep')
     const box = second.detail.getByRole('textbox', { name: `New Custom Condition on ${second.active}` })
     await box.fill('he')
