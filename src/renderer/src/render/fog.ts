@@ -86,8 +86,8 @@ export class FogLayer {
   /** The Clearings (ADR-0030): their strokes replayed in order, white where cleared, into `clearingTexture`. */
   private readonly clearingScene = new Container()
   private clearingTexture: RenderTexture | null = null
-  /** The Clearings as one more hole, blurred with the Areas' so they get the same Soft Edge. */
-  private readonly clearingHole = new Sprite()
+  /** The Clearings as one sprite in the hole layer, blurred with the Areas so they get the same Soft Edge. */
+  private readonly clearingMask = new Sprite()
   private clearingsKey = ''
   private clearingsDirty = false
   private maskTexture: RenderTexture | null = null
@@ -127,7 +127,7 @@ export class FogLayer {
     private readonly fadeMs = mode === 'player' ? 1000 : 0,
   ) {
     this.holeLayer.filters = [this.holeBlur]
-    this.holeLayer.addChild(this.clearingHole)
+    this.holeLayer.addChild(this.clearingMask)
     this.maskScene.addChild(this.cover, this.holeLayer)
     this.mapCut.blendMode = 'erase'
     this.outsideScene.addChild(this.outsideCover)
@@ -183,9 +183,9 @@ export class FogLayer {
     this.clearingTexture = RenderTexture.create({ width: this.maskTexture.width, height: this.maskTexture.height })
     this.clearingScene.scale.copyFrom(this.maskScene.scale)
     this.clearingScene.position.copyFrom(this.maskScene.position)
-    this.clearingHole.texture = this.clearingTexture
-    this.clearingHole.position.set(x, y)
-    this.clearingHole.scale.set(1 / this.maskScale)
+    this.clearingMask.texture = this.clearingTexture
+    this.clearingMask.position.set(x, y)
+    this.clearingMask.scale.set(1 / this.maskScale)
     this.clearingsDirty = true
     for (const hole of this.holes.values()) this.drawInverse(hole)
     this.updateSoftEdge()
@@ -214,7 +214,7 @@ export class FogLayer {
   /** The blur is in mask texels. Inverse Areas bake the Soft Edge into their regions, so those are redrawn too. */
   private updateSoftEdge() {
     setSoftEdgeWidth(this.holeBlur, this.softEdgePx * this.maskScale)
-    this.clearingHole.blendMode = holeBlend(this.holeBlur)
+    this.clearingMask.blendMode = holeBlend(this.holeBlur)
     for (const hole of this.holes.values()) {
       if (hole.region) this.drawInverse(hole)
       else hole.display.blendMode = holeBlend(this.holeBlur)
