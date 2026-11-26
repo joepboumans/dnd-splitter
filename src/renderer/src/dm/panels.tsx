@@ -10,7 +10,7 @@ import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, Ma
 import type { Dispatch } from '../../../shared/api'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { useAsk } from './dialogs'
-import { ColourField, NumberField } from './fields'
+import { ColourField, NumberField, TextField } from './fields'
 import { MarkerDuration } from './MarkerDuration'
 import { Panel } from './Panel'
 import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selection } from './selectTool'
@@ -663,7 +663,7 @@ function EffectMarkerPanel({ marker, combat, dispatch, onClose }: { marker: Effe
       </label>
       <label className="field">
         <span>Label</span>
-        <input defaultValue={marker.label} placeholder="e.g. Fireball" onBlur={(e) => e.target.value !== marker.label && update({ label: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+        <TextField value={marker.label} aria-label="Label" placeholder="e.g. Fireball" onCommit={(label) => void update({ label })} />
       </label>
       <label className="check">
         <input type="checkbox" checked={marker.hiddenFromPlayers} onChange={(e) => update({ hiddenFromPlayers: e.target.checked })} />
