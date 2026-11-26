@@ -32,6 +32,10 @@ _Avoid_: Reset, discard, rollback
 A small box that floats centred at the bottom of the Map on the DM Screen, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
 _Avoid_: Popup, toolbar, HUD, floating panel, bar
 
+**Theme**:
+The colours of the DM Screen's own controls: its panels, text, buttons and accents. It never colours the Map, the Fog, the Player Screen, or colours that carry meaning, such as health, damage types, PC colours, Conditions and Tokens. Each computer keeps its own Theme. The DM picks a ready-made Theme (Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
+_Avoid_: Skin, colour scheme, style, background
+
 **Player Display**:
 The physical monitor, laid flat on the table, that the Player Screen runs Fullscreen on. The DM picks it in the Player Screen settings, and it is remembered.
 _Avoid_: Second monitor, table screen
