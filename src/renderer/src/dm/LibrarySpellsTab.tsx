@@ -1,10 +1,11 @@
-import { MapPin, Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { MapPin, Pencil, Plus, SlidersHorizontal } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { damageColour, spellCatalogue, type CatalogueSpell } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellFilterOptions, spellKey, spellTitle, type SpellFilters } from '../../../core/spells'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { Checklist } from './LibraryFiltersPanel'
 import { SpellEditor } from './SpellEditor'
 import { spellSummary } from './spellSearch'
@@ -183,8 +184,6 @@ function SpellFiltersPanel({ spells, filters, onChange }: { spells: readonly Spe
 }
 
 function SpellDetails({ spell, onEdit, onDelete }: { spell: CatalogueSpell; onEdit: () => void; onDelete: () => void }) {
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  useEffect(() => setConfirmDelete(false), [spell.id])
   const builtIn = spell.kind === 'srd'
   return (
     <div className="library-details" aria-label={`${spell.name} Spell`}>
@@ -192,23 +191,7 @@ function SpellDetails({ spell, onEdit, onDelete }: { spell: CatalogueSpell; onEd
         <button onClick={onEdit} aria-label={`Edit ${spell.name}`} title={builtIn ? 'Edit a Library copy, which then replaces this built-in Spell' : 'Edit this Spell'}>
           <Pencil size={14} /> Edit
         </button>
-        {builtIn ? null : confirmDelete ? (
-          <>
-            <button className="danger" onClick={onDelete}>
-              Delete {spell.name}
-            </button>
-            <button onClick={() => setConfirmDelete(false)}>Keep</button>
-          </>
-        ) : (
-          <button
-            className="danger icon"
-            onClick={() => setConfirmDelete(true)}
-            aria-label={`Delete ${spell.name}`}
-            title="Remove it from the Library; Effect Markers already placed keep their own copy"
-          >
-            <Trash2 size={14} />
-          </button>
-        )}
+        {!builtIn && <ConfirmDeleteButton key={spell.id} name={spell.name} title="Remove it from the Library; Effect Markers already placed keep their own copy" onDelete={onDelete} />}
       </div>
       <h3>{spell.name}</h3>
       {spell.source && <p className="muted small">{spell.source}</p>}

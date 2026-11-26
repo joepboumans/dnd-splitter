@@ -1,8 +1,9 @@
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Pencil, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { searchLairActions, type LairActions } from '../../../core/libraryLairActions'
 import type { Dispatch, LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { EditorField } from './StatBlockEditor'
 
 type Action = LairActions['actions'][number]
@@ -60,7 +61,7 @@ export function LibraryLairActionsTab({
           <Plus size={14} /> Add to Lair
         </button>
         <strong className="name">{entry.name}</strong>
-        {editable && <LibraryEntryButtons name={entry.name} onEdit={() => setEditing(entry.id)} onDelete={() => void api.deleteLairActions(entry.id).then((r) => (r.ok ? onChanged(r.library) : onError(r.error)))} />}
+        {editable && <LairActionsEntryButtons name={entry.name} onEdit={() => setEditing(entry.id)} onDelete={() => void api.deleteLairActions(entry.id).then((r) => (r.ok ? onChanged(r.library) : onError(r.error)))} />}
       </div>
       <ul className="list compact">
         {entry.actions.map((a, i) => (
@@ -113,27 +114,13 @@ export function LibraryLairActionsTab({
   )
 }
 
-function LibraryEntryButtons({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
-  const [confirmDelete, setConfirmDelete] = useState(false)
+function LairActionsEntryButtons({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
   return (
     <>
       <button className="icon small" onClick={onEdit} aria-label={`Edit ${name}`} title="Edit these Lair Actions">
         <Pencil size={14} />
       </button>
-      {confirmDelete ? (
-        <>
-          <button className="danger small" onClick={onDelete}>
-            Delete {name}
-          </button>
-          <button className="small" onClick={() => setConfirmDelete(false)}>
-            Keep
-          </button>
-        </>
-      ) : (
-        <button className="danger icon small" onClick={() => setConfirmDelete(true)} aria-label={`Delete ${name}`} title="Remove it from the Library; Projects keep their own copy">
-          <Trash2 size={14} />
-        </button>
-      )}
+      <ConfirmDeleteButton small name={name} title="Remove it from the Library; Projects keep their own copy" onDelete={onDelete} />
     </>
   )
 }

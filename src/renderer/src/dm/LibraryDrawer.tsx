@@ -1,9 +1,10 @@
-import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { activeFilterCount, filterStatBlocks, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
 import type { SpellFilters } from '../../../core/spells'
 import type { Dispatch, LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { LibraryLairActionsTab } from './LibraryLairActionsTab'
 import { LibrarySpellsTab } from './LibrarySpellsTab'
 import { StatBlockEditor } from './StatBlockEditor'
@@ -325,8 +326,6 @@ function StatBlockDetails({
   onDelete: () => void
 }) {
   const imageUrl = useTokenImageUrl(statBlock)
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  useEffect(() => setConfirmDelete(false), [statBlock.id])
   return (
     <div className="library-details">
       <div className="row">
@@ -336,23 +335,7 @@ function StatBlockDetails({
         <button onClick={onDuplicate} aria-label={`Duplicate ${statBlock.name}`} title="Add a copy to make a variant">
           <Copy size={14} /> Duplicate
         </button>
-        {confirmDelete ? (
-          <>
-            <button className="danger" onClick={onDelete}>
-              Delete {statBlock.name}
-            </button>
-            <button onClick={() => setConfirmDelete(false)}>Keep</button>
-          </>
-        ) : (
-          <button
-            className="danger icon"
-            onClick={() => setConfirmDelete(true)}
-            aria-label={`Delete ${statBlock.name}`}
-            title="Remove it from the Library; Tokens already placed keep their own copy"
-          >
-            <Trash2 size={14} />
-          </button>
-        )}
+        <ConfirmDeleteButton key={statBlock.id} name={statBlock.name} title="Remove it from the Library; Tokens already placed keep their own copy" onDelete={onDelete} />
       </div>
       <StatBlockView statBlock={statBlock} imageUrl={imageUrl} />
       {warning && <p className="small error">{warning}</p>}
