@@ -29,7 +29,11 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
 4. In play, double-click an Area to reveal or hide it with the **Select** tool (S, the default). A single click only
    selects. Shift-click selects several Areas so you can reveal them together from the right panel. Drag empty space
    to pan.
-5. Move the Player Viewport with the **Player Viewport** tool (V) or the arrow keys. **Centre on my view** (F) jumps
+   On a Map with lots of cover, clear Fog by hand instead with the **Fog** tool (F): drag a Grid-snapped rectangle,
+   or press F again for the round **Fog brush** (drag to paint, click for one circle, `[` and `]` for its size).
+   Shift+drag brushes Fog back over these **Clearings**; it never fogs a revealed Area. **Fog everything** in the
+   tool's panel removes them all. Clearings wait for Send like Reveal State.
+5. Move the Player Viewport with the **Player Viewport** tool (V) or the arrow keys. **Centre on my view** (Shift+F) jumps
    it to where you are looking. Rotate it in the Player Viewport tool's options in the right panel. Set the Player
    Display's diagonal in inches or cm in the **Player Screen** dialog (monitor icon). The default is 58 cm, about
    23 inches. The app detects the Player Display's resolution in physical panel pixels, ignoring the OS display

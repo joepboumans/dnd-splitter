@@ -8,7 +8,8 @@ import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
-import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
+import { isFogTool, isMarkerTool, toolForKey, type Tool } from './tools/rail'
+import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
 import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
 import { toolHelp, type HelpSection } from './help'
@@ -60,7 +61,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell picked in the Spell search goes back to its Effect Marker tool), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
-      { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
+      { keys: 'Shift+F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
     ],
@@ -112,6 +113,17 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Right-click or Backspace (Polygon)', action: 'Take back the last corner' },
       { keys: 'Drag (Rectangle)', action: 'Draw from one corner to the opposite one' },
     ],
+  },
+  {
+    title: 'Fog and Clearings',
+    rows: [
+      { keys: 'Drag (Fog rectangle)', action: 'Clear Fog from a rectangle that snaps to the Grid, without an Area; the label shows Squares across × down' },
+      { keys: 'Drag (Fog brush)', action: 'Paint Fog away along the drag, Off-Grid; a click clears one circle of the brush size' },
+      { keys: 'Shift+drag (Fog tool)', action: 'Brush Fog back over Clearings; it never fogs a revealed Area. The outline turns orange while Shift is held' },
+      { keys: '[ / ] (Fog tool)', action: 'Brush radius 2.5 ft smaller / larger (2.5 to 30 ft)' },
+      { keys: 'Fog everything (Fog tool panel)', action: 'Remove every Clearing on this Map in one undo step; revealed Areas stay revealed' },
+    ],
+    notes: ['Clearings wait for Send like Reveal State; Revert and Ctrl+Z bring the Fog back.'],
   },
   {
     title: 'Effect Markers',
@@ -196,6 +208,8 @@ export function App() {
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const [tool, setTool] = useState<Tool>('select')
+  /** The Fog brush's radius in feet (ADR-0030), kept until the app restarts. */
+  const [fogBrushFt, setFogBrushFt] = useState(FOG_BRUSH_FT.start)
   /** The Stack picker, while it is open. */
   const [stackPicker, setStackPicker] = useState<StackPickerState | null>(null)
   /** A Token's menu (Move to Map), while it is open. */
@@ -330,6 +344,7 @@ export function App() {
   }, [tool])
   useEffect(() => viewRef.current?.setSelection(selection), [selection])
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
+  useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
   // Leaving the Place Area tool drops the picked area.
   useEffect(() => {
@@ -494,8 +509,10 @@ export function App() {
       } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
-      } else if (e.key.toLowerCase() === 'f' && !ctrl && !e.altKey) {
+      } else if (e.key.toLowerCase() === 'f' && e.shiftKey && !ctrl && !e.altKey) {
         centreOnMyView()
+      } else if ((e.key === '[' || e.key === ']') && !ctrl && !e.altKey && isFogTool(toolRef.current)) {
+        setFogBrushFt((ft) => steppedFogBrush(ft, e.key === '[' ? -1 : 1))
       } else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !ctrl && !e.altKey && m?.map) {
         // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
         const zoom = e.key === '0' ? 1 : stepZoom(m.viewport.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
@@ -610,7 +627,7 @@ export function App() {
             aria-label="Centre on my view"
             disabled={!model?.map}
             onClick={centreOnMyView}
-            title={`Centre on my view (F)\nCentre the Player Viewport on where you are looking. Players see it after your next Send.`}
+            title={`Centre on my view (Shift+F)\nCentre the Player Viewport on where you are looking. Players see it after your next Send.`}
           >
             <Locate size={18} />
           </button>
@@ -715,6 +732,9 @@ export function App() {
                   librarySpells={librarySpells}
                   onPickSpell={placeSpell}
                   onAddMapPiece={addMapPiece}
+                  setTool={setTool}
+                  fogBrushFt={fogBrushFt}
+                  setFogBrushFt={setFogBrushFt}
                   onCalibrated={() => {
                     setCalibrationPoints([])
                     setTool('select')
