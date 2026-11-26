@@ -427,7 +427,7 @@ test('the DM imports Spells from a 5etools file, skipping one without an area, a
     const at = screen(350, 350)
     await dm.mouse.click(at.x, at.y)
 
-    const selected = dm.locator('.sidebar').getByRole('region', { name: 'Selected Effect Marker' })
-    await expect(selected.getByRole('heading', { name: 'Fireball' })).toBeVisible()
+    const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
+    await expect(selected.getByRole('textbox', { name: 'Label' })).toHaveValue('Fireball')
     await expect(selected.getByRole('spinbutton').nth(0)).toHaveValue('30')
   }))

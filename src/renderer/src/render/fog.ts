@@ -1,5 +1,5 @@
 import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js'
-import type { Calibration, Point, Rect } from '../../../core/types'
+import type { Calibration, ClearingStroke, Point, Rect } from '../../../core/types'
 import { sameRect } from './extent'
 import { drawGrid } from './grid'
 import { InverseRegion } from './inverseRegion'
@@ -48,8 +48,8 @@ const MAX_MASK_SIZE = 2048
 const SOFT_EDGE_SQUARES = 0.03
 
 /**
- * Fog over everything that is not a revealed Area. On the Player Screen it is opaque animated mist that fades out over
- * about a second on reveal; on the DM Screen it is a still, translucent tint.
+ * Fog over everything that is not a revealed Area or a Clearing (`setClearings`). On the Player Screen it is opaque
+ * animated mist that fades out over about a second on reveal; on the DM Screen it is a still, translucent tint.
  *
  * Past the Map edge nothing is drawn, except where an Inverse Area reaches: there the Backdrop (`backdrop`, which goes
  * under the Map) shows its colour and the Grid, under Fog while that Area is hidden. That part is drawn over an extent
@@ -83,6 +83,13 @@ export class FogLayer {
   private readonly holeLayer = new Container()
   private readonly holeBlur = softEdgeBlur()
   private readonly holes = new Map<string, AreaHole>()
+  /** The Clearings (ADR-0030): their strokes replayed in order, white where cleared, into `clearingTexture`. */
+  private readonly clearingScene = new Container()
+  private clearingTexture: RenderTexture | null = null
+  /** The Clearings as one more hole, blurred with the Areas' so they get the same Soft Edge. */
+  private readonly clearingHole = new Sprite()
+  private clearingsKey = ''
+  private clearingsDirty = false
   private maskTexture: RenderTexture | null = null
   private maskScale = 1
   private dirty = true
@@ -120,6 +127,7 @@ export class FogLayer {
     private readonly fadeMs = mode === 'player' ? 1000 : 0,
   ) {
     this.holeLayer.filters = [this.holeBlur]
+    this.holeLayer.addChild(this.clearingHole)
     this.maskScene.addChild(this.cover, this.holeLayer)
     this.mapCut.blendMode = 'erase'
     this.outsideScene.addChild(this.outsideCover)
@@ -171,6 +179,14 @@ export class FogLayer {
     this.mapFog.texture = this.maskTexture
     this.mapFog.position.set(x, y)
     this.mapFog.scale.set(1 / this.maskScale)
+    this.clearingTexture?.destroy(true)
+    this.clearingTexture = RenderTexture.create({ width: this.maskTexture.width, height: this.maskTexture.height })
+    this.clearingScene.scale.copyFrom(this.maskScene.scale)
+    this.clearingScene.position.copyFrom(this.maskScene.position)
+    this.clearingHole.texture = this.clearingTexture
+    this.clearingHole.position.set(x, y)
+    this.clearingHole.scale.set(1 / this.maskScale)
+    this.clearingsDirty = true
     for (const hole of this.holes.values()) this.drawInverse(hole)
     this.updateSoftEdge()
     this.dirty = true
@@ -198,6 +214,7 @@ export class FogLayer {
   /** The blur is in mask texels. Inverse Areas bake the Soft Edge into their regions, so those are redrawn too. */
   private updateSoftEdge() {
     setSoftEdgeWidth(this.holeBlur, this.softEdgePx * this.maskScale)
+    this.clearingHole.blendMode = holeBlend(this.holeBlur)
     for (const hole of this.holes.values()) {
       if (hole.region) this.drawInverse(hole)
       else hole.display.blendMode = holeBlend(this.holeBlur)
@@ -299,6 +316,33 @@ export class FogLayer {
     this.showOutside()
     this.dirty = true
     this.outsideDirty = true
+  }
+
+  /**
+   * Applies the Clearings: the Fog tool's strokes in order, each clearing Fog or brushing it back over earlier
+   * Clearings, never over a revealed Area's hole (ADR-0030). They show at once, without a fade.
+   */
+  setClearings(strokes: ClearingStroke[]) {
+    const key = JSON.stringify(strokes)
+    if (key === this.clearingsKey) return
+    this.clearingsKey = key
+    for (const child of this.clearingScene.removeChildren()) child.destroy()
+    for (const stroke of strokes) {
+      const g = new Graphics()
+      if (stroke.kind === 'rectangle') g.rect(stroke.x, stroke.y, stroke.width, stroke.height).fill(0xffffff)
+      else if (stroke.kind === 'circle' || stroke.points.length === 1) {
+        const centre = stroke.kind === 'circle' ? stroke.centre : stroke.points[0]
+        g.circle(centre.x, centre.y, stroke.radius).fill(0xffffff)
+      } else {
+        const [first, ...rest] = stroke.points
+        g.moveTo(first.x, first.y)
+        for (const p of rest) g.lineTo(p.x, p.y)
+        g.stroke({ width: stroke.radius * 2, color: 0xffffff, cap: 'round', join: 'round' })
+      }
+      if (stroke.op === 'fog') g.blendMode = 'erase'
+      this.clearingScene.addChild(g)
+    }
+    this.clearingsDirty = true
   }
 
   private newHole(inverse: boolean, opening: number, target: number): AreaHole {
@@ -413,6 +457,7 @@ export class FogLayer {
   reset() {
     for (const hole of this.holes.values()) this.destroyHole(hole)
     this.holes.clear()
+    this.setClearings([])
     this.extent = null
     this.showOutside()
     this.dirty = true
@@ -429,6 +474,11 @@ export class FogLayer {
         this.dirty = true
         if (hole.outside) this.outsideDirty = true
       }
+    }
+    if (this.clearingsDirty && this.clearingTexture) {
+      this.renderer.render({ container: this.clearingScene, target: this.clearingTexture, clear: true })
+      this.clearingsDirty = false
+      this.dirty = true
     }
     if (this.dirty && this.maskTexture) {
       this.renderer.render({ container: this.maskScene, target: this.maskTexture, clear: true })

@@ -38,7 +38,6 @@ async function placeFireBreath(app: ElectronApplication, dm: Page) {
   const playersSee = () => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, kind: m.kind, sizeFt: m.sizeFt, rotation: m.rotation, colour: m.colour })))
   const { onPage } = await mapFit(dm)
 
-  const sidebar = dm.locator('.sidebar')
   await startCombat(dm)
   await tracker.getByRole('listitem', { name: 'Adult Red Dragon 1', exact: true }).locator('.row-name').click()
   await dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Place Fire Breath' }).click()
@@ -49,9 +48,9 @@ async function placeFireBreath(app: ElectronApplication, dm: Page) {
   const cone = { label: 'Fire Breath', kind: 'cone', sizeFt: 60, rotation: 270, colour: '#e8452c' }
   await expect.poll(playersSee).toEqual([cone])
   await dm.mouse.click(above.x, above.y)
-  await expect(sidebar.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
-  await expect(sidebar.getByText('Instantaneous: cleared when the turn moves on.')).toBeVisible()
-  return { sidebar, player, playersSee, cone }
+  const box = dm.getByRole('region', { name: 'Selected Effect Marker' })
+  await expect(box.getByRole('button', { name: 'Instantaneous', exact: true })).toBeVisible()
+  return { box, player, playersSee, cone }
 }
 
 test("a Stat Block's place button puts a live Fire Breath cone at the dragon, pointing at the mouse; N clears it", () =>
@@ -67,16 +66,31 @@ test("a Stat Block's place button puts a live Fire Breath cone at the dragon, po
 
 test("the DM gives a placed marker a duration like a Condition's: the end of a chosen Combatant's turn", () =>
   withApp(async (app, dm) => {
-    const { sidebar, player, playersSee, cone } = await placeFireBreath(app, dm)
-    const duration = sidebar.getByLabel('Duration', { exact: true })
+    const { box, player, playersSee, cone } = await placeFireBreath(app, dm)
+    const duration = dm.getByRole('dialog', { name: 'Duration' })
 
+    // Esc closes the Duration pop-up and leaves the marker selected.
+    await box.getByRole('button', { name: 'Instantaneous' }).click()
+    await expect(duration.getByRole('option', { name: 'Adult Red Dragon 1 (now)' })).toHaveCount(1)
+    await dm.keyboard.press('Escape')
+    await expect(duration).toHaveCount(0)
+    await expect(box).toBeVisible()
+
+    // A quick pick from the active Combatant: the start of its next turn.
+    await box.getByRole('button', { name: 'Instantaneous' }).click()
+    await duration.getByRole('button', { name: '1 Round' }).click()
+    await expect(duration).toHaveCount(0)
+    await expect(box.getByRole('button', { name: "Start of Adult Red Dragon 1's turn · Round 2" })).toBeVisible()
+
+    await box.getByRole('button', { name: /Start of/ }).click()
     await duration.getByRole('combobox', { name: 'Start or end of the turn' }).selectOption('end')
-    await duration.getByRole('combobox', { name: 'Whose turn' }).selectOption({ label: 'Adult Red Dragon 1' })
+    await duration.getByRole('combobox', { name: 'Whose turn' }).selectOption({ label: 'Adult Red Dragon 1 (now)' })
     await duration.getByRole('spinbutton', { name: 'Rounds' }).fill('1')
     await duration.getByRole('button', { name: 'Set duration' }).click()
 
     // The dragon's own turn: its next one is in Round 2.
-    await expect(sidebar.getByText("Ends at the end of Adult Red Dragon 1's turn, Round 2.")).toBeVisible()
+    await expect(duration).toHaveCount(0)
+    await expect(box.getByRole('button', { name: "End of Adult Red Dragon 1's turn · Round 2" })).toBeVisible()
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect.poll(() => player.evaluate(() => window.__playerModel?.combat?.round)).toBe(2)
@@ -136,7 +150,7 @@ test("the Turn banner shows the active monster's actions above the Map, and its 
     const below = onPage(385, 650)
     await dm.mouse.move(below.x, below.y, { steps: 2 })
     await dm.mouse.click(below.x, below.y)
-    await expect(dm.locator('.sidebar').getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
     await expect.poll(() => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, kind: m.kind, rotation: m.rotation })))).toEqual([
       { label: 'Fire Breath', kind: 'cone', rotation: 90 },
     ])

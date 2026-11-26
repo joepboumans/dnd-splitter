@@ -3,7 +3,7 @@
 // touch pixi, so they are tested with a fake context.
 import { snapToGrid } from '../../../../core/grid'
 import type { StatBlock } from '../../../../core/library'
-import type { Calibration, Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
+import type { Calibration, ClearingStroke, Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import type { PlacingEffect } from '../placeEffect'
 import type { Selection } from '../selectTool'
@@ -54,6 +54,8 @@ export interface ToolContext {
   placing(): Placing | null
   /** What the Place Area tool places, or null when nothing is picked. */
   placingEffect(): PlacingEffect | null
+  /** The Fog brush's radius in feet (ADR-0030). */
+  fogBrushFt(): number
   /** Sends a command to the Session as is; see `run` for one whose failure the DM should hear about. */
   dispatch: Dispatch
   callbacks: MapViewCallbacks
@@ -82,6 +84,8 @@ export interface Preview {
   crosses: Point[]
   /** A size label next to the cursor. */
   label: { text: string; at: Point } | null
+  /** Drawn in the fog-back colour: the Fog tool with Shift held. */
+  fogBack?: true
 }
 
 export const emptyPreview = (): Preview => ({ lines: [], dots: [], crosses: [], label: null })
@@ -132,6 +136,8 @@ export interface MapTool {
    * so the movement readout can measure it (ADR-0026). Null when none is.
    */
   movingToken?(): MovingToken | null
+  /** The Fog tool's stroke being drawn, so the Fog shows it as if let go now (ADR-0030). Null when none is. */
+  draftClearing?(): ClearingStroke | null
 }
 
 /** A Token on the move: its id and its route in Map pixels, starting where it is. */

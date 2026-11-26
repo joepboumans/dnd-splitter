@@ -1373,6 +1373,7 @@ describe('Unsent Changes', () => {
       removed: 0,
       tokenIds: [],
       removedTokens: 0,
+      clearings: false,
       calibration: false,
       mapPieces: false,
       playerViewport: false,

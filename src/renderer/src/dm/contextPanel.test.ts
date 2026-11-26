@@ -52,9 +52,9 @@ describe('what the right panel shows', () => {
     expect(panelView(model, selectAreas(['hall', 'crypt']), 'select')).toEqual({ kind: 'areas', areas: [hall, crypt] })
   })
 
-  it('the selected Effect Marker', () => {
-    expect(panelView(model, selectMarker('fireball'), 'select')).toEqual({ kind: 'marker', marker: fireball })
-    expect(panelView(model, selectMarker('fireball'), 'sphere')).toEqual({ kind: 'marker', marker: fireball })
+  it('what it shows with nothing selected for a selected Effect Marker, which the Map box edits', () => {
+    expect(panelView(model, selectMarker('fireball'), 'select')).toEqual({ kind: 'lists' })
+    expect(panelView(model, selectMarker('fireball'), 'sphere')).toEqual({ kind: 'tool', tool: 'sphere' })
   })
 
   it('the lists for a selected Token, whose details are in the detail window beside the Combat Tracker', () => {
@@ -127,9 +127,9 @@ describe('what the right panel shows during Combat', () => {
     }
   })
 
-  it('a selected Area or Effect Marker, and tool options, as outside Combat', () => {
+  it('a selected Area, and tool options, as outside Combat', () => {
     expect(panelView(fighting, selectAreas(['hall']), 'select')).toEqual({ kind: 'area', area: hall })
-    expect(panelView(fighting, selectMarker('fireball'), 'select')).toEqual({ kind: 'marker', marker: fireball })
+    expect(panelView(fighting, selectMarker('fireball'), 'select')).toEqual({ kind: 'lists' })
     expect(panelView(fighting, emptySelection, 'polygon')).toEqual({ kind: 'tool', tool: 'polygon' })
     expect(panelView(fighting, selectToken('boss'), 'token')).toEqual({ kind: 'tool', tool: 'token' })
   })

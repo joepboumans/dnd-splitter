@@ -43,7 +43,24 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .map-host { flex: 1; position: relative; overflow: hidden; min-width: 0; }
 /* The Map and the detail window docked at its left (ADR-0015). The window floats over the Map when docking would leave
    the Map narrower than about 400 px (combatTracker.ts). */
-.map-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.map-area { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+/* A Map box (MapBox.tsx): floats centred at the bottom of the Map, sized to its content; docks as a full-width strip
+   under the Map when the Map column is narrow. Its pop-ups open above it. */
+.map-box-dock { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 10; display: flex; justify-content: center; pointer-events: none; }
+.map-box { pointer-events: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); }
+.map-box-dock.docked { position: static; display: block; }
+.map-box-dock.docked .map-box { border-radius: 0; border-width: 1px 0 0; box-shadow: none; }
+.map-box-line { display: flex; align-items: center; gap: 8px; }
+.map-box-dock.docked .map-box-line { flex-wrap: wrap; }
+.map-box .field > span:first-child { min-width: 0; }
+.map-box input[type='number'] { width: 60px; }
+.map-box-label { width: 180px; flex: 1; min-width: 100px; }
+.map-box-duration { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.map-box-popup { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 20; width: 340px; padding: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+.map-box-dock.docked .map-box-popup { left: auto; right: 0; transform: none; max-width: calc(100vw - 32px); }
+.map-box-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
+.map-box-grid > span:nth-child(odd) { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.map-box-grid select { width: 100%; }
 /* The Detail window and the Map, under the Turn banner; a floating Detail window positions itself against this row. */
 .map-row { flex: 1; display: flex; position: relative; min-width: 0; min-height: 0; }
 
@@ -137,6 +154,10 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; max-width: 480px; }
 .modal h2 { margin-top: 0; font-size: 18px; }
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+/* Fit the narrowest dialog: rows wrap, a button drops under its field, the Player Display dropdown ellipsizes. */
+.modal.player-screen .modal-body > * { max-width: 100%; }
+.modal.player-screen :is(.field, .row, .segmented) { flex-wrap: wrap; }
+.modal.player-screen .field select { flex: 1 1 80px; min-width: 0; text-overflow: ellipsis; }
 .modal.help { max-width: 760px; max-height: 85vh; display: flex; flex-direction: column; }
 .modal.help .modal-body { overflow-y: auto; min-height: 0; align-items: stretch; gap: 12px; }
 .help-section h3 { margin: 0 0 4px; font-size: 14px; }
