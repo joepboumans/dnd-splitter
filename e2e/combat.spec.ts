@@ -77,13 +77,16 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     await expect(panel).toHaveCount(0)
     await expect(sidebar.getByRole('region', { name: 'Areas' })).toBeVisible()
 
-    await dm.on('dialog', (d) => d.accept())
     await tracker.getByRole('button', { name: 'End combat' }).click()
+    await dm.getByRole('alertdialog').getByRole('button', { name: 'End combat' }).click()
     await expect(tracker.getByRole('button', { name: 'Start combat' })).toBeVisible()
 
     // Outside Combat HP still changes from the row's HP box: a plain number damages, +N heals.
+    // Typing straight after the question works (#139: a native confirm() used to stop keys becoming text).
     const goblin2Box = tracker.getByRole('textbox', { name: 'Damage or heal Goblin 2' })
-    await goblin2Box.fill('3')
+    await goblin2Box.click()
+    await goblin2Box.pressSequentially('3')
+    await expect(goblin2Box).toHaveValue('3')
     await goblin2Box.press('Enter')
     await expect(tracker.getByRole('listitem', { name: 'Goblin 2', exact: true }).getByText('4/7')).toBeVisible()
     await goblin2Box.fill('+2')

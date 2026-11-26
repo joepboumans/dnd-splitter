@@ -9,7 +9,7 @@ import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
-import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText, type Ask } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
@@ -226,6 +226,9 @@ export function App() {
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
+  /** The question in the in-app confirm dialog (#139), with how to answer it. */
+  const [asking, setAsking] = useState<{ question: string; confirmLabel: string; answer: (ok: boolean) => void } | null>(null)
+  const ask = useCallback<Ask>((question, confirmLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, answer: resolve })), [])
   openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
@@ -404,12 +407,12 @@ export function App() {
     if (viewRef.current && modelRef.current?.map) dispatch({ type: 'centrePlayerViewport', centre: viewRef.current.viewCentre() })
   }, [dispatch])
 
-  const revertToPlayers = useCallback(() => {
+  const revertToPlayers = useCallback(async () => {
     const unsent = modelRef.current?.unsent
     if (!unsent || unsent.count === 0) return
     const changes = `${unsent.count} Unsent Change${unsent.count === 1 ? '' : 's'}`
-    if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
-  }, [dispatch])
+    if (await ask(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`, 'Revert')) dispatch({ type: 'revert' })
+  }, [dispatch, ask])
 
   /**
    * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn banner shows the new turn, and the Detail
@@ -581,6 +584,7 @@ export function App() {
             aria-pressed={libraryOpen}
             onClick={() => setLibraryOpen((open) => !open)}
             title={`Library (L)\nYour monsters and NPCs: search them, read their Stat Blocks and place them as Tokens`}
+    <AskContext.Provider value={ask}>
           >
             <BookOpen size={18} />
           </button>
@@ -771,3 +775,14 @@ export function App() {
     </div>
   )
 }
+      {asking && (
+        <ConfirmDialog
+          question={asking.question}
+          confirmLabel={asking.confirmLabel}
+          onAnswer={(ok) => {
+            setAsking(null)
+            asking.answer(ok)
+          }}
+        />
+      )}
+    </AskContext.Provider>

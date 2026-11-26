@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
 import { STRIP_SIZES } from '../../../core/stripSize'
 import { STRIP_EDGES, stripEdgeOf } from '../../../core/turnOrderStrip'
@@ -36,6 +36,56 @@ export function Dialog({ title, onClose, children, className }: { title: string;
       <div className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-label={title}>
         <h2>{title}</h2>
         <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/** Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms. */
+export type Ask = (question: string, confirmLabel: string) => Promise<boolean>
+
+/** The DM Screen's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
+export const AskContext = createContext<Ask>(() => Promise.resolve(false))
+export const useAsk = () => useContext(AskContext)
+
+/**
+ * The in-app replacement for the native confirm pop-up: after a native pop-up, Electron on Linux stops turning keystrokes into text
+ * (#139). Enter confirms, Esc or a click outside cancels. It keeps the keyboard to itself while open, so the DM
+ * Screen's shortcuts are off, and gives focus back to whatever had it.
+ */
+export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: string; confirmLabel: string; onAnswer: (ok: boolean) => void }) {
+  const confirmButton = useRef<HTMLButtonElement>(null)
+  const answer = useRef(onAnswer)
+  answer.current = onAnswer
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    confirmButton.current?.focus()
+    // Capture phase, and every key stops here, so none reaches the DM Screen's shortcuts.
+    const onKey = (e: KeyboardEvent) => {
+      e.stopPropagation()
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        answer.current(true)
+      } else if (e.key === 'Escape') answer.current(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      before?.focus()
+    }
+  }, [])
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onAnswer(false)}>
+      <div className="modal" role="alertdialog" aria-label={question}>
+        <div className="modal-body">
+          <p>{question}</p>
+          <div className="row">
+            <button ref={confirmButton} className="danger" onClick={() => onAnswer(true)}>
+              {confirmLabel}
+            </button>
+            <button onClick={() => onAnswer(false)}>Cancel</button>
+          </div>
+        </div>
       </div>
     </div>
   )

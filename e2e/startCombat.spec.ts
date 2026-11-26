@@ -108,8 +108,8 @@ test('with the Combat Tracker closed, Start combat is in the toolbar and Begin o
     await expect(tracker.getByText('Round 1')).toBeVisible()
     await expect(toolbarStart).toHaveCount(0)
 
-    dm.once('dialog', (d) => void d.accept())
     await tracker.getByRole('button', { name: 'End combat' }).click()
+    await dm.getByRole('alertdialog').getByRole('button', { name: 'End combat' }).click()
     await expect(tracker.getByText('Round 1')).toHaveCount(0)
     await tracker.getByRole('button', { name: 'Close the Combat Tracker' }).click()
     await dm.getByRole('button', { name: 'Undo' }).click()
