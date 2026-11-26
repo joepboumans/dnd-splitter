@@ -23,7 +23,7 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     const rail = dm.getByRole('navigation', { name: 'Tools' })
     const tool = (name: string) => rail.getByRole('button', { name, exact: true })
     const sidebar = dm.locator('.sidebar')
-    const selected = sidebar.getByRole('region', { name: 'Selected Effect Marker' })
+    const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
     const size = selected.getByRole('spinbutton').nth(0)
     await tool('Cone').click()
 
@@ -35,7 +35,9 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     await dm.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 })
     await dm.mouse.move(to.x, to.y, { steps: 4 })
     await dm.mouse.up()
-    await expect(selected.getByRole('heading', { name: 'Cone' })).toBeVisible()
+    await expect(selected.getByText('Cone', { exact: true })).toBeVisible()
+    // The Map box edits it, so the right panel keeps what it showed.
+    await expect(sidebar.getByRole('region', { name: 'Effect Markers' })).toBeVisible()
     await expect(size).toHaveValue('20')
     await expect(selected.getByRole('spinbutton').nth(1)).toHaveValue('45')
 

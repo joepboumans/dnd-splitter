@@ -6,11 +6,10 @@ import { turnedBy } from '../../../core/mapPieces'
 import { searchSpells, spellKey, spellTitle } from '../../../core/spells'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
-import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, MapPieceView, Point, Rotation } from '../../../core/types'
+import type { AreaView, DmScreenModel, EffectMarkerView, MapPieceView, Point, Rotation } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { ColourField, NumberField } from './fields'
-import { MarkerDuration } from './MarkerDuration'
 import { Panel } from './Panel'
 import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selection } from './selectTool'
 import { SIZE_NAMES } from './StatBlockView'
@@ -57,8 +56,9 @@ interface DrawTargetInfo {
 }
 
 /**
- * The DM Screen's right panel: the selected Areas or Effect Marker, else the active tool's options, else the Areas and
- * Effect Markers lists. Tokens and PCs are in the Combat Tracker and its detail window (ADR-0015).
+ * The DM Screen's right panel: the selected Areas, else the active tool's options, else the Areas and
+ * Effect Markers lists. A selected Effect Marker is edited in its Map box; Tokens and PCs are in the Combat Tracker
+ * and its detail window (ADR-0015).
  */
 export function ContextPanel(props: ContextPanelProps) {
   const { model, dispatch, tool, selection, setSelection } = props
@@ -77,8 +77,6 @@ export function ContextPanel(props: ContextPanelProps) {
       return <AreaPanel key={view.area.id} model={model} area={view.area} dispatch={dispatch} drawTarget={target} onClose={clear} />
     case 'areas':
       return <AreasSelectionPanel areas={view.areas} dispatch={dispatch} drawTarget={target} onClose={clear} />
-    case 'marker':
-      return <EffectMarkerPanel key={view.marker.id} marker={view.marker} combat={model.combat} dispatch={dispatch} onClose={clear} />
     case 'tool':
       return <ToolPanel {...props} drawTarget={target} />
     case 'lists':
@@ -593,8 +591,6 @@ function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Di
   )
 }
 
-const SIZE_LABEL ={ sphere: 'Radius', cone: 'Length', line: 'Length', cube: 'Side' } as const
-
 /**
  * Eye / eye-off toggle for an Effect Marker's "hidden from players". Eye glyphs, not the Areas' reveal glyphs,
  * so it does not read as Reveal State. Stops the click so toggling from the list leaves the selection alone.
@@ -632,48 +628,6 @@ function EffectMarkersListPanel({ model, dispatch, setSelection }: { model: DmSc
           </li>
         ))}
       </ul>
-    </Panel>
-  )
-}
-
-function EffectMarkerPanel({ marker, combat, dispatch, onClose }: { marker: EffectMarkerView; combat: DmScreenModel['combat']; dispatch: Dispatch; onClose: () => void }) {
-  const update = (changes: EffectMarkerChanges) => dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes })
-  return (
-    <Panel title={marker.label || MARKER_NAMES[marker.kind]} label="Selected Effect Marker" onClose={onClose}>
-      <p className="small row">
-        {MARKER_NAMES[marker.kind]} · Origin at the {{ sphere: 'centre', cone: 'tip', line: 'start', cube: 'centre of one face' }[marker.kind]}
-      </p>
-      <NumberField label={SIZE_LABEL[marker.kind]} suffix="ft" value={marker.sizeFt} step={5} min={5} onCommit={(sizeFt) => update({ sizeFt })} />
-      {marker.kind === 'line' && <NumberField label="Width" suffix="ft" value={marker.widthFt} step={5} min={5} onCommit={(widthFt) => update({ widthFt })} />}
-      {marker.kind !== 'sphere' && (
-        <div className="field">
-          <span>Rotation</span>
-          <div className="row">
-            <button onClick={() => update({ rotation: marker.rotation - 45 })}>⟲ 45°</button>
-            <NumberField label="" suffix="°" value={marker.rotation} step={15} onCommit={(rotation) => update({ rotation })} />
-            <button onClick={() => update({ rotation: marker.rotation + 45 })}>⟳ 45°</button>
-          </div>
-        </div>
-      )}
-      <label className="field">
-        <span>Colour</span>
-        <ColourField value={marker.colour} onCommit={(colour) => update({ colour })} />
-      </label>
-      <label className="field">
-        <span>Label</span>
-        <input defaultValue={marker.label} placeholder="e.g. Fireball" onBlur={(e) => e.target.value !== marker.label && update({ label: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={marker.hiddenFromPlayers} onChange={(e) => update({ hiddenFromPlayers: e.target.checked })} />
-        Hidden from players
-      </label>
-      <MarkerDuration marker={marker} combat={combat} dispatch={dispatch} />
-      <div className="row">
-        <button className="danger" onClick={() => dispatch({ type: 'removeEffectMarker', markerId: marker.id })}>
-          Delete Effect Marker
-        </button>
-      </div>
-      <p className="muted small">Drag it on the Map to move. R / Shift+R rotates 15°. Delete removes it.</p>
     </Panel>
   )
 }

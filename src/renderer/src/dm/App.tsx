@@ -20,6 +20,7 @@ import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spell
 import { ContextPanel } from './panels'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
+import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer } from './LibraryDrawer'
 import { PanelResizer } from './PanelResizer'
@@ -564,6 +565,7 @@ export function App() {
 
   const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
+  const selectedMarker = model?.effectMarkers.find((m) => m.id === selection.markerId)
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
   /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
@@ -696,6 +698,9 @@ export function App() {
             )}
           </div>
           </div>
+          {selectedMarker && model && (
+            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} mapWidth={mapAreaWidth} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
+          )}
         </div>
         {resizer('rightPanel')}
         <div className="right-side">
