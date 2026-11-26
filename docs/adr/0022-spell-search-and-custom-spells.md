@@ -1,5 +1,7 @@
 # Spells are searched in the Effect Marker panel, and the DM can add their own
 
+_Amended by ADR-0031: the Spell search moves to the Library drawer's Spells tab and is gone from the Effect Marker panel._
+
 _Builds on ADR-0013 (placing an area from a Stat Block) and ADR-0011 (the Library Schema)._
 
 The built-in SRD 5.1 spell table was only reachable through a Stat Block's Spellcasting, so placing a PC's Fireball

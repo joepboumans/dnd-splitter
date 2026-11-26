@@ -6,6 +6,8 @@ _Amended by [#158](https://github.com/joepboumans/dnd-splitter/issues/158): in t
 
 _Amended by ADR-0025: players also see Custom Conditions; free-text tags stay hidden._
 
+_Amended by ADR-0031: lair actions can also be added from Lair Actions kept in the Library._
+
 The combat tracker lives in the DM Screen's right panel while combat is active, and every tracker change reaches the
 Player Screen at once, without Send: the Turn Order Strip, whose turn it is, Health Descriptions, Conditions and Effect
 Markers placed from a Stat Block. Combat moves fast and players watch the strip to know when they're up, so a Send after
