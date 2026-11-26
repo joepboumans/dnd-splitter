@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { DARK } from '../shared/theme'
 import { readSettings, writeSettings } from './projectStore'
 
 describe('app settings', () => {
@@ -12,11 +13,11 @@ describe('app settings', () => {
   it('defaults to no resolution override and inches when the settings predate them', () => {
     writeFileSync(path, JSON.stringify({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7 }))
 
-    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: { rightPanel: 330, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 } })
+    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: { rightPanel: 330, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] } })
   })
 
   it('keeps the resolution override and diagonal unit across a restart', () => {
-    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib', panelWidths: { rightPanel: 330, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 } })
+    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib', panelWidths: { rightPanel: 330, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] } })
 
     expect(readSettings(path)).toMatchObject({ resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib' })
   })
@@ -37,5 +38,12 @@ describe('app settings', () => {
     writeFileSync(path, JSON.stringify({ panelWidths: { rightPanel: 5000, libraryDrawer: 'wide' } }))
 
     expect(readSettings(path).panelWidths).toEqual({ rightPanel: 700, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 })
+  })
+
+  it('keeps the chosen Theme and the custom Themes across a restart', () => {
+    const mine = { name: 'Mine', mode: 'light' as const, colours: { ...DARK.colours, bg: '#ffffff' } }
+    writeSettings(path, { ...readSettings(path), appearance: { themeName: 'Mine', custom: [mine] } })
+
+    expect(readSettings(path).appearance).toEqual({ themeName: 'Mine', custom: [mine] })
   })
 })

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { usableAppearance, type Appearance } from '../shared/theme'
 import { DEFAULT_PANEL_WIDTHS, usablePanelWidths, type PanelWidths } from '../shared/panelWidths'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../core/tableScale'
 
@@ -59,10 +60,12 @@ export interface Settings {
   libraryFolder: string | null
   /** How wide the DM dragged the right panel and the Library drawer (ADR-0014). */
   panelWidths: PanelWidths
+  /** The DM Screen's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
+  appearance: Appearance
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined) }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -77,6 +80,7 @@ export function readSettings(path: string): Settings {
     diagonalUnit: saved.diagonalUnit === 'cm' ? 'cm' : 'in',
     libraryFolder: typeof saved.libraryFolder === 'string' && saved.libraryFolder ? saved.libraryFolder : null,
     panelWidths: usablePanelWidths(saved.panelWidths),
+    appearance: usableAppearance(saved.appearance),
   }
 }
 

@@ -201,6 +201,7 @@ export function StatBlockEditor({
       {draft.legendaryActions.some((f) => f.name || f.text) && text('Legendary actions per round', 'legendaryActionsPerRound', '3')}
 
       <EditorField label="Colour">
+        {/* Not a Theme role: a Token colour, grey until the DM picks one. */}
         <input type="color" aria-label="Colour" value={draft.colour || '#808080'} onChange={(e) => set({ colour: e.target.value })} />
         {draft.colour && (
           <button type="button" className="small" onClick={() => set({ colour: '' })}>

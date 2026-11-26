@@ -4,7 +4,7 @@ import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, Monitor, Palette, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -13,6 +13,8 @@ import { isFogTool, toolForKey, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
 import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText, type Ask } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
+import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
+import { currentTheme } from '../../../shared/theme'
 import { trackFieldUndo, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
@@ -209,6 +211,8 @@ export function App() {
   const viewRef = useRef<MapView | null>(null)
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
+  const appearance = appearanceOf(status)
+  useEffect(() => applyTheme(currentTheme(appearance)), [appearance])
   const [tool, setTool] = useState<Tool>('select')
   /** The Fog brush's radius in feet (ADR-0030), kept until the app restarts. */
   const [fogBrushFt, setFogBrushFt] = useState(FOG_BRUSH_FT.start)
@@ -219,7 +223,7 @@ export function App() {
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'help' | 'startCombat' | null>(null)
+  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'appearance' | 'help' | 'startCombat' | null>(null)
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   /** The Library filters, kept while the drawer is closed and cleared when the app restarts (ADR-0023). */
@@ -619,6 +623,9 @@ export function App() {
           <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
             <Monitor size={18} />
           </button>
+          <button className="icon" aria-label="Appearance" onClick={() => setOpenDialog('appearance')} title={`Appearance\nThe DM Screen's Theme: pick, customise, export or import one`}>
+            <Palette size={18} />
+          </button>
           <span className={`save-status muted small ${status?.lastError ? 'error' : ''}`} title={status?.filePath ?? undefined}>
             {saveStatusText(status)}
           </span>
@@ -785,6 +792,7 @@ export function App() {
         />
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => setTracker(openTracker())} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'appearance' && <AppearanceDialog appearance={appearance} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'help' && <HelpDialog sections={HELP_SECTIONS} onClose={() => setOpenDialog(null)} />}
       {stackPicker && model && (
         <StackPicker

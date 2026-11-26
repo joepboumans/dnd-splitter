@@ -124,6 +124,7 @@ export function FriendlyToggle({ name, friendly, onChange }: { name: string; fri
 /** A PC's colour (ADR-0027) on its Turn Order Strip card, shown as its mark and picked by clicking it; unset is the default PC colour. */
 export function PcColourMark({ pc, dispatch }: { pc: { id: string; name: string; colour: string | null }; dispatch: Dispatch }) {
   const colour = pc.colour ?? DEFAULT_PC_COLOUR
+  // Meaning colour, not a Theme role: the PC's own colour with white on it, as on the Turn Order Strip.
   return (
     <label className="chip-face pc-colour" style={{ background: colour, color: '#fff' }} title="This PC’s colour on the Turn Order Strip: click to pick another" onClick={(e) => e.stopPropagation()}>
       <User size={14} />

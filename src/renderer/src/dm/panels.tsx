@@ -556,6 +556,7 @@ function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Di
       <div className="row">
         <label className="field" title="Pick the Backdrop colour">
           <span>Colour</span>
+          {/* Not a Theme role: the Backdrop is part of the Map, black until the DM picks one, as on the Player Screen. */}
           <ColourField value={colour ?? '#000000'} onCommit={(next) => dispatch({ type: 'setBackdropColour', colour: next })} />
         </label>
         <button

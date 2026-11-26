@@ -14,12 +14,15 @@ import {
   type LibraryResponse,
   type Open5eDocumentsResponse,
   type Open5eProgressEvent,
+  type ThemeExportResponse,
+  type ThemeImportResponse,
 } from '../shared/api'
 import { converterById } from '../core/converters'
 import sampleLibrary from '../core/sampleLibrary.json'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
+import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { ensureLibraryFolder, LibraryStore, readPickedFile } from './libraryStore'
@@ -130,6 +133,7 @@ function status(): AppStatus {
     resolutionOverride: settings.resolutionOverride,
     diagonalUnit: settings.diagonalUnit,
     panelWidths: settings.panelWidths,
+    appearance: settings.appearance,
   }
 }
 
@@ -167,7 +171,7 @@ function createDmWindow() {
     width: 1400,
     height: 900,
     title: 'DnD Splitter',
-    backgroundColor: '#15171c',
+    backgroundColor: currentTheme(settings.appearance).colours.bg,
     webPreferences: webPreferences(),
   })
   // WSLg's window decorations have no maximize button, so start big; un-maximizing gives the size above.
@@ -474,6 +478,43 @@ function registerIpc() {
     settings.panelWidths = usablePanelWidths({ ...settings.panelWidths, [panel]: width })
     writeSettings(settingsPath(), settings)
     sendStatus()
+  })
+
+  ipcMain.on(IPC.appearance, (event) => {
+    event.returnValue = settings.appearance
+  })
+
+  ipcMain.handle(IPC.setAppearance, (_event, appearance: unknown) => {
+    settings.appearance = usableAppearance(appearance)
+    writeSettings(settingsPath(), settings)
+    dmWindow?.setBackgroundColor(currentTheme(settings.appearance).colours.bg)
+    sendStatus()
+  })
+
+  ipcMain.handle(IPC.exportTheme, async (_event, theme: Theme): Promise<ThemeExportResponse> => {
+    try {
+      const target = await dialog.showSaveDialog(dmWindow!, {
+        title: 'Export the Theme',
+        defaultPath: join(app.getPath('documents'), `${theme.name.replace(/[\\/:*?"<>|]/g, '_')}.theme.json`),
+        filters: [{ name: 'Theme', extensions: ['json'] }],
+      })
+      if (target.canceled || !target.filePath) return { ok: true, path: null }
+      writeFileAtomic(target.filePath, new TextEncoder().encode(themeFile(theme)))
+      return { ok: true, path: target.filePath }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
+
+  ipcMain.handle(IPC.importTheme, async (): Promise<ThemeImportResponse> => {
+    try {
+      const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Import a Theme', filters: [{ name: 'Theme', extensions: ['json'] }], properties: ['openFile'] })
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, theme: null }
+      const read = readThemeFile(readFileSync(picked.filePaths[0], 'utf8'))
+      return read.ok ? { ok: true, theme: read.theme } : read
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
   })
 
   ipcMain.handle(IPC.showPlayerScreen, () => showPlayerScreen())
