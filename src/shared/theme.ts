@@ -1,0 +1,148 @@
+/**
+ * Themes (#177, #182): the colours of the DM Screen's own controls, one CSS variable per role. A device setting kept
+ * in settings.json, never in a Project. Meaning colours (health, damage types, PC colours, Conditions, Tokens, Effect
+ * Markers), the Map, the Fog and the Player Screen are not Theme roles.
+ */
+
+export const THEME_ROLES = [
+  'bg', 'panel', 'panel-2', 'line', 'text', 'muted', 'accent', 'accent-ink', 'danger', 'gold', 'amber',
+  'input-bg', 'primary', 'primary-line', 'danger-text', 'danger-line', 'toast-bg', 'toast-text', 'banner',
+  'accent-soft', 'selected-bg', 'notice-bg', 'chip', 'heading', 'rule', 'shadow', 'backdrop',
+] as const
+export type ThemeRole = (typeof THEME_ROLES)[number]
+
+/** The roles the Theme editor shows up front; "All colours" shows the rest. */
+export const MAIN_ROLES: { role: ThemeRole; label: string }[] = [
+  { role: 'bg', label: 'Background' },
+  { role: 'panel', label: 'Panel' },
+  { role: 'text', label: 'Text' },
+  { role: 'accent', label: 'Accent' },
+]
+
+export type ThemeMode = 'light' | 'dark'
+
+export interface Theme {
+  name: string
+  mode: ThemeMode
+  colours: Record<ThemeRole, string>
+}
+
+/** The Theme in use and the DM's own Themes. */
+export interface Appearance {
+  themeName: string
+  custom: Theme[]
+}
+
+export const DARK: Theme = {
+  name: 'Dark',
+  mode: 'dark',
+  colours: {
+    bg: '#15171c', panel: '#1d2027', 'panel-2': '#252932', line: '#333845', text: '#e6e8ee', muted: '#8d93a3',
+    accent: '#5ee0ff', 'accent-ink': '#062530', danger: '#e0605a', gold: '#ffd34d', amber: '#ffb347',
+    'input-bg': '#111318', primary: '#2a6f80', 'primary-line': '#3a8fa3', 'danger-text': '#ffb4ae', 'danger-line': '#6e3431',
+    'toast-bg': '#5a2422', 'toast-text': '#ffe1de', banner: '#13252d', 'accent-soft': '#16303a', 'selected-bg': '#2b2a20',
+    'notice-bg': '#4a3b12', chip: '#2b3040', heading: '#e8907c', rule: '#8a3a2e', shadow: 'rgba(0, 0, 0, 0.5)', backdrop: '#000a',
+  },
+}
+
+export const READY_MADE_THEMES: Theme[] = [
+  DARK,
+  {
+    name: 'Light',
+    mode: 'light',
+    colours: {
+      bg: '#f4f5f8', panel: '#ffffff', 'panel-2': '#e9ecf1', line: '#c3c9d4', text: '#1b1e24', muted: '#575d6b',
+      accent: '#0a6c85', 'accent-ink': '#ffffff', danger: '#b3261e', gold: '#805a00', amber: '#8f4c00',
+      'input-bg': '#ffffff', primary: '#cfe8ef', 'primary-line': '#0a6c85', 'danger-text': '#a1261e', 'danger-line': '#e3a19c',
+      'toast-bg': '#fbe3e1', 'toast-text': '#6b1410', banner: '#dff1f6', 'accent-soft': '#cdeaf2', 'selected-bg': '#fbf1d0',
+      'notice-bg': '#fbecc0', chip: '#dde1e8', heading: '#9c3b22', rule: '#c98a78', shadow: 'rgba(0, 0, 0, 0.2)', backdrop: 'rgba(0, 0, 0, 0.35)',
+    },
+  },
+  {
+    name: 'Parchment',
+    mode: 'light',
+    colours: {
+      bg: '#efe4cc', panel: '#f7efdc', 'panel-2': '#e8dabb', line: '#c8b48c', text: '#2b2116', muted: '#62523c',
+      accent: '#7a3b12', 'accent-ink': '#fff8ea', danger: '#a12818', gold: '#6e5100', amber: '#7f4400',
+      'input-bg': '#fffaf0', primary: '#e2cfa5', 'primary-line': '#7a3b12', 'danger-text': '#952215', 'danger-line': '#d49a8c',
+      'toast-bg': '#f3d6cc', 'toast-text': '#5e1508', banner: '#e9d7b0', 'accent-soft': '#e4cfa6', 'selected-bg': '#f1e2b6',
+      'notice-bg': '#efd99a', chip: '#e0d1b0', heading: '#8a2f14', rule: '#b07a5a', shadow: 'rgba(60, 40, 10, 0.25)', backdrop: 'rgba(40, 25, 5, 0.4)',
+    },
+  },
+  {
+    name: 'High contrast',
+    mode: 'dark',
+    colours: {
+      bg: '#000000', panel: '#000000', 'panel-2': '#1a1a1a', line: '#ffffff', text: '#ffffff', muted: '#d0d0d0',
+      accent: '#00e5ff', 'accent-ink': '#000000', danger: '#ff6b6b', gold: '#ffe600', amber: '#ffb000',
+      'input-bg': '#000000', primary: '#003f4d', 'primary-line': '#00e5ff', 'danger-text': '#ffb4ae', 'danger-line': '#ff6b6b',
+      'toast-bg': '#5a0000', 'toast-text': '#ffffff', banner: '#002a33', 'accent-soft': '#003a47', 'selected-bg': '#333000',
+      'notice-bg': '#3d3000', chip: '#262626', heading: '#ffa98f', rule: '#ff7a5c', shadow: 'rgba(0, 0, 0, 0.8)', backdrop: 'rgba(0, 0, 0, 0.8)',
+    },
+  },
+]
+
+const FORMAT = 'dnd-splitter-theme'
+
+// Only hex and rgb()/rgba() colours: nothing else can reach a CSS variable from a Theme file.
+const COLOUR = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i
+
+export const isThemeColour = (value: unknown): value is string => typeof value === 'string' && COLOUR.test(value)
+
+/** The file Export writes. */
+export function themeFile(theme: Theme): string {
+  return JSON.stringify({ format: FORMAT, version: 1, name: theme.name, mode: theme.mode, colours: theme.colours }, null, 2)
+}
+
+/** A Theme from parsed JSON: roles it lacks take Dark's colour, unknown roles are ignored. */
+function usableTheme(value: unknown): { ok: true; theme: Theme } | { ok: false; error: string } {
+  const v = value as Partial<Theme> | null
+  if (!v || typeof v !== 'object' || typeof v.name !== 'string' || !v.name.trim() || !v.colours || typeof v.colours !== 'object')
+    return { ok: false, error: 'This file is not a Theme.' }
+  const colours = { ...DARK.colours }
+  for (const role of THEME_ROLES) {
+    if (!(role in v.colours)) continue
+    const colour = (v.colours as Record<string, unknown>)[role]
+    if (!isThemeColour(colour)) return { ok: false, error: `This Theme has a colour that is not a valid colour: ${role}.` }
+    colours[role] = colour
+  }
+  return { ok: true, theme: { name: v.name.trim(), mode: v.mode === 'light' ? 'light' : 'dark', colours } }
+}
+
+/** Reads a `.theme.json` file's text. */
+export function readThemeFile(text: string): { ok: true; theme: Theme } | { ok: false; error: string } {
+  let parsed: { format?: unknown } | null
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    parsed = null
+  }
+  if (parsed?.format !== FORMAT) return { ok: false, error: 'This file is not a Theme.' }
+  return usableTheme(parsed)
+}
+
+/** `name`, or `name (2)`, `name (3)`… when it is taken. */
+export function uniqueThemeName(name: string, taken: string[]): string {
+  if (!taken.includes(name)) return name
+  let n = 2
+  while (taken.includes(`${name} (${n})`)) n++
+  return `${name} (${n})`
+}
+
+/** Every Theme the DM can pick: the ready-made ones, then their own. */
+export const allThemes = (appearance: Appearance): Theme[] => [...READY_MADE_THEMES, ...appearance.custom]
+
+/** The Theme in use; Dark when the chosen one is gone. */
+export const currentTheme = (appearance: Appearance): Theme => allThemes(appearance).find((t) => t.name === appearance.themeName) ?? DARK
+
+/** The Appearance read back from settings.json: unusable custom Themes are dropped, a missing chosen Theme is Dark. */
+export function usableAppearance(saved: unknown): Appearance {
+  const s = (saved ?? {}) as Partial<Appearance>
+  const custom: Theme[] = []
+  for (const value of Array.isArray(s.custom) ? s.custom : []) {
+    const read = usableTheme(value)
+    if (read.ok && !READY_MADE_THEMES.concat(custom).some((t) => t.name === read.theme.name)) custom.push(read.theme)
+  }
+  const themeName = typeof s.themeName === 'string' && [...READY_MADE_THEMES, ...custom].some((t) => t.name === s.themeName) ? s.themeName : DARK.name
+  return { themeName, custom }
+}

@@ -76,8 +76,8 @@ export function TextField({
   return multiline ? <textarea {...props} /> : <input {...props} onKeyDown={(e) => e.key === 'Enter' && commit()} />
 }
 
-/** A colour input that commits once the picker closes, so picking a colour is one undo step. */
-export function ColourField({ value, onCommit }: { value: string; onCommit: (colour: string) => void }) {
+/** A colour input that commits once the picker closes, so picking a colour is one undo step; `onInput` sees every colour on the way. */
+export function ColourField({ value, onCommit, onInput, 'aria-label': label }: { value: string; onCommit: (colour: string) => void; onInput?: (colour: string) => void; 'aria-label'?: string }) {
   const ref = useRef<HTMLInputElement>(null)
   const commit = useRef(onCommit)
   commit.current = onCommit
@@ -89,7 +89,7 @@ export function ColourField({ value, onCommit }: { value: string; onCommit: (col
     input.addEventListener('change', onChange)
     return () => input.removeEventListener('change', onChange)
   }, [value])
-  return <input ref={ref} type="color" defaultValue={value} />
+  return <input ref={ref} type="color" defaultValue={value} aria-label={label} onChange={onInput && ((e) => onInput(e.target.value))} />
 }
 
 /** Ctrl+Z is 'undo'; Ctrl+Shift+Z and Ctrl+Y are 'redo'. */

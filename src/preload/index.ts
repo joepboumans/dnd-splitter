@@ -20,6 +20,11 @@ const api: DndSplitterApi = {
   setResolutionOverride: (resolution) => ipcRenderer.invoke(IPC.setResolutionOverride, resolution),
   setDiagonalUnit: (unit) => ipcRenderer.invoke(IPC.setDiagonalUnit, unit),
   setPanelWidth: (panel, width) => ipcRenderer.invoke(IPC.setPanelWidth, panel, width),
+  // Synchronous on purpose: the Theme must be on the page before its first paint.
+  initialAppearance: ipcRenderer.sendSync(IPC.appearance),
+  setAppearance: (appearance) => ipcRenderer.invoke(IPC.setAppearance, appearance),
+  exportTheme: (theme) => ipcRenderer.invoke(IPC.exportTheme, theme),
+  importTheme: () => ipcRenderer.invoke(IPC.importTheme),
   loadLibrary: () => ipcRenderer.invoke(IPC.loadLibrary),
   chooseLibraryFolder: () => ipcRenderer.invoke(IPC.chooseLibraryFolder),
   libraryImageSource: (statBlockId) => ipcRenderer.invoke(IPC.libraryImageSource, statBlockId),

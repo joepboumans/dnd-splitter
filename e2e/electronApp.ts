@@ -7,10 +7,10 @@ import { currentElectronDisplaySetup } from '../src/shared/electronDisplay.mjs'
 
 /**
  * Launches the built app with a throwaway user-data folder, runs `body` once the DM Screen is up, then closes the
- * app and deletes the folder.
+ * app and deletes the folder. Given a `keepUserData` folder instead, it uses that and keeps it, to test a restart.
  */
-export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>): Promise<void> {
-  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
+export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>, keepUserData?: string): Promise<void> {
+  const userData = keepUserData ?? mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
   const display = displayForTests()
   const app = await electron.launch({
     args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args],
@@ -20,7 +20,7 @@ export async function withApp(body: (app: ElectronApplication, dm: Page) => Prom
     await body(app, await windowFor(app, 'dm.html'))
   } finally {
     await app.close()
-    rmSync(userData, { recursive: true, force: true })
+    if (!keepUserData) rmSync(userData, { recursive: true, force: true })
   }
 }
 

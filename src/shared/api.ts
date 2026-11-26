@@ -1,5 +1,6 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
+import type { Appearance, Theme } from './theme'
 import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { CustomCondition } from '../core/conditions'
@@ -51,7 +52,14 @@ export interface AppStatus {
   diagonalUnit: DiagonalUnit
   /** How wide the DM dragged the right panel and the Library drawer; the same for every Project. */
   panelWidths: PanelWidths
+  /** The DM Screen's Theme and the DM's own Themes (#177); the same for every Project. */
+  appearance: Appearance
 }
+
+/** Export a Theme: the path written, or null when the DM cancelled. */
+export type ThemeExportResponse = { ok: true; path: string | null } | { ok: false; error: string }
+/** Import a Theme file: the Theme read, or null when the DM cancelled. */
+export type ThemeImportResponse = { ok: true; theme: Theme | null } | { ok: false; error: string }
 
 /**
  * Where a Stat Block's Token Image stands: none, ready in `images/`, still to be shrunk and stored (a web URL or
@@ -131,6 +139,14 @@ export interface DndSplitterApi {
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
   /** Remembers how wide the DM dragged a panel, clamped to about 280-700 px, for every Project. */
   setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
+  /** The Appearance at startup, read before the first paint so the DM Screen never flashes another Theme. */
+  initialAppearance: Appearance
+  /** Saves the chosen Theme and the custom Themes on this computer. */
+  setAppearance(appearance: Appearance): Promise<void>
+  /** Writes a Theme to a `<name>.theme.json` file the DM picks. */
+  exportTheme(theme: Theme): Promise<ThemeExportResponse>
+  /** Reads a Theme file the DM picks; the caller adds it as a custom Theme. */
+  importTheme(): Promise<ThemeImportResponse>
   /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */
   loadLibrary(): Promise<LibraryResponse>
   /** Lets the DM pick another Library folder; an empty folder gets an empty `library.json`. */
@@ -211,6 +227,10 @@ export const IPC = {
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',
   setPanelWidth: 'dm:set-panel-width',
+  appearance: 'dm:appearance',
+  setAppearance: 'dm:set-appearance',
+  exportTheme: 'dm:export-theme',
+  importTheme: 'dm:import-theme',
   loadLibrary: 'library:load',
   chooseLibraryFolder: 'library:choose-folder',
   libraryImageSource: 'library:image-source',

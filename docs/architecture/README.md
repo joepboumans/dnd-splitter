@@ -95,7 +95,7 @@ flowchart TB
 
   subgraph shared["Shared contract (src/shared)"]
     api["api.ts<br/>DndSplitterApi, IPC channels,<br/>request/response DTOs"]
-    sharedParts["panelWidths, displayNames,<br/>electronDisplay"]
+    sharedParts["panelWidths, theme, displayNames,<br/>electronDisplay"]
   end
 
   rendererApi["renderer/src/api.ts<br/>window.dndSplitter"]
@@ -232,6 +232,8 @@ flowchart LR
 
   note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
   note -.-> handlers
+  themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
+  themeNote -.-> handlers
 ```
 
 Each kind of command takes its own path:
@@ -583,7 +585,7 @@ The contract between processes: types, IPC channel names and small pure helpers,
 modules.
 
 - **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`
-  and `LibraryView`), `panelWidths.ts`, `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
+  and `LibraryView`), `panelWidths.ts`, `theme.ts` (Themes: colour roles, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
   Node launcher can load it too).
 - **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-render, `renderer/src/api.ts`.
 
