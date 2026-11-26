@@ -96,7 +96,7 @@ export function PlayerScreenDialog({
   const unit = status?.diagonalUnit ?? 'in'
   const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
-    <Dialog title="Player Screen" onClose={onClose}>
+    <Dialog title="Player Screen" onClose={onClose} className="player-screen">
       {status?.playerScreenShown ? (
         <button onClick={() => api.hidePlayerScreen()} title="Close the Player Screen.">
           Hide Player Screen
@@ -270,10 +270,12 @@ function ResolutionField({
   return (
     <div className="field" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && commit()}>
       <span>Resolution</span>
-      {input('Resolution width', width, setWidth)}
-      <span className="suffix">×</span>
-      {input('Resolution height', height, setHeight)}
-      <span className="suffix">px</span>
+      <span className="field-inline">
+        {input('Resolution width', width, setWidth)}
+        <span className="suffix">×</span>
+        {input('Resolution height', height, setHeight)}
+        <span className="suffix">px</span>
+      </span>
       <span className="suffix muted" aria-label="Resolution source">
         {source}
       </span>

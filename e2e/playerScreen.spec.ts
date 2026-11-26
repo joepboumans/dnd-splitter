@@ -19,6 +19,33 @@ async function importGridMap(dm: Page, name: string) {
   )
 }
 
+test('every Player Screen setting fits the dialog, at its default width and at 280 px', () =>
+  withApp(async (_app, dm) => {
+    await importGridMap(dm, 'Fits')
+    const settings = await playerScreenSettings(dm)
+    // A long monitor name, as a real second monitor gives, so the dropdown is at its widest.
+    await settings.getByLabel('Player Display').evaluate((select) => {
+      const option = document.createElement('option')
+      option.textContent = '2 · Right · 2560×1440 · a very long monitor name'
+      select.append(option)
+    })
+    // Every control, Identify and Use detected among them, ends inside the dialog, and nothing scrolls sideways.
+    const overflow = () =>
+      settings.evaluate((dialog) => {
+        const body = dialog.querySelector('.modal-body')!
+        const right = body.getBoundingClientRect().right + 0.5
+        const sticking = [...body.querySelectorAll('button, select, input, label, span')]
+          .filter((el) => el.getBoundingClientRect().right > right)
+          .map((el) => el.textContent || el.getAttribute('aria-label'))
+        return { sticking, scrolls: dialog.scrollWidth > dialog.clientWidth || body.scrollWidth > body.clientWidth }
+      })
+    expect(await overflow()).toEqual({ sticking: [], scrolls: false })
+    await settings.evaluate((dialog) => {
+      dialog.style.width = '280px'
+      dialog.style.boxSizing = 'border-box'
+    })
+    expect(await overflow()).toEqual({ sticking: [], scrolls: false })  }))
+
 test('the DM can show and hide the Player Screen, and its X hides it in Windowed', () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(140, 140, [60, 90, 60])]
