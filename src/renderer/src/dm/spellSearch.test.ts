@@ -58,6 +58,12 @@ describe('the Spell search caster', () => {
 })
 
 describe('placing a Spell from the Spell search', () => {
+  it('remembers whichever tool was active when Place was pressed in the Library drawer', () => {
+    const fireball = spellCatalogue().find((s) => s.name === 'Fireball')!
+    expect(pickSpell(fireball, null, 'select').spell).toEqual({ name: 'Fireball', returnTo: 'select' })
+    expect(afterEscape('area', pickSpell(fireball, 'token-mage', 'select'), selectToken('token-mage'))).toEqual({ tool: 'select', selection: selectToken('token-mage') })
+  })
+
   const burningHands = spellCatalogue().find((s) => s.name === 'Burning Hands')!
 
   it('places the Spell as an area from the caster, remembering the Effect Marker tool it came from', () => {

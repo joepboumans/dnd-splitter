@@ -1,11 +1,10 @@
-import type { AreaView, Command, DmScreenModel, EffectMarkerView, ShapeInput } from '../../../core/types'
+import type { AreaView, Command, DmScreenModel, ShapeInput } from '../../../core/types'
 import type { Selection } from './selectTool'
 import { keepsOwnPanel, type Tool } from './tools/rail'
 
 export type PanelView =
   | { kind: 'area'; area: AreaView }
   | { kind: 'areas'; areas: AreaView[] }
-  | { kind: 'marker'; marker: EffectMarkerView }
   | { kind: 'tool'; tool: Tool }
   | { kind: 'lists' }
 
@@ -33,19 +32,17 @@ export function shapeCommand(shape: ShapeInput, areas: { id: string }[], selecte
 }
 
 /**
- * What the DM Screen's right panel shows: the selection if there is one, else the active tool's options, else (in
- * the Select tool) the Areas and Effect Markers lists. Calibrate and Player Viewport always show their options. A
+ * What the DM Screen's right panel shows: the selected Areas if there are any, else the active tool's options, else
+ * (in the Select tool) the Areas and Effect Markers lists. A selected Effect Marker is edited in its Map box instead. Calibrate and Player Viewport always show their options. A
  * selected Token, PC or Lair is shown in the detail window beside the Combat Tracker instead (ADR-0015, `detailView`).
  */
 export function panelView(
-  model: Pick<DmScreenModel, 'areas' | 'effectMarkers'>,
+  model: Pick<DmScreenModel, 'areas'>,
   selection: Selection,
   tool: Tool,
 ): PanelView {
   // These tools never act on (or change) the selection, so their options matter more than it does.
   if (keepsOwnPanel(tool)) return { kind: 'tool', tool }
-  const marker = model.effectMarkers.find((m) => m.id === selection.markerId)
-  if (marker) return { kind: 'marker', marker }
   const areas = model.areas.filter((a) => selection.areaIds.includes(a.id))
   if (areas.length === 1) return { kind: 'area', area: areas[0] }
   if (areas.length > 1) return { kind: 'areas', areas }

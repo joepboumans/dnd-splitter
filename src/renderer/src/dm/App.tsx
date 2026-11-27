@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
+import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, Locate, Monitor, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, Monitor, Palette, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
-import { isMarkerTool, toolForKey, type Tool } from './tools/rail'
-import { FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText } from './dialogs'
+import { isFogTool, toolForKey, type Tool } from './tools/rail'
+import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText, type Ask } from './dialogs'
 import { StartCombatDialog } from './StartCombatDialog'
+import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
+import { currentTheme } from '../../../shared/theme'
+import { trackFieldUndo, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
@@ -20,8 +25,9 @@ import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spell
 import { ContextPanel } from './panels'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
+import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
-import { LibraryDrawer } from './LibraryDrawer'
+import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
@@ -57,10 +63,9 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'General',
     rows: [
       { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
-      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint' },
-      { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo' },
-      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell picked in the Spell search goes back to its Effect Marker tool), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
-      { keys: 'F', action: 'Centre on my view (moves the Player Viewport to where you are looking)' },
+      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
+      { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
+      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
     ],
@@ -114,14 +119,25 @@ const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
+    title: 'Fog and Clearings',
+    rows: [
+      { keys: 'Drag (Fog rectangle)', action: 'Clear Fog from a rectangle that snaps to the Grid, without an Area; the label shows Squares across × down' },
+      { keys: 'Drag (Fog brush)', action: 'Paint Fog away along the drag, Off-Grid; a click clears one circle of the brush size' },
+      { keys: 'Shift+drag (Fog tool)', action: 'Brush Fog back over Clearings; it never fogs a revealed Area. The outline turns orange while Shift is held' },
+      { keys: '[ / ] (Fog tool)', action: 'Brush radius 2.5 ft smaller / larger (2.5 to 30 ft)' },
+      { keys: 'Fog everything (Fog tool panel)', action: 'Remove every Clearing on this Map in one undo step; revealed Areas stay revealed' },
+    ],
+    notes: ['Clearings wait for Send like Reveal State; Revert and Ctrl+Z bring the Fog back.'],
+  },
+  {
     title: 'Effect Markers',
     rows: [
       { keys: 'Drag (Effect Marker tool)', action: 'From the Origin: place an Effect Marker; length sets size, direction sets rotation. Shift: Off-Grid with free rotation' },
       { keys: 'Click (Effect Marker tool)', action: 'Place an Effect Marker at the default size. Then you are back in Select with it selected' },
       { keys: 'Alt while placing an Effect Marker', action: 'Keep the tool: held as you let go, the Effect Marker tool stays active to place another' },
       {
-        keys: 'Spell search (Effect Marker tool)',
-        action: 'Type in the side panel\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or a click places the top or picked one. Empty, it lists this Project\'s recent Spells first. Esc goes back to the Effect Marker tool',
+        keys: 'Spell search (Library drawer, Spells tab)',
+        action: 'Type in the Spells tab\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then leaves it',
         detail: 'Searches the SRD 5.1 spells with an area plus your Library\'s Spells. Cones and lines start at the selected Token, or in Combat at the Token whose turn it is; otherwise everything follows the mouse.',
       },
       { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
@@ -195,7 +211,11 @@ export function App() {
   const viewRef = useRef<MapView | null>(null)
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
+  const appearance = appearanceOf(status)
+  useEffect(() => applyTheme(currentTheme(appearance)), [appearance])
   const [tool, setTool] = useState<Tool>('select')
+  /** The Fog brush's radius in feet (ADR-0030), kept until the app restarts. */
+  const [fogBrushFt, setFogBrushFt] = useState(FOG_BRUSH_FT.start)
   /** The Stack picker, while it is open. */
   const [stackPicker, setStackPicker] = useState<StackPickerState | null>(null)
   /** A Token's menu (Move to Map), while it is open. */
@@ -203,11 +223,14 @@ export function App() {
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'help' | 'startCombat' | null>(null)
+  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'appearance' | 'help' | 'startCombat' | null>(null)
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   /** The Library filters, kept while the drawer is closed and cleared when the app restarts (ADR-0023). */
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(NO_FILTERS)
+  /** The drawer's tab and the Spells filters, kept like the Library filters until the app restarts (ADR-0031). */
+  const [libraryTab, setLibraryTab] = useState<LibraryTab>('statBlocks')
+  const [spellFilters, setSpellFilters] = useState<SpellFilters>(NO_SPELL_FILTERS)
   /** Whether the Combat Tracker is open, and whether the DM closed it (ADR-0015). */
   const [tracker, setTracker] = useState(initialTrackerVisibility)
   /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
@@ -226,6 +249,9 @@ export function App() {
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
+  /** The question in the in-app confirm dialog (#139), with how to answer it. */
+  const [asking, setAsking] = useState<{ question: string; confirmLabel: string; answer: (ok: boolean) => void } | null>(null)
+  const ask = useCallback<Ask>((question, confirmLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, answer: resolve })), [])
   openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
@@ -330,6 +356,7 @@ export function App() {
   }, [tool])
   useEffect(() => viewRef.current?.setSelection(selection), [selection])
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
+  useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
   // Leaving the Place Area tool drops the picked area.
   useEffect(() => {
@@ -341,17 +368,16 @@ export function App() {
     setPlacingEffect({ effect, casterTokenId })
     setTool('area')
   }, [])
-  /** A Spell picked in the Spell search: placed from `spellCaster`, Esc going back to the Effect Marker tool. */
+  /** A Spell placed from the Spell search: placed from `spellCaster`, Esc going back to the tool used before. */
   const placeSpell = useCallback((spell: Spell) => {
-    const from = toolRef.current
-    if (!isMarkerTool(from)) return
+    // Placing another Spell while placing one keeps the tool Esc goes back to.
+    const from = toolRef.current === 'area' ? (placingEffectRef.current?.spell?.returnTo ?? 'select') : toolRef.current
     setPlacingEffect(pickSpell(spell, spellCaster(selectionRef.current, modelRef.current?.combat ?? null), from))
     setTool('area')
   }, [])
-  // The Library's Spells: read on start and again when an Effect Marker tool is picked or the Library drawer closes;
-  // while the drawer is open it passes up each Library it loads or changes, so Spells edited there are found at once.
+  // The Library's Spells: read on start and again when the Library drawer closes; while the drawer is open it passes
+  // up each Library it loads or changes, so Spells edited there are found at once.
   const libraryChanged = useCallback((library: LibraryView) => setLibrarySpells(library.spells), [])
-  const markerToolActive = isMarkerTool(tool)
   useEffect(() => {
     if (libraryOpen) return
     let current = true
@@ -361,7 +387,7 @@ export function App() {
     return () => {
       current = false
     }
-  }, [libraryOpen, markerToolActive])
+  }, [libraryOpen])
   // Leaving the Place Token tool drops the picked Stat Block.
   useEffect(() => {
     if (tool !== 'token') setPlacing(null)
@@ -399,17 +425,12 @@ export function App() {
     [report, setSelection],
   )
 
-  /** Centres the Player Viewport on where the DM is looking. An Unsent Change, like any edit. */
-  const centreOnMyView = useCallback(() => {
-    if (viewRef.current && modelRef.current?.map) dispatch({ type: 'centrePlayerViewport', centre: viewRef.current.viewCentre() })
-  }, [dispatch])
-
-  const revertToPlayers = useCallback(() => {
+  const revertToPlayers = useCallback(async () => {
     const unsent = modelRef.current?.unsent
     if (!unsent || unsent.count === 0) return
     const changes = `${unsent.count} Unsent Change${unsent.count === 1 ? '' : 's'}`
-    if (confirm(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`)) dispatch({ type: 'revert' })
-  }, [dispatch])
+    if (await ask(`Revert ${changes} so your screen matches what players see? (Undo with Ctrl+Z)`, 'Revert')) dispatch({ type: 'revert' })
+  }, [dispatch, ask])
 
   /**
    * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn banner shows the new turn, and the Detail
@@ -430,6 +451,19 @@ export function App() {
     if (canSend(modelRef.current, statusRef.current)) dispatch({ type: 'send' })
   }, [dispatch])
 
+  /** The Project undo or redo. While a Path is being drawn, undo takes back its last waypoint instead (ADR-0026). */
+  const projectUndo = useCallback(
+    (step: UndoStep) => {
+      if (step === 'undo' && viewRef.current?.undoDraft()) return
+      dispatch({ type: step })
+    },
+    [dispatch],
+  )
+
+  // Ctrl+Z in a text field: the field's own undo first, then the Project undo (#139). The Start combat screen keeps
+  // the keyboard to itself, so there it stops at the field.
+  useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && projectUndo(step)), [projectUndo])
+
   // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -442,12 +476,10 @@ export function App() {
       const arrow = arrowMove(e.key, toolRef.current, selectionRef.current)
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        // While a Path is being drawn, undo takes back its last waypoint (ADR-0026).
-        if (!e.shiftKey && viewRef.current?.undoDraft()) return
-        dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
+        projectUndo(e.shiftKey ? 'redo' : 'undo')
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
-        dispatch({ type: 'redo' })
+        projectUndo('redo')
       } else if (e.key === 'Escape') {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const drawingPath = toolRef.current === 'path' && !!viewRef.current?.hasWorkInProgress()
@@ -494,8 +526,8 @@ export function App() {
       } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
         const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
         if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
-      } else if (e.key.toLowerCase() === 'f' && !ctrl && !e.altKey) {
-        centreOnMyView()
+      } else if ((e.key === '[' || e.key === ']') && !ctrl && !e.altKey && isFogTool(toolRef.current)) {
+        setFogBrushFt((ft) => steppedFogBrush(ft, e.key === '[' ? -1 : 1))
       } else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !ctrl && !e.altKey && m?.map) {
         // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
         const zoom = e.key === '0' ? 1 : stepZoom(m.viewport.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
@@ -520,7 +552,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, centreOnMyView, send, setSelection, toggleHelp, turn, groupSelected])
+  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected])
 
   useEffect(() => {
     if (!error) return
@@ -564,11 +596,15 @@ export function App() {
 
   const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
+  const selectedMarker = model?.effectMarkers.find((m) => m.id === selection.markerId)
+  const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
+  const casterName = caster ? caster.name || caster.label : null
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
   /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
 
   return (
+    <AskContext.Provider value={ask}>
     <div className="app">
       <header className="toolbar">
         <div className="tools">
@@ -587,6 +623,9 @@ export function App() {
           <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
             <Monitor size={18} />
           </button>
+          <button className="icon" aria-label="Appearance" onClick={() => setOpenDialog('appearance')} title={`Appearance\nThe DM Screen's Theme: pick, customise, export or import one`}>
+            <Palette size={18} />
+          </button>
           <span className={`save-status muted small ${status?.lastError ? 'error' : ''}`} title={status?.filePath ?? undefined}>
             {saveStatusText(status)}
           </span>
@@ -604,15 +643,6 @@ export function App() {
             title={`Revert\nRevert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
           >
             <RotateCcw size={18} />
-          </button>
-          <button
-            className="icon"
-            aria-label="Centre on my view"
-            disabled={!model?.map}
-            onClick={centreOnMyView}
-            title={`Centre on my view (F)\nCentre the Player Viewport on where you are looking. Players see it after your next Send.`}
-          >
-            <Locate size={18} />
           </button>
           {!tracker.open && model && !model.combat && (
             // With the tracker closed its header's Start combat is out of reach; Begin opens the tracker (ADR-0015).
@@ -696,6 +726,9 @@ export function App() {
             )}
           </div>
           </div>
+          {selectedMarker && model && (
+            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} mapWidth={mapAreaWidth} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
+          )}
         </div>
         {resizer('rightPanel')}
         <div className="right-side">
@@ -712,9 +745,10 @@ export function App() {
                   placing={placing}
                   newAreaInverse={newAreaInverse}
                   setNewAreaInverse={setNewAreaInverse}
-                  librarySpells={librarySpells}
-                  onPickSpell={placeSpell}
                   onAddMapPiece={addMapPiece}
+                  setTool={setTool}
+                  fogBrushFt={fogBrushFt}
+                  setFogBrushFt={setFogBrushFt}
                   onCalibrated={() => {
                     setCalibrationPoints([])
                     setTool('select')
@@ -728,8 +762,16 @@ export function App() {
               {resizer('libraryDrawer')}
               <LibraryDrawer
                 onClose={() => setLibraryOpen(false)}
+                tab={libraryTab}
+                onTabChange={setLibraryTab}
                 filters={libraryFilters}
                 onFiltersChange={setLibraryFilters}
+                spellFilters={spellFilters}
+                onSpellFiltersChange={setSpellFilters}
+                recentSpells={model?.recentSpells ?? []}
+                casterName={casterName}
+                onPlaceSpell={placeSpell}
+                dispatch={dispatch}
                 onLibraryChange={libraryChanged}
                 onPlace={(s) => void placeFromLibrary(s)}
                 placingId={placing?.statBlock.id ?? null}
@@ -750,6 +792,7 @@ export function App() {
         />
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => setTracker(openTracker())} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'appearance' && <AppearanceDialog appearance={appearance} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'help' && <HelpDialog sections={HELP_SECTIONS} onClose={() => setOpenDialog(null)} />}
       {stackPicker && model && (
         <StackPicker
@@ -762,6 +805,16 @@ export function App() {
           onClose={() => setStackPicker(null)}
         />
       )}
+      {asking && (
+        <ConfirmDialog
+          question={asking.question}
+          confirmLabel={asking.confirmLabel}
+          onAnswer={(ok) => {
+            setAsking(null)
+            asking.answer(ok)
+          }}
+        />
+      )}
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
@@ -769,5 +822,6 @@ export function App() {
         </div>
       )}
     </div>
+    </AskContext.Provider>
   )
 }

@@ -1,22 +1,19 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { damageColour, spellCatalogue } from '../../../core/areaEffects'
-import type { Spell } from '../../../core/library'
+import { useEffect, useState } from 'react'
 import { turnedBy } from '../../../core/mapPieces'
-import { searchSpells, spellKey, spellTitle } from '../../../core/spells'
 import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../core/playerZoom'
-import type { AreaView, DmScreenModel, EffectMarkerChanges, EffectMarkerView, MapPieceView, Point, Rotation } from '../../../core/types'
+import type { AreaView, DmScreenModel, EffectMarkerView, MapPieceView, Point, Rotation } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
+import { useAsk } from './dialogs'
 import { ColourField, NumberField } from './fields'
-import { MarkerDuration } from './MarkerDuration'
 import { Panel } from './Panel'
 import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selection } from './selectTool'
 import { SIZE_NAMES } from './StatBlockView'
 import type { Placing } from './tools'
-import { spellCaster, spellSummary } from './spellSearch'
-import { drawsShape, isMarkerTool, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
+import { drawsShape, isFogTool, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
+import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
 
 /** Marks a sidebar item whose changes players will only see after the next Send. */
 function UnsentTag() {
@@ -40,12 +37,12 @@ export interface ContextPanelProps {
   /** Whether the next Shape drawn creates an Inverse Area rather than a normal one. */
   newAreaInverse: boolean
   setNewAreaInverse: (inverse: boolean) => void
-  /** The Library's own Spells, searched with the SRD ones while an Effect Marker tool is active (ADR-0022). */
-  librarySpells: readonly Spell[]
-  /** Starts placing a Spell picked in the Spell search. */
-  onPickSpell: (spell: Spell) => void
   /** Add Map Piece (ADR-0017): picks an image or `.dd2vtt` and adds it to the Map. */
   onAddMapPiece: () => void
+  setTool: (tool: Tool) => void
+  /** The Fog brush's radius in feet (ADR-0030). */
+  fogBrushFt: number
+  setFogBrushFt: (ft: number) => void
 }
 
 /** Where a Shape drawn now goes, plus whether a new Area it creates is an Inverse Area. */
@@ -57,8 +54,9 @@ interface DrawTargetInfo {
 }
 
 /**
- * The DM Screen's right panel: the selected Areas or Effect Marker, else the active tool's options, else the Areas and
- * Effect Markers lists. Tokens and PCs are in the Combat Tracker and its detail window (ADR-0015).
+ * The DM Screen's right panel: the selected Areas, else the active tool's options, else the Areas and
+ * Effect Markers lists. A selected Effect Marker is edited in its Map box; Tokens and PCs are in the Combat Tracker
+ * and its detail window (ADR-0015).
  */
 export function ContextPanel(props: ContextPanelProps) {
   const { model, dispatch, tool, selection, setSelection } = props
@@ -77,8 +75,6 @@ export function ContextPanel(props: ContextPanelProps) {
       return <AreaPanel key={view.area.id} model={model} area={view.area} dispatch={dispatch} drawTarget={target} onClose={clear} />
     case 'areas':
       return <AreasSelectionPanel areas={view.areas} dispatch={dispatch} drawTarget={target} onClose={clear} />
-    case 'marker':
-      return <EffectMarkerPanel key={view.marker.id} marker={view.marker} combat={model.combat} dispatch={dispatch} onClose={clear} />
     case 'tool':
       return <ToolPanel {...props} drawTarget={target} />
     case 'lists':
@@ -103,8 +99,9 @@ function ToolPanel({
   onAddMapPiece,
   drawTarget,
   placing,
-  librarySpells,
-  onPickSpell,
+  setTool,
+  fogBrushFt,
+  setFogBrushFt,
 }: ContextPanelProps & { drawTarget: DrawTargetInfo | null }) {
   const info = railToolInfo(tool)
   return (
@@ -120,7 +117,11 @@ function ToolPanel({
           )}
         </p>
       )}
-      <p className="muted small">{info.hint}</p>
+      {isFogTool(tool) ? (
+        <FogOptions tool={tool} dispatch={dispatch} hasClearings={model.clearings.length > 0} setTool={setTool} brushFt={fogBrushFt} setBrushFt={setFogBrushFt} />
+      ) : (
+        <p className="muted small">{info.hint}</p>
+      )}
       <DrawTarget target={drawTarget} />
       {tool === 'viewport' && <ViewportRotation model={model} dispatch={dispatch} />}
       {tool === 'viewport' && <PlayerZoomOptions model={model} dispatch={dispatch} />}
@@ -128,68 +129,59 @@ function ToolPanel({
       {tool === 'calibrate' && (
         <CalibrationOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} points={calibrationPoints} onDone={onCalibrated} />
       )}
-      {isMarkerTool(tool) && <SpellSearch model={model} selection={selection} librarySpells={librarySpells} onPick={onPickSpell} />}
     </Panel>
   )
 }
 
-/** How many Spell search results are listed; the DM types more to narrow it down. */
-const MAX_SPELL_RESULTS = 30
-
-/**
- * The Spell search (ADR-0022): finds Spells with an area by name, shape or damage type; Enter or a click places one
- * from the caster. With the field empty, this Project's Recent Spells come first.
- */
-function SpellSearch({ model, selection, librarySpells, onPick }: { model: DmScreenModel; selection: Selection; librarySpells: readonly Spell[]; onPick: (spell: Spell) => void }) {
-  const [query, setQuery] = useState('')
-  const catalogue = useMemo(() => spellCatalogue(librarySpells), [librarySpells])
-  const results = searchSpells(catalogue, query, model.recentSpells).slice(0, MAX_SPELL_RESULTS)
-  const recent = new Set(model.recentSpells.map(spellKey))
-  const casterId = spellCaster(selection, model.combat)
-  const caster = model.tokens.find((t) => t.id === casterId)
+/** The Fog tool's options (ADR-0030): its mode, the brush size, Fog everything and a one-line hint. */
+function FogOptions({
+  tool,
+  dispatch,
+  hasClearings,
+  setTool,
+  brushFt,
+  setBrushFt,
+}: {
+  tool: Tool
+  dispatch: Dispatch
+  /** Fog everything is off when there is nothing to fog. */
+  hasClearings: boolean
+  setTool: (tool: Tool) => void
+  brushFt: number
+  setBrushFt: (ft: number) => void
+}) {
+  const brush = tool === 'fogBrush'
   return (
-    <div className="spell-search">
-      <label className="field">
-        <span>Spell search</span>
-        <input
-          type="search"
-          aria-label="Spell search"
-          placeholder='Name, shape, damage or source, e.g. "fire cone"'
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && results[0]) {
-              e.preventDefault()
-              onPick(results[0])
-            } else if (e.key === 'Escape') {
-              // Clears the field first; Esc on an empty field leaves it, so the next Esc reaches the DM Screen.
-              if (query) setQuery('')
-              else e.currentTarget.blur()
-            }
-          }}
-        />
-      </label>
-      <p className="muted small">{caster ? <>Cast from <strong>{caster.name || caster.label}</strong>.</> : 'No caster: it follows the mouse.'}</p>
-      {results.length === 0 ? (
-        <p className="muted small">No Spell with an area matches.</p>
-      ) : (
-        <ul className="list spell-results" aria-label="Spells">
-          {results.map((spell) => (
-            <li key={spell.id}>
-              <button type="button" className="spell-result" onClick={() => onPick(spell)} title={`Place ${spellTitle(spell, catalogue)}`}>
-                <span className="swatch" style={{ background: damageColour(spell.damageType) }} title={spell.damageType ?? 'No damage type'} />
-                <span className="spell-name">
-                  <strong>{spellTitle(spell, catalogue)}</strong>
-                  {!query.trim() && recent.has(spellKey(spell.name)) && <span className="muted small"> · recent</span>}
-                  <span className="muted small"> {spellSummary(spell)}</span>
-                  {spell.text && <span className="spell-text muted small">{spell.text}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <>
+      <div className="field">
+        <span>Mode</span>
+        <button aria-pressed={!brush} className={brush ? undefined : 'active'} onClick={() => setTool('fogRectangle')} title="Fog rectangle: snaps to the Grid (F switches)">
+          Rectangle
+        </button>
+        <button aria-pressed={brush} className={brush ? 'active' : undefined} onClick={() => setTool('fogBrush')} title="Fog brush: round and Off-Grid (F switches)">
+          Brush
+        </button>
+      </div>
+      <div className="field">
+        <span>Brush</span>
+        <button aria-label="Smaller brush" disabled={brushFt <= FOG_BRUSH_FT.min} onClick={() => setBrushFt(steppedFogBrush(brushFt, -1))} title="Smaller brush ([)">
+          −
+        </button>
+        <span aria-label="Brush radius">radius {brushFt} ft</span>
+        <button aria-label="Larger brush" disabled={brushFt >= FOG_BRUSH_FT.max} onClick={() => setBrushFt(steppedFogBrush(brushFt, 1))} title="Larger brush (])">
+          +
+        </button>
+      </div>
+      <div className="field">
+        <span />
+        <button disabled={!hasClearings} onClick={() => dispatch({ type: 'fogEverything' })} title="Remove every Clearing on this Map; revealed Areas stay revealed (Ctrl+Z undoes it)">
+          Fog everything
+        </button>
+      </div>
+      <p className="muted small">
+        {brush ? 'Drag to paint Fog away, click for one circle; Shift+drag fogs back.' : 'Drag a rectangle to clear Fog; Shift+drag fogs back.'}
+      </p>
+    </>
   )
 }
 
@@ -472,6 +464,7 @@ function RevealToggle({ area, dispatch }: { area: AreaView; dispatch: Dispatch }
 
 function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmScreenModel; area: AreaView; dispatch: Dispatch; drawTarget: DrawTargetInfo | null; onClose: () => void }) {
   const [renaming, setRenaming] = useState(false)
+  const ask = useAsk()
   const title = renaming ? (
     <input
       autoFocus
@@ -506,7 +499,7 @@ function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmSc
       <DrawTarget target={drawTarget} />
       <div className="row wrap">
         <button onClick={() => setRenaming(true)}>Rename</button>
-        <button className="danger" onClick={() => confirm(`Delete the Area “${area.name}”? (Undo with Ctrl+Z)`) && dispatch({ type: 'removeArea', areaId: area.id })}>
+        <button className="danger" onClick={async () => (await ask(`Delete the Area “${area.name}”? (Undo with Ctrl+Z)`, 'Delete')) && dispatch({ type: 'removeArea', areaId: area.id })}>
           Delete Area
         </button>
       </div>
@@ -578,6 +571,7 @@ function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Di
       <div className="row">
         <label className="field" title="Pick the Backdrop colour">
           <span>Colour</span>
+          {/* Not a Theme role: the Backdrop is part of the Map, black until the DM picks one, as on the Player Screen. */}
           <ColourField value={colour ?? '#000000'} onCommit={(next) => dispatch({ type: 'setBackdropColour', colour: next })} />
         </label>
         <button
@@ -592,8 +586,6 @@ function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Di
     </Panel>
   )
 }
-
-const SIZE_LABEL ={ sphere: 'Radius', cone: 'Length', line: 'Length', cube: 'Side' } as const
 
 /**
  * Eye / eye-off toggle for an Effect Marker's "hidden from players". Eye glyphs, not the Areas' reveal glyphs,
@@ -632,48 +624,6 @@ function EffectMarkersListPanel({ model, dispatch, setSelection }: { model: DmSc
           </li>
         ))}
       </ul>
-    </Panel>
-  )
-}
-
-function EffectMarkerPanel({ marker, combat, dispatch, onClose }: { marker: EffectMarkerView; combat: DmScreenModel['combat']; dispatch: Dispatch; onClose: () => void }) {
-  const update = (changes: EffectMarkerChanges) => dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes })
-  return (
-    <Panel title={marker.label || MARKER_NAMES[marker.kind]} label="Selected Effect Marker" onClose={onClose}>
-      <p className="small row">
-        {MARKER_NAMES[marker.kind]} · Origin at the {{ sphere: 'centre', cone: 'tip', line: 'start', cube: 'centre of one face' }[marker.kind]}
-      </p>
-      <NumberField label={SIZE_LABEL[marker.kind]} suffix="ft" value={marker.sizeFt} step={5} min={5} onCommit={(sizeFt) => update({ sizeFt })} />
-      {marker.kind === 'line' && <NumberField label="Width" suffix="ft" value={marker.widthFt} step={5} min={5} onCommit={(widthFt) => update({ widthFt })} />}
-      {marker.kind !== 'sphere' && (
-        <div className="field">
-          <span>Rotation</span>
-          <div className="row">
-            <button onClick={() => update({ rotation: marker.rotation - 45 })}>⟲ 45°</button>
-            <NumberField label="" suffix="°" value={marker.rotation} step={15} onCommit={(rotation) => update({ rotation })} />
-            <button onClick={() => update({ rotation: marker.rotation + 45 })}>⟳ 45°</button>
-          </div>
-        </div>
-      )}
-      <label className="field">
-        <span>Colour</span>
-        <ColourField value={marker.colour} onCommit={(colour) => update({ colour })} />
-      </label>
-      <label className="field">
-        <span>Label</span>
-        <input defaultValue={marker.label} placeholder="e.g. Fireball" onBlur={(e) => e.target.value !== marker.label && update({ label: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={marker.hiddenFromPlayers} onChange={(e) => update({ hiddenFromPlayers: e.target.checked })} />
-        Hidden from players
-      </label>
-      <MarkerDuration marker={marker} combat={combat} dispatch={dispatch} />
-      <div className="row">
-        <button className="danger" onClick={() => dispatch({ type: 'removeEffectMarker', markerId: marker.id })}>
-          Delete Effect Marker
-        </button>
-      </div>
-      <p className="muted small">Drag it on the Map to move. R / Shift+R rotates 15°. Delete removes it.</p>
     </Panel>
   )
 }

@@ -1,10 +1,11 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Pencil, Plus } from 'lucide-react'
+import { useState } from 'react'
 import { fillTemplate } from '../../../core/featureTemplates'
 import { FEATURE_SECTIONS, type FeatureSection } from '../../../core/library'
 import { validateFeatureTemplate, type LibraryFeatureTemplate } from '../../../core/libraryFeatureTemplates'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { EditorField, SECTION_LABELS } from './StatBlockEditor'
 
 /** The monster a template is previewed on while it is written, as it is not added to one yet. */
@@ -19,9 +20,7 @@ export function FeatureTemplatesSection({ library, onChanged }: { library: Libra
   const [selected, setSelected] = useState<number | null>(null)
   /** The template being edited, 'new' while creating one, or null. */
   const [editing, setEditing] = useState<number | 'new' | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => setConfirmDelete(false), [selected])
   const templates = library.featureTemplates
   const current = templates.find((t) => t.index === selected) ?? null
 
@@ -69,23 +68,13 @@ export function FeatureTemplatesSection({ library, onChanged }: { library: Libra
                 <button onClick={() => setEditing(current.index)} aria-label={`Edit ${current.name} template`}>
                   <Pencil size={14} /> Edit
                 </button>
-                {confirmDelete ? (
-                  <>
-                    <button className="danger" onClick={() => void remove(current.index)}>
-                      Delete {current.name}
-                    </button>
-                    <button onClick={() => setConfirmDelete(false)}>Keep</button>
-                  </>
-                ) : (
-                  <button
-                    className="danger icon"
-                    onClick={() => setConfirmDelete(true)}
-                    aria-label={`Delete ${current.name} template`}
-                    title="Remove it from the Library; monsters that used it keep their own copy"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
+                <ConfirmDeleteButton
+                  key={current.index}
+                  name={current.name}
+                  label={`Delete ${current.name} template`}
+                  title="Remove it from the Library; monsters that used it keep their own copy"
+                  onDelete={() => void remove(current.index)}
+                />
               </div>
               <p className="small spell-text">{current.template}</p>
               <p className="small muted">{fillTemplate(current.template, EXAMPLE)}</p>

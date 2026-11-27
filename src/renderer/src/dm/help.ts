@@ -1,4 +1,4 @@
-import { MARKER_NAMES, MARKER_TOOLS, RAIL_GROUPS, isMarkerTool } from './tools/rail'
+import { MARKER_NAMES, MARKER_TOOLS, RAIL_GROUPS, isFogTool, isMarkerTool } from './tools/rail'
 
 /** One line of the help overlay: the keys or mouse action, and what it does. */
 export interface HelpRow {
@@ -17,7 +17,7 @@ export interface HelpSection {
 
 /**
  * The tool shortcuts, read from the rail so a new tool shows up without editing the help. The Effect Marker tools
- * share M, so they are one row.
+ * share M, so they are one row; the Fog tool's two modes share F.
  */
 export function toolHelp(): HelpRow[] {
   const rows: HelpRow[] = []
@@ -26,7 +26,9 @@ export function toolHelp(): HelpRow[] {
     if (rows.some((r) => r.keys === keys)) continue
     const action = isMarkerTool(tool.tool)
       ? `Effect Marker tools; each press cycles ${MARKER_TOOLS.map((k) => MARKER_NAMES[k]).join(' → ')}`
-      : tool.tool === 'select'
+      : isFogTool(tool.tool)
+        ? 'Fog tool; each press switches Fog rectangle ↔ Fog brush'
+        : tool.tool === 'select'
         ? `${tool.name} (default)`
         : tool.name
     rows.push({ keys, action, detail: tool.hint })

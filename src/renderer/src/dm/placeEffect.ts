@@ -3,7 +3,7 @@
 import { createContext } from 'react'
 import type { AreaEffect } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
-import type { EffectKind } from '../../../core/types'
+import type { Tool } from './tools/rail'
 
 /**
  * Starts placing `effect` from the Token `casterTokenId`: cones and lines start at that Token. With null (a lair action
@@ -21,8 +21,8 @@ export interface PlacingEffect {
   effect: AreaEffect
   casterTokenId: string | null
   /**
-   * Set when picked in the Spell search: the Spell's name, recorded in the Recent Spells once placed, and the Effect
-   * Marker tool Esc goes back to.
+   * Set when picked in the Spell search: the Spell's name, recorded in the Recent Spells once placed, and the tool Esc
+   * goes back to.
    */
-  spell?: { name: string; returnTo: EffectKind }
+  spell?: { name: string; returnTo: Tool }
 }

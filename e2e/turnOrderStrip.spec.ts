@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp, tick, settled } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it; returns the Area's id. */
@@ -152,6 +152,8 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     for (let i = 0; i < 8; i++) await dm.keyboard.press('n')
     await expect(cards.nth(8)).toHaveAttribute('aria-current', 'step')
 
+    // The cards slide to their new places; measure them once they are there.
+    await settled(player)
     if (process.env.STRIP_SCREENSHOT) await player.screenshot({ path: process.env.STRIP_SCREENSHOT })
     const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     const boxes = await Promise.all((await cards.all()).map(box))
@@ -227,7 +229,7 @@ test('a Goblin marked Friendly gets a green band on the Player Screen, and its c
     await expect(card).toHaveCSS('background-color', 'rgb(63, 185, 80)')
 
     // Marked Friendly from its tracker row: green band, live, without Send.
-    await dm.getByRole('checkbox', { name: 'Friendly: Goblin 1' }).check()
+    await tick(dm.getByRole('checkbox', { name: 'Friendly: Goblin 1' }))
     await expect(band).toHaveCSS('background-color', 'rgb(15, 122, 58)')
     await expect(card).toHaveCSS('border-top-color', 'rgb(15, 122, 58)')
 

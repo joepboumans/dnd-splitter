@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { showPlayerScreen, windowFor, withApp, settled } from './electronApp'
 import { solidPng } from './pngFixture'
 
 // Dragging rows and whole Groups by their Grip (ADR-0018): the row follows the pointer and the list opens a gap where
@@ -12,6 +12,8 @@ const box = async (l: Locator) => (await l.boundingBox())!
  * Escape first.
  */
 async function lift(dm: Page, grip: Locator) {
+  // Rows slide after a drop or Escape; press the grip where it ends up, not where it is mid-slide.
+  await settled(dm)
   const g = await box(grip)
   const x = g.x + g.width / 2
   const y = g.y + g.height / 2

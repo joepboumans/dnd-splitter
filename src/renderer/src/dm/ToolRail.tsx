@@ -1,5 +1,5 @@
-import { CircleQuestionMark, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
-import { MARKER_ICONS, nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
+import { CircleQuestionMark, CloudFog, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { isFogTool, MARKER_ICONS, nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
 
 const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,
@@ -8,6 +8,8 @@ const ICONS: Record<Tool, LucideIcon> = {
   polygon: Pentagon,
   rectangle: Square,
   corners: VectorSquare,
+  fogRectangle: CloudFog,
+  fogBrush: CloudFog,
   pieces: Images,
   calibrate: Ruler,
   // Not on the rail: placing Tokens starts from the Library.
@@ -28,12 +30,14 @@ export function ToolRail({ tool, onPick, helpOpen, onHelp }: { tool: Tool; onPic
         <div key={i} className={`rail-group${i === RAIL_GROUPS.length - 1 ? ' bottom' : ''}`}>
           {group.map((t) => {
             const Icon = ICONS[t.tool]
+            // The Fog tool is one button for both its modes.
+            const active = t.tool === tool || (isFogTool(t.tool) && isFogTool(tool))
             return (
               <button
                 key={t.tool}
-                className={`icon${t.tool === tool ? ' active' : ''}`}
+                className={`icon${active ? ' active' : ''}`}
                 aria-label={t.name}
-                aria-pressed={t.tool === tool}
+                aria-pressed={active}
                 title={`${nameWithShortcut(t)}\n${t.hint}`}
                 onClick={() => onPick(t.tool)}
               >

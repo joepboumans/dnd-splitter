@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapFit, withApp } from './electronApp'
+import { browserWindowShowing, mapFit, withApp, tick } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** Opens the Library drawer from the top bar and returns it. */
@@ -56,7 +56,9 @@ test('the DM adds, edits and deletes their own Spells in the Library', () =>
     const library = await openLibrary(dm)
     const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
     const saved = () => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8'))
+    await library.getByRole('tab', { name: 'Spells' }).click()
     const spells = library.getByRole('region', { name: 'Spells' })
+    const searingFan = spells.getByRole('listitem').filter({ hasText: 'Searing Fan' })
 
     // Create: Save stays off until the size is a whole number; width is only asked for a line.
     await spells.getByRole('button', { name: 'New Spell' }).click()
@@ -73,8 +75,7 @@ test('the DM adds, edits and deletes their own Spells in the Library', () =>
     await editor.getByLabel('Text').fill('Dex save, 3d6 fire.')
     await editor.getByRole('button', { name: 'Save' }).click()
 
-    await expect(spells.getByRole('heading')).toHaveText('Spells (1)')
-    await expect(spells.locator('li')).toContainText('Cone · 15 ft · fire')
+    await expect(searingFan).toContainText('Cone · 15 ft · fire')
     await expect(library.getByLabel('Searing Fan Spell')).toContainText('Dex save, 3d6 fire.')
     expect(saved().spells).toEqual([
       { id: 'searing-fan', name: 'Searing Fan', shape: 'cone', size: 15, damageType: 'fire', duration: 'Instantaneous', text: 'Dex save, 3d6 fire.' },
@@ -90,7 +91,7 @@ test('the DM adds, edits and deletes their own Spells in the Library', () =>
     await edit.getByLabel('Size in feet').fill('60')
     await edit.getByLabel('Width in feet').fill('10')
     await edit.getByRole('button', { name: 'Save' }).click()
-    await expect(spells.locator('li')).toContainText('Line · 60 × 10 ft · fire')
+    await expect(searingFan).toContainText('Line · 60 × 10 ft · fire')
     expect(saved().spells[0]).toMatchObject({ shape: 'line', size: 60, width: 10, homebrew: true })
 
     // A broken entry written by hand is reported, not a crash.
@@ -103,7 +104,7 @@ test('the DM adds, edits and deletes their own Spells in the Library', () =>
     // Delete asks once more.
     await library.getByRole('button', { name: 'Delete Searing Fan' }).click()
     await library.getByRole('button', { name: 'Delete Searing Fan' }).click()
-    await expect(spells.getByRole('heading')).toHaveText('Spells (0)')
+    await expect(searingFan).toHaveCount(0)
     expect(saved().spells.map((s: { id: string }) => s.id)).toEqual(['oops'])
   }))
 
@@ -235,9 +236,9 @@ test('the DM adds Features from the Library, scaled to the monster, and keeps Fe
     await picker.getByRole('searchbox', { name: 'Search Features' }).fill('scimitar')
     await picker.getByText('Scimitar · 1d6 slashing · 2 monsters').click()
     await expect(picker.getByLabel('Preview')).toContainText('+3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) slashing damage.')
-    await picker.getByLabel('Pick Scimitar · 1d6 slashing · 2 monsters').check()
+    await tick(picker.getByLabel('Pick Scimitar · 1d6 slashing · 2 monsters'))
     await picker.getByRole('searchbox', { name: 'Search Features' }).fill('nimble')
-    await picker.getByLabel(/^Pick Nimble Escape/).check()
+    await tick(picker.getByLabel(/^Pick Nimble Escape/))
     await picker.getByRole('button', { name: 'Add 2' }).click()
     await expect(picker).toBeHidden()
     await expect(editor.getByLabel('Actions 1 name')).toHaveValue('Scimitar')
@@ -313,12 +314,12 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
     const panel = library.getByRole('group', { name: 'Library filters' })
     await expect(panel.getByRole('group', { name: 'Creature Type' }).locator('label')).toHaveText(['Beast 3', 'Dragon 1', 'Giant 2', 'Humanoid 3', 'Undead 2'])
     await expect(panel.getByRole('group', { name: 'Source' }).locator('label')).toHaveText(['No source 11'])
-    await panel.getByLabel('Huge').check()
+    await tick(panel.getByLabel('Huge'))
     await expect(rows()).toHaveText([/^Hill Giant/])
-    await panel.getByLabel('Huge').uncheck()
+    await tick(panel.getByLabel('Huge'), false)
 
-    await panel.getByLabel('Beast 3').check()
-    await panel.getByLabel('Undead 2').check()
+    await tick(panel.getByLabel('Beast 3'))
+    await tick(panel.getByLabel('Undead 2'))
     await expect(rows()).toHaveCount(5)
     await panel.getByLabel('Highest CR').selectOption({ label: '1/8' })
     await expect(rows()).toHaveText([/^Cat/, /^Giant Rat/])
@@ -332,7 +333,7 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
 
     // Tick all shown ticks what the filters show; the ticks stay when Clear shows the rest.
     await library.getByText('Import and export').click()
-    await library.getByLabel('Choose Stat Blocks to export').check()
+    await tick(library.getByLabel('Choose Stat Blocks to export'))
     await library.getByRole('button', { name: 'Tick all shown' }).click()
     await library.getByRole('button', { name: 'Clear' }).click()
     await expect(rows()).toHaveCount(11)
@@ -405,9 +406,8 @@ test('the DM imports Spells from a 5etools file, skipping one without an area, a
     await expect(report).toContainText('Imported 2 Spells, 1 skipped: no area')
     await report.getByText('1 skipped: no area', { exact: true }).click()
     await expect(report.getByRole('list', { name: 'Spells skipped for having no area' })).toHaveText('Shield')
-    await expect(library.getByRole('region', { name: 'Spells' }).getByRole('heading')).toHaveText('Spells (2)')
-    await dm.keyboard.press('l')
-    await expect(library).toBeHidden()
+    await library.getByRole('tab', { name: 'Spells' }).click()
+    await expect(library.getByRole('list', { name: 'Spells' }).getByRole('listitem').filter({ hasText: 'Acid Wave' })).toHaveCount(1)
 
     // Place it from the Spell search on a Map: the imported 30 ft Fireball, not the SRD's 20 ft one.
     await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -419,15 +419,145 @@ test('the DM imports Spells from a 5etools file, skipping one without an area, a
     }, [...solidPng(700, 700, [60, 90, 60])])
     await dm.waitForTimeout(300)
     const screen = (await mapFit(dm)).onPage
-    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Sphere', exact: true }).click()
-    const search = dm.getByRole('searchbox', { name: 'Spell search' })
+    const search = library.getByRole('searchbox', { name: 'Spell search' })
     await search.fill('Fireball')
-    await expect(dm.getByRole('list', { name: 'Spells' }).getByRole('listitem').first()).toContainText('Sphere · 30 ft radius · fire')
+    await expect(library.getByRole('list', { name: 'Spells' }).getByRole('listitem').first()).toContainText('Sphere · 30 ft radius · fire')
     await search.press('Enter')
     const at = screen(350, 350)
     await dm.mouse.click(at.x, at.y)
 
-    const selected = dm.locator('.sidebar').getByRole('region', { name: 'Selected Effect Marker' })
-    await expect(selected.getByRole('heading', { name: 'Fireball' })).toBeVisible()
+    const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
+    await expect(selected.getByRole('textbox', { name: 'Label' })).toHaveValue('Fireball')
     await expect(selected.getByRole('spinbutton').nth(0)).toHaveValue('30')
+  }))
+
+/** A Map with one Mage Token, in Combat so it is the Mage's turn; returns where Map pixels are on the page. */
+async function mageInCombat(dm: Page) {
+  await expect(dm.locator('.map-host canvas')).toBeVisible()
+  await dm.waitForTimeout(300)
+  await dm.evaluate(async (bytes) => {
+    const api = window.dndSplitter
+    await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Spells' })
+    await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+    await api.dispatch({ type: 'addToken', statBlock: { id: 'mage', name: 'Mage', size: 'medium', ac: 12, hp: 40, speed: '30 ft.' }, at: { x: 105, y: 105 } })
+    await api.dispatch({ type: 'startCombat' })
+  }, [...solidPng(700, 700, [60, 90, 60])])
+  await dm.waitForTimeout(300)
+  return (await mapFit(dm)).onPage
+}
+
+test('the Spells tab: "fire cone" and Enter places Burning Hands from the active Combatant, and the drawer reopens on Spells (ADR-0031)', () =>
+  withApp(async (_app, dm) => {
+    const screen = await mageInCombat(dm)
+    const library = await openLibrary(dm)
+    await library.getByRole('tab', { name: 'Spells' }).click()
+    await expect(library.getByText(/^Cast from/)).toContainText('Mage')
+    await library.getByRole('searchbox', { name: 'Spell search' }).fill('fire cone')
+    await library.getByRole('searchbox', { name: 'Spell search' }).press('Enter')
+    // The drawer stays open while placing.
+    await expect(library).toBeVisible()
+    const at = screen(350, 350)
+    await dm.mouse.click(at.x, at.y)
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' }).getByRole('textbox', { name: 'Label' })).toHaveValue('Burning Hands')
+
+    // The Effect Marker tools' panel keeps only its own options.
+    await dm.keyboard.press('l')
+    await expect(library).toBeHidden()
+    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Cone', exact: true }).click()
+    await expect(dm.getByRole('region', { name: 'Cone options' })).toBeVisible()
+    await expect(dm.getByRole('searchbox', { name: 'Spell search' })).toHaveCount(0)
+
+    // Reopened, the drawer is on Spells, Burning Hands first as a Recent Spell.
+    await dm.keyboard.press('Escape')
+    await dm.keyboard.press('l')
+    await expect(library.getByRole('tab', { name: 'Spells' })).toHaveAttribute('aria-selected', 'true')
+    await expect(library.getByRole('list', { name: 'Spells' }).getByRole('listitem').first()).toContainText('Burning Hands · recent')
+  }))
+
+test('a built-in Spell is filtered by Shape and Damage type, edited into a Library copy, and the copy places from then on', () =>
+  withApp(async (app, dm) => {
+    const screen = await mageInCombat(dm)
+    const library = await openLibrary(dm)
+    const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
+    await library.getByRole('tab', { name: 'Spells' }).click()
+    await library.getByRole('button', { name: 'Filters' }).click()
+    const filters = library.getByRole('group', { name: 'Spells filters' })
+    await tick(filters.getByRole('checkbox', { name: /^Cone / }))
+    await tick(filters.getByRole('checkbox', { name: /^Fire / }))
+    const list = library.getByRole('list', { name: 'Spells' })
+    await expect(list.getByRole('listitem')).toHaveCount(1)
+    await list.getByText('Burning Hands').click()
+    await expect(library.getByLabel('Burning Hands Spell')).toContainText('SRD 5.1 (built-in)')
+    await expect(library.getByRole('button', { name: 'Delete Burning Hands' })).toHaveCount(0)
+
+    await library.getByRole('button', { name: 'Edit Burning Hands' }).click()
+    const edit = library.getByRole('form', { name: 'Edit Burning Hands' })
+    await edit.getByLabel('Size in feet').fill('30')
+    await edit.getByRole('button', { name: 'Save' }).click()
+    expect(JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8')).spells).toEqual([
+      expect.objectContaining({ name: 'Burning Hands', shape: 'cone', size: 30, damageType: 'fire' }),
+    ])
+    // The copy replaces the built-in one: still one Burning Hands, now 30 ft.
+    await expect(list.getByRole('listitem')).toHaveCount(1)
+    await expect(list.getByRole('listitem')).toContainText('Cone · 30 ft · fire')
+
+    await library.getByRole('button', { name: 'Place Burning Hands' }).click()
+    const at = screen(350, 350)
+    await dm.mouse.click(at.x, at.y)
+    const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
+    await expect(selected.getByRole('textbox', { name: 'Label' })).toHaveValue('Burning Hands')
+    await expect(selected.getByRole('spinbutton').nth(0)).toHaveValue('30')
+  }))
+
+test('Lair Actions made in the Library are added to the Lair as a copy, and so are a Stat Block\'s (ADR-0031)', () =>
+  withApp(async (app, dm) => {
+    await mageInCombat(dm)
+    const library = await openLibrary(dm)
+    const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
+    const saved = () => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8'))
+    const withDragon = saved()
+    withDragon.statBlocks.push({ id: 'cave-dragon', name: 'Cave Dragon', size: 'huge', ac: 18, hp: 200, speed: '40 ft.', lairActions: [{ name: 'Magma Eruption', text: 'Magma erupts.' }] })
+    writeFileSync(join(folder, 'library.json'), JSON.stringify(withDragon))
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await library.getByRole('tab', { name: 'Lair Actions' }).click()
+    const tab = library.getByRole('region', { name: 'Lair Actions' })
+
+    await tab.getByRole('button', { name: 'New Lair Actions' }).click()
+    const editor = library.getByRole('form', { name: 'New Lair Actions' })
+    await editor.getByLabel('Name', { exact: true }).fill('Haunted Crypt')
+    await editor.getByLabel('Action 1 name').fill('Grasping Hands')
+    await editor.getByLabel('Action 1 text').fill('Hands burst from the floor.')
+    await editor.getByRole('button', { name: 'Add action' }).click()
+    await editor.getByLabel('Action 2 name').fill('Chill')
+    await editor.getByLabel('Action 2 text').fill('Cold fills the room.')
+    await editor.getByRole('button', { name: 'Move action 2 up' }).click()
+    await editor.getByRole('button', { name: 'Save' }).click()
+    expect(saved().lairActions).toEqual([
+      { id: 'haunted-crypt', name: 'Haunted Crypt', actions: [{ name: 'Chill', text: 'Cold fills the room.' }, { name: 'Grasping Hands', text: 'Hands burst from the floor.' }] },
+    ])
+
+    // Search covers the action text; the Stat Blocks' lair actions are listed apart, read-only.
+    await tab.getByRole('searchbox', { name: 'Search Lair Actions' }).fill('magma')
+    await expect(tab.getByRole('list', { name: 'Library Lair Actions' }).getByRole('listitem')).toHaveCount(0)
+    await expect(tab.getByRole('list', { name: 'Lair actions on Stat Blocks' })).toContainText('Cave Dragon')
+    await expect(tab.getByRole('button', { name: 'Edit Cave Dragon' })).toHaveCount(0)
+    await tab.getByRole('button', { name: 'Add Cave Dragon to the Lair' }).click()
+    await tab.getByRole('searchbox', { name: 'Search Lair Actions' }).fill('')
+    await tab.getByRole('button', { name: 'Add Haunted Crypt to the Lair' }).click()
+    await expect(tab.getByRole('status')).toHaveText("Added Haunted Crypt to this Project's lair actions.")
+
+    // Editing the list afterwards leaves the Project's copy as it was.
+    await tab.getByRole('button', { name: 'Edit Haunted Crypt' }).click()
+    await library.getByRole('form', { name: 'Edit Haunted Crypt' }).getByLabel('Action 1 text').fill('Changed later.')
+    await library.getByRole('form', { name: 'Edit Haunted Crypt' }).getByRole('button', { name: 'Save' }).click()
+    await expect(tab).toContainText('Changed later.')
+
+    await dm.keyboard.press('l')
+    const turnOrder = dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('list', { name: 'Turn order' })
+    await turnOrder.getByRole('listitem', { name: 'Lair', exact: true }).locator('.row-name').click()
+    const lair = dm.getByRole('region', { name: 'Detail window' }).getByLabel('Lair actions')
+    await expect(lair.getByRole('heading', { name: 'Haunted Crypt' })).toBeVisible()
+    await expect(lair.getByRole('heading', { name: 'Cave Dragon' })).toBeVisible()
+    await expect(lair).toContainText('Cold fills the room.')
+    await expect(lair).not.toContainText('Changed later.')
   }))

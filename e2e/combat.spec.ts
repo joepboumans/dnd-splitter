@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { showPlayerScreen, startCombat, windowFor, withApp, tick } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the detail window, damage, Undo, Esc', () =>
@@ -77,13 +77,16 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     await expect(panel).toHaveCount(0)
     await expect(sidebar.getByRole('region', { name: 'Areas' })).toBeVisible()
 
-    await dm.on('dialog', (d) => d.accept())
     await tracker.getByRole('button', { name: 'End combat' }).click()
+    await dm.getByRole('alertdialog').getByRole('button', { name: 'End combat' }).click()
     await expect(tracker.getByRole('button', { name: 'Start combat' })).toBeVisible()
 
     // Outside Combat HP still changes from the row's HP box: a plain number damages, +N heals.
+    // Typing straight after the question works (#139: a native confirm() used to stop keys becoming text).
     const goblin2Box = tracker.getByRole('textbox', { name: 'Damage or heal Goblin 2' })
-    await goblin2Box.fill('3')
+    await goblin2Box.click()
+    await goblin2Box.pressSequentially('3')
+    await expect(goblin2Box).toHaveValue('3')
     await goblin2Box.press('Enter')
     await expect(tracker.getByRole('listitem', { name: 'Goblin 2', exact: true }).getByText('4/7')).toBeVisible()
     await goblin2Box.fill('+2')
@@ -128,7 +131,7 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
     await row.getByRole('button', { name: `Conditions of ${active}` }).click()
     await row.getByRole('textbox', { name: `New tag on ${active}` }).fill('Hexed')
     await row.getByRole('button', { name: 'Add tag' }).click()
-    await row.getByRole('checkbox', { name: 'Ends after a duration' }).check()
+    await tick(row.getByRole('checkbox', { name: 'Ends after a duration' }))
     await row.getByRole('combobox', { name: 'Start or end of the turn' }).selectOption('start')
     await row.getByRole('combobox', { name: 'Whose turn' }).selectOption({ label: other })
     await row.getByRole('button', { name: 'Stunned' }).click()
@@ -190,14 +193,14 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await pick('Lair')
     await expect(panel.getByText('Magma Eruption.')).toBeVisible()
     await expect(panel.getByText('Tether.')).toBeVisible()
-    await panel.getByRole('checkbox', { name: 'Used this round: Lair' }).check()
+    await tick(panel.getByRole('checkbox', { name: 'Used this round: Lair' }))
     await expect(panel.getByRole('checkbox', { name: 'Used this round: Lair' })).toBeChecked()
     // The Lair has no reaction.
     await expect(panel.getByRole('checkbox', { name: /^Reaction used/ })).toHaveCount(0)
 
     // Every monster and PC has a reaction to tick; only the Dragon counts legendary actions.
     await pick('Knight 1')
-    await panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' }).check()
+    await tick(panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' }))
     await expect(panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' })).toBeChecked()
     // The row shows the same pip.
     await expect(turnOrder.getByRole('listitem', { name: 'Knight 1', exact: true }).getByRole('checkbox', { name: 'Reaction used: Knight 1' })).toBeChecked()
@@ -207,7 +210,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await expect(panel.getByRole('checkbox', { name: 'Reaction used: Lich 1' })).not.toBeChecked()
     // So does a PC, on its row; the Detail window shows the same tick.
     const ariaTick = turnOrder.getByRole('listitem', { name: 'Aria', exact: true }).getByRole('checkbox', { name: 'Reaction used: Aria' })
-    await ariaTick.check()
+    await tick(ariaTick)
     await expect(ariaTick).toBeChecked()
     await pick('Aria')
     await expect(panel.getByRole('checkbox', { name: 'Reaction used: Aria' })).toBeChecked()
@@ -221,7 +224,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
       await expect(who.locator('.turn-name')).toHaveText('Aria', { timeout: 500 })
     }).toPass()
     await expect(who.getByRole('checkbox', { name: 'Reaction used: Aria' })).not.toBeChecked()
-    await who.getByRole('checkbox', { name: 'Reaction used: Aria' }).check()
+    await tick(who.getByRole('checkbox', { name: 'Reaction used: Aria' }))
     await expect(ariaTick).toBeChecked()
     await pick('Dragon 1')
     await panel.getByRole('button', { name: 'Legendary action 2' }).click()
@@ -332,10 +335,10 @@ test('Concentrating: its duration changes without ending it, and a long name on 
 
     // Its duration changes without ending it: no removal offer.
     const setDuration = panel.getByRole('button', { name: "Set the duration of Goblin 1's Concentrating" })
-    await panel.getByRole('checkbox', { name: 'Ends after a duration' }).check()
+    await tick(panel.getByRole('checkbox', { name: 'Ends after a duration' }))
     await setDuration.click()
     await expect(chips).toHaveText(['Concentrating: Hold Person (1)'])
-    await panel.getByRole('checkbox', { name: 'Ends after a duration' }).uncheck()
+    await tick(panel.getByRole('checkbox', { name: 'Ends after a duration' }), false)
     await setDuration.click()
     await expect(chips).toHaveText(['Concentrating: Hold Person'])
     await expect(tracker.getByRole('status').filter({ hasText: 'stopped concentrating' })).toHaveCount(0)

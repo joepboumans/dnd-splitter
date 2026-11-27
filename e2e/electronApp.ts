@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
-import { currentElectronDisplaySetup } from '../src/shared/electronDisplay.mjs'
+import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
 
 /**
  * Launches the built app with a throwaway user-data folder, runs `body` once the DM Screen is up, then closes the
- * app and deletes the folder.
+ * app and deletes the folder. Given a `keepUserData` folder instead, it uses that and keeps it, to test a restart.
  */
-export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>): Promise<void> {
-  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
+export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>, keepUserData?: string): Promise<void> {
+  const userData = keepUserData ?? mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
   const display = displayForTests()
   const app = await electron.launch({
     args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args],
@@ -20,7 +20,7 @@ export async function withApp(body: (app: ElectronApplication, dm: Page) => Prom
     await body(app, await windowFor(app, 'dm.html'))
   } finally {
     await app.close()
-    rmSync(userData, { recursive: true, force: true })
+    if (!keepUserData) rmSync(userData, { recursive: true, force: true })
   }
 }
 
@@ -28,18 +28,19 @@ export async function withApp(body: (app: ElectronApplication, dm: Page) => Prom
  * The display the app's windows open on. Normally the same backend as `npm start` (ADR 0007): Wayland on WSL,
  * XWayland on native Linux Wayland desktops. With `E2E_HIDDEN=1` (`npm run test:e2e:hidden`, run inside
  * `xvfb-run`) they open on Xvfb's invisible X screen instead, so the tests never take the desktop's focus or
- * cursor. Wayland is cut off there so Electron can't reach the real desktop.
+ * cursor. Wayland is cut off there so Electron can't reach the real desktop. Either way, WSL draws on the GPU.
  */
 function displayForTests(): { env: Record<string, string>; args: string[] } {
-  const env = { ...process.env } as Record<string, string>
+  const gpu = currentGpuSetup()
+  const env = { ...process.env, ...gpu.env } as Record<string, string>
   if (process.env.E2E_HIDDEN !== '1') {
     const display = currentElectronDisplaySetup()
-    return { env: { ...env, ...display.env }, args: display.args }
+    return { env: { ...env, ...display.env }, args: [...display.args, ...gpu.args] }
   }
   if (process.platform !== 'linux' || !env.DISPLAY) throw new Error('E2E_HIDDEN=1 needs Linux and an X server: run it inside xvfb-run')
   delete env.WAYLAND_DISPLAY
   env.XDG_SESSION_TYPE = 'x11'
-  return { env, args: ['--ozone-platform=x11'] }
+  return { env, args: ['--ozone-platform=x11', ...gpu.args] }
 }
 
 /** Waits for the window showing `page` (e.g. `player.html`) and returns it. */
@@ -128,4 +129,19 @@ export async function mapFit(dm: Page, width = 700, height = 700) {
   const onCanvas = (x: number, y: number) => ({ x: fit.x0 + x * fit.zoom, y: fit.y0 + y * fit.zoom })
   const onPage = (x: number, y: number) => ({ x: fit.left + onCanvas(x, y).x, y: fit.top + onCanvas(x, y).y })
   return { onCanvas, onPage }
+}
+
+/**
+ * Ticks (or clears) a checkbox or radio and waits until it shows that. Use it instead of Playwright's `check()`:
+ * the app's boxes follow the model, which comes back from the main process a moment after the click, and `check()`
+ * reads the box straight away, so it fails on a fast display.
+ */
+export async function tick(box: Locator, on = true): Promise<void> {
+  if ((await box.isChecked()) !== on) await box.click()
+  await expect(box).toBeChecked({ checked: on })
+}
+
+/** Waits for every running CSS transition and animation in `page` to finish, so boxes measured next are final. */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
 }

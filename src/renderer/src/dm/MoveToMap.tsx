@@ -12,7 +12,7 @@ export interface TokenMenuState {
 }
 
 /** Closes a floating menu on Esc, or a press or the wheel anywhere outside it. */
-function useCloseOutside(ref: RefObject<HTMLElement | null>, onClose: () => void) {
+export function useCloseOutside(ref: RefObject<HTMLElement | null>, onClose: () => void) {
   const latest = useRef(onClose)
   latest.current = onClose
   useEffect(() => {

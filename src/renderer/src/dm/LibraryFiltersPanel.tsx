@@ -79,7 +79,7 @@ export function LibraryFiltersPanel({
 }
 
 /** One filter's checkboxes: ticking adds the value to the picks, unticking takes it out. */
-function Checklist<V extends string | null>({
+export function Checklist<V extends string | boolean | null>({
   legend,
   items,
   picked,
@@ -94,7 +94,7 @@ function Checklist<V extends string | null>({
     <fieldset>
       <legend>{legend}</legend>
       {items.map(({ value, label }) => (
-        <label key={value ?? ''}>
+        <label key={String(value)}>
           <input
             type="checkbox"
             checked={picked.includes(value)}

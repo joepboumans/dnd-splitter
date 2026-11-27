@@ -1,3 +1,4 @@
+import { circleOverlapsClearings, validStroke } from './clearings'
 import { addEdgeSums, emptyEdgeSums, isBackdropColour, sumsColour } from './backdrop'
 import {
   applyHpChange,
@@ -61,6 +62,7 @@ import type {
   ConcentrationNoticeView,
   PlayerConditionView,
   StripConditionView,
+  ClearingStroke,
   CommandResult,
   DisplaySettings,
   DmScreenModel,
@@ -188,6 +190,8 @@ const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
 
 /** Commands that are prep edits and so go through undo/redo. */
 const PREP_EDITS = new Set<Command['type']>([
+  'addClearingStroke',
+  'fogEverything',
   'addMap',
   'renameMap',
   'reorderMaps',
@@ -248,6 +252,7 @@ const PREP_EDITS = new Set<Command['type']>([
   'setLegendaryActionsUsed',
   'setLairUsed',
   'addLairAction',
+  'addLairActions',
   'updateLairAction',
   'removeLairAction',
   'addCondition',
@@ -304,6 +309,8 @@ interface LairAction {
   id: string
   name: string
   text: string
+  /** The Lair Actions or Stat Block it was added from (ADR-0031), heading its group in the Lair; unset when typed. */
+  heading?: string
 }
 
 /**
@@ -319,6 +326,8 @@ interface MapState {
   /** The Map's pieces in drawing order, the front one last; empty only on the blank Map of a Project not yet imported. */
   pieces: MapPiece[]
   areas: Area[]
+  /** The Fog tool's strokes, in order (ADR-0030); unset: none, as in Projects saved before Clearings. */
+  clearings?: ClearingStroke[]
   markers: EffectMarker[]
   /** Unset until the Map's pixels arrive to sample it from (see provideMapPixels). */
   backdrop?: Backdrop
@@ -395,6 +404,8 @@ interface SentState {
   pieces: MapPiece[]
   areas: Area[]
   revealedAreaIds: string[]
+  /** Unset: none, as in Projects saved before Clearings. */
+  clearings?: ClearingStroke[]
   viewport: ViewportPosition
   gridOverlay: boolean
   /** Unset when the Backdrop colour had not been sampled yet at that Send. */
@@ -476,6 +487,7 @@ const PROJECT_EDITS = new Set<Command['type']>([
   'setLegendaryActionsUsed',
   'setLairUsed',
   'addLairAction',
+  'addLairActions',
   'updateLairAction',
   'removeLairAction',
   'addCondition',
@@ -688,6 +700,7 @@ export class Session {
       calibration: sent.calibration,
       pieces: sent.pieces,
       areas: revertedAreas(map.areas, sent.areas),
+      ...(sent.clearings ? { clearings: sent.clearings } : {}),
       markers: map.markers,
       ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
       tokens: revertedTokens(map.tokens, sent.tokens),
@@ -835,7 +848,7 @@ export class Session {
     const sent = this.shownSent()
     if (!combat || !sent) return
     const revealed = new Set(sent.revealedAreaIds)
-    const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration)).map((t) => t.id))
+    const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings)).map((t) => t.id))
     const shown = new Set(combat.shownIds ?? [])
     const before = shown.size
     for (const c of combat.combatants) if (c.kind === 'monster' && seen.has(c.tokenId)) shown.add(c.id)
@@ -1274,6 +1287,14 @@ export class Session {
         if (this.prep.combat) this.joinLair(this.prep.combat)
         return { createdId: action.id }
       }
+      case 'addLairActions': {
+        const heading = command.heading.trim()
+        if (!heading) throw new Error('Lair actions added together need a heading')
+        const actions = command.actions.map((a) => ({ id: this.newId('lair-action'), ...lairActionText(a.name, a.text), heading }))
+        this.prep.lairActions.push(...actions)
+        if (this.prep.combat) this.joinLair(this.prep.combat)
+        return {}
+      }
       case 'updateLairAction': {
         const action = this.lairAction(command.lairActionId)
         Object.assign(action, lairActionText(command.name ?? action.name, command.text ?? action.text))
@@ -1376,6 +1397,13 @@ export class Session {
         for (const live of this.mapLive.values()) live.sent = null
         this.shownMapId = null
         return {}
+      case 'addClearingStroke':
+        this.openMapState.clearings = [...(this.openMapState.clearings ?? []), validStroke(command.stroke)]
+        return {}
+      case 'fogEverything':
+        if (!this.openMapState.clearings?.length) throw new Error('This Map has no Clearings to fog')
+        delete this.openMapState.clearings
+        return {}
       case 'setRevealed':
         command.areaIds.forEach((id) => this.area(id))
         for (const id of command.areaIds) {
@@ -1438,6 +1466,7 @@ export class Session {
       pieces: this.openMapState.pieces,
       areas: this.openMapState.areas,
       revealedAreaIds: [...this.view.revealed],
+      ...(this.openMapState.clearings ? { clearings: this.openMapState.clearings } : {}),
       viewport: this.viewportPosition(),
       gridOverlay: this.view.gridOverlay,
       ...(this.openMapState.backdrop ? { backdrop: this.openMapState.backdrop } : {}),
@@ -1460,7 +1489,7 @@ export class Session {
     // The display describes the physical Player Display, so it applies at once rather than on Send.
     const squarePx = squarePxFor(this.display)
     const revealed = new Set(sent.revealedAreaIds)
-    const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration))
+    const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings))
     const conditions = this.combatConditions(new Set(tokens.map((t) => t.id)))
     const tokenViews = tokens.map((t) => this.playerTokenWithMarks(t, sent.calibration))
     return {
@@ -1474,6 +1503,7 @@ export class Session {
         inverse: !!a.inverse,
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
+      clearings: structuredClone(sent.clearings ?? []),
       tokens: tokenViews,
       // Live (ADR-0013), but only for Tokens players see, so a Condition never gives away a hidden or fogged one.
       combatConditions: conditions,
@@ -1566,6 +1596,7 @@ export class Session {
       map: this.mapInfo(this.openMapState.id, this.openMapState.pieces, this.openMapState.calibration),
       calibration: { ...this.openMapState.calibration },
       areas: this.openMapState.areas.map((a) => this.areaView(a)),
+      clearings: structuredClone(this.openMapState.clearings ?? []),
       tokens: this.openMapState.tokens.map((t) => this.tokenView(t)),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       viewport: this.liveViewportView(),
@@ -1597,6 +1628,7 @@ export class Session {
       removed: 0,
       tokenIds: [],
       removedTokens: 0,
+      clearings: false,
       calibration: false,
       mapPieces: false,
       playerViewport: false,
@@ -1645,8 +1677,9 @@ export class Session {
     const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
     const gridOverlay = sent.gridOverlay !== this.view.gridOverlay
     const backdrop = (sent.backdrop?.colour ?? null) !== (this.openMapState.backdrop?.colour ?? null)
+    const clearings = !sameJson(sent.clearings ?? [], this.openMapState.clearings ?? [])
     const otherMapShown = this.shownMapId !== this.openMapId
-    const flags = [otherMapShown, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
+    const flags = [otherMapShown, clearings, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {
       count: areaIds.length + removed + tokenIds.length + removedTokens + flags,
       nothingSent: false,
@@ -1655,6 +1688,7 @@ export class Session {
       removed,
       tokenIds,
       removedTokens,
+      clearings,
       calibration,
       mapPieces,
       playerViewport,
@@ -1999,8 +2033,14 @@ export class Session {
       const statBlock = this.statBlockOf(token)
       if (statBlock.lairActions?.length) groups.set(c.statBlockId, { name: statBlock.name, tokenId: token.id, actions: structuredClone(statBlock.lairActions) })
     }
-    const own = this.prep.lairActions.map(({ name, text }) => ({ name, text }))
-    return [...groups.values(), ...(own.length ? [{ name: null, tokenId: null, actions: own }] : [])]
+    // The Project's own: the typed ones, then each heading of those added from Lair Actions, in the order first added.
+    const own = new Map<string | null, LairView['groups'][number]>()
+    for (const { name, text, heading } of [...this.prep.lairActions].sort((a, b) => Number(!!a.heading) - Number(!!b.heading))) {
+      const key = heading ?? null
+      if (!own.has(key)) own.set(key, { name: key, tokenId: null, actions: [] })
+      own.get(key)!.actions.push({ name, text })
+    }
+    return [...groups.values(), ...own.values()]
   }
 
   /** Adds the one Lair at initiative 20 when it has lair actions to list, is not in the Combat yet and not left out. */
@@ -2332,7 +2372,7 @@ export class Session {
       name: t.name,
       size: t.size,
       hiddenFromPlayers: t.hiddenFromPlayers,
-      visibleToPlayers: tokenVisibleToPlayers(t, this.openMapState.areas, this.view.revealed, this.openMapState.calibration),
+      visibleToPlayers: tokenVisibleToPlayers(t, this.openMapState.areas, this.view.revealed, this.openMapState.calibration, this.openMapState.clearings),
       statBlock: structuredClone(statBlock),
       hp: { ...hp },
       health,
@@ -2751,12 +2791,14 @@ function applyTokenChanges(token: Token, changes: TokenChanges) {
 }
 
 /**
- * Players see a Token unless it is hidden from them or all of it is under Fog (ADR-0016). This one rule decides the
- * Player Screen drawing, the Turn Order Strip cards, the DM Screen fading and the Start combat screen's eye-off mark.
+ * Players see a Token unless it is hidden from them or all of it is under Fog: outside every revealed Area and every
+ * Clearing (ADR-0016, ADR-0030). This one rule decides the Player Screen drawing, the Turn Order Strip cards, the DM
+ * Screen fading and the Start combat screen's eye-off mark.
  */
-function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, calibration: Calibration): boolean {
+function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, calibration: Calibration, clearings: ClearingStroke[] = []): boolean {
   const diameter = tokenSquares(t.size) * calibration.pixelsPerSquare
-  return !t.hiddenFromPlayers && tokenClearOfFog(t.centre, diameter, areas.filter((a) => revealed.has(a.id)))
+  if (t.hiddenFromPlayers) return false
+  return tokenClearOfFog(t.centre, diameter, areas.filter((a) => revealed.has(a.id))) || circleOverlapsClearings(t.centre, diameter / 2, clearings)
 }
 
 /** A Token's look as players see it, without marks. */

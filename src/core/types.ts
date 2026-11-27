@@ -39,6 +39,16 @@ export type ShapeInput =
   | { kind: 'polygon'; points: CornerInput[] }
   | { kind: 'rectangle'; from: Point; to: Point }
 
+/**
+ * One stroke of the Fog tool (ADR-0030), in Map pixels: `clear` makes a Clearing, `fog` brushes Fog back over
+ * Clearings (never over a revealed Area). A brush path is the points swept by a circle of `radius`.
+ */
+export type ClearingStroke = { op: 'clear' | 'fog' } & (
+  | { kind: 'brush'; points: Point[]; radius: number }
+  | ({ kind: 'rectangle' } & Rect)
+  | { kind: 'circle'; centre: Point; radius: number }
+)
+
 export type EffectKind = 'sphere' | 'cone' | 'line' | 'cube'
 
 export interface EffectMarkerInput {
@@ -163,6 +173,10 @@ export type Command =
   | { type: 'moveShapeCorner'; areaId: string; shapeId: string; cornerIndex: number; to: Point; offGrid?: boolean }
   | { type: 'removeShape'; areaId: string; shapeId: string }
   | { type: 'setRevealed'; areaIds: string[]; revealed: boolean }
+  /** Adds a Fog tool stroke to the open Map's Clearings (ADR-0030); one undo step, an Unsent Change until Send. */
+  | { type: 'addClearingStroke'; stroke: ClearingStroke }
+  /** Fog everything: removes every Clearing on the open Map. Revealed Areas stay revealed. */
+  | { type: 'fogEverything' }
   | { type: 'addEffectMarker'; marker: EffectMarkerInput }
   | { type: 'updateEffectMarker'; markerId: string; changes: EffectMarkerChanges }
   | { type: 'removeEffectMarker'; markerId: string }
@@ -305,6 +319,11 @@ export type Command =
   | { type: 'setLairUsed'; used: boolean }
   /** Adds a lair action of the place itself to the Project; it joins the Lair of every Combat. */
   | { type: 'addLairAction'; name: string; text: string }
+  /**
+   * Add to Lair (ADR-0031): copies Lair Actions from the Library, or a Stat Block's lair actions, into the Project's
+   * own, headed by `heading` (their name), as one undo step. Adding the same ones twice adds them twice.
+   */
+  | { type: 'addLairActions'; heading: string; actions: { name: string; text: string }[] }
   | { type: 'updateLairAction'; lairActionId: string; name?: string; text?: string }
   | { type: 'removeLairAction'; lairActionId: string }
   /**
@@ -533,11 +552,13 @@ export interface LairView {
   groups: { name: string | null; /** A Token of that Stat Block; null for the Project's own. */ tokenId: string | null; actions: StatBlockFeature[] }[]
 }
 
-/** A lair action the DM typed for the place itself, kept in the Project like PCs. */
+/** A lair action of the Project itself: typed by the DM for the place, or added from Lair Actions (ADR-0031). */
 export interface LairActionView {
   id: string
   name: string
   text: string
+  /** The name of the Lair Actions or Stat Block it was added from; unset when typed. */
+  heading?: string
 }
 
 /** When a Condition or Effect Marker ends: at the start or end of a Combatant's turn, `rounds` Rounds on (1: its next turn). */
@@ -721,7 +742,9 @@ export interface PlayerScreenModel {
    * the Map outside its polygons rather than inside them.
    */
   areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][] }[]
-  /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area (ADR-0016). */
+  /** The Clearings as last Sent, as strokes to replay in order (ADR-0030); clear on top of whatever the Areas leave. */
+  clearings: ClearingStroke[]
+  /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area or a Clearing (ADR-0016, ADR-0030). */
   tokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
   gridOverlay: boolean
@@ -771,6 +794,8 @@ export interface DmScreenModel {
   map: MapInfo | null
   calibration: Calibration
   areas: AreaView[]
+  /** The open Map's Clearings as strokes to replay in order (ADR-0030). */
+  clearings: ClearingStroke[]
   tokens: TokenView[]
   effectMarkers: EffectMarkerView[]
   viewport: PlayerViewportView
@@ -816,6 +841,8 @@ export interface UnsentChanges {
   tokenIds: string[]
   /** Tokens deleted since the last Send. */
   removedTokens: number
+  /** The Clearings (ADR-0030): any stroke added, or Fog everything; one change. */
+  clearings: boolean
   /** The Grid, or a Map Piece's Calibration. */
   calibration: boolean
   /** Map Pieces added, moved, turned, reordered or removed: one change. */

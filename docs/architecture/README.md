@@ -33,7 +33,7 @@ flowchart LR
 
   subgraph windows["Application windows"]
     dmScreen["DM Screen<br/>full Map, all controls"]
-    playerScreen["Player Screen<br/>display-only, Fog on hidden Areas"]
+    playerScreen["Player Screen<br/>display-only, Fog outside revealed Areas and Clearings"]
   end
 
   app["DnD Splitter<br/>Electron app"]
@@ -71,7 +71,7 @@ flowchart LR
 - A Project saves to one self-contained `.dndsplit` file (ADR-0005) holding one or more Maps and the parts they
   share, such as Combat and the PCs (ADR-0029). Autosave is debounced by 800 ms; an unsaved
   Project autosaves to `userData/unsaved/` so it never overwrites another Project.
-- The Library lives outside any Project: `library.json` (Stat Blocks, Spells, Feature Templates, Custom Conditions)
+- The Library lives outside any Project: `library.json` (Stat Blocks, Spells, Feature Templates, Custom Conditions, Lair Actions)
   plus `images/`. A Project file carries its own copies of the Stat Blocks, Token Images and Custom Conditions its
   Tokens and Combatants use (ADR-0011, ADR-0012, ADR-0025).
 
@@ -95,7 +95,7 @@ flowchart TB
 
   subgraph shared["Shared contract (src/shared)"]
     api["api.ts<br/>DndSplitterApi, IPC channels,<br/>request/response DTOs"]
-    sharedParts["panelWidths, displayNames,<br/>electronDisplay"]
+    sharedParts["panelWidths, theme, displayNames,<br/>electronDisplay"]
   end
 
   rendererApi["renderer/src/api.ts<br/>window.dndSplitter"]
@@ -165,7 +165,8 @@ flowchart TB
   the `DndSplitterApi` exposed by `src/preload/index.ts` and typed in `src/shared/api.ts`. The renderers also import
   `shared/api.ts` for its types, never for runtime calls.
 - **Preload** is a thin bridge: each `DndSplitterApi` method maps to one `ipcRenderer.invoke`, `send` or `on`, using
-  the channel names in `shared/api.ts`. No domain logic.
+  the channel names in `shared/api.ts`. The one property, `initialAppearance`, is a `sendSync` read once at load so
+  the Theme is on the page before its first paint. No domain logic.
 - **Core** is pure TypeScript shared by main and the renderers, with no IO: images arrive as bytes on commands, and
   persistence is bytes in and out of `projectFile.ts`.
 
@@ -196,7 +197,7 @@ flowchart LR
   end
 
   subgraph state["Session state"]
-    prep["Live DM state<br/>prep (every Map), open Map,<br/>each Map's reveal and viewport, display"]
+    prep["Live DM state<br/>prep (every Map), open Map,<br/>each Map's reveal, Clearings and viewport, display"]
     sent["Each Map's last Send, and the shown Map<br/>(null until first Send = player black)"]
   end
 
@@ -232,13 +233,15 @@ flowchart LR
 
   note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
   note -.-> handlers
+  themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
+  themeNote -.-> handlers
 ```
 
 Each kind of command takes its own path:
 
 | Command kind | Examples | Player Screen | Autosave / Undo |
 | --- | --- | --- | --- |
-| Prep edit | Map Pieces, Areas, Tokens, Token Paths, viewport, grid overlay, Move to Map (`moveTokenToMap`) | Unchanged until `send` | Autosaved; most prep edits are undoable (Reveal State is not). |
+| Prep edit | Map Pieces, Areas, Clearings (`addClearingStroke`, `fogEverything`), Tokens, Token Paths, viewport, grid overlay, Move to Map (`moveTokenToMap`) | Unchanged until `send` | Autosaved; most prep edits are undoable (Reveal State is not). |
 | Map tabs | `addMap`, `renameMap`, `reorderMaps`, `removeMap`, `openMap` | Unchanged; a deleted shown Map stays up, with its Effect Markers, until `send` | Autosaved; undoable except `openMap`, which is no edit and never an Unsent Change. |
 | Send | `send` | Publishes the open Map's snapshot and makes it the shown Map; black ends | Autosaved; not an Undo step. |
 | Live Effect Marker | `showInProgressEffectMarker` | Player model only, at pointer rate | Neither saved nor undoable while dragging. |
@@ -282,7 +285,7 @@ sequenceDiagram
   Main-->>DM: model:dm (live DM state, Unsent Changes)
   Main-->>DM: app:status (dirty)
   Main-->>Player: model:player
-  Note over Player: Built from the shown Map's last Send, so Map,<br/>Areas, Tokens and viewport do not change.<br/>Its Effect Markers and Combat stay live.
+  Note over Player: Built from the shown Map's last Send, so Map,<br/>Areas, Clearings, Tokens and viewport do not change.<br/>Its Effect Markers and Combat stay live.
 
   Note over DM,Player: Send
   DM->>Preload: dispatch({ type: 'send' })
@@ -554,7 +557,7 @@ only stateful object.
 - **Entrypoints:** `index.ts` (barrel for main: `Session`, `grid`, `types`, `tableScale`, `mapSize`, `backdrop`,
   `FORMAT_VERSION`), `session.ts` (`Session`: dispatch, undo/redo, Send, Revert, `dmModel()`/`playerModel()`,
   `save()`/`load()`, the Maps of a Project and Move to Map), `types.ts` (the `Command` union and both screen models),
-  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `converters`, `library`, `libraryCustomConditions` and `open5eWeb` directly; renderers
+  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `converters`, `library`, `libraryCustomConditions`, `libraryLairActions` and `open5eWeb` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -564,7 +567,7 @@ The Electron main process: the only owner of OS resources (windows, screens, dia
 place that constructs a `Session`. It marshals between core and the renderers through IPC.
 
 - **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
-  settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions),
+  settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions),
   `displays.ts` and `identify.ts`.
 - **Imports:** core, shared. **Imported by:** nothing.
 
@@ -583,7 +586,7 @@ The contract between processes: types, IPC channel names and small pure helpers,
 modules.
 
 - **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`
-  and `LibraryView`), `panelWidths.ts`, `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
+  and `LibraryView`), `panelWidths.ts`, `theme.ts` (Themes: colour roles, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
   Node launcher can load it too).
 - **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-render, `renderer/src/api.ts`.
 

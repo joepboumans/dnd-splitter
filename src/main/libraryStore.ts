@@ -24,6 +24,7 @@ import {
   type StatBlock,
 } from '../core/library'
 import { addFeatureTemplate, deleteFeatureTemplate, readFeatureTemplates, updateFeatureTemplate } from '../core/libraryFeatureTemplates'
+import { addLairActions, deleteLairActions, readLairActions, updateLairActions } from '../core/libraryLairActions'
 import { addCustomCondition, deleteCustomCondition, mergeCustomConditions, readCustomConditions, updateCustomCondition } from '../core/libraryCustomConditions'
 import type { CustomCondition } from '../core/conditions'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
@@ -80,6 +81,7 @@ export class LibraryStore {
       spellErrors: parsed.spellErrors,
       ...featureTemplatesView(json),
       customConditions: readCustomConditions(json),
+      ...lairActionsView(json),
     }
   }
 
@@ -114,7 +116,7 @@ export class LibraryStore {
     try {
       response = await this.fetchImpl(image, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
     } catch (error) {
-      throw new Error(`Could not download ${image}: ${(error as Error).message}`)
+      throw new Error(`Could not download ${image}: ${(error as Error).message}`, { cause: error })
     }
     if (!response.ok) throw new Error(`Could not download ${image}: ${response.status} ${response.statusText}`.trim())
     const length = Number(response.headers.get('content-length') ?? 0)
@@ -214,6 +216,23 @@ export class LibraryStore {
   /** Removes a Spell; Effect Markers already placed with it keep their own copy. */
   deleteSpell(spellId: string) {
     this.writeJson(deleteSpell(this.readJson(), spellId))
+  }
+
+  /** Adds Lair Actions (ADR-0031) and returns their id; throws, writing nothing, when they are invalid. */
+  addLairActions(fields: unknown): string {
+    const { json, id } = addLairActions(this.readJson(), fields)
+    this.writeJson(json)
+    return id
+  }
+
+  /** Replaces Lair Actions with edited ones, keeping the id and unknown fields; throws, writing nothing, when invalid. */
+  updateLairActions(id: string, edited: unknown) {
+    this.writeJson(updateLairActions(this.readJson(), id, edited))
+  }
+
+  /** Removes Lair Actions; Projects they were added to keep their own copy. */
+  deleteLairActions(id: string) {
+    this.writeJson(deleteLairActions(this.readJson(), id))
   }
 
   /** Adds a Feature Template (ADR-0019), or replaces the one at `index`; throws, writing nothing, when it is invalid. */
@@ -400,6 +419,14 @@ const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {
   featureTemplates: [],
   featureTemplateErrors: [],
   customConditions: [],
+  lairActions: [],
+  lairActionErrors: [],
+}
+
+/** The Library's own Lair Actions as the drawer shows them (ADR-0031). */
+function lairActionsView(json: string): Pick<LibraryView, 'lairActions' | 'lairActionErrors'> {
+  const { lairActions, errors } = readLairActions(json)
+  return { lairActions, lairActionErrors: errors }
 }
 
 /** The Library's own Feature Templates as the drawer shows them (ADR-0019). */

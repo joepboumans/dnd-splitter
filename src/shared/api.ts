@@ -1,8 +1,10 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
+import type { Appearance, Theme } from './theme'
 import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { CustomCondition } from '../core/conditions'
+import type { LairActions } from '../core/libraryLairActions'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
@@ -50,7 +52,14 @@ export interface AppStatus {
   diagonalUnit: DiagonalUnit
   /** How wide the DM dragged the right panel and the Library drawer; the same for every Project. */
   panelWidths: PanelWidths
+  /** The DM Screen's Theme and the DM's own Themes (#177); the same for every Project. */
+  appearance: Appearance
 }
+
+/** Export a Theme: the path written, or null when the DM cancelled. */
+export type ThemeExportResponse = { ok: true; path: string | null } | { ok: false; error: string }
+/** Import a Theme file: the Theme read, or null when the DM cancelled. */
+export type ThemeImportResponse = { ok: true; theme: Theme | null } | { ok: false; error: string }
 
 /**
  * Where a Stat Block's Token Image stands: none, ready in `images/`, still to be shrunk and stored (a web URL or
@@ -80,6 +89,10 @@ export interface LibraryView {
   featureTemplateErrors: LibraryEntryError[]
   /** The DM's Custom Conditions (ADR-0025), suggested in every Project's Conditions editor. */
   customConditions: CustomCondition[]
+  /** The Library's own Lair Actions (ADR-0031), for the Lair of any Project. */
+  lairActions: LairActions[]
+  /** Lair Actions that were skipped, and why; `index` is the position in `lairActions` in library.json. */
+  lairActionErrors: LibraryEntryError[]
 }
 
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
@@ -126,6 +139,14 @@ export interface DndSplitterApi {
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
   /** Remembers how wide the DM dragged a panel, clamped to about 280-700 px, for every Project. */
   setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
+  /** The Appearance at startup, read before the first paint so the DM Screen never flashes another Theme. */
+  initialAppearance: Appearance
+  /** Saves the chosen Theme and the custom Themes on this computer. */
+  setAppearance(appearance: Appearance): Promise<void>
+  /** Writes a Theme to a `<name>.theme.json` file the DM picks. */
+  exportTheme(theme: Theme): Promise<ThemeExportResponse>
+  /** Reads a Theme file the DM picks; the caller adds it as a custom Theme. */
+  importTheme(): Promise<ThemeImportResponse>
   /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */
   loadLibrary(): Promise<LibraryResponse>
   /** Lets the DM pick another Library folder; an empty folder gets an empty `library.json`. */
@@ -148,6 +169,11 @@ export interface DndSplitterApi {
   /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
   updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
   deleteSpell(spellId: string): Promise<LibraryResponse>
+  /** Adds Lair Actions (their name and actions, no id) to the Library (ADR-0031). */
+  createLairActions(lairActions: Omit<LairActions, 'id'>): Promise<LibraryEditResponse>
+  /** Replaces Lair Actions' name and actions, keeping their id and any unknown fields. */
+  updateLairActions(id: string, lairActions: Omit<LairActions, 'id'>): Promise<LibraryEditResponse>
+  deleteLairActions(id: string): Promise<LibraryResponse>
   /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
   saveFeatureTemplate(index: number | null, entry: FeatureTemplate): Promise<LibraryResponse>
   deleteFeatureTemplate(index: number): Promise<LibraryResponse>
@@ -201,6 +227,10 @@ export const IPC = {
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',
   setPanelWidth: 'dm:set-panel-width',
+  appearance: 'dm:appearance',
+  setAppearance: 'dm:set-appearance',
+  exportTheme: 'dm:export-theme',
+  importTheme: 'dm:import-theme',
   loadLibrary: 'library:load',
   chooseLibraryFolder: 'library:choose-folder',
   libraryImageSource: 'library:image-source',
@@ -213,6 +243,9 @@ export const IPC = {
   createSpell: 'library:create-spell',
   updateSpell: 'library:update-spell',
   deleteSpell: 'library:delete-spell',
+  createLairActions: 'library:create-lair-actions',
+  updateLairActions: 'library:update-lair-actions',
+  deleteLairActions: 'library:delete-lair-actions',
   saveFeatureTemplate: 'library:save-feature-template',
   deleteFeatureTemplate: 'library:delete-feature-template',
   addCustomCondition: 'library:add-custom-condition',

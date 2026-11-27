@@ -6,7 +6,7 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 
 ## Using it
 
-The DM Screen has three parts. The top bar holds File, Player Screen, undo and redo, Revert, Centre on my view and
+The DM Screen has three parts. The top bar holds File, Player Screen, undo and redo, Revert and
 Send. The tool rail sits on the left. The right panel shows the selection if there is one, otherwise the active tool's
 options, otherwise the lists of Areas and Effect Markers. Hover a rail icon to see its name, shortcut and how to use it.
 The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists every shortcut and mouse control; Esc,
@@ -29,9 +29,13 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
 4. In play, double-click an Area to reveal or hide it with the **Select** tool (S, the default). A single click only
    selects. Shift-click selects several Areas so you can reveal them together from the right panel. Drag empty space
    to pan.
-5. Move the Player Viewport with the **Player Viewport** tool (V) or the arrow keys. **Centre on my view** (F) jumps
-   it to where you are looking. Rotate it in the Player Viewport tool's options in the right panel. Set the Player
-   Display's diagonal in inches or cm in the **Player Screen** dialog (monitor icon). The default is 58 cm, about
+   On a Map with lots of cover, clear Fog by hand instead with the **Fog** tool (F): drag a Grid-snapped rectangle,
+   or press F again for the round **Fog brush** (drag to paint, click for one circle, `[` and `]` for its size).
+   Shift+drag brushes Fog back over these **Clearings**; it never fogs a revealed Area. **Fog everything** in the
+   tool's panel removes them all. Clearings wait for Send like Reveal State.
+5. Move the Player Viewport with the **Player Viewport** tool (V) or the arrow keys. Rotate it in the Player Viewport
+   tool's options in the right panel. Set the Player Display's diagonal in inches or cm in the **Player Screen** dialog
+   (monitor icon). The default is 58 cm, about
    23 inches. The app detects the Player Display's resolution in physical panel pixels, ignoring the OS display
    scaling. Type another resolution to override it, or press **Use detected** to go back. When the Player Screen is
    Windowed, the app uses the typed resolution. These settings apply at once.
@@ -82,6 +86,7 @@ npm install
 npm run dev          # run with hot reload
 npm test             # unit tests (Vitest)
 npm run typecheck
+npm run lint         # ESLint (needs Node 20+)
 npm run test:e2e     # builds, then the Playwright Electron smoke test
 npm run dist:linux   # AppImage in release/
 npm run dist:win     # NSIS installer in release/ (build on Windows)
@@ -116,16 +121,10 @@ Electron's X11 GPU path crashes on WSL with "X connection error received". `npm 
 `scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL. The smoke test does the same. To run
 Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
 
-By default, Electron on WSL also can't find the GPU, because there is no `/dev/dri`. It falls back to software
-rendering at a few frames per second. To render on the GPU through WSL's D3D12 driver, run:
-
-```sh
-# bash / zsh
-GALLIUM_DRIVER=d3d12 LD_LIBRARY_PATH=/usr/lib/wsl/lib npm run dev -- -- --ignore-gpu-blocklist
-
-# fish
-env GALLIUM_DRIVER=d3d12 LD_LIBRARY_PATH=/usr/lib/wsl/lib npm run dev -- -- --ignore-gpu-blocklist
-```
+By default, Electron on WSL also can't find the GPU, because there is no `/dev/dri`, and falls back to software
+rendering at a few frames per second. So on WSL, `npm run dev`, `npm start` and the e2e tests also set
+`GALLIUM_DRIVER=d3d12` and pass `--ignore-gpu-blocklist`, which renders through WSL's D3D12 driver. To try another
+driver, set `GALLIUM_DRIVER` yourself; it is left alone.
 
 With more than one GPU, add `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`, or part of your GPU's name, to pick one.
 
