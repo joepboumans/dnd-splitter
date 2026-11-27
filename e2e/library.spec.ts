@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapFit, withApp } from './electronApp'
+import { browserWindowShowing, mapFit, withApp, tick } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** Opens the Library drawer from the top bar and returns it. */
@@ -236,9 +236,9 @@ test('the DM adds Features from the Library, scaled to the monster, and keeps Fe
     await picker.getByRole('searchbox', { name: 'Search Features' }).fill('scimitar')
     await picker.getByText('Scimitar · 1d6 slashing · 2 monsters').click()
     await expect(picker.getByLabel('Preview')).toContainText('+3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) slashing damage.')
-    await picker.getByLabel('Pick Scimitar · 1d6 slashing · 2 monsters').check()
+    await tick(picker.getByLabel('Pick Scimitar · 1d6 slashing · 2 monsters'))
     await picker.getByRole('searchbox', { name: 'Search Features' }).fill('nimble')
-    await picker.getByLabel(/^Pick Nimble Escape/).check()
+    await tick(picker.getByLabel(/^Pick Nimble Escape/))
     await picker.getByRole('button', { name: 'Add 2' }).click()
     await expect(picker).toBeHidden()
     await expect(editor.getByLabel('Actions 1 name')).toHaveValue('Scimitar')
@@ -314,12 +314,12 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
     const panel = library.getByRole('group', { name: 'Library filters' })
     await expect(panel.getByRole('group', { name: 'Creature Type' }).locator('label')).toHaveText(['Beast 3', 'Dragon 1', 'Giant 2', 'Humanoid 3', 'Undead 2'])
     await expect(panel.getByRole('group', { name: 'Source' }).locator('label')).toHaveText(['No source 11'])
-    await panel.getByLabel('Huge').check()
+    await tick(panel.getByLabel('Huge'))
     await expect(rows()).toHaveText([/^Hill Giant/])
-    await panel.getByLabel('Huge').uncheck()
+    await tick(panel.getByLabel('Huge'), false)
 
-    await panel.getByLabel('Beast 3').check()
-    await panel.getByLabel('Undead 2').check()
+    await tick(panel.getByLabel('Beast 3'))
+    await tick(panel.getByLabel('Undead 2'))
     await expect(rows()).toHaveCount(5)
     await panel.getByLabel('Highest CR').selectOption({ label: '1/8' })
     await expect(rows()).toHaveText([/^Cat/, /^Giant Rat/])
@@ -333,7 +333,7 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
 
     // Tick all shown ticks what the filters show; the ticks stay when Clear shows the rest.
     await library.getByText('Import and export').click()
-    await library.getByLabel('Choose Stat Blocks to export').check()
+    await tick(library.getByLabel('Choose Stat Blocks to export'))
     await library.getByRole('button', { name: 'Tick all shown' }).click()
     await library.getByRole('button', { name: 'Clear' }).click()
     await expect(rows()).toHaveCount(11)
@@ -482,8 +482,8 @@ test('a built-in Spell is filtered by Shape and Damage type, edited into a Libra
     await library.getByRole('tab', { name: 'Spells' }).click()
     await library.getByRole('button', { name: 'Filters' }).click()
     const filters = library.getByRole('group', { name: 'Spells filters' })
-    await filters.getByRole('checkbox', { name: /^Cone / }).check()
-    await filters.getByRole('checkbox', { name: /^Fire / }).check()
+    await tick(filters.getByRole('checkbox', { name: /^Cone / }))
+    await tick(filters.getByRole('checkbox', { name: /^Fire / }))
     const list = library.getByRole('list', { name: 'Spells' })
     await expect(list.getByRole('listitem')).toHaveCount(1)
     await list.getByText('Burning Hands').click()

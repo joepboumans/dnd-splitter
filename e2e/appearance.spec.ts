@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { withApp } from './electronApp'
+import { withApp, tick } from './electronApp'
 
 const rootVar = (dm: Page, role: string) => dm.evaluate((role) => getComputedStyle(document.documentElement).getPropertyValue(`--${role}`).trim(), role)
 
@@ -20,7 +20,7 @@ test('the DM picks a ready-made Theme, customises it, exports and imports Theme 
 
       await dm.getByRole('button', { name: 'Appearance', exact: true }).click()
       const dialog = dm.getByRole('dialog', { name: 'Appearance' })
-      await dialog.getByRole('radio', { name: 'Light', exact: true }).check()
+      await tick(dialog.getByRole('radio', { name: 'Light', exact: true }))
       await expect(dm.locator('body')).toHaveCSS('background-color', 'rgb(244, 245, 248)')
       await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)')
       await expect(dm.locator('html')).toHaveCSS('color-scheme', 'light')
@@ -63,7 +63,7 @@ test('the DM picks a ready-made Theme, customises it, exports and imports Theme 
       await expect(dialog.getByRole('radio', { name: 'Evil' })).toHaveCount(0)
 
       // Choose the customised Theme to keep.
-      await dialog.getByRole('radio', { name: 'Mine', exact: true }).check()
+      await tick(dialog.getByRole('radio', { name: 'Mine', exact: true }))
       await expect.poll(() => rootVar(dm, 'accent')).toBe('#ff0000')
     }, userData)
 

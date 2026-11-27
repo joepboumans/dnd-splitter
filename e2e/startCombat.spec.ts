@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { withApp } from './electronApp'
+import { withApp, tick } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the Start combat screen: sorted by initiative, untick, type a PC initiative with Tab, Add PC, Group, Begin; Add to combat; a placed Token joins as new', () =>
@@ -38,7 +38,7 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
     expect(await names()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Aria'])
 
     // Goblin 3 sits this one out; Tab from Goblin 2's box skips its disabled one to Aria's.
-    await screen.getByRole('checkbox', { name: 'Goblin 3 takes part' }).uncheck()
+    await tick(screen.getByRole('checkbox', { name: 'Goblin 3 takes part' }), false)
     await screen.getByRole('textbox', { name: 'Initiative of Goblin 2' }).focus()
     await dm.keyboard.press('Tab')
     await expect(screen.getByRole('textbox', { name: 'Initiative of Aria' })).toBeFocused()
@@ -158,7 +158,7 @@ test('dragging rows by their grip on the Start combat screen and in the tracker 
     await screen.getByRole('button', { name: 'Begin', exact: true }).click()
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
     const order = () => turnOrder.getByRole('listitem').evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')))
-    expect(await order()).toEqual(['Aria', 'Goblin 1', 'Goblin 2'])
+    await expect.poll(order).toEqual(['Aria', 'Goblin 1', 'Goblin 2'])
 
     // In the tracker too: Goblin 2 dragged above Goblin 1 keeps its 10.
     await turnOrder.getByRole('button', { name: 'Drag Goblin 2' }).dragTo(turnOrder.getByRole('listitem', { name: 'Goblin 1', exact: true }))

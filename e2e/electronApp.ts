@@ -129,3 +129,18 @@ export async function mapFit(dm: Page, width = 700, height = 700) {
   const onPage = (x: number, y: number) => ({ x: fit.left + onCanvas(x, y).x, y: fit.top + onCanvas(x, y).y })
   return { onCanvas, onPage }
 }
+
+/**
+ * Ticks (or clears) a checkbox or radio and waits until it shows that. Use it instead of Playwright's `check()`:
+ * the app's boxes follow the model, which comes back from the main process a moment after the click, and `check()`
+ * reads the box straight away, so it fails on a fast display.
+ */
+export async function tick(box: Locator, on = true): Promise<void> {
+  if ((await box.isChecked()) !== on) await box.click()
+  await expect(box).toBeChecked({ checked: on })
+}
+
+/** Waits for every running CSS transition and animation in `page` to finish, so boxes measured next are final. */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
+}

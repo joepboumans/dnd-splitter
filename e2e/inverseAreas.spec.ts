@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { showPlayerScreen, windowFor, withApp, tick } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -26,7 +26,7 @@ test('an Inverse Area made from the right panel reveals everything outside its S
     // Tick Inverse on the selected Area: the Areas list then marks it.
     await areas.getByText('Outside', { exact: true }).click()
     const selected = sidebar.getByRole('region', { name: 'Selected Area' })
-    await selected.getByLabel('Inverse: everything outside its Shapes').check()
+    await tick(selected.getByLabel('Inverse: everything outside its Shapes'))
     await selected.getByRole('button', { name: 'Clear selection' }).click()
     await expect(areas.getByText('inverse', { exact: true })).toHaveCount(1)
 
@@ -81,7 +81,7 @@ test('the Inverse checkbox while drawing makes the new Area an Inverse Area, the
     await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Rectangle', exact: true }).click()
     const options = sidebar.getByRole('region', { name: 'Rectangle options' })
     const newAreaInverse = options.getByLabel('Inverse: everything outside the Shape')
-    await newAreaInverse.check()
+    await tick(newAreaInverse)
     await drag({ x: 140, y: 140 }, { x: 420, y: 420 })
     await expect(sidebar.getByRole('region', { name: 'Selected Area' }).getByLabel('Inverse: everything outside its Shapes')).toBeChecked()
 
