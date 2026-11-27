@@ -86,6 +86,7 @@ npm install
 npm run dev          # run with hot reload
 npm test             # unit tests (Vitest)
 npm run typecheck
+npm run lint         # ESLint (needs Node 20+)
 npm run test:e2e     # builds, then the Playwright Electron smoke test
 npm run dist:linux   # AppImage in release/
 npm run dist:win     # NSIS installer in release/ (build on Windows)

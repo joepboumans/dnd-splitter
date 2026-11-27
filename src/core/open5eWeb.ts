@@ -68,7 +68,7 @@ async function reaching<T>(step: () => Promise<T>, signal?: AbortSignal): Promis
     return await step()
   } catch (error) {
     signal?.throwIfAborted()
-    throw new Error(`Could not reach Open5e: ${(error as Error).message}`)
+    throw new Error(`Could not reach Open5e: ${(error as Error).message}`, { cause: error })
   }
 }
 

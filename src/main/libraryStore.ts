@@ -116,7 +116,7 @@ export class LibraryStore {
     try {
       response = await this.fetchImpl(image, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
     } catch (error) {
-      throw new Error(`Could not download ${image}: ${(error as Error).message}`)
+      throw new Error(`Could not download ${image}: ${(error as Error).message}`, { cause: error })
     }
     if (!response.ok) throw new Error(`Could not download ${image}: ${response.status} ${response.statusText}`.trim())
     const length = Number(response.headers.get('content-length') ?? 0)
