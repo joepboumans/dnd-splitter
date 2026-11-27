@@ -120,16 +120,10 @@ Electron's X11 GPU path crashes on WSL with "X connection error received". `npm 
 `scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL. The smoke test does the same. To run
 Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
 
-By default, Electron on WSL also can't find the GPU, because there is no `/dev/dri`. It falls back to software
-rendering at a few frames per second. To render on the GPU through WSL's D3D12 driver, run:
-
-```sh
-# bash / zsh
-GALLIUM_DRIVER=d3d12 LD_LIBRARY_PATH=/usr/lib/wsl/lib npm run dev -- -- --ignore-gpu-blocklist
-
-# fish
-env GALLIUM_DRIVER=d3d12 LD_LIBRARY_PATH=/usr/lib/wsl/lib npm run dev -- -- --ignore-gpu-blocklist
-```
+By default, Electron on WSL also can't find the GPU, because there is no `/dev/dri`, and falls back to software
+rendering at a few frames per second. So on WSL, `npm run dev`, `npm start` and the e2e tests also set
+`GALLIUM_DRIVER=d3d12` and pass `--ignore-gpu-blocklist`, which renders through WSL's D3D12 driver. To try another
+driver, set `GALLIUM_DRIVER` yourself; it is left alone.
 
 With more than one GPU, add `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`, or part of your GPU's name, to pick one.
 
