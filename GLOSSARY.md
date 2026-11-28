@@ -141,6 +141,12 @@ _Avoid_: Tag, initials
 The picture of a Stat Block, shrunk to at most 512 px and stored as WebP. The Library holds one per Stat Block and a Project holds one per Stat Block it uses, however many Tokens share it.
 _Avoid_: Portrait, avatar, artwork
 
+**Ping**:
+A short animation the DM sets off on a Token or any point of the Map to draw the table's eye to it. It shows on both
+screens at once, without Send, and is never saved. Players see it only where they could see a Token there: never on a
+hidden or Fogged Token or point.
+_Avoid_: Highlight, flash, beacon
+
 **Path**:
 The route the DM plans for a Token, waypoint by waypoint, measured in feet with every second diagonal Square counting 10 ft. On the next Send, players see the Token travel along it (ADR-0026).
 _Avoid_: Route, trail, movement line
@@ -253,8 +259,14 @@ _Avoid_: Status, effect, buff
 
 **Custom Condition**:
 A Condition the DM names, with an optional one-line description, that players see. Once used it is kept for reuse in
-every Project, and a Project carries the ones it uses.
+every Project, and a Project carries the ones it uses. The DM can give it a Condition Icon from an image.
 _Avoid_: Custom status, homebrew condition
+
+**Condition Icon**:
+The small picture drawn on a Token for one of its Conditions during Combat. Each 5e condition has a built-in one; a
+Custom Condition has the image the DM uploaded for it, if any. Players see the Condition Icons of the 5e conditions and
+Custom Conditions on Tokens they can see; a Tag never has one.
+_Avoid_: Condition marker, status icon, badge
 
 **Tag**:
 A one-off free-text note the DM puts on a Combatant as a Condition. Only the DM sees it, and it is not kept for reuse.
@@ -264,6 +276,7 @@ _Avoid_: Note, label, Custom Condition
 The mark on a Combatant that is holding a concentration spell, at most one at a time, optionally naming the spell and
 ending like a Condition. Players see only that it is there. Damage to a Concentrating monster reminds the DM of the
 Concentration save it calls for. Placing a concentration Spell from a caster during Combat sets it, naming the Spell.
+Its Token shows it as a ring around the Token on both screens.
 _Avoid_: Concentration condition
 
 **Turn Order Strip**:
