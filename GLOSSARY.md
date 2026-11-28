@@ -263,7 +263,7 @@ every Project, and a Project carries the ones it uses. The DM can give it a Cond
 _Avoid_: Custom status, homebrew condition
 
 **Condition Icon**:
-The small picture for one of a Combatant's Conditions, drawn on its Token and on its Turn Order Strip card during Combat. Each 5e condition has a built-in one; a
+The small picture for one of a Combatant's Conditions, drawn on its Token, and next to the Condition's name on its Turn Order Strip card, during Combat. Each 5e condition has a built-in one; a
 Custom Condition has the image the DM uploaded for it, if any. Players see the Condition Icons of the 5e conditions and
 Custom Conditions on Tokens they can see and on the Strip; a Tag never has one.
 _Avoid_: Condition marker, status icon, badge
