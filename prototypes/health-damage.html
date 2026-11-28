@@ -1,0 +1,259 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket #189: "How should health show as damage on a Token, unique per Token?"
+  Three ways to combine damage textures so every Token looks different but stays the same each time it is drawn
+  (?variant=A|B|C, bottom bar or ← →). The scratch, blood and crack textures here are drawn by code as stand-ins for the
+  art the user will make; each layer has 3 variants. Open in a browser; no build step.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health Damage Prototype</title>
+<style>
+  :root { --bg: #1b1d22; --panel: #262a31; --text: #e8e6e1; --muted: #9aa0a8; --accent: #24489a; --pill: #f4f1ea; --pill-text: #15171b; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; } }
+  :root[data-theme="light"] { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; padding: 12px 16px 90px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 10px; color: var(--muted); max-width: 900px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel); padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .controls button.act { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .seg { display: inline-flex; border-radius: 6px; overflow: hidden; border: 1px solid var(--muted); }
+  .seg button { background: transparent; color: var(--text); border: 0; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+  #state { margin-top: 10px; font: 12px/1.5 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; background: var(--panel); padding: 8px 12px; border-radius: 8px; }
+  #sheet { margin-top: 10px; }
+  #sheet h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  #sheet .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  #sheet canvas { width: 96px; height: 96px; background: repeating-conic-gradient(#3a3d44 0 25%, #2c2f35 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
+  .switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: var(--pill); color: var(--pill-text); border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 10; max-width: calc(100vw - 32px); }
+  .switcher button { background: transparent; color: inherit; border: 0; font-size: 18px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .switcher button:hover { background: rgba(127,127,127,.25); }
+  .switcher span { padding: 0 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<h1>Health shown as damage: three ways to make every Token unique</h1>
+<p class="lead" id="blurb"></p>
+<div class="controls">
+  <span class="seg" id="look"><button data-v="image" class="on">Token Images</button><button data-v="plain">Plain circles</button><button data-v="both">Mixed</button></span>
+  <span class="seg" id="zoom"><button data-v="1">1×</button><button data-v="1.5" class="on">1.5×</button><button data-v="2">2×</button></span>
+  <label><input type="checkbox" id="hp" checked> DM HP ring</label>
+  <button class="act" id="reseed">New Tokens (new ids)</button>
+</div>
+<canvas id="c"></canvas>
+<div id="state"></div>
+<div id="sheet"><h2>The stand-in textures (3 variants per layer, transparent PNG-like). Your art would replace these.</h2><div class="row" id="tex"></div></div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">←</button><span id="vlabel"></span><button id="next" aria-label="Next variant">→</button></div>
+
+<script src="demo-map.js"></script>
+<script>
+const VARIANTS = {
+  A: { name: 'Stamped decals', blurb: 'A: each level stamps a few whole textures (decals) onto the Token: Hurt adds scratches, Bloodied adds blood, Looking Rough adds cracks. Which variant, where, how big and how turned all come from the Token\'s id, so the same Token always looks the same.' },
+  B: { name: 'Noise-revealed layers', blurb: 'B: each layer covers the whole Token, but a seeded noise mask lets only part of it through. As health drops the mask opens, so damage spreads in patches rather than appearing as separate stamps. The noise pattern is unique per Token.' },
+  C: { name: 'Impact points', blurb: 'C: each Token gets 1 to 3 seeded "hit" points near its edge. Scratches point inward from them, cracks radiate out of them and blood pools around them, growing with each level, so the damage reads as where it was struck.' },
+}
+const KEYS = Object.keys(VARIANTS)
+const params = new URLSearchParams(location.search)
+let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'A'
+const s = { look: 'image', zoom: 1.5, hp: true, batch: 1 }
+const LEVELS = ['Healthy', 'Hurt', 'Bloodied', 'Looking Rough', 'Dead']
+const SHARE = { Healthy: 1, Hurt: 0.75, Bloodied: 0.45, 'Looking Rough': 0.15, Dead: 0 }
+const COLS = 6
+
+// ---------- seeded randomness ----------
+function hash(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return h >>> 0 }
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+
+// ---------- stand-in textures (the user's art goes here) ----------
+const TEX = 256
+function texCanvas() { const c = document.createElement('canvas'); c.width = c.height = TEX; return [c, c.getContext('2d')] }
+function makeScratch(v) {
+  const [c, x] = texCanvas(); const r = rng(100 + v)
+  const n = 3 + (v % 2); x.lineCap = 'round'
+  for (let i = 0; i < n; i++) {
+    const off = (i - (n - 1) / 2) * 26 + (r() - 0.5) * 6
+    const bend = (r() - 0.5) * 40
+    for (const [col, w] of [['rgba(40,10,5,.85)', 9], ['rgba(255,235,220,.55)', 2.5]]) {
+      x.strokeStyle = col; x.lineWidth = w * (0.8 + r() * 0.3)
+      x.beginPath(); x.moveTo(50 + off, 30); x.quadraticCurveTo(128 + off + bend, 128, 200 + off * 0.6, 226); x.stroke()
+    }
+  }
+  return c
+}
+function makeBlood(v) {
+  const [c, x] = texCanvas(); const r = rng(200 + v)
+  x.fillStyle = 'rgba(120,8,8,.9)'
+  const blobs = 6 + v * 2
+  for (let i = 0; i < blobs; i++) { const a = r() * 6.28, d = r() * 40, rr = 18 + r() * 26; x.beginPath(); x.ellipse(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, rr, rr * (0.6 + r() * 0.4), r() * 3, 0, 7); x.fill() }
+  x.fillStyle = 'rgba(150,12,12,.9)'
+  for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 60 + r() * 60, rr = 2 + r() * 7; x.beginPath(); x.arc(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, rr, 0, 7); x.fill() }
+  // a drip or two
+  for (let i = 0; i < 2; i++) { const px = 100 + r() * 56; x.fillRect(px, 128, 6, 50 + r() * 60); x.beginPath(); x.arc(px + 3, 190 + r() * 50, 6, 0, 7); x.fill() }
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,90,90,.18)'; x.beginPath(); x.arc(110, 110, 50, 0, 7); x.fill()
+  return c
+}
+function makeCrack(v) {
+  const [c, x] = texCanvas(); const r = rng(300 + v)
+  x.lineCap = 'round'; x.lineJoin = 'round'
+  function branch(px, py, a, len, w, depth) {
+    let cx = px, cy = py
+    x.beginPath(); x.moveTo(cx, cy)
+    const steps = 5
+    for (let i = 0; i < steps; i++) { a += (r() - 0.5) * 0.9; cx += Math.cos(a) * len / steps; cy += Math.sin(a) * len / steps; x.lineTo(cx, cy) }
+    x.strokeStyle = 'rgba(10,8,8,.9)'; x.lineWidth = w; x.stroke()
+    x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = Math.max(0.5, w * 0.3); x.stroke()
+    if (depth > 0) for (let k = 0; k < 2; k++) if (r() < 0.75) branch(cx, cy, a + (r() - 0.5) * 1.6, len * 0.6, w * 0.65, depth - 1)
+  }
+  const arms = 4 + v
+  for (let i = 0; i < arms; i++) branch(128, 128, (i / arms) * 6.28 + r() * 0.5, 70 + r() * 30, 5, 2)
+  return c
+}
+const TEXTURES = { scratch: [0, 1, 2].map(makeScratch), blood: [0, 1, 2].map(makeBlood), crack: [0, 1, 2].map(makeCrack) }
+
+// ---------- tokens ----------
+function face(colour) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')
+  const gr = x.createRadialGradient(54, 44, 8, 64, 64, 70); gr.addColorStop(0, '#f2d2a9'); gr.addColorStop(1, colour)
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128)
+  x.fillStyle = '#2b1d14'; x.beginPath(); x.arc(46, 56, 7, 0, 7); x.arc(82, 56, 7, 0, 7); x.fill()
+  x.strokeStyle = '#2b1d14'; x.lineWidth = 5; x.beginPath(); x.arc(64, 78, 18, 0.2, Math.PI - 0.2); x.stroke()
+  x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.moveTo(20, 0); x.lineTo(64, 30); x.lineTo(108, 0); x.fill()
+  return c
+}
+const goblin = face('#4e8a3a')
+
+// ---------- the three methods; each returns a canvas of the damage for one Token at one level ----------
+const LAYERS_AT = { Healthy: [], Hurt: ['scratch'], Bloodied: ['scratch', 'blood'], 'Looking Rough': ['scratch', 'blood', 'crack'], Dead: ['scratch', 'blood', 'crack'] }
+const cache = new Map()
+function damage(id, level, size) {
+  const key = `${variant}|${id}|${level}|${size}`
+  if (cache.has(key)) return cache.get(key)
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d')
+  const R = size / 2
+  const step = LEVELS.indexOf(level)
+  if (variant === 'A') {
+    // Stamps: a fixed list per Token, so a level only ever adds stamps on top of the ones before.
+    const r = rng(hash(id + 'A'))
+    const plan = []
+    for (const [layer, count, from] of [['scratch', 2, 1], ['blood', 2, 2], ['crack', 1, 3], ['blood', 1, 3], ['scratch', 1, 3], ['crack', 1, 4], ['blood', 1, 4]])
+      for (let i = 0; i < count; i++) plan.push({ layer, from, v: Math.floor(r() * 3), a: r() * 6.28, d: Math.sqrt(r()) * R * 0.55, ang: r() * 6.28, sc: 0.45 + r() * 0.4, flip: r() < 0.5 })
+    for (const p of plan) if (step >= p.from) {
+      x.save(); x.translate(R + Math.cos(p.ang) * p.d, R + Math.sin(p.ang) * p.d); x.rotate(p.a); x.scale(p.flip ? -1 : 1, 1)
+      const w = size * p.sc; x.drawImage(TEXTURES[p.layer][p.v], -w / 2, -w / 2, w, w); x.restore()
+    }
+  } else if (variant === 'B') {
+    // Each layer fills the Token (variant, turn and offset seeded); a seeded value-noise mask opens as health drops.
+    const open = { scratch: [0, 0.45, 0.6, 0.75, 0.85], blood: [0, 0, 0.35, 0.6, 0.75], crack: [0, 0, 0, 0.5, 0.7] }
+    for (const layer of ['scratch', 'blood', 'crack']) {
+      const amount = open[layer][step]; if (!amount) continue
+      const r = rng(hash(id + layer))
+      const l = document.createElement('canvas'); l.width = l.height = size; const lx = l.getContext('2d')
+      // tile the texture twice over the Token at a seeded angle
+      lx.translate(R, R); lx.rotate(r() * 6.28)
+      const v = Math.floor(r() * 3), w = size * 0.8
+      for (const [ox, oy] of [[-0.35, -0.3], [0.3, 0.25], [0.25, -0.35], [-0.3, 0.3]]) lx.drawImage(TEXTURES[layer][(v + Math.abs(Math.round(ox * 10))) % 3], (ox + (r() - 0.5) * 0.2) * size - w / 2, (oy + (r() - 0.5) * 0.2) * size - w / 2, w, w)
+      lx.setTransform(1, 0, 0, 1, 0, 0)
+      const img = lx.getImageData(0, 0, size, size)
+      const g = 6, grid = Array.from({ length: (g + 1) * (g + 1) }, r)
+      const noise = (u, v2) => { const fx = u * g, fy = v2 * g, ix = Math.min(g - 1, fx | 0), iy = Math.min(g - 1, fy | 0), tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), at = (i, j) => grid[j * (g + 1) + i]; return (at(ix, iy) * (1 - sx) + at(ix + 1, iy) * sx) * (1 - sy) + (at(ix, iy + 1) * (1 - sx) + at(ix + 1, iy + 1) * sx) * sy }
+      for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
+        const n = noise(px / size, py / size)
+        const m = Math.max(0, Math.min(1, (amount - n) / 0.12 + 0.5))
+        img.data[(py * size + px) * 4 + 3] *= m
+      }
+      lx.putImageData(img, 0, 0); x.drawImage(l, 0, 0)
+    }
+  } else {
+    // Impacts: seeded hit points near the edge; each level grows damage from them.
+    const r = rng(hash(id + 'C'))
+    const hits = 1 + Math.floor(r() * 3)
+    const points = Array.from({ length: hits }, () => { const a = r() * 6.28; return { a, x: R + Math.cos(a) * R * 0.62, y: R + Math.sin(a) * R * 0.62, v: [r(), r(), r()].map((q) => Math.floor(q * 3)), sc: 0.8 + r() * 0.4 } })
+    const grow = [0, 0.55, 0.75, 0.95, 1.1][step]
+    points.forEach((p, i) => {
+      if (step >= 2 || i === 0) {
+        if (step >= 1) { x.save(); x.translate(p.x, p.y); x.rotate(p.a + Math.PI * 0.75); const w = size * 0.6 * grow * p.sc; x.drawImage(TEXTURES.scratch[p.v[0]], -w / 2, -w * 0.1, w, w); x.restore() }
+        if (step >= 2) { x.save(); x.translate(p.x, p.y); x.rotate(p.a); const w = size * 0.55 * grow * p.sc; x.drawImage(TEXTURES.blood[p.v[1]], -w / 2, -w / 2, w, w); x.restore() }
+        if (step >= 3) { x.save(); x.translate(p.x, p.y); x.rotate(p.a * 3); const w = size * 0.95 * p.sc; x.drawImage(TEXTURES.crack[p.v[2]], -w / 2, -w / 2, w, w); x.restore() }
+      }
+    })
+  }
+  // keep inside the Token
+  x.globalCompositeOperation = 'destination-in'; x.beginPath(); x.arc(R, R, R, 0, 7); x.fill()
+  cache.set(key, c)
+  return c
+}
+
+const canvas = document.getElementById('c'), g = canvas.getContext('2d')
+const W = 1100, H = 760
+const map = document.createElement('canvas'); map.width = DEMO_MAP.W; map.height = DEMO_MAP.H
+drawDemoMap(map.getContext('2d'))
+function draw() {
+  const z = s.zoom
+  canvas.width = W * z; canvas.height = H * z
+  g.setTransform(z, 0, 0, z, 0, 0)
+  g.drawImage(map, 0, 0)
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, W, H)
+  const r = 40, ring = Math.max(1.5, r * 0.08)
+  g.font = '700 13px system-ui, sans-serif'; g.textBaseline = 'middle'
+  LEVELS.forEach((level, row) => {
+    const y = 80 + row * 140
+    g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(level, 14, y); g.fillStyle = '#fff'; g.fillText(level, 14, y)
+    for (let col = 0; col < COLS; col++) {
+      const x = 220 + col * 140
+      const id = `tok-${s.batch}-${col}`
+      const image = s.look === 'image' || (s.look === 'both' && col % 2 === 0)
+      const colour = '#3f7a33'
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = colour; g.fill()
+      if (image) { g.save(); g.beginPath(); g.arc(x, y, r - ring / 2, 0, 7); g.clip(); g.drawImage(goblin, x - r, y - r, 2 * r, 2 * r); g.restore() }
+      const dmg = damage(id, level, Math.round(2 * r * z))
+      g.drawImage(dmg, x - r, y - r, 2 * r, 2 * r)
+      if (level === 'Dead') {
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = 'rgba(0,0,0,.45)'; g.fill()
+        const arm = r * 0.62; g.strokeStyle = '#c81e1e'; g.lineWidth = Math.max(3, r * 0.16); g.lineCap = 'round'
+        g.beginPath(); g.moveTo(x - arm, y - arm); g.lineTo(x + arm, y + arm); g.moveTo(x + arm, y - arm); g.lineTo(x - arm, y + arm); g.stroke()
+      }
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.strokeStyle = image ? colour : '#fff'; g.lineWidth = ring; g.stroke()
+      if (s.hp) {
+        const at = r + ring * 1.5, w = Math.max(2, ring * 1.4), share = SHARE[level]
+        g.beginPath(); g.arc(x, y, at, 0, 7); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = w; g.stroke()
+        if (share > 0) { g.beginPath(); g.arc(x, y, at, -Math.PI / 2, -Math.PI / 2 + share * 2 * Math.PI); g.strokeStyle = share > 0.5 ? '#3ccf5a' : share > 0.2 ? '#f0a020' : '#c81e1e'; g.stroke() }
+      }
+      const label = `G${col + 1}`, fs = image ? r * 0.5 : r * 0.7
+      g.font = `700 ${fs}px system-ui, sans-serif`; g.textAlign = 'center'; g.lineWidth = fs * 0.18; g.strokeStyle = '#000'; g.fillStyle = '#fff'
+      const ly = image ? y + r * 0.55 : y; g.strokeText(label, x, ly); g.fillText(label, x, ly)
+      g.font = '700 13px system-ui, sans-serif'
+    }
+  })
+}
+
+function renderState() {
+  document.getElementById('vlabel').textContent = `${variant} (${VARIANTS[variant].name})`
+  document.getElementById('blurb').textContent = VARIANTS[variant].blurb + ' Each column is one Token (same Goblin art); each row is a Health Description. Columns share nothing but the art, so compare across a row for "unique", and down a column for "builds up".'
+  document.getElementById('state').textContent =
+    `method: ${variant} (${VARIANTS[variant].name})\nlook: ${s.look} · zoom: ${s.zoom}× · HP ring: ${s.hp}\n` +
+    `Token ids: tok-${s.batch}-0 … tok-${s.batch}-${COLS - 1} (the seed; press "New Tokens" to get fresh ids)\n` +
+    `layers by level: ${LEVELS.map((l) => `${l}: ${LAYERS_AT[l].join('+') || 'none'}`).join(' · ')}`
+  draw()
+}
+function setVariant(v) { variant = v; const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); renderState() }
+const stepV = (d) => setVariant(KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length])
+document.getElementById('prev').onclick = () => stepV(-1)
+document.getElementById('next').onclick = () => stepV(1)
+addEventListener('keydown', (e) => { if (e.target.closest('input, textarea, [contenteditable]')) return; if (e.key === 'ArrowLeft') stepV(-1); if (e.key === 'ArrowRight') stepV(1) })
+for (const id of ['look', 'zoom']) {
+  const el = document.getElementById(id)
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; s[id] = id === 'zoom' ? Number(b.dataset.v) : b.dataset.v; for (const x of el.children) x.classList.toggle('on', x === b); renderState() })
+}
+document.getElementById('hp').onchange = (e) => { s.hp = e.target.checked; renderState() }
+document.getElementById('reseed').onclick = () => { s.batch++; renderState() }
+const row = document.getElementById('tex')
+for (const [name, list] of Object.entries(TEXTURES)) list.forEach((t, i) => { const c = document.createElement('canvas'); c.width = c.height = 96; c.title = `${name} ${i + 1}`; c.getContext('2d').drawImage(t, 0, 0, 96, 96); row.appendChild(c) })
+renderState()
+</script>
+</body>
+</html>
