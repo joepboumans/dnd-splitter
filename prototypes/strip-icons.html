@@ -56,6 +56,13 @@
   /* A: icon replaces the glyph at text height */
   .vA .ci { width: 1.35em; height: 1.35em; font-size: 1em; }
   .vA .ci > i { font-style: normal; font-size: 0.78em; }
+  /* D: bare icon, no disc */
+  .vD .ci { width: 1.2em; height: 1.2em; background: none; border: 0; box-shadow: none; color: inherit; border-radius: 0.15em; }
+  .vD .ci > i { font-style: normal; font-size: 1em; }
+  .vD .ci.custom { background: none; }
+  .vD .ci.custom > i { font-size: 0.72em; letter-spacing: -0.02em; border-bottom: 0.08em solid currentColor; }
+  .vD .ci.img { border-radius: 0.15em; background: radial-gradient(circle at 45% 40%, #fff6c8, #f5b83d 50%, #8a4b12); }
+  .vD .line.custom .cname { font-style: normal; }
   /* B: bigger icon with a turns badge; text line keeps only who it ends on */
   .vB .lines { gap: 0.25em; }
   .vB .ci { width: 2em; height: 2em; font-size: 1em; }
@@ -96,11 +103,12 @@
 const VARIANTS = {
   A: { name: 'Icon in the line', blurb: 'A: the smallest change. The icon takes the place of today\'s glyph at text height; the line still reads "Poisoned · 2 end Tom".' },
   B: { name: 'Bigger icon, number on it', blurb: 'B: a bigger icon carries the turns left as a badge, like on the Token. The name sits beside it, and "end Tom" goes under the name in small text.' },
+  D: { name: 'Your pick: bare icon · turns', blurb: 'D (your pick): A without the disc: just the icon in the card\'s text colour (an uploaded image as it is, a Custom Condition with no image as its two letters), then the name and the turns left only, "Poisoned · 2". No end/start or whose turn, no ✦, no italics.' },
   C: { name: 'Tiles', blurb: 'C: a grid of tiles, three to a row: each a big icon with its turns-left badge and its name underneath. Most compact for many Conditions; the end edge and whose turn are left to the DM.' },
 }
-const KEYS = Object.keys(VARIANTS)
+const KEYS = ['D', 'A', 'B', 'C']
 const params = new URLSearchParams(location.search)
-let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'A'
+let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'D'
 const s = { size: 2, conc: 'glyph', keepStar: false, lift: true }
 const SYM = { Blinded: '◉', Charmed: '♥', Deafened: '♪', Frightened: '!', Grappled: '✊', Incapacitated: '⊘', Paralyzed: 'ϟ', Poisoned: '☠', Prone: '⤓', Restrained: '⛓', Stunned: '✦', Unconscious: '☾', Exhaustion: 'z' }
 const C = (name, left, at, whose, opts = {}) => ({ name, left, at, whose, ...opts })
@@ -121,7 +129,7 @@ function icon(c) {
   const el = document.createElement('span')
   el.className = 'ci' + (c.custom ? ' custom' : '') + (c.img ? ' img' : '')
   if (!c.img) { const i = document.createElement('i'); i.textContent = c.custom ? c.name.slice(0, 2) : SYM[c.name]; el.append(i) }
-  if (variant !== 'A' && c.left != null) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = c.left; el.append(b) }
+  if (variant !== 'A' && variant !== 'D' && c.left != null) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = c.left; el.append(b) }
   return el
 }
 function concMark() {
@@ -147,8 +155,8 @@ function render() {
     const lines = document.createElement('div'); lines.className = 'lines'
     for (const c of card.conds) {
       const line = document.createElement('div'); line.className = 'line' + (c.custom ? ' custom' : '')
-      const name = document.createElement('span'); name.className = 'cname'; name.textContent = (c.custom && s.keepStar ? '✦ ' : '') + c.name
-      const whenText = c.left != null ? (variant === 'A' ? `· ${c.left} ${c.at} ${c.whose}` : `${c.at} ${c.whose}`) : ''
+      const name = document.createElement('span'); name.className = 'cname'; name.textContent = (c.custom && s.keepStar && variant !== 'D' ? '✦ ' : '') + c.name
+      const whenText = c.left != null ? (variant === 'D' ? `· ${c.left}` : variant === 'A' ? `· ${c.left} ${c.at} ${c.whose}` : `${c.at} ${c.whose}`) : ''
       const when = document.createElement('span'); when.className = 'when'; when.textContent = whenText
       if (variant === 'B') { const st = document.createElement('span'); st.className = 'stack'; st.append(name); if (whenText) st.append(when); line.append(icon(c), st) }
       else line.append(icon(c), name, when)
