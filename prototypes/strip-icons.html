@@ -1,0 +1,181 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket #191: "How should Turn Order Strip cards show Condition Icons next to their names?"
+  Three card layouts (?variant=A|B|C, bottom bar or ← →), each keeping the Condition's name next to its icon, at Strip
+  sizes 1×–3×, with two Concentrating symbols. Cards copy the real Strip's look (src/renderer/src/player/strip.ts,
+  stripLook.ts). Icons are placeholders for game-icons.net art. Open in a browser; no build step.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strip Icons Prototype</title>
+<style>
+  :root { --bg: #1b1d22; --panel: #262a31; --text: #e8e6e1; --muted: #9aa0a8; --accent: #24489a; --pill: #f4f1ea; --pill-text: #15171b; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; } }
+  :root[data-theme="light"] { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; padding: 12px 16px 90px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 10px; color: var(--muted); max-width: 1000px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel); padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .seg { display: inline-flex; border-radius: 6px; overflow: hidden; border: 1px solid var(--muted); }
+  .seg button { background: transparent; color: var(--text); border: 0; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  #table { position: relative; width: 100%; height: 560px; border-radius: 8px; overflow: hidden; background: #5b6b3a center / cover; }
+  #state { margin-top: 10px; font: 12px/1.5 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; background: var(--panel); padding: 8px 12px; border-radius: 8px; }
+  .switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: var(--pill); color: var(--pill-text); border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 10; max-width: calc(100vw - 32px); }
+  .switcher button { background: transparent; color: inherit; border: 0; font-size: 18px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .switcher button:hover { background: rgba(127,127,127,.25); }
+  .switcher span { padding: 0 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---- the Strip, copied from strip.ts ---- */
+  .strip { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 0.3em; padding: 0 0.6em; align-items: flex-end; font-family: system-ui, sans-serif; color: #1d1a14; }
+  .card { position: relative; flex: none; width: 7.2em; background: #fbf6e9; border: 0.14em solid #1d1a14; border-radius: 0.35em; overflow: hidden;
+    box-shadow: 0 0.1em 0.4em rgba(0,0,0,.7); transform: translateY(var(--down)); transition: transform .25s ease-out; }
+  .card.active { outline: 0.22em solid #000; box-shadow: 0 0 0.6em 0.15em rgba(0,0,0,.9); }
+  .card.round { width: 3.2em; background: #1d1a14; color: #fbf6e9; text-align: center; font-weight: 800; line-height: 1.1; padding: 0.4em 0.1em; }
+  .band { height: 0.45em; border-bottom: 0.07em solid #1d1a14; }
+  .face { display: flex; flex-direction: column; align-items: stretch; gap: 0.12em; padding: 0.15em 0.25em 0.3em; }
+  .name-row { display: flex; justify-content: center; align-items: center; gap: 0.2em; }
+  .name { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .health { font-size: 0.8em; font-weight: 700; text-align: center; }
+  .lines { display: flex; flex-direction: column; gap: 0.12em; font-size: 0.66em; line-height: 1.12; text-align: left; min-width: 0; }
+  .line { display: flex; align-items: center; gap: 0.3em; white-space: nowrap; overflow: hidden; min-width: 0; }
+  .line .cname { overflow: hidden; text-overflow: ellipsis; }
+  .line .when { opacity: .8; }
+  .line.custom .cname { font-style: italic; }
+  /* the Condition Icon: dark disc, white border, white symbol */
+  .ci { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: #1c1f26; color: #fff; border: 0.09em solid #fff;
+    box-shadow: 0 0 0 0.06em #1d1a14; font-weight: 800; line-height: 1; }
+  .ci.custom { background: #4a3a6a; }
+  .ci.img { background: radial-gradient(circle at 45% 40%, #fff6c8, #f5b83d 50%, #8a4b12); }
+  .ci .badge { position: absolute; right: -0.28em; bottom: -0.22em; min-width: 1.05em; height: 1.05em; padding: 0 0.15em; border-radius: 0.55em;
+    background: #f4f1ea; color: #15171b; border: 0.06em solid #15171b; font-size: 0.5em; font-weight: 900; display: grid; place-items: center; }
+  /* A: icon replaces the glyph at text height */
+  .vA .ci { width: 1.35em; height: 1.35em; font-size: 1em; }
+  .vA .ci > i { font-style: normal; font-size: 0.78em; }
+  /* B: bigger icon with a turns badge; text line keeps only who it ends on */
+  .vB .lines { gap: 0.25em; }
+  .vB .ci { width: 2em; height: 2em; font-size: 1em; }
+  .vB .ci > i { font-style: normal; font-size: 1.05em; }
+  .vB .ci .badge { font-size: 0.7em; }
+  .vB .line { gap: 0.35em; }
+  .vB .stack { display: flex; flex-direction: column; min-width: 0; }
+  .vB .when { font-size: 0.82em; }
+  /* C: tiles, icon above a short name, in a grid */
+  .vC .lines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25em 0.1em; font-size: 0.6em; }
+  .vC .line { flex-direction: column; gap: 0.1em; text-align: center; white-space: normal; }
+  .vC .ci { width: 2.2em; height: 2.2em; }
+  .vC .ci > i { font-style: normal; font-size: 1.15em; }
+  .vC .ci .badge { font-size: 0.7em; }
+  .vC .cname { max-width: 100%; font-size: 0.9em; }
+  .vC .when { display: none; }
+  /* Concentrating symbols */
+  .conc-glyph { color: #24489a; font-weight: 900; }
+  .conc-ring { width: 1.05em; height: 1.05em; border-radius: 50%; border: 0.2em solid #24489a; box-shadow: 0 0 0 0.05em #fff inset, 0 0 0 0.05em #1d1a14; flex: none; position: relative; }
+  .conc-ring::after { content: 'C'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.5em; font-weight: 900; color: #24489a; }
+</style>
+</head>
+<body>
+<h1>Turn Order Strip: Condition Icons next to their names</h1>
+<p class="lead" id="blurb"></p>
+<div class="controls">
+  <span>Strip size:</span><span class="seg" id="size"><button data-v="1">1×</button><button data-v="2" class="on">2×</button><button data-v="3">3×</button></span>
+  <span>Concentrating:</span><span class="seg" id="conc"><button data-v="glyph" class="on">◎ in dark blue</button><button data-v="ring">Small ring</button></span>
+  <label><input type="checkbox" id="keepStar"> Keep ✦ before Custom Condition names</label>
+  <label><input type="checkbox" id="lift" checked> Cards half off the screen (as at the table)</label>
+</div>
+<div id="table"></div>
+<div id="state"></div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">←</button><span id="vlabel"></span><button id="next" aria-label="Next variant">→</button></div>
+
+<script src="demo-map.js"></script>
+<script>
+const VARIANTS = {
+  A: { name: 'Icon in the line', blurb: 'A: the smallest change. The icon takes the place of today\'s glyph at text height; the line still reads "Poisoned · 2 end Tom".' },
+  B: { name: 'Bigger icon, number on it', blurb: 'B: a bigger icon carries the turns left as a badge, like on the Token. The name sits beside it, and "end Tom" goes under the name in small text.' },
+  C: { name: 'Tiles', blurb: 'C: a grid of tiles, three to a row: each a big icon with its turns-left badge and its name underneath. Most compact for many Conditions; the end edge and whose turn are left to the DM.' },
+}
+const KEYS = Object.keys(VARIANTS)
+const params = new URLSearchParams(location.search)
+let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'A'
+const s = { size: 2, conc: 'glyph', keepStar: false, lift: true }
+const SYM = { Blinded: '◉', Charmed: '♥', Deafened: '♪', Frightened: '!', Grappled: '✊', Incapacitated: '⊘', Paralyzed: 'ϟ', Poisoned: '☠', Prone: '⤓', Restrained: '⛓', Stunned: '✦', Unconscious: '☾', Exhaustion: 'z' }
+const C = (name, left, at, whose, opts = {}) => ({ name, left, at, whose, ...opts })
+const CARDS = [
+  { name: 'Tom', side: '#2f6fd1', fill: null, conds: [C('Frightened', 2, 'end', 'Tom')] },
+  { name: 'G1', side: '#b3261e', fill: '#f0883e', health: 'Bloodied', conc: true, conds: [C('Restrained', 2, 'end', 'G1'), C('Hexed', 8, 'start', 'Ann', { custom: true }), C('Poisoned')] },
+  { name: 'Ann', side: '#c0392b', fill: null, active: true, conc: true, conds: [C('Bless', 9, 'end', 'Ann', { custom: true, img: true })] },
+  { name: 'OG', side: '#b3261e', fill: '#e3c341', health: 'Hurt', conds: [C('Blinded', 1, 'end', 'Ann'), C('Deafened'), C('Grappled'), C('Prone'), C('Marked', null, null, null, { custom: true })] },
+  { name: 'Wolf', side: '#0f7a3a', fill: '#3fb950', health: 'Healthy', conds: [] },
+  { name: 'C1', side: '#b3261e', fill: '#f85149', health: 'Looking Rough', conc: true, conds: [C('Paralyzed', 4, 'end', 'Ann'), C('Poisoned', 1, 'start', 'C1'), C('Prone'), C('Hexed', 7, 'start', 'Ann', { custom: true }), C('Restrained'), C('Grappled'), C('Frightened', 2, 'end', 'Tom')] },
+]
+
+const table = document.getElementById('table')
+const bg = document.createElement('canvas'); bg.width = DEMO_MAP.W; bg.height = DEMO_MAP.H; drawDemoMap(bg.getContext('2d'))
+table.style.backgroundImage = `url(${bg.toDataURL()})`
+
+function icon(c) {
+  const el = document.createElement('span')
+  el.className = 'ci' + (c.custom ? ' custom' : '') + (c.img ? ' img' : '')
+  if (!c.img) { const i = document.createElement('i'); i.textContent = c.custom ? c.name.slice(0, 2) : SYM[c.name]; el.append(i) }
+  if (variant !== 'A' && c.left != null) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = c.left; el.append(b) }
+  return el
+}
+function concMark() {
+  if (s.conc === 'ring') { const r = document.createElement('span'); r.className = 'conc-ring'; r.title = 'Concentrating'; return r }
+  const g = document.createElement('span'); g.className = 'conc-glyph'; g.textContent = '◎'; g.title = 'Concentrating'; return g
+}
+function render() {
+  table.replaceChildren()
+  const strip = document.createElement('div'); strip.className = `strip v${variant}`; strip.style.fontSize = `${14 * s.size}px`
+  const round = document.createElement('div'); round.className = 'card round'; round.innerHTML = 'Round<br>3'; round.style.setProperty('--down', s.lift ? '45%' : '0'); strip.append(round)
+  for (const card of CARDS) {
+    const el = document.createElement('div'); el.className = 'card' + (card.active ? ' active' : '')
+    if (card.fill) el.style.background = card.fill
+    el.style.borderColor = card.side
+    el.style.setProperty('--down', s.lift && !card.active ? '50%' : '0')
+    const band = document.createElement('div'); band.className = 'band'; band.style.background = card.side; el.append(band)
+    const face = document.createElement('div'); face.className = 'face'
+    const nr = document.createElement('div'); nr.className = 'name-row'
+    const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = card.name; nr.append(nm)
+    if (card.conc) nr.append(concMark())
+    face.append(nr)
+    if (card.health) { const h = document.createElement('div'); h.className = 'health'; h.textContent = card.health; face.append(h) }
+    const lines = document.createElement('div'); lines.className = 'lines'
+    for (const c of card.conds) {
+      const line = document.createElement('div'); line.className = 'line' + (c.custom ? ' custom' : '')
+      const name = document.createElement('span'); name.className = 'cname'; name.textContent = (c.custom && s.keepStar ? '✦ ' : '') + c.name
+      const whenText = c.left != null ? (variant === 'A' ? `· ${c.left} ${c.at} ${c.whose}` : `${c.at} ${c.whose}`) : ''
+      const when = document.createElement('span'); when.className = 'when'; when.textContent = whenText
+      if (variant === 'B') { const st = document.createElement('span'); st.className = 'stack'; st.append(name); if (whenText) st.append(when); line.append(icon(c), st) }
+      else line.append(icon(c), name, when)
+      lines.append(line)
+    }
+    if (card.conds.length) face.append(lines)
+    el.append(face); strip.append(el)
+  }
+  table.append(strip)
+  document.getElementById('vlabel').textContent = `${variant} (${VARIANTS[variant].name})`
+  document.getElementById('blurb').textContent = VARIANTS[variant].blurb + ' Ann\'s card is the active one (slid out). Bless has an uploaded image; Hexed and Marked are Custom Conditions with no image.'
+  document.getElementById('state').textContent =
+    `layout: ${variant} (${VARIANTS[variant].name}) · Strip size: ${s.size}× · Concentrating: ${s.conc === 'ring' ? 'small ring' : '◎ dark blue'} · ✦ kept: ${s.keepStar} · half off screen: ${s.lift}\n` +
+    CARDS.map((c) => `${c.name}${c.conc ? ' (Concentrating)' : ''}: ${c.conds.map((k) => k.name + (k.left != null ? ` ${k.left} ${k.at} ${k.whose}` : '')).join(', ') || 'none'}`).join('\n')
+}
+function setVariant(v) { variant = v; const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); render() }
+const step = (d) => setVariant(KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length])
+document.getElementById('prev').onclick = () => step(-1)
+document.getElementById('next').onclick = () => step(1)
+addEventListener('keydown', (e) => { if (e.target.closest('input, textarea, [contenteditable]')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1) })
+for (const id of ['size', 'conc']) {
+  const el = document.getElementById(id)
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; s[id] = id === 'size' ? Number(b.dataset.v) : b.dataset.v; for (const x of el.children) x.classList.toggle('on', x === b); render() })
+}
+document.getElementById('keepStar').onchange = (e) => { s.keepStar = e.target.checked; render() }
+document.getElementById('lift').onchange = (e) => { s.lift = e.target.checked; render() }
+render()
+</script>
+</body>
+</html>
