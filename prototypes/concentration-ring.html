@@ -33,7 +33,7 @@
 </style>
 </head>
 <body>
-<h1>Concentration ring: four looks</h1>
+<h1>Concentration ring: five looks</h1>
 <p class="lead" id="blurb"></p>
 <div class="controls">
   <span class="seg" id="screen"><button data-v="dm" class="on">DM Screen</button><button data-v="player">Player Screen</button></span>
@@ -52,14 +52,16 @@ const VARIANTS = {
   A: { name: 'Solid ring', blurb: 'A: a steady blue ring of its own, between the HP ring and the gold turn halo. It never moves, so it reads as a lasting state rather than an alert.' },
   B: { name: 'Orbit', blurb: 'B: a dashed ring outside everything else that slowly turns, like a spell held in orbit. The movement catches the eye; the dashes keep the HP ring and halo readable beneath it.' },
   C: { name: 'Inner band', blurb: 'C: nothing is added outside the Token. Its own edge turns into a thick blue band, so the outside stays free for the HP ring, the turn halo and later the Condition Icons.' },
+  E: { name: 'A + turning words', blurb: 'E (your pick): A\'s solid ring, in a darker blue and wide enough to carry the word CONCENTRATION along its curve on two opposite sides. The ring slowly turns, words and all, on both screens.' },
   D: { name: 'Breathing aura', blurb: 'D: a soft blue glow just outside the edge that slowly brightens and fades, under the HP ring. It is the gentlest and least cluttered, but the hardest to see from across the table.' },
 }
-const KEYS = Object.keys(VARIANTS)
+const KEYS = ['A', 'E', 'B', 'C', 'D']
 const params = new URLSearchParams(location.search)
-let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'A'
+let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'E'
 const s = { screen: 'dm', zoom: 2, active: true, allTurn: false, anim: true }
 
 const SQ = 40
+const DARK_BLUE = '#24489a'
 const BLUE = '#3a6fd8', GOLD = '#ffc83d', RED = '#c81e1e'
 // [x, y, size, diameter in Squares, label, colour, image?, concentrating, hp share]
 const TOKENS = [
@@ -102,6 +104,30 @@ function tokenBase(x, y, r, ring, colour, image, label) {
   g.lineWidth = fs * 0.18; g.strokeStyle = '#000'; g.fillStyle = '#fff'
   const ly = image ? y + r * 0.55 : y
   g.strokeText(label, x, ly); g.fillText(label, x, ly)
+}
+
+// The word twice, centred on opposite sides of the ring and following its curve, turned by `turn` radians.
+function ringWords(x, y, at, w, turn) {
+  const word = 'CONCENTRATION'
+  const fs = w * 0.72
+  g.save(); g.font = `700 ${fs}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'
+  const widths = [...word].map((ch) => g.measureText(ch).width + fs * 0.08)
+  const total = widths.reduce((a, b) => a + b, 0)
+  // If the two words would not fit round the ring, shrink the gap rather than overlap.
+  const span = Math.min(total / at, Math.PI * 0.9)
+  const k = span / (total / at)
+  for (const centre of [turn - Math.PI / 2, turn + Math.PI / 2]) {
+    let a = centre - span / 2
+    for (let i = 0; i < word.length; i++) {
+      const da = (widths[i] / at) * k
+      const mid = a + da / 2
+      g.save(); g.translate(x + Math.cos(mid) * at, y + Math.sin(mid) * at); g.rotate(mid + Math.PI / 2)
+      if (k < 1) g.scale(k, 1)
+      g.fillText(word[i], 0, 0); g.restore()
+      a += da
+    }
+  }
+  g.restore()
 }
 
 function circle(x, y, at, colour, width, alpha = 1, dash = null, offset = 0) {
@@ -152,6 +178,14 @@ function draw(t) {
       circle(x, y, at, BLUE, w)
       next = at + w / 2 + Math.max(0.5, ring * 0.25)
     }
+    if (conc && variant === 'E') {
+      const w = Math.max(5, r * 0.26)
+      const at = next + ring * 0.6 + w / 2
+      circle(x, y, at, '#fff', w + Math.max(1, ring * 0.5), 0.9)
+      circle(x, y, at, DARK_BLUE, w)
+      ringWords(x, y, at, w, time * 0.3)
+      next = at + w / 2 + Math.max(0.5, ring * 0.25)
+    }
     const haloW = Math.max(2.5, ring * 1.6)
     let haloAt = r + ring * (dm ? 4 : 1.8)
     if (turn) { haloAt = Math.max(haloAt, next + ring * 0.6 + haloW / 2); circle(x, y, haloAt, GOLD, haloW); next = haloAt + haloW / 2 }
@@ -168,7 +202,7 @@ function draw(t) {
   // Size captions, so each Token's 5e size is easy to find.
   g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'
   for (const [x, y, size, sq, label, , , conc] of TOKENS) {
-    const yy = y + (sq * SQ) / 2 + 18
+    const yy = y + (sq * SQ) / 2 * 1.45 + 10
     const text = `${size}${conc ? '' : ' (not conc.)'}`
     g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(text, x, yy); g.fillStyle = '#fff'; g.fillText(text, x, yy)
   }
