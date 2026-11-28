@@ -11,6 +11,14 @@ to 128 px WebP. It is kept app-wide in the Library, and each Project carries a c
 use, so a Project never depends on the Library (ADR-0005). On open, the Library's image wins where it has one, as
 ADR-0025 does for descriptions.
 
+On the Turn Order Strip each Condition is one plain line, "icon Name · N": the bare icon at text height (built-ins in the
+card's text colour, uploads as they are, an imageless Custom Condition's two letters underlined), its name and its turns
+left. The end edge, whose turn it ends on, ✦ and italics are gone, amending ADR-0027: the timing crowded out names, and
+the icon already tells a Custom Condition apart. Decided in
+[How should Turn Order Strip cards show Condition Icons next to their names?](https://github.com/joepboumans/dnd-splitter/issues/191);
+the prototype is on branch `prototype/strip-icons`. Tokens keep the dark disc, which a card's plain background does not
+need.
+
 ## Considered options
 
 - The DM drawing every built-in icon: rejected for the default set, which must work out of the box; uploads cover a

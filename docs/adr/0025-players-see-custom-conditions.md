@@ -27,7 +27,7 @@ third kind of Condition: the DM names it once, it is offered again in every Proj
   copy.
 - **How the Strip draws one** (icons since ADR-0032): a Custom Condition has no icon, so for now it is a small text chip with its name next to
   the 5e icons. Its final look is decided in [#145](https://github.com/joepboumans/dnd-splitter/issues/145): a line
-  marked ✦ in italics (ADR-0027).
+  marked ✦ in italics (ADR-0027), since replaced by its Condition Icon in a plain line (ADR-0032).
 
 ## Considered options
 
