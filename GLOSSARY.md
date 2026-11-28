@@ -251,6 +251,13 @@ The word players see for a monster's HP: Healthy (90% or more), Hurt (below 90%)
 (20% or less) or Dead (0). PCs have none, and the DM can hide it per monster.
 _Avoid_: HP bar, health status, Defeated
 
+**Wounds**:
+The scratches, blood and cracks drawn on a monster's Token during Combat, building up with its Health Description: none
+while Healthy, scratches when Hurt, blood too when Bloodied, cracks too when Looking Rough, and the same under the Dead
+cross. No two Tokens wear them alike, but a Token always looks the same at the same Health Description. Players see them
+unless the DM hides that monster's Health Description.
+_Avoid_: Damage marks, health status, battle damage
+
 **Condition**:
 One of the 15 5e conditions, a Custom Condition or a tag, on a Combatant. It can end at the start or end of a chosen
 Combatant's turn after a number of Rounds; until then it shows how many of those turns are left. Players see the 5e
