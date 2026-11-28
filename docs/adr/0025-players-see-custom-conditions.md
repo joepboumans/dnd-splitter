@@ -25,7 +25,7 @@ third kind of Condition: the DM names it once, it is offered again in every Proj
 - **Merge on open**: opening a Project adds its Custom Conditions whose names the Library lacks, without asking. A name
   already in the Library with another description keeps the Library's text; the Project's chips keep the Project's
   copy.
-- **How the Strip draws one**: a Custom Condition has no icon, so for now it is a small text chip with its name next to
+- **How the Strip draws one** (icons since ADR-0032): a Custom Condition has no icon, so for now it is a small text chip with its name next to
   the 5e icons. Its final look is decided in [#145](https://github.com/joepboumans/dnd-splitter/issues/145): a line
   marked ✦ in italics (ADR-0027).
 
