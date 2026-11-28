@@ -1,0 +1,231 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket #190: "How does the DM Ping a Token or Map point, and what does it look like?"
+  Four Ping animations (?variant=A|B|C|D, bottom bar or ← →), three gestures to set one off (?gesture=hold|ctrl|tool), and
+  the DM Screen next to the Player Screen so you can see what players get. Open in a browser; no build step.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ping Prototype</title>
+<style>
+  :root { --bg: #1b1d22; --panel: #262a31; --text: #e8e6e1; --muted: #9aa0a8; --accent: #24489a; --pill: #f4f1ea; --pill-text: #15171b; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; } }
+  :root[data-theme="light"] { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; padding: 12px 16px 90px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 10px; color: var(--muted); max-width: 1000px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel); padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .seg { display: inline-flex; border-radius: 6px; overflow: hidden; border: 1px solid var(--muted); }
+  .seg button { background: transparent; color: var(--text); border: 0; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  #toolBtn { background: transparent; color: var(--text); border: 1px solid var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  #toolBtn.on { background: #c9932a; color: #15171b; border-color: #c9932a; }
+  .screens { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 800px) { .screens { grid-template-columns: 1fr; } }
+  .screens h2 { font-size: 13px; margin: 0 0 4px; color: var(--muted); font-weight: 600; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 8px; touch-action: none; }
+  #dm { cursor: default; }
+  #state { margin-top: 10px; font: 12px/1.5 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; background: var(--panel); padding: 8px 12px; border-radius: 8px; }
+  .switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: var(--pill); color: var(--pill-text); border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 10; max-width: calc(100vw - 32px); }
+  .switcher button { background: transparent; color: inherit; border: 0; font-size: 18px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .switcher button:hover { background: rgba(127,127,127,.25); }
+  .switcher span { padding: 0 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<h1>Ping: four looks, three gestures</h1>
+<p class="lead" id="blurb"></p>
+<div class="controls">
+  <span>Gesture:</span>
+  <span class="seg" id="gesture"><button data-v="hold">Hold still ½ s (Select)</button><button data-v="ctrl">Ctrl+click</button><button data-v="tool">Ping tool (K)</button></span>
+  <button id="toolBtn" title="Only with the Ping tool gesture">Ping tool: off</button>
+  <span>Lasts:</span>
+  <span class="seg" id="dur"><button data-v="1.5">1.5 s</button><button data-v="2.5" class="on">2.5 s</button><button data-v="4">4 s</button></span>
+  <label><input type="checkbox" id="follow" checked> A Ping on a Token follows it</label>
+</div>
+<div class="screens">
+  <div><h2>DM Screen: try it here. Drag Tokens to move them (live in this demo).</h2><canvas id="dm"></canvas></div>
+  <div><h2>Player Screen: what players see (Fog is solid, the hidden Token is gone).</h2><canvas id="pl"></canvas></div>
+</div>
+<div id="state"></div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">←</button><span id="vlabel"></span><button id="next" aria-label="Next variant">→</button></div>
+
+<script src="demo-map.js"></script>
+<script>
+const VARIANTS = {
+  A: { name: 'Ripples', blurb: 'A: three gold rings spread out from the spot like a stone dropped in water, then fade. Familiar from other tabletop apps; easy to see on any Map.' },
+  B: { name: 'Dropping arrow', blurb: 'B: a gold arrow drops in from above, bounces once onto the spot and lands with a small ring. It says "this one" very plainly, even in a crowd of Tokens.' },
+  C: { name: 'Spotlight', blurb: 'C: the rest of the Map dims for a moment while a soft lit circle sits on the spot. The strongest pull of attention, but it darkens the whole Player Screen briefly.' },
+  D: { name: 'Flare', blurb: 'D: a burst of gold rays flashes out from the spot and shrinks back, with a pulsing dot in the middle. Short and punchy, like a signal flare.' },
+}
+const KEYS = Object.keys(VARIANTS)
+const params = new URLSearchParams(location.search)
+let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'A'
+const s = { gesture: ['hold', 'ctrl', 'tool'].includes(params.get('gesture')) ? params.get('gesture') : 'hold', dur: 2.5, follow: true, tool: false }
+const GOLD = '#ffc83d'
+const SQ = 40, VIEW = { x: 160, y: 120, w: 720, h: 480 } // the part of the demo Map both screens show
+const FOG = { x: 640, y: 120, w: 240, h: 480 } // fogged for players
+const tokens = [
+  { id: 'G1', x: 300, y: 260, r: 20, colour: '#c0392b' },
+  { id: 'G2', x: 420, y: 340, r: 20, colour: '#c0392b' },
+  { id: 'OG', x: 520, y: 220, r: 40, colour: '#d35400' },
+  { id: 'W1', x: 740, y: 300, r: 20, colour: '#34495e' }, // in the Fog
+  { id: 'AS', x: 380, y: 500, r: 20, colour: '#6c3483', hidden: true }, // hidden from players
+]
+let pings = []
+let log = []
+
+const dm = document.getElementById('dm'), pl = document.getElementById('pl')
+const map = document.createElement('canvas'); map.width = DEMO_MAP.W; map.height = DEMO_MAP.H
+drawDemoMap(map.getContext('2d'))
+const SCALE = 1.4
+for (const c of [dm, pl]) { c.width = VIEW.w * SCALE; c.height = VIEW.h * SCALE }
+
+const inFog = (x, y) => x >= FOG.x && x <= FOG.x + FOG.w && y >= FOG.y && y <= FOG.y + FOG.h
+const tokenAt = (x, y) => [...tokens].reverse().find((t) => Math.hypot(t.x - x, t.y - y) <= t.r)
+const seenByPlayers = (p) => { const at = where(p); const t = p.token && tokens.find((k) => k.id === p.token); return !(t && t.hidden) && !inFog(at.x, at.y) }
+function where(p) { const t = p.token && s.follow && tokens.find((k) => k.id === p.token); return t ? { x: t.x, y: t.y } : { x: p.x, y: p.y } }
+
+function ping(x, y) {
+  const t = tokenAt(x, y)
+  const p = { x: t ? t.x : x, y: t ? t.y : y, token: t ? t.id : null, t0: performance.now() }
+  // A new Ping on the same Token or spot replaces the old one rather than stacking.
+  pings = pings.filter((q) => !(q.token && q.token === p.token))
+  pings.push(p)
+  log.unshift(`${new Date().toLocaleTimeString()} Ping on ${t ? 'Token ' + t.id : `point (${Math.round(x)}, ${Math.round(y)})`}: players ${seenByPlayers(p) ? 'see it' : 'do NOT see it (' + (t && t.hidden ? 'hidden Token' : 'Fog') + ')'}`)
+  log = log.slice(0, 5); renderState()
+}
+
+function drawPing(g, p, now, forDm) {
+  const k = (now - p.t0) / 1000 / s.dur; if (k >= 1) return
+  const { x, y } = where(p)
+  const t = p.token && tokens.find((q) => q.id === p.token)
+  const base = t ? t.r : 20
+  const blocked = forDm && !seenByPlayers(p)
+  g.save()
+  if (blocked) g.setLineDash([6, 5])
+  const colour = blocked ? '#cfcfcf' : GOLD
+  if (variant === 'A') {
+    for (let i = 0; i < 3; i++) {
+      const q = (k * 1.6 - i * 0.22); if (q <= 0 || q >= 1) continue
+      g.beginPath(); g.arc(x, y, base + q * base * 3, 0, 7); g.strokeStyle = colour; g.globalAlpha = (1 - q) * 0.95; g.lineWidth = 5 * (1 - q) + 1.5; g.stroke()
+    }
+    g.globalAlpha = 1 - k; g.beginPath(); g.arc(x, y, base + 4, 0, 7); g.lineWidth = 3; g.strokeStyle = colour; g.stroke()
+  } else if (variant === 'B') {
+    const fall = Math.min(1, k / 0.25)
+    const bounce = k < 0.25 ? 0 : Math.abs(Math.sin((k - 0.25) * 14)) * Math.max(0, 1 - (k - 0.25) * 3) * 14
+    const tipY = y - base - 6 - (1 - fall) * 120 - bounce
+    g.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1
+    g.beginPath(); g.moveTo(x, tipY); g.lineTo(x - 16, tipY - 22); g.lineTo(x - 6, tipY - 22); g.lineTo(x - 6, tipY - 46); g.lineTo(x + 6, tipY - 46); g.lineTo(x + 6, tipY - 22); g.lineTo(x + 16, tipY - 22); g.closePath()
+    g.fillStyle = blocked ? 'rgba(207,207,207,.5)' : GOLD; g.fill(); g.strokeStyle = '#2a1f05'; g.lineWidth = 2.5; g.stroke()
+    if (fall >= 1) { const q = Math.min(1, (k - 0.25) * 3); g.beginPath(); g.ellipse(x, y, base + 6 + q * 12, (base + 6 + q * 12) * 0.9, 0, 0, 7); g.strokeStyle = colour; g.globalAlpha *= 1 - q * 0.6; g.lineWidth = 3; g.stroke() }
+  } else if (variant === 'C') {
+    const a = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1
+    const R = base * 2.4
+    if (!blocked) {
+      g.globalAlpha = a * 0.6; g.fillStyle = '#000'; g.beginPath(); g.rect(VIEW.x, VIEW.y, VIEW.w, VIEW.h); g.moveTo(x + R, y); g.arc(x, y, R, 0, Math.PI * 2, true); g.closePath(); g.fill('evenodd')
+    }
+    g.globalAlpha = a; g.beginPath(); g.arc(x, y, R, 0, 7); g.strokeStyle = colour; g.lineWidth = 3; g.stroke()
+  } else {
+    const flash = k < 0.3 ? k / 0.3 : Math.max(0, 1 - (k - 0.3) / 0.5)
+    const rays = 12
+    g.globalAlpha = Math.min(1, flash * 1.2); g.strokeStyle = colour; g.lineCap = 'round'
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * 6.28 + k
+      const inner = base + 6, outer = base + 6 + flash * base * (i % 2 ? 1.4 : 2.2)
+      g.lineWidth = i % 2 ? 3 : 5; g.beginPath(); g.moveTo(x + Math.cos(a) * inner, y + Math.sin(a) * inner); g.lineTo(x + Math.cos(a) * outer, y + Math.sin(a) * outer); g.stroke()
+    }
+    g.globalAlpha = 1 - k; g.beginPath(); g.arc(x, y, 5 + Math.sin(k * 30) * 2, 0, 7); g.fillStyle = colour; g.fill()
+  }
+  if (blocked) {
+    g.setLineDash([]); g.globalAlpha = 1 - k; g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.fillStyle = '#fff'
+    g.strokeText("players can't see this", x, y + base + 22); g.fillText("players can't see this", x, y + base + 22)
+  }
+  g.restore()
+}
+
+function drawScreen(c, forDm, now) {
+  const g = c.getContext('2d')
+  g.setTransform(SCALE, 0, 0, SCALE, -VIEW.x * SCALE, -VIEW.y * SCALE)
+  g.drawImage(map, 0, 0)
+  // Fog: see-through for the DM, solid for players.
+  g.fillStyle = forDm ? 'rgba(20,20,30,.45)' : '#15161b'; g.fillRect(FOG.x, FOG.y, FOG.w, FOG.h)
+  for (const t of tokens) {
+    if (!forDm && (t.hidden || inFog(t.x, t.y))) continue
+    g.save(); g.globalAlpha = t.hidden ? 0.45 : 1
+    g.beginPath(); g.arc(t.x, t.y, t.r, 0, 7); g.fillStyle = t.colour; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke()
+    g.font = `700 ${t.r * 0.75}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(t.id, t.x, t.y)
+    g.restore()
+  }
+  if (forDm) { g.font = '600 12px system-ui'; g.fillStyle = 'rgba(255,255,255,.8)'; g.textAlign = 'left'; g.fillText('Fog (players see nothing here)', FOG.x + 8, FOG.y + 16); g.fillText('AS: hidden from players', 330, 540) }
+  for (const p of pings) if (forDm || seenByPlayers(p)) drawPing(g, p, now, forDm)
+  // hold-progress ring under the pointer
+  if (forDm && press && s.gesture === 'hold' && !press.moved) {
+    const q = Math.min(1, (now - press.t0) / 450)
+    g.beginPath(); g.arc(press.x, press.y, 14, -Math.PI / 2, -Math.PI / 2 + q * 6.28); g.strokeStyle = 'rgba(255,200,61,.9)'; g.lineWidth = 3; g.stroke()
+  }
+}
+
+// ---------- DM input ----------
+let press = null
+const mapPoint = (e) => { const b = dm.getBoundingClientRect(); return { x: VIEW.x + ((e.clientX - b.left) / b.width) * VIEW.w, y: VIEW.y + ((e.clientY - b.top) / b.height) * VIEW.h } }
+dm.addEventListener('pointerdown', (e) => {
+  const p = mapPoint(e)
+  if (s.gesture === 'ctrl' && (e.ctrlKey || e.metaKey)) return ping(p.x, p.y)
+  if (s.gesture === 'tool' && s.tool) return ping(p.x, p.y)
+  const t = tokenAt(p.x, p.y)
+  press = { ...p, sx: p.x, sy: p.y, t0: performance.now(), token: t, moved: false, fired: false }
+  dm.setPointerCapture(e.pointerId)
+})
+dm.addEventListener('pointermove', (e) => {
+  if (!press) return
+  const p = mapPoint(e)
+  if (Math.hypot(p.x - press.sx, p.y - press.sy) > 4) press.moved = true
+  if (press.moved && press.token && !press.fired) { press.token.x += p.x - press.x; press.token.y += p.y - press.y }
+  press.x = p.x; press.y = p.y
+})
+addEventListener('pointerup', () => { press = null })
+setInterval(() => { if (press && s.gesture === 'hold' && !press.moved && !press.fired && performance.now() - press.t0 >= 450) { press.fired = true; ping(press.x, press.y) } }, 30)
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return
+  if (e.key === 'ArrowLeft') stepV(-1); if (e.key === 'ArrowRight') stepV(1)
+  if ((e.key === 'k' || e.key === 'K') && s.gesture === 'tool') setTool(!s.tool)
+  if (e.key === 'Escape') setTool(false)
+})
+function setTool(on) { s.tool = on; const b = document.getElementById('toolBtn'); b.classList.toggle('on', on); b.textContent = `Ping tool: ${on ? 'on' : 'off'}`; dm.style.cursor = on ? 'crosshair' : 'default'; renderState() }
+document.getElementById('toolBtn').onclick = () => { if (s.gesture === 'tool') setTool(!s.tool) }
+
+function renderState() {
+  document.getElementById('vlabel').textContent = `${variant} (${VARIANTS[variant].name})`
+  const how = { hold: 'press and hold still for ½ s anywhere with Select (a ring fills under the pointer); dragging still moves Tokens', ctrl: 'Ctrl+click anywhere, in any tool', tool: 'press K (or the button) for the Ping tool, then click; Esc leaves it' }[s.gesture]
+  document.getElementById('blurb').textContent = `${VARIANTS[variant].blurb} To Ping: ${how}. Try a Token, empty ground, W1 in the Fog and the hidden AS.`
+  document.getElementById('toolBtn').disabled = s.gesture !== 'tool'
+  document.getElementById('toolBtn').style.opacity = s.gesture === 'tool' ? 1 : 0.4
+  document.getElementById('state').textContent =
+    `look: ${variant} (${VARIANTS[variant].name}) · gesture: ${s.gesture}${s.gesture === 'tool' ? ` (tool ${s.tool ? 'on' : 'off'})` : ''} · lasts ${s.dur} s · follows Token: ${s.follow}\n` +
+    `active Pings: ${pings.filter((p) => performance.now() - p.t0 < s.dur * 1000).length}\n` + (log.join('\n') || 'no Pings yet')
+}
+function setVariant(v) { variant = v; const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); renderState() }
+const stepV = (d) => setVariant(KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length])
+document.getElementById('prev').onclick = () => stepV(-1)
+document.getElementById('next').onclick = () => stepV(1)
+for (const id of ['gesture', 'dur']) {
+  const el = document.getElementById(id)
+  for (const b of el.children) b.classList.toggle('on', String(s[id]) === b.dataset.v)
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    s[id] = id === 'dur' ? Number(b.dataset.v) : b.dataset.v
+    if (id === 'gesture') { const u = new URL(location.href); u.searchParams.set('gesture', b.dataset.v); history.replaceState(null, '', u); setTool(false) }
+    for (const x of el.children) x.classList.toggle('on', x === b); renderState()
+  })
+}
+document.getElementById('follow').onchange = (e) => { s.follow = e.target.checked; renderState() }
+renderState()
+;(function loop(now) { drawScreen(dm, true, now); drawScreen(pl, false, now); pings = pings.filter((p) => now - p.t0 < s.dur * 1000); requestAnimationFrame(loop) })(performance.now())
+</script>
+</body>
+</html>
