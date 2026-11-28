@@ -1,0 +1,208 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket #187: "How should the Concentration ring look around a Token?"
+  Four radically different Concentration rings, switchable via ?variant=A|B|C|D and the bottom bar (or ← →).
+  Tokens are drawn the way src/renderer/src/render/tokens.ts draws them (ring = max(1.5, r*0.08), HP ring at
+  r + ring*1.5, gold turn halo outside it), on the shared demo Map. Open this file in a browser; no build step.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concentration Ring Prototype</title>
+<style>
+  :root { --bg: #1b1d22; --panel: #262a31; --text: #e8e6e1; --muted: #9aa0a8; --accent: #3a6fd8; --pill: #f4f1ea; --pill-text: #15171b; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; } }
+  :root[data-theme="light"] { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; padding: 12px 16px 90px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 10px; color: var(--muted); max-width: 900px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel); padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .seg { display: inline-flex; border-radius: 6px; overflow: hidden; border: 1px solid var(--muted); }
+  .seg button { background: transparent; color: var(--text); border: 0; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .wrap { overflow: hidden; border-radius: 8px; max-width: 100%; }
+  canvas { display: block; width: 100%; height: auto; background: #5b6b3a; }
+  #state { margin-top: 10px; font: 12px/1.5 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; background: var(--panel); padding: 8px 12px; border-radius: 8px; }
+  .switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: var(--pill); color: var(--pill-text); border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 10; max-width: calc(100vw - 32px); }
+  .switcher button { background: transparent; color: inherit; border: 0; font-size: 18px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .switcher button:hover { background: rgba(127,127,127,.25); }
+  .switcher span { padding: 0 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<h1>Concentration ring: four looks</h1>
+<p class="lead" id="blurb"></p>
+<div class="controls">
+  <span class="seg" id="screen"><button data-v="dm" class="on">DM Screen</button><button data-v="player">Player Screen</button></span>
+  <span class="seg" id="zoom"><button data-v="1">1×</button><button data-v="2" class="on">2×</button><button data-v="3">3×</button></span>
+  <label><input type="checkbox" id="active" checked> Gold turn halo on the Medium image Token</label>
+  <label><input type="checkbox" id="allTurn"> Halo on every Token</label>
+  <label><input type="checkbox" id="anim" checked> Animate</label>
+</div>
+<div class="wrap"><canvas id="c"></canvas></div>
+<div id="state"></div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">←</button><span id="vlabel"></span><button id="next" aria-label="Next variant">→</button></div>
+
+<script src="demo-map.js"></script>
+<script>
+const VARIANTS = {
+  A: { name: 'Solid ring', blurb: 'A: a steady blue ring of its own, between the HP ring and the gold turn halo. It never moves, so it reads as a lasting state rather than an alert.' },
+  B: { name: 'Orbit', blurb: 'B: a dashed ring outside everything else that slowly turns, like a spell held in orbit. The movement catches the eye; the dashes keep the HP ring and halo readable beneath it.' },
+  C: { name: 'Inner band', blurb: 'C: nothing is added outside the Token. Its own edge turns into a thick blue band, so the outside stays free for the HP ring, the turn halo and later the Condition Icons.' },
+  D: { name: 'Breathing aura', blurb: 'D: a soft blue glow just outside the edge that slowly brightens and fades, under the HP ring. It is the gentlest and least cluttered, but the hardest to see from across the table.' },
+}
+const KEYS = Object.keys(VARIANTS)
+const params = new URLSearchParams(location.search)
+let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'A'
+const s = { screen: 'dm', zoom: 2, active: true, allTurn: false, anim: true }
+
+const SQ = 40
+const BLUE = '#3a6fd8', GOLD = '#ffc83d', RED = '#c81e1e'
+// [x, y, size, diameter in Squares, label, colour, image?, concentrating, hp share]
+const TOKENS = [
+  [140, 160, 'Tiny', 0.5, 'T1', '#8e44ad', false, true, 0.8],
+  [260, 160, 'Small', 1, 'K1', '#2e86c1', false, true, 0.45],
+  [380, 160, 'Medium', 1, 'G1', '#c0392b', true, true, 1],
+  [500, 160, 'Medium', 1, 'G2', '#c0392b', true, false, 0.6],
+  [680, 180, 'Large', 2, 'OG', '#d35400', true, true, 0.15],
+  [900, 200, 'Huge', 3, 'TR', '#16a085', false, true, 0.7],
+  [300, 520, 'Gargantuan', 4, 'DR', '#7f8c8d', true, true, 0.35],
+  [620, 520, 'Large', 2, 'W1', '#34495e', false, false, 0.9],
+  [880, 560, 'Medium', 1, 'C1', '#b9770e', true, true, 0.05],
+  [960, 560, 'Medium', 1, 'C2', '#b9770e', true, true, 0.55],
+]
+
+const canvas = document.getElementById('c'), g = canvas.getContext('2d')
+const map = document.createElement('canvas'); map.width = DEMO_MAP.W; map.height = DEMO_MAP.H
+drawDemoMap(map.getContext('2d'))
+// A stand-in Token Image: a little painted face, so image Tokens look busy like real art.
+function face(colour) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')
+  const gr = x.createRadialGradient(54, 44, 8, 64, 64, 70); gr.addColorStop(0, '#f2d2a9'); gr.addColorStop(1, colour)
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128)
+  x.fillStyle = '#2b1d14'; x.beginPath(); x.arc(46, 56, 7, 0, 7); x.arc(82, 56, 7, 0, 7); x.fill()
+  x.strokeStyle = '#2b1d14'; x.lineWidth = 5; x.beginPath(); x.arc(64, 78, 18, 0.2, Math.PI - 0.2); x.stroke()
+  x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.moveTo(20, 0); x.lineTo(64, 30); x.lineTo(108, 0); x.fill()
+  return c
+}
+const faces = {}
+
+function tokenBase(x, y, r, ring, colour, image, label) {
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = colour; g.fill()
+  if (image) {
+    faces[colour] ??= face(colour)
+    g.save(); g.beginPath(); g.arc(x, y, r - ring / 2, 0, 7); g.clip(); g.drawImage(faces[colour], x - r, y - r, 2 * r, 2 * r); g.restore()
+  }
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.strokeStyle = image ? colour : '#fff'; g.globalAlpha = 0.95; g.lineWidth = ring; g.stroke(); g.globalAlpha = 1
+  const fs = Math.max(6, Math.min(r * (image ? 0.55 : 0.8), (r * 1.6) / Math.max(1, label.length * 0.6)))
+  g.font = `700 ${fs}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.lineWidth = fs * 0.18; g.strokeStyle = '#000'; g.fillStyle = '#fff'
+  const ly = image ? y + r * 0.55 : y
+  g.strokeText(label, x, ly); g.fillText(label, x, ly)
+}
+
+function circle(x, y, at, colour, width, alpha = 1, dash = null, offset = 0) {
+  g.save(); g.beginPath(); g.arc(x, y, at, 0, 7); g.strokeStyle = colour; g.lineWidth = width; g.globalAlpha = alpha
+  if (dash) { g.setLineDash(dash); g.lineDashOffset = offset }
+  g.stroke(); g.restore()
+}
+
+function draw(t) {
+  const z = s.zoom
+  canvas.width = DEMO_MAP.W * z; canvas.height = DEMO_MAP.H * z
+  g.setTransform(z, 0, 0, z, 0, 0)
+  g.drawImage(map, 0, 0)
+  const dm = s.screen === 'dm'
+  const time = s.anim ? t / 1000 : 0
+  for (const [x, y, , sq, label, colour, image, conc, share] of TOKENS) {
+    const r = (sq * SQ) / 2
+    const ring = Math.max(1.5, r * 0.08)
+    const turn = s.allTurn || (s.active && label === 'G1')
+    const hpAt = r + ring * 1.5, hpW = Math.max(2, ring * 1.4)
+    let next = dm ? hpAt + hpW / 2 : r + ring / 2 // outer edge of what is drawn so far
+    // D draws under the HP ring, so first.
+    if (conc && variant === 'D') {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.4)
+      const glow = g.createRadialGradient(x, y, r, x, y, r + ring * (3 + pulse * 1.5))
+      glow.addColorStop(0, `rgba(90,140,255,${0.75 + 0.25 * pulse})`); glow.addColorStop(1, 'rgba(90,140,255,0)')
+      g.beginPath(); g.arc(x, y, r + ring * 4.5, 0, 7); g.arc(x, y, r, 0, 7, true); g.fillStyle = glow; g.fill()
+      next = Math.max(next, r + ring * 3)
+    }
+    tokenBase(x, y, r, ring, colour, image, label)
+    if (conc && variant === 'C') {
+      const band = Math.max(3, r * 0.18)
+      circle(x, y, r - band / 2, BLUE, band)
+      circle(x, y, r - band - Math.max(0.75, ring * 0.25), '#fff', Math.max(0.75, ring * 0.35), 0.9)
+      circle(x, y, r, '#fff', Math.max(0.75, ring * 0.35), 0.9)
+    }
+    if (dm) {
+      circle(x, y, hpAt, '#000', hpW, 0.55)
+      if (share > 0) {
+        const c = share > 0.5 ? '#3ccf5a' : share > 0.2 ? '#f0a020' : RED
+        g.save(); g.beginPath(); g.arc(x, y, hpAt, -Math.PI / 2, -Math.PI / 2 + share * 2 * Math.PI); g.strokeStyle = c; g.lineWidth = hpW; g.stroke(); g.restore()
+      }
+    }
+    if (conc && variant === 'A') {
+      const w = Math.max(2.5, ring * 1.5)
+      const at = next + ring * 0.6 + w / 2
+      circle(x, y, at, '#fff', w + Math.max(1, ring * 0.5), 0.9)
+      circle(x, y, at, BLUE, w)
+      next = at + w / 2 + Math.max(0.5, ring * 0.25)
+    }
+    const haloW = Math.max(2.5, ring * 1.6)
+    let haloAt = r + ring * (dm ? 4 : 1.8)
+    if (turn) { haloAt = Math.max(haloAt, next + ring * 0.6 + haloW / 2); circle(x, y, haloAt, GOLD, haloW); next = haloAt + haloW / 2 }
+    if (conc && variant === 'B') {
+      const w = Math.max(2, ring * 1.2)
+      const at = next + ring * 0.8 + w / 2
+      const circ = 2 * Math.PI * at
+      const n = Math.max(6, Math.round(circ / Math.max(8, r * 0.5)))
+      const seg = circ / n
+      circle(x, y, at, '#fff', w + Math.max(1, ring * 0.5), 0.85, [seg * 0.6, seg * 0.4], -time * r * 0.6)
+      circle(x, y, at, BLUE, w, 1, [seg * 0.6, seg * 0.4], -time * r * 0.6)
+    }
+  }
+  // Size captions, so each Token's 5e size is easy to find.
+  g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'
+  for (const [x, y, size, sq, label, , , conc] of TOKENS) {
+    const yy = y + (sq * SQ) / 2 + 18
+    const text = `${size}${conc ? '' : ' (not conc.)'}`
+    g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(text, x, yy); g.fillStyle = '#fff'; g.fillText(text, x, yy)
+  }
+}
+
+function renderState() {
+  document.getElementById('vlabel').textContent = `${variant} (${VARIANTS[variant].name})`
+  document.getElementById('blurb').textContent = VARIANTS[variant].blurb
+  document.getElementById('state').textContent =
+    `variant: ${variant} (${VARIANTS[variant].name})\nscreen: ${s.screen === 'dm' ? 'DM Screen (HP ring shown)' : 'Player Screen (no HP ring)'}\n` +
+    `zoom: ${s.zoom}× · turn halo: ${s.allTurn ? 'every Token' : s.active ? 'G1 only' : 'none'} · animate: ${s.anim}\n` +
+    `concentrating: ${TOKENS.filter((t) => t[7]).map((t) => t[4]).join(', ')} · not: ${TOKENS.filter((t) => !t[7]).map((t) => t[4]).join(', ')}`
+}
+function setVariant(v) {
+  variant = v; const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); renderState()
+}
+const step = (d) => setVariant(KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length])
+document.getElementById('prev').onclick = () => step(-1)
+document.getElementById('next').onclick = () => step(1)
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return
+  if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1)
+})
+for (const id of ['screen', 'zoom']) {
+  document.getElementById(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    s[id] = id === 'zoom' ? Number(b.dataset.v) : b.dataset.v
+    for (const x of e.currentTarget.children) x.classList.toggle('on', x === b)
+    renderState()
+  })
+}
+for (const id of ['active', 'allTurn', 'anim']) document.getElementById(id).onchange = (e) => { s[id] = e.target.checked; renderState() }
+renderState()
+;(function loop(t) { draw(t); requestAnimationFrame(loop) })(0)
+</script>
+</body>
+</html>
