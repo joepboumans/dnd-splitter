@@ -1,0 +1,272 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket #188: "How should Condition Icons work: built-in set, uploads, layout?"
+  Three layouts for Condition Icons on a Token (?variant=A|B|C, bottom bar or ← →), every Condition shown, and three ways
+  to show turns left (?turns=off|badge|dial). Tokens carry the decided Concentration ring (#192). Icons are placeholder
+  symbols standing in for game-icons.net art. Open in a browser; no build step.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Condition Icons Prototype</title>
+<style>
+  :root { --bg: #1b1d22; --panel: #262a31; --text: #e8e6e1; --muted: #9aa0a8; --accent: #24489a; --pill: #f4f1ea; --pill-text: #15171b; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; } }
+  :root[data-theme="light"] { --bg: #eceae4; --panel: #fbfaf7; --text: #1c1e22; --muted: #5c626b; --pill: #15171b; --pill-text: #f4f1ea; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; padding: 12px 16px 90px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 10px; color: var(--muted); max-width: 900px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel); padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .seg { display: inline-flex; border-radius: 6px; overflow: hidden; border: 1px solid var(--muted); }
+  .seg button { background: transparent; color: var(--text); border: 0; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .wrap { overflow: hidden; border-radius: 8px; max-width: 100%; }
+  canvas { display: block; width: 100%; height: auto; background: #5b6b3a; }
+  #state { margin-top: 10px; font: 12px/1.5 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; background: var(--panel); padding: 8px 12px; border-radius: 8px; }
+  .switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: var(--pill); color: var(--pill-text); border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 10; max-width: calc(100vw - 32px); }
+  .switcher button { background: transparent; color: inherit; border: 0; font-size: 18px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .switcher button:hover { background: rgba(127,127,127,.25); }
+  .switcher span { padding: 0 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<h1>Condition Icons: three layouts</h1>
+<p class="lead" id="blurb"></p>
+<div class="controls">
+  <span>Turns left:</span>
+  <span class="seg" id="turns"><button data-v="off">Off</button><button data-v="badge" class="on">Number badge</button><button data-v="dial">Dial</button></span>
+  <span class="seg" id="screen"><button data-v="dm" class="on">DM Screen</button><button data-v="player">Player Screen</button></span>
+  <span class="seg" id="zoom"><button data-v="1">1×</button><button data-v="2" class="on">2×</button><button data-v="3">3×</button></span>
+  <label><input type="checkbox" id="anim" checked> Animate ring</label>
+</div>
+<div class="wrap"><canvas id="c"></canvas></div>
+<div id="state"></div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">←</button><span id="vlabel"></span><button id="next" aria-label="Next variant">→</button></div>
+
+<script src="demo-map.js"></script>
+<script>
+const VARIANTS = {
+  A: { name: 'Over the rings, from the top', blurb: 'A: icons sit on the rings, starting at the top of the Token and spreading down both sides as more Conditions are added. A full circle starts a second row further out.' },
+  B: { name: 'Outside, lower right', blurb: 'B: icons sit outside every ring, starting at the lower right, away from the Token Label, and running round the Token clockwise as more are added.' },
+  C: { name: 'Inside the Token', blurb: 'C: icons sit in a grid inside the Token, over the Token Image and above the label. The rings stay clear; icons shrink as more are added.' },
+}
+const TURN_MODES = { off: 'off', badge: 'number badge', dial: 'dial' }
+const KEYS = Object.keys(VARIANTS)
+const params = new URLSearchParams(location.search)
+let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'A'
+const s = { screen: 'dm', zoom: 2, anim: true, turns: TURN_MODES[params.get('turns')] ? params.get('turns') : 'badge' }
+
+// Placeholder icons for the 15 5e conditions; the real ones would be game-icons.net art.
+const ICONS = {
+  Blinded: '◉', Charmed: '♥', Deafened: '♪', Exhaustion: 'z', Frightened: '!', Grappled: '✊', Incapacitated: '⊘',
+  Invisible: '◌', Paralyzed: '⚡', Petrified: '▲', Poisoned: '☠', Prone: '⤓', Restrained: '⛓', Stunned: '✦', Unconscious: '☾',
+}
+// [name, turns left (or null), max turns] ; custom ones have custom: true
+const C = (name, left = null, max = null, custom = false) => ({ name, left, max, custom })
+const SQ = 40
+const DARK_BLUE = '#24489a', GOLD = '#ffc83d', RED = '#c81e1e'
+// [x, y, size, Squares, label, colour, image?, concentrating, hp share, conditions, active]
+const TOKENS = [
+  [120, 170, 'Tiny', 0.5, 'T1', '#8e44ad', false, false, 0.8, [C('Poisoned', 3, 10)]],
+  [250, 170, 'Small', 1, 'K1', '#2e86c1', false, true, 0.45, [C('Prone'), C('Frightened', 1, 10)]],
+  [400, 170, 'Medium', 1, 'G1', '#c0392b', true, true, 1, [C('Restrained', 2, 3), C('Hexed', 8, 10, true), C('Poisoned')], true],
+  [560, 170, 'Medium', 1, 'G2', '#c0392b', true, false, 0.6, [C('Blinded', 1, 1), C('Deafened'), C('Grappled'), C('Prone'), C('Marked', null, null, true)]],
+  [760, 190, 'Large', 2, 'OG', '#d35400', true, true, 0.15, [C('Stunned', 1, 1), C('Bless', 9, 10, true)]],
+  [1010, 210, 'Huge', 3, 'TR', '#16a085', false, false, 0.7, [C('Charmed', 5, 10), C('Frightened', 2, 10), C('Poisoned'), C('Prone'), C('Restrained', 1, 1), C('Exhaustion')]],
+  [290, 560, 'Gargantuan', 4, 'DR', '#7f8c8d', true, true, 0.35, [C('Blinded', 3, 10), C('Deafened'), C('Frightened', 1, 10), C('Grappled'), C('Incapacitated', 2, 2), C('Poisoned'), C('Prone'), C('Restrained', 4, 10)]],
+  [640, 560, 'Medium', 1, 'C1', '#b9770e', true, true, 0.05, [C('Paralyzed', 4, 10), C('Poisoned', 1, 10), C('Prone'), C('Hexed', 7, 10, true), C('Restrained'), C('Grappled'), C('Frightened', 2, 10), C('Blinded')]],
+  [880, 600, 'Large', 2, 'W1', '#34495e', false, false, 0.9, []],
+  [1080, 600, 'Medium', 1, 'C2', '#b9770e', true, false, 0.55, [C('Unconscious'), C('Prone')]],
+]
+
+const canvas = document.getElementById('c'), g = canvas.getContext('2d')
+const map = document.createElement('canvas'); map.width = DEMO_MAP.W; map.height = DEMO_MAP.H
+drawDemoMap(map.getContext('2d'))
+function face(colour) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')
+  const gr = x.createRadialGradient(54, 44, 8, 64, 64, 70); gr.addColorStop(0, '#f2d2a9'); gr.addColorStop(1, colour)
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128)
+  x.fillStyle = '#2b1d14'; x.beginPath(); x.arc(46, 56, 7, 0, 7); x.arc(82, 56, 7, 0, 7); x.fill()
+  x.strokeStyle = '#2b1d14'; x.lineWidth = 5; x.beginPath(); x.arc(64, 78, 18, 0.2, Math.PI - 0.2); x.stroke()
+  x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.moveTo(20, 0); x.lineTo(64, 30); x.lineTo(108, 0); x.fill()
+  return c
+}
+const faces = {}
+// A stand-in uploaded image for the Custom Condition "Bless": a warm painted swirl.
+const blessImg = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 28, 4, 32, 32, 34); gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.5, '#f5b83d'); gr.addColorStop(1, '#8a4b12'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#fff'; x.lineWidth = 4; x.beginPath(); for (let a = 0; a < 12; a += 0.2) x.lineTo(32 + Math.cos(a) * a * 2.2, 32 + Math.sin(a) * a * 2.2); x.stroke(); return c })()
+
+function circle(x, y, at, colour, width, alpha = 1) {
+  g.save(); g.beginPath(); g.arc(x, y, at, 0, 7); g.strokeStyle = colour; g.lineWidth = width; g.globalAlpha = alpha; g.stroke(); g.restore()
+}
+
+function tokenBase(x, y, r, ring, colour, image, label) {
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = colour; g.fill()
+  if (image) {
+    faces[colour] ??= face(colour)
+    g.save(); g.beginPath(); g.arc(x, y, r - ring / 2, 0, 7); g.clip(); g.drawImage(faces[colour], x - r, y - r, 2 * r, 2 * r); g.restore()
+  }
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.strokeStyle = image ? colour : '#fff'; g.globalAlpha = 0.95; g.lineWidth = ring; g.stroke(); g.globalAlpha = 1
+  const fs = Math.max(6, Math.min(r * (image ? 0.55 : 0.8), (r * 1.6) / Math.max(1, label.length * 0.6)))
+  g.font = `700 ${fs}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.lineWidth = fs * 0.18; g.strokeStyle = '#000'; g.fillStyle = '#fff'
+  const ly = image ? y + r * 0.55 : y
+  g.strokeText(label, x, ly); g.fillText(label, x, ly)
+}
+
+function ringWords(x, y, at, w, turn) {
+  const word = 'CONCENTRATION'
+  const fs = w * 0.72
+  g.save(); g.font = `700 ${fs}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'
+  const widths = [...word].map((ch) => g.measureText(ch).width + fs * 0.08)
+  const total = widths.reduce((a, b) => a + b, 0)
+  const span = Math.min(total / at, Math.PI * 0.9)
+  const k = span / (total / at)
+  for (const centre of [turn - Math.PI / 2, turn + Math.PI / 2]) {
+    let a = centre - span / 2
+    for (let i = 0; i < word.length; i++) {
+      const da = (widths[i] / at) * k, mid = a + da / 2
+      g.save(); g.translate(x + Math.cos(mid) * at, y + Math.sin(mid) * at); g.rotate(mid + Math.PI / 2)
+      if (k < 1) g.scale(k, 1)
+      g.fillText(word[i], 0, 0); g.restore(); a += da
+    }
+  }
+  g.restore()
+}
+
+/** One Condition Icon: a dark disc with a white border and a symbol, an uploaded image, or a custom's two letters. */
+function icon(cx, cy, d, c) {
+  const rr = d / 2
+  g.save()
+  g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.fillStyle = c.custom ? '#4a3a6a' : '#1c1f26'; g.fill()
+  if (c.name === 'Bless') { g.save(); g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.clip(); g.drawImage(blessImg, cx - rr, cy - rr, d, d); g.restore() }
+  else {
+    const glyph = c.custom ? c.name.slice(0, 2) : ICONS[c.name]
+    g.font = `700 ${d * (c.custom ? 0.46 : 0.58)}px system-ui, "Segoe UI Symbol", "Noto Sans Symbols 2", sans-serif`
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(glyph, cx, cy + d * 0.03)
+  }
+  g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.strokeStyle = '#fff'; g.lineWidth = Math.max(0.6, d * 0.09); g.stroke()
+  if (c.left != null && s.turns !== 'off') {
+    if (s.turns === 'badge') {
+      const b = d * 0.27, bx = cx + rr * 0.72, by = cy + rr * 0.72
+      g.beginPath(); g.arc(bx, by, b, 0, 7); g.fillStyle = '#f4f1ea'; g.fill(); g.strokeStyle = '#15171b'; g.lineWidth = Math.max(0.4, d * 0.04); g.stroke()
+      g.font = `800 ${b * 1.45}px system-ui, sans-serif`; g.fillStyle = '#15171b'; g.fillText(String(c.left), bx, by + b * 0.05)
+    } else {
+      // Dial: a light arc round the icon for the share of turns left; red when 1 turn is left.
+      const share = Math.max(0.08, c.left / c.max)
+      g.beginPath(); g.arc(cx, cy, rr + d * 0.08, -Math.PI / 2, -Math.PI / 2 + share * 2 * Math.PI)
+      g.strokeStyle = c.left <= 1 ? '#ff5a4f' : '#ffe9a8'; g.lineWidth = Math.max(0.8, d * 0.14); g.stroke()
+    }
+  }
+  g.restore()
+}
+
+/** Places n icons of size d round a circle of radius R: from `start`, either spreading both ways (`both`) or one way. */
+function arcPlaces(n, R, d, start, both) {
+  const out = []
+  let radius = R, i = 0
+  while (i < n) {
+    const step = (d * 1.12) / radius
+    const fit = Math.max(1, Math.floor((2 * Math.PI) / step))
+    const here = Math.min(fit, n - i)
+    for (let k = 0; k < here; k++) {
+      let a
+      if (both) { const j = Math.ceil(k / 2) * (k % 2 ? 1 : -1); a = start + j * step + (here % 2 ? 0 : step / 2) * (here > 1 ? 1 : 0) }
+      else a = start + k * step
+      out.push([Math.cos(a) * radius, Math.sin(a) * radius])
+    }
+    i += here; radius += d * 1.05
+  }
+  return out
+}
+
+function draw(t) {
+  const z = s.zoom
+  canvas.width = DEMO_MAP.W * z; canvas.height = DEMO_MAP.H * z
+  g.setTransform(z, 0, 0, z, 0, 0)
+  g.drawImage(map, 0, 0)
+  const dm = s.screen === 'dm'
+  const time = s.anim ? t / 1000 : 0
+  const minIcon = 18 / z // never under 18 screen px
+  for (const [x, y, , sq, label, colour, image, conc, share, conds, active] of TOKENS) {
+    const r = (sq * SQ) / 2
+    const ring = Math.max(1.5, r * 0.08)
+    const hpAt = r + ring * 1.5, hpW = Math.max(2, ring * 1.4)
+    let next = dm ? hpAt + hpW / 2 : r + ring / 2
+    tokenBase(x, y, r, ring, colour, image, label)
+    if (dm) {
+      circle(x, y, hpAt, '#000', hpW, 0.55)
+      if (share > 0) { const c = share > 0.5 ? '#3ccf5a' : share > 0.2 ? '#f0a020' : RED; g.save(); g.beginPath(); g.arc(x, y, hpAt, -Math.PI / 2, -Math.PI / 2 + share * 2 * Math.PI); g.strokeStyle = c; g.lineWidth = hpW; g.stroke(); g.restore() }
+    }
+    let concAt = null
+    if (conc) {
+      const w = Math.max(5, r * 0.26); const at = next + ring * 0.6 + w / 2
+      circle(x, y, at, '#fff', w + Math.max(1, ring * 0.5), 0.9); circle(x, y, at, DARK_BLUE, w); ringWords(x, y, at, w, time * 0.3)
+      concAt = at; next = at + w / 2 + Math.max(0.5, ring * 0.25)
+    }
+    if (active) { const haloW = Math.max(2.5, ring * 1.6); const at = next + ring * 0.6 + haloW / 2; circle(x, y, at, GOLD, haloW); next = at + haloW / 2 }
+    if (!conds.length) continue
+    if (variant === 'A') {
+      const d = Math.max(minIcon, r * 0.42)
+      const R = concAt ?? Math.max(r, next - d * 0.2)
+      for (const [i, [dx, dy]] of arcPlaces(conds.length, R, d, -Math.PI / 2, true).entries()) icon(x + dx, y + dy, d, conds[i])
+    } else if (variant === 'B') {
+      const d = Math.max(minIcon, r * 0.4)
+      const R = next + d * 0.6
+      for (const [i, [dx, dy]] of arcPlaces(conds.length, R, d, Math.PI / 4, false).entries()) icon(x + dx, y + dy, d, conds[i])
+    } else {
+      // Inside: rows in the upper part of the Token, shrinking to fit.
+      const n = conds.length
+      const cols = Math.ceil(Math.sqrt(n * 1.6))
+      const rows = Math.ceil(n / cols)
+      const d = Math.max(minIcon, Math.min(r * 0.5, (r * 1.5) / cols, (r * 1.0) / rows))
+      conds.forEach((c, i) => {
+        const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols), col = i % cols
+        icon(x + (col - (inRow - 1) / 2) * d * 1.08, y - r * 0.45 + row * d * 1.08, d, c)
+      })
+    }
+  }
+  g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'
+  for (const [x, y, size, sq, , , , , , conds] of TOKENS) {
+    const yy = y + (sq * SQ) / 2 * 1.45 + 22
+    const text = `${size} · ${conds.length} Condition${conds.length === 1 ? '' : 's'}`
+    g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(text, x, yy); g.fillStyle = '#fff'; g.fillText(text, x, yy)
+  }
+}
+
+function renderState() {
+  document.getElementById('vlabel').textContent = `${variant} (${VARIANTS[variant].name})`
+  document.getElementById('blurb').textContent = VARIANTS[variant].blurb + ' Every Condition is shown. Icons are placeholders for game-icons.net art; "Bless" is a stand-in uploaded image; "Hexed" and "Marked" are Custom Conditions with no image.'
+  document.getElementById('state').textContent =
+    `layout: ${variant} (${VARIANTS[variant].name}) · turns left: ${TURN_MODES[s.turns]}\n` +
+    `screen: ${s.screen === 'dm' ? 'DM Screen (HP ring shown)' : 'Player Screen'} · zoom: ${s.zoom}× · icons never under 18 px on screen\n` +
+    TOKENS.map((t) => `${t[4]}: ${t[9].map((c) => c.name + (c.left != null ? ` (${c.left})` : '')).join(', ') || 'none'}`).join('\n')
+}
+function setParam(k, v) { const u = new URL(location.href); u.searchParams.set(k, v); history.replaceState(null, '', u) }
+function setVariant(v) { variant = v; setParam('variant', v); renderState() }
+const step = (d) => setVariant(KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length])
+document.getElementById('prev').onclick = () => step(-1)
+document.getElementById('next').onclick = () => step(1)
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return
+  if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1)
+})
+for (const id of ['screen', 'zoom', 'turns']) {
+  const el = document.getElementById(id)
+  for (const b of el.children) b.classList.toggle('on', String(s[id]) === b.dataset.v)
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    s[id] = id === 'zoom' ? Number(b.dataset.v) : b.dataset.v
+    if (id === 'turns') setParam('turns', b.dataset.v)
+    for (const x of el.children) x.classList.toggle('on', x === b)
+    renderState()
+  })
+}
+document.getElementById('anim').onchange = (e) => { s.anim = e.target.checked }
+renderState()
+;(function loop(t) { draw(t); requestAnimationFrame(loop) })(0)
+</script>
+</body>
+</html>
