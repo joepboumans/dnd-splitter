@@ -22,7 +22,7 @@ see a Custom Condition next to it. Colour fixes the first two; written-out lines
   or when Combat starts, nor when the DM hides or shows a Health Description.
 - **Groups**: a dark card with the NPC band (green when the Group is Friendly), one row per member with a health-coloured
   left edge, its Token Label, its Health Description in that colour and its Conditions.
-- **Conditions as lines**: one line each, "glyph Name · N start|end Whose". N is the turns left; Whose is the Combatant
+- **Conditions as lines** (amended by ADR-0032: now "icon Name · N", the bare Condition Icon, no start/end or Whose, no ✦ or italics): one line each, "glyph Name · N start|end Whose". N is the turns left; Whose is the Combatant
   whose turn it ends on, left out when that is the card's own turn (its own, or its Group's), and "?" for a Combatant
   players have not seen, so it never reads as the card's own turn. Custom Conditions get ✦ and italics. Long lines end
   in "…". Restrained, Grappled and Paralyzed are drawn as small pictures (chain, fist, bolt) in the text's colour: ⛓ and
