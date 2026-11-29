@@ -65,10 +65,6 @@ export class TokenDrag {
     return !!this.gesture
   }
 
-  tokensAt(p: Point): TokenView[] {
-    return tokensAt(this.ctx, p)
-  }
-
   /** Starts dragging a Token, pressed at `input`. */
   press(token: TokenView, input: PointerInput) {
     this.gesture = { token, press: input, at: token.centre, shift: input.shift, dragged: false }

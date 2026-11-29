@@ -31,7 +31,7 @@ import { contentId, mapImageId } from './contentId'
 import { concentrationLabel, concentrationOf, concentrationSaveDc, oneMarkEach, withoutOffersOf, withoutSaves, type Concentration, type ConcentrationNotice } from './concentration'
 import { conditionIconId, conditionIconKey, conditionLabel, conditionName, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type ConditionIconTarget, type CustomCondition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
-import { PING_MS, pointClearOfFog } from './ping'
+import { PingList, pointClearOfFog } from './ping'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
 import { readImageInfo } from './imageInfo'
@@ -520,6 +520,7 @@ export class Session {
   constructor(options: SessionOptions = {}) {
     this.rollD20 = options.rollD20 ?? rollD20
     this.now = options.now ?? Date.now
+    this.pings = new PingList(this.now)
   }
 
   private projectName = 'Untitled'
@@ -579,13 +580,8 @@ export class Session {
   private iconChoices = new Map<string, string>()
   /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
   private recentSpells: string[] = []
-  /**
-   * The running Pings, on the Map they were set off on. Transient: kept out of PrepState, undo, Revert and the saved
-   * Project; those older than `PING_MS` are dropped whenever the list is read or changed.
-   */
-  private pings: (PingView & { mapId: string })[] = []
-  /** Numbers Ping ids apart from `idCounter`, which is saved, so a Ping never changes the Project. */
-  private pingCounter = 0
+  /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
+  private readonly pings: PingList
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -1595,14 +1591,8 @@ export class Session {
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
       combat: this.prep.combat && this.stripView(this.prep.combat, sent.tokens),
-      pings: this.pingsOf(this.pingsPlayersSee()),
+      pings: this.pingsPlayersSee(),
     }
-  }
-
-  private pingsOf(ids: Set<string>): PingView[] {
-    return this.livePings()
-      .filter((p) => ids.has(p.id))
-      .map(({ mapId: _mapId, ...p }) => structuredClone(p))
   }
 
   /**
@@ -1681,34 +1671,25 @@ export class Session {
       if (!Number.isFinite(target.point.x) || !Number.isFinite(target.point.y)) throw new Error('Not a Map point')
       own = { point: { x: target.point.x, y: target.point.y } }
     }
-    const replaced = 'tokenId' in own ? own.tokenId : null
-    const others = this.livePings().filter((p) => !('tokenId' in p.target) || p.target.tokenId !== replaced)
-    this.pings = [...others, { id: `ping-${++this.pingCounter}`, target: own, startedAt: this.now(), mapId: this.openMapId }]
-  }
-
-  /** The Pings still running; drops the rest. */
-  private livePings(): (PingView & { mapId: string })[] {
-    const now = this.now()
-    this.pings = this.pings.filter((p) => now - p.startedAt < PING_MS)
-    return this.pings
+    this.pings.add(own, this.openMapId)
   }
 
   /**
-   * The ids of the running Pings players see (ADR-0016's rule for Tokens): on the shown Map, on a Token players see or
-   * a point inside a revealed Area or a Clearing, as last Sent.
+   * The running Pings players see (ADR-0016's rule for Tokens): on the shown Map, on a Token players see or a point
+   * inside a revealed Area or a Clearing, as last Sent.
    */
-  private pingsPlayersSee(): Set<string> {
+  private pingsPlayersSee(): PingView[] {
     const sent = this.shownSent()
-    if (!sent) return new Set()
+    if (!sent) return []
     const revealed = new Set(sent.revealedAreaIds)
     const revealedAreas = sent.areas.filter((a) => revealed.has(a.id))
     const seenTokens = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings)).map((t) => t.id))
     const seen = (p: PingView) => ('tokenId' in p.target ? seenTokens.has(p.target.tokenId) : pointClearOfFog(p.target.point, revealedAreas, sent.clearings))
-    return new Set(this.livePings().filter((p) => p.mapId === this.shownMapId && seen(p)).map((p) => p.id))
+    return this.pings.on(this.shownMapId).filter(seen)
   }
 
   dmModel(): DmScreenModel {
-    const seen = this.pingsPlayersSee()
+    const seen = new Set(this.pingsPlayersSee().map((p) => p.id))
     return {
       projectName: this.projectName,
       maps: this.hasMaps() ? this.prep.maps.map((m) => this.mapTab(m)) : [],
@@ -1720,9 +1701,7 @@ export class Session {
       clearings: structuredClone(this.openMapState.clearings ?? []),
       tokens: this.openMapState.tokens.map((t) => this.tokenView(t)),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
-      pings: this.livePings()
-        .filter((p) => p.mapId === this.openMapId)
-        .map(({ mapId: _mapId, ...p }) => ({ ...structuredClone(p), seenByPlayers: seen.has(p.id) })),
+      pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
       viewport: this.liveViewportView(),
       playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
