@@ -1,4 +1,5 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js'
+import { PING_MS } from '../../../core/ping'
 import { isTableScale, zoomLabel } from '../../../core/playerZoom'
 import type { DmScreenModel, Point, Rect, SquarePosition } from '../../../core/types'
 import { api } from '../api'
@@ -10,10 +11,11 @@ import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
 import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
+import { PingLayer, type DrawnPing } from '../render/ping'
 import { TokenLayer } from '../render/tokens'
 import { emptySelection, type Selection } from './selectTool'
 import type { PlacingEffect } from './placeEffect'
-import { createTool, markersAsDragged, pastDragThreshold, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
+import { createTool, markersAsDragged, pastDragThreshold, pingAt, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import { FOG_BRUSH_FT } from './tools/fog'
 import type { Tool } from './tools/rail'
 import { keepViewInPlace, type CanvasOrigin } from './stableView'
@@ -21,6 +23,13 @@ import { movementReadout } from './movementReadout'
 import { selectedTokenIds } from './selectTool'
 
 export type { MapViewCallbacks }
+
+declare global {
+  interface Window {
+    /** The Pings drawn in the DM Screen's last frame, and whether each is the grey one players cannot see; for end-to-end tests. */
+    __dmPingsDrawn?: { id: string; hidden: boolean }[]
+  }
+}
 
 const SELECTED_COLOUR = 0xffd34d
 /** What the active Tool previews in. */
@@ -60,6 +69,7 @@ export class MapView {
   private highlightRegions = new Map<string, InverseRegion>()
   private markers = new Container()
   private tokens = new TokenLayer()
+  private pings = new PingLayer()
   private viewportG = new Graphics()
   private viewportLabel = new Text({ text: 'Player Viewport', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
   private draft = new Graphics()
@@ -158,10 +168,10 @@ export class MapView {
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
-    // clear of Fog, so those Tokens show above the markers; the DM's outlines and previews go on top.
+    // clear of Fog, so those Tokens show above the markers; then Pings, and the DM's outlines and previews on top.
     const tokensClearOfFog = this.fog.clearOf(this.tokens.discs)
     this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.pings.view, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -183,6 +193,8 @@ export class MapView {
     this.app.ticker.add((t) => {
       this.fog.tick(t.deltaMS)
       this.tokens.tick(t.deltaMS)
+      // One more frame after the last Ping ends clears it away.
+      if (this.pings.running(Date.now()) || window.__dmPingsDrawn?.length) this.drawPings()
     })
     window.__tokenLayer = this.tokens
     this.ready = true
@@ -207,6 +219,26 @@ export class MapView {
     this.model = model
     this.tool.modelChanged?.()
     this.redraw()
+    this.drawPings()
+  }
+
+  /**
+   * Draws the Pings at the clock time, each on its Token where it is now or its point, sized like a Medium Token. One
+   * players cannot see is drawn grey.
+   */
+  private drawPings() {
+    if (!this.ready) return
+    const model = this.model
+    const now = Date.now()
+    const tokens = new Map((model?.tokens ?? []).map((t) => [t.id, t]))
+    const shown = (model?.map ? model.pings : []).flatMap((p): DrawnPing[] => {
+      const hidden = !p.seenByPlayers
+      if ('point' in p.target) return [{ id: p.id, centre: p.target.point, radius: model!.calibration.pixelsPerSquare / 2, startedAt: p.startedAt, hidden }]
+      const token = tokens.get(p.target.tokenId)
+      return token ? [{ id: p.id, centre: token.centre, radius: token.diameterPx / 2, startedAt: p.startedAt, hidden }] : []
+    })
+    this.pings.draw(shown, now)
+    window.__dmPingsDrawn = shown.filter((p) => now - p.startedAt < PING_MS).map((p) => ({ id: p.id, hidden: !!p.hidden }))
   }
 
   /**
@@ -580,6 +612,11 @@ export class MapView {
   private onPointerDown(e: FederatedPointerEvent) {
     if (!this.model?.map) return
     const input = this.input(e)
+    // Ctrl+click (Cmd+click on macOS) pings in any Tool, and does nothing else: no select, place or drag.
+    if (e.button === 0 && (e.ctrlKey || e.metaKey)) {
+      pingAt(this.toolContext, input.map)
+      return
+    }
     if (e.button === 0 && this.tool.press(input)) this.held = true
     else this.pan = { startScreen: input.screen, startPos: { x: this.world.position.x, y: this.world.position.y }, click: e.button === 0 ? 'primary' : e.button === 2 ? 'secondary' : null, shift: e.shiftKey, alt: e.altKey, mapPoint: input.map }
     this.drawMarkerLayer()
@@ -638,7 +675,8 @@ export class MapView {
   }
 
   private onDoubleClick(e: MouseEvent) {
-    if (!this.model?.map || e.button !== 0) return
+    // Two quick Ctrl+clicks are two Pings, not a double-click for the Tool.
+    if (!this.model?.map || e.button !== 0 || e.ctrlKey || e.metaKey) return
     const rect = this.app.canvas.getBoundingClientRect()
     this.tool.doubleClick?.(this.world.toLocal({ x: e.clientX - rect.left, y: e.clientY - rect.top }))
     this.drawOverlays()

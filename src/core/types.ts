@@ -186,6 +186,11 @@ export type Command =
    */
   | { type: 'showInProgressEffectMarker'; inProgress: InProgressEffectMarker | null }
   /**
+   * Pings a Token or a point of the open Map (Map pixels, unsnapped): live on both screens, without Send, for
+   * `PING_MS`. Never saved and never undone. A new Ping on a Token replaces the one already running on it.
+   */
+  | { type: 'ping'; target: PingTarget }
+  /**
    * Places a Token from a Stat Block (ADR-0010), copying the Stat Block and its Token Image (WebP bytes) into the
    * Project. `at` is snapped to the centre of the Square, or of the 2x2, 3x3 or 4x4 block it covers, unless
    * `offGrid`. It is numbered after the Tokens of that Stat Block already on the Map: Goblin 1, label G1.
@@ -736,6 +741,16 @@ export interface TurnOrderStripView {
   groups: StripGroupView[]
 }
 
+/** What a Ping draws the eye to: a Token, or a point of the Map in Map pixels. */
+export type PingTarget = { tokenId: string } | { point: Point }
+
+/** A running Ping. `startedAt` is a wall-clock time in ms (`Date.now()`); the renderers animate from it. */
+export interface PingView {
+  id: string
+  target: PingTarget
+  startedAt: number
+}
+
 export interface PlayerScreenModel {
   map: MapInfo | null
   calibration: Calibration
@@ -767,6 +782,8 @@ export interface PlayerScreenModel {
    * Combat.
    */
   combatConditions: Record<string, PlayerConditionView[]>
+  /** The running Pings players could see: on a Token in `tokens`, or a point inside a revealed Area or a Clearing. */
+  pings: PingView[]
 }
 
 /** A 5e or Custom Condition players see, with its turns left as the DM sees it (null without a duration). */
@@ -807,6 +824,8 @@ export interface DmScreenModel {
   clearings: ClearingStroke[]
   tokens: TokenView[]
   effectMarkers: EffectMarkerView[]
+  /** The running Pings on the open Map, each with whether players see it too (else it is drawn grey). */
+  pings: (PingView & { seenByPlayers: boolean })[]
   viewport: PlayerViewportView
   playerZoom: {
     /** The Player Zoom players see now, or null before the first Send. */
