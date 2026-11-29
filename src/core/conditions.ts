@@ -95,3 +95,17 @@ export function conditionIconKey(target: ConditionIconTarget): string {
 export function conditionIconId(webp: Uint8Array): string {
   return contentId('condition-icon', webp)
 }
+
+/** The folder, in the Library and in a Project file, holding the uploaded Condition Icons, one `<id>.webp` each. */
+export const CONDITION_ICONS_DIR = 'condition-icons'
+
+/**
+ * Each uploaded icon that Custom Conditions and the 5e replacements in `fiveEIcons` name, with the target it is drawn
+ * for: the Custom Conditions first, in order. Entries without an icon, and keys that are no 5e condition, are left out.
+ */
+export function conditionIconTargets(customConditions: CustomCondition[], fiveEIcons: Partial<Record<string, string>>): { target: ConditionIconTarget; icon: string }[] {
+  return [
+    ...customConditions.flatMap((c) => (c.icon ? [{ target: { kind: 'custom' as const, name: c.name }, icon: c.icon }] : [])),
+    ...Object.entries(fiveEIcons).flatMap(([condition, icon]) => (isFiveECondition(condition) && icon ? [{ target: { kind: '5e' as const, condition }, icon }] : [])),
+  ]
+}

@@ -29,12 +29,12 @@ import { moveBlock } from './dragOrder'
 import { addMove, stepMovement, takingTurn } from './movement'
 import { contentId, mapImageId } from './contentId'
 import { concentrationLabel, concentrationOf, concentrationSaveDc, oneMarkEach, withoutOffersOf, withoutSaves, type Concentration, type ConcentrationNotice } from './concentration'
-import { conditionIconId, conditionIconKey, conditionLabel, conditionName, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type ConditionIconTarget, type CustomCondition, type FiveECondition } from './conditions'
+import { conditionIconId, conditionIconKey, conditionIconTargets, conditionLabel, conditionName, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type ConditionIconTarget, type CustomCondition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { PingList, pointClearOfFog } from './ping'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
-import { readImageInfo } from './imageInfo'
+import { isWebp, readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { withRecentSpell } from './spells'
 import { groupMembers, groupSummary, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from './groups'
@@ -819,12 +819,8 @@ export class Session {
     session.statBlocks = new Map(Object.entries(state.statBlocks))
     session.recentSpells = [...state.recentSpells]
     // An icon whose image is missing from the file falls back to the built-in icon or the two letters.
-    const icons: { target: ConditionIconTarget; id: string | undefined }[] = [
-      ...state.customConditions.map((c) => ({ target: { kind: 'custom' as const, name: c.name }, id: c.icon })),
-      ...Object.entries(state.fiveEIcons).flatMap(([condition, id]) => (isFiveECondition(condition) ? [{ target: { kind: '5e' as const, condition }, id }] : [])),
-    ]
-    for (const { target, id } of icons) {
-      const image = typeof id === 'string' && conditionIcons[id]
+    for (const { target, icon } of conditionIconTargets(state.customConditions, state.fiveEIcons)) {
+      const image = conditionIcons[icon]
       if (image) session.setConditionIcon(target, image)
     }
     for (const t of [...session.prep.maps.flatMap((m) => m.tokens), ...sents.flatMap((s) => s.tokens)]) {
@@ -860,7 +856,7 @@ export class Session {
   setConditionIcon(target: ConditionIconTarget, image: Uint8Array | null) {
     const key = conditionIconKey(target)
     if (!image) return void this.iconChoices.delete(key)
-    if (readImageInfo(image).mime !== 'image/webp') throw new Error('A Condition Icon must be WebP')
+    if (!isWebp(image)) throw new Error('A Condition Icon must be WebP')
     const id = conditionIconId(image)
     if (!this.conditionIcons.has(id)) this.conditionIcons.set(id, new Uint8Array(image))
     this.iconChoices.set(key, id)

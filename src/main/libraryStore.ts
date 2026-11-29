@@ -36,7 +36,8 @@ import {
   setFiveEIcon,
   updateCustomCondition,
 } from '../core/libraryCustomConditions'
-import { conditionIconId, type ConditionIconTarget, type CustomCondition, type FiveECondition } from '../core/conditions'
+import { CONDITION_ICONS_DIR, conditionIconId, conditionIconTargets, type ConditionIconTarget, type CustomCondition } from '../core/conditions'
+import { isWebp } from '../core/imageInfo'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
 import { downloadOpen5e, type FetchImpl, listOpen5eDocuments, type Open5eContent, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
@@ -47,8 +48,6 @@ import { writeFileAtomic } from './projectStore'
 const DOWNLOAD_TIMEOUT_MS = 15_000
 /** Larger downloads are refused: a Token Image ends up at 512 px anyway (ADR-0012). */
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
-/** Uploaded Condition Icons, one `<id>.webp` each, beside `images/` (ADR-0032). */
-const CONDITION_ICONS_DIR = 'condition-icons'
 
 /**
  * Reads a picked PNG, WebP or JPEG to upload as a Condition Icon, before the DM Screen crops and shrinks it to 128 px
@@ -315,11 +314,7 @@ export class LibraryStore {
   /** Every uploaded icon the Library names, with its image, for the Session to draw (ADR-0032). Missing files are skipped. */
   conditionIcons(): { target: ConditionIconTarget; image: Uint8Array }[] {
     const json = this.readJson()
-    const targets: { target: ConditionIconTarget; icon: string }[] = [
-      ...readCustomConditions(json).flatMap((c) => (c.icon ? [{ target: { kind: 'custom' as const, name: c.name }, icon: c.icon }] : [])),
-      ...Object.entries(readFiveEIcons(json)).map(([condition, icon]) => ({ target: { kind: '5e' as const, condition: condition as FiveECondition }, icon })),
-    ]
-    return targets.flatMap(({ target, icon }) => {
+    return conditionIconTargets(readCustomConditions(json), readFiveEIcons(json)).flatMap(({ target, icon }) => {
       const path = this.conditionIconPath(icon)
       return existsSync(path) ? [{ target, image: new Uint8Array(readFileSync(path)) }] : []
     })
@@ -478,11 +473,6 @@ function addConverted(before: string, entries: ConvertedEntry[]): { json: string
 const withoutId = ({ id: _id, ...fields }: StatBlock) => fields
 
 const normaliseImagePath = (image: string) => image.replace(/\\/g, '/').replace(/^\.\//, '')
-
-function isWebp(bytes: Uint8Array): boolean {
-  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to))
-  return bytes.byteLength > 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP'
-}
 
 /** The lists of a Library view that has none, as when `library.json` cannot be read. */
 const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {

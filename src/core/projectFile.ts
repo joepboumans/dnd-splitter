@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { CONDITION_ICONS_DIR } from './conditions'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
@@ -185,7 +186,7 @@ const TOKEN_IMAGES_DIR = 'token-images/'
 /** Map Piece images live in this folder, one `<id>.<ext>` each (ADR-0017). */
 const MAP_IMAGES_DIR = 'map-images/'
 /** Uploaded Condition Icons live in this folder, one 128 px `<id>.webp` each (ADR-0032). */
-const CONDITION_ICONS_DIR = 'condition-icons/'
+const CONDITION_ICONS_PREFIX = `${CONDITION_ICONS_DIR}/`
 const EXTENSION_BY_MIME: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 export interface ProjectFile<State> {
@@ -211,7 +212,7 @@ export function writeProjectFile<State>(
 ): Uint8Array {
   const files: Record<string, Uint8Array> = {}
   for (const [id, bytes] of Object.entries(tokenImages)) files[`${TOKEN_IMAGES_DIR}${id}.webp`] = bytes
-  for (const [id, bytes] of Object.entries(conditionIcons)) files[`${CONDITION_ICONS_DIR}${id}.webp`] = bytes
+  for (const [id, bytes] of Object.entries(conditionIcons)) files[`${CONDITION_ICONS_PREFIX}${id}.webp`] = bytes
   // Images are already compressed; storing them avoids slow, pointless deflate on every autosave.
   for (const [id, { bytes, mime }] of Object.entries(mapImages)) files[`${MAP_IMAGES_DIR}${id}.${EXTENSION_BY_MIME[mime] ?? 'bin'}`] = bytes
   files[PROJECT_JSON] = strToU8(JSON.stringify({ formatVersion: FORMAT_VERSION, state }))
@@ -242,7 +243,7 @@ export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   const mapImages: Record<string, Uint8Array> = oldMap ? { [oldMap.imageId]: oldMapImage! } : {}
   for (const [name, data] of Object.entries(files)) {
     if (name.startsWith(TOKEN_IMAGES_DIR) && name.endsWith('.webp')) tokenImages[name.slice(TOKEN_IMAGES_DIR.length, -'.webp'.length)] = data
-    if (name.startsWith(CONDITION_ICONS_DIR) && name.endsWith('.webp')) conditionIcons[name.slice(CONDITION_ICONS_DIR.length, -'.webp'.length)] = data
+    if (name.startsWith(CONDITION_ICONS_PREFIX) && name.endsWith('.webp')) conditionIcons[name.slice(CONDITION_ICONS_PREFIX.length, -'.webp'.length)] = data
     if (name.startsWith(MAP_IMAGES_DIR) && name.includes('.', MAP_IMAGES_DIR.length)) {
       mapImages[name.slice(MAP_IMAGES_DIR.length, name.lastIndexOf('.'))] = data
     }
