@@ -208,7 +208,7 @@ flowchart LR
   files[("Project file / recovery file")]
 
   ui --> dmApi --> invoke --> handlers
-  playerUi -->|mapImage, tokenImage, ready| invoke
+  playerUi -->|mapImage, tokenImage, conditionIcon, ready| invoke
   handlers -->|"dm:dispatch<br/>(send refused while the Player Screen is Hidden)"| dispatcher
   dispatcher --> prep
   dispatcher -->|send| sent
@@ -227,11 +227,11 @@ flowchart LR
   invoke -->|"app:ready"| handlers
   handlers -->|"on ready: broadcast"| broadcast
 
-  handlers -->|"map:image, token:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>BytesResponse"]
+  handlers -->|"map:image, token:image, condition:icon"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>BytesResponse"]
   bytes --> ui
   bytes --> playerUi
 
-  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
+  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:set-condition-icon also sets the icon on the Session and broadcasts.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
   note -.-> handlers
   themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
   themeNote -.-> handlers
@@ -531,6 +531,28 @@ sequenceDiagram
   Preload->>Main: IPC library:image
   Main->>Library: imageBytes(statBlockId)
   Main-->>DM: prepared WebP bytes
+
+  Note over DM,Library: Condition Icon uploads (ADR-0032), prepared on the DM Screen like Token Images
+  DM->>Preload: pickConditionIcon()
+  Preload->>Main: IPC library:pick-condition-icon
+  Main->>Disk: open dialog, read the PNG, WebP or JPEG (refused over 25 MB)
+  Main-->>DM: { ok: true, bytes } (null when cancelled)
+  DM->>DM: crop to a centred square, shrink to 128 px WebP
+  DM->>Preload: setConditionIcon(target, webp or null)
+  Preload->>Main: IPC library:set-condition-icon
+  Main->>Library: setConditionIcon() writes condition-icons/<id>.webp and library.json
+  Main->>Session: setConditionIcon(), then changed()
+  Main-->>DM: model:dm, { ok: true, library }
+  Main-->>Player: model:player with each Token's icon ids
+  Player->>Preload: conditionIcon(iconId)
+  Preload->>Main: IPC condition:icon
+  Main->>Session: conditionIconBytes(iconId)
+  Main-->>Player: WebP bytes
+
+  Note over Main,Library: Opening a Project or starting a new one (takeInLibrary)
+  Main->>Library: mergeCustomConditions(project's, its icon images)
+  Main->>Library: conditionIcons()
+  Main->>Session: useLibraryConditionIcons(): the Library's icons win
 ```
 
 ## Modules
@@ -613,7 +635,9 @@ Effect Markers and Token glides, and draws the Turn Order Strip as HTML. It disp
 
 Pixi layers both screens compose: Map Pieces, Fog, Grid, Tokens, Effect Markers, plus texture loading and extent
 helpers. No UI state, tools or commands. A Token's Wounds are baked from art bundled with the app
-(`src/renderer/src/assets/wounds/`), not fetched over IPC.
+(`src/renderer/src/assets/wounds/`), not fetched over IPC. The built-in Condition Icons (`conditionIcons.ts`, art in
+`src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and, from #196, the Turn Order Strip; uploaded
+ones load over IPC like Token Images.
 
 - **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `drawMarkers`, `drawGrid`,
   `InverseRegion`, `grownExtent`.

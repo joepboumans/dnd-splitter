@@ -1,4 +1,4 @@
-// Token marks (ADR-0013): the HP ring, Condition dots and turn highlight on the DM Screen; the turn highlight and the
+// Token marks (ADR-0013): the HP ring, Condition Icons and turn highlight on the DM Screen; the turn highlight and the
 // Health Description (Wounds) from Hurt down on both Screens.
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
@@ -116,7 +116,7 @@ describe('Token marks on the Player Screen', () => {
 })
 
 describe('Token marks on the DM Screen', () => {
-  it('gives each Combatant\'s Token its HP for the ring, its Condition dots and the turn highlight', () => {
+  it('gives each Combatant\'s Token its HP for the ring, its Condition Icons and the turn highlight', () => {
     const session = arena(10, 5)
     const first = place(session, 150)
     const second = place(session, 750)

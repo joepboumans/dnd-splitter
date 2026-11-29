@@ -1,6 +1,7 @@
 /**
  * The Library's Custom Conditions (ADR-0025): the `customConditions` list in `library.json`, each `{ name,
- * description? }`, names unique ignoring case. Read leniently: an entry without a name is skipped. Changes take the
+ * description?, icon? }`, names unique ignoring case, and the `fiveEIcons` map of uploads replacing built-in 5e icons
+ * (ADR-0032). Read leniently: an entry without a name is skipped. Changes take the
  * file text and return the new text, keeping unknown fields; a bad change throws and nothing is written.
  */
 import { customConditionKey, FIVE_E_CONDITIONS, isFiveECondition, type CustomCondition, type FiveECondition } from './conditions'

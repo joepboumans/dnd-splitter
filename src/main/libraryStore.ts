@@ -66,7 +66,7 @@ export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJ
   if (!existsSync(file)) writeFileAtomic(file, new TextEncoder().encode(seed))
 }
 
-/** The Library folder on disk (ADR-0011): `library.json` plus `images/`. */
+/** The Library folder on disk (ADR-0011): `library.json` plus `images/` and `condition-icons/` (ADR-0032). */
 export class LibraryStore {
   constructor(
     readonly folder: string,
