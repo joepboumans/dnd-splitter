@@ -246,6 +246,7 @@ Each kind of command takes its own path:
 | Send | `send` | Publishes the open Map's snapshot and makes it the shown Map; black ends | Autosaved; not an Undo step. |
 | Live Effect Marker | `showInProgressEffectMarker` | Player model only, at pointer rate | Neither saved nor undoable while dragging. |
 | Committed Effect Marker | `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` | Immediate, through `broadcast`, for markers on the shown Map only | Autosaved and undoable. |
+| Ping | `ping` | Immediate, through `broadcast`, where players could see a Token there | Neither saved nor undoable; it runs out after 2.5 s. |
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
 | Revert | `revert` | DM Screen matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
@@ -259,7 +260,7 @@ The three pushes:
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
-| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see) and the live display; `null` means black. | Player Screen via `model:player`. |
+| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; `null` means black. | Player Screen via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths. | DM Screen via `app:status`. |
 
 ### Send vs live

@@ -1,6 +1,7 @@
 // The Player Screen: display-only. It draws the Player Screen model and has no input handlers at all.
 import 'pixi.js/unsafe-eval'
 import { Application, Container, Graphics } from 'pixi.js'
+import { PING_MS } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
 import type { PlayerScreenModel, Point, Rect } from '../../../core/types'
 import { api } from '../api'
@@ -9,6 +10,7 @@ import { FogLayer } from '../render/fog'
 import { drawGrid } from '../render/grid'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
+import { PingLayer, type DrawnPing } from '../render/ping'
 import { TokenLayer } from '../render/tokens'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
@@ -20,6 +22,8 @@ declare global {
     __playerModel?: PlayerScreenModel | null
     /** Where each Token is drawn right now, by id, as it travels its Path (ADR-0026); read by end-to-end tests. */
     __playerTokenCentres?: Record<string, Point>
+    /** The ids of the Pings drawn in the last frame; read by end-to-end tests. */
+    __playerPingsDrawn?: string[]
   }
 }
 
@@ -42,12 +46,14 @@ async function start() {
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
   const tokens = new TokenLayer()
+  const pings = new PingLayer()
   const clip = new Graphics()
   // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
   // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
+  // Pings go on top: players only get those on what they can see.
   const tokensClearOfFog = fog.clearOf(tokens.discs)
   markers.setMask({ mask: tokensClearOfFog, inverse: true })
-  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, tokensClearOfFog)
+  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, pings.view, tokensClearOfFog)
   world.mask = clip
   app.stage.addChild(world, clip)
 
@@ -123,6 +129,19 @@ async function start() {
     return centres
   }
 
+  /** Draws the Pings at the clock time, each on its Token where it is drawn now (as it travels its Path) or its point. */
+  function drawPings(centres: Map<string, Point>) {
+    const now = Date.now()
+    const sized = new Map((model?.tokens ?? []).map((t) => [t.id, t.diameterPx / 2]))
+    const shown = (model?.map ? model.pings : []).flatMap((p): DrawnPing[] => {
+      if ('point' in p.target) return [{ id: p.id, centre: p.target.point, radius: model!.calibration.pixelsPerSquare / 2, startedAt: p.startedAt }]
+      const centre = centres.get(p.target.tokenId)
+      return centre ? [{ id: p.id, centre, radius: sized.get(p.target.tokenId)!, startedAt: p.startedAt }] : []
+    })
+    pings.draw(shown, now)
+    window.__playerPingsDrawn = shown.filter((p) => now - p.startedAt < PING_MS).map((p) => p.id)
+  }
+
   function render() {
     window.__playerModel = model
     // Nothing Sent yet: the Player Screen stays black.
@@ -149,6 +168,7 @@ async function start() {
     const centres = tokenCentres()
     tokens.draw(map ? model.tokens.map((t) => ({ ...t, centre: centres.get(t.id)! })) : [], -world.rotation)
     drawFadingMarkers()
+    drawPings(centres)
     layout()
   }
 
@@ -166,6 +186,8 @@ async function start() {
       glides.tick(ticker.deltaMS)
       tokens.moveTo(tokenCentres())
     }
+    // One more frame after the last Ping ends clears it away.
+    if (pings.running(Date.now()) || window.__playerPingsDrawn?.length) drawPings(tokenCentres())
     if (fades.running) {
       const count = fades.shown().length
       fades.tick(ticker.deltaMS)

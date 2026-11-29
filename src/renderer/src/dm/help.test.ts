@@ -12,6 +12,7 @@ describe('the help overlay’s tool list', () => {
       ['B', 'Rectangle'],
       ['E', 'Edit corners'],
       ['F', 'Fog tool; each press switches Fog rectangle ↔ Fog brush'],
+      ['K', 'Ping'],
       ['M', 'Effect Marker tools; each press cycles Sphere → Cone → Line → Cube'],
       ['I', 'Map Pieces'],
       ['C', 'Calibrate'],

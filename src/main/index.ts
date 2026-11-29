@@ -340,7 +340,8 @@ function registerIpc() {
       // own, so at pointer rate only the Player Screen is updated.
       if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
       // The Map pixels are not a change to the Project; a Backdrop colour sampled from them is saved with the next one.
-      else if (command.type === 'provideMapPixels') broadcast()
+      // Nor is a Ping, which is never saved: both screens update, with nothing to autosave.
+      else if (command.type === 'provideMapPixels' || command.type === 'ping') broadcast()
       else changed()
       return { ok: true, result }
     } catch (error) {

@@ -47,6 +47,11 @@ function cleared(strokes: ClearingStroke[], p: Point): boolean {
   return false
 }
 
+/** Whether `p` lies in a Clearing (ADR-0030). */
+export function pointInClearings(p: Point, strokes: ClearingStroke[]): boolean {
+  return cleared(strokes, p)
+}
+
 /** Sample points across a Token's circle, per radius: fine enough that a Clearing a tenth of a Token wide is found. */
 const SAMPLES_PER_RADIUS = 10
 
