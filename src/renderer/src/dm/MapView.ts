@@ -180,7 +180,11 @@ export class MapView {
     for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, (e) => e.key === 'Shift' && this.shiftChanged(type === 'keydown'), { signal })
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.pointerLost(), { signal })
     this.app.canvas.addEventListener('lostpointercapture', () => this.pointerLost(), { signal })
-    this.app.ticker.add((t) => this.fog.tick(t.deltaMS))
+    this.app.ticker.add((t) => {
+      this.fog.tick(t.deltaMS)
+      this.tokens.tick(t.deltaMS)
+    })
+    window.__tokenLayer = this.tokens
     this.ready = true
     this.app.canvas.style.setProperty('cursor', this.tool.cursor)
     this.redraw()
