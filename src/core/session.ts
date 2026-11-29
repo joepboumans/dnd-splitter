@@ -73,6 +73,7 @@ import type {
   EffectMarkerExpiry,
   EffectMarkerInput,
   EffectMarkerView,
+  HealthMark,
   InProgressEffectMarker,
   MapInfo,
   MapPieceView,
@@ -2380,7 +2381,7 @@ export class Session {
       ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }), ownTurn: takingTurn(this.prep.combat!, combatant) } }),
       ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
       ...(combatant && {
-        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label), ...(concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}) },
+        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: healthMark(health), hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label), ...(concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}) },
       }),
     }
   }
@@ -2394,9 +2395,8 @@ export class Session {
     const combatant = this.combatantOfToken(t.id)
     if (!combatant) return view
     const { health } = this.combatantFacts(combatant)
-    const shown = !combatant.healthHidden && (health === 'Bloodied' || health === 'Looking Rough' || health === 'Dead')
     const concentrating = concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}
-    return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null, ...concentrating } }
+    return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: combatant.healthHidden ? null : healthMark(health), ...concentrating } }
   }
 
   /**
@@ -2853,4 +2853,9 @@ function viewportView(calibration: Calibration, position: ViewportPosition, disp
 function finitePoint(p: Point): Point {
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error('A point must have finite coordinates')
   return { x: p.x, y: p.y }
+}
+
+/** The Health Description a Token shows as Wounds: none while Healthy. */
+function healthMark(health: HealthDescription | null): HealthMark | null {
+  return health === null || health === 'Healthy' ? null : health
 }
