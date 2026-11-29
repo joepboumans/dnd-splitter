@@ -42,6 +42,7 @@ async function start() {
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
   const tokens = new TokenLayer()
+  window.__tokenLayer = tokens
   const clip = new Graphics()
   // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
   // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
@@ -158,6 +159,7 @@ async function start() {
   })
   app.ticker.add((ticker) => {
     fog.tick(ticker.deltaMS)
+    tokens.tick(ticker.deltaMS)
     if (viewport.running) {
       viewport.tick(ticker.deltaMS)
       layout()
