@@ -46,6 +46,14 @@ test('Token marks: the DM sees the turn halo, both screens show Wounds live, pla
     await expect.poll(() => wounds(player)).toEqual({ [tokenId]: 'Bloodied' })
     await expect.poll(() => wounds(dm)).toEqual({ [tokenId]: 'Bloodied' })
 
+    // Zooming the DM's view out bakes the Wounds again at the smaller size on screen.
+    const bakedAt = () => dm.evaluate(() => window.__tokenLayer!.inspect().wounds)
+    const before = (await bakedAt())[tokenId]
+    expect(before).toMatch(/^Bloodied\|\d+$/)
+    await dm.mouse.move(onPage(350, 350).x, onPage(350, 350).y)
+    await dm.mouse.wheel(0, 800)
+    await expect.poll(async () => Number((await bakedAt())[tokenId]?.split('|')[1])).toBeLessThan(Number(before.split('|')[1]))
+
     // Hiding its Health Description takes the mark and the Wounds off the Player Screen; the DM still sees them.
     await goblin1.getByRole('button', { name: 'Hide the Health Description of Goblin 1' }).click()
     await expect.poll(marks).toEqual({ active: true, health: null })

@@ -69,17 +69,23 @@ export class TokenLayer {
 
   /**
    * Call after the view zooms: Condition Icons are never under 18 px on screen, so Tokens whose icons are held at that
-   * size are drawn again at the new scale. Nothing is redrawn while every icon is at its own size, `r * 0.42`.
+   * size are drawn again at the new scale. Nothing is redrawn while every icon is at its own size, `r * 0.42`. Wounds
+   * are baked for their size on screen, so Tokens whose Wounds now want another size are drawn again too.
    */
   zoomed() {
     const scale = this.viewScale()
     const floor = (s: number) => MIN_ICON_SCREEN_PX / s
-    const changes = this.last.tokens.some((t) => {
+    const icons = this.last.tokens.some((t) => {
       if (!t.marks?.conditions?.length) return false
       const own = (t.diameterPx / 2) * ICON_SHARE
       return Math.abs(Math.max(own, floor(scale)) - Math.max(own, floor(this.iconScale))) > own * 0.02
     })
-    if (changes) this.draw(this.last.tokens, this.last.labelRotation)
+    const wounds = this.last.tokens.some((t) => {
+      const health = t.marks?.health
+      const baked = this.wounds.get(t.id)
+      return !!health && !!baked && baked.key !== this.woundsBake(health, t.diameterPx).key
+    })
+    if (icons || wounds) this.draw(this.last.tokens, this.last.labelRotation)
   }
 
   /** Screen (CSS) px per Map px, from the zoom of the containers this layer is drawn in. */
@@ -109,9 +115,10 @@ export class TokenLayer {
 
   /**
    * What is drawn, for the e2e tests: how often the Tokens were drawn, the Concentration rings, every mark's label and
-   * each Token's Condition Icons as `name:picture[:turns left]`, picture being `built-in`, `upload` or `letters`.
+   * each Token's Condition Icons as `name:picture[:turns left]`, picture being `built-in`, `upload` or `letters`, and
+   * each Token's baked Wounds by id as `Health Description|size`.
    */
-  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[]; icons: string[][] } {
+  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[]; icons: string[][]; wounds: Record<string, string> } {
     const labels: string[] = []
     const visit = (c: Container) => {
       if (c.label) labels.push(c.label)
@@ -128,6 +135,7 @@ export class TokenLayer {
       icons: this.view.children.map((token) =>
         (token.getChildByLabel('marks')?.getChildByLabel('conditionIcons')?.children ?? []).map((icon) => icon.label.replace(/^conditionIcon:/, '')),
       ),
+      wounds: Object.fromEntries([...this.wounds].map(([id, baked]) => [id, baked.key])),
     }
   }
 
@@ -175,8 +183,7 @@ export class TokenLayer {
       })
     }
     if (this.woundArt === 'loading') return null
-    const size = woundsSize(diameterPx * this.screenScale())
-    const key = `${health}|${size}`
+    const { key, size } = this.woundsBake(health, diameterPx)
     const baked = this.wounds.get(tokenId)
     if (baked?.key === key) return baked.texture
     baked?.texture?.destroy(true)
@@ -190,6 +197,12 @@ export class TokenLayer {
     }
     this.wounds.set(tokenId, { key, texture })
     return texture
+  }
+
+  /** The size a Token's Wounds are baked at for its size on screen now, and the key of that bake. */
+  private woundsBake(health: HealthMark, diameterPx: number): { key: string; size: number } {
+    const size = woundsSize(diameterPx * this.screenScale())
+    return { key: `${health}|${size}`, size }
   }
 
   /** Screen pixels per Map pixel, from the zoom of the containers this layer is drawn in. */
