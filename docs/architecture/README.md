@@ -113,13 +113,13 @@ flowchart TB
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons"]
+    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session.ts<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>movement, grid, mapPieces, effectMarkers,<br/>tableScale, tokens, turnBanner, turnOrderStrip"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBanner, turnOrderStrip"]
   end
 
   dmMain --> dmMap
@@ -155,6 +155,7 @@ flowchart TB
   dmMain --> api
   dmMap --> domain
   dmPanels --> domain
+  dmPanels --> layers
   playerMain --> types
   layers --> domain
   playerStrip --> domain
@@ -640,7 +641,7 @@ helpers. No UI state, tools or commands. A Token's Wounds are baked from art bun
 `src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and, from #196, the Turn Order Strip; uploaded
 ones load over IPC like Token Images.
 
-- **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `drawMarkers`, `drawGrid`,
+- **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `drawMarkers`, `drawGrid`,
   `InverseRegion`, `grownExtent`.
 - **Imports:** core, shared (types), `renderer/src/api.ts` (image bytes). **Imported by:** renderer-dm,
   renderer-player.

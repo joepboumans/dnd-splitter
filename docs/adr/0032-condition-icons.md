@@ -1,6 +1,7 @@
 # Condition Icons: game-icons.net art, uploads in the Library, carried in the Project
 
-_Amends ADR-0025 ("How the Strip draws one": a Custom Condition has no icon). Decided in
+_Amends ADR-0013 ("Token marks": the DM Screen shows Condition dots) and ADR-0025 ("How the Strip draws one": a
+Custom Condition has no icon). Decided in
 [How should Condition Icons work: built-in set, uploads, layout?](https://github.com/joepboumans/dnd-splitter/issues/188);
 the prototype is on branch `prototype/condition-icons`._
 

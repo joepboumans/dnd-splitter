@@ -144,6 +144,35 @@ without `lairActions` has none. For example:
 They were added without a schema version change; other fields are kept when the app rewrites the file. Add to Lair
 copies the actions into the Project, headed by the name, so editing or deleting them later never changes a Project.
 
+## Custom Conditions and Condition Icons
+
+`library.json` may hold a `customConditions` list (ADR-0025): the DM's own Conditions, such as "Marked", offered
+next to the 5e ones in every Project. It may also hold a `fiveEIcons` map (ADR-0032): uploads that replace a 5e
+Condition's built-in icon. A Library without either has none. For example:
+
+```json
+"customConditions": [
+  { "name": "Marked", "description": "Hunter's Mark: +1d6 damage from the ranger.", "icon": "condition-icon-3fa2c1d0-2190" }
+],
+"fiveEIcons": { "poisoned": "condition-icon-9b0e44a1-1874" }
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `customConditions[].name` | yes | Unique among the Custom Conditions, ignoring case. An entry without one is skipped. |
+| `customConditions[].description` | no | Text shown in the Condition's tooltip. |
+| `customConditions[].icon` | no | A Condition Icon id. Names the image `condition-icons/<icon>.webp`. Without it, the Condition shows its letters. |
+| `fiveEIcons` | no | A 5e Condition, such as `poisoned` or `exhaustion`, to a Condition Icon id that replaces its built-in icon. Taking one off goes back to the built-in icon. |
+
+Condition Icons live in the `condition-icons/` folder next to `images/`, one `<icon>.webp` each. The app crops an
+upload to its centred square, shrinks it to at most 128 px and saves it as WebP; the id is made from the image's
+content, such as `condition-icon-3fa2c1d0-2190`. An `icon` that is not such an id (a path, say) is ignored. The app
+deletes an image in `condition-icons/` once no Custom Condition or `fiveEIcons` entry names it.
+
+Opening a Project adds each of its Custom Conditions the Library lacks, with its icon. A Condition the Library already
+has keeps the Library's description and icon, and takes the Project's icon only when it has none. These were added
+without a schema version change; other fields are kept when the app rewrites the file.
+
 ## Editing in the app
 
 The Library drawer creates, edits, duplicates and deletes Stat Blocks. The app writes `library.json` safely (a
