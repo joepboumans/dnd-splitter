@@ -379,6 +379,15 @@ export function fitWithin(width: number, height: number, max = 512): { width: nu
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
 }
 
+/**
+ * The centred square of a `width` x `height` image (from `sx`, `sy`, `side` across) and the size it is drawn at: at
+ * most `max` px, never enlarged. A Condition Icon is cropped and shrunk this way (ADR-0032).
+ */
+export function centredSquare(width: number, height: number, max = 128): { sx: number; sy: number; side: number; size: number } {
+  const side = Math.min(width, height)
+  return { sx: Math.floor((width - side) / 2), sy: Math.floor((height - side) / 2), side, size: Math.min(side, max) }
+}
+
 /** The Library panel's search: every word must appear in the name or the type line, ignoring case (ADR-0023). */
 export function searchStatBlocks<T extends StatBlock>(statBlocks: T[], query: string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
