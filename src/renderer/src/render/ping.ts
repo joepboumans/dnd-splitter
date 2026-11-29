@@ -49,13 +49,14 @@ const CAPTION = "players can't see this"
 
 /**
  * Draws Pings at `now` (wall-clock ms). A hidden one is grey with dashed rings and a caption. Call `draw` every frame
- * while `running` says some Ping is not over.
+ * while `running` says some Ping is not over. Captions are turned by `turnLabels`, like the Token Labels.
  */
 export class PingLayer {
   readonly view = new Container()
   private readonly rings = new Graphics()
   private readonly captions = new Container()
   private pings: DrawnPing[] = []
+  private labelRotation = 0
 
   constructor() {
     this.view.label = 'pings'
@@ -67,7 +68,7 @@ export class PingLayer {
     return this.pings.some((p) => now - p.startedAt < PING_MS)
   }
 
-  draw(pings: DrawnPing[], now: number, labelRotation = 0) {
+  draw(pings: DrawnPing[], now: number) {
     this.pings = pings
     this.rings.clear()
     for (const child of this.captions.removeChildren()) child.destroy()
@@ -81,9 +82,18 @@ export class PingLayer {
       }
       if (elapsed < 0 || elapsed >= PING_MS) continue
       const fade = 1 - elapsed / PING_MS
-      this.rings.circle(ping.centre.x, ping.centre.y, ping.radius * 1.2).stroke({ color: colour, alpha: fade, width: ping.radius * 0.15 })
-      if (ping.hidden) this.captions.addChild(caption(ping, fade, labelRotation))
+      // The steady ring round the target, fading over the whole Ping.
+      if (ping.hidden) dashedCircle(this.rings, ping.centre, ping.radius * 1.2, ping.radius * 0.45)
+      else this.rings.circle(ping.centre.x, ping.centre.y, ping.radius * 1.2)
+      this.rings.stroke({ color: colour, alpha: fade, width: ping.radius * 0.15 })
+      if (ping.hidden) this.captions.addChild(caption(ping, fade, this.labelRotation))
     }
+  }
+
+  /** Sets the captions' rotation (radians), as `TokenLayer.turnLabels` does for Token Labels, so they read upright. */
+  turnLabels(labelRotation: number) {
+    this.labelRotation = labelRotation
+    for (const text of this.captions.children) text.rotation = labelRotation
   }
 }
 
