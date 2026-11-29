@@ -1,5 +1,5 @@
 // Token marks (ADR-0013): the HP ring, Condition dots and turn highlight on the DM Screen; the turn highlight and the
-// Bloodied, Looking Rough and Dead marks on the Player Screen.
+// Health Description (Wounds) from Hurt down on both Screens.
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
@@ -25,7 +25,7 @@ const playerMarks = (session: Session, tokenId: string) => session.playerModel()
 const dmMarks = (session: Session, tokenId: string) => session.dmModel().tokens.find((t) => t.id === tokenId)?.marks
 
 describe('Token marks on the Player Screen', () => {
-  it('shows the Health Description mark from Bloodied down, and the turn highlight', () => {
+  it('shows the Health Description from Hurt down, for the Wounds, and the turn highlight', () => {
     const session = arena(10, 5)
     const first = place(session, 150)
     const second = place(session, 350)
@@ -36,7 +36,7 @@ describe('Token marks on the Player Screen', () => {
     expect(playerMarks(session, second)).toEqual({ active: false, health: null })
 
     session.dispatch({ type: 'changeHp', tokenId: second, delta: -10 })
-    expect(playerMarks(session, second)?.health).toBe(null) // Hurt shows nothing
+    expect(playerMarks(session, second)?.health).toBe('Hurt')
     session.dispatch({ type: 'changeHp', tokenId: second, delta: -15 })
     expect(playerMarks(session, second)?.health).toBe('Bloodied')
     session.dispatch({ type: 'changeHp', tokenId: second, delta: -15 })
@@ -47,7 +47,17 @@ describe('Token marks on the Player Screen', () => {
     expect(session.playerModel()!.tokens.map((t) => t.id)).toEqual([first, second])
   })
 
-  it('hiding a Combatant\'s Health Description removes its mark, but not its turn highlight', () => {
+  it('hiding a Combatant\'s Health Description removes its mark at every level, but not its turn highlight', () => {
+    const session = arena(10)
+    const ogre1 = place(session, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'setHealthHidden', combatantId: session.dmModel().tokens[0].combatantId!, hidden: true })
+    session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -10 })
+    expect(playerMarks(session, ogre1)).toEqual({ active: true, health: null })
+  })
+
+  it('unhiding a Combatant\'s Health Description brings its mark back', () => {
     const session = arena(10)
     const ogre1 = place(session, 150)
     session.dispatch({ type: 'send' })
@@ -116,17 +126,19 @@ describe('Token marks on the DM Screen', () => {
     session.dispatch({ type: 'changeHp', tokenId: second, delta: -15 })
 
     expect(dmMarks(session, first)).toEqual({ active: true, health: null, hp: { current: 50, max: 50, temp: 0 }, conditions: [] })
-    expect(dmMarks(session, second)).toEqual({ active: false, health: null, hp: { current: 40, max: 50, temp: 0 }, conditions: [] })
+    expect(dmMarks(session, second)).toEqual({ active: false, health: 'Hurt', hp: { current: 40, max: 50, temp: 0 }, conditions: [] })
     expect(dmMarks(session, outside)).toBeUndefined()
   })
 
-  it('crosses out a Dead Token, even with its Health Description hidden from players', () => {
+  it('gives the full Health Description, even with it hidden from players', () => {
     const session = arena(10)
     const ogre1 = place(session, 150)
     session.dispatch({ type: 'startCombat' })
     session.dispatch({ type: 'setHealthHidden', combatantId: session.dmModel().tokens[0].combatantId!, hidden: true })
-    session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -30 })
-    expect(dmMarks(session, ogre1)?.health).toBe(null)
+    session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -10 })
+    expect(dmMarks(session, ogre1)?.health).toBe('Hurt')
+    session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -20 })
+    expect(dmMarks(session, ogre1)?.health).toBe('Bloodied')
 
     session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -20 })
     expect(dmMarks(session, ogre1)?.health).toBe('Dead')

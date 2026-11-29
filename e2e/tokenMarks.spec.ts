@@ -3,7 +3,7 @@ import { mapFit, openNarrowCombatTracker, showPlayerScreen, startCombat, windowF
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
-test('Token marks: the DM sees the turn halo, players see Bloodied live until the DM hides it', () =>
+test('Token marks: the DM sees the turn halo, both screens show Wounds live, players lose them when the DM hides its health', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const tracker = await openNarrowCombatTracker(dm)
@@ -22,6 +22,7 @@ test('Token marks: the DM sees the turn halo, players see Bloodied live until th
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
     const marks = () => player.evaluate(() => window.__playerModel?.tokens[0]?.marks ?? null)
+    const wounds = (page: typeof dm) => page.evaluate(() => window.__tokenWounds ?? null)
 
     // The Map was fitted to the canvas beside the open Combat Tracker.
     const { onPage } = await mapFit(dm)
@@ -40,10 +41,16 @@ test('Token marks: the DM sees the turn halo, players see Bloodied live until th
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('-4')
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })
+    // Both screens draw its Wounds (no badge any more).
+    const tokenId = await player.evaluate(() => window.__playerModel!.tokens[0].id)
+    await expect.poll(() => wounds(player)).toEqual({ [tokenId]: 'Bloodied' })
+    await expect.poll(() => wounds(dm)).toEqual({ [tokenId]: 'Bloodied' })
 
-    // Hiding its Health Description takes the mark off the Player Screen.
+    // Hiding its Health Description takes the mark and the Wounds off the Player Screen; the DM still sees them.
     await goblin1.getByRole('button', { name: 'Hide the Health Description of Goblin 1' }).click()
     await expect.poll(marks).toEqual({ active: true, health: null })
+    await expect.poll(() => wounds(player)).toEqual({})
+    expect(await wounds(dm)).toEqual({ [tokenId]: 'Bloodied' })
     if (process.env.TOKEN_MARKS_SCREENSHOT) {
       await goblin1.getByRole('button', { name: 'Show the Health Description of Goblin 1' }).click()
       await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })

@@ -46,6 +46,7 @@ async function start() {
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
   const tokens = new TokenLayer()
+  window.__tokenLayer = tokens
   const pings = new PingLayer()
   const clip = new Graphics()
   // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
@@ -178,6 +179,7 @@ async function start() {
   })
   app.ticker.add((ticker) => {
     fog.tick(ticker.deltaMS)
+    tokens.tick(ticker.deltaMS)
     if (viewport.running) {
       viewport.tick(ticker.deltaMS)
       layout()

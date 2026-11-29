@@ -1,6 +1,18 @@
-import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
-import type { DmTokenMarks, PlayerTokenView, Point, TokenMarks } from '../../../core/types'
+import { CanvasTextMetrics, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js'
+import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenMarks } from '../../../core/types'
 import { tokenImageBlob } from './tokenImage'
+import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords } from './concentrationRing'
+import { loadWoundArt } from './woundArt'
+import { bakeWounds, type WoundArt } from './wounds'
+
+declare global {
+  interface Window {
+    /** The screen's Token layer, for the e2e tests to read what it draws. */
+    __tokenLayer?: TokenLayer
+    /** The Wounds each Token wears right now, by id, at their Health Description; read by end-to-end tests. */
+    __tokenWounds?: Record<string, HealthMark>
+  }
+}
 
 /** A Token as drawn; the DM Screen fades the ones players cannot see, and adds the HP ring to its marks. */
 export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; marks?: TokenMarks | DmTokenMarks }
@@ -8,7 +20,8 @@ export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; mar
 const TURN_GOLD = 0xffc83d
 const BLOOD_RED = 0xc81e1e
 const CONDITION_DOT = 0xb36bff
-const CONCENTRATION_BLUE = 0x3a6fd8
+/** The most screen pixels across a Token's Wounds are baked at. */
+const MAX_WOUNDS_PX = 256
 
 /**
  * Draws Tokens in Map pixels (ADR-0010): the Token Image in a circle, or a coloured circle, with the Token Label.
@@ -22,16 +35,30 @@ export class TokenLayer {
   /** Each Token's circle, filled white: where the Tokens are, for `FogLayer.clearOf`. */
   readonly discs = new Graphics()
   private readonly textures = new Map<string, Texture | 'loading' | 'failed'>()
+  /** Each Token's baked Wounds, by Token id, with the Health Description and size they were baked at. */
+  private readonly wounds = new Map<string, { key: string; texture: Texture | null }>()
+  private woundArt: WoundArt | 'loading' | null = null
   private last: { tokens: DrawnToken[]; labelRotation: number } = { tokens: [], labelRotation: 0 }
+  /** The Concentration rings drawn now, turned each frame by `tick`. */
+  private rings: Container[] = []
+  /** Time on the clock that turns the Concentration rings, in ms. */
+  private elapsed = 0
+  private draws = 0
 
   draw(tokens: DrawnToken[], labelRotation = 0) {
     this.last = { tokens, labelRotation }
+    this.draws++
+    this.rings = []
     for (const child of this.view.removeChildren()) child.destroy({ children: true })
     for (const token of tokens) this.view.addChild(this.drawToken(token, labelRotation))
     this.discs.clear()
     for (const token of tokens) this.discs.circle(token.centre.x, token.centre.y, token.diameterPx / 2)
     if (tokens.length > 0) this.discs.fill(0xffffff)
     this.freeUnused(new Set(tokens.flatMap((t) => (t.imageId ? [t.imageId] : []))))
+    this.freeWounds(new Set(tokens.flatMap((t) => (t.marks?.health ? [t.id] : []))))
+    window.__tokenWounds = Object.fromEntries(
+      tokens.flatMap((t) => (t.marks?.health && this.wounds.get(t.id)?.texture ? [[t.id, t.marks.health]] : [])),
+    )
   }
 
   /** Moves Tokens already drawn to new centres, by id, as they travel their Path on Send (ADR-0026). */
@@ -41,6 +68,37 @@ export class TokenLayer {
     this.discs.clear()
     for (const t of this.last.tokens) this.discs.circle(t.centre.x, t.centre.y, t.diameterPx / 2)
     if (this.last.tokens.length > 0) this.discs.fill(0xffffff)
+  }
+
+  /**
+   * Moves the clock on by `deltaMS`, once a frame: the Concentration rings turn clockwise, one full turn every 20 s,
+   * whatever is redrawn. Only each ring's container turns; no Token is drawn again.
+   */
+  tick(deltaMS: number) {
+    this.elapsed += deltaMS
+    for (const ring of this.rings) ring.rotation = this.spin()
+  }
+
+  /** What is drawn, for the e2e tests: how often the Tokens were drawn, the Concentration rings and every mark's label. */
+  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[] } {
+    const labels: string[] = []
+    const visit = (c: Container) => {
+      if (c.label) labels.push(c.label)
+      c.children.forEach(visit)
+    }
+    this.view.children.forEach(visit)
+    return {
+      draws: this.draws,
+      rings: this.rings.map((ring) => ({
+        rotation: ring.rotation,
+        word: (ring.getChildByLabel('words')?.children ?? []).map((t) => (t as Text).text).join(''),
+      })),
+      labels,
+    }
+  }
+
+  private spin() {
+    return (this.elapsed / CONCENTRATION_TURN_MS) * 2 * Math.PI
   }
 
   /** Sets just the label rotation, as the Player Viewport eases round. */
@@ -62,13 +120,58 @@ export class TokenLayer {
     }
   }
 
+  private freeWounds(wearing: Set<string>) {
+    for (const [tokenId, baked] of this.wounds) {
+      if (wearing.has(tokenId)) continue
+      baked.texture?.destroy(true)
+      this.wounds.delete(tokenId)
+    }
+  }
+
+  /**
+   * A Token's Wounds, baked once per Health Description and size on screen and kept until either changes. Null while
+   * the art is loading; the layer redraws itself once it arrives.
+   */
+  private woundTexture(tokenId: string, health: HealthMark, diameterPx: number): Texture | null {
+    if (this.woundArt === null) {
+      this.woundArt = 'loading'
+      void loadWoundArt().then((art) => {
+        this.woundArt = art
+        this.draw(this.last.tokens, this.last.labelRotation)
+      })
+    }
+    if (this.woundArt === 'loading') return null
+    const size = woundsSize(diameterPx * this.screenScale())
+    const key = `${health}|${size}`
+    const baked = this.wounds.get(tokenId)
+    if (baked?.key === key) return baked.texture
+    baked?.texture?.destroy(true)
+    const pixels = bakeWounds(tokenId, health, size, this.woundArt)
+    let texture: Texture | null = null
+    if (pixels) {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels.data), size, size), 0, 0)
+      texture = Texture.from(canvas)
+    }
+    this.wounds.set(tokenId, { key, texture })
+    return texture
+  }
+
+  /** Screen pixels per Map pixel, from the zoom of the containers this layer is drawn in. */
+  private screenScale(): number {
+    let scale = window.devicePixelRatio || 1
+    for (let at: Container | null = this.view; at; at = at.parent) scale *= Math.abs(at.scale.x) || 1
+    return scale
+  }
+
   private drawToken(token: DrawnToken, labelRotation: number): Container {
     const r = token.diameterPx / 2
     const group = new Container()
     group.position.set(token.centre.x, token.centre.y)
     group.alpha = token.faded ? 0.45 : 1
     const texture = token.imageId ? this.texture(token.imageId) : null
-    const ring = Math.max(1.5, r * 0.08)
+    const ring = edgeWidth(r)
     const disc = new Graphics().circle(0, 0, r).fill({ color: token.colour })
     group.addChild(disc)
     if (texture) {
@@ -80,8 +183,22 @@ export class TokenLayer {
       sprite.mask = mask
       group.addChild(sprite, mask)
     }
+    // Wounds, above the Token Image or plain circle and below its border, label and marks.
+    const woundTexture = token.marks?.health ? this.woundTexture(token.id, token.marks.health, token.diameterPx) : null
+    if (woundTexture) {
+      const wounds = new Sprite({ texture: woundTexture, label: 'wounds' })
+      wounds.anchor.set(0.5)
+      wounds.setSize(2 * r)
+      group.addChild(wounds)
+    }
     group.addChild(new Graphics().circle(0, 0, r).stroke({ color: texture ? token.colour : 0xffffff, width: ring, alpha: 0.95 }))
-    if (token.marks) drawMarks(group, token.marks, r, ring, labelRotation)
+    if (token.marks) {
+      const concentration = drawMarks(group, token.marks, r, labelRotation)
+      if (concentration) {
+        concentration.rotation = this.spin()
+        this.rings.push(concentration)
+      }
+    }
 
     if (token.label) {
       // On an image the label sits low so the picture stays readable; on a plain circle it fills the middle.
@@ -121,15 +238,15 @@ export class TokenLayer {
 }
 
 /**
- * A Combatant's marks (ADR-0013): a gold halo on its turn, the DM's HP ring, and, turned like the Token Label so they
- * read upright, the Dead cross, the Bloodied (one drop) or Looking Rough (two drops) badge, the Condition dots and the
- * Concentrating symbol.
+ * A Combatant's marks (ADR-0013): the DM's HP ring, the Concentration ring, a gold halo on its turn outside them, and,
+ * turned like the Token Label so they read upright, the Dead cross and the Condition dots. Its Health Description shows
+ * as Wounds, drawn under these. Returns the Concentration ring, for `TokenLayer` to turn.
  */
-function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, ring: number, labelRotation: number) {
+function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, labelRotation: number): Container | null {
   const dead = marks.health === 'Dead'
-  if ('hp' in marks) {
-    const at = r + ring * 1.5
-    const width = Math.max(2, ring * 1.4)
+  const rings = markRings(r, { hpRing: 'hp' in marks, concentrating: !!marks.concentrating })
+  if ('hp' in marks && rings.hp) {
+    const { at, width } = rings.hp
     const share = marks.hp.max > 0 ? Math.max(0, Math.min(1, marks.hp.current / marks.hp.max)) : 0
     const hpRing = new Graphics({ label: 'hpRing' }).circle(0, 0, at).stroke({ color: 0x000000, width, alpha: 0.55 })
     if (share > 0) {
@@ -138,9 +255,10 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     }
     group.addChild(hpRing)
   }
+  const concentration = rings.concentration ? concentrationRing(rings.concentration) : null
+  if (concentration) group.addChild(concentration)
   if (marks.active) {
-    const at = r + ring * ('hp' in marks ? 4 : 1.8)
-    group.addChild(new Graphics({ label: 'turn' }).circle(0, 0, at).stroke({ color: TURN_GOLD, width: Math.max(2.5, ring * 1.6) }))
+    group.addChild(new Graphics({ label: 'turn' }).circle(0, 0, rings.halo.at).stroke({ color: TURN_GOLD, width: rings.halo.width }))
   }
   const turned = new Container({ label: 'marks' })
   turned.rotation = labelRotation
@@ -156,8 +274,6 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
         .lineTo(-arm, arm)
         .stroke({ color: BLOOD_RED, width: Math.max(3, r * 0.16), cap: 'round' }),
     )
-  } else if (marks.health) {
-    turned.addChild(healthBadge(marks.health === 'Bloodied' ? 1 : 2, r))
   }
   const conditions = 'conditions' in marks ? marks.conditions : []
   if (conditions.length) {
@@ -170,38 +286,43 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     dots.fill({ color: CONDITION_DOT }).stroke({ color: 0xffffff, width: Math.max(1, dot * 0.35) })
     turned.addChild(dots)
   }
-  if (marks.concentrating) turned.addChild(concentrationBadge(r))
   group.addChild(turned)
+  return concentration
 }
 
-/** The Concentrating symbol at the Token's upper left: two rings, never the spell or its duration. */
-function concentrationBadge(r: number): Graphics {
-  const size = Math.max(5, r * 0.3)
-  const cx = -r * 0.72
-  const cy = -r * 0.72
-  return new Graphics({ label: 'concentrating' })
-    .circle(cx, cy, size)
-    .fill({ color: CONCENTRATION_BLUE })
-    .stroke({ color: 0xffffff, width: Math.max(1, size * 0.18) })
-    .circle(cx, cy, size * 0.45)
-    .stroke({ color: 0xffffff, width: Math.max(1, size * 0.22) })
+/** Letters are drawn at this size and scaled down, so they stay sharp when the Map is zoomed in. */
+const LETTER_PX = 32
+const LETTER_STYLE = new TextStyle({ fill: 0xffffff, fontSize: LETTER_PX, fontFamily: 'system-ui, sans-serif', fontWeight: '700' })
+let letterWidths: number[] | undefined
+/** Each letter's width at LETTER_PX, with a little spacing, measured once. */
+const LETTER_WIDTHS = () => (letterWidths ??= [...CONCENTRATION_WORD].map((ch) => CanvasTextMetrics.measureText(ch, LETTER_STYLE).width + LETTER_PX * 0.08))
+
+/**
+ * The Concentration ring: a dark blue band on a thin white outline, with CONCENTRATION in bold white along it on two
+ * opposite sides, on every Token size, readable or not, so it always looks the same. Never the spell or its duration.
+ */
+function concentrationRing({ at, width, outline }: { at: number; width: number; outline: number }): Container {
+  const ring = new Container({ label: 'concentrating' })
+  ring.addChild(new Graphics().circle(0, 0, at).stroke({ color: 0xffffff, width: outline, alpha: 0.9 }).circle(0, 0, at).stroke({ color: CONCENTRATION_BLUE, width }))
+  const scale = (width * 0.72) / LETTER_PX
+  const words = new Container({ label: 'words' })
+  const word = [...CONCENTRATION_WORD, ...CONCENTRATION_WORD]
+  ringWords(at, LETTER_WIDTHS().map((w) => w * scale)).forEach(({ angle, squeeze }, i) => {
+    const letter = new Text({ text: word[i], style: LETTER_STYLE })
+    letter.anchor.set(0.5)
+    letter.position.set(Math.cos(angle) * at, Math.sin(angle) * at)
+    // Facing outward: the letter's top points away from the Token.
+    letter.rotation = angle + Math.PI / 2
+    letter.scale.set(scale * squeeze, scale)
+    words.addChild(letter)
+  })
+  ring.addChild(words)
+  return ring
 }
 
-/** A round badge at the Token's upper right with one drop (Bloodied) or two (Looking Rough). */
-function healthBadge(drops: 1 | 2, r: number): Graphics {
-  const size = Math.max(5, r * 0.34)
-  const badge = new Graphics({ label: drops === 1 ? 'bloodied' : 'lookingRough' })
-  const cx = r * 0.72
-  const cy = -r * 0.72
-  badge.circle(cx, cy, size).fill({ color: 0xffffff }).stroke({ color: BLOOD_RED, width: Math.max(1, size * 0.18) })
-  const dropR = size * (drops === 1 ? 0.42 : 0.32)
-  const xs = drops === 1 ? [cx] : [cx - size * 0.36, cx + size * 0.36]
-  for (const x of xs) {
-    const y = cy + dropR * 0.45
-    // A drop: a circle with a point on top.
-    badge.moveTo(x, y - dropR * 2.1).lineTo(x + dropR * 0.95, y - dropR * 0.3).arc(x, y, dropR, -0.3, Math.PI + 0.3).lineTo(x, y - dropR * 2.1).fill({ color: BLOOD_RED })
-  }
-  return badge
+/** The size Wounds are baked at for a Token this many screen pixels across: the next power of two, within limits. */
+function woundsSize(screenPx: number): number {
+  return Math.min(MAX_WOUNDS_PX, Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, screenPx)))))
 }
 
 async function loadTokenTexture(imageId: string): Promise<Texture> {

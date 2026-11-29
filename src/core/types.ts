@@ -449,8 +449,8 @@ export interface PlayerTokenView {
   path?: Point[]
 }
 
-/** The Health Descriptions players see as a mark on a Token. Healthy and Hurt show nothing. */
-export type HealthMark = Extract<HealthDescription, 'Bloodied' | 'Looking Rough' | 'Dead'>
+/** The Health Descriptions a Token shows as Wounds (and, at Dead, the cross). Healthy shows nothing. */
+export type HealthMark = Exclude<HealthDescription, 'Healthy'>
 
 /** What a Combatant's Token shows players: whose turn it is, and its health unless the DM hid it. */
 export interface TokenMarks {
@@ -461,7 +461,7 @@ export interface TokenMarks {
   concentrating?: true
 }
 
-/** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
+/** What a Combatant's Token shows the DM: the HP ring and Condition dots too, and its health even when hidden from players. */
 export interface DmTokenMarks extends TokenMarks {
   hp: Hp
   /** Its Conditions' labels, 5e ones and tags: one dot each. */

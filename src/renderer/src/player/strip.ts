@@ -5,6 +5,7 @@ import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, StripEdge, TurnOrderStripView } from '../../../core/types'
 import { handLayout } from './stripLayout'
 import { CardFlashes, FLASH_MS } from './cardFlashes'
+import { CONCENTRATION_BLUE_CSS } from '../render/concentrationRing'
 import { cardFill, conditionLine, HEALTH_COLOURS, sideColour, type ConditionPicture } from './stripLook'
 
 /** A rectangle on the page, in CSS pixels. */
@@ -74,7 +75,7 @@ const STYLE = `
 .turn-order-strip .line .glyph { font-weight: 800; }
 .turn-order-strip .line .glyph svg { vertical-align: -0.12em; }
 .turn-order-strip .line.custom .condition-name { font-style: italic; }
-.turn-order-strip .concentrating { font-weight: 900; }
+.turn-order-strip .concentrating { font-weight: 900; color: ${CONCENTRATION_BLUE_CSS}; }
 .turn-order-strip .group { background: #1b1b1b; color: #fff; }
 .turn-order-strip .members { display: flex; flex-direction: column; align-items: stretch; gap: 0.04em; max-width: 100%;
   font-size: 0.78em; line-height: 1.1; }

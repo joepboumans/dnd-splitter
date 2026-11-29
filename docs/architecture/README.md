@@ -612,7 +612,8 @@ Effect Markers and Token glides, and draws the Turn Order Strip as HTML. It disp
 ### renderer-render (`src/renderer/src/render`)
 
 Pixi layers both screens compose: Map Pieces, Fog, Grid, Tokens, Effect Markers, plus texture loading and extent
-helpers. No UI state, tools or commands.
+helpers. No UI state, tools or commands. A Token's Wounds are baked from art bundled with the app
+(`src/renderer/src/assets/wounds/`), not fetched over IPC.
 
 - **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `drawMarkers`, `drawGrid`,
   `InverseRegion`, `grownExtent`.
