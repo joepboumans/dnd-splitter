@@ -2,7 +2,8 @@ import { strFromU8, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng, format11Files } from './testing'
+import { conditionIconId } from './conditions'
+import { fakePng, fakeWebp, format11Files } from './testing'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#aa3322', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
 const ogre: StatBlock = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 59, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } }
@@ -331,48 +332,45 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     session.dispatch({ type: 'addCondition', combatantId: g1.id, condition: 'prone' })
 
     expect(strip(session)!.combatants[0].conditions).toEqual([
-      { kind: '5e', condition: 'poisoned', turnsLeft: null, ends: null },
-      { kind: '5e', condition: 'prone', turnsLeft: null, ends: null },
+      { kind: '5e', condition: 'poisoned', turnsLeft: null },
+      { kind: '5e', condition: 'prone', turnsLeft: null },
     ])
   })
 
-  it('tells for each Condition its turns left, start or end, and whose turn, left out when it is the card’s own (ADR-0027)', () => {
-    const session = arena([10, 3, 12, 15])
+  it('tells for each Condition its turns left, but not when or on whose turn it ends (ADR-0032)', () => {
+    const session = arena([10, 3])
     place(session, goblin, 150)
-    place(session, ogre, 450)
-    const hidden = place(session, ogre, 650)
-    session.dispatch({ type: 'updateToken', tokenId: hidden, changes: { hiddenFromPlayers: true } })
     session.dispatch({ type: 'addPc', name: 'Aria' })
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'startCombat' })
     const id = (name: string) => session.dmModel().combat!.combatants.find((c) => c.name === name)!.id
-    const conditionsOf = (name: string) => strip(session)!.combatants.find((c) => c.name === name)!.conditions
 
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'poisoned', ends: { combatantId: id('Goblin 1'), at: 'end', rounds: 2 } })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed' }, ends: { combatantId: id('Aria'), at: 'start', rounds: 3 } })
-    // Ending on the turn of a Combatant players have not seen: they are not told whose, only that it is someone's.
-    session.dispatch({ type: 'addCondition', combatantId: id('Aria'), condition: 'frightened', ends: { combatantId: id('Ogre 2'), at: 'end', rounds: 1 } })
 
     // Set on G1's own turn: it reads the Rounds chosen.
-    expect(conditionsOf('G1')).toEqual([
-      { kind: '5e', condition: 'poisoned', turnsLeft: 2, ends: { at: 'end', whose: null } },
-      { kind: 'custom', name: 'Hexed', turnsLeft: 3, ends: { at: 'start', whose: 'Aria' } },
+    expect(strip(session)!.combatants.find((c) => c.name === 'G1')!.conditions).toEqual([
+      { kind: '5e', condition: 'poisoned', turnsLeft: 2 },
+      { kind: 'custom', name: 'Hexed', turnsLeft: 3 },
     ])
-    // Not whose, but not the card's own turn either.
-    expect(conditionsOf('Aria')).toEqual([{ kind: '5e', condition: 'frightened', turnsLeft: 1, ends: { at: 'end', whose: '?' } }])
   })
 
-  it('leaves out whose turn a Group member’s Condition ends on when it is a member of the same Group, whose turn is the card’s own', () => {
-    const session = arena([10, 3, 12])
+  it('carries the uploaded Condition Icon a Condition is drawn with, as on its Token', () => {
+    const session = arena([10])
     place(session, goblin, 150)
-    place(session, goblin, 250)
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'startCombat' })
-    const [g1, g2] = session.dmModel().combat!.combatants.map((c) => c.id)
-    session.dispatch({ type: 'groupCombatants', combatantIds: [g1, g2] })
+    const [g1] = strip(session)!.combatants
+    const hex = fakeWebp(128, 128)
+    session.setConditionIcon({ kind: 'custom', name: 'Hexed' }, hex)
 
-    session.dispatch({ type: 'addCondition', combatantId: g1, condition: 'prone', ends: { combatantId: g2, at: 'start', rounds: 1 } })
-    expect(strip(session)!.combatants.find((c) => c.id === g1)!.conditions).toEqual([{ kind: '5e', condition: 'prone', turnsLeft: 1, ends: { at: 'start', whose: null } }])
+    session.dispatch({ type: 'addCondition', combatantId: g1.id, custom: { name: 'Hexed' } })
+    session.dispatch({ type: 'addCondition', combatantId: g1.id, condition: 'prone' })
+
+    expect(strip(session)!.combatants[0].conditions).toEqual([
+      { kind: 'custom', name: 'Hexed', turnsLeft: null, icon: conditionIconId(hex) },
+      { kind: '5e', condition: 'prone', turnsLeft: null },
+    ])
   })
 
   it('shows the Lair as "Lair", in its place in the order', () => {

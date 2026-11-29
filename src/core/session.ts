@@ -44,7 +44,7 @@ import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceTo
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
 import { STRIP_SIZES } from './stripSize'
-import { oppositeEdge, STRIP_EDGES, stripEdgeOf, UNSEEN_WHOSE } from './turnOrderStrip'
+import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
 import { DEFAULT_TOKEN_COLOUR, isOnGrid, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
@@ -1624,13 +1624,8 @@ export class Session {
       const facts = this.combatantFacts(c)
       const groupId = groupOf(c.id)
       const concentrating = concentrationOf(this.prep.combat, c.id) ? { concentrating: true as const } : {}
-      const conditions = playerConditionsOn(combat, c.id).map(({ view, ends }): StripConditionView => {
-        if (!ends || view.turnsLeft === null) return { ...view, turnsLeft: null, ends: null }
-        // The card's own turn goes without saying: its own, or its Group's, which its members share.
-        const own = ends.combatantId === c.id || (groupId !== null && groupOf(ends.combatantId) === groupId)
-        // One players have not seen is not named, but "?" keeps it from reading as the card's own turn.
-        return { ...view, ends: { at: ends.at, whose: own ? null : (names.get(ends.combatantId) ?? UNSEEN_WHOSE) } }
-      })
+      // With the icon each is drawn with, as on its Token (ADR-0032); when and on whose turn it ends stay the DM's.
+      const conditions: StripConditionView[] = this.tokenConditions(c.id)
       const base = { id: c.id, kind: c.kind, name: names.get(c.id)!, active: c === active, conditions, ...concentrating, dead: facts.dead, groupId }
       if (c.kind === 'pc') return { ...base, health: null, friendly: false, colour: this.pc(c.pcId).colour ?? DEFAULT_PC_COLOUR }
       if (c.kind === 'lair') return { ...base, health: null, friendly: false }
@@ -2531,7 +2526,10 @@ export class Session {
     }
   }
 
-  /** A Combatant's Condition Icons (#193): its 5e and Custom Conditions as players see them, never a Tag. */
+  /**
+   * A Combatant's Condition Icons (ADR-0032), on its Token and its Strip card: its 5e and Custom Conditions as players
+   * see them, never a Tag.
+   */
   private tokenConditions(combatantId: string): TokenConditionMark[] {
     return playerConditionsOn(this.prep.combat!, combatantId).map(({ view }) => {
       const icon = this.iconOf(view)

@@ -59,6 +59,10 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
       await expect.poll(async () => (await drawn(page)).icons).toEqual([['restrained:built-in:2', 'Hexed:upload']])
       expect((await drawn(page)).labels).not.toContain('conditions')
     }
+    // The Turn Order Strip's line for Hexed shows the same upload, as it is (ADR-0032).
+    const hexed = player.getByRole('list', { name: 'Turn Order Strip' }).locator('.line', { hasText: 'Hexed' })
+    await expect(hexed).toHaveText('Hexed')
+    await expect.poll(() => hexed.locator('img.icon').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(128)
 
     // The DM replaces Prone's built-in icon, and it shows on the Token; Back to built-in restores it.
     await panel.getByRole('button', { name: 'Prone', exact: true }).click()

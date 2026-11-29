@@ -16,21 +16,24 @@ export async function conditionIconBlob(iconId: string): Promise<Blob> {
 }
 
 /**
- * Object URLs for Token Images, loaded on first use and revoked by `keepOnly` once no longer shown, so a long
- * Combat does not pile up blob URLs.
+ * Object URLs for images from the main process (Token Images, uploaded Condition Icons), loaded on first use and
+ * revoked by `keepOnly` once no longer shown, so a long Combat does not pile up blob URLs.
  */
-export class TokenImageUrls {
+export class ImageUrls {
   /** By image id; null while loading or after a failed load. */
   private readonly urls = new Map<string, string | null>()
 
-  /** `onLoad` runs once a URL that was still loading is ready, so the caller can draw again. */
-  constructor(private readonly onLoad: () => void) {}
+  /** `onLoad` runs once a URL that was still loading is ready, so the caller can draw again; `load` fetches one. */
+  constructor(
+    private readonly onLoad: () => void,
+    private readonly load: (imageId: string) => Promise<Blob> = tokenImageBlob,
+  ) {}
 
-  /** The Token Image's URL, or null while it loads. */
+  /** The image's URL, or null while it loads. */
   get(imageId: string): string | null {
     if (this.urls.has(imageId)) return this.urls.get(imageId)!
     this.urls.set(imageId, null)
-    tokenImageBlob(imageId).then(
+    this.load(imageId).then(
       (blob) => {
         // Let go of while loading: nothing shows it any more.
         if (!this.urls.has(imageId)) return

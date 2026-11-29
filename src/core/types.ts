@@ -709,14 +709,10 @@ export interface StripCombatantView {
 }
 
 /**
- * A Condition on a Turn Order Strip card: "☠ Poisoned · 2 end Tom". `ends` says at the start or end of whose turn it
- * ends: `whose` is the name players see of that Combatant, null when it is the card's own turn (its own, or its Group's),
- * and "?" (`UNSEEN_WHOSE`) for one players have not seen. Both null without a duration.
+ * A Condition on a Turn Order Strip card, "☠ Poisoned · 2" (ADR-0032): what its Condition Icon needs, as on Tokens, and
+ * its turns left. When and on whose turn it ends stay on the DM Screen.
  */
-export type StripConditionView = PlayerCondition & {
-  turnsLeft: number | null
-  ends: { at: TurnEdge; whose: string | null } | null
-}
+export type StripConditionView = TokenConditionMark
 
 /** A Group on the Turn Order Strip, drawn as one card (ADR-0015). */
 export interface StripGroupView {

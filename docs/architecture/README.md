@@ -113,7 +113,7 @@ flowchart TB
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid"]
+    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
@@ -130,6 +130,7 @@ flowchart TB
   playerMain --> playerStrip
   playerMain --> playerMotion
   playerMain --> rendererApi
+  playerStrip --> layers
   layers --> rendererApi
 
   rendererApi --> bridge
