@@ -361,6 +361,7 @@ export class MapView {
     const zoom = Math.min(this.app.screen.width / map.width, this.app.screen.height / map.height) * 0.95
     this.world.scale.set(zoom)
     this.world.position.set((this.app.screen.width - map.width * zoom) / 2 - map.x * zoom, (this.app.screen.height - map.height * zoom) / 2 - map.y * zoom)
+    this.tokens.zoomed()
     this.drawOverlays()
   }
 
@@ -692,6 +693,7 @@ export class MapView {
     const zoom = Math.min(8, Math.max(0.02, this.world.scale.x * Math.exp(-e.deltaY * 0.0015)))
     this.world.scale.set(zoom)
     this.world.position.set(screen.x - before.x * zoom, screen.y - before.y * zoom)
+    this.tokens.zoomed()
     this.drawOverlays()
   }
 }

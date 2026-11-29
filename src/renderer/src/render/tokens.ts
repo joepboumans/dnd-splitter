@@ -1,9 +1,12 @@
-import { CanvasTextMetrics, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js'
-import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenMarks } from '../../../core/types'
-import { tokenImageBlob } from './tokenImage'
+import { CanvasTextMetrics, Container, Graphics, GraphicsContext, Sprite, Text, TextStyle, Texture } from 'pixi.js'
+import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMark, TokenMarks } from '../../../core/types'
+import type { FiveECondition } from '../../../core/conditions'
+import { conditionIconBlob, tokenImageBlob } from './tokenImage'
 import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords } from './concentrationRing'
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
+import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX } from './conditionIconLayout'
+import { BADGE_FILL, BADGE_INK, BUILT_IN_ICON_BOX, BUILT_IN_ICONS, CUSTOM_ICON_DISC, customLetters, ICON_BORDER_SHARE, ICON_DISC } from './conditionIcons'
 
 declare global {
   interface Window {
@@ -19,7 +22,6 @@ export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; mar
 
 const TURN_GOLD = 0xffc83d
 const BLOOD_RED = 0xc81e1e
-const CONDITION_DOT = 0xb36bff
 /** The most screen pixels across a Token's Wounds are baked at. */
 const MAX_WOUNDS_PX = 256
 
@@ -44,21 +46,47 @@ export class TokenLayer {
   /** Time on the clock that turns the Concentration rings, in ms. */
   private elapsed = 0
   private draws = 0
+  /** The view scale (screen px per Map px) the Condition Icons were last sized for. */
+  private iconScale = 1
 
   draw(tokens: DrawnToken[], labelRotation = 0) {
     this.last = { tokens, labelRotation }
     this.draws++
     this.rings = []
+    this.iconScale = this.viewScale()
     for (const child of this.view.removeChildren()) child.destroy({ children: true })
     for (const token of tokens) this.view.addChild(this.drawToken(token, labelRotation))
     this.discs.clear()
     for (const token of tokens) this.discs.circle(token.centre.x, token.centre.y, token.diameterPx / 2)
     if (tokens.length > 0) this.discs.fill(0xffffff)
-    this.freeUnused(new Set(tokens.flatMap((t) => (t.imageId ? [t.imageId] : []))))
+    const icons = tokens.flatMap((t) => (t.marks?.conditions ?? []).flatMap((c) => (c.icon ? [c.icon] : [])))
+    this.freeUnused(new Set([...tokens.flatMap((t) => (t.imageId ? [t.imageId] : [])), ...icons]))
     this.freeWounds(new Set(tokens.flatMap((t) => (t.marks?.health ? [t.id] : []))))
     window.__tokenWounds = Object.fromEntries(
       tokens.flatMap((t) => (t.marks?.health && this.wounds.get(t.id)?.texture ? [[t.id, t.marks.health]] : [])),
     )
+  }
+
+  /**
+   * Call after the view zooms: Condition Icons are never under 18 px on screen, so Tokens whose icons are held at that
+   * size are drawn again at the new scale. Nothing is redrawn while every icon is at its own size, `r * 0.42`.
+   */
+  zoomed() {
+    const scale = this.viewScale()
+    const floor = (s: number) => MIN_ICON_SCREEN_PX / s
+    const changes = this.last.tokens.some((t) => {
+      if (!t.marks?.conditions?.length) return false
+      const own = (t.diameterPx / 2) * ICON_SHARE
+      return Math.abs(Math.max(own, floor(scale)) - Math.max(own, floor(this.iconScale))) > own * 0.02
+    })
+    if (changes) this.draw(this.last.tokens, this.last.labelRotation)
+  }
+
+  /** Screen (CSS) px per Map px, from the zoom of the containers this layer is drawn in. */
+  private viewScale(): number {
+    let scale = 1
+    for (let at: Container | null = this.view; at; at = at.parent) scale *= Math.abs(at.scale.x) || 1
+    return scale
   }
 
   /** Moves Tokens already drawn to new centres, by id, as they travel their Path on Send (ADR-0026). */
@@ -79,8 +107,11 @@ export class TokenLayer {
     for (const ring of this.rings) ring.rotation = this.spin()
   }
 
-  /** What is drawn, for the e2e tests: how often the Tokens were drawn, the Concentration rings and every mark's label. */
-  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[] } {
+  /**
+   * What is drawn, for the e2e tests: how often the Tokens were drawn, the Concentration rings, every mark's label and
+   * each Token's Condition Icons as `name:picture[:turns left]`, picture being `built-in`, `upload` or `letters`.
+   */
+  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[]; icons: string[][] } {
     const labels: string[] = []
     const visit = (c: Container) => {
       if (c.label) labels.push(c.label)
@@ -94,6 +125,9 @@ export class TokenLayer {
         word: (ring.getChildByLabel('words')?.children ?? []).map((t) => (t as Text).text).join(''),
       })),
       labels,
+      icons: this.view.children.map((token) =>
+        (token.getChildByLabel('marks')?.getChildByLabel('conditionIcons')?.children ?? []).map((icon) => icon.label.replace(/^conditionIcon:/, '')),
+      ),
     }
   }
 
@@ -193,7 +227,10 @@ export class TokenLayer {
     }
     group.addChild(new Graphics().circle(0, 0, r).stroke({ color: texture ? token.colour : 0xffffff, width: ring, alpha: 0.95 }))
     if (token.marks) {
-      const concentration = drawMarks(group, token.marks, r, labelRotation)
+      const concentration = drawMarks(group, token.marks, r, labelRotation, {
+        viewScale: this.iconScale,
+        upload: (id) => this.texture(id, conditionIconBlob),
+      })
       if (concentration) {
         concentration.rotation = this.spin()
         this.rings.push(concentration)
@@ -217,12 +254,13 @@ export class TokenLayer {
     return group
   }
 
-  private texture(imageId: string): Texture | null {
+  /** A Token Image or uploaded Condition Icon (their ids differ), loaded on first use; null until it arrives. */
+  private texture(imageId: string, load: (id: string) => Promise<Blob> = tokenImageBlob): Texture | null {
     const known = this.textures.get(imageId)
     if (known instanceof Texture) return known
     if (known) return null
     this.textures.set(imageId, 'loading')
-    void loadTokenTexture(imageId).then(
+    void loadTexture(load(imageId)).then(
       (texture) => {
         // Freed while loading: no Token needs it any more.
         if (this.textures.get(imageId) !== 'loading') return texture.destroy(true)
@@ -239,10 +277,10 @@ export class TokenLayer {
 
 /**
  * A Combatant's marks (ADR-0013): the DM's HP ring, the Concentration ring, a gold halo on its turn outside them, and,
- * turned like the Token Label so they read upright, the Dead cross and the Condition dots. Its Health Description shows
- * as Wounds, drawn under these. Returns the Concentration ring, for `TokenLayer` to turn.
+ * turned like the Token Label so they read upright, the Dead cross and the Condition Icons above them all. Its Health
+ * Description shows as Wounds, drawn under these. Returns the Concentration ring, for `TokenLayer` to turn.
  */
-function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, labelRotation: number): Container | null {
+function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, labelRotation: number, icons: IconSource): Container | null {
   const dead = marks.health === 'Dead'
   const rings = markRings(r, { hpRing: 'hp' in marks, concentrating: !!marks.concentrating })
   if ('hp' in marks && rings.hp) {
@@ -275,24 +313,93 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
         .stroke({ color: BLOOD_RED, width: Math.max(3, r * 0.16), cap: 'round' }),
     )
   }
-  const conditions = 'conditions' in marks ? marks.conditions : []
+  const conditions = marks.conditions ?? []
   if (conditions.length) {
-    const dot = Math.max(2, r * 0.12)
-    const shown = conditions.slice(0, 6)
-    const dots = new Graphics({ label: 'conditions' })
-    shown.forEach((_, i) => {
-      dots.circle((i - (shown.length - 1) / 2) * dot * 2.6, -r + dot * 0.2, dot)
+    const edge = rings.hp ? rings.hp.at + rings.hp.width / 2 : r + edgeWidth(r) / 2
+    const { diameter, places } = conditionIconLayout(conditions.length, { r, edge, ringAt: rings.concentration?.at, viewScale: icons.viewScale })
+    const row = new Container({ label: 'conditionIcons' })
+    conditions.forEach((c, i) => {
+      const icon = conditionIcon(c, diameter, icons)
+      icon.position.set(places[i].x, places[i].y)
+      row.addChild(icon)
     })
-    dots.fill({ color: CONDITION_DOT }).stroke({ color: 0xffffff, width: Math.max(1, dot * 0.35) })
-    turned.addChild(dots)
+    turned.addChild(row)
   }
   group.addChild(turned)
   return concentration
 }
 
+/** Where Condition Icons come from as a Token is drawn: the view scale, and uploaded images (null while loading). */
+interface IconSource {
+  viewScale: number
+  upload: (iconId: string) => Texture | null
+}
+
+/** Each built-in symbol's shapes, parsed once and shared by every icon that draws it. */
+const builtInShapes = new Map<FiveECondition, GraphicsContext>()
+const builtInShape = (condition: FiveECondition) => {
+  let shape = builtInShapes.get(condition)
+  if (!shape) {
+    const box = BUILT_IN_ICON_BOX
+    shape = new GraphicsContext().svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box} ${box}"><path fill="#fff" d="${BUILT_IN_ICONS[condition].path}"/></svg>`)
+    builtInShapes.set(condition, shape)
+  }
+  return shape
+}
+
+/**
+ * One Condition Icon, `d` across and centred on its place (ADR-0032): an uploaded image, the built-in white symbol on
+ * a dark disc, or an imageless Custom Condition's two letters on a dark purple disc; a white border round each, the
+ * same in every Theme, and its turns left as a number badge at its lower right.
+ */
+function conditionIcon(c: TokenConditionMark, d: number, icons: IconSource): Container {
+  const rr = d / 2
+  const upload = c.icon ? icons.upload(c.icon) : null
+  const picture = c.icon ? 'upload' : c.kind === '5e' ? 'built-in' : 'letters'
+  const name = c.kind === '5e' ? c.condition : c.name
+  const icon = new Container({ label: `conditionIcon:${name}:${picture}${c.turnsLeft !== null ? `:${c.turnsLeft}` : ''}` })
+  icon.addChild(new Graphics().circle(0, 0, rr).fill({ color: c.kind === 'custom' && !c.icon ? CUSTOM_ICON_DISC : ICON_DISC }))
+  if (upload) {
+    const sprite = new Sprite(upload)
+    sprite.anchor.set(0.5)
+    sprite.setSize(d)
+    const mask = new Graphics().circle(0, 0, rr).fill(0xffffff)
+    sprite.mask = mask
+    icon.addChild(sprite, mask)
+  } else if (c.kind === '5e') {
+    // The symbol fills the disc inside its border.
+    const symbol = new Graphics(builtInShape(c.condition))
+    const scale = (d * 0.66) / BUILT_IN_ICON_BOX
+    symbol.scale.set(scale)
+    symbol.position.set((-BUILT_IN_ICON_BOX * scale) / 2, (-BUILT_IN_ICON_BOX * scale) / 2)
+    icon.addChild(symbol)
+  } else if (!c.icon) {
+    const letters = new Text({ text: customLetters(c.name), style: LETTER_STYLE })
+    letters.anchor.set(0.5)
+    letters.scale.set((d * 0.46) / LETTER_PX)
+    letters.position.set(0, d * 0.03)
+    icon.addChild(letters)
+  }
+  icon.addChild(new Graphics().circle(0, 0, rr).stroke({ color: 0xffffff, width: d * ICON_BORDER_SHARE }))
+  if (c.turnsLeft !== null) {
+    const b = d * 0.27
+    const at = rr * 0.72
+    const badge = new Container({ label: 'turnsLeft' })
+    badge.addChild(new Graphics().circle(at, at, b).fill({ color: BADGE_FILL }).stroke({ color: BADGE_INK, width: Math.max(0.4, d * 0.04) }))
+    const number = new Text({ text: String(c.turnsLeft), style: BADGE_STYLE })
+    number.anchor.set(0.5)
+    number.scale.set((b * 1.45) / LETTER_PX)
+    number.position.set(at, at + b * 0.05)
+    badge.addChild(number)
+    icon.addChild(badge)
+  }
+  return icon
+}
+
 /** Letters are drawn at this size and scaled down, so they stay sharp when the Map is zoomed in. */
 const LETTER_PX = 32
 const LETTER_STYLE = new TextStyle({ fill: 0xffffff, fontSize: LETTER_PX, fontFamily: 'system-ui, sans-serif', fontWeight: '700' })
+const BADGE_STYLE = new TextStyle({ fill: BADGE_INK, fontSize: LETTER_PX, fontFamily: 'system-ui, sans-serif', fontWeight: '800' })
 let letterWidths: number[] | undefined
 /** Each letter's width at LETTER_PX, with a little spacing, measured once. */
 const LETTER_WIDTHS = () => (letterWidths ??= [...CONCENTRATION_WORD].map((ch) => CanvasTextMetrics.measureText(ch, LETTER_STYLE).width + LETTER_PX * 0.08))
@@ -325,7 +432,7 @@ function woundsSize(screenPx: number): number {
   return Math.min(MAX_WOUNDS_PX, Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, screenPx)))))
 }
 
-async function loadTokenTexture(imageId: string): Promise<Texture> {
-  const bitmap = await createImageBitmap(await tokenImageBlob(imageId))
+async function loadTexture(blob: Promise<Blob>): Promise<Texture> {
+  const bitmap = await createImageBitmap(await blob)
   return Texture.from(bitmap)
 }

@@ -8,6 +8,13 @@ export async function tokenImageBlob(imageId: string): Promise<Blob> {
   return new Blob([response.bytes as BlobPart], { type: 'image/webp' })
 }
 
+/** An uploaded Condition Icon (ADR-0032) as a WebP Blob; rejects when the main process has none by that id. */
+export async function conditionIconBlob(iconId: string): Promise<Blob> {
+  const response = await api.conditionIcon(iconId)
+  if (!response.ok) throw new Error(response.error)
+  return new Blob([response.bytes as BlobPart], { type: 'image/webp' })
+}
+
 /**
  * Object URLs for Token Images, loaded on first use and revoked by `keepOnly` once no longer shown, so a long
  * Combat does not pile up blob URLs.

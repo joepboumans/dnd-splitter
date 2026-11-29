@@ -3,15 +3,18 @@
 // duration (a Condition's or an Effect Marker's) runs out. Concentrating (GLOSSARY) sits beside them: its chip, its
 // control in the editor, and the Concentration notices (saves to make, Effect Markers offered for removal). Live and
 // undoable.
-import { Bell, Brain, Pencil, X } from 'lucide-react'
+import { Bell, Brain, ImageOff, Pencil, X } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { concentrationLabel } from '../../../core/concentration'
-import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type CustomCondition } from '../../../core/conditions'
+import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type ConditionIconTarget, type CustomCondition, type FiveECondition } from '../../../core/conditions'
 import type { CombatantView, CombatView, ConcentrationView, ConditionView, TurnDuration } from '../../../core/types'
 import type { Dispatch, LibraryResponse } from '../../../shared/api'
 import { api } from '../api'
+import { BUILT_IN_ICON_BOX, BUILT_IN_ICONS, customLetters } from '../render/conditionIcons'
 import { customConditionOnEnter, matchingCustomConditions, moveHighlight } from './customConditionBox'
+import { prepareConditionIcon } from './tokenImage'
 import { TurnDurationFields, wholeRounds } from './TurnDurationFields'
+import { useConditionIconUrl } from './useTokenImageUrl'
 
 /** "until the start of Goblin 2's turn, Round 3". */
 export function endsText(ends: NonNullable<ConditionView['ends']>): string {
@@ -120,6 +123,7 @@ export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant:
         })}
       </div>
       <CustomConditionBox combatant={c} dispatch={dispatch} ends={ends} />
+      <FiveEIcons />
       <div className="row">
         <input value={tag} placeholder="Tag (DM only)" aria-label={`New tag on ${c.name}`} onChange={(e) => setTag(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTag()} />
         <button className="small" onClick={addTag} disabled={!tag.trim()}>
@@ -281,6 +285,15 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
                 <button className="chip-remove" aria-label={`Edit the description of ${s.name}`} title="Edit the description" onClick={() => setEditing({ name: s.name, description: s.description ?? '' })}>
                   <Pencil size={10} />
                 </button>
+                <IconPreview target={{ kind: 'custom', name: s.name }} icon={s.icon} />
+                <button className="small" aria-label={`Icon for ${s.name}`} title="Upload a PNG, WebP or JPEG as its Condition Icon" onClick={() => void uploadIcon({ kind: 'custom', name: s.name }).then((r) => r && showLibrary(r))}>
+                  Icon…
+                </button>
+                {s.icon && (
+                  <button className="chip-remove" aria-label={`Remove the icon of ${s.name}`} title="Show its two letters again" onClick={() => void api.setConditionIcon({ kind: 'custom', name: s.name }, null).then(showLibrary)}>
+                    <ImageOff size={10} />
+                  </button>
+                )}
                 <button className="chip-remove" aria-label={`Forget ${s.name}`} title="Take it off the Library's list; chips already placed stay" onClick={() => void api.deleteCustomCondition(s.name).then(showLibrary)}>
                   <X size={10} />
                 </button>
@@ -290,6 +303,86 @@ function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: Comba
         </ul>
       )}
     </div>
+  )
+}
+
+/**
+ * Lets the DM pick a PNG, WebP or JPEG, crops it to a centred square and shrinks it to 128 px WebP, then stores it in
+ * the Library as `target`'s Condition Icon (ADR-0032). Null when the pick was cancelled.
+ */
+async function uploadIcon(target: ConditionIconTarget): Promise<LibraryResponse | null> {
+  const picked = await api.pickConditionIcon()
+  if (!picked.ok) return picked
+  if (!picked.bytes) return null
+  try {
+    return await api.setConditionIcon(target, await prepareConditionIcon(picked.bytes))
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
+  }
+}
+
+/** A Condition Icon as the editor shows it: the uploaded image, the built-in symbol, or a Custom Condition's two letters. */
+function IconPreview({ target, icon }: { target: ConditionIconTarget; icon: string | undefined }) {
+  const url = useConditionIconUrl(icon)
+  if (icon) return url ? <img className="condition-icon-preview" src={url} alt="" /> : <span className="condition-icon-preview" />
+  if (target.kind === '5e') {
+    return (
+      <svg className="condition-icon-preview" viewBox={`0 0 ${BUILT_IN_ICON_BOX} ${BUILT_IN_ICON_BOX}`} aria-hidden>
+        <path fill="currentColor" d={BUILT_IN_ICONS[target.condition].path} />
+      </svg>
+    )
+  }
+  return (
+    <span className="condition-icon-preview letters" aria-hidden>
+      {customLetters(target.name)}
+    </span>
+  )
+}
+
+/**
+ * The 5e conditions' Condition Icons (ADR-0032), folded away: each with "Icon…" to upload one in place of the
+ * built-in symbol, and, once replaced, "Back to built-in". Kept in the Library, for every Project.
+ */
+function FiveEIcons() {
+  const [open, setOpen] = useState(false)
+  const [icons, setIcons] = useState<Partial<Record<FiveECondition, string>>>({})
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (!open) return
+    let current = true
+    void api.loadLibrary().then((r) => current && r.ok && setIcons(r.library.fiveEIcons))
+    return () => {
+      current = false
+    }
+  }, [open])
+  const show = (r: LibraryResponse | null) => {
+    if (!r) return
+    if (r.ok) setIcons(r.library.fiveEIcons)
+    setError(r.ok ? null : r.error)
+  }
+  return (
+    <details className="five-e-icons" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Condition Icons</summary>
+      {error && <p className="error">{error}</p>}
+      {open && (
+        <ul aria-label="5e Condition Icons">
+          {FIVE_E_CONDITIONS.map((id) => (
+            <li key={id} className="row">
+              <IconPreview target={{ kind: '5e', condition: id }} icon={icons[id]} />
+              <span>{fiveELabel(id)}</span>
+              <button className="small" aria-label={`Icon for ${fiveELabel(id)}`} title="Upload a PNG, WebP or JPEG in place of the built-in icon" onClick={() => void uploadIcon({ kind: '5e', condition: id }).then(show)}>
+                Icon…
+              </button>
+              {icons[id] && (
+                <button className="small" aria-label={`Back to built-in for ${fiveELabel(id)}`} onClick={() => void api.setConditionIcon({ kind: '5e', condition: id }, null).then(show)}>
+                  Back to built-in
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   )
 }
 

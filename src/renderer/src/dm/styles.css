@@ -392,6 +392,14 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .custom-conditions { display: flex; flex-direction: column; gap: 3px; }
 .custom-condition-suggestions { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
 .custom-condition-suggestions li { gap: 0; }
+/* Condition Icons look the same in every Theme (ADR-0032): white on a dark disc, a Custom Condition's letters on purple. */
+.condition-icon-preview { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #fff; background: #1c1f26; color: #fff; box-sizing: border-box; object-fit: cover; padding: 2px; }
+img.condition-icon-preview { padding: 0; }
+.condition-icon-preview.letters { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: #4a3a6a; font-size: 8px; font-weight: 700; }
+.five-e-icons summary { cursor: pointer; font-size: 12px; }
+.five-e-icons ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.five-e-icons li { gap: 6px; align-items: center; }
+.five-e-icons li span:not(.condition-icon-preview) { flex: 1; }
 .custom-condition-pick.highlighted { outline: 2px solid var(--accent); outline-offset: -1px; }
 .condition-chip.concentrating { background: #3d2d55; }
 .concentration-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

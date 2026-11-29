@@ -91,6 +91,8 @@ async function start() {
     world.scale.set(display.scale * pose.zoom * fit)
     // Token Labels turn against the Map so players read them upright (ADR-0010).
     tokens.turnLabels(-world.rotation)
+    // Condition Icons keep at least 18 px on screen at the new zoom (#193).
+    tokens.zoomed()
     clip.clear()
     const w = display.widthPx * fit
     const h = display.heightPx * fit
