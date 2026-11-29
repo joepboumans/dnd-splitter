@@ -2,6 +2,7 @@ import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
+import type { ConditionIconTarget } from '../core/conditions'
 import {
   IPC,
   type AppStatus,
@@ -14,6 +15,7 @@ import {
   type LibraryResponse,
   type Open5eDocumentsResponse,
   type Open5eProgressEvent,
+  type PickedBytesResponse,
   type ThemeExportResponse,
   type ThemeImportResponse,
 } from '../shared/api'
@@ -25,7 +27,7 @@ import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
-import { ensureLibraryFolder, LibraryStore, readPickedFile } from './libraryStore'
+import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
@@ -147,6 +149,7 @@ function changed() {
 }
 
 function replaceSession(next: Session, path: string | null) {
+  takeInLibrary(next)
   autosaver.flush()
   session = next
   filePath = path
@@ -420,7 +423,6 @@ function registerIpc() {
       if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
       const path = picked.filePaths[0]
       const opened = Session.load(new Uint8Array(readFileSync(path)))
-      takeInCustomConditions(opened)
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
       opened.dispatch({ type: 'blackOutPlayerScreen' })
       replaceSession(opened, path)
@@ -575,12 +577,15 @@ function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse 
 }
 
 /**
- * On opening a Project (ADR-0025): its Custom Conditions the Library lacks are added to the Library without asking.
- * An unusable Library never stops the Project from opening.
+ * On opening a Project (ADR-0025, ADR-0032): its Custom Conditions the Library lacks, with their icons, are added to
+ * the Library without asking; then the Library's Condition Icons win over the Project's on this computer. An unusable
+ * Library never stops the Project from opening.
  */
-function takeInCustomConditions(opened: Session) {
+function takeInLibrary(opened: Session) {
   try {
-    libraryStore().mergeCustomConditions(opened.customConditions())
+    const store = libraryStore()
+    store.mergeCustomConditions(opened.customConditions(), (icon) => opened.conditionIconBytes(icon))
+    opened.useLibraryConditionIcons(store.conditionIcons())
   } catch {
     // The Library reports its own error when the DM opens it.
   }
@@ -609,6 +614,8 @@ function registerLibraryIpc() {
         ensureLibraryFolder(picked.filePaths[0])
         settings.libraryFolder = picked.filePaths[0]
         writeSettings(settingsPath(), settings)
+        takeInLibrary(session)
+        broadcast()
       }
       return { ok: true, library: libraryStore().load() }
     }),
@@ -625,6 +632,13 @@ function registerLibraryIpc() {
     bytesCall(() => {
       const bytes = session.tokenImageBytes(imageId)
       if (!bytes) throw new Error(`No Token Image ${imageId} in this Project`)
+      return bytes
+    }),
+  )
+  ipcMain.handle(IPC.conditionIcon, (_event, iconId: string) =>
+    bytesCall(() => {
+      const bytes = session.conditionIconBytes(iconId)
+      if (!bytes) throw new Error(`No Condition Icon ${iconId}`)
       return bytes
     }),
   )
@@ -697,6 +711,28 @@ function registerLibraryIpc() {
   ipcMain.handle(IPC.addCustomCondition, (_event, entry: unknown) => libraryChange((store) => store.addCustomCondition(entry)))
   ipcMain.handle(IPC.updateCustomCondition, (_event, name: string, description: string) => libraryChange((store) => store.updateCustomCondition(name, description)))
   ipcMain.handle(IPC.deleteCustomCondition, (_event, name: string) => libraryChange((store) => store.deleteCustomCondition(name)))
+  ipcMain.handle(IPC.pickConditionIcon, async (): Promise<PickedBytesResponse> => {
+    try {
+      const picked = await dialog.showOpenDialog(dmWindow!, {
+        title: 'Choose a Condition Icon',
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: ['png', 'webp', 'jpg', 'jpeg'] }],
+      })
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, bytes: null }
+      return { ok: true, bytes: readConditionIconSource(picked.filePaths[0]) }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
+  // The Library keeps the icon for every Project; the open one draws it at once, live on both screens (ADR-0032).
+  ipcMain.handle(IPC.setConditionIcon, (_event, target: ConditionIconTarget, webp: Uint8Array | null) =>
+    libraryChange((store) => {
+      const image = webp ? new Uint8Array(webp) : null
+      store.setConditionIcon(target, image)
+      session.setConditionIcon(target, image)
+      changed()
+    }),
+  )
 
   ipcMain.handle(IPC.importLibrary, async (event, format: string): Promise<LibraryFilesImportResponse> => {
     try {
@@ -797,7 +833,6 @@ function openLastProject() {
   if (!path || !bytes) return
   try {
     session = Session.load(bytes)
-    takeInCustomConditions(session)
     if (isRecoveryFile(path)) recoveryFile = path
     else filePath = path
   } catch (error) {
@@ -810,6 +845,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
   openLastProject()
+  takeInLibrary(session)
   registerIpc()
   registerLibraryIpc()
   registerOpen5eIpc()
