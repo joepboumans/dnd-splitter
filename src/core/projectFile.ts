@@ -2,7 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 18
+export const FORMAT_VERSION = 19
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -168,6 +168,9 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
       dmGridOverlay: gridOverlay?.dm ?? true,
     }
   },
+  // Format 19 carries the uploaded Condition Icons its Combatants use (ADR-0032): each Custom Condition's `icon`, the
+  // 5e conditions' replacements in `fiveEIcons` and the images in `condition-icons/`. Earlier Projects have none.
+  18: (state) => ({ ...state, fiveEIcons: {} }),
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {
@@ -181,6 +184,8 @@ const PROJECT_JSON = 'project.json'
 const TOKEN_IMAGES_DIR = 'token-images/'
 /** Map Piece images live in this folder, one `<id>.<ext>` each (ADR-0017). */
 const MAP_IMAGES_DIR = 'map-images/'
+/** Uploaded Condition Icons live in this folder, one 128 px `<id>.webp` each (ADR-0032). */
+const CONDITION_ICONS_DIR = 'condition-icons/'
 const EXTENSION_BY_MIME: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 export interface ProjectFile<State> {
@@ -190,19 +195,23 @@ export interface ProjectFile<State> {
   mapImages: Record<string, Uint8Array>
   /** Token Images by id. */
   tokenImages: Record<string, Uint8Array>
+  /** Uploaded Condition Icons by id. */
+  conditionIcons: Record<string, Uint8Array>
 }
 
 /**
  * Writes a `.dndsplit` file: a zip holding the Project JSON plus a copy of each Map Piece image (ADR-0005,
- * ADR-0017) and of each Token Image (WebP), by id.
+ * ADR-0017), of each Token Image (WebP) and of each uploaded Condition Icon (WebP, ADR-0032), by id.
  */
 export function writeProjectFile<State>(
   state: State,
   mapImages: Record<string, { bytes: Uint8Array; mime: string }> = {},
   tokenImages: Record<string, Uint8Array> = {},
+  conditionIcons: Record<string, Uint8Array> = {},
 ): Uint8Array {
   const files: Record<string, Uint8Array> = {}
   for (const [id, bytes] of Object.entries(tokenImages)) files[`${TOKEN_IMAGES_DIR}${id}.webp`] = bytes
+  for (const [id, bytes] of Object.entries(conditionIcons)) files[`${CONDITION_ICONS_DIR}${id}.webp`] = bytes
   // Images are already compressed; storing them avoids slow, pointless deflate on every autosave.
   for (const [id, { bytes, mime }] of Object.entries(mapImages)) files[`${MAP_IMAGES_DIR}${id}.${EXTENSION_BY_MIME[mime] ?? 'bin'}`] = bytes
   files[PROJECT_JSON] = strToU8(JSON.stringify({ formatVersion: FORMAT_VERSION, state }))
@@ -229,12 +238,14 @@ export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   if (typeof json.mapFile === 'string' && !oldMapImage) throw new Error('Project file is missing its Map image')
   const oldMap = oldMapImage ? { imageId: mapImageId(oldMapImage) } : null
   const tokenImages: Record<string, Uint8Array> = {}
+  const conditionIcons: Record<string, Uint8Array> = {}
   const mapImages: Record<string, Uint8Array> = oldMap ? { [oldMap.imageId]: oldMapImage! } : {}
   for (const [name, data] of Object.entries(files)) {
     if (name.startsWith(TOKEN_IMAGES_DIR) && name.endsWith('.webp')) tokenImages[name.slice(TOKEN_IMAGES_DIR.length, -'.webp'.length)] = data
+    if (name.startsWith(CONDITION_ICONS_DIR) && name.endsWith('.webp')) conditionIcons[name.slice(CONDITION_ICONS_DIR.length, -'.webp'.length)] = data
     if (name.startsWith(MAP_IMAGES_DIR) && name.includes('.', MAP_IMAGES_DIR.length)) {
       mapImages[name.slice(MAP_IMAGES_DIR.length, name.lastIndexOf('.'))] = data
     }
   }
-  return { state: migrate(json.state, json.formatVersion, oldMap) as State, mapImages, tokenImages }
+  return { state: migrate(json.state, json.formatVersion, oldMap) as State, mapImages, tokenImages, conditionIcons }
 }

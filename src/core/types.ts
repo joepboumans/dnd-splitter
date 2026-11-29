@@ -454,13 +454,22 @@ export interface TokenMarks {
   health: HealthMark | null
   /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
   concentrating?: true
+  /** Its 5e and Custom Conditions, in the order added, one Condition Icon each (#193); never a Tag. Unset when none. */
+  conditions?: TokenConditionMark[]
 }
 
-/** What a Combatant's Token shows the DM: the HP ring and Condition dots too, and its health even when hidden from players. */
+/**
+ * A Condition Icon on a Token: a 5e or Custom Condition with its turns left, and `icon`, the id of the uploaded image
+ * drawn for it (a Custom Condition's, or one replacing a built-in icon; ADR-0032). Unset: the built-in icon, or for a
+ * Custom Condition without an image, its first two letters.
+ */
+export type TokenConditionMark = PlayerConditionView & { icon?: string }
+
+/** What a Combatant's Token shows the DM: the HP ring too, and its health even when hidden from players. */
 export interface DmTokenMarks extends TokenMarks {
   hp: Hp
-  /** Its Conditions' labels, 5e ones and tags: one dot each. */
-  conditions: string[]
+  /** As players see them, on every Combatant's Token: Tags never appear on Tokens. */
+  conditions: TokenConditionMark[]
 }
 
 /** A Token as the DM Screen shows it. */

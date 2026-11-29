@@ -144,14 +144,47 @@ describe('Token marks on the DM Screen', () => {
     expect(dmMarks(session, ogre1)?.health).toBe('Dead')
   })
 
-  it('puts one Condition dot per Condition on the Combatant, tags included', () => {
+  it('gives the 5e and Custom Conditions for their Condition Icons, in the order added, with turns left; never Tags (#193)', () => {
     const session = arena(10)
     const ogre1 = place(session, 150)
     session.dispatch({ type: 'startCombat' })
     const combatantId = session.dmModel().tokens[0].combatantId!
     session.dispatch({ type: 'addCondition', combatantId, condition: 'prone' })
-    session.dispatch({ type: 'addCondition', combatantId, tag: 'Hexed' })
+    session.dispatch({ type: 'addCondition', combatantId, tag: 'Plotting' })
+    session.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed', description: 'Cursed' }, ends: { combatantId, at: 'end', rounds: 2 } })
 
-    expect(dmMarks(session, ogre1)?.conditions).toEqual(['Prone', 'Hexed'])
+    expect(dmMarks(session, ogre1)?.conditions).toEqual([
+      { kind: '5e', condition: 'prone', turnsLeft: null },
+      { kind: 'custom', name: 'Hexed', turnsLeft: 2 },
+    ])
+  })
+})
+
+describe('Condition Icons on the Player Screen (#193)', () => {
+  it('gives a seen Token its 5e and Custom Conditions with turns left, live, and never a Tag', () => {
+    const session = arena(10)
+    const ogre1 = place(session, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    const combatantId = session.dmModel().tokens[0].combatantId!
+    session.dispatch({ type: 'addCondition', combatantId, condition: 'restrained', ends: { combatantId, at: 'end', rounds: 2 } })
+    session.dispatch({ type: 'addCondition', combatantId, tag: 'Secret twin' })
+    session.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
+
+    expect(playerMarks(session, ogre1)?.conditions).toEqual([
+      { kind: '5e', condition: 'restrained', turnsLeft: 2 },
+      { kind: 'custom', name: 'Hexed', turnsLeft: null },
+    ])
+    expect(JSON.stringify(session.playerModel()!.tokens)).not.toContain('Secret twin')
+  })
+
+  it('leaves the conditions out when the Combatant has none players may see', () => {
+    const session = arena(10)
+    const ogre1 = place(session, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'addCondition', combatantId: session.dmModel().tokens[0].combatantId!, tag: 'Plotting' })
+
+    expect(playerMarks(session, ogre1)).toEqual({ active: true, health: null })
   })
 })
