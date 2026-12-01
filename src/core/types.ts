@@ -54,7 +54,7 @@ export type FogEdgeStyle = 'plain' | 'ragged' | 'curling' | 'tendrils'
 /** How the Fog ends along a Map's Areas and Clearings (ADR-0033); see `FOG_EDGE_RANGES` for the numbers. */
 export interface FogEdge {
   style: FogEdgeStyle
-  /** How wide the fade is, in Squares; every style has one. */
+  /** How far the Fog thins out over, in Squares; every style has it. */
   softness: number
   /** How much further in than that the style's shape goes, in Squares; Plain has none. */
   reach: number

@@ -63,7 +63,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
+      { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
@@ -225,7 +225,11 @@ export function App() {
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'fogEdge' | 'appearance' | 'help' | 'startCombat' | null>(null)
+  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'appearance' | 'help' | 'startCombat' | null>(null)
+  /** The Fog Edge and Backdrop menu, which leaves the Map in use. */
+  const [fogEdgeOpen, setFogEdgeOpen] = useState(false)
+  const fogEdgeOpenRef = useRef(fogEdgeOpen)
+  fogEdgeOpenRef.current = fogEdgeOpen
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   /** The Library filters, kept while the drawer is closed and cleared when the app restarts (ADR-0023). */
@@ -473,7 +477,8 @@ export function App() {
       const target = e.target as HTMLElement
       // A slider has no use for Ctrl+Z, so undo works right after dragging one.
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
-      if (target.closest('input, textarea, select') && !undoOnSlider) return
+      const closesFogEdge = e.key === 'Escape' && !!target.closest('.fog-edge-menu')
+      if (target.closest('input, textarea, select') && !undoOnSlider && !closesFogEdge) return
       // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
       if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
@@ -485,6 +490,9 @@ export function App() {
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         projectUndo('redo')
+      } else if (e.key === 'Escape' && fogEdgeOpenRef.current && m?.map) {
+        // Here, not in the menu, so dialogs over it and text fields get their Esc first.
+        setFogEdgeOpen(false)
       } else if (e.key === 'Escape') {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const drawingPath = toolRef.current === 'path' && !!viewRef.current?.hasWorkInProgress()
@@ -497,8 +505,8 @@ export function App() {
       } else if (e.key === 'Enter') {
         // Only a plain Enter Sends; Enter with Ctrl, Meta, Alt or Shift is left alone.
         if (ctrl || e.altKey || e.shiftKey) return
-        // An open dialog keeps Enter for itself; the Fog Edge and Backdrop menu leaves the Map in use.
-        if (openDialogRef.current && openDialogRef.current !== 'fogEdge') return
+        // An open dialog keeps Enter for itself.
+        if (openDialogRef.current) return
         // Enter Sends instead of pressing a focused button again (Space still does); a held Enter Sends once.
         e.preventDefault()
         if (e.repeat) return
@@ -730,7 +738,7 @@ export function App() {
               </div>
             )}
           </div>
-          {openDialog === 'fogEdge' && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setOpenDialog(null)} />}
+          {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
           </div>
           {selectedMarker && model && (
             <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} mapWidth={mapAreaWidth} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
@@ -794,7 +802,10 @@ export function App() {
           model={model}
           status={status}
           dispatch={dispatch}
-          onFogEdge={() => setOpenDialog('fogEdge')}
+          onFogEdge={() => {
+            setOpenDialog(null)
+            setFogEdgeOpen(true)
+          }}
           onClose={() => setOpenDialog(null)}
         />
       )}

@@ -15,7 +15,7 @@ import type { Placing } from './tools'
 import { drawsShape, isFogTool, MARKER_NAMES, railToolInfo, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
 
-/** Marks a sidebar item whose changes players will only see after the next Send. */
+/** Marks an item whose changes players will only see after the next Send. */
 export function UnsentTag() {
   return (
     <span className="unsent-tag" title="Players see this after your next Send">

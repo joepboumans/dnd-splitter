@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 import { FOG_EDGE_RANGES, FOG_EDGE_STYLES, fogEdgeNumbersOf, type FogEdgeNumber } from '../../../core/fogEdge'
 import type { DmScreenModel, FogEdge, FogEdgeStyle } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { useEscape } from './dialogs'
 import { ColourField, RangeField } from './fields'
 import { Panel } from './Panel'
 import { UnsentTag } from './panels'
@@ -12,8 +11,8 @@ import { UnsentTag } from './panels'
 const STYLE_NAMES: Record<FogEdgeStyle, string> = { plain: 'Plain', ragged: 'Ragged', curling: 'Curling mist', tendrils: 'Tendrils' }
 
 const SLIDERS: Record<FogEdgeNumber, { label: string; step: number; text: (value: number) => string; title: string }> = {
-  softness: { label: 'Softness', step: 0.01, text: (v) => v.toFixed(2), title: 'How wide the fade is, in Squares; 0 is the sharpest' },
-  reach: { label: 'Reach', step: 0.01, text: (v) => v.toFixed(2), title: 'How far past the fade the Fog reaches in, in Squares' },
+  softness: { label: 'Softness', step: 0.01, text: (v) => v.toFixed(2), title: 'How gradually the Fog thins out, in Squares; 0 is the sharpest' },
+  reach: { label: 'Reach', step: 0.01, text: (v) => v.toFixed(2), title: 'How much further in the Fog reaches, in Squares' },
   speed: { label: 'Speed', step: 0.1, text: (v) => `${v.toFixed(1)}×`, title: 'How fast it moves on the Player Screen; 0 stands still' },
   density: { label: 'Density', step: 0.1, text: (v) => v.toFixed(1), title: 'How many wisps there are' },
 }
@@ -30,7 +29,6 @@ export function FogEdgeMenu({
   onPreview: (edge: FogEdge | null) => void
   onClose: () => void
 }) {
-  useEscape(onClose)
   return (
     <div className="fog-edge-menu" role="dialog" aria-label="Fog Edge and Backdrop">
       <header>
@@ -55,12 +53,15 @@ function FogEdgePanel({ model, dispatch, onPreview }: { model: DmScreenModel; di
     setDragged(changes)
     onPreview({ ...model.fogEdge, ...changes })
   }
+  const drop = () => {
+    setDragged({})
+    onPreview(null)
+  }
   const commit = async (changes: Partial<FogEdge>) => {
     const committed = inputs.current
     await dispatch({ type: 'setFogEdge', changes })
     if (inputs.current !== committed) return
-    setDragged({})
-    onPreview(null)
+    drop()
   }
   // Closing the menu mid-drag, or opening another Map, drops what was being dragged.
   useEffect(() => () => onPreview(null), [onPreview])
@@ -84,7 +85,7 @@ function FogEdgePanel({ model, dispatch, onPreview }: { model: DmScreenModel; di
             text={text(edge[key])}
             {...FOG_EDGE_RANGES[key]}
             step={step}
-            onInput={(value) => preview({ [key]: value })}
+            onInput={(value) => (value === model.fogEdge[key] ? drop() : preview({ [key]: value }))}
             onCommit={(value) => void commit({ [key]: value })}
           />
         )

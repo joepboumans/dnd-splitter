@@ -76,34 +76,32 @@ export function TextField({
   return multiline ? <textarea {...props} /> : <input {...props} onKeyDown={(e) => e.key === 'Enter' && commit()} />
 }
 
-/** A colour input that commits once the picker closes, so picking a colour is one undo step; `onInput` sees every colour on the way. */
-export function ColourField({ value, onCommit, onInput, 'aria-label': label }: { value: string; onCommit: (colour: string) => void; onInput?: (colour: string) => void; 'aria-label'?: string }) {
+/** Calls `onChange` once an input's picker closes or its thumb is let go; React's onChange fires on every 'input' event. */
+function useNativeChange(onChange: (input: HTMLInputElement) => void) {
   const ref = useRef<HTMLInputElement>(null)
-  const commit = useRef(onCommit)
-  commit.current = onCommit
+  const latest = useRef(onChange)
+  latest.current = onChange
   useEffect(() => {
     const input = ref.current!
-    input.value = value
-    // React's onChange fires on every 'input' event; the native 'change' event fires once on close.
-    const onChange = () => input.value !== value && commit.current(input.value)
-    input.addEventListener('change', onChange)
-    return () => input.removeEventListener('change', onChange)
-  }, [value])
+    const listener = () => latest.current(input)
+    input.addEventListener('change', listener)
+    return () => input.removeEventListener('change', listener)
+  }, [])
+  return ref
+}
+
+/** A colour input that commits once the picker closes, so picking a colour is one undo step; `onInput` sees every colour on the way. */
+export function ColourField({ value, onCommit, onInput, 'aria-label': label }: { value: string; onCommit: (colour: string) => void; onInput?: (colour: string) => void; 'aria-label'?: string }) {
+  const ref = useNativeChange((input) => input.value !== value && onCommit(input.value))
+  useEffect(() => {
+    ref.current!.value = value
+  }, [ref, value])
   return <input ref={ref} type="color" defaultValue={value} aria-label={label} onChange={onInput && ((e) => onInput(e.target.value))} />
 }
 
 /** A slider that commits when let go (or on each key press), so a drag is one undo step; `onInput` sees every value on the way. */
 export function RangeField({ label, title, text, value, onCommit, onInput, ...range }: { label: string; title: string; text: string; value: number; min: number; max: number; step: number; onCommit: (value: number) => void; onInput: (value: number) => void }) {
-  const ref = useRef<HTMLInputElement>(null)
-  const commit = useRef(onCommit)
-  commit.current = onCommit
-  useEffect(() => {
-    const input = ref.current!
-    // React's onChange fires on every 'input' event; the native 'change' event fires once when let go.
-    const onChange = () => commit.current(input.valueAsNumber)
-    input.addEventListener('change', onChange)
-    return () => input.removeEventListener('change', onChange)
-  }, [])
+  const ref = useNativeChange((input) => onCommit(input.valueAsNumber))
   return (
     <label className="field" title={title}>
       <span>{label}</span>
