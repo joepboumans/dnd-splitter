@@ -16,13 +16,12 @@ export function saveStatusText(status: AppStatus | null): string {
   return status?.lastError ? status.lastError : status?.dirty ? 'Saving…' : 'All changes saved'
 }
 
-/** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
-export function Dialog({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+/** Esc closes what is open, without also reaching the DM Screen's own shortcuts. */
+export function useEscape(onClose: () => void) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
-    // Capture phase, so Esc closes the dialog without also reaching the DM Screen's own shortcuts. During a row drag
-    // (ADR-0018) Esc cancels the drag instead.
+    // Capture phase, so it runs before the shortcuts. During a row drag (ADR-0018) Esc cancels the drag instead.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || rowDragOn()) return
       e.stopPropagation()
@@ -31,6 +30,11 @@ export function Dialog({ title, onClose, children, className }: { title: string;
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
+}
+
+/** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
+export function Dialog({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+  useEscape(onClose)
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-label={title}>
@@ -145,11 +149,14 @@ export function PlayerScreenDialog({
   model,
   status,
   dispatch,
+  onFogEdge,
   onClose,
 }: {
   model: DmScreenModel
   status: AppStatus | null
   dispatch: Dispatch
+  /** Opens the Fog Edge and Backdrop menu instead. */
+  onFogEdge: () => void
   onClose: () => void
 }) {
   const { display, gridOverlay } = model
@@ -282,6 +289,9 @@ export function PlayerScreenDialog({
         <input type="checkbox" checked={gridOverlay.player} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'player', visible: e.target.checked })} />
         Grid on Player Screen
       </label>
+      <button disabled={!model.map} onClick={onFogEdge} title="How the Fog ends along Areas and Clearings on this Map, and the Backdrop colour. Players see changes after Send.">
+        Fog Edge and Backdrop…
+      </button>
     </Dialog>
   )
 }

@@ -7,7 +7,7 @@ import type { AreaView, DmScreenModel, EffectMarkerView, MapPieceView, Point, Ro
 import type { Dispatch } from '../../../shared/api'
 import { drawsNewArea, drawTarget, panelView } from './contextPanel'
 import { useAsk } from './dialogs'
-import { ColourField, NumberField } from './fields'
+import { NumberField } from './fields'
 import { Panel } from './Panel'
 import { emptySelection, selectAreas, selectMapPiece, selectMarker, type Selection } from './selectTool'
 import { SIZE_NAMES } from './StatBlockView'
@@ -16,7 +16,7 @@ import { drawsShape, isFogTool, MARKER_NAMES, railToolInfo, type Tool } from './
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
 
 /** Marks a sidebar item whose changes players will only see after the next Send. */
-function UnsentTag() {
+export function UnsentTag() {
   return (
     <span className="unsent-tag" title="Players see this after your next Send">
       unsent
@@ -82,7 +82,6 @@ export function ContextPanel(props: ContextPanelProps) {
         <>
           <AreasListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
           <EffectMarkersListPanel model={model} dispatch={dispatch} setSelection={setSelection} />
-          {model.map && <BackdropPanel model={model} dispatch={dispatch} />}
         </>
       )
   }
@@ -558,31 +557,6 @@ function AreasListPanel({ model, dispatch, setSelection }: { model: DmScreenMode
           </li>
         ))}
       </ul>
-    </Panel>
-  )
-}
-
-/** The Backdrop colour past the Map edge, where a revealed Inverse Area reaches; sampled from the Map edge by default. */
-function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
-  const { colour, custom } = model.backdrop
-  return (
-    <Panel title={<>Backdrop {model.unsent.backdrop && <UnsentTag />}</>} label="Backdrop">
-      <p className="muted small">Shown past the Map edge where a revealed Inverse Area reaches, and in gaps between Map Pieces.</p>
-      <div className="row">
-        <label className="field" title="Pick the Backdrop colour">
-          <span>Colour</span>
-          {/* Not a Theme role: the Backdrop is part of the Map, black until the DM picks one, as on the Player Screen. */}
-          <ColourField value={colour ?? '#000000'} onCommit={(next) => dispatch({ type: 'setBackdropColour', colour: next })} />
-        </label>
-        <button
-          onClick={() => dispatch({ type: 'resetBackdropColour' })}
-          disabled={!colour || !custom}
-          title="Sample the average colour of the Map Pieces' outermost Squares again"
-        >
-          Reset
-        </button>
-      </div>
-      {!colour && <p className="muted small">Sampling the Map edge…</p>}
     </Panel>
   )
 }
