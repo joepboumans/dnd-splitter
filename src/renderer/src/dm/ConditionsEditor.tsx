@@ -6,8 +6,8 @@
 import { Bell, Brain, ImageOff, Pencil, X } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { concentrationLabel } from '../../../core/concentration'
-import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type ConditionIconTarget, type CustomCondition, type FiveECondition } from '../../../core/conditions'
-import type { CombatantView, CombatView, ConcentrationView, ConditionView, TurnDuration } from '../../../core/types'
+import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type ConditionIconTarget, type CustomCondition } from '../../../core/conditions'
+import type { CombatantView, CombatView, ConcentrationView, ConditionView, DmScreenModel, TurnDuration } from '../../../core/types'
 import type { Dispatch, LibraryResponse } from '../../../shared/api'
 import { api } from '../api'
 import { BUILT_IN_ICON_BOX, BUILT_IN_ICONS, customLetters } from '../render/conditionIcons'
@@ -93,7 +93,7 @@ export function ConditionChips({ combatant: c, dispatch }: { combatant: Combatan
  * the chosen Combatant's turn, after N Rounds (1: that Combatant's next turn). Set duration gives an existing
  * Concentrating mark that duration, or takes its duration off, without ending it.
  */
-export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant: CombatantView; combat: CombatView; dispatch: Dispatch }) {
+export function ConditionEditor({ combatant: c, combat, fiveEIcons, dispatch }: { combatant: CombatantView; combat: CombatView; fiveEIcons: DmScreenModel['fiveEIcons']; dispatch: Dispatch }) {
   const [tag, setTag] = useState('')
   const [timed, setTimed] = useState(false)
   const [duration, setDuration] = useState<TurnDuration>({ combatantId: c.id, at: 'end', rounds: 1 })
@@ -123,7 +123,7 @@ export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant:
         })}
       </div>
       <CustomConditionBox combatant={c} dispatch={dispatch} ends={ends} />
-      <FiveEIcons />
+      <FiveEIcons icons={fiveEIcons} />
       <div className="row">
         <input value={tag} placeholder="Tag (DM only)" aria-label={`New tag on ${c.name}`} onChange={(e) => setTag(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTag()} />
         <button className="small" onClick={addTag} disabled={!tag.trim()}>
@@ -341,25 +341,13 @@ function IconPreview({ target, icon }: { target: ConditionIconTarget; icon: stri
 
 /**
  * The 5e conditions' Condition Icons (ADR-0032), folded away: each with "Icon…" to upload one in place of the
- * built-in symbol, and, once replaced, "Back to built-in". Kept in the Library, for every Project.
+ * built-in symbol, and, where one is replaced (`icons`, by the Library or the Project), "Back to built-in". Uploads are
+ * kept in the Library, for every Project.
  */
-function FiveEIcons() {
+function FiveEIcons({ icons }: { icons: DmScreenModel['fiveEIcons'] }) {
   const [open, setOpen] = useState(false)
-  const [icons, setIcons] = useState<Partial<Record<FiveECondition, string>>>({})
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    if (!open) return
-    let current = true
-    void api.loadLibrary().then((r) => current && r.ok && setIcons(r.library.fiveEIcons))
-    return () => {
-      current = false
-    }
-  }, [open])
-  const show = (r: LibraryResponse | null) => {
-    if (!r) return
-    if (r.ok) setIcons(r.library.fiveEIcons)
-    setError(r.ok ? null : r.error)
-  }
+  const show = (r: LibraryResponse | null) => r && setError(r.ok ? null : r.error)
   return (
     <details className="five-e-icons" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Condition Icons</summary>

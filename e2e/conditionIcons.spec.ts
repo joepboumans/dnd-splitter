@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -73,4 +73,48 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
 
     await panel.getByRole('button', { name: 'Back to built-in for Prone' }).click()
     for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([['restrained:built-in:2', 'Hexed:upload', 'prone:built-in']])
+
+    // × takes Hexed off the Library's list: its chip keeps the picture, and adding the name again starts with letters.
+    const drawsOnBoth = async (...icons: string[]) => {
+      for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([icons])
+    }
+    await panel.getByRole('button', { name: 'Forget Hexed' }).click()
+    await expect(panel.getByRole('button', { name: 'Forget Hexed' })).toHaveCount(0)
+    await drawsOnBoth('restrained:built-in:2', 'Hexed:upload', 'prone:built-in')
+    await panel.getByRole('button', { name: 'Remove Hexed from Goblin 1' }).click()
+    await box.fill('Hexed')
+    await box.press('Enter')
+    await drawsOnBoth('restrained:built-in:2', 'prone:built-in', 'Hexed:letters')
+
+    // Another, empty Library: the old one's icons are gone from the open Project, and nothing is merged into it.
+    await panel.getByRole('button', { name: 'Icon for Prone' }).click()
+    await drawsOnBoth('restrained:built-in:2', 'prone:upload', 'Hexed:letters')
+    const project = join(folder, 'fight.dndsplit')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+    }, project)
+    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+    const copy = join(folder, 'copy.dndsplit') // the open Project autosaves over the first
+    copyFileSync(project, copy)
+    await pickFile(app, mkdtempSync(join(tmpdir(), 'dnd-splitter-library-')))
+    const customConditions = await dm.evaluate(async () => {
+      const r = await window.dndSplitter.chooseLibraryFolder()
+      return r.ok ? r.library.customConditions : r.error
+    })
+    expect(customConditions).toEqual([])
+    await drawsOnBoth('restrained:built-in:2', 'prone:built-in', 'Hexed:letters')
+
+    // The Project's own replaced icon, which this Library lacks, can go back to the built-in one too.
+    await pickFile(app, copy)
+    await dm.evaluate(() => window.dndSplitter.openProject())
+    await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:upload', 'Hexed:letters']])
+    const row = tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name')
+    if (!(await panel.isVisible())) await row.click()
+    if (!(await panel.getByText('Condition Icons', { exact: true }).isVisible())) await panel.getByRole('button', { name: 'Conditions of Goblin 1' }).click()
+    const back = panel.getByRole('button', { name: 'Back to built-in for Prone' })
+    if (!(await back.isVisible())) await panel.getByText('Condition Icons', { exact: true }).click()
+    await expect(panel.getByRole('listitem').filter({ has: dm.getByRole('button', { name: 'Back to built-in for Prone' }) }).locator('img.condition-icon-preview')).toBeVisible()
+    await back.click()
+    await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:built-in', 'Hexed:letters']])
+    await expect(back).toHaveCount(0)
   }))

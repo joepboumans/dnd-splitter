@@ -127,3 +127,77 @@ describe('Condition Icons in the Project (format 19)', () => {
     expect(opened.dmModel().tokens[0].marks!.conditions.map((c) => c.icon)).toEqual([conditionIconId(PRONE), conditionIconId(mine)])
   })
 })
+
+describe('Library and Project icons stay apart', () => {
+  const MINE = fakeWebp(128, 128, 9)
+  const OTHER_LIBRARY = fakeWebp(128, 128, 10)
+  const hexed = { kind: 'custom', name: 'Hexed' } as const
+  const prone = { kind: '5e', condition: 'prone' } as const
+
+  /** A Project opened with its own Hexed and Prone icons, both on its Goblin, after Poisoned. */
+  function opened() {
+    const { session, combatantId } = fight()
+    session.setConditionIcon(hexed, HEX)
+    session.setConditionIcon(prone, PRONE)
+    session.dispatch({ type: 'addCondition', combatantId, condition: 'poisoned' })
+    session.dispatch({ type: 'addCondition', combatantId, condition: 'prone' })
+    session.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
+    return { session: Session.load(session.save()), combatantId }
+  }
+  const icons = (session: Session) => dmIcons(session).map((c) => c.icon)
+
+  it("another Library's icons replace the old Library's, and the Project's own come back where it has none", () => {
+    const { session } = opened()
+    session.useLibraryConditionIcons([{ target: hexed, image: MINE }, { target: { kind: '5e', condition: 'poisoned' }, image: MINE }])
+    expect(icons(session)).toEqual([conditionIconId(MINE), conditionIconId(PRONE), conditionIconId(MINE)])
+
+    session.useLibraryConditionIcons([{ target: prone, image: OTHER_LIBRARY }])
+    expect(icons(session)).toEqual([undefined, conditionIconId(OTHER_LIBRARY), conditionIconId(HEX)])
+    const files = filesOf(session.save()).filter((f) => f.startsWith('condition-icons/'))
+    expect(files).toEqual([`condition-icons/${conditionIconId(HEX)}.webp`, `condition-icons/${conditionIconId(OTHER_LIBRARY)}.webp`].sort())
+  })
+
+  it("an icon set this session is the Library's, so it goes with it; one taken off takes the Project's too", () => {
+    const { session } = opened()
+    session.setConditionIcon(hexed, MINE)
+    session.setConditionIcon(prone, null)
+    expect(icons(session)).toEqual([undefined, undefined, conditionIconId(MINE)])
+    session.useLibraryConditionIcons([])
+    expect(icons(session)).toEqual([undefined, undefined, conditionIconId(HEX)])
+  })
+
+  it('tells the DM Screen which 5e icons are replaced now, by the Library or the Project', () => {
+    const { session } = opened()
+    expect(session.dmModel().fiveEIcons).toEqual({ prone: conditionIconId(PRONE) })
+    session.useLibraryConditionIcons([{ target: { kind: '5e', condition: 'blinded' }, image: MINE }])
+    expect(session.dmModel().fiveEIcons).toEqual({ blinded: conditionIconId(MINE), prone: conditionIconId(PRONE) })
+    session.setConditionIcon(prone, null)
+    expect(session.dmModel().fiveEIcons).toEqual({ blinded: conditionIconId(MINE) })
+  })
+
+  it('forgets a removed Custom Condition no Combatant uses, so its name starts again with two letters', () => {
+    const { session, combatantId } = fight()
+    session.setConditionIcon(hexed, HEX)
+    session.forgetCustomCondition('HEXED')
+    session.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
+    expect(icons(session)).toEqual([undefined])
+    expect(session.customConditions()).toEqual([{ name: 'Hexed' }])
+  })
+
+  it("keeps a removed Custom Condition's image while a chip uses it, and forgets it after", () => {
+    const { session, combatantId } = fight()
+    session.setConditionIcon(hexed, HEX)
+    const conditionId = session.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed' } }).createdId!
+    session.forgetCustomCondition('Hexed')
+    session.useLibraryConditionIcons([])
+    expect(icons(session)).toEqual([conditionIconId(HEX)])
+    expect(icons(Session.load(session.save()))).toEqual([conditionIconId(HEX)])
+
+    session.dispatch({ type: 'removeCondition', conditionId })
+    session.dispatch({ type: 'undo' })
+    expect(icons(session)).toEqual([conditionIconId(HEX)]) // the same chip is back, with its image
+    session.dispatch({ type: 'removeCondition', conditionId })
+    session.dispatch({ type: 'addCondition', combatantId, custom: { name: 'hexed' } })
+    expect(icons(session)).toEqual([undefined])
+  })
+})

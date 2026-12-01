@@ -29,7 +29,7 @@ import { moveBlock } from './dragOrder'
 import { addMove, stepMovement, takingTurn } from './movement'
 import { contentId, mapImageId } from './contentId'
 import { concentrationLabel, concentrationOf, concentrationSaveDc, oneMarkEach, withoutOffersOf, withoutSaves, type Concentration, type ConcentrationNotice } from './concentration'
-import { conditionIconId, conditionIconKey, conditionIconTargets, conditionLabel, conditionName, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type ConditionIconTarget, type CustomCondition, type FiveECondition } from './conditions'
+import { conditionIconId, conditionIconKey, conditionIconTargets, conditionLabel, conditionName, customConditionKey, FIVE_E_CONDITIONS, fiveELabel, isFiveECondition, playerCondition, type Condition, type ConditionIconTarget, type CustomCondition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { PingList, pointClearOfFog } from './ping'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
@@ -574,10 +574,14 @@ export class Session {
   private statBlocks = new Map<string, ProjectStatBlock>()
   /**
    * Uploaded Condition Icons (ADR-0032): their 128 px WebP bytes by id, and the icon each target uses, by
-   * `conditionIconKey`. Set from the Library and the opened Project, never by undo; saving keeps those in use.
+   * `conditionIconKey`: the Library's on this computer, which win, and the opened Project's own. Never changed by undo;
+   * saving keeps those in use.
    */
   private conditionIcons = new Map<string, Uint8Array>()
-  private iconChoices = new Map<string, string>()
+  private libraryIcons = new Map<string, string>()
+  private projectIcons = new Map<string, string>()
+  /** Keys of removed Custom Conditions whose chips keep their image until the name is added with none left. */
+  private forgottenIcons = new Set<string>()
   /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
   private recentSpells: string[] = []
   /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
@@ -821,7 +825,7 @@ export class Session {
     // An icon whose image is missing from the file falls back to the built-in icon or the two letters.
     for (const { target, icon } of conditionIconTargets(state.customConditions, state.fiveEIcons)) {
       const image = conditionIcons[icon]
-      if (image) session.setConditionIcon(target, image)
+      if (image) session.projectIcons.set(conditionIconKey(target), session.keepIconImage(image))
     }
     for (const t of [...session.prep.maps.flatMap((m) => m.tokens), ...sents.flatMap((s) => s.tokens)]) {
       if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
@@ -851,23 +855,54 @@ export class Session {
   /**
    * Draws `image`, a 128 px WebP, as the Condition Icon of a Custom Condition or in place of a 5e condition's built-in
    * icon (ADR-0032), on every Token that has it, on both screens; null goes back to the built-in icon or the two
-   * letters. Not undoable and not an Unsent Change: the icons follow the Library, and the Combat Tracker is live.
+   * letters. Not undoable and not an Unsent Change: the icons follow the Library, and the Combat Tracker is live. An
+   * icon set here is the Library's, so it goes when another Library is chosen; null takes off the Project's own too.
    */
   setConditionIcon(target: ConditionIconTarget, image: Uint8Array | null) {
     const key = conditionIconKey(target)
-    if (!image) return void this.iconChoices.delete(key)
-    if (!isWebp(image)) throw new Error('A Condition Icon must be WebP')
-    const id = conditionIconId(image)
-    if (!this.conditionIcons.has(id)) this.conditionIcons.set(id, new Uint8Array(image))
-    this.iconChoices.set(key, id)
+    if (image) return void this.libraryIcons.set(key, this.keepIconImage(image))
+    this.libraryIcons.delete(key)
+    this.projectIcons.delete(key)
   }
 
   /**
-   * The Library's icons (ADR-0032, as ADR-0025 does for descriptions): on this computer each one wins over the opened
-   * Project's for the same target; the Project's stays where the Library has none.
+   * The Library's icons (ADR-0032, as ADR-0025 does for descriptions), in place of any Library's used before: on this
+   * computer each one wins over the opened Project's for the same target; the Project's is used where it has none.
    */
   useLibraryConditionIcons(icons: { target: ConditionIconTarget; image: Uint8Array }[]) {
-    for (const { target, image } of icons) this.setConditionIcon(target, image)
+    this.libraryIcons.clear()
+    for (const { target, image } of icons) if (isWebp(image)) this.setConditionIcon(target, image)
+  }
+
+  /**
+   * A Custom Condition was taken off the Library's list: its icon is forgotten once no Combatant uses it. Until then it
+   * is the Project's own, so the chips keep it.
+   */
+  forgetCustomCondition(name: string) {
+    const target = { kind: 'custom' as const, name }
+    const key = conditionIconKey(target)
+    const icon = this.iconOf(target)
+    if (!icon) return
+    this.libraryIcons.delete(key)
+    this.projectIcons.set(key, icon)
+    this.forgottenIcons.add(key)
+    this.dropForgottenIcon(key)
+  }
+
+  /** Drops a removed Custom Condition's icon if no Combatant uses it now. */
+  private dropForgottenIcon(key: string) {
+    if (!this.forgottenIcons.has(key)) return
+    if (this.prep.combat?.conditions?.some((c) => c.kind === 'custom' && conditionIconKey(c) === key)) return
+    this.forgottenIcons.delete(key)
+    this.projectIcons.delete(key)
+  }
+
+  /** Holds an uploaded icon's image, and gives its id. */
+  private keepIconImage(image: Uint8Array): string {
+    if (!isWebp(image)) throw new Error('A Condition Icon must be WebP')
+    const id = conditionIconId(image)
+    if (!this.conditionIcons.has(id)) this.conditionIcons.set(id, new Uint8Array(image))
+    return id
   }
 
   /** An uploaded Condition Icon's WebP bytes, for renderers to load, or null if the Session has none by that id. */
@@ -877,7 +912,16 @@ export class Session {
 
   /** The uploaded icon drawn for a target, or null for the built-in icon or the two letters. */
   private iconOf(target: ConditionIconTarget): string | null {
-    return this.iconChoices.get(conditionIconKey(target)) ?? null
+    const key = conditionIconKey(target)
+    return this.libraryIcons.get(key) ?? this.projectIcons.get(key) ?? null
+  }
+
+  /** The uploads drawn in place of built-in 5e icons, by condition. */
+  private fiveEIcons(): Partial<Record<FiveECondition, string>> {
+    return Object.fromEntries(FIVE_E_CONDITIONS.flatMap((condition) => {
+      const icon = this.iconOf({ kind: '5e', condition })
+      return icon ? [[condition, icon]] : []
+    }))
   }
 
   /** A Token Image's WebP bytes, for renderers to load, or null if the Project has no image with that id. */
@@ -1707,6 +1751,7 @@ export class Session {
       pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
       recentSpells: [...this.recentSpells],
+      fiveEIcons: this.fiveEIcons(),
       mapPixelsNeeded: [...this.shownImageIds()].filter((id) => !this.mapPixels.has(id)),
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
@@ -2214,6 +2259,7 @@ export class Session {
       if (has) throw new Error(`Already ${conditionLabel(has)}`)
       const description = command.custom.description?.trim()
       const copy: CustomCondition = { name, ...(description ? { description } : {}) }
+      this.dropForgottenIcon(conditionIconKey({ kind: 'custom', name }))
       condition = { ...base, kind: 'custom', ...copy }
     } else {
       const tag = command.tag?.trim()

@@ -457,7 +457,7 @@ export interface TokenMarks {
   /** In the turn being taken. */
   active: boolean
   health: HealthMark | null
-  /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
+  /** Set while it is Concentrating: a ring with the word CONCENTRATION, never the spell or its duration. */
   concentrating?: true
   /** Its 5e and Custom Conditions, in the order added, one Condition Icon each (#193); never a Tag. Unset when none. */
   conditions?: TokenConditionMark[]
@@ -694,8 +694,8 @@ export interface StripCombatantView {
   /** A Dead monster, greyed until the DM removes it. */
   dead: boolean
   /**
-   * The 5e conditions and the Custom Conditions players see (ADR-0025), each written out as one line with when it ends
-   * (ADR-0027); never free-text tags.
+   * The 5e conditions and the Custom Conditions players see (ADR-0025), each one line: its Condition Icon, name and
+   * turns left (ADR-0032); never free-text tags.
    */
   conditions: StripConditionView[]
   /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
@@ -842,6 +842,8 @@ export interface DmScreenModel {
   lairActions: LairActionView[]
   /** The names of the Spells most recently placed from the Spell search in this Project, most recent first (ADR-0022). */
   recentSpells: string[]
+  /** The uploaded Condition Icons drawn in place of built-in ones now, the Library's or the Project's (ADR-0032). */
+  fiveEIcons: Partial<Record<FiveECondition, string>>
   /** The Map Piece images the Session has no pixels for yet; the DM Screen then provides them (provideMapPixels). */
   mapPixelsNeeded: string[]
   canUndo: boolean

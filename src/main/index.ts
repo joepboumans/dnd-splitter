@@ -584,11 +584,19 @@ function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse 
  */
 function takeInLibrary(opened: Session) {
   try {
-    const store = libraryStore()
-    store.mergeCustomConditions(opened.customConditions(), (icon) => opened.conditionIconBytes(icon))
-    opened.useLibraryConditionIcons(store.conditionIcons())
+    libraryStore().mergeCustomConditions(opened.customConditions(), (icon) => opened.conditionIconBytes(icon))
   } catch {
     // The Library reports its own error when the DM opens it.
+  }
+  useLibraryIcons(opened)
+}
+
+/** The Library's Condition Icons win over the Project's; an unusable Library has none. */
+function useLibraryIcons(target: Session) {
+  try {
+    target.useLibraryConditionIcons(libraryStore().conditionIcons())
+  } catch {
+    target.useLibraryConditionIcons([])
   }
 }
 
@@ -615,8 +623,8 @@ function registerLibraryIpc() {
         ensureLibraryFolder(picked.filePaths[0])
         settings.libraryFolder = picked.filePaths[0]
         writeSettings(settingsPath(), settings)
-        takeInLibrary(session)
-        broadcast()
+        useLibraryIcons(session)
+        changed()
       }
       return { ok: true, library: libraryStore().load() }
     }),
@@ -711,7 +719,12 @@ function registerLibraryIpc() {
   )
   ipcMain.handle(IPC.addCustomCondition, (_event, entry: unknown) => libraryChange((store) => store.addCustomCondition(entry)))
   ipcMain.handle(IPC.updateCustomCondition, (_event, name: string, description: string) => libraryChange((store) => store.updateCustomCondition(name, description)))
-  ipcMain.handle(IPC.deleteCustomCondition, (_event, name: string) => libraryChange((store) => store.deleteCustomCondition(name)))
+  ipcMain.handle(IPC.deleteCustomCondition, (_event, name: string) => 
+    libraryChange((store) => {
+      store.deleteCustomCondition(name)
+      session.forgetCustomCondition(String(name))
+    }),
+  )
   ipcMain.handle(IPC.pickConditionIcon, async (): Promise<PickedBytesResponse> => {
     try {
       const picked = await dialog.showOpenDialog(dmWindow!, {
