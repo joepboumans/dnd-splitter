@@ -123,9 +123,9 @@ _Avoid_: Hole, painted fog, explored area, revealed patch
 The animated dark mist covering every part of the Map that is in neither a revealed Area nor a Clearing. It is opaque on the Player Screen and a translucent tint on the DM Screen.
 _Avoid_: Fog of war, mask, black-out
 
-**Soft Edge**:
-The narrow band along the edge of an Area or a Clearing where the Fog thins out instead of stopping at a hard line.
-_Avoid_: Feather, blur, glow, fade (the reveal animation)
+**Fog Edge**:
+How the Fog ends along an Area or a Clearing that players see. It only ever reaches inward, over what is revealed, and never thins the Fog over hidden Map (ADR-0033). Each Map has its own, made of a style (**Plain**, **Ragged**, **Curling mist** or **Tendrils**), a softness that applies to every style, and a reach; it waits for Send. It is only a look: what players count as seeing follows the outlines of Areas and Clearings. The Map edge has none.
+_Avoid_: Soft Edge (its old name), feather, blur, glow, fade (the reveal animation)
 
 ## Tokens
 
