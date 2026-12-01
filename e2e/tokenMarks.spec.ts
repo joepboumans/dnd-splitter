@@ -41,7 +41,11 @@ test('Token marks: the DM sees the turn halo, both screens show Wounds live, pla
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('-4')
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })
-    // Both screens draw its Wounds (no badge any more).
+    // Both screens draw its Wounds and no Bloodied or Looking Rough badge: no other mark is drawn.
+    // The two unnamed Graphics are the disc and its edge.
+    const labels = (page: typeof dm) => page.evaluate(() => window.__tokenLayer!.inspect().labels.sort())
+    await expect.poll(() => labels(dm)).toEqual(['Graphics', 'Graphics', 'hpRing', 'label', 'marks', 'turn', 'wounds'])
+    await expect.poll(() => labels(player)).toEqual(['Graphics', 'Graphics', 'label', 'marks', 'turn', 'wounds'])
     const tokenId = await player.evaluate(() => window.__playerModel!.tokens[0].id)
     await expect.poll(() => wounds(player)).toEqual({ [tokenId]: 'Bloodied' })
     await expect.poll(() => wounds(dm)).toEqual({ [tokenId]: 'Bloodied' })
