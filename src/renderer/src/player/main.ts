@@ -163,6 +163,7 @@ async function start() {
       fog.setSquareSize(model.calibration.pixelsPerSquare)
       fog.update(model.areas)
       fog.setClearings(model.clearings)
+      fog.setFogEdge(model.fogEdge)
       grid.visible = model.gridOverlay
       if (model.gridOverlay) drawGrid(grid, model.calibration, map, 0xffffff, 0.35)
       fog.setBackdrop(model.backdropColour, model.gridOverlay ? { calibration: model.calibration, colour: 0xffffff, alpha: 0.35 } : null)

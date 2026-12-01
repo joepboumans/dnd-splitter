@@ -13,7 +13,7 @@ function withMap() {
 const PLAIN: FogEdge = { style: 'plain', softness: 0.03, reach: 0.3, speed: 1, density: 1 }
 
 describe('Fog Edge', () => {
-  it('is a Plain edge as narrow as the old Soft Edge on a Map with none of its own', () => {
+  it('is a Plain edge on a Map with none of its own', () => {
     const session = withMap()
     expect(session.dmModel().fogEdge).toEqual(PLAIN)
     expect(session.playerModel()!.fogEdge).toEqual(PLAIN)

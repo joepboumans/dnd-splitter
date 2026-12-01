@@ -1,7 +1,7 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js'
 import { PING_MS } from '../../../core/ping'
 import { isTableScale, zoomLabel } from '../../../core/playerZoom'
-import type { DmScreenModel, Point, Rect, SquarePosition } from '../../../core/types'
+import type { DmScreenModel, FogEdge, Point, Rect, SquarePosition } from '../../../core/types'
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
@@ -92,6 +92,7 @@ export class MapView {
   private placingEffect: PlacingEffect | null = null
   /** The Fog brush's radius in feet. */
   private fogBrushFt = FOG_BRUSH_FT.start
+  private fogEdgePreview: FogEdge | null = null
   /** The last pointer move over the Map, so Shift pressed or let go without a move still reaches the Tool. */
   private lastInput: ReturnType<MapView['input']> | null = null
   /** What `drawClearings` last gave the Fog. */
@@ -292,6 +293,17 @@ export class MapView {
     this.drawOverlays()
   }
 
+  /** The Fog Edge being dragged out in its menu, shown instead of the Map's own; null: none. */
+  setFogEdgePreview(edge: FogEdge | null) {
+    this.fogEdgePreview = edge
+    this.drawFogEdge()
+  }
+
+  private drawFogEdge() {
+    const edge = this.fogEdgePreview ?? this.model?.fogEdge
+    if (this.ready && edge) this.fog.setFogEdge(edge)
+  }
+
   setSelection(selection: Selection) {
     this.selection = selection
     this.redraw()
@@ -379,6 +391,7 @@ export class MapView {
       this.fog.setSquareSize(calibration.pixelsPerSquare)
       this.fog.update(this.model.areas.map((a) => ({ id: a.id, fogged: !a.revealed, inverse: a.inverse, polygons: a.shapes.map((s) => s.points) })))
       this.drawClearings()
+      this.drawFogEdge()
       this.grid.visible = this.model.gridOverlay.dm || !!this.tool.showsGrid
       drawGrid(this.grid, calibration, map, 0xffffff, 0.3)
       this.fog.setBackdrop(this.model.backdrop.colour, this.grid.visible ? { calibration, colour: 0xffffff, alpha: 0.3 } : null)
