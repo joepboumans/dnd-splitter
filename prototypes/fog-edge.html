@@ -42,7 +42,7 @@
   <label>Softness <input type="range" id="soft" min="0" max="0.5" step="0.01"> <b id="softOut"></b></label>
   <label>Reach <input type="range" id="width" min="0" max="0.5" step="0.01"> <b id="widthOut"></b></label>
   <label>Speed <input type="range" id="speed" min="0" max="3" step="0.1"> <b id="speedOut"></b></label>
-  <label>Density (Tendrils) <input type="range" id="density" min="0" max="1" step="0.05"> <b id="densityOut"></b></label>
+  <label>Density (Tendrils) <input type="range" id="density" min="0.1" max="3" step="0.1"> <b id="densityOut"></b></label>
   <span>Map: <span class="seg" id="scene"><button data-v="rooms">Rooms and corridors</button><button data-v="inverse">Inverse Area</button><button data-v="clearings">Clearings</button></span></span>
   <span>Player Zoom: <span class="seg" id="zoom"><button data-v="1">Whole Map</button><button data-v="2">2×</button></span></span>
   <button class="act" id="room">Reveal the east room</button>
@@ -69,7 +69,7 @@ const VARIANTS = {
 }
 const KEYS = Object.keys(VARIANTS)
 const params = new URLSearchParams(location.search)
-const s = { variant: KEYS.includes(params.get('variant')) ? params.get('variant') : 'ragged', width: {}, soft: 0.2, density: 0.6, speed: 1, scene: 'rooms', zoom: 1, room: false, strokes: [], notes: '' }
+const s = { variant: KEYS.includes(params.get('variant')) ? params.get('variant') : 'ragged', width: {}, soft: 0.2, density: 1, speed: 1, scene: 'rooms', zoom: 1, room: false, strokes: [], notes: '' }
 for (const k of KEYS) s.width[k] = VARIANTS[k].reach
 
 // --- What is revealed, and how far each point is from the Fog -------------------------------------------------------
@@ -205,7 +205,7 @@ class Screen {
     const gl = this.gl, { width, height } = this.canvas, z = this.dm || whole ? 1 : s.zoom
     gl.viewport(0, 0, width, height)
     gl.uniform4f(this.u('uView'), z === 1 ? 0 : 0.02, z === 1 ? 0 : 0.1, 1 / z, 1 / z)
-    gl.uniform1f(this.u('uWidth'), s.width[variant]); gl.uniform1f(this.u('uSoft'), s.soft); gl.uniform1f(this.u('uDensity'), s.density); gl.uniform1f(this.u('uTime'), this.dm ? 0 : clock)
+    gl.uniform1f(this.u('uWidth'), s.width[variant]); gl.uniform1f(this.u('uSoft'), s.soft); gl.uniform1f(this.u('uDensity'), 1 - Math.exp(-0.916 * s.density)) /* 1.0 is round 2's 0.6 */; gl.uniform1f(this.u('uTime'), this.dm ? 0 : clock)
     gl.uniform1f(this.u('uMist'), time)
     gl.uniform1f(this.u('uDm'), this.dm ? 1 : 0); gl.uniform1f(this.u('uPlain'), plain); gl.uniform1f(this.u('uMix'), mix)
     gl.uniform1f(this.u('uPxScale'), 1200 / width * 1.4); gl.uniform1i(this.u('uStyle'), KEYS.indexOf(variant))
@@ -262,7 +262,7 @@ function show() {
   $('blurb').textContent = VARIANTS[s.variant].blurb; $('vlabel').textContent = VARIANTS[s.variant].name
   for (const k of ['soft', 'speed', 'density']) $(k).value = s[k]
   $('width').value = w; $('width').disabled = ['today', 'none'].includes(s.variant); $('density').disabled = s.variant !== 'tendrils'; $('speed').disabled = !['curl', 'tendrils'].includes(s.variant)
-  $('softOut').textContent = s.soft.toFixed(2); $('widthOut').textContent = w.toFixed(2); $('speedOut').textContent = s.speed.toFixed(1) + '×'; $('densityOut').textContent = s.density.toFixed(2)
+  $('softOut').textContent = s.soft.toFixed(2); $('widthOut').textContent = w.toFixed(2); $('speedOut').textContent = s.speed.toFixed(1) + '×'; $('densityOut').textContent = s.density.toFixed(1)
   for (const k of ['scene', 'zoom']) for (const b of $(k).children) b.classList.toggle('on', b.dataset.v === String(s[k]))
   $('room').textContent = s.room ? 'Hide the east room' : 'Reveal the east room'
   const deep = w + s.soft
