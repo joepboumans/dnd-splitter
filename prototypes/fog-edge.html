@@ -1,0 +1,281 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. For issue #183 "Fog edge styles": which Fog Edge styles, what default and what widest width?
+  ?variant=today|soft|ragged|curl|tendrils (bottom bar or ← →). Open in a browser; no build step, nothing is saved.
+  Settled before this: the edge only creeps INWARD (hidden Map is never thinned, see "Leak check"), the DM Screen shows it
+  still, the Map edge stays crisp, reveals fade over 1 s and hides are instant.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fog Edge Prototype</title>
+<style>
+  :root { --bg: #1b1d22; --panel: #262a31; --text: #e8e6e1; --muted: #9aa0a8; --accent: #24489a; --pill: #f4f1ea; --pill-text: #15171b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; padding: 12px 16px 90px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 10px; color: var(--muted); max-width: 1000px; min-height: 2.8em; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel); padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; }
+  .seg { display: inline-flex; border-radius: 6px; overflow: hidden; border: 1px solid var(--muted); }
+  .seg button { background: transparent; color: var(--text); border: 0; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .act { background: transparent; color: var(--text); border: 1px solid var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .screens { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .screens.big { grid-template-columns: 1fr; }
+  .screens.big .dm { display: none; }
+  @media (max-width: 800px) { .screens { grid-template-columns: 1fr; } }
+  .screens h2 { font-size: 13px; margin: 0 0 4px; color: var(--muted); font-weight: 600; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 4px; touch-action: none; }
+  #dm { cursor: crosshair; }
+  #state { margin-top: 10px; font: 12px/1.5 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; background: var(--panel); padding: 8px 12px; border-radius: 8px; }
+  .switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; background: var(--pill); color: var(--pill-text); border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  .switcher button { background: transparent; color: inherit; border: 0; font-size: 18px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .switcher span { padding: 0 10px; font-weight: 600; white-space: nowrap; min-width: 160px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>Fog Edge: four styles, one width</h1>
+<p class="lead" id="blurb"></p>
+<div class="controls">
+  <label>Width <input type="range" id="width" min="0" max="1" step="0.01"> <b id="widthOut"></b></label>
+  <span>Movement: <span class="seg" id="speed"><button data-v="0.5">Calm</button><button data-v="1">Normal</button><button data-v="2">Lively</button></span></span>
+  <span>Map: <span class="seg" id="scene"><button data-v="rooms">Rooms and corridors</button><button data-v="inverse">Inverse Area</button><button data-v="clearings">Clearings</button></span></span>
+  <span>Player Zoom: <span class="seg" id="zoom"><button data-v="1">Whole Map</button><button data-v="2">2×</button></span></span>
+  <button class="act" id="room">Reveal the east room</button>
+  <button class="act" id="big">Player Screen only</button>
+  <button class="act" id="leak">Leak check</button>
+  <button class="act" id="measure">Measure frame time</button>
+</div>
+<div class="screens" id="screens">
+  <div class="dm"><h2>DM Screen (still). Drag clears Fog, Shift+drag fogs back.</h2><canvas id="dm" width="1200" height="800"></canvas></div>
+  <div><h2>Player Screen</h2><canvas id="pl" width="1200" height="800"></canvas></div>
+</div>
+<div id="state"></div>
+<div class="switcher"><button id="prev" aria-label="Previous variant">←</button><span id="vlabel"></span><button id="next" aria-label="Next variant">→</button></div>
+
+<script src="demo-map.js"></script>
+<script>
+const { SQ, W, H } = DEMO_MAP
+const VARIANTS = {
+  today: { name: 'Today (reference)', start: 0.03, blurb: "Today: the app's Soft Edge, 3% of a Square and centred on the outline, so half of it thins the Fog over hidden Map. Widen it and run the leak check to see why the others only creep inward." },
+  soft: { name: 'Soft', start: 0.15, blurb: 'Soft: a plain fade inward. Width 0 is a hard line.' },
+  ragged: { name: 'Ragged', start: 0.4, blurb: 'Ragged: an uneven mist edge that stands still.' },
+  curl: { name: 'Curling mist', start: 0.5, blurb: 'Curling mist: the uneven edge slowly rolls and curls.' },
+  tendrils: { name: 'Tendrils', start: 0.8, blurb: 'Tendrils: a thin base of mist with wisps reaching much further in, then drawing back.' },
+}
+const KEYS = Object.keys(VARIANTS)
+const params = new URLSearchParams(location.search)
+const s = { variant: KEYS.includes(params.get('variant')) ? params.get('variant') : 'soft', width: {}, speed: 1, scene: 'rooms', zoom: 1, room: false, strokes: [], notes: '' }
+for (const k of KEYS) s.width[k] = VARIANTS[k].start
+
+// --- What is revealed, and how far each point is from the Fog -------------------------------------------------------
+const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * SQ, y * SQ)); g.closePath(); g.fill() }
+const rect = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+function paintRevealed(g) {
+  g.globalCompositeOperation = 'source-over'
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'
+  if (s.scene === 'rooms') {
+    poly(g, rect(2, 3, 8, 6)); poly(g, rect(12, 4, 6, 5)) // rooms
+    poly(g, rect(10, 6, 2, 1)); poly(g, rect(5, 9, 1, 4)) // 1-Square corridors
+    poly(g, [[2, 13], [9, 12], [12, 15], [10, 19], [4, 18]]) // a cave
+    poly(g, rect(0, 10, 2, 4)); poly(g, rect(2, 11, 3, 1)) // touches the Map edge
+    poly(g, rect(18, 6.5, 4, 0.5)) // a half-Square crawlway
+  } else if (s.scene === 'inverse') {
+    g.fillRect(0, 0, W, H); g.fillStyle = '#000'
+    poly(g, rect(11, 3, 8, 6)); poly(g, [[4, 12], [9, 11], [11, 15], [6, 17]]); g.fillStyle = '#fff'
+  } else {
+    for (const [x, y, r] of [[4, 5, 2], [6, 6, 1.5], [7, 8, 1], [8, 9.5, 1], [10, 10, 2.2], [16, 6, 3], [20, 13, 2.5], [18, 12, 1.2], [26, 4, 0.5]]) { g.beginPath(); g.arc(x * SQ, y * SQ, r * SQ, 0, 7); g.fill() }
+  }
+  if (s.room) { g.fillStyle = '#fff'; poly(g, rect(22, 4, 6, 6)) }
+  g.lineCap = g.lineJoin = 'round'; g.lineWidth = SQ * 1.5
+  for (const stroke of s.strokes) {
+    g.strokeStyle = stroke.fog ? '#000' : '#fff'; g.beginPath()
+    stroke.pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.lineTo(stroke.pts.at(-1)[0] + 0.01, stroke.pts.at(-1)[1]); g.stroke()
+  }
+}
+/** Squared distance from each pixel to the nearest pixel where `at` is true (Felzenszwalb and Huttenlocher). */
+function edt(at) {
+  const INF = 1e12, out = new Float64Array(W * H), n = Math.max(W, H)
+  const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1)
+  const line = (len) => {
+    let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF
+    for (let q = 1; q < len; q++) {
+      let x = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k])
+      while (x <= z[k]) { k--; x = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]) }
+      v[++k] = q; z[k] = x; z[k + 1] = INF
+    }
+    k = 0
+    for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) ** 2 + f[v[k]] }
+  }
+  for (let x = 0; x < W; x++) { for (let y = 0; y < H; y++) f[y] = at(y * W + x) ? 0 : 1e9; line(H); for (let y = 0; y < H; y++) out[y * W + x] = d[y] }
+  for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) f[x] = out[y * W + x]; line(W); for (let x = 0; x < W; x++) out[y * W + x] = d[x] }
+  return out
+}
+const maskG = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true })
+let revealed = null, fieldMs = 0
+/** Signed distance to the Fog in Squares: above 0 inside what is revealed. Never past the first pixel inside it. */
+function field() {
+  const t0 = performance.now()
+  paintRevealed(maskG)
+  const px = maskG.getImageData(0, 0, W, H).data
+  revealed = new Uint8Array(W * H)
+  for (let i = 0; i < W * H; i++) revealed[i] = px[i * 4] === 255 ? 1 : 0
+  const inside = edt((i) => !revealed[i]), outside = edt((i) => revealed[i])
+  const out = new Float32Array(W * H)
+  for (let i = 0; i < W * H; i++) out[i] = Math.max(-4, Math.min(4, (revealed[i] ? Math.sqrt(inside[i]) - 1 : -Math.sqrt(outside[i])) / SQ))
+  fieldMs = performance.now() - t0
+  return out
+}
+
+// --- Drawing --------------------------------------------------------------------------------------------------------
+const VERT = `#version 300 es
+in vec2 p; out vec2 uv; uniform vec4 uView; uniform float uFlip;
+void main() { vec2 q = p * 0.5 + 0.5; uv = uView.xy + vec2(q.x, 1.0 - q.y) * uView.zw; gl_Position = vec4(p, 0.0, 1.0); }`
+const FRAG = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform sampler2D uMap, uField, uFrom;
+uniform float uMix, uWidth, uTime, uDm, uPxScale; uniform int uStyle; uniform vec2 uSize; uniform float uPlain;
+// Integer hash, not the app's float one (mistFilter.ts): through D3D12 that one leaves square seams in the mist.
+float hash(vec2 p) { uvec2 q = uvec2(ivec2(p)) * uvec2(1597334677u, 3812015801u); uint n = (q.x ^ q.y) * 1597334677u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; return float(n >> 8) / 16777216.0; }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
+float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; } return v; }
+float fbm3(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 3; i++) { v += a * noise(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; } return v / 0.875; }
+// How much Fog covers a point d Squares inside what is revealed; m is its place on the Map in Squares.
+float cover(float d, vec2 m) {
+  if (uStyle == 0) return uWidth <= 0.0 ? step(d, 0.0) : 1.0 - smoothstep(-uWidth, uWidth, d);
+  if (d <= 0.0) return 1.0; // never over hidden Map
+  if (uWidth <= 0.0 || d >= uWidth) return 0.0;
+  float x = d / uWidth;
+  if (uStyle == 1) return 1.0 - smoothstep(0.0, 1.0, x);
+  if (uStyle == 2) { float n = smoothstep(0.25, 0.75, fbm3(m * 1.6)); float a = n * 0.7; return 1.0 - smoothstep(a, a + 0.3, x); }
+  float t = uTime;
+  if (uStyle == 3) {
+    vec2 w = vec2(fbm3(m * 1.1 + vec2(t * 0.16, -t * 0.10)), fbm3(m * 1.1 + vec2(-t * 0.12, t * 0.14) + 5.2));
+    float n = smoothstep(0.25, 0.75, fbm3(m * 1.5 + 2.2 * w + vec2(t * 0.06, t * 0.04)));
+    float a = n * 0.7; return 1.0 - smoothstep(a, a + 0.3, x);
+  }
+  vec2 w = vec2(fbm3(m * 0.9 + t * 0.10), fbm3(m * 0.9 - t * 0.08 + 7.7)) - 0.5;
+  float ridge = 1.0 - abs(2.0 * fbm3(m * 1.5 + 2.6 * w) - 1.0); // thin bright lines
+  float breathe = 0.65 + 0.35 * sin(t * 0.5 + 6.28 * noise(m * 0.5));
+  float from = 0.70 + 0.28 * x / breathe;
+  float wisp = from >= 0.99 ? 0.0 : smoothstep(from, 1.0, ridge) * (1.0 - x) * 1.3;
+  float base = 1.0 - smoothstep(0.0, 0.22, x);
+  return clamp(max(base, wisp), 0.0, 1.0);
+}
+void main() {
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { o = vec4(0, 0, 0, 1); return; }
+  vec3 map = uPlain >= 0.0 ? vec3(uPlain) : texture(uMap, uv).rgb;
+  vec2 m = uv * uSize;
+  float c = cover(texture(uField, uv).r, m);
+  if (uMix < 1.0) c = mix(cover(texture(uFrom, uv).r, m), c, uMix);
+  if (uDm > 0.5) { o = vec4(mix(map, vec3(0.043, 0.063, 0.125), 0.55 * c), 1); return; }
+  if (c <= 0.0) { o = vec4(map, 1); return; } // the shipped mist filter has no such shortcut
+  vec2 pos = gl_FragCoord.xy * uPxScale / 180.0; float t = uTime * 0.04;
+  vec2 q = vec2(fbm(pos + vec2(t, -t * 0.6)), fbm(pos + vec2(-t * 0.8, t * 0.3) + 5.2));
+  float n = fbm(pos + 2.5 * q + vec2(t * 0.5, t * 0.2));
+  o = vec4(mix(map, mix(vec3(0.015, 0.016, 0.028), vec3(0.20, 0.21, 0.26), smoothstep(0.25, 0.95, n)), c), 1);
+}`
+class Screen {
+  constructor(canvas, dm) {
+    this.canvas = canvas; this.dm = dm
+    const gl = (this.gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }))
+    const p = (this.prog = gl.createProgram())
+    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh) }
+    gl.linkProgram(p); gl.useProgram(p)
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+    const loc = gl.getAttribLocation(p, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
+    this.u = (n) => gl.getUniformLocation(p, n)
+    this.tex = [0, 1, 2].map((i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t })
+    ;['uMap', 'uField', 'uFrom'].forEach((n, i) => gl.uniform1i(this.u(n), i))
+    gl.uniform2f(this.u('uSize'), W / SQ, H / SQ)
+    gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mapCanvas)
+  }
+  setField(from, to) { const gl = this.gl; [[1, to], [2, from]].forEach(([i, f]) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, W, H, 0, gl.RED, gl.FLOAT, f) }) }
+  draw(time, { plain = -1, variant = s.variant, whole = false, mix = this.dm ? 1 : fade() } = {}) {
+    const gl = this.gl, { width, height } = this.canvas, z = this.dm || whole ? 1 : s.zoom
+    gl.viewport(0, 0, width, height)
+    gl.uniform4f(this.u('uView'), z === 1 ? 0 : 0.02, z === 1 ? 0 : 0.1, 1 / z, 1 / z)
+    gl.uniform1f(this.u('uWidth'), s.width[variant]); gl.uniform1f(this.u('uTime'), this.dm ? 0 : time * s.speed)
+    gl.uniform1f(this.u('uDm'), this.dm ? 1 : 0); gl.uniform1f(this.u('uPlain'), plain); gl.uniform1f(this.u('uMix'), mix)
+    gl.uniform1f(this.u('uPxScale'), 1200 / width * 1.4); gl.uniform1i(this.u('uStyle'), KEYS.indexOf(variant))
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+  sync() { this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)) }
+}
+const mapCanvas = Object.assign(document.createElement('canvas'), { width: W, height: H })
+const mg = mapCanvas.getContext('2d'); drawDemoMap(mg)
+// Tokens: in the open, against an edge (half misted), in a corridor, hidden.
+for (const [x, y, n] of [[6.5, 5.5, 'G1'], [9.5, 3.5, 'G2'], [5.5, 10.5, 'G3'], [14.5, 6.5, 'G4'], [24.5, 6.5, 'OG'], [2.5, 8.5, 'G5']]) {
+  mg.fillStyle = '#a83a32'; mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x * SQ, y * SQ, SQ * 0.47, 0, 7); mg.fill(); mg.stroke()
+  mg.fillStyle = '#fff'; mg.font = 'bold 15px system-ui'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText(n, x * SQ, y * SQ)
+}
+const $ = (id) => document.getElementById(id)
+const dm = new Screen($('dm'), true), pl = new Screen($('pl'), false)
+let current = null, fadeStart = -1e9
+const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+const fade = () => easeInOut(Math.min(1, (performance.now() - fadeStart) / 1000))
+function refresh(fading = false) {
+  const next = field(), from = fading && current ? current : next
+  for (const sc of [dm, pl]) sc.setField(from, next)
+  current = next; fadeStart = fading ? performance.now() : -1e9; show()
+}
+
+// --- Checks ---------------------------------------------------------------------------------------------------------
+/** Draws the Player Screen over a black and a white Map: a hidden pixel that differs lets the Map show through. */
+function leakCheck(variant = s.variant, time = 7) {
+  const gl = pl.gl, shots = [0, 1].map((plain) => { pl.draw(time, { plain, variant, whole: true, mix: 1 }); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b })
+  let leaks = 0, clear = 0, open = 0
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, j = ((H - 1 - y) * W + x) * 4, diff = Math.abs(shots[0][j] - shots[1][j]); if (revealed[i]) { open++; if (diff > 250) clear++ } else if (diff > 1) leaks++ /* 1 is rounding */ }
+  return { leaks, clearShare: clear / open }
+}
+/** GPU and CPU time to draw the Player Screen, waiting for each frame to finish. */
+async function measure(sizes = [[1920, 1080], [3840, 2160]], frames = 40) {
+  const out = []
+  for (const [w, h] of sizes) {
+    const sc = new Screen(Object.assign(document.createElement('canvas'), { width: w, height: h }), false); sc.setField(current, current)
+    for (const variant of KEYS) {
+      for (let i = 0; i < 5; i++) sc.draw(i, { variant, whole: true, mix: 1 }); sc.sync()
+      const t0 = performance.now(); for (let i = 0; i < frames; i++) { sc.draw(i / 60, { variant, whole: true, mix: 1 }); sc.sync() }
+      out.push({ size: `${w}×${h}`, variant, ms: (performance.now() - t0) / frames })
+      await new Promise((r) => setTimeout(r))
+    }
+    sc.gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  return out
+}
+function gpu() { const gl = pl.gl, e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown GPU' }
+
+// --- Controls -------------------------------------------------------------------------------------------------------
+function show() {
+  const w = s.width[s.variant]
+  $('blurb').textContent = VARIANTS[s.variant].blurb; $('vlabel').textContent = VARIANTS[s.variant].name
+  $('width').value = w; $('widthOut').textContent = `${w.toFixed(2)} Square (${(w * 5).toFixed(1)} ft)`
+  for (const k of ['speed', 'scene', 'zoom']) for (const b of $(k).children) b.classList.toggle('on', b.dataset.v === String(s[k]))
+  $('room').textContent = s.room ? 'Hide the east room' : 'Reveal the east room'
+  $('state').textContent = `${s.variant}  width ${w.toFixed(2)}  ·  a 1-Square corridor stays fully clear for at least ${(Math.max(0, 1 - 2 * w) * 100).toFixed(0)}% of its width\n` + `distances redrawn in ${fieldMs.toFixed(0)} ms (only when what is revealed changes)  ·  ${gpu()}` + (s.notes ? '\n\n' + s.notes : '')
+  history.replaceState(null, '', `?variant=${s.variant}`)
+}
+const go = (n) => { s.variant = KEYS[(KEYS.indexOf(s.variant) + n + KEYS.length) % KEYS.length]; show() }
+$('prev').onclick = () => go(-1); $('next').onclick = () => go(1)
+addEventListener('keydown', (e) => { if (e.target.matches('input')) return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) })
+$('width').oninput = (e) => { s.width[s.variant] = +e.target.value; show() }
+for (const k of ['speed', 'zoom']) $(k).onclick = (e) => { if (e.target.dataset.v) { s[k] = +e.target.dataset.v; show() } }
+$('scene').onclick = (e) => { if (e.target.dataset.v) { s.scene = e.target.dataset.v; s.strokes = []; s.room = false; refresh() } }
+$('room').onclick = () => { s.room = !s.room; refresh(s.room) } // reveals fade, hides are instant
+$('big').onclick = () => { const on = $('screens').classList.toggle('big'); $('big').textContent = on ? 'Both screens' : 'Player Screen only' }
+$('leak').onclick = () => { s.notes = `Leak check at width ${s.width[s.variant].toFixed(2)}, ${s.variant}: ${leakCheck().leaks} hidden pixels show the Map; ${(leakCheck().clearShare * 100).toFixed(0)}% of what is revealed is fully clear.`; show() }
+$('measure').onclick = async () => { s.notes = 'Measuring…'; show(); s.notes = 'Frame time (60 fps needs under 16.7 ms):\n' + (await measure()).map((r) => `  ${r.size.padEnd(10)} ${r.variant.padEnd(9)} ${r.ms.toFixed(2)} ms`).join('\n'); show() }
+let stroke = null
+const at = (e) => { const r = $('dm').getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H] }
+$('dm').onpointerdown = (e) => { $('dm').setPointerCapture(e.pointerId); stroke = { fog: e.shiftKey, pts: [at(e)] }; s.strokes.push(stroke) }
+$('dm').onpointermove = (e) => { if (stroke) stroke.pts.push(at(e)) }
+$('dm').onpointerup = () => { stroke = null; refresh() }
+refresh()
+;(function frame(ms) { dm.draw(0); pl.draw(ms / 1000); requestAnimationFrame(frame) })(0)
+</script>
+</body>
+</html>
