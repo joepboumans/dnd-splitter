@@ -17,7 +17,7 @@ Whether the Player Screen is Hidden (not open, as at startup), Windowed (a norma
 _Avoid_: Open/closed, visible
 
 **Send**:
-Making the Player Screen show the DM Screen's current state. Apart from Effect Markers, the Player Screen changes at no other time.
+Making the Player Screen show the DM Screen's current state. Apart from Effect Markers and Pings, the Player Screen changes at no other time.
 _Avoid_: Push, sync, update player view
 
 **Unsent Changes**:
@@ -144,7 +144,7 @@ _Avoid_: Portrait, avatar, artwork
 **Ping**:
 A short animation the DM sets off on a Token or any point of the Map to draw the table's eye to it. It shows on both
 screens at once, without Send, and is never saved. Players see it only where they could see a Token there: never on a
-hidden or Fogged Token or point.
+hidden or Fogged Token or point, and not while the open Map is not the shown one.
 _Avoid_: Highlight, flash, beacon
 
 **Path**:

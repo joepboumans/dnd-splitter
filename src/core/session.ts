@@ -1672,11 +1672,11 @@ export class Session {
 
   /**
    * The running Pings players see (ADR-0016's rule for Tokens): on the shown Map, on a Token players see or a point
-   * inside a revealed Area or a Clearing, as last Sent.
+   * inside a revealed Area or a Clearing, as last Sent; none while the open Map is not the shown one.
    */
   private pingsPlayersSee(): PingView[] {
     const sent = this.shownSent()
-    if (!sent) return []
+    if (!sent || this.openMapId !== this.shownMapId) return []
     const revealed = new Set(sent.revealedAreaIds)
     const revealedAreas = sent.areas.filter((a) => revealed.has(a.id))
     const seenTokens = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings)).map((t) => t.id))

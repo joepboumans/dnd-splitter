@@ -60,7 +60,7 @@ describe('Ping', () => {
     expect(playerPings(session).map((p) => p.target)).toEqual([{ tokenId: seen }, { point: { x: 420.5, y: 600 } }])
   })
 
-  it('a point in a Clearing is seen, and nothing is seen while players are shown another Map', () => {
+  it('a point in a Clearing is seen, and nothing is seen while the open Map is not the shown one', () => {
     const { session } = arena()
     session.dispatch({ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'circle', centre: { x: 800, y: 800 }, radius: 100 } })
     session.dispatch({ type: 'send' })
@@ -70,7 +70,7 @@ describe('Ping', () => {
     session.dispatch({ type: 'addMap', bytes: fakePng(500, 500), format: 'image', name: 'Cellar' })
     session.dispatch({ type: 'ping', target: { point: { x: 100, y: 100 } } })
     expect(session.dmModel().pings.map((p) => p.seenByPlayers)).toEqual([false])
-    expect(playerPings(session)).toHaveLength(1) // only the one on the shown Map
+    expect(playerPings(session)).toEqual([]) // none, not even the one still running on the shown Map
   })
 
   it('is gone 2.5 s after it started', () => {
