@@ -182,7 +182,6 @@ async function start() {
     render()
   })
   app.ticker.add((ticker) => {
-    fog.tick(ticker.deltaMS)
     tokens.tick(ticker.deltaMS)
     if (viewport.running) {
       viewport.tick(ticker.deltaMS)
@@ -201,6 +200,7 @@ async function start() {
       if (fades.shown().length !== count) drawFadingMarkers()
       else setMarkerAlphas()
     }
+    fog.tick(ticker.deltaMS)
   })
   window.addEventListener('resize', () => {
     layout()

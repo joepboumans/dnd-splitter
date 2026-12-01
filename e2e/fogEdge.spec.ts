@@ -107,7 +107,7 @@ test('a revealed Area has a Fog Edge on the Player Screen: at softness 0.2 a sho
   }))
 
 /** Imports the pale Map with its Player Viewport on the whole Map, and shows the Player Screen. */
-async function paleMap(app: ElectronApplication, dm: Page): Promise<{ player: Page; dispatch: (command: Command) => Promise<string | undefined>; send: () => Promise<void> }> {
+async function paleMap(app: ElectronApplication, dm: Page, { width, height } = MAP): Promise<{ player: Page; dispatch: (command: Command) => Promise<string | undefined>; send: () => Promise<void> }> {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   const dispatch = (command: Command) =>
     dm.evaluate(async (command) => {
@@ -115,7 +115,7 @@ async function paleMap(app: ElectronApplication, dm: Page): Promise<{ player: Pa
       if (!r.ok) throw new Error(r.error)
       return r.result.createdId
     }, command)
-  const png = [...solidPng(MAP.width, MAP.height, PALE)]
+  const png = [...solidPng(width, height, PALE)]
   await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Fog Edge' }), png)
   await dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
   await dispatch({ type: 'fitPlayerViewportToMap' })
@@ -188,6 +188,89 @@ test('no style of Fog Edge, however wide, lets the Map through outside an Area, 
     await dispatch({ type: 'setRevealed', areaIds: [areaIds[0]], revealed: false })
     await dispatch({ type: 'setRevealed', areaIds: [areaIds[1]], revealed: true })
     await check(hidden, 1, { x: 1750, y: 300 })
+  }))
+
+test('on a large Map a wall a few Map pixels thin stays under Fog, and where Shapes meet there is no seam', () =>
+  withApp(async (app, dm) => {
+    const { player, dispatch, send } = await paleMap(app, dm, { width: 8192, height: 4096 })
+    const at = (...points: [number, number][]) => ({ kind: 'polygon' as const, points: points.map(([x, y]) => ({ x, y, offGrid: true })) })
+    const box = (x: number, y: number, right: number, bottom: number) => at([x, y], [right, y], [right, bottom], [x, bottom])
+    // Between the rooms, a wall straight down of 3 Map pixels and a slanted one of about 2.
+    const rooms = [box(3800, 1800, 4099, 2200), at([4102, 1800], [4300, 1800], [4307, 2200], [4102, 2200]), at([4302.5, 1800], [4500, 1800], [4500, 2200], [4309.5, 2200])]
+    // Sharing edges exactly, a slanted one included; meeting halfway along an edge; and overlapping.
+    const joined = [at([3800, 2300], [4100, 2300], [4001, 2500], [3800, 2500]), at([4100, 2300], [4301, 2397], [4001, 2500]), at([4100, 2300], [4500, 2300], [4500, 2493]), at([4301, 2397], [4500, 2493], [4500, 2500], [4001, 2500]), box(3800, 2480, 4500, 2600)]
+    const rooms1 = (await dispatch({ type: 'addArea', name: 'Rooms', shapes: rooms }))!
+    for (const [i, shape] of joined.entries()) await dispatch({ type: 'setRevealed', areaIds: [(await dispatch({ type: 'addArea', name: `Part ${i}`, shapes: [shape] }))!], revealed: true })
+    const inverse = (await dispatch({ type: 'addArea', name: 'Outside', inverse: true, shapes: [box(4099, 1800, 4102, 2200), at([4300, 1800], [4302.5, 1800], [4309.5, 2200], [4307, 2200])] }))!
+    await dispatch({ type: 'centrePlayerViewport', centre: { x: 4150, y: 2200 } })
+    const colours = async (points: Point[]) => {
+      const spot = await playerSpot(player)
+      return (await pixelsAt(player, dm, points.map(spot))).map((rgb) => rgb[1])
+    }
+    const down = (x: number, slant = 0) => Array.from({ length: 80 }, (_, k) => ({ x: x + (slant * (k + 2)) / 80, y: 1800 + ((k + 2) * 400) / 84 }))
+
+    for (const areaId of [rooms1, inverse]) {
+      await dispatch({ type: 'setRevealed', areaIds: [rooms1, inverse], revealed: false })
+      await dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: true })
+      await dispatch({ type: 'setFogEdge', changes: { softness: 0 } })
+      // As close as a whole Map pixel needs.
+      await dispatch({ type: 'zoomPlayerViewport', zoom: 2 })
+      await dispatch({ type: 'centrePlayerViewport', centre: { x: 4200, y: 2000 } })
+      await send()
+      const spot = await playerSpot(player)
+      expect(spot({ x: 1, y: 0 }).x - spot({ x: 0, y: 0 }).x).toBeGreaterThan(1)
+      const which = areaId === rooms1 ? 'Area' : 'Inverse Area'
+      const visible = (points: Point[]) => points.filter((p) => p.y > 1850 && p.y < 2150)
+      expect(Math.max(...(await colours(visible(down(4100.5))))), `${which}: the straight wall`).toBeLessThanOrEqual(FOG_AT_MOST)
+      expect(Math.max(...(await colours(visible(down(4301.3, 7))))), `${which}: the slanted wall`).toBeLessThanOrEqual(FOG_AT_MOST)
+      expect(Math.min(...(await colours(visible(down(4085))))), `${which}: beside the wall`).toBeGreaterThanOrEqual(MAP_AT_LEAST)
+      // The outline itself is where it was drawn, not a mask texel further in.
+      const perMapPx = spot({ x: 1, y: 0 }).x - spot({ x: 0, y: 0 }).x
+      expect(Math.min(...(await colours(visible(down(4099 - 1 / perMapPx))))), `${which}: right beside the wall`).toBeGreaterThanOrEqual(MAP_AT_LEAST)
+    }
+
+    await dispatch({ type: 'setRevealed', areaIds: [inverse], revealed: false })
+    await dispatch({ type: 'centrePlayerViewport', centre: { x: 4150, y: 2430 } })
+    await dispatch({ type: 'setFogEdge', changes: { style: 'curling' } })
+    await dispatch({ type: 'setFogEdge', changes: { softness: 0.5, reach: 0.5 } })
+    await send()
+    // Further than the Fog Edge reaches from where nothing is revealed, along and around every line the parts meet on.
+    const meeting: [Point, Point][] = [
+      [{ x: 4072, y: 2380 }, { x: 4022, y: 2490 }],
+      [{ x: 4200, y: 2430 }, { x: 4030, y: 2490 }],
+      [{ x: 4200, y: 2390 }, { x: 4420, y: 2460 }],
+      [{ x: 3880, y: 2500 }, { x: 4420, y: 2500 }],
+    ]
+    const near = meeting.flatMap(([a, b]) => Array.from({ length: 60 }, (_, k) => [-3, -1, 0, 1, 3].map((off) => ({ x: a.x + ((b.x - a.x) * k) / 59 + off, y: a.y + ((b.y - a.y) * k) / 59 + off }))).flat())
+    expect(Math.min(...(await colours(near)))).toBeGreaterThanOrEqual(MAP_AT_LEAST)
+  }))
+
+test('the Map edge has no Fog Edge, also where a room meets it inside the Shape of an Inverse Area that crosses it', () =>
+  withApp(async (app, dm) => {
+    const { player, dispatch, send } = await paleMap(app, dm)
+    const id = (await dispatch({ type: 'addArea', name: 'Outside', inverse: true, shapes: [polygon([{ x: -280, y: 420 }, { x: 560, y: 420 }, { x: 560, y: 980 }, { x: -280, y: 980 }])] }))!
+    const room = (await dispatch({ type: 'addArea', name: 'Gatehouse', shapes: [polygon(square(0, 490, 420))] }))!
+    await dispatch({ type: 'setBackdropColour', colour: '#e6e6e6' })
+    await dispatch({ type: 'setRevealed', areaIds: [id, room], revealed: true })
+    await dispatch({ type: 'setFogEdge', changes: { softness: 0.5 } })
+    await dispatch({ type: 'centrePlayerViewport', centre: { x: 0, y: 700 } })
+    const greens = async (points: Point[]) => {
+      const spot = await playerSpot(player)
+      return (await pixelsAt(player, dm, points.map(spot))).map((rgb) => rgb[1])
+    }
+    const edge = (x: number, from: number, to: number) => Array.from({ length: 40 }, (_, k) => ({ x, y: from + ((to - from) * k) / 39 }))
+    await send()
+    expect(Math.min(...(await greens(edge(4, 560, 840)))), 'the room at the Map edge').toBeGreaterThanOrEqual(MAP_AT_LEAST)
+    expect(Math.max(...(await greens(edge(-4, 440, 960)))), 'past the Map edge').toBeLessThanOrEqual(FOG_AT_MOST)
+    expect(Math.max(...(await greens(edge(-40, 440, 960)))), 'further past it').toBeLessThanOrEqual(FOG_AT_MOST)
+    expect(Math.min(...(await greens([{ x: -4, y: 350 }, { x: 4, y: 350 }])))).toBeGreaterThanOrEqual(MAP_AT_LEAST)
+
+    // A Clearing there, instead of an Area.
+    await dispatch({ type: 'setRevealed', areaIds: [room], revealed: false })
+    await dispatch({ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'rectangle', x: -100, y: 490, width: 520, height: 420 } })
+    await send()
+    expect(Math.min(...(await greens(edge(4, 560, 840)))), 'the Clearing at the Map edge').toBeGreaterThanOrEqual(MAP_AT_LEAST)
+    expect(Math.max(...(await greens(edge(-4, 440, 960)))), 'past the Map edge').toBeLessThanOrEqual(FOG_AT_MOST)
   }))
 
 test('Curling mist moves on the Player Screen unless its speed is 0, and never on the DM Screen', () =>
@@ -271,6 +354,77 @@ test('the Fog Edge and Backdrop menu opens from the Player Screen dialog, previe
     await send()
     expect(await seen()).toBeLessThan(MAP_AT_LEAST)
 
+    await dm.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+  }))
+
+test('a Fog Edge slider dragged back to where it was changes nothing, and what was undone can still be redone', () =>
+  withApp(async (app, dm) => {
+    const { dispatch, send } = await paleMap(app, dm)
+    await dispatch({ type: 'setFogEdge', changes: { softness: 0.25 } })
+    await send()
+    await dispatch({ type: 'setFogEdge', changes: { softness: 0.4 } })
+    await dispatch({ type: 'undo' })
+    await (await playerScreenSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    const panel = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' }).getByRole('region', { name: 'Fog Edge', exact: true })
+    const slider = panel.getByRole('slider', { name: 'Softness' })
+    await expect(slider).toHaveValue('0.25')
+    const box = (await slider.boundingBox())!
+    const y = box.y + box.height / 2
+    await dm.mouse.move(box.x + box.width / 2, y)
+    await dm.mouse.down()
+    await dm.mouse.move(box.x + box.width * 0.8, y, { steps: 5 })
+    await expect(slider).not.toHaveValue('0.25')
+    await dm.mouse.move(box.x + box.width / 2, y, { steps: 5 })
+    await expect(slider).toHaveValue('0.25')
+    await dm.mouse.up()
+    const redo = dm.getByRole('button', { name: 'Redo' })
+    await expect(redo).toBeEnabled()
+    await expect(panel.getByText('unsent', { exact: true })).toBeHidden()
+    // Nothing of the drag is left over the Map's own Fog Edge.
+    await redo.click()
+    await expect(slider).toHaveValue('0.4')
+    await dm.keyboard.press('Control+z')
+    await expect(slider).toHaveValue('0.25')
+  }))
+
+test('Esc goes to a dialog over the Fog Edge and Backdrop menu or the text field in use before it closes the menu', () =>
+  withApp(async (app, dm) => {
+    const { dispatch } = await paleMap(app, dm)
+    await (await playerScreenSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
+    await expect(menu).toBeVisible()
+
+    // Renaming the Map: Esc drops the typed name.
+    await dm.getByRole('tab', { name: 'Fog Edge' }).dblclick()
+    const name = dm.getByRole('textbox', { name: 'Map name' })
+    await name.fill('Not this')
+    await name.press('Escape')
+    await expect(dm.getByRole('tab', { name: 'Fog Edge' })).toBeVisible()
+    await expect(dm.getByRole('tab', { name: 'Not this' })).toHaveCount(0)
+    await expect(menu).toBeVisible()
+
+    // A question asked over the menu.
+    await dispatch({ type: 'addArea', name: 'Room', shapes: [polygon(square(210, 210, 420))] })
+    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Cellar' }), [...solidPng(700, 700, PALE)])
+    await dm.getByRole('button', { name: 'Cellar menu' }).click()
+    await dm.getByRole('menuitem', { name: 'Delete…' }).click()
+    const question = dm.getByRole('alertdialog')
+    await expect(question).toBeVisible()
+    await dm.keyboard.press('Escape')
+    await expect(question).toBeHidden()
+    await expect(menu).toBeVisible()
+
+    // A dialog opened over it.
+    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    const file = dm.getByRole('dialog', { name: 'File' })
+    await expect(file).toBeVisible()
+    await dm.keyboard.press('Escape')
+    await expect(file).toBeHidden()
+    await expect(menu).toBeVisible()
+
+    // A slider in use is no text field.
+    await menu.getByRole('slider', { name: 'Softness' }).focus()
     await dm.keyboard.press('Escape')
     await expect(menu).toBeHidden()
   }))

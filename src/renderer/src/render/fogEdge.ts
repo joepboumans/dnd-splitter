@@ -1,7 +1,7 @@
-import { Mesh, MeshGeometry, Shader, Texture, UniformGroup, type TextureSource } from 'pixi.js'
+import { Matrix, Mesh, Shader, Texture, UniformGroup, type MeshGeometry, type TextureSource } from 'pixi.js'
 import { FOG_EDGE_STYLES } from '../../../core/fogEdge'
 import type { FogEdge, Rect } from '../../../core/types'
-import type { DistanceField } from './distanceField'
+import { FIELD_CHANNELS, unitSquare, type DistanceField } from './distanceField'
 import { noiseGlsl } from './noise'
 
 const vertex = /* glsl */ `
@@ -30,6 +30,11 @@ out vec4 finalColor;
 uniform sampler2D uField;
 uniform sampler2D uOutside;
 uniform sampler2D uReached;
+uniform sampler2D uClip0;
+uniform sampler2D uClip1;
+uniform sampler2D uClip2;
+uniform sampler2D uClip3;
+uniform mat3 uClipMatrix;
 uniform vec4 uMapRect;
 uniform vec4 uFieldRect;
 uniform vec2 uFieldSquares;
@@ -57,6 +62,7 @@ float fbm3(vec2 p) {
   return v / 0.875;
 }
 
+// A style is its place in FOG_EDGE_STYLES: 1 Ragged, 2 Curling mist, 3 Tendrils; Plain (0) has no shape.
 // The style's shape at m Squares on the Map, whatever the distance: per layer its noise, warped by more noise, and for
 // Tendrils how far that wisp reaches now. Worked out once for all distances: noise is what costs.
 void shapeAt(int style, vec2 m, out vec3 shape, out vec3 breathe) {
@@ -84,28 +90,27 @@ void shapeAt(int style, vec2 m, out vec3 shape, out vec3 breathe) {
 
 #endif
 
-// How much Fog covers a point d Squares inside what is revealed. Softness is a fade every style has; a style pushes the
-// edge up to its reach further in before that fade. All of it at d <= 0, always.
+// How much Fog covers a point d Squares inside what is revealed. Every style thins out over its softness; a style
+// pushes the edge up to its reach further in before that.
 float cover(int style, float d, vec3 shape, vec3 breathe) {
-  if (d <= 0.0) return 1.0;
 #ifdef PLAIN
   return uSoftness <= 0.0 ? 0.0 : 1.0 - smoothstep(0.0, uSoftness, d);
 #else
-  float soft = max(uSoftness, 0.01);
-  if (d >= uReach + soft) return 0.0;
+  if (d <= 0.0) return 1.0;
+  if (d >= uReach + uSoftness) return 0.0;
   if (style < 3) {
     float a = smoothstep(0.2, 0.8, shape.x) * uReach;
-    return 1.0 - smoothstep(a, a + soft, d);
+    return 1.0 - smoothstep(a, a + uSoftness, d);
   }
-  // Tendrils: three layers of wisps over the fade, each thinner than the last.
-  float x = d / (uReach + soft);
+  // Tendrils: three layers of wisps over that, each thinner than the last.
+  float x = d / (uReach + uSoftness);
   float open = 1.0;
   for (int k = 0; k < 3; k++) {
     float ridge = 1.0 - abs(2.0 * shape[k] - 1.0);
     float from = mix(0.95, 0.35, uDensity) + 0.35 * x / breathe[k];
     open *= 1.0 - smoothstep(from, from + 0.06 + 0.6 * uSoftness, ridge) * (1.0 - smoothstep(0.4, 1.0, x)) * 0.92;
   }
-  return 1.0 - open * smoothstep(0.0, soft, d);
+  return 1.0 - open * smoothstep(0.0, uSoftness, d);
 #endif
 }
 
@@ -129,21 +134,27 @@ void main() {
 #ifndef PLAIN
   bool onEdge = false;
   for (int k = 0; k < 4; k++) {
-    if (uWeights[k] > 0.0 && d[k] > 0.0 && d[k] < uReach + max(uSoftness, 0.01)) onEdge = true;
+    if (uWeights[k] > 0.0 && d[k] > 0.0 && d[k] < uReach + uSoftness) onEdge = true;
   }
   if (onEdge) shapeAt(style, vMap / uSquare, shape, breathe);
 #endif
+  // Whether each channel reveals this very pixel, whatever the distances say: those are coarser on a large Map.
+  ivec2 pixel = clamp(ivec2((uClipMatrix * vec3(vMap, 1.0)).xy), ivec2(0), textureSize(uClip0, 0) - 1);
+  vec4 revealed = vec4(texelFetch(uClip0, pixel, 0).a, texelFetch(uClip1, pixel, 0).a, texelFetch(uClip2, pixel, 0).a, texelFetch(uClip3, pixel, 0).a);
   float c = 0.0;
   for (int k = 0; k < 4; k++) {
-    if (uWeights[k] > 0.0) c += uWeights[k] * (onMap || uRevealsOutside[k] > 0.5 ? cover(style, d[k], shape, breathe) : 1.0);
+    if (uWeights[k] > 0.0) c += uWeights[k] * (revealed[k] > 0.5 && (onMap || uRevealsOutside[k] > 0.5) ? cover(style, d[k], shape, breathe) : 1.0);
   }
   finalColor = vColor * c;
 }
 `
 
+/** Every style but Plain has some softness, so its shape has no jagged outline. */
+const softnessOf = ({ style, softness }: FogEdge) => (style === 'plain' ? softness : Math.max(softness, 0.01))
+
 /** How far into what is revealed a Fog Edge goes at most, in Squares. */
 export function fogEdgeDepth(edge: FogEdge): number {
-  return edge.style === 'plain' ? edge.softness : edge.reach + Math.max(edge.softness, 0.01)
+  return softnessOf(edge) + (edge.style === 'plain' ? 0 : edge.reach)
 }
 
 /** A rectangle's distances, and the rectangle (in Map pixels) its texture covers at `scale` texels per Map pixel. */
@@ -168,6 +179,7 @@ export class FogEdgeShader {
     uSquare: { value: 1, type: 'f32' },
     uWeights: vec4([1, 0, 0, 0]),
     uRevealsOutside: vec4(),
+    uClipMatrix: { value: new Matrix(), type: 'mat3x3<f32>' },
     uStyle: { value: 0, type: 'f32' },
     uSoftness: { value: 0, type: 'f32' },
     uReach: { value: 0, type: 'f32' },
@@ -181,14 +193,13 @@ export class FogEdgeShader {
   private shader(plain: boolean): Shader {
     return Shader.from({
       gl: { vertex, fragment: fragment(plain), name: 'fog-edge', preferredVertexPrecision: 'highp', preferredFragmentPrecision: 'highp' },
-      resources: { uField: Texture.EMPTY.source, uOutside: Texture.EMPTY.source, uReached: Texture.EMPTY.source, fogEdgeUniforms: this.uniforms },
+      resources: { uField: Texture.EMPTY.source, uOutside: Texture.EMPTY.source, uReached: Texture.EMPTY.source, uClip0: Texture.EMPTY.source, uClip1: Texture.EMPTY.source, uClip2: Texture.EMPTY.source, uClip3: Texture.EMPTY.source, fogEdgeUniforms: this.uniforms },
     })
   }
 
   /** Another mesh that draws this Fog; add it to a scene in Map pixels. */
   mesh(): Mesh<MeshGeometry, Shader> {
-    const geometry = new MeshGeometry({ positions: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) })
-    const mesh = new Mesh({ geometry, shader: this.plain })
+    const mesh = new Mesh({ geometry: unitSquare(), shader: this.plain })
     this.meshes.push(mesh)
     return mesh
   }
@@ -207,9 +218,10 @@ export class FogEdgeShader {
     const u = this.uniforms.uniforms
     for (const mesh of this.meshes) mesh.shader = edge.style === 'plain' ? this.plain : this.shaped
     u.uStyle = FOG_EDGE_STYLES.indexOf(edge.style)
-    u.uSoftness = edge.softness
+    u.uSoftness = softnessOf(edge)
     u.uReach = edge.reach
-    u.uDensity = 1 - Math.exp(-0.916 * edge.density)
+    // 0.6 at the default density of 1, as in the prototype, never quite 1.
+    u.uDensity = 1 - 0.4 ** edge.density
   }
 
   /** The distances over the Map, and past its edge (with `reached`, where any Inverse Area reaches) when there are any. */
@@ -233,14 +245,20 @@ export class FogEdgeShader {
     }
   }
 
+  /** What each channel reveals, at the pixels `matrix` takes Map pixels to. */
+  setClips(clips: TextureSource[], matrix: Matrix) {
+    this.uniforms.uniforms.uClipMatrix = matrix
+    for (const { resources } of [this.plain, this.shaped]) clips.forEach((clip, k) => (resources[`uClip${k}`] = clip))
+  }
+
   /** How much each of the distances' channels counts, adding up to 1. */
   set weights(weights: number[]) {
-    this.uniforms.uniforms.uWeights = Float32Array.from({ length: 4 }, (_, k) => weights[k] ?? 0)
+    this.uniforms.uniforms.uWeights = Float32Array.from({ length: FIELD_CHANNELS }, (_, k) => weights[k] ?? 0)
   }
 
   /** Whether each channel has a revealed Inverse Area, without which all past the Map edge is under Fog. */
   set revealsOutside(reveals: boolean[]) {
-    this.uniforms.uniforms.uRevealsOutside = Float32Array.from({ length: 4 }, (_, k) => (reveals[k] ? 1 : 0))
+    this.uniforms.uniforms.uRevealsOutside = Float32Array.from({ length: FIELD_CHANNELS }, (_, k) => (reveals[k] ? 1 : 0))
   }
 
   set time(seconds: number) {

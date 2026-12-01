@@ -1,4 +1,4 @@
-import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js'
+import { Container, Graphics, Matrix, RenderTexture, Sprite, type Renderer } from 'pixi.js'
 import { DEFAULT_FOG_EDGE } from '../../../core/fogEdge'
 import type { Calibration, ClearingStroke, FogEdge, Point, Rect } from '../../../core/types'
 import { DistanceField, FIELD_CHANNELS } from './distanceField'
@@ -40,6 +40,11 @@ interface MaskedField extends FieldOn {
 }
 
 const MAX_MASK_SIZE = 2048
+/**
+ * Drawn around each Shape, in Map pixels, to close the hairlines rasterising leaves where a corner of one lies along
+ * the edge of another. A twentieth of a Map pixel outward, which shows nothing.
+ */
+const SEAL = { width: 0.1, color: 0xffffff, join: 'bevel' } as const
 /** How far past the Map edge the Map's distances go when an Inverse Area can be seen there, in Squares: see fogEdge.ts. */
 const PAD_SQUARES = 2
 
@@ -53,6 +58,8 @@ const PAD_SQUARES = 2
  *
  * The Fog Edge (`setFogEdge`, ADR-0033) is drawn from how far each point is from the nearest one not revealed. Those
  * distances are only worked out when what is revealed changes. The Map edge has none: no distance counts from there.
+ * As they are coarser than the screen on a large Map, what is revealed is also drawn pixel for pixel (`drawClips`), and
+ * any pixel outside it is under Fog.
  *
  * While Areas fade open, the distances are kept both without them and with them, and the cover goes from one to the
  * other, so every other edge stays as it is; a reveal during a fade adds another step on top.
@@ -75,7 +82,10 @@ export class FogLayer {
   private readonly fogEraser = this.fog.mesh()
   private edge: FogEdge = DEFAULT_FOG_EDGE
 
-  /** What is revealed, white: the Clearings, the Areas, then past the Map edge only what Inverse Areas reveal. */
+  /**
+   * What is revealed: the Clearings and the Areas, white, then past the Map edge only what Inverse Areas reveal. Those
+   * are red, so green is what the rest reveals.
+   */
   private readonly maskScene = new Container()
   /** The Clearings (ADR-0030): their strokes replayed in order, white where cleared. */
   private readonly clearings = new Container()
@@ -90,8 +100,11 @@ export class FogLayer {
   private onMap: MaskedField | null = null
   /** The reveals that were fading when the distances were last drawn, oldest first; channel k + 1 includes `drawn[k]`. */
   private drawn: number[] = []
+  private revealsOutside: boolean[] = []
   private reveals = 0
   private dirty = true
+  /** Whether the distances past the Map edge are out of date too: brushing a Clearing far from the edge keeps them. */
+  private outsideDirty = true
   private readonly mist: MistFilter | null
   private elapsed = 0
   /** The moving Fog Edges' own time, which their speed stretches; it stands still on the DM Screen. */
@@ -100,8 +113,14 @@ export class FogLayer {
   private mapRect: Rect = { x: 0, y: 0, width: 0, height: 0 }
   /** The Map the Fog was last shown over (see `showMap`). */
   private mapId: string | null = null
+  /** All that is drawn lies within this far of the Map edge, in Map pixels. */
+  private far = 0
   /** Map pixels per Square. */
   private pixelsPerSquare = 1
+
+  /** What each channel of the distances reveals, at the pixels of the screen; null when they are out of date. */
+  private clips: RenderTexture[] = []
+  private clipMatrix: Matrix | null = null
 
   // Past the Map edge.
   private extent: Rect | null = null
@@ -121,6 +140,7 @@ export class FogLayer {
     private readonly fadeMs = mode === 'player' ? 1000 : 0,
   ) {
     this.mapCut.blendMode = 'erase'
+    this.inverseAreas.blendMode = 'add'
     this.maskScene.addChild(this.clearings, this.areas, this.pastMapEdge, this.inverseAreas, this.mapCut)
     const fogMesh = this.fog.mesh()
     this.view.addChild(fogMesh)
@@ -169,7 +189,7 @@ export class FogLayer {
 
   /** How the Fog ends along Areas and Clearings. */
   setFogEdge(edge: FogEdge) {
-    if (fogEdgeDepth(edge) !== fogEdgeDepth(this.edge)) this.dirty = true
+    if (fogEdgeDepth(edge) !== fogEdgeDepth(this.edge)) this.dirty = this.outsideDirty = true
     this.edge = edge
     this.fog.setEdge(edge)
   }
@@ -196,9 +216,9 @@ export class FogLayer {
     this.fog.setRects(outside ?? this.mapRect, this.mapRect)
     const pad = outside ? PAD_SQUARES * this.pixelsPerSquare : 0
     const { x, y, width, height } = this.mapRect
-    this.onMap = fieldOn(this.renderer, { x: x - pad, y: y - pad, width: width + 2 * pad, height: height + 2 * pad }, this.onMap)
+    this.onMap = fieldOn(this.renderer, { x: x - pad, y: y - pad, width: width + 2 * pad, height: height + 2 * pad }, this.onMap, true)
     if (outside) {
-      this.outside = fieldOn(this.renderer, outside, this.outside)
+      this.outside = fieldOn(this.renderer, outside, this.outside, false)
       const { mask, rect, scale } = this.outside
       this.reached ??= RenderTexture.create({ dynamic: true })
       this.reached.resize(mask.width, mask.height)
@@ -214,8 +234,7 @@ export class FogLayer {
         .rect(x + inset, y + inset, Math.max(0, width - 2 * inset), Math.max(0, height - 2 * inset))
         .fill(0xffffff)
     }
-    // All that is drawn lies within this far of the Map edge.
-    const far = 2 * pad + Math.max(width, height) + (outside ? Math.max(outside.width, outside.height) : 0)
+    const far = (this.far = 2 * pad + Math.max(width, height) + (outside ? Math.max(outside.width, outside.height) : 0))
     this.pastMapEdge
       .clear()
       .rect(x - far, y - far, width + 2 * far, far)
@@ -224,8 +243,7 @@ export class FogLayer {
       .rect(x + width, y, far, height)
       .fill(0xffffff)
     for (const hole of this.holes.values()) if (hole.inverse) this.drawHole(hole)
-    this.dirty = true
-    this.reachedDirty = true
+    this.dirty = this.outsideDirty = this.reachedDirty = true
   }
 
   /** The Backdrop colour (null draws none) and the Grid over it (null when the Grid overlay is off). */
@@ -277,8 +295,7 @@ export class FogLayer {
     }
     if (this.reachesOutside !== reached) this.layOut()
     this.showOutside()
-    this.dirty = true
-    this.reachedDirty = true
+    this.dirty = this.outsideDirty = this.reachedDirty = true
   }
 
   /**
@@ -289,10 +306,11 @@ export class FogLayer {
     const key = JSON.stringify(strokes)
     if (key === this.clearingsKey) return
     this.clearingsKey = key
+    const hadEdge = this.clearingsNearMapEdge()
     for (const child of this.clearings.removeChildren()) child.destroy()
     for (const stroke of strokes) {
       const g = new Graphics()
-      if (stroke.kind === 'rectangle') g.rect(stroke.x, stroke.y, stroke.width, stroke.height).fill(0xffffff)
+      if (stroke.kind === 'rectangle') g.rect(stroke.x, stroke.y, stroke.width, stroke.height).fill(0xffffff).stroke(SEAL)
       else if (stroke.kind === 'circle' || stroke.points.length === 1) {
         const centre = stroke.kind === 'circle' ? stroke.centre : stroke.points[0]
         g.circle(centre.x, centre.y, stroke.radius).fill(0xffffff)
@@ -306,6 +324,14 @@ export class FogLayer {
       this.clearings.addChild(g)
     }
     this.dirty = true
+    if (hadEdge || this.clearingsNearMapEdge()) this.outsideDirty = true
+  }
+
+  /** Whether Clearings are near enough to the Map edge to matter past it: no Fog Edge goes further than a Square. */
+  private clearingsNearMapEdge(): boolean {
+    const { x, y, width, height } = this.mapRect
+    const { left, top, right, bottom } = this.clearings.getLocalBounds()
+    return Math.min(left - x, top - y, x + width - right, y + height - bottom) < 2 * this.pixelsPerSquare
   }
 
   private newHole(inverse: boolean, opening: number, reveal: number): AreaHole {
@@ -321,11 +347,12 @@ export class FogLayer {
     }
     if (hole.display instanceof Graphics) {
       fill(hole.display.clear())
+      for (const polygon of polygons) hole.display.poly(polygon.flatMap((p) => [p.x, p.y])).stroke(SEAL)
       return
     }
     for (const child of hole.display.removeChildren()) child.destroy()
     const { x, y, width, height } = this.mapRect
-    const far = this.pastMapEdge.width + this.pastMapEdge.height
+    const { far } = this
     const all = new Graphics().rect(x - far, y - far, width + 2 * far, height + 2 * far).fill(0xffffff)
     hole.display.addChild(all)
     if (polygons.length === 0) return
@@ -385,6 +412,7 @@ export class FogLayer {
     this.showOutside()
   }
 
+  /** Call it once everything that is drawn, the view it is drawn in included, is in place for the frame. */
   tick(deltaMs: number) {
     this.elapsed += deltaMs / 1000
     if (this.mist) {
@@ -400,6 +428,7 @@ export class FogLayer {
       if (this.drawn.includes(hole.reveal)) hole.opening = Math.min(hole.target, hole.opening + deltaMs / this.fadeMs)
     }
     this.weighFields()
+    this.drawClips()
     // Every frame: Tokens move without the Fog knowing.
     this.drawClearMask()
   }
@@ -409,20 +438,19 @@ export class FogLayer {
     const { onMap, reached } = this
     const outside = this.reachesOutside ? this.outside : null
     if (!onMap || this.mapRect.width <= 0) return
+    const outsideToo = this.outsideDirty || reveals.join() !== this.drawn.join()
     this.drawn = reveals
-    this.dirty = false
-    const inChannel = (hole: AreaHole, channel: number) => hole.target === 1 && (hole.opening === 1 || reveals.slice(0, channel).includes(hole.reveal))
+    this.dirty = this.outsideDirty = false
     const count = reveals.length + 1
-    const revealsOutside = Array.from({ length: count }, (_, k) => [...this.holes.values()].some((h) => h.inverse && inChannel(h, k)))
-    this.mapCut.visible = false
-    for (const on of outside && revealsOutside.includes(true) ? [onMap, outside] : [onMap]) {
-      on.field.draw(count, fogEdgeDepth(this.edge) * this.pixelsPerSquare * on.scale, (k) => {
-        const anyRevealed = this.clearings.children.length > 0 || [...this.holes.values()].some((h) => inChannel(h, k))
-        if (on === outside ? !revealsOutside[k] : !anyRevealed) return null
-        this.clearings.visible = this.areas.visible = this.pastMapEdge.visible = true
-        // Where no Inverse Area is revealed nothing past the Map edge is, yet that is no edge for what is on the Map.
-        this.pastMapEdge.blendMode = revealsOutside[k] ? 'erase' : 'normal'
-        for (const hole of this.holes.values()) hole.display.visible = inChannel(hole, k)
+    this.revealsOutside = Array.from({ length: count }, (_, k) => [...this.holes.values()].some((h) => h.inverse && this.inChannel(h, k)))
+    for (const on of outside && outsideToo && this.revealsOutside.includes(true) ? [onMap, outside] : [onMap]) {
+      const { x, y, width, height } = this.mapRect
+      const [left, top, right, bottom] = [x - on.rect.x, y - on.rect.y, x + width - on.rect.x, y + height - on.rect.y].map((v) => v * on.scale)
+      const edge = new Float32Array([Math.ceil(left), Math.ceil(top), Math.floor(right) - 1, Math.floor(bottom) - 1])
+      on.field.draw(count, fogEdgeDepth(this.edge) * this.pixelsPerSquare * on.scale, edge, (k) => {
+        const anyRevealed = this.clearings.children.length > 0 || [...this.holes.values()].some((h) => this.inChannel(h, k))
+        if (on === outside ? !this.revealsOutside[k] : !anyRevealed) return null
+        this.showChannel(k)
         return this.drawMask(on, on.mask)
       })
     }
@@ -430,16 +458,53 @@ export class FogLayer {
       this.reachedDirty = false
       this.clearings.visible = this.areas.visible = this.pastMapEdge.visible = false
       this.mapCut.visible = true
+      this.inverseAreas.tint = 0xffffff
       for (const hole of this.holes.values()) hole.display.visible = hole.inverse
       this.drawMask(outside, reached)
     }
     this.fog.setFields(onMap, outside, reached?.source ?? null, this.pixelsPerSquare)
-    this.fog.revealsOutside = revealsOutside
+    this.fog.revealsOutside = this.revealsOutside
+    this.clipMatrix = null
+  }
+
+  private inChannel(hole: AreaHole, k: number): boolean {
+    return hole.target === 1 && (hole.opening === 1 || this.drawn.slice(0, k).includes(hole.reveal))
+  }
+
+  /** Puts only what a channel of the distances reveals in the mask's scene. */
+  private showChannel(k: number) {
+    this.mapCut.visible = false
+    this.inverseAreas.tint = 0xff0000
+    this.clearings.visible = this.areas.visible = this.pastMapEdge.visible = true
+    // Where no Inverse Area is revealed nothing past the Map edge is, yet that is no edge for what is on the Map.
+    this.pastMapEdge.blendMode = this.revealsOutside[k] ? 'erase' : 'normal'
+    for (const hole of this.holes.values()) hole.display.visible = this.inChannel(hole, k)
+  }
+
+  /** Draws what each channel reveals over the screen, as the Fog is drawn there; only when that changed. */
+  private drawClips() {
+    const { screen, resolution } = this.renderer
+    const matrix = this.view.getGlobalTransform(new Matrix(), false)
+    const size = [screen.width, screen.height].map((v) => Math.round(v * resolution))
+    const [first] = this.clips
+    if (this.clipMatrix?.equals(matrix) && first.source.pixelWidth === size[0] && first.source.pixelHeight === size[1]) return
+    if (!this.onMap || this.mapRect.width <= 0) return
+    this.clipMatrix = matrix
+    for (let k = 0; k <= this.drawn.length; k++) {
+      const clip = (this.clips[k] ??= RenderTexture.create({ dynamic: true }))
+      clip.resize(screen.width, screen.height, resolution)
+      this.showChannel(k)
+      this.renderMaskScene(matrix, clip)
+    }
+    this.fog.setClips(this.clips.map((c) => c.source), matrix.clone().scale(resolution, resolution))
   }
 
   private drawMask({ rect, scale }: FieldOn, target: RenderTexture): RenderTexture {
-    this.maskScene.scale.set(scale)
-    this.maskScene.position.set(-rect.x * scale, -rect.y * scale)
+    return this.renderMaskScene(new Matrix(scale, 0, 0, scale, -rect.x * scale, -rect.y * scale), target)
+  }
+
+  private renderMaskScene(matrix: Matrix, target: RenderTexture): RenderTexture {
+    this.maskScene.setFromMatrix(matrix)
     this.renderer.render({ container: this.maskScene, target, clear: true })
     return target
   }
@@ -458,13 +523,13 @@ function destroyHole(hole: AreaHole) {
   hole.display.destroy({ children: true })
 }
 
-/** What is needed to draw the Fog over `rect`, with the textures of `was`. */
-function fieldOn(renderer: Renderer, rect: Rect, was: MaskedField | null): MaskedField {
+/** What is needed to draw the Fog over `rect`, with the textures of `was`; `fine` makes a mask that misses little thinner than a texel. */
+function fieldOn(renderer: Renderer, rect: Rect, was: MaskedField | null, fine: boolean): MaskedField {
   const scale = Math.min(1, MAX_MASK_SIZE / Math.max(rect.width, rect.height, 1))
   const width = Math.max(1, Math.ceil(rect.width * scale))
   const height = Math.max(1, Math.ceil(rect.height * scale))
   const field = was?.field ?? new DistanceField(renderer)
-  const mask = was?.mask ?? RenderTexture.create({ dynamic: true })
+  const mask = was?.mask ?? RenderTexture.create({ dynamic: true, antialias: fine })
   field.resize(width, height)
   mask.resize(width, height)
   // The texture's last texels can end a little past `rect`.

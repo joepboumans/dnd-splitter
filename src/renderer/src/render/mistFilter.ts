@@ -45,6 +45,8 @@ void main() {
 export class MistFilter extends Filter {
   constructor() {
     super({
+      // Pixel for pixel, also on a screen with more than one to a CSS pixel, so the Fog does not bleed out when enlarged.
+      resolution: 'inherit',
       // Full precision: Pixi compiles filters at mediump by default, and on GPUs that honour it (16-bit floats) the
       // noise loses its fraction, so the mist breaks into flat, axis-aligned blocks.
       // WebGL2 guarantees highp in fragment shaders.
