@@ -41,13 +41,13 @@ export function tokenLabel(name: string, number: number): string {
   return `${initials}${number}`
 }
 
+/** What the Fog rules need of a revealed Area: its Shapes' corners, and whether it is Inverse. */
+export type RevealedArea = { inverse?: boolean; shapes: { points: Point[] }[] }
+
 /**
  * Whether Fog leaves some part of a Token's circle clear (ADR-0016): it overlaps a Shape of a revealed Area, or for an
  * Inverse Area some of it lies outside all of its Shapes. A circle that only touches a Shape's edge stays under Fog.
  */
-/** What the Fog rules need of a revealed Area: its Shapes' corners, and whether it is Inverse. */
-export type RevealedArea = { inverse?: boolean; shapes: { points: Point[] }[] }
-
 export function tokenClearOfFog(centre: Point, diameter: number, revealedAreas: RevealedArea[]): boolean {
   const radius = diameter / 2
   return revealedAreas.some((area) =>

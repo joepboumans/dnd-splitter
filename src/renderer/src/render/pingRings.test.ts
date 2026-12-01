@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pingRings } from './ping'
+import { pingRings } from './pingRings'
 
 describe('Ping ripples', () => {
   it('starts with one full ring at the target radius', () => {

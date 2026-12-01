@@ -4,7 +4,7 @@
  * (ADR-0032). Read leniently: an entry without a name is skipped. Changes take the
  * file text and return the new text, keeping unknown fields; a bad change throws and nothing is written.
  */
-import { customConditionKey, FIVE_E_CONDITIONS, isFiveECondition, type CustomCondition, type FiveECondition } from './conditions'
+import { conditionIconTargets, customConditionKey, FIVE_E_CONDITIONS, isFiveECondition, type CustomCondition, type FiveECondition } from './conditions'
 import { isRecord, parseLibrary } from './library'
 
 function readEntry(entry: unknown): CustomCondition | null {
@@ -134,5 +134,5 @@ export function setFiveEIcon(json: string, condition: FiveECondition, icon: stri
 
 /** Every icon id the Library's Custom Conditions and 5e replacements name. */
 export function conditionIconsInUse(json: string): Set<string> {
-  return new Set([...readCustomConditions(json).flatMap((c) => (c.icon ? [c.icon] : [])), ...Object.values(readFiveEIcons(json))])
+  return new Set(conditionIconTargets(readCustomConditions(json), readFiveEIcons(json)).map(({ icon }) => icon))
 }

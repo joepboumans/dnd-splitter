@@ -175,14 +175,14 @@ interface Card {
   cardFace: HTMLElement
 }
 
+/** An uploaded Condition Icon's URL, or null while it loads. */
+type IconUrl = (iconId: string) => string | null
+
 /**
  * Writes a card (ADR-0027): a band and border in its side's colour, a monster filled with its Health Description's
  * colour, its name (◎ while Concentrating), Health Description and one line per Condition; or a Group's dark card with
  * one row per member. No image (ADR-0014).
  */
-/** An uploaded Condition Icon's URL, or null while it loads. */
-type IconUrl = (iconId: string) => string | null
-
 function fill({ card, cardFace }: Card, c: StripCard, iconUrl: IconUrl) {
   const dead = c.kind === 'group' ? c.dead : c.combatant.dead
   card.className = ['card', c.kind === 'group' ? 'group' : c.combatant.kind, dead ? 'dead' : ''].join(' ').trim()

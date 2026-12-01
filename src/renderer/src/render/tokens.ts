@@ -207,9 +207,7 @@ export class TokenLayer {
 
   /** Screen pixels per Map pixel, from the zoom of the containers this layer is drawn in. */
   private screenScale(): number {
-    let scale = window.devicePixelRatio || 1
-    for (let at: Container | null = this.view; at; at = at.parent) scale *= Math.abs(at.scale.x) || 1
-    return scale
+    return this.viewScale() * (window.devicePixelRatio || 1)
   }
 
   private drawToken(token: DrawnToken, labelRotation: number): Container {
@@ -413,9 +411,9 @@ function conditionIcon(c: TokenConditionMark, d: number, icons: IconSource): Con
 const LETTER_PX = 32
 const LETTER_STYLE = new TextStyle({ fill: 0xffffff, fontSize: LETTER_PX, fontFamily: 'system-ui, sans-serif', fontWeight: '700' })
 const BADGE_STYLE = new TextStyle({ fill: BADGE_INK, fontSize: LETTER_PX, fontFamily: 'system-ui, sans-serif', fontWeight: '800' })
-let letterWidths: number[] | undefined
+let measuredWidths: number[] | undefined
 /** Each letter's width at LETTER_PX, with a little spacing, measured once. */
-const LETTER_WIDTHS = () => (letterWidths ??= [...CONCENTRATION_WORD].map((ch) => CanvasTextMetrics.measureText(ch, LETTER_STYLE).width + LETTER_PX * 0.08))
+const letterWidths = () => (measuredWidths ??= [...CONCENTRATION_WORD].map((ch) => CanvasTextMetrics.measureText(ch, LETTER_STYLE).width + LETTER_PX * 0.08))
 
 /**
  * The Concentration ring: a dark blue band on a thin white outline, with CONCENTRATION in bold white along it on two
@@ -427,7 +425,7 @@ function concentrationRing({ at, width, outline }: { at: number; width: number; 
   const scale = (width * 0.72) / LETTER_PX
   const words = new Container({ label: 'words' })
   const word = [...CONCENTRATION_WORD, ...CONCENTRATION_WORD]
-  ringWords(at, LETTER_WIDTHS().map((w) => w * scale)).forEach(({ angle, squeeze }, i) => {
+  ringWords(at, letterWidths().map((w) => w * scale)).forEach(({ angle, squeeze }, i) => {
     const letter = new Text({ text: word[i], style: LETTER_STYLE })
     letter.anchor.set(0.5)
     letter.position.set(Math.cos(angle) * at, Math.sin(angle) * at)
