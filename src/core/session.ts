@@ -1,5 +1,5 @@
 import { circleOverlapsClearings, validStroke } from './clearings'
-import { changedFogEdge, DEFAULT_FOG_EDGE } from './fogEdge'
+import { changedFogEdge, DEFAULT_FOG_EDGE, storedFogEdge } from './fogEdge'
 import { addEdgeSums, emptyEdgeSums, isBackdropColour, sumsColour } from './backdrop'
 import {
   applyHpChange,
@@ -604,6 +604,10 @@ export class Session {
     return this.prep.maps.find((m) => m.id === this.openMapId)!
   }
 
+  private get openFogEdge(): FogEdge {
+    return this.openMapState.fogEdge ?? DEFAULT_FOG_EDGE
+  }
+
   /** The open Map's state outside undo. */
   private get view(): MapLive {
     return this.liveOf(this.openMapId)
@@ -673,6 +677,8 @@ export class Session {
         ? { type: 'addMap', bytes: input.bytes, format: input.type === 'importDd2vtt' ? 'dd2vtt' : 'image', ...(input.name !== undefined ? { name: input.name } : {}) }
         : input
     if (!PREP_EDITS.has(command.type)) return this.apply(command)
+    // A Fog Edge that stays what it is makes no undo step, so Redo is kept.
+    if (command.type === 'setFogEdge' && sameJson(changedFogEdge(this.openFogEdge, command.changes), this.openFogEdge)) return {}
 
     const before = structuredClone(this.prep)
     const openBefore = this.openMapId
@@ -816,6 +822,7 @@ export class Session {
     for (const piece of [...state.prep.maps.flatMap((m) => m.pieces), ...sents.flatMap((s) => s.pieces)]) {
       if (!session.mapImages.has(piece.imageId)) throw new Error(`Project file is missing the image of Map Piece ${piece.name}`)
     }
+    for (const map of [...state.prep.maps, ...sents]) if (map.fogEdge !== undefined) map.fogEdge = storedFogEdge(map.fogEdge)
     session.projectName = state.projectName
     session.prep = state.prep
     session.openMapId = state.prep.maps.some((m) => m.id === state.openMapId) ? state.openMapId : state.prep.maps[0].id
@@ -1531,7 +1538,7 @@ export class Session {
         delete this.openMapState.clearings
         return {}
       case 'setFogEdge':
-        this.openMapState.fogEdge = changedFogEdge(this.openMapState.fogEdge ?? DEFAULT_FOG_EDGE, command.changes)
+        this.openMapState.fogEdge = changedFogEdge(this.openFogEdge, command.changes)
         return {}
       case 'setRevealed':
         command.areaIds.forEach((id) => this.area(id))
@@ -1752,7 +1759,7 @@ export class Session {
       calibration: { ...this.openMapState.calibration },
       areas: this.openMapState.areas.map((a) => this.areaView(a)),
       clearings: structuredClone(this.openMapState.clearings ?? []),
-      fogEdge: { ...(this.openMapState.fogEdge ?? DEFAULT_FOG_EDGE) },
+      fogEdge: { ...this.openFogEdge },
       tokens: this.openMapState.tokens.map((t) => this.tokenView(t)),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
@@ -1837,7 +1844,7 @@ export class Session {
     const gridOverlay = sent.gridOverlay !== this.view.gridOverlay
     const backdrop = (sent.backdrop?.colour ?? null) !== (this.openMapState.backdrop?.colour ?? null)
     const clearings = !sameJson(sent.clearings ?? [], this.openMapState.clearings ?? [])
-    const fogEdge = !sameJson(sent.fogEdge ?? DEFAULT_FOG_EDGE, this.openMapState.fogEdge ?? DEFAULT_FOG_EDGE)
+    const fogEdge = !sameJson(sent.fogEdge ?? DEFAULT_FOG_EDGE, this.openFogEdge)
     const otherMapShown = this.shownMapId !== this.openMapId
     const flags = [otherMapShown, clearings, fogEdge, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {

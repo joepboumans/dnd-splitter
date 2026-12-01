@@ -1,3 +1,4 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
 import { fakePng } from './testing'
@@ -109,5 +110,37 @@ describe('Fog Edge', () => {
     expect(session.dmModel().fogEdge.softness).toBe(0.03)
     session.dispatch({ type: 'setFogEdge', changes: { style: 'plain' } })
     expect(session.dmModel().fogEdge.softness).toBe(0.03)
+  })
+
+  it('a Fog Edge in a Project file that is damaged or out of range opens as one that is in range', () => {
+    const reopened = (stored: unknown) => {
+      const session = withMap()
+      session.dispatch({ type: 'setFogEdge', changes: { softness: 0.1 } })
+      session.dispatch({ type: 'send' })
+      const files = unzipSync(session.save())
+      const json = JSON.parse(strFromU8(files['project.json']), (key, value) => (key === 'fogEdge' ? stored : value))
+      const loaded = Session.load(zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))
+      expect(loaded.playerModel()!.fogEdge).toEqual(loaded.dmModel().fogEdge)
+      return loaded.dmModel().fogEdge
+    }
+    expect(reopened({ style: 'wobbly', softness: 'wide', reach: null })).toEqual(PLAIN)
+    expect(reopened('mist')).toEqual(PLAIN)
+    expect(reopened(null)).toEqual(PLAIN)
+    expect(reopened({ style: 'tendrils', softness: 9, reach: -1, speed: 2, density: 0 })).toEqual({ style: 'tendrils', softness: 0.5, reach: 0, speed: 2, density: 0.1 })
+    // A style of its own without a reach gets that style's.
+    expect(reopened({ style: 'tendrils', softness: 0.03 })).toEqual({ style: 'tendrils', softness: 0.03, reach: 0.5, speed: 1, density: 1 })
+  })
+
+  it('setting what it is already makes no undo step and keeps what can be redone', () => {
+    const session = withMap()
+    session.dispatch({ type: 'setFogEdge', changes: { softness: 0.4 } })
+    session.dispatch({ type: 'undo' })
+    session.dispatch({ type: 'setFogEdge', changes: { softness: 0.03 } })
+    expect(session.dmModel().canRedo).toBe(true)
+    session.dispatch({ type: 'redo' })
+    expect(session.dmModel().fogEdge.softness).toBe(0.4)
+    session.dispatch({ type: 'setFogEdge', changes: { softness: 0.4, style: 'plain' } })
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().fogEdge).toEqual(PLAIN)
   })
 })
