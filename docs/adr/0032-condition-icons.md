@@ -1,6 +1,7 @@
 # Condition Icons: game-icons.net art, uploads in the Library, carried in the Project
 
-_Amends ADR-0025 ("How the Strip draws one": a Custom Condition has no icon). Decided in
+_Amends ADR-0013 ("Token marks": the DM Screen shows Condition dots) and ADR-0025 ("How the Strip draws one": a
+Custom Condition has no icon). Decided in
 [How should Condition Icons work: built-in set, uploads, layout?](https://github.com/joepboumans/dnd-splitter/issues/188);
 the prototype is on branch `prototype/condition-icons`._
 
@@ -9,7 +10,9 @@ with built-in icons taken from game-icons.net (CC BY 3.0), credited in `THIRD_PA
 PNG, WebP or JPEG as a Custom Condition's icon, or to replace a built-in one. An upload is cropped to a square and shrunk
 to 128 px WebP. It is kept app-wide in the Library, and each Project carries a copy of the uploaded icons its Combatants
 use, so a Project never depends on the Library (ADR-0005). On open, the Library's image wins where it has one, as
-ADR-0025 does for descriptions.
+ADR-0025 does for descriptions. An icon set in a session is the Library's: choosing another Library folder replaces the
+old Library's icons with the new one's, or the opened Project's own where it has none, and merges nothing. A Custom
+Condition taken off the Library's list keeps its icon on the chips using it and is forgotten after them.
 
 On the Turn Order Strip each Condition is one plain line, "icon Name · N": the bare icon at text height (built-ins in the
 card's text colour, uploads as they are, an imageless Custom Condition's two letters underlined), its name and its turns

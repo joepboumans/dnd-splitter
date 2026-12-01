@@ -2,7 +2,7 @@ import { Box, Circle, Cone, Minus, type LucideIcon } from 'lucide-react'
 import type { EffectKind } from '../../../../core/types'
 
 /** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
-export type Tool = 'select' | 'viewport' | 'path' | 'polygon' | 'rectangle' | 'corners' | FogTool | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
+export type Tool = 'select' | 'viewport' | 'path' | 'ping' | 'polygon' | 'rectangle' | 'corners' | FogTool | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
 
 /** The Fog tool's two modes (ADR-0030): one rail button and key F, which switches between them. */
 export type FogTool = 'fogRectangle' | 'fogBrush'
@@ -54,6 +54,7 @@ export const RAIL_GROUPS: ToolInfo[][] = [
     { tool: 'corners', name: 'Edit corners', key: 'e', hint: 'Drag the corners of the selected Area. Corners snap to the Grid (Shift: place a corner Off-Grid).' },
   ],
   [FOG_INFO],
+  [{ tool: 'ping', name: 'Ping', key: 'k', hint: 'Click a Token or the Map to Ping it; players see it at once. Ctrl+click pings from any tool.' }],
   MARKER_TOOLS.map((kind) => ({ tool: kind, name: MARKER_NAMES[kind], key: 'm', hint: MARKER_HINT })),
   [
     {

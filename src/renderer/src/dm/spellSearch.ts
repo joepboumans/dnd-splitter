@@ -40,9 +40,9 @@ export function spellSummary(spell: Spell): string {
 
 /**
  * What Esc leaves: back to the tool a Spell was picked in, keeping the selection (the caster); else Select
- * from an Effect Marker tool, Place Token or Place Area, any other tool staying, with nothing selected.
+ * from an Effect Marker tool, Place Token, Place Area or the Ping tool, any other tool staying, with nothing selected.
  */
 export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection: Selection): { tool: Tool; selection: Selection } {
   if (tool === 'area' && placing?.spell) return { tool: placing.spell.returnTo, selection }
-  return { tool: isMarkerTool(tool) || tool === 'token' || tool === 'area' ? 'select' : tool, selection: emptySelection }
+  return { tool: isMarkerTool(tool) || tool === 'token' || tool === 'area' || tool === 'ping' ? 'select' : tool, selection: emptySelection }
 }

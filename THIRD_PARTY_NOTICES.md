@@ -88,3 +88,27 @@ END OF LICENSE
 The sample Library's Stat Blocks come from the System Reference Document 5.1 by Wizards of the Coast LLC, available at
 https://dnd.wizards.com/resources/systems-reference-document and licensed under the Creative Commons Attribution 4.0
 International licence (https://creativecommons.org/licenses/by/4.0/legalcode).
+
+## Condition Icons (`src/renderer/src/assets/condition-icons/`)
+
+The built-in Condition Icons are from [game-icons.net](https://game-icons.net), licensed under the Creative Commons
+Attribution 3.0 Unported licence (https://creativecommons.org/licenses/by/3.0/). They are used with their black
+background square removed: drawn white on a dark disc on Tokens, and bare in the text colour on the Turn Order Strip.
+
+| Condition | Icon | Artist |
+| --- | --- | --- |
+| Blinded | [Blindfold](https://game-icons.net/1x1/delapouite/blindfold.html) | Delapouite (https://delapouite.com) |
+| Charmed | [Charm](https://game-icons.net/1x1/lorc/charm.html) | Lorc (https://lorcblog.blogspot.com) |
+| Deafened | [Hearing disabled](https://game-icons.net/1x1/skoll/hearing-disabled.html) | Skoll |
+| Exhaustion | [Tired eye](https://game-icons.net/1x1/delapouite/tired-eye.html) | Delapouite (https://delapouite.com) |
+| Frightened | [Terror](https://game-icons.net/1x1/lorc/terror.html) | Lorc (https://lorcblog.blogspot.com) |
+| Grappled | [Grab](https://game-icons.net/1x1/lorc/grab.html) | Lorc (https://lorcblog.blogspot.com) |
+| Incapacitated | [Knocked out stars](https://game-icons.net/1x1/delapouite/knocked-out-stars.html) | Delapouite (https://delapouite.com) |
+| Invisible | [Invisible](https://game-icons.net/1x1/delapouite/invisible.html) | Delapouite (https://delapouite.com) |
+| Paralyzed | [Frozen body](https://game-icons.net/1x1/delapouite/frozen-body.html) | Delapouite (https://delapouite.com) |
+| Petrified | [Stone bust](https://game-icons.net/1x1/delapouite/stone-bust.html) | Delapouite (https://delapouite.com) |
+| Poisoned | [Poison bottle](https://game-icons.net/1x1/lorc/poison-bottle.html) | Lorc (https://lorcblog.blogspot.com) |
+| Prone | [Half body crawling](https://game-icons.net/1x1/delapouite/half-body-crawling.html) | Delapouite (https://delapouite.com) |
+| Restrained | [Manacles](https://game-icons.net/1x1/lorc/manacles.html) | Lorc (https://lorcblog.blogspot.com) |
+| Stunned | [Star swirl](https://game-icons.net/1x1/lorc/star-swirl.html) | Lorc (https://lorcblog.blogspot.com) |
+| Unconscious | [Night sleep](https://game-icons.net/1x1/delapouite/night-sleep.html) | Delapouite (https://delapouite.com) |

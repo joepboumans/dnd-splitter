@@ -1,10 +1,11 @@
-import { CircleQuestionMark, CloudFog, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { CircleQuestionMark, CloudFog, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Radio, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
 import { isFogTool, MARKER_ICONS, nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
 
 const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,
   viewport: Scan,
   path: Footprints,
+  ping: Radio,
   polygon: Pentagon,
   rectangle: Square,
   corners: VectorSquare,

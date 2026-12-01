@@ -5,7 +5,10 @@ import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, StripEdge, TurnOrderStripView } from '../../../core/types'
 import { handLayout } from './stripLayout'
 import { CardFlashes, FLASH_MS } from './cardFlashes'
-import { cardFill, conditionLine, HEALTH_COLOURS, sideColour, type ConditionPicture } from './stripLook'
+import { CONCENTRATION_BLUE_CSS } from '../render/concentrationRing'
+import { BUILT_IN_ICON_BOX } from '../render/conditionIcons'
+import { conditionIconBlob, ImageUrls } from '../render/tokenImage'
+import { cardFill, conditionLine, HEALTH_COLOURS, sideColour, type StripConditionIcon } from './stripLook'
 
 /** A rectangle on the page, in CSS pixels. */
 export interface Box {
@@ -36,19 +39,6 @@ export function edgeTransform(edge: StripEdge, width: number, height: number, th
   }
 }
 
-/** Condition glyphs drawn as pictures in the text's colour (ADR-0027; see `ConditionPicture`). */
-const PICTURES: Record<ConditionPicture['picture'], string> = {
-  // Two chain links, for Restrained.
-  chain: `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
-<rect x="1" y="5" width="8" height="6" rx="3" transform="rotate(-30 5 8)"/><rect x="7" y="5" width="8" height="6" rx="3" transform="rotate(-30 11 8)"/></svg>`,
-  // A clenched fist, for Grappled: four knuckles over a palm, the thumb across.
-  fist: `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" fill="currentColor">
-<rect x="2" y="3" width="3" height="5" rx="1.5"/><rect x="5.2" y="2.5" width="3" height="5.5" rx="1.5"/><rect x="8.4" y="2.5" width="3" height="5.5" rx="1.5"/>
-<rect x="11.6" y="3.5" width="2.6" height="4.5" rx="1.3"/><path d="M2 7.5h12.2v3.5a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z"/></svg>`,
-  // A lightning bolt, for Paralyzed.
-  bolt: `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" fill="currentColor"><path d="M9.5 0.5 3 9h4.5l-1.5 6.5L13 7H8.5z"/></svg>`,
-}
-
 const STYLE = `
 .turn-order-strip { position: fixed; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; pointer-events: none;
   font-family: system-ui, sans-serif; color: #1d1a14; z-index: 1; }
@@ -71,10 +61,13 @@ const STYLE = `
 .turn-order-strip .health { font-size: 0.8em; font-weight: 700; text-align: center; white-space: nowrap; }
 .turn-order-strip .lines { display: flex; flex-direction: column; gap: 0.02em; min-width: 0; font-size: 0.66em; line-height: 1.12; text-align: left; }
 .turn-order-strip .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.turn-order-strip .line .glyph { font-weight: 800; }
-.turn-order-strip .line .glyph svg { vertical-align: -0.12em; }
-.turn-order-strip .line.custom .condition-name { font-style: italic; }
-.turn-order-strip .concentrating { font-weight: 900; }
+.turn-order-strip .line .icon { display: inline-flex; align-items: center; justify-content: center; width: 1.2em; height: 1.2em;
+  vertical-align: -0.3em; }
+.turn-order-strip .line .icon svg { width: 100%; height: 100%; }
+.turn-order-strip .line img.icon { object-fit: cover; border-radius: 0.15em; }
+.turn-order-strip .line .letters { font-size: 0.72em; font-weight: 800; letter-spacing: -0.02em; line-height: 1;
+  border-bottom: 0.08em solid currentColor; }
+.turn-order-strip .concentrating { font-weight: 900; color: ${CONCENTRATION_BLUE_CSS}; }
 .turn-order-strip .group { background: #1b1b1b; color: #fff; }
 .turn-order-strip .members { display: flex; flex-direction: column; align-items: stretch; gap: 0.04em; max-width: 100%;
   font-size: 0.78em; line-height: 1.1; }
@@ -98,6 +91,9 @@ export class TurnOrderStrip {
   /** Each card, by Combatant or Group id, kept from draw to draw. */
   private cards = new Map<string, Card>()
   private readonly flashes = new CardFlashes()
+  /** Uploaded Condition Icons (ADR-0032), fetched as for Tokens; the Strip draws again once one has loaded. */
+  private readonly icons = new ImageUrls(() => this.last && this.draw(...this.last), conditionIconBlob)
+  private last: Parameters<TurnOrderStrip['draw']> | null = null
 
   constructor() {
     const style = document.createElement('style')
@@ -117,7 +113,9 @@ export class TurnOrderStrip {
    * pixels; `scale` is CSS pixels per Player Display pixel, and `inchPx` Player Display pixels per inch (Table Scale).
    */
   draw(strip: TurnOrderStripView | null, box: Box, scale: number, inchPx: number) {
+    this.last = [strip, box, scale, inchPx]
     this.root.hidden = !strip
+    this.icons.keepOnly(strip ? strip.combatants.flatMap((c) => c.conditions.flatMap((k) => (k.icon ? [k.icon] : []))) : [])
     if (!strip) {
       this.list.replaceChildren()
       this.cards.clear()
@@ -157,7 +155,7 @@ export class TurnOrderStrip {
     const ordered = stripCardList.map((c, i) => {
       const kept = this.cards.get(c.id) ?? { card: document.createElement('li'), cardFace: face() }
       cards.set(c.id, kept)
-      fill(kept, c)
+      fill(kept, c, (id) => this.icons.get(id))
       const { start, raised, z } = hand.cards[i]
       place(kept.card, kept.cardFace, start, width, raised, z)
       return kept.card
@@ -177,12 +175,15 @@ interface Card {
   cardFace: HTMLElement
 }
 
+/** An uploaded Condition Icon's URL, or null while it loads. */
+type IconUrl = (iconId: string) => string | null
+
 /**
  * Writes a card (ADR-0027): a band and border in its side's colour, a monster filled with its Health Description's
  * colour, its name (◎ while Concentrating), Health Description and one line per Condition; or a Group's dark card with
  * one row per member. No image (ADR-0014).
  */
-function fill({ card, cardFace }: Card, c: StripCard) {
+function fill({ card, cardFace }: Card, c: StripCard, iconUrl: IconUrl) {
   const dead = c.kind === 'group' ? c.dead : c.combatant.dead
   card.className = ['card', c.kind === 'group' ? 'group' : c.combatant.kind, dead ? 'dead' : ''].join(' ').trim()
   card.setAttribute('aria-label', c.kind === 'group' ? c.name : c.combatant.name)
@@ -194,16 +195,16 @@ function fill({ card, cardFace }: Card, c: StripCard) {
   card.dataset.side = side
   const band = card.querySelector<HTMLElement>(':scope > .band') ?? div('band')
   band.style.background = side
-  if (c.kind === 'group') fillGroup(cardFace, c.name, c.members)
-  else fillCombatant(cardFace, c.combatant)
+  if (c.kind === 'group') fillGroup(cardFace, c.name, c.members, iconUrl)
+  else fillCombatant(cardFace, c.combatant, iconUrl)
   if (band.parentNode !== card) card.prepend(band)
   if (cardFace.parentNode !== card) card.append(cardFace)
 }
 
-function fillCombatant(cardFace: HTMLElement, c: StripCombatantView) {
+function fillCombatant(cardFace: HTMLElement, c: StripCombatantView, iconUrl: IconUrl) {
   cardFace.replaceChildren(nameOf(c))
   if (c.health) cardFace.append(span('health', c.health))
-  if (c.conditions.length) cardFace.append(conditionLines(c.conditions))
+  if (c.conditions.length) cardFace.append(conditionLines(c.conditions, iconUrl))
 }
 
 /**
@@ -227,7 +228,7 @@ function nameOf(c: StripCombatantView): HTMLElement {
  * Health Description in that colour and its Conditions. The member taking its turn is highlighted; a Dead one is
  * crossed out.
  */
-function fillGroup(cardFace: HTMLElement, name: string, members: StripCombatantView[]) {
+function fillGroup(cardFace: HTMLElement, name: string, members: StripCombatantView[], iconUrl: IconUrl) {
   const rows = div('members')
   rows.append(
     ...members.map((m) => {
@@ -247,28 +248,63 @@ function fillGroup(cardFace: HTMLElement, name: string, members: StripCombatantV
         head.append(struck)
       } else head.append(...parts)
       row.append(head)
-      if (m.conditions.length) row.append(conditionLines(m.conditions))
+      if (m.conditions.length) row.append(conditionLines(m.conditions, iconUrl))
       return row
     }),
   )
   cardFace.replaceChildren(span('name', name), rows)
 }
 
-/** One line per Condition: "☠ Poisoned · 2 end Tom", a Custom Condition's "✦ Hexed" in italics; too long ends in "…". */
-function conditionLines(conditions: StripConditionView[]): HTMLElement {
+/**
+ * One line per Condition (ADR-0032): "☠ Poisoned · 2", the bare Condition Icon at text height, the name and its turns
+ * left; too long ends in "…".
+ */
+function conditionLines(conditions: StripConditionView[], iconUrl: IconUrl): HTMLElement {
   const lines = div('lines')
   lines.append(
     ...conditions.map((c) => {
-      const { glyph, name, custom, when } = conditionLine(c)
-      const line = div(custom ? 'line custom' : 'line')
-      const mark = span('glyph', typeof glyph === 'string' ? glyph : '')
-      if (typeof glyph !== 'string') mark.innerHTML = PICTURES[glyph.picture]
-      line.append(mark, ' ', span('condition-name', name))
-      if (when) line.append(` · ${when}`)
+      const { icon, name, turns } = conditionLine(c)
+      const line = div('line')
+      line.append(iconOf(icon, iconUrl), ' ', span('condition-name', name))
+      if (turns) line.append(turns)
       return line
     }),
   )
   return lines
+}
+
+const SVG = 'http://www.w3.org/2000/svg'
+
+/**
+ * A Condition Icon with no disc, border or outline: a built-in one in the text's colour (dark on cream and health
+ * colours, white on a Group's card), an upload as it is with slightly rounded corners, or an imageless Custom
+ * Condition's two letters, underlined. The name beside it says what it is.
+ */
+function iconOf(icon: StripConditionIcon, iconUrl: IconUrl): HTMLElement | SVGElement {
+  if (icon.kind === 'upload') {
+    const img = document.createElement('img')
+    img.className = 'icon'
+    img.dataset.icon = icon.kind
+    img.alt = ''
+    const url = iconUrl(icon.iconId)
+    if (url) img.src = url
+    return img
+  }
+  const box = span('icon', '')
+  box.dataset.icon = icon.kind
+  box.setAttribute('aria-hidden', 'true')
+  if (icon.kind === 'letters') {
+    box.append(span('letters', icon.letters))
+    return box
+  }
+  const svg = document.createElementNS(SVG, 'svg')
+  svg.setAttribute('viewBox', `0 0 ${BUILT_IN_ICON_BOX} ${BUILT_IN_ICON_BOX}`)
+  svg.setAttribute('fill', 'currentColor')
+  const path = document.createElementNS(SVG, 'path')
+  path.setAttribute('d', icon.path)
+  svg.append(path)
+  box.append(svg)
+  return box
 }
 
 function span(className: string, text: string): HTMLSpanElement {

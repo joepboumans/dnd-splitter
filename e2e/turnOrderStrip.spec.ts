@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp, tick, settled } from './electronApp'
 import { solidPng } from './pngFixture'
@@ -22,6 +24,49 @@ async function arenaWithGoblins(dm: Page, count: number): Promise<string> {
 
 const box = async (l: Locator) => (await l.boundingBox())!
 
+/** A built-in Condition Icon's path, read from the art the app ships (ADR-0032). */
+const builtInPath = (condition: string) =>
+  readFileSync(join(__dirname, '../src/renderer/src/assets/condition-icons', `${condition}.svg`), 'utf8').match(/<path[^>]* d="([^"]+)"/)![1]
+
+test('a Strip card reads each Condition as "icon Name · N", with the bare Condition Icon and no timing (ADR-0032)', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await arenaWithGoblins(dm, 1)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await startCombat(dm)
+    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    await expect(strip.getByRole('listitem')).toHaveCount(1)
+    // Goblin 1, the only Combatant.
+    const goblin = await player.evaluate(() => window.__playerModel!.combat!.combatants[0].id)
+    await dm.evaluate(async (combatantId) => {
+      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, condition: 'restrained', ends: { combatantId, at: 'end', rounds: 2 } })
+      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
+    }, goblin)
+
+    const lines = strip.getByRole('listitem').first().locator('.line')
+    await expect(lines).toHaveText(['Restrained · 2', 'He Hexed'])
+    // Restrained: its built-in icon, bare, in the card's text colour and at about the height of the text.
+    const restrained = lines.nth(0).locator('.icon')
+    await expect(restrained.locator('svg path')).toHaveAttribute('d', builtInPath('restrained'))
+    const look = await restrained.evaluate((el) => {
+      const icon = getComputedStyle(el)
+      const line = getComputedStyle(el.parentElement!)
+      return { colour: icon.color, lineColour: line.color, fill: el.querySelector('svg')!.getAttribute('fill'), height: el.getBoundingClientRect().height, font: parseFloat(line.fontSize), background: icon.backgroundColor, border: icon.borderTopWidth }
+    })
+    expect(look.fill).toBe('currentColor')
+    expect(look.colour).toBe(look.lineColour)
+    expect(look.height / look.font).toBeCloseTo(1.2, 1)
+    expect(look.background).toBe('rgba(0, 0, 0, 0)')
+    expect(look.border).toBe('0px')
+    // Hexed, a Custom Condition with no image: its two letters, underlined, and its name neither in italics nor marked ✦.
+    await expect(lines.nth(1).locator('.letters')).toHaveText('He')
+    await expect(lines.nth(1).locator('.letters')).toHaveCSS('border-bottom-style', 'solid')
+    await expect(lines.nth(1).getByText('Hexed', { exact: true })).toHaveCSS('font-style', 'normal')
+    await expect(strip.getByText('✦')).toHaveCount(0)
+  }))
+
 test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays there when the Player Viewport turns', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -44,15 +89,14 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
       await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, condition: 'poisoned' })
       await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, tag: 'Hexed' })
     }, firstId)
-    await expect(strip.getByRole('listitem').first().locator('.line')).toHaveText(['☠ Poisoned'])
+    await expect(strip.getByRole('listitem').first().locator('.line')).toHaveText(['Poisoned'])
     await expect(strip.getByText('Hexed')).toHaveCount(0)
-    // A Custom Condition (ADR-0025): players see its name marked ✦, in italics (ADR-0027).
+    // A Custom Condition (ADR-0025): players see its name, never its description.
     const blessed = await dm.evaluate(async (combatantId) => {
       const r = await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Blessed', description: '+1d4' } })
       return r.ok ? r.result.createdId! : null
     }, firstId)
-    await expect(strip.getByRole('listitem').first().locator('.line.custom')).toHaveText('✦ Blessed')
-    await expect(strip.getByRole('listitem').first().getByText('Blessed', { exact: true })).toHaveCSS('font-style', 'italic')
+    await expect(strip.getByRole('listitem').first().getByText('Blessed', { exact: true })).toBeVisible()
     await expect(strip.getByText('+1d4')).toHaveCount(0)
     await dm.evaluate((conditionId) => window.dndSplitter.dispatch({ type: 'removeCondition', conditionId: conditionId! }), blessed)
     await expect(strip.getByText('Blessed')).toHaveCount(0)

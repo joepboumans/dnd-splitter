@@ -41,8 +41,8 @@ function bounds(stroke: ClearingStroke): [number, number, number, number] {
   return [Math.min(...xs) - r, Math.min(...ys) - r, Math.max(...xs) + r, Math.max(...ys) + r]
 }
 
-/** Whether `p` is in a Clearing: the last stroke over it clears. */
-function cleared(strokes: ClearingStroke[], p: Point): boolean {
+/** Whether `p` lies in a Clearing (ADR-0030): the last stroke over it clears. */
+export function pointInClearings(p: Point, strokes: ClearingStroke[]): boolean {
   for (let i = strokes.length - 1; i >= 0; i--) if (covers(strokes[i], p)) return strokes[i].op === 'clear'
   return false
 }
@@ -68,13 +68,13 @@ export function circleOverlapsClearings(centre: Point, radius: number, strokes: 
   for (let dy = -SAMPLES_PER_RADIUS; dy <= SAMPLES_PER_RADIUS; dy++) {
     for (let dx = -SAMPLES_PER_RADIUS; dx <= SAMPLES_PER_RADIUS; dx++) {
       if (Math.hypot(dx * step, dy * step) > inside) continue
-      if (cleared(near, { x: centre.x + dx * step, y: centre.y + dy * step })) return true
+      if (pointInClearings({ x: centre.x + dx * step, y: centre.y + dy * step }, near)) return true
     }
   }
   // The rim too, where a Clearing only reaches the Token's edge between grid samples.
   for (let k = 0; k < 64; k++) {
     const a = (k / 64) * 2 * Math.PI
-    if (cleared(near, { x: centre.x + Math.cos(a) * inside, y: centre.y + Math.sin(a) * inside })) return true
+    if (pointInClearings({ x: centre.x + Math.cos(a) * inside, y: centre.y + Math.sin(a) * inside }, near)) return true
   }
   return false
 }

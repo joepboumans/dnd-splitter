@@ -45,6 +45,8 @@ const api: DndSplitterApi = {
   addCustomCondition: (entry) => ipcRenderer.invoke(IPC.addCustomCondition, entry),
   updateCustomCondition: (name, description) => ipcRenderer.invoke(IPC.updateCustomCondition, name, description),
   deleteCustomCondition: (name) => ipcRenderer.invoke(IPC.deleteCustomCondition, name),
+  pickConditionIcon: () => ipcRenderer.invoke(IPC.pickConditionIcon),
+  setConditionIcon: (target, webp) => ipcRenderer.invoke(IPC.setConditionIcon, target, webp),
   importLibrary: (format) => ipcRenderer.invoke(IPC.importLibrary, format),
   onImportFilesPicked: (listener) => subscribe(IPC.importFilesPicked, listener),
   exportLibrary: (format, statBlockIds) => ipcRenderer.invoke(IPC.exportLibrary, format, statBlockIds),
@@ -56,6 +58,7 @@ const api: DndSplitterApi = {
   onStatus: (listener) => subscribe(IPC.status, listener),
   mapImage: (imageId) => ipcRenderer.invoke(IPC.mapImage, imageId),
   tokenImage: (imageId) => ipcRenderer.invoke(IPC.tokenImage, imageId),
+  conditionIcon: (iconId) => ipcRenderer.invoke(IPC.conditionIcon, iconId),
   onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
   ready: () => ipcRenderer.send(IPC.ready),
 }

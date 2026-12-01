@@ -3,7 +3,7 @@ import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { Appearance, Theme } from './theme'
 import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
-import type { CustomCondition } from '../core/conditions'
+import type { ConditionIconTarget, CustomCondition, FiveECondition } from '../core/conditions'
 import type { LairActions } from '../core/libraryLairActions'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
@@ -89,6 +89,8 @@ export interface LibraryView {
   featureTemplateErrors: LibraryEntryError[]
   /** The DM's Custom Conditions (ADR-0025), suggested in every Project's Conditions editor. */
   customConditions: CustomCondition[]
+  /** The DM's uploaded icons replacing built-in 5e Condition Icons, by condition (ADR-0032). */
+  fiveEIcons: Partial<Record<FiveECondition, string>>
   /** The Library's own Lair Actions (ADR-0031), for the Lair of any Project. */
   lairActions: LairActions[]
   /** Lair Actions that were skipped, and why; `index` is the position in `lairActions` in library.json. */
@@ -111,6 +113,8 @@ export type Open5eDocumentsResponse = { ok: true; documents: Open5eDocument[] } 
 /** An Open5e download's progress, tagged with the id the renderer gave that download, so a Retry never shows an old one's. */
 export type Open5eProgressEvent = Open5eProgress & { downloadId: number }
 export type BytesResponse = { ok: true; bytes: Uint8Array } | { ok: false; error: string }
+/** A picked file's bytes, or null when the DM cancelled the pick. */
+export type PickedBytesResponse = { ok: true; bytes: Uint8Array | null } | { ok: false; error: string }
 
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
 
@@ -183,6 +187,13 @@ export interface DndSplitterApi {
   updateCustomCondition(name: string, description: string): Promise<LibraryResponse>
   /** Takes a Custom Condition off the Library's list; chips already placed stay. */
   deleteCustomCondition(name: string): Promise<LibraryResponse>
+  /** Lets the DM pick a PNG, WebP or JPEG for a Condition Icon (ADR-0032); refuses one over 25 MB. Null when cancelled. */
+  pickConditionIcon(): Promise<PickedBytesResponse>
+  /**
+   * Stores a prepared (128 px WebP) Condition Icon in the Library as a Custom Condition's or in place of a 5e
+   * condition's built-in one, and draws it on the Tokens at once; null takes it off ("Back to built-in").
+   */
+  setConditionIcon(target: ConditionIconTarget, webp: Uint8Array | null): Promise<LibraryResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
   importLibrary(format: string): Promise<LibraryFilesImportResponse>
   /** Tells, once the DM has picked the files of an `importLibrary`, how many there are, for the busy note. */
@@ -207,6 +218,8 @@ export interface DndSplitterApi {
   mapImage(imageId: string): Promise<BytesResponse>
   /** A Token Image of the open Project (WebP), by the id a Token in either screen's model names. */
   tokenImage(imageId: string): Promise<BytesResponse>
+  /** An uploaded Condition Icon (128 px WebP), by the id a Token's marks name (ADR-0032). */
+  conditionIcon(iconId: string): Promise<BytesResponse>
   // Player Screen
   /** Null means black: nothing has been Sent yet. */
   onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
@@ -251,6 +264,8 @@ export const IPC = {
   addCustomCondition: 'library:add-custom-condition',
   updateCustomCondition: 'library:update-custom-condition',
   deleteCustomCondition: 'library:delete-custom-condition',
+  pickConditionIcon: 'library:pick-condition-icon',
+  setConditionIcon: 'library:set-condition-icon',
   importLibrary: 'library:import',
   importFilesPicked: 'library:import-files-picked',
   exportLibrary: 'library:export',
@@ -263,5 +278,6 @@ export const IPC = {
   status: 'app:status',
   mapImage: 'map:image',
   tokenImage: 'token:image',
+  conditionIcon: 'condition:icon',
   ready: 'app:ready',
 } as const

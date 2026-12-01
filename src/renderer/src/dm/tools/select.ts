@@ -4,7 +4,7 @@ import { areaAt } from '../areaHit'
 import { emptyPreview, pastDragThreshold, type MapTool, type PointerInput, type ToolContext } from './context'
 import { MarkerDrag } from './markerDrag'
 import { matchPicked, pickAt, type ClickPick, type Picked } from './stackPick'
-import { TokenDrag } from './token'
+import { TokenDrag, tokensAt } from './token'
 
 /** A press on a Token or Effect Marker: dragging the top-most one at once, and what a click there would pick. */
 interface StackPress {
@@ -36,7 +36,7 @@ export function selectTool(ctx: ToolContext): MapTool {
     press(input) {
       // A handle wins over the marker body: a cone's or cube's far end is inside its outline.
       if (drag.pressHandle(input)) return true
-      const tokens = tokenDrag.tokensAt(input.map)
+      const tokens = tokensAt(ctx, input.map)
       const markers = markersAt(input.map)
       const pick = pickAt({ tokens: tokens.map((t) => t.id), markers: markers.map((m) => m.id) }, input.alt)
       if (!pick) return false
@@ -70,14 +70,14 @@ export function selectTool(ctx: ToolContext): MapTool {
       else ctx.callbacks.onEmptyClick(input.shift)
     },
     contextMenu(input) {
-      const token = tokenDrag.tokensAt(input.map)[0]
+      const token = tokensAt(ctx, input.map)[0]
       if (!token) return false
       ctx.callbacks.onTokenSelect(token.id)
       ctx.callbacks.onTokenMenu(token.id, input.screen)
       return true
     },
     doubleClick(p) {
-      if (markersAt(p).length > 0 || tokenDrag.tokensAt(p).length > 0) return
+      if (markersAt(p).length > 0 || tokensAt(ctx, p).length > 0) return
       const area = areaUnder(p)
       if (area) ctx.callbacks.onAreaDoubleClick(area)
     },

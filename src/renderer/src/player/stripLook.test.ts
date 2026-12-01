@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stripCards } from '../../../core/turnOrderStrip'
-import type { StripCombatantView, StripConditionView, StripGroupView, TurnOrderStripView } from '../../../core/types'
+import type { StripCombatantView, StripGroupView, TurnOrderStripView } from '../../../core/types'
+import { BUILT_IN_ICONS } from '../render/conditionIcons'
 import { cardFill, conditionLine, healthFlashes, sideColour } from './stripLook'
 
 const combatant = (id: string, changes: Partial<StripCombatantView> = {}): StripCombatantView => ({
@@ -79,29 +80,29 @@ describe('the health flash', () => {
   })
 })
 
-describe('a Condition line: "glyph Name · N start|end Whose"', () => {
-  const poisoned = (ends: StripConditionView['ends'], turnsLeft: number | null = 2): StripConditionView => ({ kind: '5e', condition: 'poisoned', turnsLeft, ends })
-
-  it('writes out turns left, start or end, and whose turn it ends on', () => {
-    expect(conditionLine(poisoned({ at: 'end', whose: 'Tom' }))).toEqual({ glyph: '☠', name: 'Poisoned', custom: false, when: '2 end Tom' })
-    expect(conditionLine(poisoned({ at: 'start', whose: 'G2' }, 1)).when).toBe('1 start G2')
+describe('a Condition line: "icon Name · N" (ADR-0032)', () => {
+  it('gives the built-in icon, the name and the turns left, and nothing else', () => {
+    expect(conditionLine({ kind: '5e', condition: 'restrained', turnsLeft: 2 })).toEqual({
+      icon: { kind: 'built-in', path: BUILT_IN_ICONS.restrained.path },
+      name: 'Restrained',
+      turns: ' · 2',
+    })
   })
 
-  it('leaves out whose turn when it is the card’s own, and the whole ending without a duration', () => {
-    expect(conditionLine(poisoned({ at: 'end', whose: null })).when).toBe('2 end')
-    expect(conditionLine(poisoned(null, null)).when).toBeNull()
+  it('has no " · " for a Condition with no turns left', () => {
+    expect(conditionLine({ kind: '5e', condition: 'poisoned', turnsLeft: null })).toEqual({
+      icon: { kind: 'built-in', path: BUILT_IN_ICONS.poisoned.path },
+      name: 'Poisoned',
+      turns: '',
+    })
   })
 
-  it('marks a Custom Condition with ✦', () => {
-    expect(conditionLine({ kind: 'custom', name: 'Hexed', turnsLeft: 3, ends: { at: 'end', whose: 'Kael' } })).toEqual({ glyph: '✦', name: 'Hexed', custom: true, when: '3 end Kael' })
+  it('shows a Custom Condition with no image as its first two letters, with no ✦', () => {
+    expect(conditionLine({ kind: 'custom', name: 'Hexed', turnsLeft: 3 })).toEqual({ icon: { kind: 'letters', letters: 'He' }, name: 'Hexed', turns: ' · 3' })
   })
 
-  it('draws Restrained as a picture rather than ⛓, which the Player Screen’s font lacks', () => {
-    expect(conditionLine({ kind: '5e', condition: 'restrained', turnsLeft: null, ends: null })).toEqual({ glyph: { picture: 'chain' }, name: 'Restrained', custom: false, when: null })
-  })
-
-  it('draws Grappled and Paralyzed as pictures rather than ✊ and ⚡, which come out as colour emoji or empty boxes', () => {
-    expect(conditionLine({ kind: '5e', condition: 'grappled', turnsLeft: null, ends: null }).glyph).toEqual({ picture: 'fist' })
-    expect(conditionLine({ kind: '5e', condition: 'paralyzed', turnsLeft: null, ends: null }).glyph).toEqual({ picture: 'bolt' })
+  it('shows an uploaded icon, for a Custom Condition or in place of a built-in one', () => {
+    expect(conditionLine({ kind: 'custom', name: 'Blessed', turnsLeft: null, icon: 'abc' }).icon).toEqual({ kind: 'upload', iconId: 'abc' })
+    expect(conditionLine({ kind: '5e', condition: 'prone', turnsLeft: null, icon: 'def' }).icon).toEqual({ kind: 'upload', iconId: 'def' })
   })
 })

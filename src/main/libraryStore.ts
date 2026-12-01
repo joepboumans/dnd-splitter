@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import {
   addSpell,
@@ -25,8 +25,19 @@ import {
 } from '../core/library'
 import { addFeatureTemplate, deleteFeatureTemplate, readFeatureTemplates, updateFeatureTemplate } from '../core/libraryFeatureTemplates'
 import { addLairActions, deleteLairActions, readLairActions, updateLairActions } from '../core/libraryLairActions'
-import { addCustomCondition, deleteCustomCondition, mergeCustomConditions, readCustomConditions, updateCustomCondition } from '../core/libraryCustomConditions'
-import type { CustomCondition } from '../core/conditions'
+import {
+  addCustomCondition,
+  conditionIconsInUse,
+  deleteCustomCondition,
+  mergeCustomConditions,
+  readCustomConditions,
+  readFiveEIcons,
+  setCustomConditionIcon,
+  setFiveEIcon,
+  updateCustomCondition,
+} from '../core/libraryCustomConditions'
+import { CONDITION_ICONS_DIR, conditionIconId, conditionIconTargets, type ConditionIconTarget, type CustomCondition } from '../core/conditions'
+import { isWebp } from '../core/imageInfo'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
 import { downloadOpen5e, type FetchImpl, listOpen5eDocuments, type Open5eContent, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
@@ -38,6 +49,15 @@ const DOWNLOAD_TIMEOUT_MS = 15_000
 /** Larger downloads are refused: a Token Image ends up at 512 px anyway (ADR-0012). */
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
 
+/**
+ * Reads a picked PNG, WebP or JPEG to upload as a Condition Icon, before the DM Screen crops and shrinks it to 128 px
+ * WebP (as Token Images, ADR-0012). Sources over 25 MB are refused unread.
+ */
+export function readConditionIconSource(path: string): Uint8Array {
+  if (statSync(path).size > MAX_SOURCE_BYTES) throw new Error(`${basename(path)} is over 25 MB`)
+  return new Uint8Array(readFileSync(path))
+}
+
 /** Makes `folder` a Library: creates it and an empty `library.json` (or `seed`) when they are missing. */
 export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJson()) {
   mkdirSync(folder, { recursive: true })
@@ -45,7 +65,7 @@ export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJ
   if (!existsSync(file)) writeFileAtomic(file, new TextEncoder().encode(seed))
 }
 
-/** The Library folder on disk (ADR-0011): `library.json` plus `images/`. */
+/** The Library folder on disk (ADR-0011): `library.json` plus `images/` and `condition-icons/` (ADR-0032). */
 export class LibraryStore {
   constructor(
     readonly folder: string,
@@ -81,6 +101,7 @@ export class LibraryStore {
       spellErrors: parsed.spellErrors,
       ...featureTemplatesView(json),
       customConditions: readCustomConditions(json),
+      fiveEIcons: readFiveEIcons(json),
       ...lairActionsView(json),
     }
   }
@@ -259,16 +280,64 @@ export class LibraryStore {
   /** Takes a Custom Condition off the list; chips already placed keep their Project's copy. */
   deleteCustomCondition(name: string) {
     this.writeJson(deleteCustomCondition(this.readJson(), String(name)))
+    this.dropUnusedConditionIcons()
   }
 
   /**
-   * On opening a Project (ADR-0025): adds its Custom Conditions whose names the Library lacks, without asking; a name
-   * already there keeps the Library's description. Writes only when something is added.
+   * On opening a Project (ADR-0025, ADR-0032): adds its Custom Conditions whose names the Library lacks, without
+   * asking, with their icons; a name already there keeps the Library's description and icon, and takes the Project's
+   * icon only when it has none. `imageOf` gives the Project's icon images. Writes only when something changes.
    */
-  mergeCustomConditions(project: CustomCondition[]) {
+  mergeCustomConditions(project: CustomCondition[], imageOf: (icon: string) => Uint8Array | null = () => null) {
     const before = this.readJson()
-    const json = mergeCustomConditions(before, project)
-    if (json !== before) this.writeJson(json)
+    const usable = (icon: string) => isWebp(imageOf(icon) ?? new Uint8Array())
+    const json = mergeCustomConditions(before, project, usable)
+    if (json === before) return
+    const had = conditionIconsInUse(before)
+    for (const icon of conditionIconsInUse(json)) if (!had.has(icon)) this.writeConditionIcon(imageOf(icon)!)
+    this.writeJson(json)
+  }
+
+  /**
+   * Uploads `webp` (128 px, already prepared) as a Custom Condition's icon or in place of a 5e condition's built-in one,
+   * or with null takes it off ("Back to built-in"). An image nothing uses any more is deleted.
+   */
+  setConditionIcon(target: ConditionIconTarget, webp: Uint8Array | null) {
+    if (webp && !isWebp(webp)) throw new Error('A Condition Icon must be WebP')
+    const icon = webp ? conditionIconId(webp) : null
+    const json = target.kind === 'custom' ? setCustomConditionIcon(this.readJson(), String(target.name), icon) : setFiveEIcon(this.readJson(), target.condition, icon)
+    if (webp) this.writeConditionIcon(webp)
+    this.writeJson(json)
+    this.dropUnusedConditionIcons()
+  }
+
+  /** Every uploaded icon the Library names, with its image, for the Session to draw (ADR-0032). Missing files are skipped. */
+  conditionIcons(): { target: ConditionIconTarget; image: Uint8Array }[] {
+    const json = this.readJson()
+    return conditionIconTargets(readCustomConditions(json), readFiveEIcons(json)).flatMap(({ target, icon }) => {
+      const path = this.conditionIconPath(icon)
+      return existsSync(path) ? [{ target, image: new Uint8Array(readFileSync(path)) }] : []
+    })
+  }
+
+  private conditionIconPath(icon: string): string {
+    return this.inside(`${CONDITION_ICONS_DIR}/${icon}.webp`)
+  }
+
+  private writeConditionIcon(webp: Uint8Array) {
+    mkdirSync(this.inside(CONDITION_ICONS_DIR), { recursive: true })
+    const path = this.conditionIconPath(conditionIconId(webp))
+    if (!existsSync(path)) writeFileAtomic(path, webp)
+  }
+
+  /** Deletes the icon images in `condition-icons/` that no Custom Condition or 5e replacement names. */
+  private dropUnusedConditionIcons() {
+    const dir = this.inside(CONDITION_ICONS_DIR)
+    if (!existsSync(dir)) return
+    const used = conditionIconsInUse(this.readJson())
+    for (const file of readdirSync(dir)) {
+      if (file.endsWith('.webp') && !used.has(file.slice(0, -'.webp'.length))) rmSync(join(dir, file), { force: true })
+    }
   }
 
   /**
@@ -405,11 +474,6 @@ const withoutId = ({ id: _id, ...fields }: StatBlock) => fields
 
 const normaliseImagePath = (image: string) => image.replace(/\\/g, '/').replace(/^\.\//, '')
 
-function isWebp(bytes: Uint8Array): boolean {
-  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to))
-  return bytes.byteLength > 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP'
-}
-
 /** The lists of a Library view that has none, as when `library.json` cannot be read. */
 const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {
   statBlocks: [],
@@ -419,6 +483,7 @@ const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {
   featureTemplates: [],
   featureTemplateErrors: [],
   customConditions: [],
+  fiveEIcons: {},
   lairActions: [],
   lairActionErrors: [],
 }

@@ -29,11 +29,12 @@ import { moveBlock } from './dragOrder'
 import { addMove, stepMovement, takingTurn } from './movement'
 import { contentId, mapImageId } from './contentId'
 import { concentrationLabel, concentrationOf, concentrationSaveDc, oneMarkEach, withoutOffersOf, withoutSaves, type Concentration, type ConcentrationNotice } from './concentration'
-import { conditionLabel, conditionName, customConditionKey, fiveELabel, isFiveECondition, playerCondition, type Condition, type CustomCondition } from './conditions'
+import { conditionIconId, conditionIconKey, conditionIconTargets, conditionLabel, conditionName, customConditionKey, FIVE_E_CONDITIONS, fiveELabel, isFiveECondition, playerCondition, type Condition, type ConditionIconTarget, type CustomCondition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
+import { PingList, pointClearOfFog } from './ping'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, toSquares, type SquarePosition } from './grid'
-import { readImageInfo } from './imageInfo'
+import { isWebp, readImageInfo } from './imageInfo'
 import { readProjectFile, writeProjectFile } from './projectFile'
 import { withRecentSpell } from './spells'
 import { groupMembers, groupSummary, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from './groups'
@@ -43,7 +44,7 @@ import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceTo
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
 import { STRIP_SIZES } from './stripSize'
-import { oppositeEdge, STRIP_EDGES, stripEdgeOf, UNSEEN_WHOSE } from './turnOrderStrip'
+import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
 import { DEFAULT_TOKEN_COLOUR, isOnGrid, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
@@ -52,6 +53,8 @@ import type {
   CombatantView,
   CombatView,
   GroupSpec,
+  PingTarget,
+  PingView,
   GroupView,
   EndedView,
   Command,
@@ -73,6 +76,7 @@ import type {
   EffectMarkerExpiry,
   EffectMarkerInput,
   EffectMarkerView,
+  HealthMark,
   InProgressEffectMarker,
   MapInfo,
   MapPieceView,
@@ -87,6 +91,7 @@ import type {
   StripCombatantView,
   StripGroupView,
   TokenChanges,
+  TokenConditionMark,
   TokenView,
   TurnOrderStripView,
   UnsentChanges,
@@ -442,14 +447,19 @@ interface SavedState {
   recentSpells: string[]
   /**
    * A copy of every Custom Condition on a Combatant, once per name (format 16, ADR-0025). Written for other readers of
-   * the file; on load the copy is taken from the Combatants' chips again.
+   * the file; on load the copy is taken from the Combatants' chips again. Each names the id of its uploaded Condition
+   * Icon, if it has one (format 19, ADR-0032).
    */
   customConditions: CustomCondition[]
+  /** The uploaded icon id replacing each 5e condition's built-in icon, for those on a Combatant (format 19). */
+  fiveEIcons: Partial<Record<FiveECondition, string>>
 }
 
 export interface SessionOptions {
   /** Rolls a d20 for monster initiative; a test can hand in fixed rolls. */
   rollD20?: () => number
+  /** The wall-clock time in ms, which Pings start at and run out by; a test can hand in its own clock. */
+  now?: () => number
 }
 
 const rollD20 = () => 1 + Math.floor(Math.random() * 20)
@@ -505,8 +515,12 @@ const PROJECT_EDITS = new Set<Command['type']>([
 export class Session {
   private readonly rollD20: () => number
 
+  private readonly now: () => number
+
   constructor(options: SessionOptions = {}) {
     this.rollD20 = options.rollD20 ?? rollD20
+    this.now = options.now ?? Date.now
+    this.pings = new PingList(this.now)
   }
 
   private projectName = 'Untitled'
@@ -558,8 +572,20 @@ export class Session {
    * Token that Revert or redo can bring back.
    */
   private statBlocks = new Map<string, ProjectStatBlock>()
+  /**
+   * Uploaded Condition Icons (ADR-0032): their 128 px WebP bytes by id, and the icon each target uses, by
+   * `conditionIconKey`: the Library's on this computer, which win, and the opened Project's own. Never changed by undo;
+   * saving keeps those in use.
+   */
+  private conditionIcons = new Map<string, Uint8Array>()
+  private libraryIcons = new Map<string, string>()
+  private projectIcons = new Map<string, string>()
+  /** Keys of removed Custom Conditions whose chips keep their image until the name is added with none left. */
+  private forgottenIcons = new Set<string>()
   /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
   private recentSpells: string[] = []
+  /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
+  private readonly pings: PingList
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -748,6 +774,7 @@ export class Session {
       statBlocks: {},
       recentSpells: [...this.recentSpells],
       customConditions: this.customConditions(),
+      fiveEIcons: {},
       ...(this.deletedShownMarkers ? { deletedShownMarkers: this.deletedShownMarkers } : {}),
     }
     const sents = Object.values(mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
@@ -761,11 +788,20 @@ export class Session {
     }
     const mapImages: Record<string, StoredMapImage> = {}
     for (const { imageId } of [...this.prep.maps.flatMap((m) => m.pieces), ...sents.flatMap((s) => s.pieces)]) mapImages[imageId] = this.mapImages.get(imageId)!
-    return writeProjectFile(state, mapImages, tokenImages)
+    // Only the uploaded Condition Icons a Combatant uses now are saved (ADR-0032).
+    const conditionIcons: Record<string, Uint8Array> = {}
+    for (const c of this.prep.combat?.conditions ?? []) {
+      const target = playerCondition(c)
+      const icon = target && this.iconOf(target)
+      if (!icon) continue
+      conditionIcons[icon] = this.conditionIcons.get(icon)!
+      if (target.kind === '5e') state.fiveEIcons[target.condition] = icon
+    }
+    return writeProjectFile(state, mapImages, tokenImages, conditionIcons)
   }
 
   static load(bytes: Uint8Array, options: SessionOptions = {}): Session {
-    const { state, mapImages, tokenImages } = readProjectFile<SavedState>(bytes)
+    const { state, mapImages, tokenImages, conditionIcons } = readProjectFile<SavedState>(bytes)
     const session = new Session(options)
     for (const [id, image] of Object.entries(mapImages)) session.mapImages.set(id, { ...readImageInfo(image), bytes: image })
     const sents = Object.values(state.mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
@@ -786,6 +822,11 @@ export class Session {
     session.tokenImages = new Map(Object.entries(tokenImages))
     session.statBlocks = new Map(Object.entries(state.statBlocks))
     session.recentSpells = [...state.recentSpells]
+    // An icon whose image is missing from the file falls back to the built-in icon or the two letters.
+    for (const { target, icon } of conditionIconTargets(state.customConditions, state.fiveEIcons)) {
+      const image = conditionIcons[icon]
+      if (image) session.projectIcons.set(conditionIconKey(target), session.keepIconImage(image))
+    }
     for (const t of [...session.prep.maps.flatMap((m) => m.tokens), ...sents.flatMap((s) => s.tokens)]) {
       if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
       // A Token whose image is missing from the file is drawn as a plain circle.
@@ -804,9 +845,83 @@ export class Session {
     for (const c of this.prep.combat?.conditions ?? []) {
       if (c.kind !== 'custom') continue
       const key = customConditionKey(c.name)
-      byKey.set(key, { name: byKey.get(key)?.name ?? c.name, ...(c.description ? { description: c.description } : {}) })
+      const name = byKey.get(key)?.name ?? c.name
+      const icon = this.iconOf({ kind: 'custom', name })
+      byKey.set(key, { name, ...(c.description ? { description: c.description } : {}), ...(icon ? { icon } : {}) })
     }
     return [...byKey.values()]
+  }
+
+  /**
+   * Draws `image`, a 128 px WebP, as the Condition Icon of a Custom Condition or in place of a 5e condition's built-in
+   * icon (ADR-0032), on every Token that has it, on both screens; null goes back to the built-in icon or the two
+   * letters. Not undoable and not an Unsent Change: the icons follow the Library, and the Combat Tracker is live. An
+   * icon set here is the Library's, so it goes when another Library is chosen; null takes off the Project's own too.
+   */
+  setConditionIcon(target: ConditionIconTarget, image: Uint8Array | null) {
+    const key = conditionIconKey(target)
+    if (image) return void this.libraryIcons.set(key, this.keepIconImage(image))
+    this.libraryIcons.delete(key)
+    this.projectIcons.delete(key)
+  }
+
+  /**
+   * The Library's icons (ADR-0032, as ADR-0025 does for descriptions), in place of any Library's used before: on this
+   * computer each one wins over the opened Project's for the same target; the Project's is used where it has none.
+   */
+  useLibraryConditionIcons(icons: { target: ConditionIconTarget; image: Uint8Array }[]) {
+    this.libraryIcons.clear()
+    for (const { target, image } of icons) if (isWebp(image)) this.setConditionIcon(target, image)
+  }
+
+  /**
+   * A Custom Condition was taken off the Library's list: its icon is forgotten once no Combatant uses it. Until then it
+   * is the Project's own, so the chips keep it.
+   */
+  forgetCustomCondition(name: string) {
+    const target = { kind: 'custom' as const, name }
+    const key = conditionIconKey(target)
+    const icon = this.iconOf(target)
+    if (!icon) return
+    this.libraryIcons.delete(key)
+    this.projectIcons.set(key, icon)
+    this.forgottenIcons.add(key)
+    this.dropForgottenIcon(key)
+  }
+
+  /** Drops a removed Custom Condition's icon if no Combatant uses it now. */
+  private dropForgottenIcon(key: string) {
+    if (!this.forgottenIcons.has(key)) return
+    if (this.prep.combat?.conditions?.some((c) => c.kind === 'custom' && conditionIconKey(c) === key)) return
+    this.forgottenIcons.delete(key)
+    this.projectIcons.delete(key)
+  }
+
+  /** Holds an uploaded icon's image, and gives its id. */
+  private keepIconImage(image: Uint8Array): string {
+    if (!isWebp(image)) throw new Error('A Condition Icon must be WebP')
+    const id = conditionIconId(image)
+    if (!this.conditionIcons.has(id)) this.conditionIcons.set(id, new Uint8Array(image))
+    return id
+  }
+
+  /** An uploaded Condition Icon's WebP bytes, for renderers to load, or null if the Session has none by that id. */
+  conditionIconBytes(id: string): Uint8Array | null {
+    return this.conditionIcons.get(id) ?? null
+  }
+
+  /** The uploaded icon drawn for a target, or null for the built-in icon or the two letters. */
+  private iconOf(target: ConditionIconTarget): string | null {
+    const key = conditionIconKey(target)
+    return this.libraryIcons.get(key) ?? this.projectIcons.get(key) ?? null
+  }
+
+  /** The uploads drawn in place of built-in 5e icons, by condition. */
+  private fiveEIcons(): Partial<Record<FiveECondition, string>> {
+    return Object.fromEntries(FIVE_E_CONDITIONS.flatMap((condition) => {
+      const icon = this.iconOf({ kind: '5e', condition })
+      return icon ? [[condition, icon]] : []
+    }))
   }
 
   /** A Token Image's WebP bytes, for renderers to load, or null if the Project has no image with that id. */
@@ -1308,6 +1423,9 @@ export class Session {
       case 'showInProgressEffectMarker':
         this.inProgress = command.inProgress && this.resolveInProgress(command.inProgress)
         return {}
+      case 'ping':
+        this.ping(command.target)
+        return {}
       case 'movePlayerViewport':
         this.moveViewportTo(this.squarePosition(toSquares(command.topLeft, this.openMapState.calibration)))
         return {}
@@ -1513,6 +1631,7 @@ export class Session {
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
       combat: this.prep.combat && this.stripView(this.prep.combat, sent.tokens),
+      pings: this.pingsPlayersSee(),
     }
   }
 
@@ -1535,13 +1654,8 @@ export class Session {
       const facts = this.combatantFacts(c)
       const groupId = groupOf(c.id)
       const concentrating = concentrationOf(this.prep.combat, c.id) ? { concentrating: true as const } : {}
-      const conditions = playerConditionsOn(combat, c.id).map(({ view, ends }): StripConditionView => {
-        if (!ends || view.turnsLeft === null) return { ...view, turnsLeft: null, ends: null }
-        // The card's own turn goes without saying: its own, or its Group's, which its members share.
-        const own = ends.combatantId === c.id || (groupId !== null && groupOf(ends.combatantId) === groupId)
-        // One players have not seen is not named, but "?" keeps it from reading as the card's own turn.
-        return { ...view, ends: { at: ends.at, whose: own ? null : (names.get(ends.combatantId) ?? UNSEEN_WHOSE) } }
-      })
+      // With the icon each is drawn with, as on its Token (ADR-0032); when and on whose turn it ends stay the DM's.
+      const conditions: StripConditionView[] = this.tokenConditions(c.id)
       const base = { id: c.id, kind: c.kind, name: names.get(c.id)!, active: c === active, conditions, ...concentrating, dead: facts.dead, groupId }
       if (c.kind === 'pc') return { ...base, health: null, friendly: false, colour: this.pc(c.pcId).colour ?? DEFAULT_PC_COLOUR }
       if (c.kind === 'lair') return { ...base, health: null, friendly: false }
@@ -1587,7 +1701,35 @@ export class Session {
     return marker
   }
 
+  /** Starts a Ping on the open Map; one on a Token replaces the Ping already running on it. */
+  private ping(target: PingTarget) {
+    let own: PingTarget
+    if ('tokenId' in target) {
+      this.token(target.tokenId)
+      own = { tokenId: target.tokenId }
+    } else {
+      if (!Number.isFinite(target.point.x) || !Number.isFinite(target.point.y)) throw new Error('Not a Map point')
+      own = { point: { x: target.point.x, y: target.point.y } }
+    }
+    this.pings.add(own, this.openMapId)
+  }
+
+  /**
+   * The running Pings players see (ADR-0016's rule for Tokens): on the shown Map, on a Token players see or a point
+   * inside a revealed Area or a Clearing, as last Sent; none while the open Map is not the shown one.
+   */
+  private pingsPlayersSee(): PingView[] {
+    const sent = this.shownSent()
+    if (!sent || this.openMapId !== this.shownMapId) return []
+    const revealed = new Set(sent.revealedAreaIds)
+    const revealedAreas = sent.areas.filter((a) => revealed.has(a.id))
+    const seenTokens = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings)).map((t) => t.id))
+    const seen = (p: PingView) => ('tokenId' in p.target ? seenTokens.has(p.target.tokenId) : pointClearOfFog(p.target.point, revealedAreas, sent.clearings))
+    return this.pings.on(this.shownMapId).filter(seen)
+  }
+
   dmModel(): DmScreenModel {
+    const seen = new Set(this.pingsPlayersSee().map((p) => p.id))
     return {
       projectName: this.projectName,
       maps: this.hasMaps() ? this.prep.maps.map((m) => this.mapTab(m)) : [],
@@ -1599,6 +1741,7 @@ export class Session {
       clearings: structuredClone(this.openMapState.clearings ?? []),
       tokens: this.openMapState.tokens.map((t) => this.tokenView(t)),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
+      pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
       viewport: this.liveViewportView(),
       playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
@@ -1608,6 +1751,7 @@ export class Session {
       pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
       recentSpells: [...this.recentSpells],
+      fiveEIcons: this.fiveEIcons(),
       mapPixelsNeeded: [...this.shownImageIds()].filter((id) => !this.mapPixels.has(id)),
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
@@ -2115,6 +2259,7 @@ export class Session {
       if (has) throw new Error(`Already ${conditionLabel(has)}`)
       const description = command.custom.description?.trim()
       const copy: CustomCondition = { name, ...(description ? { description } : {}) }
+      this.dropForgottenIcon(conditionIconKey({ kind: 'custom', name }))
       condition = { ...base, kind: 'custom', ...copy }
     } else {
       const tag = command.tag?.trim()
@@ -2380,7 +2525,7 @@ export class Session {
       ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }), ownTurn: takingTurn(this.prep.combat!, combatant) } }),
       ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
       ...(combatant && {
-        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: health === 'Dead' ? 'Dead' : null, hp: { ...hp }, conditions: this.conditionViews(this.prep.combat!, combatant.id).map((c) => c.label), ...(concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}) },
+        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: healthMark(health), hp: { ...hp }, conditions: this.tokenConditions(combatant.id), ...(concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}) },
       }),
     }
   }
@@ -2394,9 +2539,23 @@ export class Session {
     const combatant = this.combatantOfToken(t.id)
     if (!combatant) return view
     const { health } = this.combatantFacts(combatant)
-    const shown = !combatant.healthHidden && (health === 'Bloodied' || health === 'Looking Rough' || health === 'Dead')
     const concentrating = concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}
-    return { ...view, marks: { active: activeCombatant(this.prep.combat!) === combatant, health: shown ? health : null, ...concentrating } }
+    const conditions = this.tokenConditions(combatant.id)
+    return {
+      ...view,
+      marks: { active: activeCombatant(this.prep.combat!) === combatant, health: combatant.healthHidden ? null : healthMark(health), ...concentrating, ...(conditions.length ? { conditions } : {}) },
+    }
+  }
+
+  /**
+   * A Combatant's Condition Icons (ADR-0032), on its Token and its Strip card: its 5e and Custom Conditions as players
+   * see them, never a Tag.
+   */
+  private tokenConditions(combatantId: string): TokenConditionMark[] {
+    return playerConditionsOn(this.prep.combat!, combatantId).map(({ view }) => {
+      const icon = this.iconOf(view)
+      return icon ? { ...view, icon } : view
+    })
   }
 
   /**
@@ -2853,4 +3012,9 @@ function viewportView(calibration: Calibration, position: ViewportPosition, disp
 function finitePoint(p: Point): Point {
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error('A point must have finite coordinates')
   return { x: p.x, y: p.y }
+}
+
+/** The Health Description a Token shows as Wounds: none while Healthy. */
+function healthMark(health: HealthDescription | null): HealthMark | null {
+  return health === null || health === 'Healthy' ? null : health
 }
