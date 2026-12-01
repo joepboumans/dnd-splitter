@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   PROTOTYPE, throwaway. For issue #183 "Fog edge styles": which Fog Edge styles, what default and what widest width?
-  ?variant=today|soft|ragged|curl|tendrils (bottom bar or ← →). Open in a browser; no build step, nothing is saved.
+  ?variant=today|none|ragged|curl|tendrils (bottom bar or ← →). Open in a browser; no build step, nothing is saved.
   Settled before this: the edge only creeps INWARD (hidden Map is never thinned, see "Leak check"), the DM Screen shows it
   still, the Map edge stays crisp, reveals fade over 1 s and hides are instant.
 -->
@@ -36,11 +36,13 @@
 </style>
 </head>
 <body>
-<h1>Fog Edge: four styles, one width</h1>
+<h1>Fog Edge, round 2: softness on every style</h1>
 <p class="lead" id="blurb"></p>
 <div class="controls">
-  <label>Width <input type="range" id="width" min="0" max="1" step="0.01"> <b id="widthOut"></b></label>
-  <span>Movement: <span class="seg" id="speed"><button data-v="0.5">Calm</button><button data-v="1">Normal</button><button data-v="2">Lively</button></span></span>
+  <label>Softness <input type="range" id="soft" min="0" max="0.5" step="0.01"> <b id="softOut"></b></label>
+  <label>Reach <input type="range" id="width" min="0" max="0.5" step="0.01"> <b id="widthOut"></b></label>
+  <label>Speed <input type="range" id="speed" min="0" max="3" step="0.1"> <b id="speedOut"></b></label>
+  <label>Density (Tendrils) <input type="range" id="density" min="0" max="1" step="0.05"> <b id="densityOut"></b></label>
   <span>Map: <span class="seg" id="scene"><button data-v="rooms">Rooms and corridors</button><button data-v="inverse">Inverse Area</button><button data-v="clearings">Clearings</button></span></span>
   <span>Player Zoom: <span class="seg" id="zoom"><button data-v="1">Whole Map</button><button data-v="2">2×</button></span></span>
   <button class="act" id="room">Reveal the east room</button>
@@ -59,16 +61,16 @@
 <script>
 const { SQ, W, H } = DEMO_MAP
 const VARIANTS = {
-  today: { name: 'Today (reference)', start: 0.03, blurb: "Today: the app's Soft Edge, 3% of a Square and centred on the outline, so half of it thins the Fog over hidden Map. Widen it and run the leak check to see why the others only creep inward." },
-  soft: { name: 'Soft', start: 0.15, blurb: 'Soft: a plain fade inward. Width 0 is a hard line.' },
-  ragged: { name: 'Ragged', start: 0.4, blurb: 'Ragged: an uneven mist edge that stands still.' },
-  curl: { name: 'Curling mist', start: 0.5, blurb: 'Curling mist: the uneven edge slowly rolls and curls.' },
-  tendrils: { name: 'Tendrils', start: 0.8, blurb: 'Tendrils: a thin base of mist with wisps reaching much further in, then drawing back.' },
+  today: { name: 'Today (reference)', reach: 0, blurb: "Today: a centred blur, so half of it thins the Fog over hidden Map. Today's softness is 0.03." },
+  none: { name: 'Plain', reach: 0, blurb: 'Plain: only the softness. At 0 it is a hard line.' },
+  ragged: { name: 'Ragged', reach: 0.3, blurb: 'Ragged: an uneven edge that stands still, with the softness on top.' },
+  curl: { name: 'Curling mist', reach: 0.3, blurb: 'Curling mist: the uneven edge slowly rolls and curls, with the softness on top.' },
+  tendrils: { name: 'Tendrils', reach: 0.5, blurb: 'Tendrils: three layers of wisps over the soft edge. Density is how many there are.' },
 }
 const KEYS = Object.keys(VARIANTS)
 const params = new URLSearchParams(location.search)
-const s = { variant: KEYS.includes(params.get('variant')) ? params.get('variant') : 'soft', width: {}, speed: 1, scene: 'rooms', zoom: 1, room: false, strokes: [], notes: '' }
-for (const k of KEYS) s.width[k] = VARIANTS[k].start
+const s = { variant: KEYS.includes(params.get('variant')) ? params.get('variant') : 'ragged', width: {}, soft: 0.2, density: 0.6, speed: 1, scene: 'rooms', zoom: 1, room: false, strokes: [], notes: '' }
+for (const k of KEYS) s.width[k] = VARIANTS[k].reach
 
 // --- What is revealed, and how far each point is from the Fog -------------------------------------------------------
 const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * SQ, y * SQ)); g.closePath(); g.fill() }
@@ -137,34 +139,38 @@ const FRAG = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
 uniform sampler2D uMap, uField, uFrom;
-uniform float uMix, uWidth, uTime, uDm, uPxScale; uniform int uStyle; uniform vec2 uSize; uniform float uPlain;
+uniform float uMix, uWidth, uTime, uDm, uPxScale; uniform int uStyle; uniform vec2 uSize; uniform float uPlain, uMist, uSoft, uDensity;
 // Integer hash, not the app's float one (mistFilter.ts): through D3D12 that one leaves square seams in the mist.
 float hash(vec2 p) { uvec2 q = uvec2(ivec2(p)) * uvec2(1597334677u, 3812015801u); uint n = (q.x ^ q.y) * 1597334677u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; return float(n >> 8) / 16777216.0; }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
 float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; } return v; }
 float fbm3(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 3; i++) { v += a * noise(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; } return v / 0.875; }
-// How much Fog covers a point d Squares inside what is revealed; m is its place on the Map in Squares.
+// How much Fog covers a point d Squares inside what is revealed; m is its place on the Map in Squares. Softness is a
+// fade that every style has; a style pushes the edge up to uWidth (its reach) further in before that fade.
 float cover(float d, vec2 m) {
-  if (uStyle == 0) return uWidth <= 0.0 ? step(d, 0.0) : 1.0 - smoothstep(-uWidth, uWidth, d);
+  float soft = max(uSoft, 0.01);
+  if (uStyle == 0) return uSoft <= 0.0 ? step(d, 0.0) : 1.0 - smoothstep(-uSoft, uSoft, d);
   if (d <= 0.0) return 1.0; // never over hidden Map
-  if (uWidth <= 0.0 || d >= uWidth) return 0.0;
-  float x = d / uWidth;
-  if (uStyle == 1) return 1.0 - smoothstep(0.0, 1.0, x);
-  if (uStyle == 2) { float n = smoothstep(0.25, 0.75, fbm3(m * 1.6)); float a = n * 0.7; return 1.0 - smoothstep(a, a + 0.3, x); }
-  float t = uTime;
+  if (d >= uWidth + soft) return 0.0;
+  float t = uTime, a = 0.0;
+  if (uStyle == 2) a = smoothstep(0.2, 0.8, fbm3(m * 1.4));
   if (uStyle == 3) {
-    vec2 w = vec2(fbm3(m * 1.1 + vec2(t * 0.16, -t * 0.10)), fbm3(m * 1.1 + vec2(-t * 0.12, t * 0.14) + 5.2));
-    float n = smoothstep(0.25, 0.75, fbm3(m * 1.5 + 2.2 * w + vec2(t * 0.06, t * 0.04)));
-    float a = n * 0.7; return 1.0 - smoothstep(a, a + 0.3, x);
+    vec2 w = vec2(fbm3(m * 1.0 + vec2(t * 0.16, -t * 0.10)), fbm3(m * 1.0 + vec2(-t * 0.12, t * 0.14) + 5.2));
+    a = smoothstep(0.2, 0.8, fbm3(m * 1.3 + 2.2 * w + vec2(t * 0.06, t * 0.04)));
   }
-  vec2 w = vec2(fbm3(m * 0.9 + t * 0.10), fbm3(m * 0.9 - t * 0.08 + 7.7)) - 0.5;
-  float ridge = 1.0 - abs(2.0 * fbm3(m * 1.5 + 2.6 * w) - 1.0); // thin bright lines
-  float breathe = 0.65 + 0.35 * sin(t * 0.5 + 6.28 * noise(m * 0.5));
-  float from = 0.70 + 0.28 * x / breathe;
-  float wisp = from >= 0.99 ? 0.0 : smoothstep(from, 1.0, ridge) * (1.0 - x) * 1.3;
-  float base = 1.0 - smoothstep(0.0, 0.22, x);
-  return clamp(max(base, wisp), 0.0, 1.0);
+  if (uStyle < 4) return 1.0 - smoothstep(a * uWidth, a * uWidth + soft, d);
+  // Tendrils: three layers of wisps over the fade, each thinner than the last.
+  float x = d / (uWidth + soft), open = 1.0;
+  for (int k = 0; k < 3; k++) {
+    vec2 p = m * (1.1 + 0.8 * float(k)) + 31.7 * float(k);
+    vec2 w = vec2(fbm3(p * 0.6 + t * 0.10), fbm3(p * 0.6 - t * 0.08 + 7.7)) - 0.5;
+    float ridge = 1.0 - abs(2.0 * fbm3(p + 2.6 * w) - 1.0);
+    float breathe = 0.7 + 0.3 * sin(t * 0.5 + 6.28 * noise(p * 0.5));
+    float from = mix(0.95, 0.35, uDensity) + 0.35 * x / breathe;
+    open *= 1.0 - smoothstep(from, from + 0.06 + 0.6 * uSoft, ridge) * smoothstep(1.0, 0.4, x) * 0.92;
+  }
+  return 1.0 - open * smoothstep(0.0, soft, d);
 }
 void main() {
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { o = vec4(0, 0, 0, 1); return; }
@@ -174,7 +180,7 @@ void main() {
   if (uMix < 1.0) c = mix(cover(texture(uFrom, uv).r, m), c, uMix);
   if (uDm > 0.5) { o = vec4(mix(map, vec3(0.043, 0.063, 0.125), 0.55 * c), 1); return; }
   if (c <= 0.0) { o = vec4(map, 1); return; } // the shipped mist filter has no such shortcut
-  vec2 pos = gl_FragCoord.xy * uPxScale / 180.0; float t = uTime * 0.04;
+  vec2 pos = gl_FragCoord.xy * uPxScale / 180.0; float t = uMist * 0.04;
   vec2 q = vec2(fbm(pos + vec2(t, -t * 0.6)), fbm(pos + vec2(-t * 0.8, t * 0.3) + 5.2));
   float n = fbm(pos + 2.5 * q + vec2(t * 0.5, t * 0.2));
   o = vec4(mix(map, mix(vec3(0.015, 0.016, 0.028), vec3(0.20, 0.21, 0.26), smoothstep(0.25, 0.95, n)), c), 1);
@@ -199,7 +205,8 @@ class Screen {
     const gl = this.gl, { width, height } = this.canvas, z = this.dm || whole ? 1 : s.zoom
     gl.viewport(0, 0, width, height)
     gl.uniform4f(this.u('uView'), z === 1 ? 0 : 0.02, z === 1 ? 0 : 0.1, 1 / z, 1 / z)
-    gl.uniform1f(this.u('uWidth'), s.width[variant]); gl.uniform1f(this.u('uTime'), this.dm ? 0 : time * s.speed)
+    gl.uniform1f(this.u('uWidth'), s.width[variant]); gl.uniform1f(this.u('uSoft'), s.soft); gl.uniform1f(this.u('uDensity'), s.density); gl.uniform1f(this.u('uTime'), this.dm ? 0 : clock)
+    gl.uniform1f(this.u('uMist'), time)
     gl.uniform1f(this.u('uDm'), this.dm ? 1 : 0); gl.uniform1f(this.u('uPlain'), plain); gl.uniform1f(this.u('uMix'), mix)
     gl.uniform1f(this.u('uPxScale'), 1200 / width * 1.4); gl.uniform1i(this.u('uStyle'), KEYS.indexOf(variant))
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -215,7 +222,7 @@ for (const [x, y, n] of [[6.5, 5.5, 'G1'], [9.5, 3.5, 'G2'], [5.5, 10.5, 'G3'], 
 }
 const $ = (id) => document.getElementById(id)
 const dm = new Screen($('dm'), true), pl = new Screen($('pl'), false)
-let current = null, fadeStart = -1e9
+let clock = 0, current = null, fadeStart = -1e9
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 const fade = () => easeInOut(Math.min(1, (performance.now() - fadeStart) / 1000))
 function refresh(fading = false) {
@@ -253,21 +260,25 @@ function gpu() { const gl = pl.gl, e = gl.getExtension('WEBGL_debug_renderer_inf
 function show() {
   const w = s.width[s.variant]
   $('blurb').textContent = VARIANTS[s.variant].blurb; $('vlabel').textContent = VARIANTS[s.variant].name
-  $('width').value = w; $('widthOut').textContent = `${w.toFixed(2)} Square (${(w * 5).toFixed(1)} ft)`
-  for (const k of ['speed', 'scene', 'zoom']) for (const b of $(k).children) b.classList.toggle('on', b.dataset.v === String(s[k]))
+  for (const k of ['soft', 'speed', 'density']) $(k).value = s[k]
+  $('width').value = w; $('width').disabled = ['today', 'none'].includes(s.variant); $('density').disabled = s.variant !== 'tendrils'; $('speed').disabled = !['curl', 'tendrils'].includes(s.variant)
+  $('softOut').textContent = s.soft.toFixed(2); $('widthOut').textContent = w.toFixed(2); $('speedOut').textContent = s.speed.toFixed(1) + '×'; $('densityOut').textContent = s.density.toFixed(2)
+  for (const k of ['scene', 'zoom']) for (const b of $(k).children) b.classList.toggle('on', b.dataset.v === String(s[k]))
   $('room').textContent = s.room ? 'Hide the east room' : 'Reveal the east room'
-  $('state').textContent = `${s.variant}  width ${w.toFixed(2)}  ·  a 1-Square corridor stays fully clear for at least ${(Math.max(0, 1 - 2 * w) * 100).toFixed(0)}% of its width\n` + `distances redrawn in ${fieldMs.toFixed(0)} ms (only when what is revealed changes)  ·  ${gpu()}` + (s.notes ? '\n\n' + s.notes : '')
+  const deep = w + s.soft
+  $('state').textContent = `${s.variant}  softness ${s.soft.toFixed(2)}  reach ${w.toFixed(2)}  ·  Fog goes at most ${deep.toFixed(2)} Square in, so a 1-Square corridor keeps at least ${(Math.max(0, 1 - 2 * deep) * 100).toFixed(0)}% of its width fully clear\n` + `distances redrawn in ${fieldMs.toFixed(0)} ms  ·  ${gpu()}` + (s.notes ? '\n\n' + s.notes : '')
   history.replaceState(null, '', `?variant=${s.variant}`)
 }
 const go = (n) => { s.variant = KEYS[(KEYS.indexOf(s.variant) + n + KEYS.length) % KEYS.length]; show() }
 $('prev').onclick = () => go(-1); $('next').onclick = () => go(1)
 addEventListener('keydown', (e) => { if (e.target.matches('input')) return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) })
 $('width').oninput = (e) => { s.width[s.variant] = +e.target.value; show() }
-for (const k of ['speed', 'zoom']) $(k).onclick = (e) => { if (e.target.dataset.v) { s[k] = +e.target.dataset.v; show() } }
+for (const k of ['soft', 'speed', 'density']) $(k).oninput = (e) => { s[k] = +e.target.value; show() }
+$('zoom').onclick = (e) => { if (e.target.dataset.v) { s.zoom = +e.target.dataset.v; show() } }
 $('scene').onclick = (e) => { if (e.target.dataset.v) { s.scene = e.target.dataset.v; s.strokes = []; s.room = false; refresh() } }
 $('room').onclick = () => { s.room = !s.room; refresh(s.room) } // reveals fade, hides are instant
 $('big').onclick = () => { const on = $('screens').classList.toggle('big'); $('big').textContent = on ? 'Both screens' : 'Player Screen only' }
-$('leak').onclick = () => { s.notes = `Leak check at width ${s.width[s.variant].toFixed(2)}, ${s.variant}: ${leakCheck().leaks} hidden pixels show the Map; ${(leakCheck().clearShare * 100).toFixed(0)}% of what is revealed is fully clear.`; show() }
+$('leak').onclick = () => { s.notes = `Leak check, ${s.variant}: ${leakCheck().leaks} hidden pixels show the Map; ${(leakCheck().clearShare * 100).toFixed(0)}% of what is revealed is fully clear.`; show() }
 $('measure').onclick = async () => { s.notes = 'Measuring…'; show(); s.notes = 'Frame time (60 fps needs under 16.7 ms):\n' + (await measure()).map((r) => `  ${r.size.padEnd(10)} ${r.variant.padEnd(9)} ${r.ms.toFixed(2)} ms`).join('\n'); show() }
 let stroke = null
 const at = (e) => { const r = $('dm').getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H] }
@@ -275,7 +286,8 @@ $('dm').onpointerdown = (e) => { $('dm').setPointerCapture(e.pointerId); stroke 
 $('dm').onpointermove = (e) => { if (stroke) stroke.pts.push(at(e)) }
 $('dm').onpointerup = () => { stroke = null; refresh() }
 refresh()
-;(function frame(ms) { dm.draw(0); pl.draw(ms / 1000); requestAnimationFrame(frame) })(0)
+let last = 0
+;(function frame(ms) { clock += ((ms - last) / 1000) * s.speed; last = ms; dm.draw(0); pl.draw(ms / 1000); requestAnimationFrame(frame) })(0) // so changing speed never jumps
 </script>
 </body>
 </html>
