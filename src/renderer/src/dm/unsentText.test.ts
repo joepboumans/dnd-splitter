@@ -11,6 +11,7 @@ const none: UnsentChanges = {
   tokenIds: [],
   removedTokens: 0,
   clearings: false,
+  fogEdge: false,
   calibration: false,
   mapPieces: false,
   playerViewport: false,
@@ -21,6 +22,10 @@ const none: UnsentChanges = {
 describe('the Send button’s description of Unsent Changes', () => {
   it('names the Clearings when the DM used the Fog tool', () => {
     expect(describeUnsent({ ...none, count: 2, clearings: true, tokenIds: ['t'] })).toBe('Unsent: 1 Token, Clearings.')
+  })
+
+  it('names the Fog Edge', () => {
+    expect(describeUnsent({ ...none, count: 1, fogEdge: true })).toBe('Unsent: Fog Edge.')
   })
 
   it('names Map Pieces when only a Map Piece moved', () => {

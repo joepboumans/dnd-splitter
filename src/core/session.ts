@@ -1,4 +1,5 @@
 import { circleOverlapsClearings, validStroke } from './clearings'
+import { changedFogEdge, DEFAULT_FOG_EDGE } from './fogEdge'
 import { addEdgeSums, emptyEdgeSums, isBackdropColour, sumsColour } from './backdrop'
 import {
   applyHpChange,
@@ -69,6 +70,7 @@ import type {
   CommandResult,
   DisplaySettings,
   DmScreenModel,
+  FogEdge,
   MapTabView,
   EffectDuration,
   EffectKind,
@@ -197,6 +199,7 @@ const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
 const PREP_EDITS = new Set<Command['type']>([
   'addClearingStroke',
   'fogEverything',
+  'setFogEdge',
   'addMap',
   'renameMap',
   'reorderMaps',
@@ -333,6 +336,8 @@ interface MapState {
   areas: Area[]
   /** The Fog tool's strokes, in order (ADR-0030); unset: none, as in Projects saved before Clearings. */
   clearings?: ClearingStroke[]
+  /** Unset: `DEFAULT_FOG_EDGE`, as in Projects saved before Fog Edges. */
+  fogEdge?: FogEdge
   markers: EffectMarker[]
   /** Unset until the Map's pixels arrive to sample it from (see provideMapPixels). */
   backdrop?: Backdrop
@@ -411,6 +416,8 @@ interface SentState {
   revealedAreaIds: string[]
   /** Unset: none, as in Projects saved before Clearings. */
   clearings?: ClearingStroke[]
+  /** Unset: `DEFAULT_FOG_EDGE`. */
+  fogEdge?: FogEdge
   viewport: ViewportPosition
   gridOverlay: boolean
   /** Unset when the Backdrop colour had not been sampled yet at that Send. */
@@ -727,6 +734,7 @@ export class Session {
       pieces: sent.pieces,
       areas: revertedAreas(map.areas, sent.areas),
       ...(sent.clearings ? { clearings: sent.clearings } : {}),
+      ...(sent.fogEdge ? { fogEdge: sent.fogEdge } : {}),
       markers: map.markers,
       ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
       tokens: revertedTokens(map.tokens, sent.tokens),
@@ -1522,6 +1530,9 @@ export class Session {
         if (!this.openMapState.clearings?.length) throw new Error('This Map has no Clearings to fog')
         delete this.openMapState.clearings
         return {}
+      case 'setFogEdge':
+        this.openMapState.fogEdge = changedFogEdge(this.openMapState.fogEdge ?? DEFAULT_FOG_EDGE, command.changes)
+        return {}
       case 'setRevealed':
         command.areaIds.forEach((id) => this.area(id))
         for (const id of command.areaIds) {
@@ -1585,6 +1596,7 @@ export class Session {
       areas: this.openMapState.areas,
       revealedAreaIds: [...this.view.revealed],
       ...(this.openMapState.clearings ? { clearings: this.openMapState.clearings } : {}),
+      ...(this.openMapState.fogEdge ? { fogEdge: this.openMapState.fogEdge } : {}),
       viewport: this.viewportPosition(),
       gridOverlay: this.view.gridOverlay,
       ...(this.openMapState.backdrop ? { backdrop: this.openMapState.backdrop } : {}),
@@ -1622,6 +1634,7 @@ export class Session {
         polygons: a.shapes.map((s) => s.points.map((p) => ({ ...p }))),
       })),
       clearings: structuredClone(sent.clearings ?? []),
+      fogEdge: { ...(sent.fogEdge ?? DEFAULT_FOG_EDGE) },
       tokens: tokenViews,
       // Live (ADR-0013), but only for Tokens players see, so a Condition never gives away a hidden or fogged one.
       combatConditions: conditions,
@@ -1739,6 +1752,7 @@ export class Session {
       calibration: { ...this.openMapState.calibration },
       areas: this.openMapState.areas.map((a) => this.areaView(a)),
       clearings: structuredClone(this.openMapState.clearings ?? []),
+      fogEdge: { ...(this.openMapState.fogEdge ?? DEFAULT_FOG_EDGE) },
       tokens: this.openMapState.tokens.map((t) => this.tokenView(t)),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
@@ -1773,6 +1787,7 @@ export class Session {
       tokenIds: [],
       removedTokens: 0,
       clearings: false,
+      fogEdge: false,
       calibration: false,
       mapPieces: false,
       playerViewport: false,
@@ -1822,8 +1837,9 @@ export class Session {
     const gridOverlay = sent.gridOverlay !== this.view.gridOverlay
     const backdrop = (sent.backdrop?.colour ?? null) !== (this.openMapState.backdrop?.colour ?? null)
     const clearings = !sameJson(sent.clearings ?? [], this.openMapState.clearings ?? [])
+    const fogEdge = !sameJson(sent.fogEdge ?? DEFAULT_FOG_EDGE, this.openMapState.fogEdge ?? DEFAULT_FOG_EDGE)
     const otherMapShown = this.shownMapId !== this.openMapId
-    const flags = [otherMapShown, clearings, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
+    const flags = [otherMapShown, clearings, fogEdge, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {
       count: areaIds.length + removed + tokenIds.length + removedTokens + flags,
       nothingSent: false,
@@ -1833,6 +1849,7 @@ export class Session {
       tokenIds,
       removedTokens,
       clearings,
+      fogEdge,
       calibration,
       mapPieces,
       playerViewport,
