@@ -216,7 +216,7 @@ flowchart LR
   dispatcher -->|send| sent
   dispatcher -->|"every other command"| changed
   dispatcher -->|"showInProgressEffectMarker"| playerOnly["sendPlayerModel() only<br/>no autosave, no DM model"]
-  dispatcher -->|"provideMapPixels"| broadcast
+  dispatcher -->|"provideMapPixels, ping<br/>no autosave"| broadcast
   playerOnly --> receive
   changed --> autosaver --> files
   changed --> broadcast
@@ -233,7 +233,7 @@ flowchart LR
   bytes --> ui
   bytes --> playerUi
 
-  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:set-condition-icon also sets the icon on the Session and broadcasts.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
+  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:set-condition-icon also sets the icon on the Session and broadcasts.<br/>library:choose-folder and library:delete-custom-condition also update the Session's icons.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
   note -.-> handlers
   themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
   themeNote -.-> handlers
@@ -253,9 +253,9 @@ Each kind of command takes its own path:
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
 | Revert | `revert` | DM Screen matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
 
-`provideMapPixels` is its own path: the DM Screen hands the Session a small decoded copy of a Map Piece image so it can
-sample the Backdrop colour. It broadcasts models without scheduling an autosave, because the pixels are not Project
-data.
+`provideMapPixels` and `ping` broadcast models without scheduling an autosave, because neither is Project data. With
+`provideMapPixels` the DM Screen hands the Session a small decoded copy of a Map Piece image so it can sample the
+Backdrop colour.
 
 The three pushes:
 
@@ -268,8 +268,8 @@ The three pushes:
 ### Send vs live
 
 The central rule: the Player Screen follows the last Send (ADR-0006), except Effect Markers (ADR-0008), Combat
-(ADR-0013) and the physical display settings, which are live. Players see one Map, the shown Map: the one last Sent.
-The DM edits the open Map, which may be another (ADR-0029).
+(ADR-0013), Pings and the physical display settings, which are live. Players see one Map, the shown Map: the one last
+Sent. The DM edits the open Map, which may be another (ADR-0029); then players see no Pings.
 
 ```mermaid
 sequenceDiagram
@@ -321,6 +321,15 @@ sequenceDiagram
   Main-->>DM: model:dm (Combat Tracker and Turn banner)
   Main-->>Player: model:player with the live Turn Order Strip:<br/>active turn, health, Conditions, Concentrating, sides
   Note over Player: Moving, hiding or deleting a Token<br/>still waits for Send (ADR-0010).
+
+  Note over DM,Player: Ping
+  DM->>Preload: dispatch({ type: 'ping', target })
+  Preload->>Main: IPC dm:dispatch
+  Main->>Session: dispatch(ping)
+  Main->>Main: broadcast() only, no autosave
+  Main-->>DM: model:dm with every Ping on the open Map (seenByPlayers or not)
+  Main-->>Player: model:player with the Pings players see:<br/>only while the open Map is the shown one
+  Note over DM,Player: Each screen draws it until 2.5 s after startedAt.
 
   Note over DM,Player: Revert
   DM->>Preload: dispatch({ type: 'revert' })
@@ -555,6 +564,16 @@ sequenceDiagram
   Main->>Library: mergeCustomConditions(project's, its icon images)
   Main->>Library: conditionIcons()
   Main->>Session: useLibraryConditionIcons(): the Library's icons win
+
+  Note over Main,Library: Choosing another Library folder (nothing is merged into it)
+  Main->>Library: conditionIcons()
+  Main->>Session: useLibraryConditionIcons(): in place of the old Library's, then changed()
+
+  Note over DM,Library: Taking a Custom Condition off the list (×)
+  DM->>Preload: deleteCustomCondition(name)
+  Preload->>Main: IPC library:delete-custom-condition
+  Main->>Library: deleteCustomCondition()
+  Main->>Session: forgetCustomCondition(): its icon goes once no Combatant uses it
 ```
 
 ## Modules
@@ -582,7 +601,8 @@ only stateful object.
 - **Entrypoints:** `index.ts` (barrel for main: `Session`, `grid`, `types`, `tableScale`, `mapSize`, `backdrop`,
   `FORMAT_VERSION`), `session.ts` (`Session`: dispatch, undo/redo, Send, Revert, `dmModel()`/`playerModel()`,
   `save()`/`load()`, the Maps of a Project and Move to Map), `types.ts` (the `Command` union and both screen models),
-  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `converters`, `library`, `libraryCustomConditions`, `libraryLairActions` and `open5eWeb` directly; renderers
+  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
+  `libraryLairActions`, `open5eWeb` and `tableScale` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -618,7 +638,8 @@ modules.
 ### renderer-dm (`src/renderer/src/dm`)
 
 The DM Screen: a React app around the Pixi `MapView`, the tool system, panels, dialogs, Library drawer, Combat
-Tracker, Turn banner and Detail window. It edits the Session only by dispatching commands.
+Tracker, Turn banner and Detail window. It edits the Session by dispatching commands; only Condition Icon uploads, a
+Custom Condition's × and choosing a Library folder also reach its icons through Library calls.
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`).
@@ -638,7 +659,7 @@ Effect Markers and Token glides, and draws the Turn Order Strip as HTML. It disp
 Pixi layers both screens compose: Map Pieces, Fog, Grid, Tokens, Effect Markers, plus texture loading and extent
 helpers. No UI state, tools or commands. A Token's Wounds are baked from art bundled with the app
 (`src/renderer/src/assets/wounds/`), not fetched over IPC. The built-in Condition Icons (`conditionIcons.ts`, art in
-`src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and, from #196, the Turn Order Strip; uploaded
+`src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and the Turn Order Strip; uploaded
 ones load over IPC like Token Images.
 
 - **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `drawMarkers`, `drawGrid`,

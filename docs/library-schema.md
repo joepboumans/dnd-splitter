@@ -1,7 +1,7 @@
 # Library Schema
 
-The Library (ADR-0011) is a folder holding `library.json` and an `images/` folder. This page describes
-`library.json`, version 1.
+The Library (ADR-0011) is a folder holding `library.json`, an `images/` folder and, once a Condition
+Icon is uploaded, a `condition-icons/` folder. This page describes `library.json`, version 1.
 
 ```json
 {

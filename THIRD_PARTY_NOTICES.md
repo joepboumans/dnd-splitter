@@ -93,7 +93,7 @@ International licence (https://creativecommons.org/licenses/by/4.0/legalcode).
 
 The built-in Condition Icons are from [game-icons.net](https://game-icons.net), licensed under the Creative Commons
 Attribution 3.0 Unported licence (https://creativecommons.org/licenses/by/3.0/). They are used with their black
-background square removed and drawn white on a dark disc.
+background square removed: drawn white on a dark disc on Tokens, and bare in the text colour on the Turn Order Strip.
 
 | Condition | Icon | Artist |
 | --- | --- | --- |
