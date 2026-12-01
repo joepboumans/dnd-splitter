@@ -1,8 +1,9 @@
 import { defaultFilterVert, Filter, GlProgram, UniformGroup } from 'pixi.js'
 
 // Animated dark mist. The input's alpha says where Fog is (1 = fully covered); the output is opaque there,
-// so nothing underneath ever shows through to players.
-const fragment = /* glsl */ `
+// so nothing underneath ever shows through to players. Without the version line Pixi compiles it as GLSL ES 1.00, which
+// has no uint.
+const fragment = /* glsl */ `#version 300 es
 in vec2 vTextureCoord;
 out vec4 finalColor;
 
@@ -10,10 +11,17 @@ uniform sampler2D uTexture;
 uniform float uTime;
 uniform float uNoiseScale;
 
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+precision highp int;
+
+// Integer, so neighbouring cells get the same value for the corner they share; a float hash can round differently per
+// cell and show seams. Via ivec2, as a negative float has no defined uint value.
+float hash(vec2 corner) {
+  uvec2 q = uvec2(ivec2(corner)) * uvec2(1597334677u, 3812015801u);
+  uint n = (q.x ^ q.y) * 1597334677u;
+  n ^= n >> 15;
+  n *= 2246822519u;
+  n ^= n >> 13;
+  return float(n >> 8) / 16777216.0;
 }
 
 float noise(vec2 p) {
@@ -52,7 +60,7 @@ export class MistFilter extends Filter {
   constructor() {
     super({
       // Full precision: Pixi compiles filters at mediump by default, and on GPUs that honour it (16-bit floats) the
-      // noise hash below overflows and loses its fraction, so the mist breaks into flat, axis-aligned blocks.
+      // noise loses its fraction, so the mist breaks into flat, axis-aligned blocks.
       // WebGL2 guarantees highp in fragment shaders.
       glProgram: GlProgram.from({ vertex: defaultFilterVert, fragment, name: 'mist-filter', preferredFragmentPrecision: 'highp' }),
       resources: {
