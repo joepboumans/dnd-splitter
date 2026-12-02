@@ -266,13 +266,14 @@ _Avoid_: Status, effect, buff
 
 **Custom Condition**:
 A Condition the DM names, with an optional one-line description, that players see. Once used it is kept for reuse in
-every Project, and a Project carries the ones it uses. The DM can give it a Condition Icon from an image.
+every Project, and a Project carries the ones it uses. The DM can delete it from the Library; chips already on Combatants stay. The DM can give it a Condition Icon from an image.
 _Avoid_: Custom status, homebrew condition
 
 **Condition Icon**:
 The small picture for one of a Combatant's Conditions, drawn on its Token, and next to the Condition's name on its Turn Order Strip card, during Combat. Each 5e condition has a built-in one, which the DM
 can replace with an image; a Custom Condition has the image the DM uploaded for it, if any. Players see the Condition Icons of the 5e conditions and
-Custom Conditions on Tokens they can see and on the Strip; a Tag never has one.
+Custom Conditions on Tokens they can see and on the Strip; a Tag never has one. On a Token it is never smaller than the
+Condition Icon size the DM sets for the Project, a share of a Square.
 _Avoid_: Condition marker, status icon, badge
 
 **Tag**:
