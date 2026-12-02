@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { withApp } from './electronApp'
+import { openConditionsBox, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /**
- * A new Map with two Goblins in Combat, all revealed; returns the detail window of the Goblin whose turn it is. Importing
+ * A new Map with two Goblins in Combat, all revealed; returns the detail window of the Goblin whose turn it is, opened. Importing
  * into a Project with Maps adds a Map (ADR-0029), so any earlier Combat ends first.
  */
 async function newFight(dm: Page, name: string) {
@@ -28,7 +28,6 @@ async function newFight(dm: Page, name: string) {
   const active = (await turnOrder.locator('[aria-current="step"]').getAttribute('aria-label'))!
   await turnOrder.getByRole('listitem', { name: active, exact: true }).locator('.row-name').click()
   const detail = dm.getByRole('region', { name: 'Detail window' })
-  await detail.getByRole('button', { name: `Conditions of ${active}` }).click()
   return { detail, active }
 }
 
@@ -36,33 +35,45 @@ test('a Custom Condition named in one Combat is suggested on the next Map, and c
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
 
-    // A new name goes on the monster and into the Library at once, with its description.
+    // A new name goes on the monster and into the Library at once; players see it.
     const first = await newFight(dm, 'Swamp')
-    await first.detail.getByRole('textbox', { name: `New Custom Condition on ${first.active}` }).fill('Hexed')
-    await first.detail.getByRole('textbox', { name: 'Description of the new Custom Condition' }).fill('Cursed by the warlock')
-    await first.detail.getByRole('textbox', { name: `New Custom Condition on ${first.active}` }).press('Enter')
+    let box = await openConditionsBox(dm, first.active)
+    await box.getByRole('textbox', { name: `Find a Condition for ${first.active}` }).fill('Hexed')
+    await box.getByRole('textbox', { name: `Find a Condition for ${first.active}` }).press('ArrowDown')
+    await box.getByRole('textbox', { name: `Find a Condition for ${first.active}` }).press('Enter')
+    await box.getByRole('button', { name: `Put on ${first.active}` }).click()
     const chip = first.detail.getByRole('list', { name: `Conditions on ${first.active}` }).getByRole('listitem')
     await expect(chip).toHaveText([/^Hexed/])
-    await expect(chip).toHaveAttribute('title', /Cursed by the warlock/)
     await expect(chip).not.toHaveAttribute('title', /DM only/)
+    await expect
+      .poll(() => dm.evaluate(async () => {
+        const r = await window.dndSplitter.loadLibrary()
+        return r.ok ? r.library.customConditions : null
+      }))
+      .toEqual([{ name: 'Hexed' }])
 
-    // On another Map, typing shows it; Down highlights it and Enter puts it on.
+    // On another Map, typing shows it with its icon's letters; Enter puts on the highlighted one.
     const second = await newFight(dm, 'Keep')
-    const box = second.detail.getByRole('textbox', { name: `New Custom Condition on ${second.active}` })
-    await box.fill('he')
-    const suggestions = second.detail.getByRole('list', { name: 'Saved Custom Conditions' })
-    await expect(suggestions.getByRole('button', { name: 'Hexed', exact: true })).toBeVisible()
-    await box.press('ArrowDown')
-    await expect(suggestions.getByRole('button', { name: 'Hexed', exact: true })).toHaveAttribute('aria-current', 'true')
-    await box.press('Enter')
+    box = await openConditionsBox(dm, second.active)
+    const search = box.getByRole('textbox', { name: `Find a Condition for ${second.active}` })
+    await search.fill('he')
+    const hexed = box.getByRole('list', { name: 'Conditions to choose from' }).getByRole('button', { name: 'Hexed', exact: true })
+    await expect(hexed).toHaveAttribute('aria-current', 'true')
+    await expect(hexed).toContainText('He')
+    await search.press('Enter')
+    await dm.keyboard.press('Enter')
     const chips = second.detail.getByRole('list', { name: `Conditions on ${second.active}` }).getByRole('listitem')
     await expect(chips).toHaveText([/^Hexed/])
-    await expect(chips).toHaveAttribute('title', /Cursed by the warlock/)
 
-    // Putting it on again says why nothing happened.
-    await box.fill('hexed')
-    await box.press('Enter')
-    await expect(second.detail.getByText('Already Hexed')).toBeVisible()
+    // Choosing it again takes it off without asking and closes the box; Ctrl+Z puts it back.
+    box = await openConditionsBox(dm, second.active)
+    await search.fill('hexed')
+    await expect(hexed).toHaveAttribute('aria-pressed', 'true')
+    await search.press('Enter')
+    await expect(box).toHaveCount(0)
+    await expect(chips).toHaveCount(0)
+    await expect(second.detail.getByRole('button', { name: '+ Condition…' })).toBeFocused()
+    await dm.keyboard.press('Control+z')
     await expect(chips).toHaveText([/^Hexed/])
 
     // The Library's Conditions tab edits its description, and deletes it after asking; the chip already placed stays.
@@ -71,7 +82,7 @@ test('a Custom Condition named in one Combat is suggested on the next Map, and c
     await library.getByRole('tab', { name: 'Conditions' }).click()
     const customs = library.getByRole('table', { name: 'Custom Conditions' })
     const description = customs.getByRole('textbox', { name: 'Description of Hexed' })
-    await expect(description).toHaveValue('Cursed by the warlock')
+    await expect(description).toHaveValue('')
     await description.fill('Disadvantage on one ability')
     await description.press('Enter')
     await expect

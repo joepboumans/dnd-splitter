@@ -1,17 +1,10 @@
-// Conditions in the turn order (ADR-0013): chips on each Combatant's row, an editor with the 15 5e conditions as toggles
-// plus the Library's Custom Conditions (ADR-0025), free-text tags and an optional duration, and the notice when a
-// duration (a Condition's or an Effect Marker's) runs out. Concentrating (GLOSSARY) sits beside them: its chip, its
-// control in the editor, and the Concentration notices (saves to make, Effect Markers offered for removal). Live and
-// undoable.
-import { Bell, Brain, X } from 'lucide-react'
-import { useEffect, useState, type KeyboardEvent } from 'react'
+// Conditions in the turn order (ADR-0013): chips on each Combatant's row and the notice when a duration (a Condition's or
+// an Effect Marker's) runs out. Concentrating (GLOSSARY) sits beside them: its chip and the Concentration notices (saves
+// to make, Effect Markers offered for removal). The Conditions box (ConditionsBox.tsx) puts them on. Live and undoable.
+import { Bell, Brain, Clock, X } from 'lucide-react'
 import { concentrationLabel } from '../../../core/concentration'
-import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type CustomCondition } from '../../../core/conditions'
-import type { CombatantView, CombatView, ConcentrationView, ConditionView, TurnDuration } from '../../../core/types'
-import type { Dispatch, LibraryResponse } from '../../../shared/api'
-import { api } from '../api'
-import { customConditionOnEnter, matchingCustomConditions, moveHighlight } from './customConditionBox'
-import { TurnDurationFields, wholeRounds } from './TurnDurationFields'
+import type { CombatantView, CombatView, ConcentrationView, ConditionView } from '../../../core/types'
+import type { Dispatch } from '../../../shared/api'
 
 /** "until the start of Goblin 2's turn, Round 3". */
 export function endsText(ends: NonNullable<ConditionView['ends']>): string {
@@ -48,12 +41,17 @@ function concentrationTitle(k: ConcentrationView): string {
   return `${k.spell ? `Concentrating on ${k.spell}` : 'Concentrating'}${k.ends ? `, ${endsText(k.ends)}` : ''} (players see only a symbol)`
 }
 
-/** A Concentrating chip, with a × to end the mark when `onEnd` is given. */
-export function ConcentratingChip({ mark, name, onEnd }: { mark: ConcentrationView; name: string; onEnd?: () => void }) {
+/** A Concentrating chip, with a × to end the mark when `onEnd` is given, and a clock to set its duration when `onSetDuration` is. */
+export function ConcentratingChip({ mark, name, onEnd, onSetDuration }: { mark: ConcentrationView; name: string; onEnd?: () => void; onSetDuration?: () => void }) {
   return (
     <li className="condition-chip concentrating" title={concentrationTitle(mark)}>
       <Brain size={10} aria-hidden />
       {concentrationText(mark)}
+      {onSetDuration && (
+        <button className="chip-remove" aria-label={`Set the duration of ${name}'s Concentrating`} title="Set duration, without ending it" onClick={onSetDuration}>
+          <Clock size={10} />
+        </button>
+      )}
       {onEnd && (
         <button className="chip-remove" aria-label={`End Concentrating on ${name}`} onClick={onEnd}>
           <X size={10} />
@@ -65,13 +63,14 @@ export function ConcentratingChip({ mark, name, onEnd }: { mark: ConcentrationVi
 
 /**
  * A Combatant's Concentrating mark and Conditions as chips, each with a × to remove it. The three kinds of Condition
- * look different: tags are marked as seen by the DM only, and a Custom Condition's description is in its tooltip.
+ * look different: tags are marked as seen by the DM only, and a Custom Condition's description is in its tooltip. In
+ * the Conditions box, the Concentrating chip also sets its duration.
  */
-export function ConditionChips({ combatant: c, dispatch }: { combatant: CombatantView; dispatch: Dispatch }) {
+export function ConditionChips({ combatant: c, dispatch, onSetConcentrationDuration }: { combatant: CombatantView; dispatch: Dispatch; onSetConcentrationDuration?: () => void }) {
   if (c.conditions.length === 0 && !c.concentrating) return null
   return (
     <ul className="condition-chips" aria-label={`Conditions on ${c.name}`}>
-      {c.concentrating && <ConcentratingChip mark={c.concentrating} name={c.name} onEnd={() => dispatch({ type: 'clearConcentration', combatantId: c.id })} />}
+      {c.concentrating && <ConcentratingChip mark={c.concentrating} name={c.name} onEnd={() => dispatch({ type: 'clearConcentration', combatantId: c.id })} onSetDuration={onSetConcentrationDuration} />}
       {c.conditions.map((k) => (
         <li key={k.id} className={`condition-chip ${CHIP_CLASS[k.kind]}`} title={chipTitle(k)}>
           {chipText(k)}
@@ -81,184 +80,6 @@ export function ConditionChips({ combatant: c, dispatch }: { combatant: Combatan
         </li>
       ))}
     </ul>
-  )
-}
-
-/**
- * Toggles for the 15 5e conditions, a box for a Custom Condition, a box for a tag and the Concentrating control. A
- * duration set here goes on each Condition or Concentrating mark added while it is set: it ends at the start or end of
- * the chosen Combatant's turn, after N Rounds (1: that Combatant's next turn). Set duration gives an existing
- * Concentrating mark that duration, or takes its duration off, without ending it.
- */
-export function ConditionEditor({ combatant: c, combat, dispatch }: { combatant: CombatantView; combat: CombatView; dispatch: Dispatch }) {
-  const [tag, setTag] = useState('')
-  const [timed, setTimed] = useState(false)
-  const [duration, setDuration] = useState<TurnDuration>({ combatantId: c.id, at: 'end', rounds: 1 })
-  const shown = combat.combatants.some((x) => x.id === duration.combatantId) ? duration : { ...duration, combatantId: c.id }
-  const ends: TurnDuration | undefined = timed ? wholeRounds(shown) : undefined
-  const addTag = () => {
-    if (!tag.trim()) return
-    void dispatch({ type: 'addCondition', combatantId: c.id, tag, ...(ends ? { ends } : {}) }).then((r) => r.ok && setTag(''))
-  }
-  const [spell, setSpell] = useState('')
-  const concentrate = () => void dispatch({ type: 'setConcentration', combatantId: c.id, ...(spell.trim() ? { spell } : {}), ...(ends ? { ends } : {}) }).then((r) => r.ok && setSpell(''))
-  return (
-    <div className="condition-editor" aria-label={`Condition editor for ${c.name}`}>
-      <div className="condition-toggles">
-        {FIVE_E_CONDITIONS.map((id) => {
-          const on = c.conditions.find((k) => k.kind === '5e' && k.name === id)
-          return (
-            <button
-              key={id}
-              className={`small condition-toggle${on ? ' on' : ''}`}
-              aria-pressed={!!on}
-              onClick={() => dispatch(on ? { type: 'removeCondition', conditionId: on.id } : { type: 'addCondition', combatantId: c.id, condition: id, ...(ends ? { ends } : {}) })}
-            >
-              {fiveELabel(id)}
-            </button>
-          )
-        })}
-      </div>
-      <CustomConditionBox combatant={c} dispatch={dispatch} ends={ends} />
-      <div className="row">
-        <input value={tag} placeholder="Tag (DM only)" aria-label={`New tag on ${c.name}`} onChange={(e) => setTag(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTag()} />
-        <button className="small" onClick={addTag} disabled={!tag.trim()}>
-          Add tag
-        </button>
-      </div>
-      <div className="row">
-        <input
-          value={spell}
-          placeholder="Concentration spell (optional)"
-          aria-label={`Concentration spell of ${c.name}`}
-          onChange={(e) => setSpell(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && concentrate()}
-        />
-        <button className="small" onClick={concentrate} title={c.concentrating ? 'Replaces its Concentrating mark, which ends it' : 'Mark it Concentrating; players see only a symbol'}>
-          <Brain size={12} /> Concentrate
-        </button>
-        {c.concentrating && (
-          <button
-            className="small"
-            aria-label={`Set the duration of ${c.name}'s Concentrating`}
-            title={ends ? 'Give its Concentrating mark the duration below, without ending it' : 'Take the duration off its Concentrating mark, without ending it'}
-            onClick={() => void dispatch({ type: 'setConcentrationDuration', combatantId: c.id, ends: ends ?? null })}
-          >
-            Set duration
-          </button>
-        )}
-      </div>
-      <div className="row wrap condition-duration">
-        <label className="check">
-          <input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} aria-label="Ends after a duration" />
-          Ends at the
-        </label>
-        <TurnDurationFields value={shown} combat={combat} disabled={!timed} onChange={setDuration} />
-      </div>
-    </div>
-  )
-}
-
-/**
- * The Custom Condition box (ADR-0025): typing shows the Library's matching Custom Conditions, and a click on one puts
- * it on; Up and Down highlight one, and Enter puts on the highlighted one, else the one of exactly the typed name. A name not in the list is put on and saved to the Library at once, with the
- * description typed beside it. The Library drawer's Conditions tab edits and deletes them.
- */
-function CustomConditionBox({ combatant: c, dispatch, ends }: { combatant: CombatantView; dispatch: Dispatch; ends: TurnDuration | undefined }) {
-  const [saved, setSaved] = useState<CustomCondition[]>([])
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    let current = true
-    void api.loadLibrary().then((r) => current && r.ok && setSaved(r.library.customConditions))
-    return () => {
-      current = false
-    }
-  }, [])
-  const showLibrary = (r: LibraryResponse) => {
-    if (r.ok) setSaved(r.library.customConditions)
-    setError(r.ok ? null : r.error)
-  }
-
-  const [highlight, setHighlight] = useState<number | null>(null)
-  const key = customConditionKey(name)
-  const matching = matchingCustomConditions(name, saved)
-  const known = saved.find((s) => customConditionKey(s.name) === key)
-  const has = (n: string) => c.conditions.some((k) => k.kind === 'custom' && customConditionKey(k.name) === customConditionKey(n))
-
-  const put = async (condition: CustomCondition) => {
-    const r = await dispatch({ type: 'addCondition', combatantId: c.id, custom: condition, ...(ends ? { ends } : {}) })
-    setError(r.ok ? null : r.error)
-    if (!r.ok) return false
-    setName('')
-    setDescription('')
-    setHighlight(null)
-    return true
-  }
-  const add = async () => {
-    const pick = customConditionOnEnter(name, matching, highlight)
-    if (!pick) return
-    if ('saved' in pick) return void put(pick.saved)
-    const entry: CustomCondition = { name: pick.typed, ...(description.trim() ? { description: description.trim() } : {}) }
-    if (await put(entry)) showLibrary(await api.addCustomCondition(entry))
-  }
-  /** Up and Down move the highlight through the suggestions, Enter adds; the keys stay in the box. */
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Enter') void add()
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      e.stopPropagation()
-      setHighlight(moveHighlight(highlight, e.key === 'ArrowDown' ? 1 : -1, matching.length))
-    }
-  }
-
-  return (
-    <div className="custom-conditions">
-      <div className="row">
-        <input
-          value={name}
-          placeholder="Custom Condition (players see it)"
-          aria-label={`New Custom Condition on ${c.name}`}
-          onChange={(e) => {
-            setName(e.target.value)
-            setHighlight(null)
-            setError(null)
-          }}
-          onKeyDown={onKey}
-        />
-        <button className="small" onClick={() => void add()} disabled={!key}>
-          Add
-        </button>
-      </div>
-      {key && !known && (
-        <input
-          value={description}
-          placeholder="Description (optional)"
-          aria-label="Description of the new Custom Condition"
-          onChange={(e) => setDescription(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && void add()}
-        />
-      )}
-      {error && <p className="error">{error}</p>}
-      {matching.length > 0 && (
-        <ul className="custom-condition-suggestions" aria-label="Saved Custom Conditions">
-          {matching.map((s, i) => (
-            <li key={s.name} className="row">
-              <button
-                className={`small custom-condition-pick${i === highlight ? ' highlighted' : ''}`}
-                aria-current={i === highlight ? 'true' : undefined}
-                title={s.description ?? s.name}
-                disabled={has(s.name)}
-                onClick={() => void put(s)}
-              >
-                {s.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   )
 }
 

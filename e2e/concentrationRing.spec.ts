@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { openNarrowCombatTracker, putCondition, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** The Concentration rings a screen draws, how often it has drawn its Tokens, and any marks labelled on them. */
@@ -28,9 +28,7 @@ test('Concentration ring: a Concentrating Combatant gets a turning ring with CON
 
     // The DM marks Goblin 1 Concentrating.
     await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
-    const panel = dm.getByRole('region', { name: 'Detail window' })
-    await panel.getByRole('button', { name: 'Conditions of Goblin 1' }).click()
-    await panel.getByRole('button', { name: 'Concentrate' }).click()
+    await putCondition(dm, 'Goblin 1', 'Concentrating')
 
     for (const page of [dm, player]) {
       // One ring with the word along it, and no Concentrating badge besides.

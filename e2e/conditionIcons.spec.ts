@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { openNarrowCombatTracker, playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { openConditionsBox, openNarrowCombatTracker, playerScreenSettings, putCondition, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** What a screen's Token layer draws: each Token's Condition Icons as `name:picture[:turns left]`, and every mark's label. */
@@ -36,16 +36,16 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
 
     await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
     const panel = dm.getByRole('region', { name: 'Detail window' })
-    await panel.getByRole('button', { name: 'Conditions of Goblin 1' }).click()
 
     // Restrained for 2 Rounds, then the Custom Condition Hexed with an uploaded picture.
-    await panel.getByRole('checkbox', { name: 'Ends after a duration' }).check()
-    await panel.getByRole('spinbutton', { name: 'Rounds' }).fill('2')
-    await panel.getByRole('button', { name: 'Restrained', exact: true }).click()
-    await panel.getByRole('checkbox', { name: 'Ends after a duration' }).uncheck()
-    const box = panel.getByRole('textbox', { name: 'New Custom Condition on Goblin 1' })
-    await box.fill('Hexed')
-    await box.press('Enter')
+    let box = await openConditionsBox(dm, 'Goblin 1')
+    await box.getByRole('button', { name: 'Restrained', exact: true }).click()
+    await box.getByRole('spinbutton', { name: 'Rounds' }).fill('2')
+    await box.getByRole('button', { name: 'Put on Goblin 1' }).click()
+    box = await openConditionsBox(dm, 'Goblin 1')
+    await box.getByRole('textbox', { name: 'Find a Condition for Goblin 1' }).fill('Hexed')
+    await box.getByRole('button', { name: '"Hexed" as a new Custom Condition' }).click()
+    await box.getByRole('button', { name: 'Put on Goblin 1' }).click()
     for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([['restrained:built-in:2', 'Hexed:letters']])
 
     const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-icon-'))
@@ -71,7 +71,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
 
     // The DM replaces Prone's built-in icon, and it shows on the Token; Back to built-in restores it.
     await library.getByRole('button', { name: 'Close Library' }).click()
-    await panel.getByRole('button', { name: 'Prone', exact: true }).click()
+    await putCondition(dm, 'Goblin 1', 'Prone')
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     await library.getByRole('tab', { name: 'Conditions' }).click()
     const fiveE = library.getByRole('table', { name: '5e conditions' })
@@ -101,8 +101,10 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await drawsOnBoth('restrained:built-in:2', 'Hexed:upload', 'prone:built-in')
     await library.getByRole('button', { name: 'Close Library' }).click()
     await panel.getByRole('button', { name: 'Remove Hexed from Goblin 1' }).click()
-    await box.fill('Hexed')
-    await box.press('Enter')
+    box = await openConditionsBox(dm, 'Goblin 1')
+    await box.getByRole('textbox', { name: 'Find a Condition for Goblin 1' }).fill('Hexed')
+    await box.getByRole('button', { name: '"Hexed" as a new Custom Condition' }).click()
+    await box.getByRole('button', { name: 'Put on Goblin 1' }).click()
     await drawsOnBoth('restrained:built-in:2', 'prone:built-in', 'Hexed:letters')
 
     // Another, empty Library: the old one's icons are gone from the open Project, and nothing is merged into it.
@@ -158,9 +160,7 @@ test('the DM sets "Condition Icon size" and a Medium Token\'s icons grow on the 
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
     await startCombat(dm)
     await tracker.getByRole('listitem', { name: 'Guard 1', exact: true }).locator('.row-name').click()
-    const panel = dm.getByRole('region', { name: 'Detail window' })
-    await panel.getByRole('button', { name: 'Conditions of Guard 1' }).click()
-    for (const name of ['Prone', 'Poisoned', 'Blinded']) await panel.getByRole('button', { name, exact: true }).click()
+    for (const name of ['Prone', 'Poisoned', 'Blinded']) await putCondition(dm, 'Guard 1', name)
     await expect.poll(async () => (await drawn(player)).icons[0]).toHaveLength(3)
 
     // At the default 0.40 of a 70 px Square, not the Token's own 0.42 × 35.

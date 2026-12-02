@@ -358,7 +358,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .start-combat-actions { align-items: center; }
 .start-combat-actions .spacer { flex: 1; }
 .row-init { width: 24px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
-.row-name { flex: 1 1 80px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-name { flex: 1 1 56px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-ac { font-size: 12px; white-space: nowrap; color: var(--muted); }
 .row-pips { display: inline-flex; align-items: center; gap: 4px; }
 .not-in-combat { border-top: 1px solid var(--line); }
@@ -376,7 +376,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .tracker-menu[open] > summary { border-color: var(--muted); }
 .tracker-menu-body { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; width: 300px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); }
 .combatant-controls { display: flex; flex-direction: column; gap: 6px; }
-.combatant-controls .condition-chips, .combatant-controls .condition-editor { margin-left: 0; }
+.combatant-controls .condition-chips { margin-left: 0; }
 .field-inline { display: inline-flex; align-items: center; gap: 4px; }
 .active-tag { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); }
 input.initiative { width: 48px; text-align: center; flex: none; }
@@ -395,9 +395,6 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .condition-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; padding: 0 2px 0 6px; border-radius: 9px; background: #2b3a4a; color: #e6e8ee; }
 .condition-chip.tag { color: var(--text); background: transparent; border: 1px dashed var(--muted); }
 .condition-chip.custom { background: #1f4f4a; }
-.custom-conditions { display: flex; flex-direction: column; gap: 3px; }
-.custom-condition-suggestions { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
-.custom-condition-suggestions li { gap: 0; }
 /* Condition Icons look the same in every Theme (ADR-0032): white on a dark disc, a Custom Condition's letters on purple. */
 .condition-icon-preview { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #fff; background: #1c1f26; color: #fff; box-sizing: border-box; object-fit: cover; padding: 2px; }
 img.condition-icon-preview { padding: 0; }
@@ -411,16 +408,27 @@ img.condition-icon-preview { padding: 0; }
 .library-conditions td.reset { width: 28px; text-align: center; }
 .library-conditions .condition-icon-preview { width: 22px; height: 22px; }
 .library-conditions input { width: 100%; min-width: 4em; box-sizing: border-box; }
-.custom-condition-pick.highlighted { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* The one Concentration blue, as CONCENTRATION_BLUE_CSS. */
 .condition-chip.concentrating { background: #24489a; }
 .concentration-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .condition-ends { opacity: 0.7; }
 .chip-remove { background: none; border: 0; padding: 1px; color: inherit; cursor: pointer; }
-.condition-editor { margin: 4px 0 2px 20px; display: flex; flex-direction: column; gap: 4px; }
-.condition-toggles { display: flex; flex-wrap: wrap; gap: 3px; }
-.condition-toggle.on { background: var(--accent); color: var(--accent-ink); }
-.condition-duration input.rounds { width: 4em; }
+/* The Conditions box: floats beside the button that opened it, in the Map box's style, dimming nothing. */
+.conditions-box { position: fixed; z-index: 40; width: 340px; max-height: calc(100vh - 16px); overflow-y: auto; box-sizing: border-box; }
+.conditions-box header strong { flex: 1; }
+.conditions-box .condition-chips { margin-left: 0; }
+.conditions-box-list { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.conditions-box-entry { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; background: none; border: 0; border-radius: 5px; padding: 3px 6px; }
+.conditions-box-entry.highlighted { background: var(--accent-soft); outline: 1px solid var(--accent); }
+.conditions-box-entry.on { opacity: 0.6; }
+.condition-icon-preview.blank { border-color: transparent; background: none; }
+.conditions-box-step { display: flex; flex-direction: column; gap: 6px; }
+.conditions-box-duration { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 6px; }
+.conditions-box-duration input.rounds { width: 4em; }
+/* A Combat Tracker row's +: there on hover, selection or keyboard focus; its space is always kept. */
+/* Its 24 px (with the gap) come off .row-name's basis, so a row wraps exactly as it did without it. */
+.row-add-condition { opacity: 0; flex: none; width: 18px; height: 18px; padding: 0; }
+.tracker-row:hover .row-add-condition, .tracker-row.selected .row-add-condition, .tracker-row:focus-within .row-add-condition, .row-add-condition[aria-expanded='true'] { opacity: 1; }
 .ended-notice { margin: 4px 0; padding: 4px 6px; border-radius: 4px; background: var(--notice-bg); border-left: 3px solid var(--gold); font-size: 12px; }
 .hp-fields { gap: 8px; }
 .hp-field { display: flex; flex-direction: column; gap: 2px; }

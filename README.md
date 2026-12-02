@@ -66,6 +66,10 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see
    [docs/library-schema.md](docs/library-schema.md)), then press **Reload**. An image given as a web URL is
    downloaded, shrunk to 512 px and stored as WebP in the folder's `images/`, so the Library works offline.
+9. During Combat, put a Condition on a Combatant with the **+** on its Combat Tracker row, or **+ Condition…** in its
+   detail window. The Conditions box lists Concentrating, the 15 5e conditions and your Custom Conditions; type to
+   filter it. Text that matches none is offered as a Tag (DM only) first, then as a new Custom Condition, which the
+   Library keeps. Pick how long it lasts, then press **Put on** or Enter. Choosing one already on takes it off.
 
 **Enter** Sends, the same as the Send button, unless you are typing in a field or a dialog is open. While you draw a
 Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also does nothing

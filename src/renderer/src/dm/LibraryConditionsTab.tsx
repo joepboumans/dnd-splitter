@@ -143,7 +143,7 @@ async function uploadIcon(target: ConditionIconTarget): Promise<LibraryResponse 
 }
 
 /** A Condition Icon as the Library shows it: the uploaded image, the built-in symbol, or a Custom Condition's two letters. */
-function IconPreview({ target, icon }: { target: ConditionIconTarget; icon: string | undefined }) {
+export function IconPreview({ target, icon }: { target: ConditionIconTarget; icon: string | undefined }) {
   const url = useConditionIconUrl(icon)
   if (icon) return url ? <img className="condition-icon-preview" src={url} alt="" /> : <span className="condition-icon-preview" />
   if (target.kind === '5e') {
