@@ -41,7 +41,7 @@ export function DetailWindow({ model, view, dispatch, onClose }: DetailWindowPro
       label="Detail window"
       onClose={onClose}
     >
-      {combatant && model.combat && <CombatantControls combat={model.combat} fiveEIcons={model.fiveEIcons} combatant={combatant} dispatch={dispatch} />}
+      {combatant && model.combat && <CombatantControls combat={model.combat} combatant={combatant} dispatch={dispatch} />}
       {view.kind === 'token' && <TokenDetails model={model} token={view.token} inCombat={!!combatant} dispatch={dispatch} />}
       {view.kind === 'pc' && <PcDetails model={model} pc={view.pc} inCombat={!!combatant} dispatch={dispatch} />}
       {view.kind === 'lair' && view.combatant.lair && <LairList lair={view.combatant.lair} />}
@@ -50,7 +50,7 @@ export function DetailWindow({ model, view, dispatch, onClose }: DetailWindowPro
 }
 
 /** During Combat: initiative, health toggle, counters, Conditions with durations and "take out of combat". */
-function CombatantControls({ combat, fiveEIcons, combatant: c, dispatch }: { combat: CombatView; fiveEIcons: DmScreenModel['fiveEIcons']; combatant: CombatantView; dispatch: Dispatch }) {
+function CombatantControls({ combat, combatant: c, dispatch }: { combat: CombatView; combatant: CombatantView; dispatch: Dispatch }) {
   const [editingConditions, setEditingConditions] = useState(false)
   return (
     <div className="combatant-controls">
@@ -87,7 +87,7 @@ function CombatantControls({ combat, fiveEIcons, combatant: c, dispatch }: { com
         </button>
       </div>
       <ConditionChips combatant={c} dispatch={dispatch} />
-      {editingConditions && <ConditionEditor combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch} />}
+      {editingConditions && <ConditionEditor combatant={c} combat={combat} dispatch={dispatch} />}
     </div>
   )
 }

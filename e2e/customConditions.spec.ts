@@ -32,7 +32,7 @@ async function newFight(dm: Page, name: string) {
   return { detail, active }
 }
 
-test('a Custom Condition named in one Combat is suggested on the next Map, and can be forgotten', () =>
+test('a Custom Condition named in one Combat is suggested on the next Map, and can be edited and deleted in the Library', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
 
@@ -65,10 +65,25 @@ test('a Custom Condition named in one Combat is suggested on the next Map, and c
     await expect(second.detail.getByText('Already Hexed')).toBeVisible()
     await expect(chips).toHaveText([/^Hexed/])
 
-    // The × forgets it; the chip already placed stays.
-    await box.fill('he')
-    await suggestions.getByRole('button', { name: 'Forget Hexed' }).click()
-    await expect(suggestions.getByRole('button', { name: 'Hexed', exact: true })).toHaveCount(0)
+    // The Library's Conditions tab edits its description, and deletes it after asking; the chip already placed stays.
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    const library = dm.getByRole('complementary', { name: 'Library' })
+    await library.getByRole('tab', { name: 'Conditions' }).click()
+    const customs = library.getByRole('table', { name: 'Custom Conditions' })
+    const description = customs.getByRole('textbox', { name: 'Description of Hexed' })
+    await expect(description).toHaveValue('Cursed by the warlock')
+    await description.fill('Disadvantage on one ability')
+    await description.press('Enter')
+    await expect
+      .poll(() => dm.evaluate(async () => {
+        const r = await window.dndSplitter.loadLibrary()
+        return r.ok ? r.library.customConditions : null
+      }))
+      .toEqual([{ name: 'Hexed', description: 'Disadvantage on one ability' }])
+    await customs.getByRole('button', { name: 'Delete Hexed' }).click()
+    await dm.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(customs.getByRole('row')).toHaveCount(0)
+    await library.getByRole('button', { name: 'Close Library' }).click()
     await expect(chips).toHaveText([/^Hexed/])
     const saved = await dm.evaluate(async () => {
       const r = await window.dndSplitter.loadLibrary()

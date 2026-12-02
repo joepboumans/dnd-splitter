@@ -786,6 +786,7 @@ export function App() {
                 casterName={casterName}
                 onPlaceSpell={placeSpell}
                 dispatch={dispatch}
+                fiveEIcons={model?.fiveEIcons ?? {}}
                 onLibraryChange={libraryChanged}
                 onPlace={(s) => void placeFromLibrary(s)}
                 placingId={placing?.statBlock.id ?? null}

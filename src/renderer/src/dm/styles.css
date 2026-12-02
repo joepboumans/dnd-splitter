@@ -402,10 +402,15 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .condition-icon-preview { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #fff; background: #1c1f26; color: #fff; box-sizing: border-box; object-fit: cover; padding: 2px; }
 img.condition-icon-preview { padding: 0; }
 .condition-icon-preview.letters { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: #4a3a6a; font-size: 8px; font-weight: 700; }
-.five-e-icons summary { cursor: pointer; font-size: 12px; }
-.five-e-icons ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.five-e-icons li { gap: 6px; align-items: center; }
-.five-e-icons li span:not(.condition-icon-preview) { flex: 1; }
+/* The Library's Conditions tab: the ↺ column keeps its width, so nothing shifts when an icon is replaced. */
+.library-conditions h3 { margin: 10px 0 0; font-size: 13px; }
+.library-conditions table { width: 100%; border-collapse: collapse; }
+.library-conditions td { padding: 3px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.library-conditions td.name { white-space: normal; }
+.library-conditions td.grow { width: 100%; }
+.library-conditions td.reset { width: 28px; text-align: center; }
+.library-conditions .condition-icon-preview { width: 22px; height: 22px; }
+.library-conditions input { width: 100%; min-width: 4em; box-sizing: border-box; }
 .custom-condition-pick.highlighted { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* The one Concentration blue, as CONCENTRATION_BLUE_CSS. */
 .condition-chip.concentrating { background: #24489a; }

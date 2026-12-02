@@ -52,7 +52,12 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     const upload = join(folder, 'hex.png')
     writeFileSync(upload, solidPng(300, 200, [160, 40, 200]))
     await pickFile(app, upload)
-    await panel.getByRole('list', { name: 'Saved Custom Conditions' }).getByRole('button', { name: 'Icon for Hexed' }).click()
+    // The Library's Conditions tab holds the icon uploads (ADR-0032).
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    const library = dm.getByRole('complementary', { name: 'Library' })
+    await library.getByRole('tab', { name: 'Conditions' }).click()
+    const customs = library.getByRole('table', { name: 'Custom Conditions' })
+    await customs.getByRole('button', { name: 'Icon for Hexed' }).click()
 
     for (const page of [dm, player]) {
       // Two icons, one with a "2" badge, and no Condition dots.
@@ -65,29 +70,44 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await expect.poll(() => hexed.locator('img.icon').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(128)
 
     // The DM replaces Prone's built-in icon, and it shows on the Token; Back to built-in restores it.
+    await library.getByRole('button', { name: 'Close Library' }).click()
     await panel.getByRole('button', { name: 'Prone', exact: true }).click()
-    await panel.getByText('Condition Icons', { exact: true }).click()
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await library.getByRole('tab', { name: 'Conditions' }).click()
+    const fiveE = library.getByRole('table', { name: '5e conditions' })
+    const backToBuiltIn = fiveE.getByRole('button', { name: 'Back to built-in for Prone' })
+    await expect(backToBuiltIn).toBeDisabled()
     await pickFile(app, upload)
-    await panel.getByRole('button', { name: 'Icon for Prone' }).click()
+    await fiveE.getByRole('button', { name: 'Icon for Prone' }).click()
     for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([['restrained:built-in:2', 'Hexed:upload', 'prone:upload']])
 
-    await panel.getByRole('button', { name: 'Back to built-in for Prone' }).click()
+    await backToBuiltIn.click()
     for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([['restrained:built-in:2', 'Hexed:upload', 'prone:built-in']])
+    await expect(backToBuiltIn).toBeDisabled()
 
-    // × takes Hexed off the Library's list: its chip keeps the picture, and adding the name again starts with letters.
+    // Delete takes Hexed off the Library's list after asking: its chip keeps the picture, and adding the name again
+    // starts with letters.
     const drawsOnBoth = async (...icons: string[]) => {
       for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([icons])
     }
-    await panel.getByRole('button', { name: 'Forget Hexed' }).click()
-    await expect(panel.getByRole('button', { name: 'Forget Hexed' })).toHaveCount(0)
+    await customs.getByRole('button', { name: 'Delete Hexed' }).click()
+    const confirm = dm.getByRole('alertdialog')
+    await expect(confirm).toHaveText(/Delete the Custom Condition "Hexed" from the Library\? Chips already on Combatants stay\./)
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await expect(customs.getByRole('button', { name: 'Delete Hexed' })).toBeVisible()
+    await customs.getByRole('button', { name: 'Delete Hexed' }).click()
+    await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(customs.getByRole('button', { name: 'Delete Hexed' })).toHaveCount(0)
     await drawsOnBoth('restrained:built-in:2', 'Hexed:upload', 'prone:built-in')
+    await library.getByRole('button', { name: 'Close Library' }).click()
     await panel.getByRole('button', { name: 'Remove Hexed from Goblin 1' }).click()
     await box.fill('Hexed')
     await box.press('Enter')
     await drawsOnBoth('restrained:built-in:2', 'prone:built-in', 'Hexed:letters')
 
     // Another, empty Library: the old one's icons are gone from the open Project, and nothing is merged into it.
-    await panel.getByRole('button', { name: 'Icon for Prone' }).click()
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await fiveE.getByRole('button', { name: 'Icon for Prone' }).click()
     await drawsOnBoth('restrained:built-in:2', 'prone:upload', 'Hexed:letters')
     const project = join(folder, 'fight.dndsplit')
     await app.evaluate(({ dialog }, filePath) => {
@@ -108,13 +128,12 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await pickFile(app, copy)
     await dm.evaluate(() => window.dndSplitter.openProject())
     await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:upload', 'Hexed:letters']])
-    const row = tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name')
-    if (!(await panel.isVisible())) await row.click()
-    if (!(await panel.getByText('Condition Icons', { exact: true }).isVisible())) await panel.getByRole('button', { name: 'Conditions of Goblin 1' }).click()
-    const back = panel.getByRole('button', { name: 'Back to built-in for Prone' })
-    if (!(await back.isVisible())) await panel.getByText('Condition Icons', { exact: true }).click()
-    await expect(panel.getByRole('listitem').filter({ has: dm.getByRole('button', { name: 'Back to built-in for Prone' }) }).locator('img.condition-icon-preview')).toBeVisible()
-    await back.click()
+    if (!(await fiveE.isVisible())) {
+      await dm.getByRole('button', { name: 'Library', exact: true }).click()
+      await library.getByRole('tab', { name: 'Conditions' }).click()
+    }
+    await expect(fiveE.getByRole('row').filter({ hasText: 'Prone' }).locator('img.condition-icon-preview')).toBeVisible()
+    await backToBuiltIn.click()
     await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:built-in', 'Hexed:letters']])
-    await expect(back).toHaveCount(0)
+    await expect(backToBuiltIn).toBeDisabled()
   }))
