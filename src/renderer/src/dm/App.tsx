@@ -4,7 +4,8 @@ import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, Monitor, Palette, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, ListOrdered, Monitor, Palette } from 'lucide-react'
+import { PrototypeSwitcher, RailAppButtons, SendCornerBox, SendPanelSection, SendRailBottom, SendRailTop, SendTabsRow, useSendVariant, type SendProps } from './prototypeSendPlacement'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -35,18 +36,9 @@ import { fromSquares } from '../../../core/grid'
 import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
-import { describeUnsent } from './unsentText'
 import { arrowMove } from './arrowKeys'
 import { TurnBanner } from './TurnBanner'
 import { MapTabs } from './MapTabs'
-import { sendWarning, switchTo } from './mapTabRules'
-
-/** The Send button's label: how many Unsent Changes, or the warning that Send switches players to the open Map. */
-function sendLabel(model: DmScreenModel | null): string {
-  const count = model?.unsent.count ?? 0
-  if (count === 0) return 'Nothing to send'
-  return (model && sendWarning(model)) ?? `Send ${count} change${count === 1 ? '' : 's'}`
-}
 
 /** Whether there is something to Send: Unsent Changes, and a Player Screen shown to Send them to. */
 function canSend(model: DmScreenModel | null, status: AppStatus | null): boolean {
@@ -602,76 +594,59 @@ export function App() {
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
   /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
+  // PROTOTYPE (prototype/send-placement): no Top bar; Send's home depends on the variant.
+  const [variant, setVariant] = useSendVariant()
+  const sendProps: SendProps = {
+    model,
+    status,
+    send,
+    revert: () => void revertToPlayers(),
+    undo: () => dispatch({ type: 'undo' }),
+    redo: () => dispatch({ type: 'redo' }),
+    showPlayerScreen: () => void api.showPlayerScreen(),
+    resetZoom: () => dispatch({ type: 'zoomPlayerViewport', zoom: 1 }),
+    zoomWarning: warning,
+  }
+  const projectName = status?.filePath ? status.filePath.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '') : 'Unsaved Project'
+  useEffect(() => {
+    document.title = `${projectName} — ${saveStatusText(status)}`
+  }, [projectName, status])
 
   return (
     <AskContext.Provider value={ask}>
     <div className="app">
-      <header className="toolbar">
-        <div className="tools">
-          <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as`}>
-            <Folder size={18} />
-          </button>
-          <button
-            className={`icon${libraryOpen ? ' active' : ''}`}
-            aria-label="Library"
-            aria-pressed={libraryOpen}
-            onClick={() => setLibraryOpen((open) => !open)}
-            title={`Library (L)\nYour monsters and NPCs: search them, read their Stat Blocks and place them as Tokens`}
-          >
-            <BookOpen size={18} />
-          </button>
-          <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
-            <Monitor size={18} />
-          </button>
-          <button className="icon" aria-label="Appearance" onClick={() => setOpenDialog('appearance')} title={`Appearance\nThe DM Screen's Theme: pick, customise, export or import one`}>
-            <Palette size={18} />
-          </button>
-          <span className={`save-status muted small ${status?.lastError ? 'error' : ''}`} title={status?.filePath ?? undefined}>
-            {saveStatusText(status)}
-          </span>
-          <button className="icon" aria-label="Undo" disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
-            <Undo2 size={18} />
-          </button>
-          <button className="icon" aria-label="Redo" disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
-            <Redo2 size={18} />
-          </button>
-          <button
-            className="icon"
-            aria-label="Revert"
-            disabled={!model?.map || model.unsent.nothingSent || model.unsent.count === 0}
-            onClick={revertToPlayers}
-            title={`Revert\nRevert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
-          >
-            <RotateCcw size={18} />
-          </button>
-          {!tracker.open && model && !model.combat && (
-            // With the tracker closed its header's Start combat is out of reach; Begin opens the tracker (ADR-0015).
-            <button className="icon" aria-label="Start combat" onClick={startCombat} title={`Start combat\nPick who takes part, set initiatives and Groups, then Begin. Opens the Combat Tracker.`}>
-              <Swords size={18} />
-            </button>
-          )}
-          {warning && (
-            <button className="zoom-badge" onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="The Player Screen is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
-              {warning}
-            </button>
-          )}
-          <button
-            className="primary"
-            disabled={!canSend(model, status)}
-            onClick={send}
-            title={
-              status?.playerScreenShown
-                ? `Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.${model ? `\n${describeUnsent(model.unsent, switchTo(model))}` : ''}`
-                : 'Show the Player Screen first.'
-            }
-          >
-            {sendLabel(model)}
-          </button>
-        </div>
-      </header>
       <LibrarySpellsContext.Provider value={librarySpells}>
       <main className="workspace">
-        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
+        <ToolRail
+          tool={tool}
+          onPick={setTool}
+          helpOpen={openDialog === 'help'}
+          onHelp={toggleHelp}
+          top={variant === 'D' ? <SendRailTop {...sendProps} /> : undefined}
+          bottom={
+            <>
+              {variant === 'D' && <SendRailBottom {...sendProps} />}
+              <RailAppButtons>
+                <button className={`icon${tracker.open ? ' active' : ''}`} aria-label="Combat Tracker" aria-pressed={tracker.open} disabled={!model} onClick={() => setTracker(toggleTracker)} title={`Combat Tracker (T)\nEvery Token and PC; during Combat the turn order`}>
+                  <ListOrdered size={20} />
+                </button>
+                <button className={`icon${libraryOpen ? ' active' : ''}`} aria-label="Library" aria-pressed={libraryOpen} onClick={() => setLibraryOpen((open) => !open)} title="Library (L)">
+                  <BookOpen size={20} />
+                </button>
+                <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title="Player Screen settings">
+                  <Monitor size={20} />
+                </button>
+                <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\n${projectName}: ${saveStatusText(status)}`}>
+                  <Folder size={20} />
+                  {status?.lastError && <span className="proto-badge danger">!</span>}
+                </button>
+                <button className="icon" aria-label="Appearance" onClick={() => setOpenDialog('appearance')} title="Appearance">
+                  <Palette size={20} />
+                </button>
+              </RailAppButtons>
+            </>
+          }
+        />
         {tracker.open && model && (
           <>
             <CombatTracker
@@ -690,7 +665,7 @@ export function App() {
           </>
         )}
         <div className="map-area" ref={mapAreaRef}>
-          <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} />
+          <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} end={variant === 'A' ? <SendTabsRow {...sendProps} /> : undefined} />
           {model?.combat && (
             <PlaceEffectContext.Provider value={placeEffect}>
               <TurnBanner model={model} dispatch={dispatch} />
@@ -725,6 +700,7 @@ export function App() {
               </div>
             )}
           </div>
+          {variant === 'B' && <SendCornerBox {...sendProps} />}
           </div>
           {selectedMarker && model && (
             <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} mapWidth={mapAreaWidth} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
@@ -733,6 +709,7 @@ export function App() {
         {resizer('rightPanel')}
         <div className="right-side">
           <aside className="sidebar" style={{ width: panelWidths.rightPanel }}>
+            {variant === 'C' && <SendPanelSection {...sendProps} />}
             <PlaceEffectContext.Provider value={placeEffect}>
               {model && (
                 <ContextPanel
@@ -816,6 +793,7 @@ export function App() {
         />
       )}
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
+      <PrototypeSwitcher variant={variant} onChange={setVariant} />
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}

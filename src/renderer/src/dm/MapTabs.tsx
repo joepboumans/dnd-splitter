@@ -10,7 +10,7 @@ import { deleteMapQuestion, moveMapCommand } from './mapTabRules'
  * A click opens a Map, a double-click renames it, and its menu (▾ or right-click) moves or deletes it. + adds a Map
  * from an image file. The row is always there, so the Map below never changes height when the first Map arrives.
  */
-export function MapTabs({ model, dispatch, onAddMap }: { model: DmScreenModel | null; dispatch: Dispatch; onAddMap: () => void }) {
+export function MapTabs({ model, dispatch, onAddMap, end }: { model: DmScreenModel | null; dispatch: Dispatch; onAddMap: () => void; end?: ReactNode }) {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const maps = model?.maps ?? []
@@ -47,6 +47,7 @@ export function MapTabs({ model, dispatch, onAddMap }: { model: DmScreenModel | 
           <Plus size={16} />
         </button>
       )}
+      {end}
     </div>
   )
 }
