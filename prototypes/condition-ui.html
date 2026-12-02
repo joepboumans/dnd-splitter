@@ -49,6 +49,10 @@
   .muted { color: var(--muted); } .small { font-size: 11px; }
   .lib { width: 560px; }
   .lib table { width: 100%; border-collapse: collapse; } .lib td { padding: 3px 4px; border-bottom: 1px solid var(--line); }
+  .modal { position: fixed; inset: 0; background: var(--backdrop); display: flex; align-items: center; justify-content: center; z-index: 30; }
+  .modal .pane { width: 380px; }
+  fieldset.dur { border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; gap: 6px; }
+  fieldset.dur label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .lib img.big { width: 22px; height: 22px; }
   .tabs { display: flex; gap: 4px; margin-bottom: 8px; } .tabs button.on { background: var(--accent); color: var(--accent-ink); }
   canvas { display: block; background: #4f5e35; border-radius: 8px; }
@@ -73,11 +77,11 @@ const FIVE = ['blinded','charmed','deafened','exhaustion','frightened','grappled
 const label = (id) => id[0].toUpperCase() + id.slice(1)
 const VIEWS = {
   A: ['A: today, tidied', 'The Detail window as now, with only the Condition Icon controls taken out (they go to the Library, see L). 15 toggles, the Custom Condition box, Tag, Concentration and the duration row stay.'],
-  B: ['B: popout from the Detail window', 'The Detail window shows the chips on the Combatant and one "+ Condition" button. It opens a floating box (styled like the Map box) with one search field: type to filter the 5e conditions and saved Custom Conditions; anything new becomes a Custom Condition or a Tag; "conc <spell>" marks Concentrating. Up/Down/Enter pick, Esc closes. The duration sits at the bottom and applies to what you add.'],
+  B: ['B: popout from the Detail window', 'The Detail window shows the chips on the Combatant and one "+ Condition" button. It opens a floating box (styled like the Map box) with one search field: type to filter Concentrating, the 5e conditions and saved Custom Conditions; anything new becomes a Custom Condition or a Tag. Choosing one goes to a second step that always asks how long (and the spell, for Concentrating), then the box closes. Choosing one already on takes it off.'],
   BT: ['B: popout from a Combat Tracker row', 'The same popout, opened from a "+" button on each Combat Tracker row (shown on hover and on the selected row), so a Condition goes on without opening the Detail window.'],
   C: ['C: compact grid, the rest folded', 'The 15 toggles as a 5-column grid with their icons; Custom Condition, Tag, Concentration and the duration fold behind "More…".'],
-  L: ['L: Library drawer, Conditions tab', 'Where the Condition Icon uploads move: a fourth Library tab next to Stat Blocks, Spells and Lair Actions. It lists the 5e conditions (replace icon / back to built-in) and the saved Custom Conditions (description, icon, forget).'],
-  S: ['S: icon size on Tokens', 'Every Token size with 3 Condition Icons, now (left of each pair) and with a floor in Squares (right). Set the Square size to what one Square is on your table. Icons here are the real built-in art.'],
+  L: ['L: Library drawer, Conditions tab', 'Where the Condition Icon uploads move: a fourth Library tab next to Stat Blocks, Spells and Lair Actions. It lists the 5e conditions (replace icon) and the saved Custom Conditions (description, icon, delete with an are-you-sure).'],
+  S: ['S: icon size on Tokens', 'Every Token size with 3 Condition Icons, now (left of each pair) and with the minimum size from the Player Screen dialog (right; default 0.40 Square). Set the Square size to what one Square is on your table. Icons here are the real built-in art.'],
 }
 const KEYS = Object.keys(VIEWS)
 const params = new URLSearchParams(location.search)
@@ -97,7 +101,7 @@ const s = {
   pop: null, // { id, query, hi }
   timed: false, at: 'end', of: 'z1', rounds: 1,
   more: false,
-  size: { squarePx: 96, floor: 0.35, screen: 'player' },
+  size: { squarePx: 96, floor: 0.40, screen: 'player' },
   log: [],
 }
 const sel = () => s.combatants.find((c) => c.id === s.selected)
@@ -141,35 +145,52 @@ const detailBottom = `<div class="sect"><div class="field"><span>HP</span><input
 function options(c, q) {
   const t = q.trim().toLowerCase()
   const out = []
-  const conc = t.match(/^conc(?:entrat\w*)?\s*(.*)$/)
-  if (conc) out.push({ kind: 'conc', name: conc[1] || '(no spell)', label: `Concentrating${conc[1] ? ' on ' + conc[1] : ''}` })
+  if (!t || 'concentrating'.includes(t)) out.push({ kind: 'conc', name: 'Concentrating', label: 'Concentrating', note: 'asks for the spell next' })
   for (const id of FIVE) if (!t || id.includes(t)) out.push({ kind: '5e', name: id, label: label(id) })
   for (const x of s.saved) if (!t || x.name.toLowerCase().includes(t)) out.push({ kind: 'custom', name: x.name, label: x.name, note: x.description })
-  if (t && !conc && !out.some((o) => o.name.toLowerCase() === t)) {
+  if (t && !out.some((o) => o.name.toLowerCase() === t)) {
     out.push({ kind: 'custom', name: q.trim(), label: `"${q.trim()}" as a new Custom Condition`, note: 'players see it; kept for reuse' })
     out.push({ kind: 'tag', name: q.trim(), label: `"${q.trim()}" as a Tag`, note: 'DM only' })
   }
-  return out.map((o) => ({ ...o, on: c.conds.some((k) => k.kind === o.kind && k.name.toLowerCase() === o.name.toLowerCase()) }))
+  const has = (o) => c.conds.findIndex((k) => k.kind === o.kind && (o.kind === 'conc' || k.name.toLowerCase() === o.name.toLowerCase()))
+  return out.map((o) => ({ ...o, at: has(o), on: has(o) >= 0 }))
 }
+const KINDS = { '5e': '5e', custom: 'Custom', tag: 'Tag · DM only', conc: 'Concentration' }
 function popout() {
   if (!s.pop) return ''
-  const c = byId(s.pop.id), opts = options(c, s.pop.query)
-  s.pop.hi = Math.min(s.pop.hi, opts.length - 1)
-  const kinds = { '5e': '5e', custom: 'Custom', tag: 'Tag · DM only', conc: 'Concentration' }
-  return `<div class="pop" id="pop" style="${s.pop.anchor}">
-    <h3>Conditions on ${esc(c.name)} <button class="small" id="close" aria-label="Close">×</button></h3>
-    ${chips(c).replace('class="chips"', 'class="chips" style="margin-left:0"')}
-    <input type="text" id="q" placeholder="Type a Condition, a new name, or conc <spell>" value="${esc(s.pop.query)}" autocomplete="off">
-    <ul class="opts">${opts.map((o, i) => `<li class="opt ${i === s.pop.hi ? 'hi' : ''} ${o.on ? 'on' : ''}" data-opt="${i}" title="${esc(o.note ?? '')}">${o.kind === '5e' ? icon(o) : ''}<span>${esc(o.label)}${o.on ? ' ✓' : ''}</span><span class="kind">${kinds[o.kind]}</span></li>`).join('')}</ul>
-    ${durationRow()}
-    <div class="muted small">↑↓ pick · Enter puts it on (or takes it off if on) · Esc closes</div></div>`
+  const c = byId(s.pop.id)
+  const head = `<h3>Conditions on ${esc(c.name)} <button class="small" id="close" aria-label="Close">×</button></h3>${chips(c).replace('class="chips"', 'class="chips" style="margin-left:0"')}`
+  if (s.pop.step) {
+    const o = s.pop.step
+    return `<div class="pop" id="pop" style="${s.pop.anchor}">${head}
+      <div><b>${o.kind === '5e' ? icon(o) : ''} ${esc(o.label)}</b> <span class="muted small">${KINDS[o.kind]}</span></div>
+      ${o.kind === 'conc' ? `<label class="field"><span>Spell</span><input type="text" id="spell2" placeholder="Spell name (optional)" value="${esc(s.pop.spell)}" autocomplete="off"></label>` : ''}
+      <fieldset class="dur"><legend>How long?</legend>
+        <label class="check"><input type="radio" name="dur" id="durNone" ${s.timed ? '' : 'checked'}> Until I take it off</label>
+        <label class="check"><input type="radio" name="dur" id="durTimed" ${s.timed ? 'checked' : ''}> Ends at the
+          <select id="at"><option ${s.at === 'start' ? 'selected' : ''}>start</option><option ${s.at === 'end' ? 'selected' : ''}>end</option></select> of
+          <select id="of">${s.combatants.map((x) => `<option value="${x.id}" ${s.of === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>'s turn
+          after <input type="number" id="rounds" min="1" value="${s.rounds}" style="width:48px"> Round${s.rounds > 1 ? 's' : ''}</label></fieldset>
+      <div class="row" style="display:flex;gap:6px"><button class="primary" id="confirm">Put on ${esc(c.name)}</button><button id="back">Back</button></div>
+      <div class="muted small">Enter puts it on · Esc goes back</div></div>`
+  }
+  const opts = options(c, s.pop.query)
+  s.pop.hi = Math.max(0, Math.min(s.pop.hi, opts.length - 1))
+  return `<div class="pop" id="pop" style="${s.pop.anchor}">${head}
+    <input type="text" id="q" placeholder="Type a Condition or a new name" value="${esc(s.pop.query)}" autocomplete="off">
+    <ul class="opts">${opts.map((o, i) => `<li class="opt ${i === s.pop.hi ? 'hi' : ''} ${o.on ? 'on' : ''}" data-opt="${i}" title="${esc(o.note ?? '')}">${o.kind === '5e' ? icon(o) : o.kind === 'conc' ? '<b>C</b>' : ''}<span>${esc(o.label)}${o.on ? ' ✓ (Enter takes it off)' : ''}</span><span class="kind">${KINDS[o.kind]}</span></li>`).join('')}</ul>
+    <div class="muted small">↑↓ pick · Enter chooses · Esc closes</div></div>`
 }
 function pick(i) {
   const c = byId(s.pop.id), o = options(c, s.pop.query)[i]
   if (!o) return
-  const j = c.conds.findIndex((k) => k.kind === o.kind && k.name.toLowerCase() === o.name.toLowerCase())
-  j >= 0 ? remove(c, j) : add(c, { kind: o.kind, name: o.name })
-  s.pop.query = ''; s.pop.hi = 0
+  if (o.on) { remove(c, o.at); s.pop = null; return }
+  s.pop.step = o; s.pop.spell = ''; s.timed = false
+}
+function confirmStep() {
+  const c = byId(s.pop.id), o = s.pop.step
+  add(c, { kind: o.kind, name: o.kind === 'conc' ? (s.pop.spell.trim() || '(no spell)') : o.name })
+  s.pop = null
 }
 
 // ---- views ----
@@ -205,9 +226,10 @@ function render() {
       ${durationRow()}</details></div>${detailBottom}</section><div class="mapfake"></div></div>`
   if (view === 'L') root.innerHTML = `<div class="stage"><section class="pane lib"><div class="tabs"><button class="small">Stat Blocks</button><button class="small">Spells</button><button class="small">Lair Actions</button><button class="small on">Conditions</button></div>
       <b>5e conditions</b><p class="muted small">Replace a built-in icon with your own image (PNG, WebP or JPEG). Kept in the Library, for every Project.</p>
-      <table>${FIVE.map((id) => `<tr><td><img class="big" src="${s.fiveIcons[id] ?? ICON_DIR + id + '.svg'}" alt=""></td><td>${label(id)}</td><td><button class="small" data-up="${id}">Icon…</button> ${s.fiveIcons[id] ? `<button class="small" data-back="${id}">Back to built-in</button>` : ''}</td></tr>`).join('')}</table>
+      <table>${FIVE.map((id) => `<tr><td><img class="big" src="${s.fiveIcons[id] ?? ICON_DIR + id + '.svg'}" alt=""></td><td>${label(id)}</td><td><button class="small" data-up="${id}">Icon…</button></td><td class="muted small" style="width:110px">${s.fiveIcons[id] ? 'your image' : 'built-in'}</td></tr>`).join('')}</table>
       <b style="display:block;margin-top:10px">Custom Conditions</b><p class="muted small">Saved when first used; players see them.</p>
-      <table>${s.saved.map((x, i) => `<tr><td><span style="font-weight:700">${esc(x.name.slice(0, 2).toUpperCase())}</span></td><td>${esc(x.name)}</td><td><input type="text" data-desc="${i}" value="${esc(x.description ?? '')}" placeholder="Description (optional)"></td><td><button class="small">Icon…</button> <button class="small" data-forget="${i}">Forget</button></td></tr>`).join('')}</table></section></div>`
+      <table>${s.saved.map((x, i) => `<tr><td><span style="font-weight:700">${esc(x.name.slice(0, 2).toUpperCase())}</span></td><td>${esc(x.name)}</td><td><input type="text" data-desc="${i}" value="${esc(x.description ?? '')}" placeholder="Description (optional)"></td><td><button class="small">Icon…</button> <button class="small danger" data-forget="${i}" aria-label="Delete ${esc(x.name)}" title="Delete">🗑 Delete</button></td></tr>`).join('')}</table></section>
+      ${s.del != null ? `<div class="modal"><div class="pane" role="dialog"><p>Delete the Custom Condition "${esc(s.saved[s.del].name)}" from the Library? Chips already on Combatants stay.</p><div style="display:flex;gap:6px;justify-content:flex-end"><button id="delNo">Cancel</button><button class="danger" id="delYes">Delete</button></div></div></div>` : ''}</div>`
   if (view === 'S') { root.innerHTML = sizeView(); drawSizes() }
   wire()
   document.getElementById('state').textContent = JSON.stringify({ view, selected: s.selected, conditions: Object.fromEntries(s.combatants.map((x) => [x.name, x.conds.map((k) => `${k.kind}:${k.name}${k.ends ? ' (' + k.ends + ')' : ''}`)])), popout: s.pop && { on: byId(s.pop.id).name, query: s.pop.query, highlighted: s.pop.hi }, duration: endsText() ?? 'none', savedCustom: s.saved.map((x) => x.name), replaced5eIcons: Object.keys(s.fiveIcons), size: view === 'S' ? s.size : undefined, log: s.log }, null, 1)
@@ -246,9 +268,25 @@ function wire() {
       if (e.key === 'Escape') { s.pop = null; render() }
     })
   }
+  if (s.pop?.step) {
+    const sp = $('spell2'); (sp ?? $('confirm')).focus()
+    sp?.addEventListener('input', () => { s.pop.spell = sp.value })
+    $('durNone').addEventListener('change', () => { s.timed = false; render() })
+    $('durTimed').addEventListener('change', () => { s.timed = true; render() })
+    ;['at', 'of', 'rounds'].forEach((id) => $(id).addEventListener('focus', () => { if (!s.timed) { s.timed = true; $('durTimed').checked = true } }))
+    $('confirm').addEventListener('click', () => { confirmStep(); render() })
+    $('back').addEventListener('click', () => { s.pop.step = null; render() })
+    $('pop').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.target.matches('select, button')) { e.preventDefault(); confirmStep(); render() }
+      if (e.key === 'Escape') { s.pop.step = null; render() }
+    })
+  }
+  $('delYes')?.addEventListener('click', () => { say(`deleted ${s.saved[s.del].name}`); s.saved.splice(s.del, 1); s.del = null; render() })
+  $('delNo')?.addEventListener('click', () => { s.del = null; render() })
+  $('iconSize')?.addEventListener('input', (e) => { s.size.floor = +e.target.value; render() })
   document.querySelectorAll('[data-up]').forEach((el) => el.addEventListener('click', () => { const id = el.dataset.up; s.fiveIcons[id] = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="%23e8907c"/></svg>'.replace('%23', '#')); say(`uploaded an icon for ${label(id)} (stand-in image)`); render() }))
   document.querySelectorAll('[data-back]').forEach((el) => el.addEventListener('click', () => { delete s.fiveIcons[el.dataset.back]; say(`${label(el.dataset.back)} back to built-in`); render() }))
-  document.querySelectorAll('[data-forget]').forEach((el) => el.addEventListener('click', () => { say(`forgot ${s.saved[+el.dataset.forget].name}`); s.saved.splice(+el.dataset.forget, 1); render() }))
+  document.querySelectorAll('[data-forget]').forEach((el) => el.addEventListener('click', () => { s.del = +el.dataset.forget; render() }))
   document.querySelectorAll('[data-desc]').forEach((el) => el.addEventListener('change', () => { s.saved[+el.dataset.desc].description = el.value; say(`description of ${s.saved[+el.dataset.desc].name} saved`); render() }))
   $('sq')?.addEventListener('input', (e) => { s.size.squarePx = +e.target.value; render() })
   $('floor')?.addEventListener('input', (e) => { s.size.floor = +e.target.value; render() })
@@ -262,8 +300,11 @@ function sizeView() {
   const mm = (25.4 * 0.42 * 0.5).toFixed(1)
   return `<div class="controls">
     <label>One Square on screen <input type="range" id="sq" min="40" max="160" value="${s.size.squarePx}"> ${s.size.squarePx} px</label>
-    <label>Floor <input type="range" id="floor" min="0.2" max="0.6" step="0.01" value="${s.size.floor}"> ${s.size.floor.toFixed(2)} Square</label>
+    
     <label>Screen <select id="scr"><option value="player" ${s.size.screen === 'player' ? 'selected' : ''}>Player (edge = Token)</option><option value="dm" ${s.size.screen === 'dm' ? 'selected' : ''}>DM (HP ring outside)</option></select></label></div>
+    <section class="pane" style="max-width:520px;margin-bottom:10px"><div class="muted small">Player Screen dialog (mock)</div>
+      <div class="field"><span style="width:160px">Strip size</span><select><option>1×</option></select></div>
+      <div class="field"><span style="width:160px">Condition Icon size</span><input type="range" id="iconSize" min="0.25" max="0.6" step="0.05" value="${s.size.floor}"> at least ${s.size.floor.toFixed(2)} Square</div></section>
     <p class="muted small">At Table Scale a Square is one inch (25.4 mm); a Medium Token's icons are now about ${mm} mm across. Move your eye back to table distance to judge.</p>
     <div style="overflow-x:auto"><canvas id="cv" width="1200" height="440"></canvas></div>`
 }
@@ -293,7 +334,7 @@ function drawSizes() {
         if (imgs[id].complete) g.drawImage(imgs[id], px - d * 0.32, py - d * 0.32, d * 0.64, d * 0.64)
       })
       g.fillStyle = '#e6e8ee'; g.font = '12px system-ui'
-      g.fillText(`${name} ${mode === 'now' ? 'now' : 'floor'}`, cx, cy + r + d + 26)
+      g.fillText(`${name} ${mode === 'now' ? 'now' : 'new'}`, cx, cy + r + d + 26)
       g.fillText(`${(d / sq * 25.4).toFixed(1)} mm`, cx, cy + r + d + 42)
       x += squares * sq + sq * 1.2
     }
