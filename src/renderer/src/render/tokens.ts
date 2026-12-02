@@ -5,7 +5,7 @@ import { conditionIconBlob, tokenImageBlob } from './tokenImage'
 import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords } from './concentrationRing'
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
-import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX } from './conditionIconLayout'
+import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX, type IconRound } from './conditionIconLayout'
 import { BADGE_FILL, BADGE_INK, BUILT_IN_ICON_BOX, BUILT_IN_ICONS, CUSTOM_ICON_DISC, customLetters, ICON_BORDER_SHARE, ICON_DISC } from './conditionIcons'
 
 declare global {
@@ -40,7 +40,7 @@ export class TokenLayer {
   /** Each Token's baked Wounds, by Token id, with the Health Description and size they were baked at. */
   private readonly wounds = new Map<string, { key: string; texture: Texture | null }>()
   private woundArt: WoundArt | 'loading' | null = null
-  private last: { tokens: DrawnToken[]; labelRotation: number } = { tokens: [], labelRotation: 0 }
+  private last: { tokens: DrawnToken[]; labelRotation: number; iconSize: IconSize } = { tokens: [], labelRotation: 0, iconSize: { square: 0, size: 0 } }
   /** The Concentration rings drawn now, turned each frame by `tick`. */
   private rings: Container[] = []
   /** Time on the clock that turns the Concentration rings, in ms. */
@@ -49,8 +49,9 @@ export class TokenLayer {
   /** The view scale (screen px per Map px) the Condition Icons were last sized for. */
   private iconScale = 1
 
-  draw(tokens: DrawnToken[], labelRotation = 0) {
-    this.last = { tokens, labelRotation }
+  /** `iconSize`: the Square in Map px and the Condition Icon size, the least an icon is as a share of it (#206). */
+  draw(tokens: DrawnToken[], labelRotation: number, iconSize: IconSize) {
+    this.last = { tokens, labelRotation, iconSize }
     this.draws++
     this.rings = []
     this.iconScale = this.viewScale()
@@ -69,15 +70,16 @@ export class TokenLayer {
 
   /**
    * Call after the view zooms: Condition Icons are never under 18 px on screen, so Tokens whose icons are held at that
-   * size are drawn again at the new scale. Nothing is redrawn while every icon is at its own size, `r * 0.42`. Wounds
-   * are baked for their size on screen, so Tokens whose Wounds now want another size are drawn again too.
+   * size are drawn again at the new scale. Nothing is redrawn while every icon is at its own size, `r * 0.42` or the
+   * Condition Icon size. Wounds are baked for their size on screen, so Tokens whose Wounds now want another size are
+   * drawn again too.
    */
   zoomed() {
     const scale = this.viewScale()
     const floor = (s: number) => MIN_ICON_SCREEN_PX / s
     const icons = this.last.tokens.some((t) => {
       if (!t.marks?.conditions?.length) return false
-      const own = (t.diameterPx / 2) * ICON_SHARE
+      const own = Math.max((t.diameterPx / 2) * ICON_SHARE, this.last.iconSize.size * this.last.iconSize.square)
       return Math.abs(Math.max(own, floor(scale)) - Math.max(own, floor(this.iconScale))) > own * 0.02
     })
     const wounds = this.last.tokens.some((t) => {
@@ -85,7 +87,7 @@ export class TokenLayer {
       const baked = this.wounds.get(t.id)
       return !!health && !!baked && baked.key !== this.woundsBake(health, t.diameterPx).key
     })
-    if (icons || wounds) this.draw(this.last.tokens, this.last.labelRotation)
+    if (icons || wounds) this.draw(this.last.tokens, this.last.labelRotation, this.last.iconSize)
   }
 
   /** Screen (CSS) px per Map px, from the zoom of the containers this layer is drawn in. */
@@ -116,9 +118,10 @@ export class TokenLayer {
   /**
    * What is drawn, for the e2e tests: how often the Tokens were drawn, the Concentration rings, every mark's label and
    * each Token's Condition Icons as `name:picture[:turns left]`, picture being `built-in`, `upload` or `letters`, and
-   * each Token's baked Wounds by id as `Health Description|size`.
+   * each Token's baked Wounds by id as `Health Description|size`, and each Token's Condition Icon diameter in Map px
+   * (null without icons).
    */
-  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[]; icons: string[][]; wounds: Record<string, string> } {
+  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[]; icons: string[][]; iconDiameters: (number | null)[]; wounds: Record<string, string> } {
     const labels: string[] = []
     const visit = (c: Container) => {
       if (c.label) labels.push(c.label)
@@ -135,6 +138,8 @@ export class TokenLayer {
       icons: this.view.children.map((token) =>
         (token.getChildByLabel('marks')?.getChildByLabel('conditionIcons')?.children ?? []).map((icon) => icon.label.replace(/^conditionIcon:/, '')),
       ),
+      // The first child of an icon is its disc.
+      iconDiameters: this.view.children.map((token) => token.getChildByLabel('marks')?.getChildByLabel('conditionIcons')?.children[0]?.children[0]?.getLocalBounds().width ?? null),
       wounds: Object.fromEntries([...this.wounds].map(([id, baked]) => [id, baked.key])),
     }
   }
@@ -179,7 +184,7 @@ export class TokenLayer {
       this.woundArt = 'loading'
       void loadWoundArt().then((art) => {
         this.woundArt = art
-        this.draw(this.last.tokens, this.last.labelRotation)
+        this.draw(this.last.tokens, this.last.labelRotation, this.last.iconSize)
       })
     }
     if (this.woundArt === 'loading') return null
@@ -240,6 +245,7 @@ export class TokenLayer {
     if (token.marks) {
       const concentration = drawMarks(group, token.marks, r, labelRotation, {
         viewScale: this.iconScale,
+        ...this.last.iconSize,
         upload: (id) => this.texture(id, conditionIconBlob),
       })
       if (concentration) {
@@ -276,7 +282,7 @@ export class TokenLayer {
         // Freed while loading: no Token needs it any more.
         if (this.textures.get(imageId) !== 'loading') return texture.destroy(true)
         this.textures.set(imageId, texture)
-        this.draw(this.last.tokens, this.last.labelRotation)
+        this.draw(this.last.tokens, this.last.labelRotation, this.last.iconSize)
       },
       () => {
         if (this.textures.get(imageId) === 'loading') this.textures.set(imageId, 'failed')
@@ -327,7 +333,7 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
   const conditions = marks.conditions ?? []
   if (conditions.length) {
     const edge = rings.hp ? rings.hp.at + rings.hp.width / 2 : r + edgeWidth(r) / 2
-    const { diameter, places } = conditionIconLayout(conditions.length, { r, edge, ringAt: rings.concentration?.at, viewScale: icons.viewScale })
+    const { diameter, places } = conditionIconLayout(conditions.length, { r, edge, ringAt: rings.concentration?.at, viewScale: icons.viewScale, square: icons.square, size: icons.size })
     const row = new Container({ label: 'conditionIcons' })
     conditions.forEach((c, i) => {
       const icon = conditionIcon(c, diameter, icons)
@@ -340,8 +346,11 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
   return concentration
 }
 
+/** The Square in Map px, and the Condition Icon size as a share of it (#206). */
+type IconSize = Pick<IconRound, 'square' | 'size'>
+
 /** Where Condition Icons come from as a Token is drawn: the view scale, and uploaded images (null while loading). */
-interface IconSource {
+interface IconSource extends IconSize {
   viewScale: number
   upload: (iconId: string) => Texture | null
 }

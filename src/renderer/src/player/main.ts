@@ -1,6 +1,7 @@
 // The Player Screen: display-only. It draws the Player Screen model and has no input handlers at all.
 import 'pixi.js/unsafe-eval'
 import { Application, Container, Graphics } from 'pixi.js'
+import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
 import type { PlayerScreenModel, Point, Rect } from '../../../core/types'
@@ -171,7 +172,10 @@ async function start() {
     fog.view.visible = !!map
     fog.backdrop.visible &&= !!map
     const centres = tokenCentres()
-    tokens.draw(map ? model.tokens.map((t) => ({ ...t, centre: centres.get(t.id)! })) : [], -world.rotation)
+    tokens.draw(map ? model.tokens.map((t) => ({ ...t, centre: centres.get(t.id)! })) : [], -world.rotation, {
+      square: model.calibration.pixelsPerSquare,
+      size: model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default,
+    })
     drawFadingMarkers()
     drawPings(centres)
     layout()

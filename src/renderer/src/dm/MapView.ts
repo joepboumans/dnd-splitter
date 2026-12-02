@@ -1,4 +1,5 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js'
+import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
 import { isTableScale, zoomLabel } from '../../../core/playerZoom'
 import type { DmScreenModel, FogEdge, Point, Rect, SquarePosition } from '../../../core/types'
@@ -403,7 +404,10 @@ export class MapView {
     }
     this.drawInverseHighlights()
     // Tokens players cannot see (hidden from them, or under Fog) are faded.
-    this.tokens.draw(map ? this.model.tokens.map((t) => ({ ...t, faded: !t.visibleToPlayers })) : [])
+    this.tokens.draw(map ? this.model.tokens.map((t) => ({ ...t, faded: !t.visibleToPlayers })) : [], 0, {
+      square: calibration.pixelsPerSquare,
+      size: this.model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default,
+    })
     this.drawMarkerLayer(true)
     this.drawOverlays()
   }
