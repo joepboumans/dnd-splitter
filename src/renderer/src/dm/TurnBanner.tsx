@@ -28,7 +28,7 @@ export function TurnBanner({ model, dispatch }: { model: DmScreenModel; dispatch
 }
 
 /** An open pop-over: which line, and where on the page it shows. */
-interface Popover {
+export interface Popover {
   key: string
   top: number
   left: number
@@ -75,7 +75,7 @@ function TurnBannerOf({ banner, dispatch }: { banner: Banner; dispatch: Dispatch
   )
 }
 
-function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
+export function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
   const { active: c, statBlock } = banner
   return (
     <>
@@ -119,7 +119,7 @@ function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
   )
 }
 
-function Row({
+export function Row({
   row,
   rowKey,
   popover,

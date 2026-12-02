@@ -5,7 +5,8 @@ import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/ty
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { BookOpen, Folder, ListOrdered, Monitor, Palette } from 'lucide-react'
-import { PrototypeSwitcher, RailAppButtons, SendCornerBox, SendPanelSection, SendRailBottom, SendRailTop, SendTabsRow, useSendVariant, type SendProps } from './prototypeSendPlacement'
+import { RailAppButtons, SendCornerBox, SendPanelSection, SendRailBottom, SendRailTop, SendTabsRow, type SendProps, type SendVariant } from './prototypeSendPlacement'
+import { TurnBox, TurnSwitcher, useTurnVariant } from './prototypeTurnBox'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -37,7 +38,6 @@ import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { arrowMove } from './arrowKeys'
-import { TurnBanner } from './TurnBanner'
 import { MapTabs } from './MapTabs'
 
 /** Whether there is something to Send: Unsent Changes, and a Player Screen shown to Send them to. */
@@ -595,7 +595,9 @@ export function App() {
   /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
   // PROTOTYPE (prototype/send-placement): no Top bar; Send's home depends on the variant.
-  const [variant, setVariant] = useSendVariant()
+  // Send's home is decided: the Map corner box (B).
+  const variant = 'B' as SendVariant
+  const [turnVariant, setTurnVariant] = useTurnVariant()
   const sendProps: SendProps = {
     model,
     status,
@@ -666,11 +668,6 @@ export function App() {
         )}
         <div className="map-area" ref={mapAreaRef}>
           <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} end={variant === 'A' ? <SendTabsRow {...sendProps} /> : undefined} />
-          {model?.combat && (
-            <PlaceEffectContext.Provider value={placeEffect}>
-              <TurnBanner model={model} dispatch={dispatch} />
-            </PlaceEffectContext.Provider>
-          )}
           {/* Below the Turn banner: the Detail window and the Map side by side; a floating Detail window floats over this row. */}
           <div className="map-row">
           {detail && model && (
@@ -690,6 +687,11 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
+            {model?.combat && (
+              <PlaceEffectContext.Provider value={placeEffect}>
+                <TurnBox model={model} dispatch={dispatch} variant={turnVariant} />
+              </PlaceEffectContext.Provider>
+            )}
             {!model?.map && (
               <div className="empty">
                 <p>No Map yet.</p>
@@ -793,7 +795,7 @@ export function App() {
         />
       )}
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
-      <PrototypeSwitcher variant={variant} onChange={setVariant} />
+      <TurnSwitcher variant={turnVariant} onChange={setTurnVariant} />
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}
