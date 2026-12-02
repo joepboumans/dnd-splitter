@@ -1,8 +1,7 @@
 // The Conditions box's list (step 1): what it offers for the typed text, in which order, and which entries are already
-// on the Combatant. Pure, so it can be unit-tested.
+// on the Combatant, and how Up and Down move its highlight. Pure, so it can be unit-tested.
 import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type CustomCondition, type FiveECondition } from '../../../core/conditions'
 import type { Command, ConditionView, TurnDuration } from '../../../core/types'
-import { matchingCustomConditions } from './customConditionBox'
 
 /**
  * One choice in the list. `on` is what is already on the Combatant (the Condition's id), so choosing it takes that off.
@@ -55,4 +54,17 @@ export function putOnCommand(e: BoxEntry, combatantId: string, spell: string, en
   if (e.kind === 'concentrating') return { type: 'setConcentration', combatantId, ...(spell.trim() ? { spell: spell.trim() } : {}), ...timed }
   const what = e.kind === '5e' ? { condition: e.condition } : e.kind === 'custom' ? { custom: e.custom } : e.kind === 'new' ? { custom: { name: e.name } } : { tag: e.text }
   return { type: 'addCondition', combatantId, ...what, ...timed }
+}
+
+/** The saved Custom Conditions whose name contains `typed`, ignoring case. */
+export function matchingCustomConditions(typed: string, saved: CustomCondition[]): CustomCondition[] {
+  const key = customConditionKey(typed)
+  return saved.filter((s) => customConditionKey(s.name).includes(key))
+}
+
+/** The highlighted entry after Down (`by` 1) or Up (-1), wrapping round; null with none to highlight. */
+export function moveHighlight(current: number | null, by: 1 | -1, count: number): number | null {
+  if (count === 0) return null
+  if (current === null) return by === 1 ? 0 : count - 1
+  return (current + by + count) % count
 }

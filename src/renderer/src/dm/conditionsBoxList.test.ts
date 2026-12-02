@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conditionsBoxEntries, entryLabel, putOnCommand } from './conditionsBoxList'
+import { conditionsBoxEntries, entryLabel, matchingCustomConditions, moveHighlight, putOnCommand } from './conditionsBoxList'
 
 const saved = [{ name: 'Hexed', description: 'Cursed by the warlock' }, { name: 'Marked' }]
 const bare = { conditions: [], concentrating: null }
@@ -60,5 +60,22 @@ describe('putting the chosen entry on (step 2)', () => {
   it('marks it Concentrating, on the spell if one is named', () => {
     expect(putOnCommand({ kind: 'concentrating', on: false }, 'g1', ' Hold Person ', ends)).toEqual({ type: 'setConcentration', combatantId: 'g1', spell: 'Hold Person', ends })
     expect(putOnCommand({ kind: 'concentrating', on: false }, 'g1', '  ', undefined)).toEqual({ type: 'setConcentration', combatantId: 'g1' })
+  })
+})
+
+describe('saved Custom Conditions and the highlight', () => {
+  const more = [...saved, { name: 'Hex-bound' }]
+  it('matches the saved Custom Conditions whose name contains what is typed, ignoring case', () => {
+    expect(matchingCustomConditions('HE', more).map((s) => s.name)).toEqual(['Hexed', 'Hex-bound'])
+    expect(matchingCustomConditions('', more)).toEqual(more)
+  })
+
+  it('Up and Down move the highlight through the list, wrapping round', () => {
+    expect(moveHighlight(null, 1, 2)).toBe(0)
+    expect(moveHighlight(0, 1, 2)).toBe(1)
+    expect(moveHighlight(1, 1, 2)).toBe(0)
+    expect(moveHighlight(null, -1, 2)).toBe(1)
+    expect(moveHighlight(0, -1, 2)).toBe(1)
+    expect(moveHighlight(null, 1, 0)).toBeNull()
   })
 })
