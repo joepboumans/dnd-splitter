@@ -4,10 +4,9 @@ import { FIVE_E_CONDITIONS, fiveELabel, type ConditionIconTarget, type CustomCon
 import type { DmScreenModel } from '../../../core/types'
 import type { LibraryResponse, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BUILT_IN_ICON_BOX, BUILT_IN_ICONS, customLetters } from '../render/conditionIcons'
+import { IconPreview } from './ConditionIconPreview'
 import { useAsk } from './dialogs'
 import { prepareConditionIcon } from './tokenImage'
-import { useConditionIconUrl } from './useTokenImageUrl'
 
 /**
  * The Library drawer's Conditions tab (ADR-0032): each 5e condition with Icon… to upload a replacement for its built-in
@@ -31,7 +30,7 @@ export function LibraryConditionsTab({
     if (r?.ok) onChanged(r.library)
     else if (r) onError(r.error)
   }
-  // Custom Conditions are saved from the Detail window, so read them again whenever the tab opens.
+  // Custom Conditions are saved from the Conditions box (the Detail window's or a tracker row's), so read them again whenever the tab opens.
   useEffect(() => {
     void api.loadLibrary().then((r) => r.ok && onChanged(r.library))
   }, [])
@@ -70,7 +69,7 @@ export function LibraryConditionsTab({
       </table>
       <h3>Custom Conditions</h3>
       <p className="muted small">Saved when first used; players see them.</p>
-      {library.customConditions.length === 0 && <p className="muted small">None yet. Put one on a Combatant from its Detail window.</p>}
+      {library.customConditions.length === 0 && <p className="muted small">None yet. Put one on a Combatant from its Conditions box.</p>}
       <table aria-label="Custom Conditions">
         <tbody>
           {library.customConditions.map((s) => {
@@ -140,22 +139,4 @@ async function uploadIcon(target: ConditionIconTarget): Promise<LibraryResponse 
   } catch (error) {
     return { ok: false, error: (error as Error).message }
   }
-}
-
-/** A Condition Icon as the Library shows it: the uploaded image, the built-in symbol, or a Custom Condition's two letters. */
-export function IconPreview({ target, icon }: { target: ConditionIconTarget; icon: string | undefined }) {
-  const url = useConditionIconUrl(icon)
-  if (icon) return url ? <img className="condition-icon-preview" src={url} alt="" /> : <span className="condition-icon-preview" />
-  if (target.kind === '5e') {
-    return (
-      <svg className="condition-icon-preview" viewBox={`0 0 ${BUILT_IN_ICON_BOX} ${BUILT_IN_ICON_BOX}`} aria-hidden>
-        <path fill="currentColor" d={BUILT_IN_ICONS[target.condition].path} />
-      </svg>
-    )
-  }
-  return (
-    <span className="condition-icon-preview letters" aria-hidden>
-      {customLetters(target.name)}
-    </span>
-  )
 }

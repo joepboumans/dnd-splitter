@@ -8,10 +8,10 @@ import type { CustomCondition } from '../../../core/conditions'
 import type { CombatantView, CombatView, DmScreenModel, TurnDuration } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { api } from '../api'
+import { IconPreview } from './ConditionIconPreview'
 import { ConditionChips } from './ConditionsEditor'
 import { conditionsBoxEntries, entryLabel, moveHighlight, putOnCommand, type BoxEntry } from './conditionsBoxList'
 import { useEscape } from './dialogs'
-import { IconPreview } from './LibraryConditionsTab'
 import { roundsUntil, TurnDurationFields, wholeRounds } from './TurnDurationFields'
 
 interface BoxProps {
@@ -21,8 +21,12 @@ interface BoxProps {
   dispatch: Dispatch
 }
 
-/** A button that opens the Conditions box beside itself; focus comes back to it when the box closes. */
-export function ConditionsBoxButton({ className, label, children, ...box }: BoxProps & { className: string; label?: string; children: ReactNode }) {
+/**
+ * A button that opens the Conditions box beside itself; focus comes back to it when the box closes. Its tooltip names
+ * the Combatant, and is its label too when `iconOnly`.
+ */
+export function ConditionsBoxButton({ className, iconOnly, children, ...box }: BoxProps & { className: string; iconOnly?: boolean; children: ReactNode }) {
+  const title = `Add a Condition to ${box.combatant.name}`
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const close = () => {
@@ -31,7 +35,7 @@ export function ConditionsBoxButton({ className, label, children, ...box }: BoxP
   }
   return (
     <>
-      <button ref={button} className={className} aria-label={label} title={`Add a Condition to ${box.combatant.name}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={button} className={className} aria-label={iconOnly ? title : undefined} title={title} aria-expanded={open} onClick={() => setOpen(!open)}>
         {children}
       </button>
       {open && button.current && createPortal(<ConditionsBox {...box} anchor={button.current} onClose={close} />, document.body)}
@@ -114,7 +118,7 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
       onClick={(e) => e.stopPropagation()}
     >
       <header className="row">
-        <strong className="grow">Conditions on {c.name}</strong>
+        <strong>Conditions on {c.name}</strong>
         <button className="small" aria-label="Close" title="Close (Esc)" onClick={onClose}>
           ×
         </button>

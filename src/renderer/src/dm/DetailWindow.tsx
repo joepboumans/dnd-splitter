@@ -76,7 +76,7 @@ function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { com
           <X size={12} /> Out of combat
         </button>
       </div>
-      <div className="row wrap combatant-conditions">
+      <div className="row wrap">
         <ConditionChips combatant={c} dispatch={dispatch} />
         <ConditionsBoxButton className="small" combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
           + Condition…

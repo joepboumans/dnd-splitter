@@ -57,7 +57,6 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
       <TrackerRowItem
         key={r.key}
         row={r}
-        inCombat={!!combat}
         combat={combat}
         fiveEIcons={model.fiveEIcons}
         selected={isRowSelected(selection, r)}
@@ -302,7 +301,6 @@ function GroupHeader({
 
 interface TrackerRowItemProps {
   row: TrackerRow
-  inCombat: boolean
   combat: CombatView | null
   fiveEIcons: DmScreenModel['fiveEIcons']
   selected: boolean
@@ -326,7 +324,7 @@ interface TrackerRowItemProps {
  * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its ±HP box, the six saves, Condition
  * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
  */
-function TrackerRowItem({ row: r, inCombat, combat, fiveEIcons, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
+function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
   const classes = ['tracker-row', r.kind, inGroup && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group']
@@ -343,7 +341,7 @@ function TrackerRowItem({ row: r, inCombat, combat, fiveEIcons, selected, lifted
     >
       <div className="tracker-row-main">
         {onGrip && <DragGrip name={r.name} onPointerDown={onGrip} />}
-        {inCombat && (
+        {combat && (
           <span className="row-init" title="Initiative">
             {r.initiative ?? '–'}
           </span>
@@ -357,7 +355,7 @@ function TrackerRowItem({ row: r, inCombat, combat, fiveEIcons, selected, lifted
         )}
         <span className="row-name">{r.name}</span>
         {c && combat && (
-          <ConditionsBoxButton className="small icon row-add-condition" label={`Add a Condition to ${c.name}`} combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
+          <ConditionsBoxButton className="small icon row-add-condition" iconOnly combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
             <Plus size={12} />
           </ConditionsBoxButton>
         )}
@@ -386,7 +384,7 @@ function TrackerRowItem({ row: r, inCombat, combat, fiveEIcons, selected, lifted
             {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
           </span>
         )}
-        {inCombat && !c && (
+        {combat && !c && (
           <button
             className="small"
             title={r.tokenId ? 'Roll its initiative and put it in the turn order' : 'Put it in the turn order; type its initiative'}
