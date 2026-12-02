@@ -201,3 +201,24 @@ describe('Library and Project icons stay apart', () => {
     expect(icons(session)).toEqual([undefined])
   })
 })
+
+describe('Condition Icon size (#206)', () => {
+  it('is 0.40 of a Square until set; set at once on both screens, kept to 0.25–0.6 in steps of 0.05, and saved', () => {
+    const { session } = fight()
+    expect(session.dmModel().display.conditionIconSize).toBeUndefined()
+
+    session.dispatch({ type: 'setDisplay', conditionIconSize: 0.55 })
+    expect(session.dmModel().display.conditionIconSize).toBe(0.55)
+    expect(session.playerModel()!.display.conditionIconSize).toBe(0.55)
+    expect(Session.load(session.save()).dmModel().display.conditionIconSize).toBe(0.55)
+
+    session.dispatch({ type: 'setDisplay', conditionIconSize: 0.9 })
+    expect(session.dmModel().display.conditionIconSize).toBe(0.6)
+    session.dispatch({ type: 'setDisplay', conditionIconSize: 0.1 })
+    expect(session.dmModel().display.conditionIconSize).toBe(0.25)
+    session.dispatch({ type: 'setDisplay', conditionIconSize: 0.33 })
+    expect(session.dmModel().display.conditionIconSize).toBe(0.35)
+    expect(() => session.dispatch({ type: 'setDisplay', conditionIconSize: Number.NaN })).toThrow()
+    expect(session.dmModel().display.conditionIconSize).toBe(0.35)
+  })
+})

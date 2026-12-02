@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { openNarrowCombatTracker, playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** What a screen's Token layer draws: each Token's Condition Icons as `name:picture[:turns left]`, and every mark's label. */
@@ -136,4 +136,46 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await backToBuiltIn.click()
     await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:built-in', 'Hexed:letters']])
     await expect(backToBuiltIn).toBeDisabled()
+  }))
+
+test('the DM sets "Condition Icon size" and a Medium Token\'s icons grow on the Player Screen, live', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const tracker = await openNarrowCombatTracker(dm)
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const guard = { id: 'guard', name: 'Guard', size: 'medium', ac: 16, hp: 11, speed: '30 ft.', abilities: { str: 13, dex: 12, con: 12, int: 10, wis: 11, cha: 10 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
+      if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+      await api.dispatch({ type: 'addToken', statBlock: guard, at: { x: 315, y: 315 } })
+    }, png)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
+    await startCombat(dm)
+    await tracker.getByRole('listitem', { name: 'Guard 1', exact: true }).locator('.row-name').click()
+    const panel = dm.getByRole('region', { name: 'Detail window' })
+    await panel.getByRole('button', { name: 'Conditions of Guard 1' }).click()
+    for (const name of ['Prone', 'Poisoned', 'Blinded']) await panel.getByRole('button', { name, exact: true }).click()
+    await expect.poll(async () => (await drawn(player)).icons[0]).toHaveLength(3)
+
+    // At the default 0.40 of a 70 px Square, not the Token's own 0.42 × 35.
+    const diameter = async () => (await drawn(player)).iconDiameters[0]
+    await expect.poll(diameter).toBeCloseTo(28)
+    await expect.poll(async () => (await drawn(dm)).iconDiameters[0]).toBeCloseTo(28)
+
+    const settings = await playerScreenSettings(dm)
+    const slider = settings.getByRole('slider', { name: 'Condition Icon size' })
+    await expect(slider).toHaveValue('0.4')
+    await slider.focus()
+    await slider.press('End')
+    await expect.poll(diameter).toBeCloseTo(42)
+    await expect(settings).toContainText('0.60 Square')
+    await slider.press('ArrowLeft')
+    await expect.poll(diameter).toBeCloseTo(38.5)
+    await expect(settings).toContainText('0.55 Square')
   }))

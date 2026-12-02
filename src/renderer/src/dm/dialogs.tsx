@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
 import { STRIP_SIZES } from '../../../core/stripSize'
 import { STRIP_EDGES, stripEdgeOf } from '../../../core/turnOrderStrip'
@@ -7,7 +8,7 @@ import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 import type { HelpSection } from './help'
-import { NumberField } from './fields'
+import { NumberField, RangeField } from './fields'
 import { rowDragOn } from './rowDrag'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
@@ -160,6 +161,8 @@ export function PlayerScreenDialog({
   onClose: () => void
 }) {
   const { display, gridOverlay } = model
+  const iconSize = display.conditionIconSize ?? CONDITION_ICON_SIZE.default
+  const setIconSize = (size: number) => size !== iconSize && dispatch({ type: 'setDisplay', conditionIconSize: size })
   const unit = status?.diagonalUnit ?? 'in'
   const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
@@ -281,6 +284,17 @@ export function PlayerScreenDialog({
           ))}
         </div>
       </div>
+      <RangeField
+        label="Condition Icon size"
+        title="The least a Condition Icon on a Token is across, as a share of a Square. Large and bigger Tokens draw theirs bigger anyway. Lower it if icons cover neighbouring Tokens in a crowded fight."
+        value={iconSize}
+        text={`${iconSize.toFixed(2)} Square`}
+        min={CONDITION_ICON_SIZE.min}
+        max={CONDITION_ICON_SIZE.max}
+        step={CONDITION_ICON_SIZE.step}
+        onInput={setIconSize}
+        onCommit={setIconSize}
+      />
       <label className="check">
         <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />
         Grid on DM Screen
