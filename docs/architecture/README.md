@@ -243,7 +243,7 @@ Each kind of command takes its own path:
 
 | Command kind | Examples | Player Screen | Autosave / Undo |
 | --- | --- | --- | --- |
-| Prep edit | Map Pieces, Areas, Clearings (`addClearingStroke`, `fogEverything`), Tokens, Token Paths, viewport, grid overlay, Move to Map (`moveTokenToMap`) | Unchanged until `send` | Autosaved; most prep edits are undoable (Reveal State is not). |
+| Prep edit | Map Pieces, Areas, Clearings (`addClearingStroke`, `fogEverything`), the Fog Edge (`setFogEdge`), Tokens, Token Paths, viewport, grid overlay, Move to Map (`moveTokenToMap`) | Unchanged until `send` | Autosaved; most prep edits are undoable (Reveal State is not). |
 | Map tabs | `addMap`, `renameMap`, `reorderMaps`, `removeMap`, `openMap` | Unchanged; a deleted shown Map stays up, with its Effect Markers, until `send` | Autosaved; undoable except `openMap`, which is no edit and never an Unsent Change. |
 | Send | `send` | Publishes the open Map's snapshot and makes it the shown Map; black ends | Autosaved; not an Undo step. |
 | Live Effect Marker | `showInProgressEffectMarker` | Player model only, at pointer rate | Neither saved nor undoable while dragging. |
@@ -288,7 +288,7 @@ sequenceDiagram
   Main-->>DM: model:dm (live DM state, Unsent Changes)
   Main-->>DM: app:status (dirty)
   Main-->>Player: model:player
-  Note over Player: Built from the shown Map's last Send, so Map,<br/>Areas, Clearings, Tokens and viewport do not change.<br/>Its Effect Markers and Combat stay live.
+  Note over Player: Built from the shown Map's last Send, so Map,<br/>Areas, Clearings, Fog Edge, Tokens and viewport do not change.<br/>Its Effect Markers and Combat stay live.
 
   Note over DM,Player: Send
   DM->>Preload: dispatch({ type: 'send' })

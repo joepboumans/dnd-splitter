@@ -49,6 +49,21 @@ export type ClearingStroke = { op: 'clear' | 'fog' } & (
   | { kind: 'circle'; centre: Point; radius: number }
 )
 
+export type FogEdgeStyle = 'plain' | 'ragged' | 'curling' | 'tendrils'
+
+/** How the Fog ends along a Map's Areas and Clearings (ADR-0033); see `FOG_EDGE_RANGES` for the numbers. */
+export interface FogEdge {
+  style: FogEdgeStyle
+  /** How far the Fog thins out over, in Squares; every style has it. */
+  softness: number
+  /** How much further in than that the style's shape goes, in Squares; Plain has none. */
+  reach: number
+  /** How fast Curling mist and Tendrils move; 0 stands still. */
+  speed: number
+  /** How many wisps Tendrils has. */
+  density: number
+}
+
 export type EffectKind = 'sphere' | 'cone' | 'line' | 'cube'
 
 export interface EffectMarkerInput {
@@ -177,6 +192,8 @@ export type Command =
   | { type: 'addClearingStroke'; stroke: ClearingStroke }
   /** Fog everything: removes every Clearing on the open Map. Revealed Areas stay revealed. */
   | { type: 'fogEverything' }
+  /** Changes the open Map's Fog Edge; numbers are kept in range, and a new style sets its own reach. */
+  | { type: 'setFogEdge'; changes: Partial<FogEdge> }
   | { type: 'addEffectMarker'; marker: EffectMarkerInput }
   | { type: 'updateEffectMarker'; markerId: string; changes: EffectMarkerChanges }
   | { type: 'removeEffectMarker'; markerId: string }
@@ -764,6 +781,7 @@ export interface PlayerScreenModel {
   areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][] }[]
   /** The Clearings as last Sent, as strokes to replay in order (ADR-0030); clear on top of whatever the Areas leave. */
   clearings: ClearingStroke[]
+  fogEdge: FogEdge
   /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area or a Clearing (ADR-0016, ADR-0030). */
   tokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
@@ -818,6 +836,7 @@ export interface DmScreenModel {
   areas: AreaView[]
   /** The open Map's Clearings as strokes to replay in order (ADR-0030). */
   clearings: ClearingStroke[]
+  fogEdge: FogEdge
   tokens: TokenView[]
   effectMarkers: EffectMarkerView[]
   /** The running Pings on the open Map, each with whether players see it too (else it is drawn grey). */
@@ -869,6 +888,7 @@ export interface UnsentChanges {
   removedTokens: number
   /** The Clearings (ADR-0030): any stroke added, or Fog everything; one change. */
   clearings: boolean
+  fogEdge: boolean
   /** The Grid, or a Map Piece's Calibration. */
   calibration: boolean
   /** Map Pieces added, moved, turned, reordered or removed: one change. */

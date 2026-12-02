@@ -23,9 +23,8 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    - Click two Grid corners on the Map, enter how many Squares apart they are, and press **Apply**.
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B). **Edit corners** (E) moves the corners of the selected
    Area. Corners snap to the Grid. To place a corner Off-Grid, Shift-click it while drawing a Polygon, or Shift-drag
-   it in Edit corners. Right-click or Backspace removes the last Polygon corner. Both screens draw a Soft Edge on
-   each Area, where the Fog thins out over a narrow band instead of stopping at a hard line. If one Area is selected,
-   new Shapes join it. Otherwise each new Shape makes a new Area. New Areas start hidden.
+   it in Edit corners. Right-click or Backspace removes the last Polygon corner. If one Area is selected, new
+   Shapes join it. Otherwise each new Shape makes a new Area. New Areas start hidden.
 4. In play, double-click an Area to reveal or hide it with the **Select** tool (S, the default). A single click only
    selects. Shift-click selects several Areas so you can reveal them together from the right panel. Drag empty space
    to pan.
@@ -33,6 +32,9 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    or press F again for the round **Fog brush** (drag to paint, click for one circle, `[` and `]` for its size).
    Shift+drag brushes Fog back over these **Clearings**; it never fogs a revealed Area. **Fog everything** in the
    tool's panel removes them all. Clearings wait for Send like Reveal State.
+   Both screens draw a **Fog Edge** along Areas and Clearings, always inside what is revealed. Each Map has its own:
+   **Fog Edge and Backdrop…** in the Player Screen dialog opens a menu over the Map to pick its style (Plain, Ragged,
+   Curling mist or Tendrils), softness, reach, speed and density, and the Backdrop colour. It waits for Send too.
 5. Move the Player Viewport with the **Player Viewport** tool (V) or the arrow keys. Rotate it in the Player Viewport
    tool's options in the right panel. Set the Player Display's diagonal in inches or cm in the **Player Screen** dialog
    (monitor icon). The default is 58 cm, about

@@ -39,3 +39,26 @@ export async function dmPixel(dm: Page, at: { x: number; y: number }): Promise<n
   const shot = await dm.screenshot({ clip: { x: Math.round(at.x), y: Math.round(at.y), width: 1, height: 1 } })
   return (await screenshotRow(shot, dm, 0, 0, 1))[0]
 }
+
+/** The colours of a window at points of its page, from one screenshot decoded on a canvas in `decoder`. */
+export async function pixelsAt(window: Page, decoder: Page, points: { x: number; y: number }[]): Promise<number[][]> {
+  const shot = (await window.screenshot()).toString('base64')
+  return decoder.evaluate(
+    async ({ shot, points }) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${shot}`
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, image.width, image.height)
+      return points.map((p) => {
+        const i = (Math.floor(p.y) * image.width + Math.floor(p.x)) * 4
+        return [data[i], data[i + 1], data[i + 2]]
+      })
+    },
+    { shot, points },
+  )
+}

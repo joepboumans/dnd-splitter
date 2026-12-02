@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
 import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
-import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
+import type { Command, DmScreenModel, FogEdge, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { BookOpen, Folder, Monitor, Palette, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
@@ -15,7 +15,7 @@ import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, 
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
 import { currentTheme } from '../../../shared/theme'
-import { trackFieldUndo, type UndoStep } from './fields'
+import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
@@ -25,6 +25,7 @@ import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spell
 import { ContextPanel } from './panels'
 import { CombatTracker } from './CombatTracker'
 import { DetailWindow } from './DetailWindow'
+import { FogEdgeMenu } from './FogEdgeMenu'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
@@ -62,10 +63,10 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
+      { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library' },
       { keys: '?', action: 'Open or close this help' },
@@ -225,6 +226,10 @@ export function App() {
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
   const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'appearance' | 'help' | 'startCombat' | null>(null)
+  /** The Fog Edge and Backdrop menu, which leaves the Map in use. */
+  const [fogEdgeOpen, setFogEdgeOpen] = useState(false)
+  const fogEdgeOpenRef = useRef(fogEdgeOpen)
+  fogEdgeOpenRef.current = fogEdgeOpen
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   /** The Library filters, kept while the drawer is closed and cleared when the app restarts (ADR-0023). */
@@ -275,6 +280,7 @@ export function App() {
     if (!response.ok) setError(response.error)
     return response
   }, [])
+  const previewFogEdge = useCallback((edge: FogEdge | null) => viewRef.current?.setFogEdgePreview(edge), [])
   const dispatch = useCallback((command: Command) => api.dispatch(command).then(report), [report])
 
   // Map view lifecycle.
@@ -469,7 +475,10 @@ export function App() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement
-      if (target.closest('input, textarea, select')) return
+      // A slider has no use for Ctrl+Z, so undo works right after dragging one.
+      const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
+      const closesFogEdge = e.key === 'Escape' && !!target.closest('.fog-edge-menu')
+      if (target.closest('input, textarea, select') && !undoOnSlider && !closesFogEdge) return
       // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
       if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
@@ -481,6 +490,9 @@ export function App() {
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         projectUndo('redo')
+      } else if (e.key === 'Escape' && fogEdgeOpenRef.current && m?.map) {
+        // Here, not in the menu, so dialogs over it and text fields get their Esc first.
+        setFogEdgeOpen(false)
       } else if (e.key === 'Escape') {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const drawingPath = toolRef.current === 'path' && !!viewRef.current?.hasWorkInProgress()
@@ -726,6 +738,7 @@ export function App() {
               </div>
             )}
           </div>
+          {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
           </div>
           {selectedMarker && model && (
             <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} mapWidth={mapAreaWidth} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
@@ -789,6 +802,10 @@ export function App() {
           model={model}
           status={status}
           dispatch={dispatch}
+          onFogEdge={() => {
+            setOpenDialog(null)
+            setFogEdgeOpen(true)
+          }}
           onClose={() => setOpenDialog(null)}
         />
       )}
