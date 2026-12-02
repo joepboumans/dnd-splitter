@@ -129,8 +129,8 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
 
     // A Tag, until taken off: Enter on typed text that matches nothing picks the Tag, never a Custom Condition.
     let box = await openConditionsBox(dm, active)
-    await box.getByRole('textbox', { name: `Find a Condition for ${active}` }).fill('Hexed')
-    await box.getByRole('textbox', { name: `Find a Condition for ${active}` }).press('Enter')
+    await box.getByRole('combobox', { name: `Find a Condition for ${active}` }).fill('Hexed')
+    await box.getByRole('combobox', { name: `Find a Condition for ${active}` }).press('Enter')
     await expect(box.getByText('"Hexed" as a Tag (DM only)')).toBeVisible()
     await expect(box.getByRole('radio', { name: 'Until I take it off' })).toBeChecked()
     await dm.keyboard.press('Enter')
@@ -138,7 +138,7 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
     // Stunned until the start of the other Goblin's next turn, which comes on the next N. Changing a duration field
     // picks the timed option.
     box = await openConditionsBox(dm, active)
-    await box.getByRole('button', { name: 'Stunned', exact: true }).click()
+    await box.getByRole('option', { name: 'Stunned', exact: true }).click()
     await box.getByRole('combobox', { name: 'Start or end of the turn' }).selectOption('start')
     await expect(box.getByRole('radio', { name: 'Ends at the' })).toBeChecked()
     await box.getByRole('combobox', { name: 'Whose turn' }).selectOption({ label: other })
@@ -286,8 +286,8 @@ test('Concentrating: damage reminds the DM of the save; Lost ends it and offers 
 
     // The Conditions box marks Goblin 1 Concentrating on Hold Person; its row and Detail window show the mark.
     const box = await openConditionsBox(dm, 'Goblin 1')
-    await box.getByRole('textbox', { name: 'Find a Condition for Goblin 1' }).fill('conc')
-    await box.getByRole('textbox', { name: 'Find a Condition for Goblin 1' }).press('Enter')
+    await box.getByRole('combobox', { name: 'Find a Condition for Goblin 1' }).fill('conc')
+    await box.getByRole('combobox', { name: 'Find a Condition for Goblin 1' }).press('Enter')
     await box.getByRole('textbox', { name: 'Spell' }).fill('Hold Person')
     await box.getByRole('textbox', { name: 'Spell' }).press('Enter')
     await expect(box).toHaveCount(0)
@@ -340,7 +340,7 @@ test('Concentrating: its duration changes without ending it, and a long name on 
     const goblin1 = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true })
     await goblin1.locator('.row-name').click()
     let cbox = await openConditionsBox(dm, 'Goblin 1')
-    await cbox.getByRole('button', { name: 'Concentrating', exact: true }).click()
+    await cbox.getByRole('option', { name: 'Concentrating', exact: true }).click()
     await cbox.getByRole('textbox', { name: 'Spell' }).fill('Hold Person')
     await cbox.getByRole('button', { name: 'Put on Goblin 1' }).click()
     const chips = goblin1.getByRole('list', { name: 'Conditions on Goblin 1' }).getByRole('listitem')

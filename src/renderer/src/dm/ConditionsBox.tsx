@@ -2,7 +2,7 @@
 // puts Conditions and Concentrating on a Combatant. Step 1 picks from one searchable list (see conditionsBoxList.ts);
 // step 2 asks how long, and for Concentrating the spell. What a Condition does is unchanged; only the controls moved.
 import { Brain } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { CustomCondition } from '../../../core/conditions'
 import type { CombatantView, CombatView, DmScreenModel, TurnDuration } from '../../../core/types'
@@ -10,7 +10,7 @@ import type { Dispatch } from '../../../shared/api'
 import { api } from '../api'
 import { IconPreview } from './ConditionIconPreview'
 import { ConditionChips } from './ConditionsEditor'
-import { conditionsBoxEntries, entryLabel, moveHighlight, putOnCommand, type BoxEntry } from './conditionsBoxList'
+import { conditionsBoxEntries, entryLabel, moveHighlight, putOnCommand, takeOffCommand, type BoxEntry } from './conditionsBoxList'
 import { useEscape } from './dialogs'
 import { roundsUntil, TurnDurationFields, wholeRounds } from './TurnDurationFields'
 
@@ -29,13 +29,19 @@ export function ConditionsBoxButton({ className, iconOnly, children, ...box }: B
   const title = `Add a Condition to ${box.combatant.name}`
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false)
     button.current?.focus()
-  }
+  }, [])
   return (
     <>
-      <button ref={button} className={className} aria-label={iconOnly ? title : undefined} title={title} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={button} className={className} aria-label={iconOnly ? title : undefined} title={title} aria-expanded={open}
+        // Opening the box must not also select a Combat Tracker row and open its Detail window.
+        onClick={(e) => {
+          e.stopPropagation()
+          setOpen(!open)
+        }}
+      >
         {children}
       </button>
       {open && button.current && createPortal(<ConditionsBox {...box} anchor={button.current} onClose={close} />, document.body)}
@@ -62,15 +68,21 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
   }, [])
   // Esc goes back from step 2, else closes; it never reaches the DM Screen's shortcuts or the Fog Edge menu.
   useEscape(() => (step ? setStep(null) : onClose()))
-  // A click outside closes it; the button that opened it toggles it instead.
+  // A click outside closes it; the button that opened it toggles it instead. It is placed once, beside that button, so
+  // it closes too when whatever holds the button scrolls (the Combat Tracker, the Detail window) and the button moves.
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node
       if (!ref.current?.contains(t) && !anchor.contains(t)) onClose()
     }
+    const onScroll = (e: Event) => (e.target as Node).contains(anchor) && onClose()
     document.addEventListener('pointerdown', onDown, true)
-    return () => document.removeEventListener('pointerdown', onDown, true)
-  })
+    document.addEventListener('scroll', onScroll, true)
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('scroll', onScroll, true)
+    }
+  }, [anchor, onClose])
   // Beside the button that opened it, else on its left, kept inside the window.
   useLayoutEffect(() => {
     const box = ref.current
@@ -85,8 +97,8 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
   const entries = conditionsBoxEntries(typed, c, saved)
   const choose = (e: BoxEntry | undefined) => {
     if (!e) return
-    // Choosing what is already on takes it off at once; Ctrl+Z puts it back.
-    const off = e.kind === 'concentrating' ? e.on && ({ type: 'clearConcentration', combatantId: c.id } as const) : (e.kind === '5e' || e.kind === 'custom') && e.on && ({ type: 'removeCondition', conditionId: e.on } as const)
+    // Choosing what is already on takes it off at once; Ctrl+Z puts it back. Concentrating goes to step 2 instead, to replace the mark.
+    const off = takeOffCommand(e)
     if (off) return void dispatch(off).then((r) => (r.ok ? onClose() : setError(r.error)))
     setError(null)
     setStep({ entry: e })
@@ -103,8 +115,9 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
     }
   }
   useEffect(() => {
-    ref.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest' })
+    ref.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [highlight])
+  const list = useId()
 
   return (
     <div
@@ -125,11 +138,29 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
       </header>
       <ConditionChips combatant={c} dispatch={dispatch} onSetConcentrationDuration={() => setStep({ concentrationDuration: true })} />
       {step ? (
-        <HowLong key={'entry' in step ? entryLabel(step.entry) : 'duration'} step={step} combatant={c} combat={combat} dispatch={dispatch} onBack={() => setStep(null)} onDone={onClose} />
+        <HowLong
+          key={'entry' in step ? entryLabel(step.entry) : 'duration'}
+          step={step}
+          combatant={c}
+          combat={combat}
+          dispatch={dispatch}
+          onBack={() => setStep(null)}
+          onDone={onClose}
+          onNotSaved={(e) => {
+            // It is on the Combatant, but not in the Library: say so in step 1 rather than close.
+            setError(e)
+            setStep(null)
+          }}
+        />
       ) : (
         <>
           <input
             autoFocus
+            role="combobox"
+            aria-expanded
+            aria-controls={list}
+            aria-activedescendant={highlight === null || !entries[highlight] ? undefined : `${list}-${highlight}`}
+            aria-autocomplete="list"
             value={typed}
             placeholder="Type a Condition or a new name"
             aria-label={`Find a Condition for ${c.name}`}
@@ -139,23 +170,23 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
             }}
             onKeyDown={onSearchKey}
           />
-          <ul className="conditions-box-list" aria-label="Conditions to choose from">
+          <ul id={list} className="conditions-box-list" role="listbox" aria-label="Conditions to choose from">
             {entries.map((e, i) => {
-              const on = 'on' in e && !!e.on
+              const on = !!e.on
               return (
-                <li key={`${e.kind}:${entryLabel(e)}`}>
-                  <button
-                    tabIndex={-1}
-                    className={`conditions-box-entry${i === highlight ? ' highlighted' : ''}${on ? ' on' : ''}`}
-                    aria-current={i === highlight ? 'true' : undefined}
-                    aria-pressed={'on' in e ? on : undefined}
-                    title={on ? 'On it: choosing takes it off' : e.kind === 'custom' ? e.custom.description : undefined}
-                    onClick={() => choose(e)}
-                  >
-                    <EntryIcon entry={e} fiveEIcons={fiveEIcons} />
-                    {entryLabel(e)}
-                    {on && <span aria-hidden> ✓</span>}
-                  </button>
+                <li
+                  key={`${e.kind}:${entryLabel(e)}`}
+                  id={`${list}-${i}`}
+                  role="option"
+                  className={`conditions-box-entry${i === highlight ? ' highlighted' : ''}${on ? ' on' : ''}`}
+                  aria-selected={i === highlight}
+                  aria-checked={e.kind === 'new' ? undefined : on}
+                  title={on ? (e.kind === 'concentrating' ? 'On it: choosing replaces it' : 'On it: choosing takes it off') : e.kind === 'custom' ? e.custom.description : undefined}
+                  onClick={() => choose(e)}
+                >
+                  <EntryIcon entry={e} fiveEIcons={fiveEIcons} />
+                  {entryLabel(e)}
+                  {on && <span aria-hidden> ✓</span>}
                 </li>
               )
             })}
@@ -180,32 +211,39 @@ function EntryIcon({ entry: e, fiveEIcons }: { entry: BoxEntry; fiveEIcons: DmSc
  * Step 2: the spell for Concentrating, then how long. "Until I take it off" is chosen until a duration field is
  * changed or clicked; tabbing past them changes nothing. Put on (or Enter) adds it and closes the box; Back returns.
  */
-function HowLong({ step, combatant: c, combat, dispatch, onBack, onDone }: { step: Step; combatant: CombatantView; combat: CombatView; dispatch: Dispatch; onBack: () => void; onDone: () => void }) {
+function HowLong({ step, combatant: c, combat, dispatch, onBack, onDone, onNotSaved }: { step: Step; combatant: CombatantView; combat: CombatView; dispatch: Dispatch; onBack: () => void; onDone: () => void; onNotSaved: (error: string) => void }) {
   const entry = 'entry' in step ? step.entry : null
   const was = !entry ? c.concentrating?.ends : null
   const [timed, setTimed] = useState(!!was)
   const [duration, setDuration] = useState<TurnDuration>(was ? { combatantId: was.combatantId, at: was.at, rounds: roundsUntil(combat, was) } : { combatantId: c.id, at: 'end', rounds: 1 })
-  const [spell, setSpell] = useState('')
+  // The spell for Concentrating, the description of a new Custom Condition.
+  const [detail, setDetail] = useState('')
   const [error, setError] = useState<string | null>(null)
   const name = useId()
   const shown = combat.combatants.some((x) => x.id === duration.combatantId) ? duration : { ...duration, combatantId: c.id }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const ends = timed ? wholeRounds(shown) : undefined
-    const r = await dispatch(entry ? putOnCommand(entry, c.id, spell, ends) : { type: 'setConcentrationDuration', combatantId: c.id, ends: ends ?? null })
+    const command = entry ? putOnCommand(entry, c.id, detail, ends) : ({ type: 'setConcentrationDuration', combatantId: c.id, ends: ends ?? null } as const)
+    const r = await dispatch(command)
     if (!r.ok) return setError(r.error)
     // A new Custom Condition is saved to the Library on first use (ADR-0025).
-    if (entry?.kind === 'new') await api.addCustomCondition({ name: entry.name })
+    if (entry?.kind === 'new' && 'custom' in command && command.custom) {
+      const saved = await api.addCustomCondition(command.custom)
+      if (!saved.ok) return onNotSaved(`On ${c.name}, but not saved to the Library: ${saved.error}`)
+    }
     onDone()
   }
   const focusFirst = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (entry?.kind !== 'concentrating') focusFirst.current?.focus()
+    if (entry?.kind !== 'concentrating' && entry?.kind !== 'new') focusFirst.current?.focus()
   }, [])
   return (
     <form className="conditions-box-step" onSubmit={(e) => void submit(e)}>
       <strong>{entry ? entryLabel(entry) : `Concentrating: ${c.concentrating?.spell ?? 'no spell'}`}</strong>
-      {entry?.kind === 'concentrating' && <input autoFocus value={spell} placeholder="Spell name (optional)" aria-label="Spell" onChange={(e) => setSpell(e.target.value)} />}
+      {entry?.kind === 'concentrating' && c.concentrating && <p className="muted small">Replaces its Concentrating mark.</p>}
+      {entry?.kind === 'concentrating' && <input autoFocus value={detail} placeholder="Spell name (optional)" aria-label="Spell" onChange={(e) => setDetail(e.target.value)} />}
+      {entry?.kind === 'new' && <input autoFocus value={detail} placeholder="Description (optional)" aria-label="Description" onChange={(e) => setDetail(e.target.value)} />}
       <fieldset className="conditions-box-duration">
         <legend>How long?</legend>
         <label className="check">

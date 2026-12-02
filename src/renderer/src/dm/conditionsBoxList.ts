@@ -4,15 +4,17 @@ import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type CustomCondition
 import type { Command, ConditionView, TurnDuration } from '../../../core/types'
 
 /**
- * One choice in the list. `on` is what is already on the Combatant (the Condition's id), so choosing it takes that off.
- * `tag` and `new` are the typed text as a Tag (DM only) or as a new Custom Condition.
+ * One choice in the list. `on` is what is already on the Combatant: the Condition's id, or 'concentrating' for its
+ * mark; null when it is not on. `tag` is a Tag (DM only), typed or already on; `new` is the typed text as a new Custom
+ * Condition.
  */
-export type BoxEntry =
-  | { kind: 'concentrating'; on: boolean }
-  | { kind: '5e'; condition: FiveECondition; on: string | null }
-  | { kind: 'custom'; custom: CustomCondition; on: string | null }
+export type BoxEntry = (
+  | { kind: 'concentrating' }
+  | { kind: '5e'; condition: FiveECondition }
+  | { kind: 'custom'; custom: CustomCondition }
   | { kind: 'tag'; text: string }
   | { kind: 'new'; name: string }
+) & { on: string | null }
 
 /** What a Combatant has on, as far as the list needs it. */
 export interface OnCombatant {
@@ -30,29 +32,39 @@ export function entryLabel(e: BoxEntry): string {
 }
 
 /**
- * Concentrating first, then the 5e conditions and the saved Custom Conditions whose name contains the typed text,
- * ignoring case. Typed text that matches no entry exactly comes last as a Tag, then as a new Custom Condition: the Tag
- * first, so Enter on a private note never shows it to players.
+ * Concentrating first, then the 5e conditions, the saved Custom Conditions and the Combatant's Tags whose name contains
+ * the typed text, ignoring case. Typed text that matches no entry exactly comes last as a Tag, then as a new Custom
+ * Condition: the Tag first, so Enter on a private note never shows it to players.
  */
 export function conditionsBoxEntries(typed: string, c: OnCombatant, saved: CustomCondition[]): BoxEntry[] {
   const key = customConditionKey(typed)
   const has = (kind: ConditionView['kind'], name: string) => c.conditions.find((k) => k.kind === kind && customConditionKey(k.name) === customConditionKey(name))?.id ?? null
   const entries: BoxEntry[] = []
-  if ('concentrating'.includes(key)) entries.push({ kind: 'concentrating', on: !!c.concentrating })
+  if ('concentrating'.includes(key)) entries.push({ kind: 'concentrating', on: c.concentrating ? 'concentrating' : null })
   for (const id of FIVE_E_CONDITIONS) if (fiveELabel(id).toLowerCase().includes(key)) entries.push({ kind: '5e', condition: id, on: has('5e', id) })
   for (const s of matchingCustomConditions(typed, saved)) entries.push({ kind: 'custom', custom: s, on: has('custom', s.name) })
-  if (key && !entries.some((e) => customConditionKey(entryLabel(e)) === key)) {
+  for (const k of c.conditions) if (k.kind === 'tag' && customConditionKey(k.name).includes(key)) entries.push({ kind: 'tag', text: k.name, on: k.id })
+  if (key && !entries.some((e) => customConditionKey(e.kind === 'tag' ? e.text : entryLabel(e)) === key)) {
     const text = typed.trim()
-    entries.push({ kind: 'tag', text }, { kind: 'new', name: text })
+    entries.push({ kind: 'tag', text, on: null }, { kind: 'new', name: text, on: null })
   }
   return entries
 }
 
-/** What "Put on" dispatches for the chosen entry: Concentrating on the spell if named, else the Condition; timed if `ends`. */
-export function putOnCommand(e: BoxEntry, combatantId: string, spell: string, ends: TurnDuration | undefined): Command {
+/** What choosing an entry that is on does: takes it off. Null when it is not on, and for Concentrating, which step 2 replaces. */
+export function takeOffCommand(e: BoxEntry): Command | null {
+  return e.on && e.kind !== 'concentrating' ? { type: 'removeCondition', conditionId: e.on } : null
+}
+
+/**
+ * What "Put on" dispatches for the chosen entry, timed if `ends`. `detail` is what step 2 typed: the spell for
+ * Concentrating, the description of a new Custom Condition; ignored when blank.
+ */
+export function putOnCommand(e: BoxEntry, combatantId: string, detail: string, ends: TurnDuration | undefined): Command {
   const timed = ends ? { ends } : {}
-  if (e.kind === 'concentrating') return { type: 'setConcentration', combatantId, ...(spell.trim() ? { spell: spell.trim() } : {}), ...timed }
-  const what = e.kind === '5e' ? { condition: e.condition } : e.kind === 'custom' ? { custom: e.custom } : e.kind === 'new' ? { custom: { name: e.name } } : { tag: e.text }
+  const typed = detail.trim()
+  if (e.kind === 'concentrating') return { type: 'setConcentration', combatantId, ...(typed ? { spell: typed } : {}), ...timed }
+  const what = e.kind === '5e' ? { condition: e.condition } : e.kind === 'custom' ? { custom: e.custom } : e.kind === 'new' ? { custom: { name: e.name, ...(typed ? { description: typed } : {}) } } : { tag: e.text }
   return { type: 'addCondition', combatantId, ...what, ...timed }
 }
 

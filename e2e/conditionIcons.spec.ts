@@ -39,12 +39,12 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
 
     // Restrained for 2 Rounds, then the Custom Condition Hexed with an uploaded picture.
     let box = await openConditionsBox(dm, 'Goblin 1')
-    await box.getByRole('button', { name: 'Restrained', exact: true }).click()
+    await box.getByRole('option', { name: 'Restrained', exact: true }).click()
     await box.getByRole('spinbutton', { name: 'Rounds' }).fill('2')
     await box.getByRole('button', { name: 'Put on Goblin 1' }).click()
     box = await openConditionsBox(dm, 'Goblin 1')
-    await box.getByRole('textbox', { name: 'Find a Condition for Goblin 1' }).fill('Hexed')
-    await box.getByRole('button', { name: '"Hexed" as a new Custom Condition' }).click()
+    await box.getByRole('combobox', { name: 'Find a Condition for Goblin 1' }).fill('Hexed')
+    await box.getByRole('option', { name: '"Hexed" as a new Custom Condition' }).click()
     await box.getByRole('button', { name: 'Put on Goblin 1' }).click()
     for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([['restrained:built-in:2', 'Hexed:letters']])
 
@@ -102,8 +102,8 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await library.getByRole('button', { name: 'Close Library' }).click()
     await panel.getByRole('button', { name: 'Remove Hexed from Goblin 1' }).click()
     box = await openConditionsBox(dm, 'Goblin 1')
-    await box.getByRole('textbox', { name: 'Find a Condition for Goblin 1' }).fill('Hexed')
-    await box.getByRole('button', { name: '"Hexed" as a new Custom Condition' }).click()
+    await box.getByRole('combobox', { name: 'Find a Condition for Goblin 1' }).fill('Hexed')
+    await box.getByRole('option', { name: '"Hexed" as a new Custom Condition' }).click()
     await box.getByRole('button', { name: 'Put on Goblin 1' }).click()
     await drawsOnBoth('restrained:built-in:2', 'prone:built-in', 'Hexed:letters')
 

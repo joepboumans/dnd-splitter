@@ -157,7 +157,7 @@ export async function openConditionsBox(dm: Page, name: string, opener?: Locator
 /** Puts the Conditions box's entry `entry` on `name` until taken off, through its Detail window. */
 export async function putCondition(dm: Page, name: string, entry: string): Promise<void> {
   const box = await openConditionsBox(dm, name)
-  await box.getByRole('list', { name: 'Conditions to choose from' }).getByRole('button', { name: entry, exact: true }).click()
+  await box.getByRole('listbox', { name: 'Conditions to choose from' }).getByRole('option', { name: entry, exact: true }).click()
   await box.getByRole('button', { name: `Put on ${name}` }).click()
   await expect(box).toHaveCount(0)
 }
