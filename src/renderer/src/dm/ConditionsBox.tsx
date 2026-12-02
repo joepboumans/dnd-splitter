@@ -1,5 +1,5 @@
 // The Conditions box: one floating box, opened from the Detail window's + Condition… or a Combat Tracker row's +, that
-// puts Conditions and Concentrating on a Combatant. Step 1 picks from one searchable list (see conditionsBox.ts);
+// puts Conditions and Concentrating on a Combatant. Step 1 picks from one searchable list (see conditionsBoxList.ts);
 // step 2 asks how long, and for Concentrating the spell. What a Condition does is unchanged; only the controls moved.
 import { Brain } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
@@ -9,7 +9,7 @@ import type { CombatantView, CombatView, DmScreenModel, TurnDuration } from '../
 import type { Dispatch } from '../../../shared/api'
 import { api } from '../api'
 import { ConditionChips } from './ConditionsEditor'
-import { conditionsBoxEntries, entryLabel, putOnCommand, type BoxEntry } from './conditionsBox'
+import { conditionsBoxEntries, entryLabel, putOnCommand, type BoxEntry } from './conditionsBoxList'
 import { moveHighlight } from './customConditionBox'
 import { useEscape } from './dialogs'
 import { IconPreview } from './LibraryConditionsTab'

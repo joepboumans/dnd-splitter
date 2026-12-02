@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conditionsBoxEntries, entryLabel, putOnCommand } from './conditionsBox'
+import { conditionsBoxEntries, entryLabel, putOnCommand } from './conditionsBoxList'
 
 const saved = [{ name: 'Hexed', description: 'Cursed by the warlock' }, { name: 'Marked' }]
 const bare = { conditions: [], concentrating: null }
