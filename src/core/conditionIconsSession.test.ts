@@ -221,4 +221,19 @@ describe('Condition Icon size (#206)', () => {
     expect(() => session.dispatch({ type: 'setDisplay', conditionIconSize: Number.NaN })).toThrow()
     expect(session.dmModel().display.conditionIconSize).toBe(0.35)
   })
+
+  it('is kept to 0.25–0.6 when a Project file holds a size out of range, or no number', () => {
+    const { session } = fight()
+    const withSize = (size: unknown) => {
+      const files = unzipSync(session.save())
+      const json = JSON.parse(strFromU8(files['project.json']))
+      json.state.display.conditionIconSize = size
+      files['project.json'] = strToU8(JSON.stringify(json))
+      return Session.load(zipSync(files)).dmModel().display.conditionIconSize
+    }
+    expect(withSize(9)).toBe(0.6)
+    expect(withSize(0.33)).toBe(0.35)
+    expect(withSize('big')).toBeUndefined()
+    expect(withSize(null)).toBeUndefined()
+  })
 })

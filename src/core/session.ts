@@ -831,7 +831,9 @@ export class Session {
     session.mapLive = new Map(
       Object.entries(state.mapLive).map(([id, l]) => [id, { revealed: new Set(l.revealedAreaIds), viewport: { ...l.viewport }, gridOverlay: l.gridOverlay, sent: l.sent }]),
     )
-    session.display = state.display
+    // A hand-edited or damaged file's Condition Icon size is kept in range, or dropped for the default.
+    const { conditionIconSize: iconSize, ...display } = state.display
+    session.display = Number.isFinite(iconSize) ? { ...display, conditionIconSize: clampConditionIconSize(iconSize!) } : display
     session.dmGridOverlay = state.dmGridOverlay
     session.idCounter = state.idCounter
     session.tokenImages = new Map(Object.entries(tokenImages))
