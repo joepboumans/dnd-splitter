@@ -1,0 +1,311 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Not app code. Question: how should the DM put Conditions on a Combatant without crowding the
+  Detail window, where do Condition Icon uploads live, and how big must Condition Icons be on Tokens to be readable?
+  Views (?view=A|B|BT|C|L|S, bottom bar or ← →). Open this file in a browser; no build step. State is in memory only.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Condition UI Prototype</title>
+<link rel="stylesheet" href="../src/renderer/src/dm/styles.css">
+<style>
+  html, body { height: auto; }
+  body { font: 13px/1.4 system-ui, sans-serif; padding: 12px 16px 100px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  .lead { color: var(--muted); max-width: 980px; margin: 0 0 12px; }
+  .stage { display: flex; gap: 12px; align-items: flex-start; min-height: 560px; position: relative; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .tracker { width: 330px; }
+  .detail { width: 400px; }
+  .mapfake { flex: 1; min-height: 560px; border-radius: 8px; background: #3e4a2c; position: relative; overflow: hidden; }
+  .row-line { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 6px; }
+  .row-line.sel { background: var(--selected-bg); }
+  .row-line .nm { flex: 1; }
+  .init { width: 26px; text-align: right; color: var(--muted); }
+  .face { width: 18px; height: 18px; border-radius: 50%; display: inline-block; }
+  .chips { list-style: none; margin: 2px 0 4px 32px; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
+  .chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 0 2px 0 4px; border-radius: 9px; background: #2b3a4a; }
+  .chip.custom { background: #1f4f4a; } .chip.tag { background: transparent; border: 1px dashed var(--muted); } .chip.conc { background: #24489a; }
+  .chip img, .opt img, .tog img, .lib img { width: 14px; height: 14px; filter: none; }
+  .chip .x { background: none; border: 0; color: inherit; padding: 0 3px; cursor: pointer; }
+  .field { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+  .field > span { width: 80px; color: var(--muted); }
+  input[type=text], input[type=number], select { background: var(--input-bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
+  .sect { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin: 6px 0; }
+  .tog { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 11px; padding: 2px 3px; }
+  .tog.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .tog.on img { filter: invert(1); }
+  .pop { position: absolute; z-index: 20; width: 420px; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px var(--shadow); }
+  .pop h3 { margin: 0; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .opts { list-style: none; margin: 0; padding: 0; max-height: 230px; overflow: auto; }
+  .opt { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 5px; cursor: pointer; }
+  .opt.hi { background: var(--accent-soft); outline: 1px solid var(--accent); }
+  .opt.on { opacity: .55; }
+  .opt .kind { margin-left: auto; color: var(--muted); font-size: 11px; }
+  .muted { color: var(--muted); } .small { font-size: 11px; }
+  .lib { width: 560px; }
+  .lib table { width: 100%; border-collapse: collapse; } .lib td { padding: 3px 4px; border-bottom: 1px solid var(--line); }
+  .lib img.big { width: 22px; height: 22px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; } .tabs button.on { background: var(--accent); color: var(--accent-ink); }
+  canvas { display: block; background: #4f5e35; border-radius: 8px; }
+  #state { margin-top: 12px; font: 12px/1.5 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; background: var(--panel); padding: 8px 12px; border-radius: 8px; }
+  .switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: #f4f1ea; color: #15171b; border-radius: 999px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 50; }
+  .switcher button { background: transparent; color: inherit; border: 0; font-size: 18px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .switcher span { padding: 0 10px; font-weight: 600; white-space: nowrap; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 10px; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<p class="lead" id="blurb"></p>
+<div id="view"></div>
+<div id="state"></div>
+<div class="switcher"><button id="prev" aria-label="Previous view">←</button><span id="vlabel"></span><button id="next" aria-label="Next view">→</button></div>
+
+<script>
+const ICON_DIR = '../src/renderer/src/assets/condition-icons/'
+const FIVE = ['blinded','charmed','deafened','exhaustion','frightened','grappled','incapacitated','invisible','paralyzed','petrified','poisoned','prone','restrained','stunned','unconscious']
+const label = (id) => id[0].toUpperCase() + id.slice(1)
+const VIEWS = {
+  A: ['A: today, tidied', 'The Detail window as now, with only the Condition Icon controls taken out (they go to the Library, see L). 15 toggles, the Custom Condition box, Tag, Concentration and the duration row stay.'],
+  B: ['B: popout from the Detail window', 'The Detail window shows the chips on the Combatant and one "+ Condition" button. It opens a floating box (styled like the Map box) with one search field: type to filter the 5e conditions and saved Custom Conditions; anything new becomes a Custom Condition or a Tag; "conc <spell>" marks Concentrating. Up/Down/Enter pick, Esc closes. The duration sits at the bottom and applies to what you add.'],
+  BT: ['B: popout from a Combat Tracker row', 'The same popout, opened from a "+" button on each Combat Tracker row (shown on hover and on the selected row), so a Condition goes on without opening the Detail window.'],
+  C: ['C: compact grid, the rest folded', 'The 15 toggles as a 5-column grid with their icons; Custom Condition, Tag, Concentration and the duration fold behind "More…".'],
+  L: ['L: Library drawer, Conditions tab', 'Where the Condition Icon uploads move: a fourth Library tab next to Stat Blocks, Spells and Lair Actions. It lists the 5e conditions (replace icon / back to built-in) and the saved Custom Conditions (description, icon, forget).'],
+  S: ['S: icon size on Tokens', 'Every Token size with 3 Condition Icons, now (left of each pair) and with a floor in Squares (right). Set the Square size to what one Square is on your table. Icons here are the real built-in art.'],
+}
+const KEYS = Object.keys(VIEWS)
+const params = new URLSearchParams(location.search)
+let view = KEYS.includes(params.get('view')) ? params.get('view') : 'A'
+
+// ---- state (in memory) ----
+const s = {
+  combatants: [
+    { id: 'z1', name: 'Zaso Bogheart 1', init: 29, colour: '#b84fb4', conds: [{ kind: '5e', name: 'prone' }, { kind: 'custom', name: 'Hexed', ends: 'end of Mira, 1 Round' }] },
+    { id: 'm', name: 'Mira (PC)', init: 17, colour: '#3f7fd8', conds: [{ kind: 'conc', name: 'Bless' }] },
+    { id: 'z2', name: 'Zaso Bogheart 2', init: 12, colour: '#b84fb4', conds: [] },
+    { id: 'g', name: 'Goblin Boss', init: 8, colour: '#c9563c', conds: [{ kind: '5e', name: 'frightened' }, { kind: 'tag', name: 'has the key' }] },
+  ],
+  selected: 'z1',
+  saved: [{ name: 'Hexed', description: 'Extra 1d6 necrotic from the warlock' }, { name: 'Marked', description: "Hunter's Mark" }, { name: 'Baned' }],
+  fiveIcons: {},
+  pop: null, // { id, query, hi }
+  timed: false, at: 'end', of: 'z1', rounds: 1,
+  more: false,
+  size: { squarePx: 96, floor: 0.35, screen: 'player' },
+  log: [],
+}
+const sel = () => s.combatants.find((c) => c.id === s.selected)
+const byId = (id) => s.combatants.find((c) => c.id === id)
+const say = (m) => { s.log.unshift(m); s.log.length = Math.min(s.log.length, 6) }
+const endsText = () => s.timed ? `${s.at} of ${byId(s.of).name}'s turn, ${s.rounds} Round${s.rounds > 1 ? 's' : ''}` : undefined
+function add(c, cond) {
+  if (c.conds.some((k) => k.kind === cond.kind && k.name.toLowerCase() === cond.name.toLowerCase())) return
+  if (cond.kind === 'conc') c.conds = c.conds.filter((k) => k.kind !== 'conc')
+  const ends = endsText(); c.conds.push(ends ? { ...cond, ends } : cond)
+  if (cond.kind === 'custom' && !s.saved.some((x) => x.name.toLowerCase() === cond.name.toLowerCase())) s.saved.push({ name: cond.name })
+  say(`put ${cond.kind} "${cond.name}" on ${c.name}${ends ? ' until ' + ends : ''}`)
+}
+function remove(c, i) { say(`removed "${c.conds[i].name}" from ${c.name}`); c.conds.splice(i, 1) }
+function toggle5e(c, id) { const i = c.conds.findIndex((k) => k.kind === '5e' && k.name === id); i >= 0 ? remove(c, i) : add(c, { kind: '5e', name: id }) }
+
+const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild }
+const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))
+const icon = (k) => k.kind === '5e' ? `<img src="${s.fiveIcons[k.name] ?? ICON_DIR + k.name + '.svg'}" alt="">` : k.kind === 'custom' ? `<span class="small" style="font-weight:700">${esc(k.name.slice(0, 2).toUpperCase())}</span>` : k.kind === 'conc' ? '<b>C</b>' : ''
+function chips(c) {
+  return `<ul class="chips">${c.conds.map((k, i) => `<li class="chip ${k.kind === 'conc' ? 'conc' : k.kind}" title="${esc(k.ends ? 'ends ' + k.ends : '')}">${icon(k)}${esc(k.kind === '5e' ? label(k.name) : k.kind === 'conc' ? 'Concentrating: ' + k.name : k.name)}${k.ends ? ' · timed' : ''}<button class="x" data-rm="${c.id}:${i}" aria-label="Remove">×</button></li>`).join('')}</ul>`
+}
+function durationRow() {
+  return `<div class="field"><label class="check"><input type="checkbox" id="timed" ${s.timed ? 'checked' : ''}> Ends at the</label>
+    <select id="at" ${s.timed ? '' : 'disabled'}><option ${s.at === 'start' ? 'selected' : ''}>start</option><option ${s.at === 'end' ? 'selected' : ''}>end</option></select> of
+    <select id="of" ${s.timed ? '' : 'disabled'}>${s.combatants.map((c) => `<option value="${c.id}" ${s.of === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+    after <input type="number" id="rounds" min="1" value="${s.rounds}" style="width:48px" ${s.timed ? '' : 'disabled'}></div>`
+}
+function tracker(plus) {
+  return `<section class="pane tracker"><div class="muted small" style="margin-bottom:6px">Combat Tracker · Round 2</div>${s.combatants.map((c) => `
+    <div class="row-line ${c.id === s.selected ? 'sel' : ''}" data-select="${c.id}"><span class="init">${c.init}</span><span class="face" style="background:${c.colour}"></span><span class="nm">${esc(c.name)}</span>
+    ${plus ? `<button class="small" data-open="${c.id}" title="Add a Condition" aria-label="Add a Condition to ${esc(c.name)}">+ Cond</button>` : ''}</div>${chips(c)}`).join('')}</section>`
+}
+function detailTop(c) {
+  return `<div style="display:flex;justify-content:space-between"><b>${esc(c.name)}</b><span class="muted">×</span></div>
+    <div class="field"><span>Init</span><input type="number" value="${c.init}" style="width:50px"> <button class="small">Healthy</button> <label class="check"><input type="checkbox"> Friendly</label></div>`
+}
+const detailBottom = `<div class="sect"><div class="field"><span>HP</span><input type="number" value="255" style="width:60px"> / 255</div><div class="field"><span>Name</span><input type="text" value="Zaso Bogheart 1"></div><div class="field"><span>Token Label</span><input type="text" value="ZB1"></div></div>`
+
+// ---- popout (B) ----
+function options(c, q) {
+  const t = q.trim().toLowerCase()
+  const out = []
+  const conc = t.match(/^conc(?:entrat\w*)?\s*(.*)$/)
+  if (conc) out.push({ kind: 'conc', name: conc[1] || '(no spell)', label: `Concentrating${conc[1] ? ' on ' + conc[1] : ''}` })
+  for (const id of FIVE) if (!t || id.includes(t)) out.push({ kind: '5e', name: id, label: label(id) })
+  for (const x of s.saved) if (!t || x.name.toLowerCase().includes(t)) out.push({ kind: 'custom', name: x.name, label: x.name, note: x.description })
+  if (t && !conc && !out.some((o) => o.name.toLowerCase() === t)) {
+    out.push({ kind: 'custom', name: q.trim(), label: `"${q.trim()}" as a new Custom Condition`, note: 'players see it; kept for reuse' })
+    out.push({ kind: 'tag', name: q.trim(), label: `"${q.trim()}" as a Tag`, note: 'DM only' })
+  }
+  return out.map((o) => ({ ...o, on: c.conds.some((k) => k.kind === o.kind && k.name.toLowerCase() === o.name.toLowerCase()) }))
+}
+function popout() {
+  if (!s.pop) return ''
+  const c = byId(s.pop.id), opts = options(c, s.pop.query)
+  s.pop.hi = Math.min(s.pop.hi, opts.length - 1)
+  const kinds = { '5e': '5e', custom: 'Custom', tag: 'Tag · DM only', conc: 'Concentration' }
+  return `<div class="pop" id="pop" style="${s.pop.anchor}">
+    <h3>Conditions on ${esc(c.name)} <button class="small" id="close" aria-label="Close">×</button></h3>
+    ${chips(c).replace('class="chips"', 'class="chips" style="margin-left:0"')}
+    <input type="text" id="q" placeholder="Type a Condition, a new name, or conc <spell>" value="${esc(s.pop.query)}" autocomplete="off">
+    <ul class="opts">${opts.map((o, i) => `<li class="opt ${i === s.pop.hi ? 'hi' : ''} ${o.on ? 'on' : ''}" data-opt="${i}" title="${esc(o.note ?? '')}">${o.kind === '5e' ? icon(o) : ''}<span>${esc(o.label)}${o.on ? ' ✓' : ''}</span><span class="kind">${kinds[o.kind]}</span></li>`).join('')}</ul>
+    ${durationRow()}
+    <div class="muted small">↑↓ pick · Enter puts it on (or takes it off if on) · Esc closes</div></div>`
+}
+function pick(i) {
+  const c = byId(s.pop.id), o = options(c, s.pop.query)[i]
+  if (!o) return
+  const j = c.conds.findIndex((k) => k.kind === o.kind && k.name.toLowerCase() === o.name.toLowerCase())
+  j >= 0 ? remove(c, j) : add(c, { kind: o.kind, name: o.name })
+  s.pop.query = ''; s.pop.hi = 0
+}
+
+// ---- views ----
+function render() {
+  document.getElementById('title').textContent = VIEWS[view][0]
+  document.getElementById('blurb').textContent = VIEWS[view][1]
+  document.getElementById('vlabel').textContent = `${KEYS.indexOf(view) + 1}/${KEYS.length} · ${VIEWS[view][0]}`
+  const c = sel(), root = document.getElementById('view')
+  if (view === 'A') root.innerHTML = `<div class="stage">${tracker(false)}<section class="pane detail">${detailTop(c)}
+      <div class="sect"><b>Conditions</b>${chips(c).replace('class="chips"', 'class="chips" style="margin-left:0"')}
+      <div class="toggles">${FIVE.map((id) => `<button class="small tog ${c.conds.some((k) => k.kind === '5e' && k.name === id) ? 'on' : ''}" data-t="${id}">${label(id)}</button>`).join('')}</div>
+      <div class="field"><input type="text" id="custom" placeholder="Custom Condition (players see it)"><button class="small" id="addc">Add</button></div>
+      <div class="field"><input type="text" id="tag" placeholder="Tag (DM only)"><button class="small" id="addt">Add tag</button></div>
+      <div class="field"><input type="text" id="spell" placeholder="Concentration spell (optional)"><button class="small" id="conc">Concentrate</button></div>
+      ${durationRow()}</div>${detailBottom}</section><div class="mapfake"></div></div>`
+  if (view === 'B') {
+    if (s.pop && s.pop.from !== 'detail') s.pop = null
+    root.innerHTML = `<div class="stage">${tracker(false)}<section class="pane detail" id="detail">${detailTop(c)}
+      <div class="sect"><b>Conditions</b>${chips(c).replace('class="chips"', 'class="chips" style="margin-left:0"')}<button class="small" id="openD">+ Condition…</button></div>
+      ${detailBottom}</section><div class="mapfake"></div>${popout()}</div>`
+  }
+  if (view === 'BT') {
+    if (s.pop && s.pop.from !== 'row') s.pop = null
+    root.innerHTML = `<div class="stage">${tracker(true)}<section class="pane detail">${detailTop(c)}<div class="sect"><b>Conditions</b>${chips(c).replace('class="chips"', 'class="chips" style="margin-left:0"')}<button class="small">+ Condition…</button></div>${detailBottom}</section><div class="mapfake"></div>${popout()}</div>`
+  }
+  if (view === 'C') root.innerHTML = `<div class="stage">${tracker(false)}<section class="pane detail">${detailTop(c)}
+      <div class="sect"><b>Conditions</b>${chips(c).replace('class="chips"', 'class="chips" style="margin-left:0"')}
+      <div class="grid">${FIVE.map((id) => `<button class="tog ${c.conds.some((k) => k.kind === '5e' && k.name === id) ? 'on' : ''}" data-t="${id}" title="${label(id)}"><img src="${s.fiveIcons[id] ?? ICON_DIR + id + '.svg'}" alt="">${label(id)}</button>`).join('')}</div>
+      <details ${s.more ? 'open' : ''} id="more"><summary>More: Custom, Tag, Concentration, duration</summary>
+      <div class="field"><input type="text" id="custom" placeholder="Custom Condition (players see it)"><button class="small" id="addc">Add</button></div>
+      <div class="field"><input type="text" id="tag" placeholder="Tag (DM only)"><button class="small" id="addt">Add tag</button></div>
+      <div class="field"><input type="text" id="spell" placeholder="Concentration spell (optional)"><button class="small" id="conc">Concentrate</button></div>
+      ${durationRow()}</details></div>${detailBottom}</section><div class="mapfake"></div></div>`
+  if (view === 'L') root.innerHTML = `<div class="stage"><section class="pane lib"><div class="tabs"><button class="small">Stat Blocks</button><button class="small">Spells</button><button class="small">Lair Actions</button><button class="small on">Conditions</button></div>
+      <b>5e conditions</b><p class="muted small">Replace a built-in icon with your own image (PNG, WebP or JPEG). Kept in the Library, for every Project.</p>
+      <table>${FIVE.map((id) => `<tr><td><img class="big" src="${s.fiveIcons[id] ?? ICON_DIR + id + '.svg'}" alt=""></td><td>${label(id)}</td><td><button class="small" data-up="${id}">Icon…</button> ${s.fiveIcons[id] ? `<button class="small" data-back="${id}">Back to built-in</button>` : ''}</td></tr>`).join('')}</table>
+      <b style="display:block;margin-top:10px">Custom Conditions</b><p class="muted small">Saved when first used; players see them.</p>
+      <table>${s.saved.map((x, i) => `<tr><td><span style="font-weight:700">${esc(x.name.slice(0, 2).toUpperCase())}</span></td><td>${esc(x.name)}</td><td><input type="text" data-desc="${i}" value="${esc(x.description ?? '')}" placeholder="Description (optional)"></td><td><button class="small">Icon…</button> <button class="small" data-forget="${i}">Forget</button></td></tr>`).join('')}</table></section></div>`
+  if (view === 'S') { root.innerHTML = sizeView(); drawSizes() }
+  wire()
+  document.getElementById('state').textContent = JSON.stringify({ view, selected: s.selected, conditions: Object.fromEntries(s.combatants.map((x) => [x.name, x.conds.map((k) => `${k.kind}:${k.name}${k.ends ? ' (' + k.ends + ')' : ''}`)])), popout: s.pop && { on: byId(s.pop.id).name, query: s.pop.query, highlighted: s.pop.hi }, duration: endsText() ?? 'none', savedCustom: s.saved.map((x) => x.name), replaced5eIcons: Object.keys(s.fiveIcons), size: view === 'S' ? s.size : undefined, log: s.log }, null, 1)
+}
+
+function wire() {
+  const $ = (id) => document.getElementById(id)
+  document.querySelectorAll('[data-select]').forEach((el) => el.addEventListener('click', (e) => { if (e.target.closest('button')) return; s.selected = el.dataset.select; render() }))
+  document.querySelectorAll('[data-rm]').forEach((el) => el.addEventListener('click', () => { const [id, i] = el.dataset.rm.split(':'); remove(byId(id), +i); render() }))
+  document.querySelectorAll('[data-t]').forEach((el) => el.addEventListener('click', () => { toggle5e(sel(), el.dataset.t); render() }))
+  const val = (id) => { const v = $(id).value.trim(); $(id).value = ''; return v }
+  $('addc')?.addEventListener('click', () => { const v = val('custom'); v && add(sel(), { kind: 'custom', name: v }); render() })
+  $('addt')?.addEventListener('click', () => { const v = val('tag'); v && add(sel(), { kind: 'tag', name: v }); render() })
+  $('conc')?.addEventListener('click', () => { add(sel(), { kind: 'conc', name: val('spell') || '(no spell)' }); render() })
+  $('more')?.addEventListener('toggle', (e) => { s.more = e.target.open })
+  $('timed')?.addEventListener('change', (e) => { s.timed = e.target.checked; render() })
+  $('at')?.addEventListener('change', (e) => { s.at = e.target.value; render() })
+  $('of')?.addEventListener('change', (e) => { s.of = e.target.value; render() })
+  $('rounds')?.addEventListener('change', (e) => { s.rounds = Math.max(1, +e.target.value || 1); render() })
+  $('openD')?.addEventListener('click', () => { s.pop = { id: s.selected, query: '', hi: 0, from: 'detail', anchor: 'left: 370px; top: 190px' }; render() })
+  document.querySelectorAll('[data-open]').forEach((el) => el.addEventListener('click', () => {
+    const r = el.getBoundingClientRect(), st = $('view').firstElementChild.getBoundingClientRect()
+    s.selected = el.dataset.open; s.pop = { id: el.dataset.open, query: '', hi: 0, from: 'row', anchor: `left: ${r.right - st.left + 6}px; top: ${r.top - st.top - 8}px` }; render()
+  }))
+  $('close')?.addEventListener('click', () => { s.pop = null; render() })
+  document.querySelectorAll('[data-opt]').forEach((el) => el.addEventListener('click', () => { pick(+el.dataset.opt); render() }))
+  const q = $('q')
+  if (q) {
+    q.focus(); q.setSelectionRange(q.value.length, q.value.length)
+    q.addEventListener('input', () => { s.pop.query = q.value; s.pop.hi = 0; render() })
+    q.addEventListener('keydown', (e) => {
+      const n = options(byId(s.pop.id), s.pop.query).length
+      if (e.key === 'ArrowDown') { s.pop.hi = (s.pop.hi + 1) % n; e.preventDefault(); render() }
+      if (e.key === 'ArrowUp') { s.pop.hi = (s.pop.hi - 1 + n) % n; e.preventDefault(); render() }
+      if (e.key === 'Enter') { pick(s.pop.hi); render() }
+      if (e.key === 'Escape') { s.pop = null; render() }
+    })
+  }
+  document.querySelectorAll('[data-up]').forEach((el) => el.addEventListener('click', () => { const id = el.dataset.up; s.fiveIcons[id] = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="%23e8907c"/></svg>'.replace('%23', '#')); say(`uploaded an icon for ${label(id)} (stand-in image)`); render() }))
+  document.querySelectorAll('[data-back]').forEach((el) => el.addEventListener('click', () => { delete s.fiveIcons[el.dataset.back]; say(`${label(el.dataset.back)} back to built-in`); render() }))
+  document.querySelectorAll('[data-forget]').forEach((el) => el.addEventListener('click', () => { say(`forgot ${s.saved[+el.dataset.forget].name}`); s.saved.splice(+el.dataset.forget, 1); render() }))
+  document.querySelectorAll('[data-desc]').forEach((el) => el.addEventListener('change', () => { s.saved[+el.dataset.desc].description = el.value; say(`description of ${s.saved[+el.dataset.desc].name} saved`); render() }))
+  $('sq')?.addEventListener('input', (e) => { s.size.squarePx = +e.target.value; render() })
+  $('floor')?.addEventListener('input', (e) => { s.size.floor = +e.target.value; render() })
+  $('scr')?.addEventListener('change', (e) => { s.size.screen = e.target.value; render() })
+}
+
+// ---- S: sizes. Mirrors conditionIconLayout: diameter = max(r * 0.42, 18 px on screen), centred just outside the edge. ----
+const SIZES = [['Tiny', 0.5], ['Small', 1], ['Medium', 1], ['Large', 2], ['Huge', 3]]
+const imgs = Object.fromEntries(['prone', 'frightened', 'poisoned'].map((id) => { const i = new Image(); i.src = ICON_DIR + id + '.svg'; i.onload = () => view === 'S' && drawSizes(); return [id, i] }))
+function sizeView() {
+  const mm = (25.4 * 0.42 * 0.5).toFixed(1)
+  return `<div class="controls">
+    <label>One Square on screen <input type="range" id="sq" min="40" max="160" value="${s.size.squarePx}"> ${s.size.squarePx} px</label>
+    <label>Floor <input type="range" id="floor" min="0.2" max="0.6" step="0.01" value="${s.size.floor}"> ${s.size.floor.toFixed(2)} Square</label>
+    <label>Screen <select id="scr"><option value="player" ${s.size.screen === 'player' ? 'selected' : ''}>Player (edge = Token)</option><option value="dm" ${s.size.screen === 'dm' ? 'selected' : ''}>DM (HP ring outside)</option></select></label></div>
+    <p class="muted small">At Table Scale a Square is one inch (25.4 mm); a Medium Token's icons are now about ${mm} mm across. Move your eye back to table distance to judge.</p>
+    <div style="overflow-x:auto"><canvas id="cv" width="1200" height="440"></canvas></div>`
+}
+function drawSizes() {
+  const cv = document.getElementById('cv'); if (!cv) return
+  const g = cv.getContext('2d'), sq = s.size.squarePx
+  cv.height = Math.max(440, sq * 4.6); cv.width = Math.ceil(sq * 21 + 120)
+  g.fillStyle = '#4f5e35'; g.fillRect(0, 0, cv.width, cv.height)
+  g.strokeStyle = 'rgba(255,255,255,.12)'
+  for (let x = 0; x < cv.width; x += sq) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, cv.height); g.stroke() }
+  for (let y = 0; y < cv.height; y += sq) { g.beginPath(); g.moveTo(0, y); g.lineTo(cv.width, y); g.stroke() }
+  let x = 20
+  for (const [name, squares] of SIZES) {
+    for (const mode of ['now', 'floor']) {
+      const r = (squares * sq) / 2, cx = x + r + sq * 0.5, cy = sq * 2.2
+      g.fillStyle = '#b84fb4'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill()
+      g.fillStyle = '#fff'; g.font = `600 ${Math.max(10, r * 0.5)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ZB', cx, cy)
+      const edge = s.size.screen === 'dm' ? r + Math.max(3, r * 0.08) : r
+      if (s.size.screen === 'dm') { g.strokeStyle = '#4caf50'; g.lineWidth = Math.max(3, r * 0.08); g.beginPath(); g.arc(cx, cy, r + g.lineWidth / 2, 0, 7); g.stroke() }
+      let d = Math.max(r * 0.42, 18)
+      if (mode === 'floor') d = Math.max(d, s.size.floor * sq)
+      const R = edge + d / 2, step = (d * 1.12) / R
+      ;['prone', 'frightened', 'poisoned'].forEach((id, k) => {
+        const j = k % 2 ? (k + 1) / 2 : -k / 2, a = -Math.PI / 2 + j * step, px = cx + Math.cos(a) * R, py = cy + Math.sin(a) * R
+        g.fillStyle = '#1c1f26'; g.beginPath(); g.arc(px, py, d / 2, 0, 7); g.fill()
+        g.strokeStyle = '#e6e8ee'; g.lineWidth = d * 0.09; g.beginPath(); g.arc(px, py, d / 2 - g.lineWidth / 2, 0, 7); g.stroke()
+        if (imgs[id].complete) g.drawImage(imgs[id], px - d * 0.32, py - d * 0.32, d * 0.64, d * 0.64)
+      })
+      g.fillStyle = '#e6e8ee'; g.font = '12px system-ui'
+      g.fillText(`${name} ${mode === 'now' ? 'now' : 'floor'}`, cx, cy + r + d + 26)
+      g.fillText(`${(d / sq * 25.4).toFixed(1)} mm`, cx, cy + r + d + 42)
+      x += squares * sq + sq * 1.2
+    }
+    x += sq * 0.3
+  }
+}
+
+function go(dir) { view = KEYS[(KEYS.indexOf(view) + dir + KEYS.length) % KEYS.length]; s.pop = null; history.replaceState(null, '', '?view=' + view); render() }
+document.getElementById('prev').onclick = () => go(-1)
+document.getElementById('next').onclick = () => go(1)
+document.addEventListener('keydown', (e) => { if (e.target.matches('input, select, textarea')) return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) })
+render()
+</script>
+</body>
+</html>
