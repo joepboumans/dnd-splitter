@@ -201,3 +201,39 @@ describe('Library and Project icons stay apart', () => {
     expect(icons(session)).toEqual([undefined])
   })
 })
+
+describe('Condition Icon size (#206)', () => {
+  it('is 0.40 of a Square until set; set at once on both screens, kept to 0.25–0.6 in steps of 0.05, and saved', () => {
+    const { session } = fight()
+    expect(session.dmModel().display.conditionIconSize).toBeUndefined()
+
+    session.dispatch({ type: 'setDisplay', conditionIconSize: 0.55 })
+    expect(session.dmModel().display.conditionIconSize).toBe(0.55)
+    expect(session.playerModel()!.display.conditionIconSize).toBe(0.55)
+    expect(Session.load(session.save()).dmModel().display.conditionIconSize).toBe(0.55)
+
+    session.dispatch({ type: 'setDisplay', conditionIconSize: 0.9 })
+    expect(session.dmModel().display.conditionIconSize).toBe(0.6)
+    session.dispatch({ type: 'setDisplay', conditionIconSize: 0.1 })
+    expect(session.dmModel().display.conditionIconSize).toBe(0.25)
+    session.dispatch({ type: 'setDisplay', conditionIconSize: 0.33 })
+    expect(session.dmModel().display.conditionIconSize).toBe(0.35)
+    expect(() => session.dispatch({ type: 'setDisplay', conditionIconSize: Number.NaN })).toThrow()
+    expect(session.dmModel().display.conditionIconSize).toBe(0.35)
+  })
+
+  it('is kept to 0.25–0.6 when a Project file holds a size out of range, or no number', () => {
+    const { session } = fight()
+    const withSize = (size: unknown) => {
+      const files = unzipSync(session.save())
+      const json = JSON.parse(strFromU8(files['project.json']))
+      json.state.display.conditionIconSize = size
+      files['project.json'] = strToU8(JSON.stringify(json))
+      return Session.load(zipSync(files)).dmModel().display.conditionIconSize
+    }
+    expect(withSize(9)).toBe(0.6)
+    expect(withSize(0.33)).toBe(0.35)
+    expect(withSize('big')).toBeUndefined()
+    expect(withSize(null)).toBeUndefined()
+  })
+})

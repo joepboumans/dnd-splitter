@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { openConditionsBox, openNarrowCombatTracker, playerScreenSettings, putCondition, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** What a screen's Token layer draws: each Token's Condition Icons as `name:picture[:turns left]`, and every mark's label. */
@@ -36,23 +36,28 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
 
     await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
     const panel = dm.getByRole('region', { name: 'Detail window' })
-    await panel.getByRole('button', { name: 'Conditions of Goblin 1' }).click()
 
     // Restrained for 2 Rounds, then the Custom Condition Hexed with an uploaded picture.
-    await panel.getByRole('checkbox', { name: 'Ends after a duration' }).check()
-    await panel.getByRole('spinbutton', { name: 'Rounds' }).fill('2')
-    await panel.getByRole('button', { name: 'Restrained', exact: true }).click()
-    await panel.getByRole('checkbox', { name: 'Ends after a duration' }).uncheck()
-    const box = panel.getByRole('textbox', { name: 'New Custom Condition on Goblin 1' })
-    await box.fill('Hexed')
-    await box.press('Enter')
+    let box = await openConditionsBox(dm, 'Goblin 1')
+    await box.getByRole('option', { name: 'Restrained', exact: true }).click()
+    await box.getByRole('spinbutton', { name: 'Rounds' }).fill('2')
+    await box.getByRole('button', { name: 'Put on Goblin 1' }).click()
+    box = await openConditionsBox(dm, 'Goblin 1')
+    await box.getByRole('combobox', { name: 'Find a Condition for Goblin 1' }).fill('Hexed')
+    await box.getByRole('option', { name: '"Hexed" as a new Custom Condition' }).click()
+    await box.getByRole('button', { name: 'Put on Goblin 1' }).click()
     for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([['restrained:built-in:2', 'Hexed:letters']])
 
     const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-icon-'))
     const upload = join(folder, 'hex.png')
     writeFileSync(upload, solidPng(300, 200, [160, 40, 200]))
     await pickFile(app, upload)
-    await panel.getByRole('list', { name: 'Saved Custom Conditions' }).getByRole('button', { name: 'Icon for Hexed' }).click()
+    // The Library's Conditions tab holds the icon uploads (ADR-0032).
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    const library = dm.getByRole('complementary', { name: 'Library' })
+    await library.getByRole('tab', { name: 'Conditions' }).click()
+    const customs = library.getByRole('table', { name: 'Custom Conditions' })
+    await customs.getByRole('button', { name: 'Icon for Hexed' }).click()
 
     for (const page of [dm, player]) {
       // Two icons, one with a "2" badge, and no Condition dots.
@@ -65,29 +70,46 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await expect.poll(() => hexed.locator('img.icon').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(128)
 
     // The DM replaces Prone's built-in icon, and it shows on the Token; Back to built-in restores it.
-    await panel.getByRole('button', { name: 'Prone', exact: true }).click()
-    await panel.getByText('Condition Icons', { exact: true }).click()
+    await library.getByRole('button', { name: 'Close Library' }).click()
+    await putCondition(dm, 'Goblin 1', 'Prone')
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await library.getByRole('tab', { name: 'Conditions' }).click()
+    const fiveE = library.getByRole('table', { name: '5e conditions' })
+    const backToBuiltIn = fiveE.getByRole('button', { name: 'Back to built-in for Prone' })
+    await expect(backToBuiltIn).toBeDisabled()
     await pickFile(app, upload)
-    await panel.getByRole('button', { name: 'Icon for Prone' }).click()
+    await fiveE.getByRole('button', { name: 'Icon for Prone' }).click()
     for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([['restrained:built-in:2', 'Hexed:upload', 'prone:upload']])
 
-    await panel.getByRole('button', { name: 'Back to built-in for Prone' }).click()
+    await backToBuiltIn.click()
     for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([['restrained:built-in:2', 'Hexed:upload', 'prone:built-in']])
+    await expect(backToBuiltIn).toBeDisabled()
 
-    // × takes Hexed off the Library's list: its chip keeps the picture, and adding the name again starts with letters.
+    // Delete takes Hexed off the Library's list after asking: its chip keeps the picture, and adding the name again
+    // starts with letters.
     const drawsOnBoth = async (...icons: string[]) => {
       for (const page of [dm, player]) await expect.poll(async () => (await drawn(page)).icons).toEqual([icons])
     }
-    await panel.getByRole('button', { name: 'Forget Hexed' }).click()
-    await expect(panel.getByRole('button', { name: 'Forget Hexed' })).toHaveCount(0)
+    await customs.getByRole('button', { name: 'Delete Hexed' }).click()
+    const confirm = dm.getByRole('alertdialog')
+    await expect(confirm).toHaveText(/Delete the Custom Condition "Hexed" from the Library\? Chips already on Combatants stay\./)
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await expect(customs.getByRole('button', { name: 'Delete Hexed' })).toBeVisible()
+    await customs.getByRole('button', { name: 'Delete Hexed' }).click()
+    await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(customs.getByRole('button', { name: 'Delete Hexed' })).toHaveCount(0)
     await drawsOnBoth('restrained:built-in:2', 'Hexed:upload', 'prone:built-in')
+    await library.getByRole('button', { name: 'Close Library' }).click()
     await panel.getByRole('button', { name: 'Remove Hexed from Goblin 1' }).click()
-    await box.fill('Hexed')
-    await box.press('Enter')
+    box = await openConditionsBox(dm, 'Goblin 1')
+    await box.getByRole('combobox', { name: 'Find a Condition for Goblin 1' }).fill('Hexed')
+    await box.getByRole('option', { name: '"Hexed" as a new Custom Condition' }).click()
+    await box.getByRole('button', { name: 'Put on Goblin 1' }).click()
     await drawsOnBoth('restrained:built-in:2', 'prone:built-in', 'Hexed:letters')
 
     // Another, empty Library: the old one's icons are gone from the open Project, and nothing is merged into it.
-    await panel.getByRole('button', { name: 'Icon for Prone' }).click()
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await fiveE.getByRole('button', { name: 'Icon for Prone' }).click()
     await drawsOnBoth('restrained:built-in:2', 'prone:upload', 'Hexed:letters')
     const project = join(folder, 'fight.dndsplit')
     await app.evaluate(({ dialog }, filePath) => {
@@ -108,13 +130,52 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await pickFile(app, copy)
     await dm.evaluate(() => window.dndSplitter.openProject())
     await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:upload', 'Hexed:letters']])
-    const row = tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name')
-    if (!(await panel.isVisible())) await row.click()
-    if (!(await panel.getByText('Condition Icons', { exact: true }).isVisible())) await panel.getByRole('button', { name: 'Conditions of Goblin 1' }).click()
-    const back = panel.getByRole('button', { name: 'Back to built-in for Prone' })
-    if (!(await back.isVisible())) await panel.getByText('Condition Icons', { exact: true }).click()
-    await expect(panel.getByRole('listitem').filter({ has: dm.getByRole('button', { name: 'Back to built-in for Prone' }) }).locator('img.condition-icon-preview')).toBeVisible()
-    await back.click()
+    if (!(await fiveE.isVisible())) {
+      await dm.getByRole('button', { name: 'Library', exact: true }).click()
+      await library.getByRole('tab', { name: 'Conditions' }).click()
+    }
+    await expect(fiveE.getByRole('row').filter({ hasText: 'Prone' }).locator('img.condition-icon-preview')).toBeVisible()
+    await backToBuiltIn.click()
     await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:built-in', 'Hexed:letters']])
-    await expect(back).toHaveCount(0)
+    await expect(backToBuiltIn).toBeDisabled()
+  }))
+
+test('the DM sets "Condition Icon size" and a Medium Token\'s icons grow on the Player Screen, live', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const tracker = await openNarrowCombatTracker(dm)
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const guard = { id: 'guard', name: 'Guard', size: 'medium', ac: 16, hp: 11, speed: '30 ft.', abilities: { str: 13, dex: 12, con: 12, int: 10, wis: 11, cha: 10 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
+      if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+      await api.dispatch({ type: 'addToken', statBlock: guard, at: { x: 315, y: 315 } })
+    }, png)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
+    await startCombat(dm)
+    await tracker.getByRole('listitem', { name: 'Guard 1', exact: true }).locator('.row-name').click()
+    for (const name of ['Prone', 'Poisoned', 'Blinded']) await putCondition(dm, 'Guard 1', name)
+    await expect.poll(async () => (await drawn(player)).icons[0]).toHaveLength(3)
+
+    // At the default 0.40 of a 70 px Square, not the Token's own 0.42 × 35.
+    const diameter = async () => (await drawn(player)).iconDiameters[0]
+    await expect.poll(diameter).toBeCloseTo(28)
+    await expect.poll(async () => (await drawn(dm)).iconDiameters[0]).toBeCloseTo(28)
+
+    const settings = await playerScreenSettings(dm)
+    const slider = settings.getByRole('slider', { name: 'Condition Icon size' })
+    await expect(slider).toHaveValue('0.4')
+    await slider.focus()
+    await slider.press('End')
+    await expect.poll(diameter).toBeCloseTo(42)
+    await expect(settings).toContainText('0.60 Square')
+    await slider.press('ArrowLeft')
+    await expect.poll(diameter).toBeCloseTo(38.5)
+    await expect(settings).toContainText('0.55 Square')
   }))

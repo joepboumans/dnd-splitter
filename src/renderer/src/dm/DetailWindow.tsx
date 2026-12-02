@@ -1,13 +1,13 @@
 // The detail window (ADR-0015): docked right of the Combat Tracker, it shows the selected Token, PC or Lair in full.
 // Which one, and whether it floats over the Map, is decided in combatTracker.ts; this only draws it.
-import { Tag, X } from 'lucide-react'
-import { useState } from 'react'
+import { X } from 'lucide-react'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, UsedTick } from './combatControls'
 import type { DetailView } from './combatTrackerRules'
-import { ConditionChips, ConditionEditor } from './ConditionsEditor'
+import { ConditionChips } from './ConditionsEditor'
+import { ConditionsBoxButton } from './ConditionsBox'
 import { ColourField, TextField } from './fields'
 import { MoveToMapButton } from './MoveToMap'
 import { Panel } from './Panel'
@@ -41,7 +41,7 @@ export function DetailWindow({ model, view, dispatch, onClose }: DetailWindowPro
       label="Detail window"
       onClose={onClose}
     >
-      {combatant && model.combat && <CombatantControls combat={model.combat} fiveEIcons={model.fiveEIcons} combatant={combatant} dispatch={dispatch} />}
+      {combatant && model.combat && <CombatantControls combat={model.combat} combatant={combatant} fiveEIcons={model.fiveEIcons} dispatch={dispatch} />}
       {view.kind === 'token' && <TokenDetails model={model} token={view.token} inCombat={!!combatant} dispatch={dispatch} />}
       {view.kind === 'pc' && <PcDetails model={model} pc={view.pc} inCombat={!!combatant} dispatch={dispatch} />}
       {view.kind === 'lair' && view.combatant.lair && <LairList lair={view.combatant.lair} />}
@@ -49,9 +49,8 @@ export function DetailWindow({ model, view, dispatch, onClose }: DetailWindowPro
   )
 }
 
-/** During Combat: initiative, health toggle, counters, Conditions with durations and "take out of combat". */
-function CombatantControls({ combat, fiveEIcons, combatant: c, dispatch }: { combat: CombatView; fiveEIcons: DmScreenModel['fiveEIcons']; combatant: CombatantView; dispatch: Dispatch }) {
-  const [editingConditions, setEditingConditions] = useState(false)
+/** During Combat: initiative, health toggle, counters, Conditions (put on through the Conditions box) and "take out of combat". */
+function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { combat: CombatView; combatant: CombatantView; fiveEIcons: DmScreenModel['fiveEIcons']; dispatch: Dispatch }) {
   return (
     <div className="combatant-controls">
       <div className="row wrap">
@@ -68,15 +67,6 @@ function CombatantControls({ combat, fiveEIcons, combatant: c, dispatch }: { com
         )}
         {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
         {c.lair && <UsedTick label="Used this round" name={c.name} used={c.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />}
-        <button
-          className={`small${editingConditions ? ' on' : ''}`}
-          aria-label={`Conditions of ${c.name}`}
-          aria-expanded={editingConditions}
-          title="Conditions and tags"
-          onClick={() => setEditingConditions(!editingConditions)}
-        >
-          <Tag size={12} /> Conditions
-        </button>
         {c.groupId && (
           <button className="small" aria-label={`Take ${c.name} out of its Group`} title="Leave the Group: it keeps its initiative and goes right after the Group" onClick={() => dispatch({ type: 'leaveGroup', combatantId: c.id })}>
             Leave Group
@@ -86,8 +76,12 @@ function CombatantControls({ combat, fiveEIcons, combatant: c, dispatch }: { com
           <X size={12} /> Out of combat
         </button>
       </div>
-      <ConditionChips combatant={c} dispatch={dispatch} />
-      {editingConditions && <ConditionEditor combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch} />}
+      <div className="row wrap">
+        <ConditionChips combatant={c} dispatch={dispatch} />
+        <ConditionsBoxButton className="small" combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
+          + Condition…
+        </ConditionsBoxButton>
+      </div>
     </div>
   )
 }

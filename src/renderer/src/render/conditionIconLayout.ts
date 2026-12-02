@@ -19,15 +19,20 @@ export interface IconRound {
   ringAt?: number
   /** Screen px per Map px. */
   viewScale: number
+  /** Map px per Square. */
+  square: number
+  /** The Condition Icon size: the least an icon's diameter is, as a share of a Square (#206). */
+  size: number
 }
 
 /**
- * `count` icons round a Token: each `diameter` across, centred on the Concentration ring or else just outside `edge`.
+ * `count` icons round a Token: each `diameter` across (`0.42` of its radius, but at least the Condition Icon size and
+ * 18 screen px), centred on the Concentration ring or else just outside `edge`.
  * The first is at the top; the next ones alternate right and left of it down both sides, `1.12` icons apart. Once a
  * full circle is used, the next ones start a second row the same way, `1.05` icons further out.
  */
 export function conditionIconLayout(count: number, round: IconRound): { diameter: number; places: { x: number; y: number }[] } {
-  const diameter = Math.max(round.r * ICON_SHARE, MIN_ICON_SCREEN_PX / round.viewScale)
+  const diameter = Math.max(round.r * ICON_SHARE, round.size * round.square, MIN_ICON_SCREEN_PX / round.viewScale)
   const places: { x: number; y: number }[] = []
   let radius = round.ringAt ?? round.edge + diameter / 2
   while (places.length < count) {

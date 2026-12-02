@@ -259,9 +259,9 @@ unless the DM hides that monster's Health Description.
 _Avoid_: Damage marks, health status, battle damage
 
 **Condition**:
-One of the 15 5e conditions, a Custom Condition or a tag, on a Combatant. It can end at the start or end of a chosen
+One of the 15 5e conditions, a Custom Condition or a Tag, on a Combatant. It can end at the start or end of a chosen
 Combatant's turn after a number of Rounds; until then it shows how many of those turns are left. Players see the 5e
-conditions and Custom Conditions on the Combatants they can see, never tags.
+conditions and Custom Conditions on the Combatants they can see, never Tags.
 _Avoid_: Status, effect, buff
 
 **Custom Condition**:

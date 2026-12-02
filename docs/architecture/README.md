@@ -569,7 +569,7 @@ sequenceDiagram
   Main->>Library: conditionIcons()
   Main->>Session: useLibraryConditionIcons(): in place of the old Library's, then changed()
 
-  Note over DM,Library: Taking a Custom Condition off the list (×)
+  Note over DM,Library: Deleting a Custom Condition in the Library's Conditions tab
   DM->>Preload: deleteCustomCondition(name)
   Preload->>Main: IPC library:delete-custom-condition
   Main->>Library: deleteCustomCondition()
@@ -638,8 +638,9 @@ modules.
 ### renderer-dm (`src/renderer/src/dm`)
 
 The DM Screen: a React app around the Pixi `MapView`, the tool system, panels, dialogs, Library drawer, Combat
-Tracker, Turn banner and Detail window. It edits the Session by dispatching commands; only Condition Icon uploads, a
-Custom Condition's × and choosing a Library folder also reach its icons through Library calls.
+Tracker, Turn banner and Detail window. It edits the Session by dispatching commands. Library calls come from the
+Library drawer, its Conditions tab (`LibraryConditionsTab.tsx`: Condition Icon uploads, descriptions, deleting a Custom
+Condition), the Conditions box (saving a new Custom Condition) and choosing a Library folder.
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`).

@@ -250,7 +250,7 @@ export type Command =
   | { type: 'zoomPlayerViewport'; zoom: number }
   /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
   | { type: 'fitPlayerViewportToMap' }
-  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize }
+  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize; conditionIconSize?: number }
   /** Moves the Turn Order Strip to the opposite edge of the Player Display (ADR-0014), keeping its flip. */
   | { type: 'swapStripSide' }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
@@ -691,6 +691,8 @@ export interface DisplaySettings {
   stripFlipped?: boolean
   /** How many times bigger the Turn Order Strip is drawn, on top of Table Scale; unset means 1. */
   stripSize?: StripSize
+  /** The least a Condition Icon's diameter is on a Token, as a share of a Square (#206); unset means 0.40. */
+  conditionIconSize?: number
 }
 
 export type { StripSize }

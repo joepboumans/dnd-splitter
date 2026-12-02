@@ -1,14 +1,15 @@
 // The Combat Tracker (ADR-0015): on the left of the DM Screen, between the tool rail and the Map. One row per Token
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
-import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Group, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
+import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Group, Plus, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import type { CombatantView, DmScreenModel, GroupView } from '../../../core/types'
+import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { FriendlyToggle, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, PcColourMark, SavesLine, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
+import { ConditionsBoxButton } from './ConditionsBox'
 import { useAsk } from './dialogs'
 import { DragGrip } from './DragGrip'
 import { useRowDrag, type LineProps } from './rowDrag'
@@ -56,7 +57,8 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
       <TrackerRowItem
         key={r.key}
         row={r}
-        inCombat={!!combat}
+        combat={combat}
+        fiveEIcons={model.fiveEIcons}
         selected={isRowSelected(selection, r)}
         lifted={lifted}
         // While lifted, a row is shown in a Group only while its gap is inside one.
@@ -299,7 +301,8 @@ function GroupHeader({
 
 interface TrackerRowItemProps {
   row: TrackerRow
-  inCombat: boolean
+  combat: CombatView | null
+  fiveEIcons: DmScreenModel['fiveEIcons']
   selected: boolean
   /** Being dragged: it follows the pointer (ADR-0018). */
   lifted: boolean
@@ -321,7 +324,7 @@ interface TrackerRowItemProps {
  * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its ±HP box, the six saves, Condition
  * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
  */
-function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
+function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
   const classes = ['tracker-row', r.kind, inGroup && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group']
@@ -338,7 +341,7 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
     >
       <div className="tracker-row-main">
         {onGrip && <DragGrip name={r.name} onPointerDown={onGrip} />}
-        {inCombat && (
+        {combat && (
           <span className="row-init" title="Initiative">
             {r.initiative ?? '–'}
           </span>
@@ -351,6 +354,11 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
           </span>
         )}
         <span className="row-name">{r.name}</span>
+        {c && combat && (
+          <ConditionsBoxButton className="small icon row-add-condition" iconOnly combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
+            <Plus size={12} />
+          </ConditionsBoxButton>
+        )}
         {c?.isNew && (
           <span className="row-new" title="Placed during Combat, so it joined by itself with a rolled initiative. Goes once you change it">
             new
@@ -376,7 +384,7 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
             {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
           </span>
         )}
-        {inCombat && !c && (
+        {combat && !c && (
           <button
             className="small"
             title={r.tokenId ? 'Roll its initiative and put it in the turn order' : 'Put it in the turn order; type its initiative'}

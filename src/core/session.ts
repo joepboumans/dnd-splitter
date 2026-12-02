@@ -30,7 +30,7 @@ import { moveBlock } from './dragOrder'
 import { addMove, stepMovement, takingTurn } from './movement'
 import { contentId, mapImageId } from './contentId'
 import { concentrationLabel, concentrationOf, concentrationSaveDc, oneMarkEach, withoutOffersOf, withoutSaves, type Concentration, type ConcentrationNotice } from './concentration'
-import { conditionIconId, conditionIconKey, conditionIconTargets, conditionLabel, conditionName, customConditionKey, FIVE_E_CONDITIONS, fiveELabel, isFiveECondition, playerCondition, type Condition, type ConditionIconTarget, type CustomCondition, type FiveECondition } from './conditions'
+import { clampConditionIconSize, conditionIconId, conditionIconKey, conditionIconTargets, conditionLabel, conditionName, customConditionKey, FIVE_E_CONDITIONS, fiveELabel, isFiveECondition, playerCondition, type Condition, type ConditionIconTarget, type CustomCondition, type FiveECondition } from './conditions'
 import { parseDd2vtt } from './dd2vtt'
 import { PingList, pointClearOfFog } from './ping'
 import { effectMarkerView, isMarkerChange, normaliseRotation } from './effectMarkers'
@@ -831,7 +831,9 @@ export class Session {
     session.mapLive = new Map(
       Object.entries(state.mapLive).map(([id, l]) => [id, { revealed: new Set(l.revealedAreaIds), viewport: { ...l.viewport }, gridOverlay: l.gridOverlay, sent: l.sent }]),
     )
-    session.display = state.display
+    // A hand-edited or damaged file's Condition Icon size is kept in range, or dropped for the default.
+    const { conditionIconSize: iconSize, ...display } = state.display
+    session.display = Number.isFinite(iconSize) ? { ...display, conditionIconSize: clampConditionIconSize(iconSize!) } : display
     session.dmGridOverlay = state.dmGridOverlay
     session.idCounter = state.idCounter
     session.tokenImages = new Map(Object.entries(tokenImages))
@@ -1485,6 +1487,10 @@ export class Session {
             throw new Error(`The Turn Order Strip size is ${sizes.slice(0, -1).join(', ')} or ${sizes[sizes.length - 1]}`)
           }
           next.stripSize = command.stripSize
+        }
+        if (command.conditionIconSize !== undefined) {
+          if (!Number.isFinite(command.conditionIconSize)) throw new Error('The Condition Icon size is a share of a Square')
+          next.conditionIconSize = clampConditionIconSize(command.conditionIconSize)
         }
         for (const v of [next.diagonalCm, next.widthPx, next.heightPx]) {
           if (!(v > 0) || !Number.isFinite(v)) throw new Error('Display diagonal and resolution must be positive')

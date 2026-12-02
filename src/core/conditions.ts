@@ -27,6 +27,15 @@ export function isFiveECondition(id: unknown): id is FiveECondition {
   return (FIVE_E_CONDITIONS as readonly unknown[]).includes(id)
 }
 
+/** The Condition Icon size (#206): the least an icon's diameter on a Token is, as a share of a Square. */
+export const CONDITION_ICON_SIZE = { min: 0.25, max: 0.6, step: 0.05, default: 0.4 } as const
+
+/** `size` kept between 0.25 and 0.6, to the nearest step of 0.05. */
+export function clampConditionIconSize(size: number): number {
+  const { min, max, step } = CONDITION_ICON_SIZE
+  return Math.round(Math.min(max, Math.max(min, size)) / step) / (1 / step)
+}
+
 /** "Blinded" for `blinded`. */
 export function fiveELabel(id: FiveECondition): string {
   return id[0].toUpperCase() + id.slice(1)
