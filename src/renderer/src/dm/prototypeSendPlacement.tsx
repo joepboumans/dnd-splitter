@@ -52,7 +52,6 @@ export function PrototypeSwitcher({ variant, onChange }: { variant: SendVariant;
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   })
-  if (!(import.meta as { env?: { DEV?: boolean } }).env?.DEV && !localStorage.getItem('prototype.switcher')) return null
   return (
     <div className="proto-switcher" aria-label="Prototype variant">
       <button onClick={() => step(-1)} aria-label="Previous variant"><ChevronLeft size={16} /></button>
