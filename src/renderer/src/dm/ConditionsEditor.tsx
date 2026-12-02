@@ -21,7 +21,7 @@ export function chipText(k: ConditionView): string {
   return withTurnsLeft(k.label, k.turnsLeft)
 }
 
-/** A chip's tooltip: its label, a Custom Condition's description, "(DM only)" for a tag, and its duration. */
+/** A chip's tooltip: its label, a Custom Condition's description, "(DM only)" for a Tag, and its duration. */
 function chipTitle(k: ConditionView): string {
   const seen = k.kind === 'tag' ? ' (DM only)' : ''
   const description = k.description ? `: ${k.description}` : ''
@@ -63,7 +63,7 @@ export function ConcentratingChip({ mark, name, onEnd, onSetDuration }: { mark: 
 
 /**
  * A Combatant's Concentrating mark and Conditions as chips, each with a × to remove it. The three kinds of Condition
- * look different: tags are marked as seen by the DM only, and a Custom Condition's description is in its tooltip. In
+ * look different: Tags are marked as seen by the DM only, and a Custom Condition's description is in its tooltip. In
  * the Conditions box, the Concentrating chip also sets its duration.
  */
 export function ConditionChips({ combatant: c, dispatch, onSetConcentrationDuration }: { combatant: CombatantView; dispatch: Dispatch; onSetConcentrationDuration?: () => void }) {
