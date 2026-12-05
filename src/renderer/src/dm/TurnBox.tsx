@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react'
+import { Castle, Crown, Swords } from 'lucide-react'
 import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow } from '../../../core/turnBox'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -10,7 +11,8 @@ import { PlaceButtons } from './StatBlockView'
 /**
  * The Turn box floating in the Map's top-right corner during Combat (ADR-0024, ADR-0033): the active Combatant at its
  * top, then its Actions and Traits and every Legendary and Lair action stacked, one line each; it scrolls inside when
- * longer than the Map leaves room for. Live, like the Combat Tracker: it is drawn from every model as it arrives.
+ * longer than the Map leaves room for. The active Combatant's part (Who, Actions, Traits) reads as one accent card; Legendary
+ * and Lair, which apply on every turn, follow a divider under heading bars in their own colour (#227). Live, like the Combat Tracker: it is drawn from every model as it arrives.
  */
 export function TurnBox({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
   const turn = turnBox(model)
@@ -41,8 +43,10 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
       </section>
       <div className="turn-lines" onScroll={() => setPopover(null)}>
         {turn.sections.map((section) => (
-          <section key={section.title} className="turn-section" aria-label={section.title}>
+          <section key={section.title} className={`turn-section ${section.title.toLowerCase()}`} aria-label={section.title}>
             <h4>
+              {section.title === 'Legendary' && <Crown size={13} />}
+              {section.title === 'Lair' && <Castle size={13} />}
               {section.title}
               {section.title === 'Lair' && turn.lair?.lair && (
                 <UsedTick label="Used this round" name={turn.lair.name} used={turn.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
@@ -63,7 +67,10 @@ function Who({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
   return (
     <>
       <div className="muted small">Round {turn.round}</div>
-      <div className="turn-name">{c.name}</div>
+      <div className="turn-name">
+        <Swords size={15} />
+        {c.name}
+      </div>
       {c.kind === 'monster' && (
         <div className="turn-stats">
           {statBlock && <span>AC {statBlock.ac}</span>}

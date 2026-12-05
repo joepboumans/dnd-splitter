@@ -180,7 +180,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
       const api = window.dndSplitter
       const base = { size: 'medium', ac: 15, hp: 50, speed: '30 ft.' } as const
       const knight = { ...base, id: 'knight', name: 'Knight', reactions: [{ name: 'Parry', text: '+2 AC.' }] }
-      const dragon = { ...base, id: 'dragon', name: 'Dragon', legendaryActions: [{ name: 'Tail', text: 'Tail attack.' }], lairActions: [{ name: 'Magma Eruption', text: 'Magma erupts.' }] }
+      const dragon = { ...base, id: 'dragon', name: 'Dragon', actions: [{ name: 'Bite', text: 'Bite attack.' }], legendaryActions: [{ name: 'Tail', text: 'Tail attack.' }], lairActions: [{ name: 'Magma Eruption', text: 'Magma erupts.' }] }
       const lich = { ...base, id: 'lich', name: 'Lich', lairActions: [{ name: 'Tether', text: 'A tether forms.' }] }
       await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
@@ -249,6 +249,29 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await pick('Lair')
     await expect(panel.getByText('Falling Rocks.')).toBeVisible()
     await expect(turnOrder.getByRole('listitem', { name: 'Lair', exact: true })).toHaveCount(1)
+
+    // The Lair row takes the stat-block heading colour, gold being the Legendary's alone (#227).
+    const heading = 'rgb(232, 144, 124)'
+    const gold = 'rgb(255, 211, 77)'
+    await expect(turnOrder.getByRole('listitem', { name: 'Lair', exact: true }).locator('.row-name')).toHaveCSS('color', heading)
+    // In the Turn box, Legendary and Lair headings are bars in their colour with their icon, after a plain divider.
+    await expect(async () => {
+      if ((await who.locator('.turn-name').textContent()) !== 'Dragon 1') {
+        await dm.locator('body').click({ position: { x: 5, y: 5 } })
+        await dm.keyboard.press('n')
+      }
+      await expect(who.locator('.turn-name')).toHaveText('Dragon 1', { timeout: 500 })
+    }).toPass()
+    await expect(who.locator('.turn-name svg')).toBeVisible()
+    const box = dm.getByRole('region', { name: 'Turn box' })
+    const legendary = box.getByRole('region', { name: 'Legendary' })
+    const lair = box.getByRole('region', { name: 'Lair' })
+    await expect(legendary.locator('h4')).toHaveCSS('background-color', gold)
+    await expect(lair.locator('h4')).toHaveCSS('background-color', heading)
+    await expect(legendary.locator('h4 svg')).toBeVisible()
+    await expect(lair.locator('h4 svg')).toBeVisible()
+    await expect(legendary).toHaveCSS('border-top-style', 'solid')
+    await expect(lair).toHaveCSS('border-top-style', 'none')
   }))
 
 test('Concentrating: damage reminds the DM of the save; Lost ends it and offers its Effect Marker for removal', () =>
