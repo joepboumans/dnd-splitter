@@ -54,3 +54,42 @@ test('with the help open, Esc only closes it and Enter does not Send', () =>
     await expect(selected).toBeVisible()
     await expect(send).toBeEnabled()
   }))
+
+test('a dialog draws above the Combat Tracker header, the Map tabs and the Library drawer (#215)', () =>
+  withApp(async (_app, dm) => {
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
+      await api.dispatch({ type: 'startCombat' })
+    }, png)
+    await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeVisible()
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await expect(dm.getByRole('complementary', { name: 'Library' })).toBeVisible()
+
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await dm.keyboard.press('?')
+    const help = dm.getByRole('dialog', { name: 'Help' })
+    await expect(help).toBeVisible()
+
+    // Each panel's centre hit-tests to the dialog's backdrop, not to the panel.
+    const hits = await dm.evaluate(() => {
+      const backdrop = document.querySelector('.modal-backdrop')!
+      return ['.tracker-header', '.map-tabs', '.library-overlay'].map((selector) => {
+        const el = document.querySelector(selector)
+        if (!el) return `${selector} missing`
+        const r = el.getBoundingClientRect()
+        return `${selector} ${backdrop.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) ? 'covered' : 'on top'}`
+      })
+    })
+    expect(hits).toEqual(['.tracker-header covered', '.map-tabs covered', '.library-overlay covered'])
+    // The dialog's heading is the topmost element at its own position.
+    const topmost = await help.getByRole('heading', { name: 'Help', level: 2 }).evaluate((h) => {
+      const r = h.getBoundingClientRect()
+      return h.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2))
+    })
+    expect(topmost).toBe(true)
+  }))
