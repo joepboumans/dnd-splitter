@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { showPlayerScreen, startCombat, windowFor, withApp, tick } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -353,4 +353,66 @@ test('Concentrating: its duration changes without ending it, and a long name on 
     expect(mark.y).toBeGreaterThanOrEqual(box.y - 1)
     expect(mark.x + mark.width).toBeLessThanOrEqual(box.x + box.width + 1)
     expect(mark.y + mark.height).toBeLessThanOrEqual(box.y + box.height + 1)
+  }))
+
+test('the header stays one row at 440 and 280 px, its menus drop inside the tracker, and the turn buttons sit at its foot (ADR-0033)', () =>
+  withApp(async (_app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const png = [...solidPng(700, 700, [60, 90, 60])]
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 245, y: 105 } })
+    }, png)
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    const header = tracker.getByRole('toolbar', { name: 'Combat Tracker controls' })
+    const close = header.getByRole('button', { name: 'Close the Combat Tracker' })
+    const box = async (l: Locator) => (await l.boundingBox())!
+    // One row: the header is less than two buttons tall.
+    const check = async () => {
+      expect((await box(header)).height).toBeLessThan((await box(close)).height * 2)
+      for (const name of ['Add PC', 'Lair actions']) {
+        await header.getByLabel(name, { exact: true }).click()
+        const [menu, t] = [await box(tracker.locator('.tracker-menu[open] .tracker-menu-body')), await box(tracker)]
+        expect(menu.x).toBeGreaterThanOrEqual(t.x)
+        expect(menu.x + menu.width).toBeLessThanOrEqual(t.x + t.width)
+        await header.getByLabel(name, { exact: true }).click()
+      }
+    }
+
+    const foot = tracker.locator('footer')
+    await expect(tracker).toHaveCSS('width', '440px')
+    await expect(foot).toHaveCount(0)
+    await check()
+    await startCombat(dm)
+    await expect(header).toContainText('Round 1')
+    await check()
+
+    // At its narrowest, still one row.
+    await dm.getByRole('separator', { name: 'Resize the Combat Tracker' }).focus()
+    await expect(async () => {
+      await dm.keyboard.press('ArrowLeft')
+      expect(await tracker.evaluate((el) => el.getBoundingClientRect().width)).toBe(280)
+    }).toPass()
+    await check()
+
+    // Previous and the Next turn bar, at the foot under the rows, move the turn as Shift+N and N do.
+    const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
+    const activeName = () => turnOrder.locator('[aria-current="step"]').getAttribute('aria-label')
+    const first = await activeName()
+    const rows = await box(turnOrder)
+    expect((await box(foot)).y).toBeGreaterThanOrEqual(rows.y + rows.height - 1)
+    await foot.getByRole('button', { name: 'Next turn' }).click()
+    await expect.poll(activeName).not.toBe(first)
+    await foot.getByRole('button', { name: 'Previous turn' }).click()
+    await expect.poll(activeName).toBe(first)
+
+    // End combat still asks first; outside Combat the header leads with Start combat, still on one row.
+    await header.getByRole('button', { name: 'End combat' }).click()
+    await dm.getByRole('alertdialog').getByRole('button', { name: 'End combat' }).click()
+    await expect(header.getByRole('button', { name: 'Start combat' })).toBeVisible()
+    await expect(foot).toHaveCount(0)
+    await check()
   }))
