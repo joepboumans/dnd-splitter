@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, showPlayerScreen, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /**
@@ -24,7 +24,6 @@ async function liveDragSetup(app: ElectronApplication, dm: Page) {
     playersSee: () =>
       player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, origin: m.origin, sizeFt: m.sizeFt, rotation: m.rotation }))),
     moveTo: (x: number, y: number) => dm.mouse.move(onPage(x, y).x, onPage(x, y).y, { steps: 2 }),
-    tool: (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true }),
     playersSeeWidths: () => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => m.widthFt)),
     addMarkers: (
       markers: { origin: { x: number; y: number }; label: string; hiddenFromPlayers?: boolean; kind?: 'sphere' | 'cone' | 'line'; sizeFt?: number; widthFt?: number }[],
@@ -39,8 +38,8 @@ const fire = (x: number, y: number) => ({ label: 'Fire', origin: { x, y }, sizeF
 
 test('players watch a new Effect Marker grow and turn as it is dragged out; Esc takes it away', () =>
   withApp(async (app, dm) => {
-    const { playersSee, moveTo, tool } = await liveDragSetup(app, dm)
-    await tool('Cone').click()
+    const { playersSee, moveTo } = await liveDragSetup(app, dm)
+    await pickEffectMarkerTool(dm, 'Cone')
 
     await moveTo(140, 140)
     await dm.mouse.down()
@@ -88,7 +87,7 @@ test('players watch an Effect Marker follow a move; release commits one undo ste
 
 test('a drag ended by the DM Screen losing focus puts the Effect Marker back for players, like Esc', () =>
   withApp(async (app, dm) => {
-    const { playersSee, moveTo, addMarkers, tool } = await liveDragSetup(app, dm)
+    const { playersSee, moveTo, addMarkers } = await liveDragSetup(app, dm)
     await addMarkers([{ origin: { x: 140, y: 140 }, label: 'Fire' }])
     await expect.poll(playersSee).toEqual([fire(140, 140)])
 
@@ -113,7 +112,7 @@ test('a drag ended by the DM Screen losing focus puts the Effect Marker back for
     }
 
     // A new Effect Marker being dragged out goes away too.
-    await tool('Cone').click()
+    await pickEffectMarkerTool(dm, 'Cone')
     await moveTo(420, 420)
     await dm.mouse.down()
     await moveTo(560, 420)
@@ -224,9 +223,9 @@ test('dragging a selected Line\'s side handle widens it live, about its centre l
 
 test('a marker just placed with the Cone tool can be resized and turned by its handle without switching to Select', () =>
   withApp(async (app, dm) => {
-    const { playersSee, moveTo, tool } = await liveDragSetup(app, dm)
+    const { playersSee, moveTo } = await liveDragSetup(app, dm)
     const cone = (sizeFt: number, rotation: number) => ({ label: '', origin: { x: 140, y: 140 }, sizeFt, rotation })
-    await tool('Cone').click()
+    await pickEffectMarkerTool(dm, 'Cone')
 
     // A click places the default 15 ft cone pointing right; it stays selected with its handle 3 Squares out, and with
     // Alt held at release the Cone tool stays active.
@@ -235,7 +234,7 @@ test('a marker just placed with the Cone tool can be resized and turned by its h
     await dm.keyboard.down('Alt')
     await dm.mouse.up()
     await dm.keyboard.up('Alt')
-    await expect(tool('Cone')).toHaveAttribute('aria-pressed', 'true')
+    await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Cone · /)
     await expect.poll(playersSee).toEqual([cone(15, 0)])
     // Players can see it before the DM Screen has selected it; its handle only works once it has.
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()

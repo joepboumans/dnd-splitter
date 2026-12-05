@@ -103,7 +103,7 @@ flowchart TB
   subgraph dm["DM renderer (src/renderer/src/dm)"]
     dmMain["main.tsx to App<br/>keyboard, dialogs, Send/Revert"]
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
-    dmPanels["panels, Library drawer, Combat Tracker,<br/>Turn banner, Detail window"]
+    dmPanels["panels, Library drawer, Combat Tracker,<br/>Turn box, Detail window"]
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
@@ -119,7 +119,7 @@ flowchart TB
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session.ts<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>movement, grid, mapPieces, effectMarkers,<br/>tableScale, tokens, turnBanner, turnOrderStrip"]
+    domain["library, converters, combat, concentration,<br/>movement, grid, mapPieces, effectMarkers,<br/>tableScale, tokens, turnBox, turnOrderStrip"]
   end
 
   dmMain --> dmMap
@@ -315,7 +315,7 @@ sequenceDiagram
   Preload->>Main: IPC dm:dispatch
   Main->>Session: dispatch(command)
   Main->>Main: changed(): autosave.schedule() and broadcast()
-  Main-->>DM: model:dm (Combat Tracker and Turn banner)
+  Main-->>DM: model:dm (Combat Tracker and Turn box)
   Main-->>Player: model:player with the live Turn Order Strip:<br/>active turn, health, Conditions, Concentrating, sides
   Note over Player: Moving, hiding or deleting a Token<br/>still waits for Send (ADR-0010).
 
@@ -593,7 +593,7 @@ modules.
 ### renderer-dm (`src/renderer/src/dm`)
 
 The DM Screen: a React app around the Pixi `MapView`, the tool system, panels, dialogs, Library drawer, Combat
-Tracker, Turn banner and Detail window. It edits the Session only by dispatching commands.
+Tracker, Turn box and Detail window. It edits the Session only by dispatching commands.
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`).

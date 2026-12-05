@@ -64,7 +64,16 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
 /** The Player Screen's window, or a handle to null while it is Hidden. */
 export const playerBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
 
-/** Opens the Player Screen dialog from the top bar (unless it is open already) and returns it. */
+/** The Tool Rail's Effect Markers button; its title starts with the active Effect Marker tool's name ("Cone · …"). */
+export const effectMarkersButton = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Effect Markers', exact: true })
+
+/** Picks Sphere, Cone, Line or Cube from the Tool Rail's Effect Markers menu (ADR-0033). */
+export async function pickEffectMarkerTool(dm: Page, name: 'Sphere' | 'Cone' | 'Line' | 'Cube'): Promise<void> {
+  await effectMarkersButton(dm).click()
+  await dm.getByRole('menu', { name: 'Effect Markers' }).getByRole('menuitemradio', { name, exact: true }).click()
+}
+
+/** Opens the Player Screen dialog from the Tool Rail (unless it is open already) and returns it. */
 export async function playerScreenSettings(dm: Page): Promise<Locator> {
   const dialog = dm.getByRole('dialog', { name: 'Player Screen' })
   if (!(await dialog.isVisible())) await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
