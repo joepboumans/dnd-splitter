@@ -1,15 +1,22 @@
 /**
  * The Library's Custom Conditions (ADR-0025): the `customConditions` list in `library.json`, each `{ name,
- * description? }`, names unique ignoring case. Read leniently: an entry without a name is skipped. Changes take the
+ * description?, icon? }`, names unique ignoring case, and the `fiveEIcons` map of uploads replacing built-in 5e icons
+ * (ADR-0032). Read leniently: an entry without a name is skipped. Changes take the
  * file text and return the new text, keeping unknown fields; a bad change throws and nothing is written.
  */
-import { customConditionKey, type CustomCondition } from './conditions'
+import { conditionIconTargets, customConditionKey, FIVE_E_CONDITIONS, isFiveECondition, type CustomCondition, type FiveECondition } from './conditions'
 import { isRecord, parseLibrary } from './library'
 
 function readEntry(entry: unknown): CustomCondition | null {
   if (!isRecord(entry) || typeof entry.name !== 'string' || !entry.name.trim()) return null
   const description = typeof entry.description === 'string' ? entry.description.trim() : ''
-  return { name: entry.name.trim(), ...(description ? { description } : {}) }
+  const icon = isIconId(entry.icon) ? entry.icon : null
+  return { name: entry.name.trim(), ...(description ? { description } : {}), ...(icon ? { icon } : {}) }
+}
+
+/** A Condition Icon id as `conditionIconId` makes them; anything else (a path, say) is ignored. */
+export function isIconId(id: unknown): id is string {
+  return typeof id === 'string' && /^condition-icon-[0-9a-f]+-\d+$/.test(id)
 }
 
 /** The Library's Custom Conditions, in the file's order. A Library without the list has none. */
@@ -70,20 +77,62 @@ export function deleteCustomCondition(json: string, name: string): string {
 }
 
 /**
- * On opening a Project: adds each of its Custom Conditions whose name the Library lacks, without asking. A name the
- * Library has keeps the Library's description. Returns `json` itself when nothing is added.
+ * On opening a Project: adds each of its Custom Conditions whose name the Library lacks, without asking, with its icon.
+ * A name the Library has keeps the Library's description, and its icon (ADR-0032); one without an icon takes the
+ * Project's. `hasImage` says which of the Project's icons the caller can store. Returns `json` itself when nothing
+ * changes.
  */
-export function mergeCustomConditions(json: string, project: CustomCondition[]): string {
-  const known = new Set(readCustomConditions(json).map((c) => customConditionKey(c.name)))
-  const missing: CustomCondition[] = []
-  for (const c of project) {
-    const entry = readEntry(c)
-    if (!entry || known.has(customConditionKey(entry.name))) continue
-    known.add(customConditionKey(entry.name))
-    missing.push(entry)
-  }
-  if (!missing.length) return json
+export function mergeCustomConditions(json: string, project: CustomCondition[], hasImage: (icon: string) => boolean = () => false): string {
   const { root, list } = editable(json)
-  list.push(...missing)
+  let changed = false
+  for (const c of project) {
+    const read = readEntry(c)
+    if (!read) continue
+    const { icon, ...entry } = read
+    const usable = icon && hasImage(icon) ? { icon } : {}
+    const index = indexOf(list, entry.name)
+    if (index < 0) {
+      list.push({ ...entry, ...usable })
+      changed = true
+    } else if (usable.icon && !readEntry(list[index])!.icon) {
+      list[index] = { ...(list[index] as object), icon: usable.icon }
+      changed = true
+    }
+  }
+  return changed ? serialise(root) : json
+}
+
+/** Sets (or, with null, takes off) the icon of the Custom Condition called `name`. Throws when it is not listed. */
+export function setCustomConditionIcon(json: string, name: string, icon: string | null): string {
+  const { root, list } = editable(json)
+  const index = indexOf(list, name)
+  if (index < 0) throw new Error(`No Custom Condition called "${name}"`)
+  const { icon: _old, ...rest } = list[index] as Record<string, unknown>
+  list[index] = icon ? { ...rest, icon } : rest
   return serialise(root)
+}
+
+/** The DM's replacements for built-in 5e icons, by condition: the `fiveEIcons` map in `library.json`. */
+export function readFiveEIcons(json: string): Partial<Record<FiveECondition, string>> {
+  const map = (JSON.parse(json) as Record<string, unknown>).fiveEIcons
+  if (!isRecord(map)) return {}
+  return Object.fromEntries(FIVE_E_CONDITIONS.flatMap((c) => (isIconId(map[c]) ? [[c, map[c]]] : [])))
+}
+
+/** Sets (or, with null, takes off: "Back to built-in") the icon replacing a 5e condition's built-in one. */
+export function setFiveEIcon(json: string, condition: FiveECondition, icon: string | null): string {
+  if (!isFiveECondition(condition)) throw new Error(`No 5e condition ${condition}`)
+  const parsed = parseLibrary(json)
+  if (!parsed.ok) throw new Error(parsed.error)
+  const root = JSON.parse(json) as Record<string, unknown>
+  const map = isRecord(root.fiveEIcons) ? { ...root.fiveEIcons } : {}
+  if (icon) map[condition] = icon
+  else delete map[condition]
+  root.fiveEIcons = map
+  return serialise(root)
+}
+
+/** Every icon id the Library's Custom Conditions and 5e replacements name. */
+export function conditionIconsInUse(json: string): Set<string> {
+  return new Set(conditionIconTargets(readCustomConditions(json), readFiveEIcons(json)).map(({ icon }) => icon))
 }

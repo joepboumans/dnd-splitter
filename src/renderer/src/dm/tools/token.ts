@@ -48,6 +48,13 @@ export function placeTokenTool(ctx: ToolContext): MapTool {
   }
 }
 
+/** Every Token under a point, top-most first, each at least a few screen pixels wide so a Tiny one is easy to hit. */
+export function tokensAt(ctx: ToolContext, p: Point): TokenView[] {
+  const minRadius = 6 * ctx.screenPx()
+  const tokens = [...(ctx.model().tokens ?? [])].reverse()
+  return tokens.filter((t) => Math.hypot(p.x - t.centre.x, p.y - t.centre.y) <= Math.max(t.diameterPx / 2, minRadius))
+}
+
 /** Dragging a Token in the Select tool: a drag moves it, and a click leaves it where it is. */
 export class TokenDrag {
   private gesture: { token: TokenView; press: PointerInput; at: Point; shift: boolean; dragged: boolean } | null = null
@@ -56,13 +63,6 @@ export class TokenDrag {
 
   get active(): boolean {
     return !!this.gesture
-  }
-
-  /** Every Token under a point, top-most first, each at least a few screen pixels wide so a Tiny one is easy to hit. */
-  tokensAt(p: Point): TokenView[] {
-    const minRadius = 6 * this.ctx.screenPx()
-    const tokens = [...(this.ctx.model().tokens ?? [])].reverse()
-    return tokens.filter((t) => Math.hypot(p.x - t.centre.x, p.y - t.centre.y) <= Math.max(t.diameterPx / 2, minRadius))
   }
 
   /** Starts dragging a Token, pressed at `input`. */

@@ -46,6 +46,3 @@ export function stripCards({ combatants, groups }: Pick<TurnOrderStripView, 'com
   }
   return cards
 }
-
-/** Whose turn a Condition on a Strip card ends on when players have not seen that Combatant (ADR-0027). */
-export const UNSEEN_WHOSE = '?'

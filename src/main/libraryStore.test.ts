@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
@@ -8,7 +8,9 @@ import { fivetools } from '../core/converters/fivetools'
 import { improvedInitiative } from '../core/converters/improvedInitiative'
 import { open5e } from '../core/converters/open5e'
 import { aboleth, CC_BY, creaturePage, documentRecord, emberImp, recordedOpen5e } from '../core/converters/open5eV2Fixtures'
-import { ensureLibraryFolder, LibraryStore, readPickedFile } from './libraryStore'
+import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { conditionIconId } from '../core/conditions'
+import { fakeWebp } from '../core/testing'
 
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }
 /** The smallest file that looks like a WebP to the store. */
@@ -41,7 +43,7 @@ describe('LibraryStore', () => {
   it('sets up an empty Library in an empty folder, and leaves an existing one alone', () => {
     const fresh = join(folder, 'new')
     ensureLibraryFolder(fresh)
-    expect(new LibraryStore(fresh).load()).toEqual({ folder: fresh, error: null, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [], customConditions: [], lairActions: [], lairActionErrors: [] })
+    expect(new LibraryStore(fresh).load()).toEqual({ folder: fresh, error: null, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [], customConditions: [], fiveEIcons: {}, lairActions: [], lairActionErrors: [] })
 
     write([goblin])
     ensureLibraryFolder(folder)
@@ -250,6 +252,97 @@ describe('LibraryStore', () => {
 
       store.mergeCustomConditions([{ name: 'Hexed', description: 'Project text' }, { name: 'Marked' }])
       expect(store.load().customConditions).toEqual([{ name: 'Hexed', description: 'Library text' }, { name: 'Marked' }])
+    })
+  })
+
+  describe('Condition Icons (ADR-0032)', () => {
+    const HEX = fakeWebp(128, 128, 1)
+    const OTHER = fakeWebp(128, 128, 2)
+    const iconFiles = () => (existsSync(join(folder, 'condition-icons')) ? readdirSync(join(folder, 'condition-icons')).sort() : [])
+
+    it("stores a Custom Condition's icon and a 5e replacement next to the Token Images, and hands them to the Session", () => {
+      write([goblin], { customConditions: [{ name: 'Hexed' }] })
+      const store = new LibraryStore(folder)
+      store.setConditionIcon({ kind: 'custom', name: 'hexed' }, HEX)
+      store.setConditionIcon({ kind: '5e', condition: 'prone' }, OTHER)
+
+      expect(store.load()).toMatchObject({ customConditions: [{ name: 'Hexed', icon: conditionIconId(HEX) }], fiveEIcons: { prone: conditionIconId(OTHER) } })
+      expect(iconFiles()).toEqual([`${conditionIconId(HEX)}.webp`, `${conditionIconId(OTHER)}.webp`].sort())
+      expect(store.conditionIcons()).toEqual([
+        { target: { kind: 'custom', name: 'Hexed' }, image: HEX },
+        { target: { kind: '5e', condition: 'prone' }, image: OTHER },
+      ])
+    })
+
+    it('replaces and removes an icon, deleting its image once nothing uses it', () => {
+      write([goblin], { customConditions: [{ name: 'Hexed' }, { name: 'Marked' }] })
+      const store = new LibraryStore(folder)
+      store.setConditionIcon({ kind: 'custom', name: 'Hexed' }, HEX)
+      store.setConditionIcon({ kind: 'custom', name: 'Marked' }, HEX)
+      store.setConditionIcon({ kind: 'custom', name: 'Hexed' }, OTHER)
+      expect(iconFiles()).toEqual([`${conditionIconId(HEX)}.webp`, `${conditionIconId(OTHER)}.webp`].sort())
+
+      store.setConditionIcon({ kind: 'custom', name: 'Marked' }, null)
+      expect(iconFiles()).toEqual([`${conditionIconId(OTHER)}.webp`])
+      expect(store.load().customConditions).toEqual([{ name: 'Hexed', icon: conditionIconId(OTHER) }, { name: 'Marked' }])
+    })
+
+    it('goes back to the built-in 5e icon', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      store.setConditionIcon({ kind: '5e', condition: 'prone' }, HEX)
+      store.setConditionIcon({ kind: '5e', condition: 'prone' }, null)
+      expect(store.load().fiveEIcons).toEqual({})
+      expect(iconFiles()).toEqual([])
+    })
+
+    it("drops a Custom Condition's image when its × takes it off the list", () => {
+      write([goblin], { customConditions: [{ name: 'Hexed' }] })
+      const store = new LibraryStore(folder)
+      store.setConditionIcon({ kind: 'custom', name: 'Hexed' }, HEX)
+      store.deleteCustomCondition('Hexed')
+      expect(iconFiles()).toEqual([])
+    })
+
+    it('refuses an icon for a Custom Condition it does not list, or one that is not WebP', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      expect(() => store.setConditionIcon({ kind: 'custom', name: 'Hexed' }, HEX)).toThrow(/No Custom Condition/)
+      expect(() => store.setConditionIcon({ kind: '5e', condition: 'prone' }, PNG)).toThrow(/WebP/)
+      expect(iconFiles()).toEqual([])
+    })
+
+    it("takes in an opened Project's Custom Condition images the Library lacks, keeping its own where it has one", () => {
+      write([goblin], { customConditions: [{ name: 'Hexed', icon: conditionIconId(HEX) }, { name: 'Blessed' }] })
+      mkdirSync(join(folder, 'condition-icons'))
+      writeFileSync(join(folder, 'condition-icons', `${conditionIconId(HEX)}.webp`), HEX)
+      const store = new LibraryStore(folder)
+      const project = new Map([[conditionIconId(OTHER), OTHER]])
+      store.mergeCustomConditions(
+        [
+          { name: 'Hexed', icon: conditionIconId(OTHER) },
+          { name: 'Blessed', icon: conditionIconId(OTHER) },
+          { name: 'Marked', icon: conditionIconId(OTHER) },
+        ],
+        (id) => project.get(id) ?? null,
+      )
+
+      expect(store.load().customConditions).toEqual([
+        { name: 'Hexed', icon: conditionIconId(HEX) },
+        { name: 'Blessed', icon: conditionIconId(OTHER) },
+        { name: 'Marked', icon: conditionIconId(OTHER) },
+      ])
+      expect(readFileSync(join(folder, 'condition-icons', `${conditionIconId(OTHER)}.webp`))).toEqual(Buffer.from(OTHER))
+    })
+
+    it('reads an uploaded source up to 25 MB, and refuses a larger one', () => {
+      const small = join(folder, 'hex.png')
+      writeFileSync(small, PNG)
+      expect(readConditionIconSource(small)).toEqual(PNG)
+      const big = join(folder, 'big.png')
+      writeFileSync(big, '')
+      truncateSync(big, 25 * 1024 * 1024 + 1)
+      expect(() => readConditionIconSource(big)).toThrow(/over 25 MB/)
     })
   })
 

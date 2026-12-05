@@ -8,6 +8,12 @@ _Amended by ADR-0025: players also see Custom Conditions; free-text tags stay hi
 
 _Amended by ADR-0031: lair actions can also be added from Lair Actions kept in the Library._
 
+_Amended by ADR-0032: Tokens show a Condition Icon for each Condition players see, on both screens, in place of the DM Screen's Condition dots ("Token marks" below)._
+
+_Amended by [#194](https://github.com/joepboumans/dnd-splitter/issues/194): a monster's Token shows Wounds for its Health Description, Hurt included, on both screens, in place of the Bloodied and Looking Rough marks; Dead keeps its cross ("Token marks" below)._
+
+_Amended by [#192](https://github.com/joepboumans/dnd-splitter/issues/192): a Concentrating Combatant's Token shows the Concentration ring on both screens ("Token marks" below)._
+
 The combat tracker lives in the DM Screen's right panel while combat is active, and every tracker change reaches the
 Player Screen at once, without Send: the Turn Order Strip, whose turn it is, Health Descriptions, Conditions and Effect
 Markers placed from a Stat Block. Combat moves fast and players watch the strip to know when they're up, so a Send after

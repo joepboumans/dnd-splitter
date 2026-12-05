@@ -5,6 +5,7 @@ import { cornersTool } from './corners'
 import { effectMarkerTool } from './effectMarker'
 import { fogTool } from './fog'
 import { pathTool } from './path'
+import { pingTool } from './ping'
 import { polygonTool } from './polygon'
 import { mapPiecesTool } from './mapPieces'
 import { isMarkerTool, type Tool } from './rail'
@@ -16,6 +17,7 @@ import { viewportTool } from './viewport'
 export type { MapTool, MapViewCallbacks, MovingToken, Placing, Preview, ToolContext } from './context'
 export { pastDragThreshold } from './context'
 export { markersAsDragged } from './markerDrag'
+export { pingAt } from './ping'
 
 /** A fresh Tool, with nothing in progress, for the DM's pick on the tool rail. */
 export function createTool(tool: Tool, ctx: ToolContext): MapTool {
@@ -27,6 +29,8 @@ export function createTool(tool: Tool, ctx: ToolContext): MapTool {
       return viewportTool(ctx)
     case 'path':
       return pathTool(ctx)
+    case 'ping':
+      return pingTool(ctx)
     case 'polygon':
       return polygonTool(ctx)
     case 'rectangle':

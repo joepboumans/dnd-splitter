@@ -12,6 +12,7 @@ import {
   creatureType,
   emptyLibraryJson,
   formatBonus,
+  centredSquare,
   fitWithin,
   imageNeedsPreparing,
   parseLibrary,
@@ -200,6 +201,13 @@ describe('Token Images in the Library', () => {
     expect(fitWithin(2048, 1024)).toEqual({ width: 512, height: 256 })
     expect(fitWithin(300, 900)).toEqual({ width: 171, height: 512 })
     expect(fitWithin(200, 100)).toEqual({ width: 200, height: 100 })
+  })
+
+  it('crops a Condition Icon to a centred square and shrinks it to 128 px (ADR-0032)', () => {
+    expect(centredSquare(300, 200)).toEqual({ sx: 50, sy: 0, side: 200, size: 128 })
+    expect(centredSquare(1000, 3000)).toEqual({ sx: 0, sy: 1000, side: 1000, size: 128 })
+    // A small image is cropped but never enlarged.
+    expect(centredSquare(64, 100)).toEqual({ sx: 0, sy: 18, side: 64, size: 64 })
   })
 })
 

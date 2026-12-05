@@ -2,9 +2,11 @@ import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, X } f
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { activeFilterCount, filterStatBlocks, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
 import type { SpellFilters } from '../../../core/spells'
+import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch, LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
+import { LibraryConditionsTab } from './LibraryConditionsTab'
 import { LibraryLairActionsTab } from './LibraryLairActionsTab'
 import { LibrarySpellsTab } from './LibrarySpellsTab'
 import { StatBlockEditor } from './StatBlockEditor'
@@ -17,18 +19,19 @@ import { prepareTokenImage } from './tokenImage'
 const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
 /** The Library drawer's tabs (ADR-0031); it reopens on the last one used until the app restarts. */
-export type LibraryTab = 'statBlocks' | 'spells' | 'lairActions'
+export type LibraryTab = 'statBlocks' | 'spells' | 'lairActions' | 'conditions'
 const TABS: { tab: LibraryTab; label: string }[] = [
   { tab: 'statBlocks', label: 'Stat Blocks' },
   { tab: 'spells', label: 'Spells' },
   { tab: 'lairActions', label: 'Lair Actions' },
+  { tab: 'conditions', label: 'Conditions' },
 ]
 
 /**
  * The Library (ADR-0011) in a drawer on the right of the DM Screen, over the right panel (ADR-0015), so placed Tokens
  * show up in the Combat Tracker as they land, with Reload and the choice of folder. Its tabs (ADR-0031): the Stat
  * Blocks, where Place starts placing Tokens of one on the Map; every Spell, where Place starts placing one; and the
- * Lair Actions, which Add to Lair copies into the Project.
+ * Lair Actions, which Add to Lair copies into the Project; and the Conditions, with their Condition Icons (ADR-0032).
  */
 export function LibraryDrawer({
   onClose,
@@ -42,6 +45,7 @@ export function LibraryDrawer({
   casterName,
   onPlaceSpell,
   dispatch,
+  fiveEIcons,
   onPlace,
   onLibraryChange,
   placingId,
@@ -58,6 +62,7 @@ export function LibraryDrawer({
   casterName: string | null
   onPlaceSpell: (spell: Spell) => void
   dispatch: Dispatch
+  fiveEIcons: DmScreenModel['fiveEIcons']
   /** The Library filters, held by the DM Screen so they survive closing the drawer (ADR-0023). */
   filters: LibraryFilters
   onFiltersChange: (filters: LibraryFilters) => void
@@ -221,6 +226,9 @@ export function LibraryDrawer({
         )}
         {library && !library.error && tab === 'lairActions' && (
           <LibraryLairActionsTab library={library} dispatch={dispatch} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
+        )}
+        {library && !library.error && tab === 'conditions' && (
+          <LibraryConditionsTab library={library} fiveEIcons={fiveEIcons} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
         )}
         {library && !library.error && tab === 'statBlocks' && (
           <>

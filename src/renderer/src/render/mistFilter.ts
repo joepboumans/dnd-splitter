@@ -1,8 +1,10 @@
 import { defaultFilterVert, Filter, GlProgram, UniformGroup } from 'pixi.js'
+import { noiseGlsl } from './noise'
 
 // Animated dark mist. The input's alpha says where Fog is (1 = fully covered); the output is opaque there,
-// so nothing underneath ever shows through to players.
-const fragment = /* glsl */ `
+// so nothing underneath ever shows through to players. Without the version line Pixi compiles it as GLSL ES 1.00, which
+// has no uint.
+const fragment = /* glsl */ `#version 300 es
 in vec2 vTextureCoord;
 out vec4 finalColor;
 
@@ -10,19 +12,7 @@ uniform sampler2D uTexture;
 uniform float uTime;
 uniform float uNoiseScale;
 
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-
+${noiseGlsl}
 float fbm(vec2 p) {
   float v = 0.0;
   float a = 0.5;
@@ -36,6 +26,10 @@ float fbm(vec2 p) {
 
 void main() {
   float cover = texture(uTexture, vTextureCoord).a;
+  if (cover <= 0.0) {
+    finalColor = vec4(0.0);
+    return;
+  }
   // Screen-space noise. Don't redeclare the vertex stage's uniforms here: a precision mismatch fails linking.
   vec2 pos = gl_FragCoord.xy / uNoiseScale;
   float t = uTime * 0.04;
@@ -51,8 +45,10 @@ void main() {
 export class MistFilter extends Filter {
   constructor() {
     super({
+      // Pixel for pixel, also on a screen with more than one to a CSS pixel, so the Fog does not bleed out when enlarged.
+      resolution: 'inherit',
       // Full precision: Pixi compiles filters at mediump by default, and on GPUs that honour it (16-bit floats) the
-      // noise hash below overflows and loses its fraction, so the mist breaks into flat, axis-aligned blocks.
+      // noise loses its fraction, so the mist breaks into flat, axis-aligned blocks.
       // WebGL2 guarantees highp in fragment shaders.
       glProgram: GlProgram.from({ vertex: defaultFilterVert, fragment, name: 'mist-filter', preferredFragmentPrecision: 'highp' }),
       resources: {

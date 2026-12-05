@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
 import { STRIP_SIZES } from '../../../core/stripSize'
 import { STRIP_EDGES, stripEdgeOf } from '../../../core/turnOrderStrip'
@@ -7,18 +8,17 @@ import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 import type { HelpSection } from './help'
-import { NumberField } from './fields'
+import { NumberField, RangeField } from './fields'
 import { rowDragOn } from './rowDrag'
 import { saveStatusText } from './saveStatus'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
-/** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
-export function Dialog({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+/** Esc closes what is open, without also reaching the DM Screen's own shortcuts. */
+export function useEscape(onClose: () => void) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
-    // Capture phase, so Esc closes the dialog without also reaching the DM Screen's own shortcuts. During a row drag
-    // (ADR-0018) Esc cancels the drag instead.
+    // Capture phase, so it runs before the shortcuts. During a row drag (ADR-0018) Esc cancels the drag instead.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || rowDragOn()) return
       e.stopPropagation()
@@ -27,6 +27,11 @@ export function Dialog({ title, onClose, children, className }: { title: string;
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
+}
+
+/** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
+export function Dialog({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+  useEscape(onClose)
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-label={title}>
@@ -147,14 +152,19 @@ export function PlayerScreenDialog({
   model,
   status,
   dispatch,
+  onFogEdge,
   onClose,
 }: {
   model: DmScreenModel
   status: AppStatus | null
   dispatch: Dispatch
+  /** Opens the Fog Edge and Backdrop menu instead. */
+  onFogEdge: () => void
   onClose: () => void
 }) {
   const { display, gridOverlay } = model
+  const iconSize = display.conditionIconSize ?? CONDITION_ICON_SIZE.default
+  const setIconSize = (size: number) => size !== iconSize && dispatch({ type: 'setDisplay', conditionIconSize: size })
   const unit = status?.diagonalUnit ?? 'in'
   const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
@@ -276,6 +286,17 @@ export function PlayerScreenDialog({
           ))}
         </div>
       </div>
+      <RangeField
+        label="Condition Icon size"
+        title="The least a Condition Icon on a Token is across, as a share of a Square. Large and bigger Tokens draw theirs bigger anyway. Lower it if icons cover neighbouring Tokens in a crowded fight."
+        value={iconSize}
+        text={`${iconSize.toFixed(2)} Square`}
+        min={CONDITION_ICON_SIZE.min}
+        max={CONDITION_ICON_SIZE.max}
+        step={CONDITION_ICON_SIZE.step}
+        onInput={setIconSize}
+        onCommit={setIconSize}
+      />
       <label className="check">
         <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />
         Grid on DM Screen
@@ -284,6 +305,9 @@ export function PlayerScreenDialog({
         <input type="checkbox" checked={gridOverlay.player} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'player', visible: e.target.checked })} />
         Grid on Player Screen
       </label>
+      <button disabled={!model.map} onClick={onFogEdge} title="How the Fog ends along Areas and Clearings on this Map, and the Backdrop colour. Players see changes after Send.">
+        Fog Edge and Backdrop…
+      </button>
     </Dialog>
   )
 }

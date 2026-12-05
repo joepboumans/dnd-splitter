@@ -17,7 +17,7 @@ Whether the Player Screen is Hidden (not open, as at startup), Windowed (a norma
 _Avoid_: Open/closed, visible
 
 **Send**:
-Making the Player Screen show the DM Screen's current state. Apart from Effect Markers, the Player Screen changes at no other time.
+Making the Player Screen show the DM Screen's current state. Apart from Effect Markers and Pings, the Player Screen changes at no other time.
 _Avoid_: Push, sync, update player view
 
 **Unsent Changes**:
@@ -127,9 +127,9 @@ _Avoid_: Hole, painted fog, explored area, revealed patch
 The animated dark mist covering every part of the Map that is in neither a revealed Area nor a Clearing. It is opaque on the Player Screen and a translucent tint on the DM Screen.
 _Avoid_: Fog of war, mask, black-out
 
-**Soft Edge**:
-The narrow band along the edge of an Area or a Clearing where the Fog thins out instead of stopping at a hard line.
-_Avoid_: Feather, blur, glow, fade (the reveal animation)
+**Fog Edge**:
+How the Fog ends along an Area or a Clearing that players see. It only ever reaches inward, over what is revealed, and never thins the Fog over hidden Map (ADR-0033). Each Map has its own, made of a style (**Plain**, **Ragged**, **Curling mist** or **Tendrils**), a softness that applies to every style, a reach, a speed for the styles that move, and a density for Tendrils; it waits for Send. It is only a look: what players count as seeing follows the outlines of Areas and Clearings. The Map edge has none.
+_Avoid_: Soft Edge (its old name), feather, blur, glow, fade (the reveal animation)
 
 ## Tokens
 
@@ -148,7 +148,7 @@ _Avoid_: Portrait, avatar, artwork
 **Ping**:
 A short animation the DM sets off on a Token or any point of the Map to draw the table's eye to it. It shows on both
 screens at once, without Send, and is never saved. Players see it only where they could see a Token there: never on a
-hidden or Fogged Token or point.
+hidden or Fogged Token or point, and not while the open Map is not the shown one.
 _Avoid_: Highlight, flash, beacon
 
 **Path**:
@@ -263,20 +263,21 @@ unless the DM hides that monster's Health Description.
 _Avoid_: Damage marks, health status, battle damage
 
 **Condition**:
-One of the 15 5e conditions, a Custom Condition or a tag, on a Combatant. It can end at the start or end of a chosen
+One of the 15 5e conditions, a Custom Condition or a Tag, on a Combatant. It can end at the start or end of a chosen
 Combatant's turn after a number of Rounds; until then it shows how many of those turns are left. Players see the 5e
-conditions and Custom Conditions on the Combatants they can see, never tags.
+conditions and Custom Conditions on the Combatants they can see, never Tags.
 _Avoid_: Status, effect, buff
 
 **Custom Condition**:
 A Condition the DM names, with an optional one-line description, that players see. Once used it is kept for reuse in
-every Project, and a Project carries the ones it uses. The DM can give it a Condition Icon from an image.
+every Project, and a Project carries the ones it uses. The DM can delete it from the Library; chips already on Combatants stay. The DM can give it a Condition Icon from an image.
 _Avoid_: Custom status, homebrew condition
 
 **Condition Icon**:
 The small picture for one of a Combatant's Conditions, drawn on its Token, and next to the Condition's name on its Turn Order Strip card, during Combat. Each 5e condition has a built-in one, which the DM
 can replace with an image; a Custom Condition has the image the DM uploaded for it, if any. Players see the Condition Icons of the 5e conditions and
-Custom Conditions on Tokens they can see and on the Strip; a Tag never has one.
+Custom Conditions on Tokens they can see and on the Strip; a Tag never has one. On a Token it is never smaller than the
+Condition Icon size the DM sets for the Project, a share of a Square.
 _Avoid_: Condition marker, status icon, badge
 
 **Tag**:

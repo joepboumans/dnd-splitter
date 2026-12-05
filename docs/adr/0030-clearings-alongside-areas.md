@@ -17,7 +17,7 @@ now also clear Fog by hand, making **Clearings**, without setting up any Area.
 - **Per Map** (ADR-0029), and **wait for Send** like Reveal State (ADR-0006): they are Unsent Changes, and Revert
   restores them.
 - **Tokens**: a Token is seen when any part of it overlaps a revealed Area or a Clearing (extends ADR-0016).
-- **Soft Edge** like Areas.
+- **Soft Edge** like Areas. (ADR-0033: now the **Fog Edge**, still the same for both.)
 - **Tools**: one Fog tool (key F) with two modes, switched by pressing F again: **Fog rectangle** (default, snaps to
   the Grid) and **Fog brush** (round, always Off-Grid). Drag clears; Shift+drag fogs back; Fog everything removes all
   Clearings on the open Map. Decided by prototype in [#180](https://github.com/joepboumans/dnd-splitter/issues/180).

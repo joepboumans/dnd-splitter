@@ -4,6 +4,11 @@ export interface ImageInfo {
   height: number
 }
 
+/** Whether `bytes` start like a WebP file, as prepared Token Images and Condition Icons must. */
+export function isWebp(bytes: Uint8Array): boolean {
+  return bytes.length > 12 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP'
+}
+
 /** Reads the type and pixel size from a PNG, JPEG or WebP header. */
 export function readImageInfo(bytes: Uint8Array): ImageInfo {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)

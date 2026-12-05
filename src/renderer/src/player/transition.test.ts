@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_FOG_EDGE } from '../../../core/fogEdge'
 import type { EffectMarkerView, PlayerScreenModel, PlayerTokenView, Point } from '../../../core/types'
 import { MarkerFades, snapsOnReceive, TokenGlides, ViewportTransition } from './transition'
 
@@ -146,12 +147,14 @@ function model(imageId: string, display: Partial<PlayerScreenModel['display']> =
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080, squarePx: 40, scale: 0.5, ...display },
     areas: [],
     clearings: [],
+    fogEdge: DEFAULT_FOG_EDGE,
     tokens: [],
     effectMarkers: [],
     gridOverlay: false,
     backdropColour: null,
     combat: null,
     combatConditions: {},
+    pings: [],
   }
 }
 

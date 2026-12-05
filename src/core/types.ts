@@ -49,6 +49,21 @@ export type ClearingStroke = { op: 'clear' | 'fog' } & (
   | { kind: 'circle'; centre: Point; radius: number }
 )
 
+export type FogEdgeStyle = 'plain' | 'ragged' | 'curling' | 'tendrils'
+
+/** How the Fog ends along a Map's Areas and Clearings (ADR-0033); see `FOG_EDGE_RANGES` for the numbers. */
+export interface FogEdge {
+  style: FogEdgeStyle
+  /** How far the Fog thins out over, in Squares; every style has it. */
+  softness: number
+  /** How much further in than that the style's shape goes, in Squares; Plain has none. */
+  reach: number
+  /** How fast Curling mist and Tendrils move; 0 stands still. */
+  speed: number
+  /** How many wisps Tendrils has. */
+  density: number
+}
+
 export type EffectKind = 'sphere' | 'cone' | 'line' | 'cube'
 
 export interface EffectMarkerInput {
@@ -177,6 +192,8 @@ export type Command =
   | { type: 'addClearingStroke'; stroke: ClearingStroke }
   /** Fog everything: removes every Clearing on the open Map. Revealed Areas stay revealed. */
   | { type: 'fogEverything' }
+  /** Changes the open Map's Fog Edge; numbers are kept in range, and a new style sets its own reach. */
+  | { type: 'setFogEdge'; changes: Partial<FogEdge> }
   | { type: 'addEffectMarker'; marker: EffectMarkerInput }
   | { type: 'updateEffectMarker'; markerId: string; changes: EffectMarkerChanges }
   | { type: 'removeEffectMarker'; markerId: string }
@@ -185,6 +202,11 @@ export type Command =
    * add/updateEffectMarker, or any other change to Effect Markers, also stops showing it.
    */
   | { type: 'showInProgressEffectMarker'; inProgress: InProgressEffectMarker | null }
+  /**
+   * Pings a Token or a point of the open Map (Map pixels, unsnapped): live on both screens, without Send, for
+   * `PING_MS`. Never saved and never undone. A new Ping on a Token replaces the one already running on it.
+   */
+  | { type: 'ping'; target: PingTarget }
   /**
    * Places a Token from a Stat Block (ADR-0010), copying the Stat Block and its Token Image (WebP bytes) into the
    * Project. `at` is snapped to the centre of the Square, or of the 2x2, 3x3 or 4x4 block it covers, unless
@@ -228,7 +250,7 @@ export type Command =
   | { type: 'zoomPlayerViewport'; zoom: number }
   /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
   | { type: 'fitPlayerViewportToMap' }
-  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize }
+  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize; conditionIconSize?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
   /**
    * A Spell was placed from the Spell search (ADR-0022): it goes first in the Project's Recent Spells, which keep the
@@ -442,23 +464,32 @@ export interface PlayerTokenView {
   path?: Point[]
 }
 
-/** The Health Descriptions players see as a mark on a Token. Healthy and Hurt show nothing. */
-export type HealthMark = Extract<HealthDescription, 'Bloodied' | 'Looking Rough' | 'Dead'>
+/** The Health Descriptions a Token shows as Wounds (and, at Dead, the cross). Healthy shows nothing. */
+export type HealthMark = Exclude<HealthDescription, 'Healthy'>
 
 /** What a Combatant's Token shows players: whose turn it is, and its health unless the DM hid it. */
 export interface TokenMarks {
   /** In the turn being taken. */
   active: boolean
   health: HealthMark | null
-  /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
+  /** Set while it is Concentrating: a ring with the word CONCENTRATION, never the spell or its duration. */
   concentrating?: true
+  /** Its 5e and Custom Conditions, in the order added, one Condition Icon each (#193); never a Tag. Unset when none. */
+  conditions?: TokenConditionMark[]
 }
 
-/** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
+/**
+ * A Condition Icon on a Token: a 5e or Custom Condition with its turns left, and `icon`, the id of the uploaded image
+ * drawn for it (a Custom Condition's, or one replacing a built-in icon; ADR-0032). Unset: the built-in icon, or for a
+ * Custom Condition without an image, its first two letters.
+ */
+export type TokenConditionMark = PlayerConditionView & { icon?: string }
+
+/** What a Combatant's Token shows the DM: the HP ring too, and its health even when hidden from players. */
 export interface DmTokenMarks extends TokenMarks {
   hp: Hp
-  /** Its Conditions' labels, 5e ones and tags: one dot each. */
-  conditions: string[]
+  /** As players see them, on every Combatant's Token: Tags never appear on Tokens. */
+  conditions: TokenConditionMark[]
 }
 
 /** A Token as the DM Screen shows it. */
@@ -658,6 +689,8 @@ export interface DisplaySettings {
   stripFlipped?: boolean
   /** How many times bigger the Turn Order Strip is drawn, on top of Table Scale; unset means 1. */
   stripSize?: StripSize
+  /** The least a Condition Icon's diameter is on a Token, as a share of a Square (#206); unset means 0.40. */
+  conditionIconSize?: number
 }
 
 export type { StripSize }
@@ -678,8 +711,8 @@ export interface StripCombatantView {
   /** A Dead monster, greyed until the DM removes it. */
   dead: boolean
   /**
-   * The 5e conditions and the Custom Conditions players see (ADR-0025), each written out as one line with when it ends
-   * (ADR-0027); never free-text tags.
+   * The 5e conditions and the Custom Conditions players see (ADR-0025), each one line: its Condition Icon, name and
+   * turns left (ADR-0032); never free-text tags.
    */
   conditions: StripConditionView[]
   /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
@@ -693,14 +726,10 @@ export interface StripCombatantView {
 }
 
 /**
- * A Condition on a Turn Order Strip card: "☠ Poisoned · 2 end Tom". `ends` says at the start or end of whose turn it
- * ends: `whose` is the name players see of that Combatant, null when it is the card's own turn (its own, or its Group's),
- * and "?" (`UNSEEN_WHOSE`) for one players have not seen. Both null without a duration.
+ * A Condition on a Turn Order Strip card, "☠ Poisoned · 2" (ADR-0032): what its Condition Icon needs, as on Tokens, and
+ * its turns left. When and on whose turn it ends stay on the DM Screen.
  */
-export type StripConditionView = PlayerCondition & {
-  turnsLeft: number | null
-  ends: { at: TurnEdge; whose: string | null } | null
-}
+export type StripConditionView = TokenConditionMark
 
 /** A Group on the Turn Order Strip, drawn as one card (ADR-0015). */
 export interface StripGroupView {
@@ -725,6 +754,16 @@ export interface TurnOrderStripView {
   groups: StripGroupView[]
 }
 
+/** What a Ping draws the eye to: a Token, or a point of the Map in Map pixels. */
+export type PingTarget = { tokenId: string } | { point: Point }
+
+/** A running Ping. `startedAt` is a wall-clock time in ms (`Date.now()`); the renderers animate from it. */
+export interface PingView {
+  id: string
+  target: PingTarget
+  startedAt: number
+}
+
 export interface PlayerScreenModel {
   map: MapInfo | null
   calibration: Calibration
@@ -742,6 +781,7 @@ export interface PlayerScreenModel {
   areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][] }[]
   /** The Clearings as last Sent, as strokes to replay in order (ADR-0030); clear on top of whatever the Areas leave. */
   clearings: ClearingStroke[]
+  fogEdge: FogEdge
   /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area or a Clearing (ADR-0016, ADR-0030). */
   tokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
@@ -756,6 +796,8 @@ export interface PlayerScreenModel {
    * Combat.
    */
   combatConditions: Record<string, PlayerConditionView[]>
+  /** The running Pings players could see: on a Token in `tokens`, or a point inside a revealed Area or a Clearing. */
+  pings: PingView[]
 }
 
 /** A 5e or Custom Condition players see, with its turns left as the DM sees it (null without a duration). */
@@ -794,8 +836,11 @@ export interface DmScreenModel {
   areas: AreaView[]
   /** The open Map's Clearings as strokes to replay in order (ADR-0030). */
   clearings: ClearingStroke[]
+  fogEdge: FogEdge
   tokens: TokenView[]
   effectMarkers: EffectMarkerView[]
+  /** The running Pings on the open Map, each with whether players see it too (else it is drawn grey). */
+  pings: (PingView & { seenByPlayers: boolean })[]
   viewport: PlayerViewportView
   playerZoom: {
     /** The Player Zoom players see now, or null before the first Send. */
@@ -816,6 +861,8 @@ export interface DmScreenModel {
   lairActions: LairActionView[]
   /** The names of the Spells most recently placed from the Spell search in this Project, most recent first (ADR-0022). */
   recentSpells: string[]
+  /** The uploaded Condition Icons drawn in place of built-in ones now, the Library's or the Project's (ADR-0032). */
+  fiveEIcons: Partial<Record<FiveECondition, string>>
   /** The Map Piece images the Session has no pixels for yet; the DM Screen then provides them (provideMapPixels). */
   mapPixelsNeeded: string[]
   canUndo: boolean
@@ -841,6 +888,7 @@ export interface UnsentChanges {
   removedTokens: number
   /** The Clearings (ADR-0030): any stroke added, or Fog everything; one change. */
   clearings: boolean
+  fogEdge: boolean
   /** The Grid, or a Map Piece's Calibration. */
   calibration: boolean
   /** Map Pieces added, moved, turned, reordered or removed: one change. */

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CircleQuestionMark, CloudFog, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Ruler, Scan, Shapes, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { CircleQuestionMark, CloudFog, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Radio, Ruler, Scan, Shapes, Square, VectorSquare, type LucideIcon } from 'lucide-react'
 import { isFogTool, isMarkerTool, MARKER_ICONS, MARKER_NAMES, nameWithShortcut, RAIL_GROUPS, type Tool, type ToolInfo } from './tools/rail'
 import { RailMenu } from './RailMenu'
 
@@ -7,6 +7,7 @@ const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,
   viewport: Scan,
   path: Footprints,
+  ping: Radio,
   polygon: Pentagon,
   rectangle: Square,
   corners: VectorSquare,

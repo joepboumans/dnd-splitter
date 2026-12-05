@@ -170,3 +170,19 @@ export async function mapFollowed(dm: Page): Promise<void> {
 export async function settled(page: Page): Promise<void> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
 }
+
+/** Opens the Conditions box for `name` from its Detail window's + Condition…, or from `opener`, and returns the box. */
+export async function openConditionsBox(dm: Page, name: string, opener?: Locator): Promise<Locator> {
+  await (opener ?? dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: '+ Condition…' })).click()
+  const box = dm.getByRole('dialog', { name: `Add a Condition to ${name}` })
+  await expect(box).toBeVisible()
+  return box
+}
+
+/** Puts the Conditions box's entry `entry` on `name` until taken off, through its Detail window. */
+export async function putCondition(dm: Page, name: string, entry: string): Promise<void> {
+  const box = await openConditionsBox(dm, name)
+  await box.getByRole('listbox', { name: 'Conditions to choose from' }).getByRole('option', { name: entry, exact: true }).click()
+  await box.getByRole('button', { name: `Put on ${name}` }).click()
+  await expect(box).toHaveCount(0)
+}

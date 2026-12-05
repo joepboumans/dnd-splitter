@@ -1,7 +1,8 @@
 // How a Turn Order Strip card looks (ADR-0027): the colour of its side, its health fill, the health flash and its
-// Condition lines. Pure, so the Strip's DOM code only has to apply them.
+// Condition lines (ADR-0032). Pure, so the Strip's DOM code only has to apply them.
 import { DEFAULT_PC_COLOUR, type HealthDescription } from '../../../core/combat'
-import { fiveELabel, type FiveECondition } from '../../../core/conditions'
+import { fiveELabel } from '../../../core/conditions'
+import { BUILT_IN_ICONS, customLetters } from '../render/conditionIcons'
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, TurnOrderStripView } from '../../../core/types'
 
@@ -58,47 +59,26 @@ export function healthFlashes(previous: TurnOrderStripView | null, next: TurnOrd
 }
 
 /**
- * A glyph drawn as a picture where no font character works on every Player Screen: ⛓ (Restrained) and ✊ (Grappled)
- * are missing from the common DejaVu fonts and draw as empty boxes, and ✊ and ⚡ (Paralyzed) come out as colour emoji
- * where an emoji font is installed (ADR-0027).
+ * A Condition's icon on a card (ADR-0032), bare at text height: a built-in game-icons.net path drawn in the card's text
+ * colour, an uploaded image as it is, or an imageless Custom Condition's first two letters, underlined.
  */
-export interface ConditionPicture {
-  picture: 'chain' | 'fist' | 'bolt'
-}
+export type StripConditionIcon = { kind: 'built-in'; path: string } | { kind: 'upload'; iconId: string } | { kind: 'letters'; letters: string }
 
-/** A glyph per 5e condition: a character, or a picture. */
-const CONDITION_GLYPHS: Record<FiveECondition, string | ConditionPicture> = {
-  blinded: '◉',
-  charmed: '♥',
-  deafened: '♪',
-  exhaustion: '☾',
-  frightened: '!',
-  grappled: { picture: 'fist' },
-  incapacitated: '✕',
-  invisible: '◌',
-  paralyzed: { picture: 'bolt' },
-  petrified: '◆',
-  poisoned: '☠',
-  prone: '⤓',
-  restrained: { picture: 'chain' },
-  stunned: '✷',
-  unconscious: 'z',
-}
-
-/** The glyph before a Custom Condition's name, which is written in italics. */
-export const CUSTOM_GLYPH = '✦'
-
-/** One Condition line, "☠ Poisoned · 2 end Tom": glyph (a character or a picture), name and when it ends. */
+/** One Condition line, "☠ Poisoned · 2": its icon, its name and " · N" while it has turns left. Nothing else. */
 export interface ConditionLine {
-  glyph: string | ConditionPicture
+  icon: StripConditionIcon
   name: string
-  custom: boolean
-  /** "N start|end Whose", whose left out on the card's own turn; null without a duration. */
-  when: string | null
+  /** " · N", or "" without turns left. */
+  turns: string
 }
 
 export function conditionLine(c: StripConditionView): ConditionLine {
-  const when = c.ends && [c.turnsLeft, c.ends.at, c.ends.whose].filter((part) => part !== null).join(' ')
-  if (c.kind === 'custom') return { glyph: CUSTOM_GLYPH, name: c.name, custom: true, when }
-  return { glyph: CONDITION_GLYPHS[c.condition], name: fiveELabel(c.condition), custom: false, when }
+  const turns = c.turnsLeft === null ? '' : ` · ${c.turnsLeft}`
+  const name = c.kind === '5e' ? fiveELabel(c.condition) : c.name
+  const icon: StripConditionIcon = c.icon
+    ? { kind: 'upload', iconId: c.icon }
+    : c.kind === '5e'
+      ? { kind: 'built-in', path: BUILT_IN_ICONS[c.condition].path }
+      : { kind: 'letters', letters: customLetters(c.name) }
+  return { icon, name, turns }
 }

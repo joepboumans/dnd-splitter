@@ -3,7 +3,7 @@ import { isOnGrid, snapTokenCentre } from '../../../../core/tokens'
 import type { Point, TokenView } from '../../../../core/types'
 import { selectedTokenIds } from '../selectTool'
 import { emptyPreview, run, samePoint, type MapTool, type PointerInput, type ToolContext } from './context'
-import { TokenDrag } from './token'
+import { tokensAt } from './token'
 
 /**
  * Path: with exactly one Token selected, each click adds a waypoint from where the Token is, snapped to a Square centre
@@ -15,7 +15,6 @@ export function pathTool(ctx: ToolContext): MapTool {
   let tokenId: string | null = null
   let waypoints: Point[] = []
   let hover: Point | null = null
-  const hits = new TokenDrag(ctx)
 
   /** The one selected Token, or the one the Path being drawn belongs to. */
   function moving(): TokenView | null {
@@ -65,7 +64,7 @@ export function pathTool(ctx: ToolContext): MapTool {
     press(input: PointerInput) {
       const token = moving()
       if (!token) {
-        const hit = hits.tokensAt(input.map)[0]
+        const hit = tokensAt(ctx, input.map)[0]
         if (!hit) return false
         ctx.callbacks.onTokenSelect(hit.id)
         return true
