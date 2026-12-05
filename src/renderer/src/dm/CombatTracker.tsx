@@ -294,7 +294,8 @@ function HeaderIcons(p: HeaderProps & { noTurns?: boolean }) {
       <TrackerMenu summary={<Castle size={16} />} title="Lair actions">
         <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
       </TrackerMenu>
-      <button className="icon" aria-label="Swap the Turn Order Strip's side" title="Swap the Turn Order Strip's side" onClick={() => dispatch({ type: 'swapStripSide' })}><ArrowLeftRight size={16} /></button>
+      {/* Not in D: the strip's side is set in the Player Screen settings, during setup. */}
+      {!p.noTurns && <button className="icon" aria-label="Swap the Turn Order Strip's side" title="Swap the Turn Order Strip's side" onClick={() => dispatch({ type: 'swapStripSide' })}><ArrowLeftRight size={16} /></button>}
       {combat && <button className="icon" onClick={p.onGroup} disabled={!p.canGroup} aria-label="Group (G)" title="Group (G): join the selected monsters"><Group size={16} /></button>}
       {combat && (
         <button className="icon danger" aria-label="End combat" title="End combat" onClick={async () => (await ask('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)', 'End combat')) && dispatch({ type: 'endCombat' })}>
