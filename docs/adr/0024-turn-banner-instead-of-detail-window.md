@@ -4,6 +4,9 @@ _Amends ADR-0015 ("Detail window": Next and Previous no longer select the new ac
 in [#144](https://github.com/joepboumans/dnd-splitter/issues/144); built in
 [#135](https://github.com/joepboumans/dnd-splitter/issues/135)._
 
+_Amended by ADR-0033: the Turn banner is now the Turn box, floating in the Map's top-right corner with its sections
+stacked, one line each; it no longer sits in the layout flow above the Map._
+
 On every Next and Previous the DM Screen selected the new active Combatant and opened its Detail window, as ADR-0014
 and ADR-0015 decided. The window is large and covered the Map just as a monster acted, and for a PC it opened with
 nothing useful in it. What the DM needs on a turn is the active Combatant's options, plus every legendary and lair
