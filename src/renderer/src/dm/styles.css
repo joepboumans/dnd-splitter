@@ -138,9 +138,8 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .detail-dock { display: flex; flex: none; min-height: 0; }
 .detail-dock.floating { position: absolute; top: 0; bottom: 0; left: 0; z-index: 5; box-shadow: 6px 0 20px var(--shadow); }
 .detail-window { flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
-/* The right panel, with the Library drawer over it while open. */
-.right-side { flex: none; position: relative; display: flex; min-height: 0; }
-.library-overlay { position: absolute; top: 0; bottom: 0; right: 0; z-index: 6; display: flex; box-shadow: -6px 0 20px var(--shadow); }
+/* The right panel, or the Library drawer in its place while open. */
+.right-side { flex: none; display: flex; min-height: 0; }
 .map-host canvas { display: block; }
 /* The movement readout above a Token (ADR-0026): its speeds, amber once passed and red past double, then the feet moved. */
 .token-readout { position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 1; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--input-bg) 85%, transparent); border: 1px solid var(--line); font-size: 12px; font-weight: 600; line-height: 1.4; text-align: center; white-space: nowrap; }

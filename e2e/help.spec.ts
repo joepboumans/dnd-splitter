@@ -69,6 +69,10 @@ test('a dialog draws above the Combat Tracker header, the Map tabs, the Library 
     await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeVisible()
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     await expect(dm.getByRole('complementary', { name: 'Library' })).toBeVisible()
+    // The Library takes the right panel's place, so the Map and its Turn box make room instead of covering it.
+    const drawerLeft = (await dm.getByRole('complementary', { name: 'Library' }).boundingBox())!.x
+    const turnBox = (await dm.locator('.turn-box').boundingBox())!
+    expect(turnBox.x + turnBox.width).toBeLessThanOrEqual(drawerLeft)
 
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('?')
@@ -78,14 +82,14 @@ test('a dialog draws above the Combat Tracker header, the Map tabs, the Library 
     // Each panel's centre hit-tests to the dialog's backdrop, not to the panel.
     const hits = await dm.evaluate(() => {
       const backdrop = document.querySelector('.modal-backdrop')!
-      return ['.tracker-header', '.map-tabs', '.library-overlay', '.turn-box', '.send-box'].map((selector) => {
+      return ['.tracker-header', '.map-tabs', '.library-drawer', '.turn-box', '.send-box'].map((selector) => {
         const el = document.querySelector(selector)
         if (!el) return `${selector} missing`
         const r = el.getBoundingClientRect()
         return `${selector} ${backdrop.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) ? 'covered' : 'on top'}`
       })
     })
-    expect(hits).toEqual(['.tracker-header covered', '.map-tabs covered', '.library-overlay covered', '.turn-box covered', '.send-box covered'])
+    expect(hits).toEqual(['.tracker-header covered', '.map-tabs covered', '.library-drawer covered', '.turn-box covered', '.send-box covered'])
     // The dialog's heading is the topmost element at its own position.
     const topmost = await help.getByRole('heading', { name: 'Help', level: 2 }).evaluate((h) => {
       const r = h.getBoundingClientRect()

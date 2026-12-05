@@ -21,7 +21,7 @@ test('a Token placed from the Library in a hidden Area reaches the Player Screen
     // Pick the Goblin and click once inside the Den; Esc stops placing.
     await library.getByRole('searchbox', { name: 'Search the Library' }).fill('goblin')
     await library.getByRole('button', { name: 'Place Goblin', exact: true }).click()
-    await expect(dm.locator('.sidebar').getByText('Placing Goblin')).toBeVisible()
+    await expect(library.getByRole('button', { name: 'Place Goblin', exact: true })).toHaveAttribute('aria-pressed', 'true')
     const { onCanvas } = await mapFit(dm)
     await dm.locator('.map-host canvas').click({ position: onCanvas(250, 260) })
     await dm.keyboard.press('Escape')

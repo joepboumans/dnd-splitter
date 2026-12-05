@@ -34,6 +34,9 @@ becomes the window's top row, unchanged, and nothing that used to sit above the 
   Group (G), End combat and ✕. Previous and a wide **Next turn** bar move to the tracker's foot. Swap side for the Turn
   Order Strip leaves the header: the Player Screen settings already set the strip's edge, during setup. Decided in
   [How does the Combat Tracker header fit in one row?](https://github.com/joepboumans/dnd-splitter/issues/214).
+- **One right panel** (amends ADR-0015's "over the right panel while open"): the Library drawer opens in the right
+  panel's place instead of floating over it, so the Map narrows and the Turn box and Send box move left with its edge.
+  Floating, the drawer was wider than the panel and the Turn box covered its Place buttons.
 - **Nothing on the Map overlaps**: the Map box stays bottom centre, and docks as a strip under the Map when the column is
   too narrow for it beside the Send box.
 

@@ -722,9 +722,10 @@ export function App() {
             <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, sendBoxWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
           )}
         </div>
-        {resizer('rightPanel')}
+        {resizer(libraryOpen ? 'libraryDrawer' : 'rightPanel')}
+        {/* One right panel: the Library takes the right panel's place while open, so the Map and its boxes make room (ADR-0033). */}
         <div className="right-side">
-          <aside className="sidebar" style={{ width: panelWidths.rightPanel }}>
+          <aside className="sidebar" hidden={libraryOpen} style={{ width: panelWidths.rightPanel }}>
             <PlaceEffectContext.Provider value={placeEffect}>
               {model && (
                 <ContextPanel
@@ -750,8 +751,6 @@ export function App() {
             </PlaceEffectContext.Provider>
           </aside>
           {libraryOpen && (
-            <div className="library-overlay">
-              {resizer('libraryDrawer')}
               <LibraryDrawer
                 onClose={() => setLibraryOpen(false)}
                 tab={libraryTab}
@@ -769,7 +768,6 @@ export function App() {
                 placingId={placing?.statBlock.id ?? null}
                 width={panelWidths.libraryDrawer}
               />
-            </div>
           )}
         </div>
       </main>
