@@ -29,8 +29,12 @@ Discarding all Unsent Changes so the DM Screen matches what players see again. R
 _Avoid_: Reset, discard, rollback
 
 **Map box**:
-A small box that floats centred at the bottom of the Map on the DM Screen, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
+A small box that floats centred at the bottom of the Map on the DM Screen, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it beside the Send box, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
 _Avoid_: Popup, toolbar, HUD, floating panel, bar
+
+**Send box**:
+The box that floats in the Map's bottom-right corner on the DM Screen: how many Unsent Changes there are and what they are, with Send, Revert, Undo and Redo, or why Send can't be used. It shrinks to a small pill when players see everything (ADR-0033). Players never see it.
+_Avoid_: Send bar, top bar, toolbar, status box
 
 **Theme**:
 The colours of the DM Screen's own controls: its panels, text, buttons and accents. It never colours the Map, the Fog, the Player Screen, or colours that carry meaning, such as health, damage types, PC colours, Conditions and Tokens. Each computer keeps its own Theme. The DM picks a ready-made Theme (Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
@@ -303,7 +307,7 @@ _Avoid_: Ally, neutral, companion
 
 **Combat Tracker**:
 The list on the left of the DM Screen with a row for every Token and PC, at all times. During Combat it is the turn
-order, with Round, Previous and Next in its header (ADR-0015).
+order, with the Round in its header and Previous and Next turn at its foot (ADR-0015, ADR-0033).
 _Avoid_: Tracker Bar, initiative list, Tokens list
 
 **Detail window**:
@@ -311,11 +315,11 @@ The window that opens right of the Combat Tracker for the selected Combatant or 
 controls a row has no room for.
 _Avoid_: Combatant panel, expanded row
 
-**Turn banner**:
-The strip above the Map during Combat that shows what the DM can do this turn: the active Combatant, its Actions and
-Traits, and every Legendary and Lair action, one line each. A turn change shows it instead of opening the Detail window
-(ADR-0024).
-_Avoid_: Turn card, action bar
+**Turn box**:
+The box that floats in the Map's top-right corner on the DM Screen during Combat and shows what the DM can do this turn:
+the active Combatant, its Actions and Traits, and every Legendary and Lair action, one line each. A turn change shows it
+instead of opening the Detail window (ADR-0024, ADR-0033).
+_Avoid_: Turn banner, turn card, action bar
 
 **Start combat screen**:
 The dialog Start combat opens: who takes part, initiatives sorted highest first (monsters pre-rolled, PCs typed, the
