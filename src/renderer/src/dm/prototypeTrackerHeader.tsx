@@ -7,11 +7,12 @@
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
-export type HeaderVariant = 'A' | 'B' | 'C'
+export type HeaderVariant = 'A' | 'B' | 'C' | 'D'
 const VARIANTS: { key: HeaderVariant; name: string }[] = [
   { key: 'A', name: 'Turn row + ⋯ menu' },
   { key: 'B', name: 'One row of icons' },
   { key: 'C', name: 'Next as a footer bar' },
+  { key: 'D', name: 'Icons on top, Next turn at the bottom' },
 ]
 const STORE = 'prototype.headerVariant'
 const listeners = new Set<(v: HeaderVariant) => void>()

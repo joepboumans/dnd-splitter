@@ -100,6 +100,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
       {/* PROTOTYPE (prototype/tracker-header): the header's variants. */}
       {headerVariant === 'A' && <HeaderMenu model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />}
       {headerVariant === 'B' && <HeaderIcons model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />}
+      {headerVariant === 'D' && <HeaderIcons model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} noTurns />}
       {headerVariant === 'C' && <HeaderFooter model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />}
       {combat && <EndedNotice combat={combat} />}
       {combat && <ConcentrationNotices combat={combat} dispatch={dispatch} />}
@@ -119,7 +120,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
           </ul>
         </details>
       )}
-      {headerVariant === 'C' && combat && (
+      {(headerVariant === 'C' || headerVariant === 'D') && combat && (
         <footer className="proto-tracker-footer">
           <button className="icon" onClick={() => onTurn(-1)} title="Previous turn (Shift+N)" aria-label="Previous turn">
             <ChevronLeft size={18} />
@@ -269,13 +270,15 @@ function HeaderMenu(p: HeaderProps) {
 }
 
 /** PROTOTYPE B: every action stays one click away, as icons on one row. */
-function HeaderIcons(p: HeaderProps) {
+function HeaderIcons(p: HeaderProps & { noTurns?: boolean }) {
   const { model, dispatch } = p
   const { combat } = model
   const ask = useAsk()
   return (
     <header className="tracker-header proto-one-row" role="toolbar" aria-label="Combat Tracker controls">
-      {combat ? (
+      {combat && p.noTurns ? (
+        <span className="tracker-round">Round {combat.round}</span>
+      ) : combat ? (
         <>
           <span className="tracker-round" title={`Round ${combat.round}`}>R{combat.round}</span>
           <button className="icon" onClick={() => p.onTurn(-1)} title="Previous turn (Shift+N)" aria-label="Previous turn"><ChevronLeft size={16} /></button>

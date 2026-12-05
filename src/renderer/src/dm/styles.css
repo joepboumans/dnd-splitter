@@ -530,3 +530,4 @@ button.wide { width: 100%; justify-content: center; display: inline-flex; align-
 .proto-one-row .tracker-menu { position: static; }
 .proto-one-row .tracker-menu-body { left: 8px; right: 8px; width: auto; }
 .proto-switcher { left: 50%; transform: translateX(-50%); }
+.tracker-header.proto-one-row { gap: 3px; } .proto-one-row button.icon, .proto-one-row .tracker-menu > summary { padding: 4px 5px; }
