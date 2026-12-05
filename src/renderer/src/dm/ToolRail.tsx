@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { CircleQuestionMark, CloudFog, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
 import { isFogTool, MARKER_ICONS, nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
+import { RailFlyout, useRailVariant } from './prototypeRail'
+import { Shapes } from 'lucide-react'
 
 const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,
@@ -25,12 +27,34 @@ const ICONS: Record<Tool, LucideIcon> = {
  * the tools, apart from them: it is not a tool.
  */
 export function ToolRail({ tool, onPick, helpOpen, onHelp, top, bottom }: { tool: Tool; onPick: (tool: Tool) => void; helpOpen: boolean; onHelp: () => void; top?: ReactNode; bottom?: ReactNode }) {
+  const [railVariant] = useRailVariant()
   return (
-    <nav className="rail" aria-label="Tools">
+    <nav className={`rail proto-rail-${railVariant}`} aria-label="Tools">
       {top}
       {RAIL_GROUPS.map((group, i) => (
         <div key={i} className={`rail-group${i === RAIL_GROUPS.length - 1 ? ' bottom' : ''}`}>
-          {group.map((t) => {
+          {railVariant === 'C' && group[0].key === 'm' ? (
+            // PROTOTYPE C: Sphere, Cone, Line and Cube behind one button; M still cycles them.
+            <RailFlyout
+              label="Effect Markers (M)"
+              active={group.some((t) => t.tool === tool)}
+              icon={(() => {
+                const Icon = group.some((t) => t.tool === tool) ? ICONS[tool] : Shapes
+                return <Icon size={20} />
+              })()}
+            >
+              {(close) =>
+                group.map((t) => {
+                  const Icon = ICONS[t.tool]
+                  return (
+                    <button key={t.tool} className={t.tool === tool ? 'active' : undefined} onClick={() => (onPick(t.tool), close())}>
+                      <Icon size={16} className={t.tool === 'line' ? 'diagonal' : undefined} /> {t.name}
+                    </button>
+                  )
+                })
+              }
+            </RailFlyout>
+          ) : group.map((t) => {
             const Icon = ICONS[t.tool]
             // The Fog tool is one button for both its modes.
             const active = t.tool === tool || (isFogTool(t.tool) && isFogTool(tool))

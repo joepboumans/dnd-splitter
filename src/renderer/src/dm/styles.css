@@ -531,3 +531,18 @@ button.wide { width: 100%; justify-content: center; display: inline-flex; align-
 .proto-one-row .tracker-menu-body { left: 8px; right: 8px; width: auto; }
 .proto-switcher { left: 50%; transform: translateX(-50%); }
 .tracker-header.proto-one-row { gap: 3px; } .proto-one-row button.icon, .proto-one-row .tracker-menu > summary { padding: 4px 5px; }
+
+/* PROTOTYPE (prototype/rail-height): fitting the Tool Rail at 800 px tall. Throwaway. */
+.rail.proto-rail-A { gap: 3px; padding: 6px 5px; }
+.rail.proto-rail-A .rail-group { gap: 2px; }
+.rail.proto-rail-A .rail-group + .rail-group { padding-top: 3px; }
+.rail.proto-rail-A button.icon { width: 30px; height: 30px; padding: 3px; }
+.rail.proto-rail-A button.icon svg { width: 18px; height: 18px; }
+.proto-flyout-host { position: relative; }
+.proto-flyout-corner { position: absolute; right: 2px; bottom: 2px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.6; }
+.proto-flyout { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: 2px; min-width: 200px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px var(--shadow); }
+.proto-flyout > button { display: flex; align-items: center; gap: 8px; justify-content: flex-start; border-color: transparent; background: transparent; text-align: left; }
+.proto-flyout > button:hover:not(:disabled) { background: var(--panel-2); }
+.proto-flyout > button.active { background: var(--accent); color: var(--accent-ink); }
+.proto-flyout kbd { margin-left: auto; font-size: 10px; opacity: 0.7; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; }
+.proto-flyout .muted { margin-left: auto; }

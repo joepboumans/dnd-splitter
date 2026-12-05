@@ -107,7 +107,10 @@ export function FileDialog({
   report,
   onAddMapPiece,
   onClose,
+  onAppearance,
 }: {
+  /** PROTOTYPE (prototype/rail-height, variant C): Appearance lives in File. */
+  onAppearance?: () => void
   model: DmScreenModel | null
   status: AppStatus | null
   /** Add Map Piece (ADR-0017): another image or `.dd2vtt` onto the Map. */
@@ -136,6 +139,7 @@ export function FileDialog({
         </button>
         <button onClick={run(api.openProject)}>Open…</button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
+        {onAppearance && <button onClick={onAppearance}>Appearance…</button>}
       </div>
     </Dialog>
   )

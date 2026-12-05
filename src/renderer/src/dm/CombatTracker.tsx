@@ -2,7 +2,7 @@
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
 import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Ellipsis, Flag, Group, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
-import { useHeaderVariant } from './prototypeTrackerHeader'
+import type { HeaderVariant } from './prototypeTrackerHeader'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -39,7 +39,8 @@ export interface CombatTrackerProps {
 export function CombatTracker({ model, dispatch, selection, setSelection, onTurn, onStartCombat, onGroup, canGroup, onClose, width }: CombatTrackerProps) {
   const { combat } = model
   const { rows, notInCombat } = trackerRows(model)
-  const [headerVariant] = useHeaderVariant()
+  // The header is decided: icons on top, Next turn at the bottom (D).
+  const headerVariant = 'D' as HeaderVariant
   // Dragging a row or a whole Group by its Grip (ADR-0018); the players' strip changes only on the drop.
   const listRef = useRef<HTMLOListElement>(null)
   const drag = useRowDrag(listRef, combat ? turnOrderDragRows(rows) : [], (dragged, drop) => void dispatch(dropCommand(dragged, drop)))

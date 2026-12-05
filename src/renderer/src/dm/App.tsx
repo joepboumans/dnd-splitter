@@ -4,10 +4,10 @@ import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, ListOrdered, Monitor, Palette } from 'lucide-react'
+import { BookOpen, Folder, ListOrdered, Menu, Monitor, Palette } from 'lucide-react'
 import { RailAppButtons, SendCornerBox, SendPanelSection, SendRailBottom, SendRailTop, SendTabsRow, type SendProps, type SendVariant } from './prototypeSendPlacement'
 import { TurnBox, type TurnVariant } from './prototypeTurnBox'
-import { HeaderSwitcher } from './prototypeTrackerHeader'
+import { RailFlyout, RailSwitcher, useRailVariant } from './prototypeRail'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -600,6 +600,7 @@ export function App() {
   const variant = 'B' as SendVariant
   // The Turn banner's form is decided: the open column, top-right (C).
   const turnVariant = 'C' as TurnVariant
+  const [railVariant] = useRailVariant()
   const sendProps: SendProps = {
     model,
     status,
@@ -634,19 +635,37 @@ export function App() {
                 <button className={`icon${tracker.open ? ' active' : ''}`} aria-label="Combat Tracker" aria-pressed={tracker.open} disabled={!model} onClick={() => setTracker(toggleTracker)} title={`Combat Tracker (T)\nEvery Token and PC; during Combat the turn order`}>
                   <ListOrdered size={20} />
                 </button>
-                <button className={`icon${libraryOpen ? ' active' : ''}`} aria-label="Library" aria-pressed={libraryOpen} onClick={() => setLibraryOpen((open) => !open)} title="Library (L)">
-                  <BookOpen size={20} />
-                </button>
-                <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title="Player Screen settings">
-                  <Monitor size={20} />
-                </button>
-                <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\n${projectName}: ${saveStatusText(status)}`}>
-                  <Folder size={20} />
-                  {status?.lastError && <span className="proto-badge danger">!</span>}
-                </button>
-                <button className="icon" aria-label="Appearance" onClick={() => setOpenDialog('appearance')} title="Appearance">
-                  <Palette size={20} />
-                </button>
+                {railVariant === 'B' ? (
+                  // PROTOTYPE B: the Top bar's other buttons behind one menu, with names.
+                  <RailFlyout label="Menu: Library, Player Screen, File, Appearance" active={libraryOpen} icon={<Menu size={20} />}>
+                    {(close) => (
+                      <>
+                        <button className={libraryOpen ? 'active' : undefined} onClick={() => (setLibraryOpen((open) => !open), close())}><BookOpen size={16} /> Library <kbd>L</kbd></button>
+                        <button disabled={!model} onClick={() => (setOpenDialog('playerScreen'), close())}><Monitor size={16} /> Player Screen…</button>
+                        <button onClick={() => (setOpenDialog('file'), close())}><Folder size={16} /> File… <span className="muted small">{saveStatusText(status)}</span></button>
+                        <button onClick={() => (setOpenDialog('appearance'), close())}><Palette size={16} /> Appearance…</button>
+                      </>
+                    )}
+                  </RailFlyout>
+                ) : (
+                  <>
+                    <button className={`icon${libraryOpen ? ' active' : ''}`} aria-label="Library" aria-pressed={libraryOpen} onClick={() => setLibraryOpen((open) => !open)} title="Library (L)">
+                      <BookOpen size={20} />
+                    </button>
+                    <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title="Player Screen settings">
+                      <Monitor size={20} />
+                    </button>
+                    <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\n${projectName}: ${saveStatusText(status)}`}>
+                      <Folder size={20} />
+                      {status?.lastError && <span className="proto-badge danger">!</span>}
+                    </button>
+                    {railVariant !== 'C' && (
+                      <button className="icon" aria-label="Appearance" onClick={() => setOpenDialog('appearance')} title="Appearance">
+                        <Palette size={20} />
+                      </button>
+                    )}
+                  </>
+                )}
               </RailAppButtons>
             </>
           }
@@ -763,7 +782,7 @@ export function App() {
         </div>
       </main>
       </LibrarySpellsContext.Provider>
-      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog(null)} onAppearance={railVariant === 'C' ? () => setOpenDialog('appearance') : undefined} />}
       {openDialog === 'playerScreen' && model && (
         <PlayerScreenDialog
           model={model}
@@ -797,7 +816,7 @@ export function App() {
         />
       )}
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
-      <HeaderSwitcher />
+      <RailSwitcher />
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}
