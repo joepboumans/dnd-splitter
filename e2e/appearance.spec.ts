@@ -18,7 +18,11 @@ test('the DM picks a ready-made Theme, customises it, exports and imports Theme 
       // Dark until the DM picks another Theme.
       await expect(dm.locator('body')).toHaveCSS('background-color', 'rgb(21, 23, 28)')
 
-      await dm.getByRole('button', { name: 'Appearance', exact: true }).click()
+      // Appearance is in the File dialog; it opens in the File dialog's place.
+      await expect(dm.getByRole('button', { name: 'Appearance', exact: true })).toHaveCount(0)
+      await dm.getByRole('button', { name: 'File', exact: true }).click()
+      await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
+      await expect(dm.getByRole('dialog', { name: 'File' })).toHaveCount(0)
       const dialog = dm.getByRole('dialog', { name: 'Appearance' })
       await tick(dialog.getByRole('radio', { name: 'Light', exact: true }))
       await expect(dm.locator('body')).toHaveCSS('background-color', 'rgb(244, 245, 248)')
@@ -74,7 +78,8 @@ test('the DM picks a ready-made Theme, customises it, exports and imports Theme 
       expect(windowBackground.toLowerCase()).toBe('#f4f5f8')
       await expect.poll(() => rootVar(dm, 'accent')).toBe('#ff0000')
       await expect(dm.locator('body')).toHaveCSS('background-color', 'rgb(244, 245, 248)')
-      await dm.getByRole('button', { name: 'Appearance', exact: true }).click()
+      await dm.getByRole('button', { name: 'File', exact: true }).click()
+      await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
       const dialog = dm.getByRole('dialog', { name: 'Appearance' })
       await expect(dialog.getByRole('radio', { name: 'Mine', exact: true })).toBeChecked()
       await expect(dialog.getByRole('radio', { name: 'Mine (2)', exact: true })).toBeVisible()
