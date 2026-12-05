@@ -55,7 +55,7 @@ test('with the help open, Esc only closes it and Enter does not Send', () =>
     await expect(send).toBeEnabled()
   }))
 
-test('a dialog draws above the Combat Tracker header, the Map tabs and the Library drawer (#215)', () =>
+test('a dialog draws above the Combat Tracker header, the Map tabs, the Library drawer and the Turn box (#215)', () =>
   withApp(async (_app, dm) => {
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
@@ -78,14 +78,14 @@ test('a dialog draws above the Combat Tracker header, the Map tabs and the Libra
     // Each panel's centre hit-tests to the dialog's backdrop, not to the panel.
     const hits = await dm.evaluate(() => {
       const backdrop = document.querySelector('.modal-backdrop')!
-      return ['.tracker-header', '.map-tabs', '.library-overlay'].map((selector) => {
+      return ['.tracker-header', '.map-tabs', '.library-overlay', '.turn-box'].map((selector) => {
         const el = document.querySelector(selector)
         if (!el) return `${selector} missing`
         const r = el.getBoundingClientRect()
         return `${selector} ${backdrop.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) ? 'covered' : 'on top'}`
       })
     })
-    expect(hits).toEqual(['.tracker-header covered', '.map-tabs covered', '.library-overlay covered'])
+    expect(hits).toEqual(['.tracker-header covered', '.map-tabs covered', '.library-overlay covered', '.turn-box covered'])
     // The dialog's heading is the topmost element at its own position.
     const topmost = await help.getByRole('heading', { name: 'Help', level: 2 }).evaluate((h) => {
       const r = h.getBoundingClientRect()

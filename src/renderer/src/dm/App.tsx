@@ -37,7 +37,7 @@ import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { describeUnsent } from './unsentText'
 import { arrowMove } from './arrowKeys'
-import { TurnBanner } from './TurnBanner'
+import { TurnBox } from './TurnBox'
 import { MapTabs } from './MapTabs'
 import { sendWarning, switchTo } from './mapTabRules'
 
@@ -170,10 +170,10 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
-      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). The Turn banner above the Map shows the new turn; the selection stays' },
+      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). The Turn box in the Map\'s top-right corner shows the new turn; the selection stays' },
       { keys: 'Shift+N', action: 'Previous turn' },
       { keys: 'Move a monster in its turn', action: 'Paths, drags and arrow-key steps add up in the readout above its Token ("Moved 35 ft"), counting every second diagonal as 10 ft; it starts at 0 as its turn (or its Group\'s) starts, and Previous turn or Ctrl+Z bring the count back. A move in another Combatant\'s turn does not count, so the readout shows it apart ("not its turn: 20 ft"). Players never see it' },
-      { keys: 'Click a line in the Turn banner', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
+      { keys: 'Click a line in the Turn box', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
       { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
       { keys: 'Click a PC\'s mark (on its row or in its detail window)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row' },
@@ -433,7 +433,7 @@ export function App() {
   }, [dispatch, ask])
 
   /**
-   * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn banner shows the new turn, and the Detail
+   * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn box shows the new turn, and the Detail
    * window opens only on a click (ADR-0024).
    */
   const turn = useCallback((step: 1 | -1) => void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }), [dispatch])
@@ -691,12 +691,7 @@ export function App() {
         )}
         <div className="map-area" ref={mapAreaRef}>
           <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} />
-          {model?.combat && (
-            <PlaceEffectContext.Provider value={placeEffect}>
-              <TurnBanner model={model} dispatch={dispatch} />
-            </PlaceEffectContext.Provider>
-          )}
-          {/* Below the Turn banner: the Detail window and the Map side by side; a floating Detail window floats over this row. */}
+          {/* The Detail window and the Map side by side; a floating Detail window floats over this row. */}
           <div className="map-row">
           {detail && model && (
             <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
@@ -715,6 +710,11 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
+            {model?.combat && (
+              <PlaceEffectContext.Provider value={placeEffect}>
+                <TurnBox model={model} dispatch={dispatch} />
+              </PlaceEffectContext.Provider>
+            )}
             {!model?.map && (
               <div className="empty">
                 <p>No Map yet.</p>

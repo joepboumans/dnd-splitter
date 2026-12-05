@@ -1,5 +1,5 @@
-import { useContext, useLayoutEffect, useRef, useState } from 'react'
-import { turnBanner, type TurnBanner as Banner, type TurnBannerRow } from '../../../core/turnBanner'
+import { useContext, useState } from 'react'
+import { turnBox, type TurnBox as Turn, type TurnBoxRow } from '../../../core/turnBox'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
@@ -7,24 +7,16 @@ import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
 
-/** One row's height, sub-headings included; a section's heading takes one too. Matches styles.css. */
-const ROW_PX = 22
-/** A section's padding, top and bottom together. Matches styles.css. */
-const SECTION_PADDING_PX = 12
-/** The Who column's min-height in styles.css, before it is first measured. */
-const MIN_HEIGHT_PX = 88
-
 /**
- * The Turn banner above the Map during Combat (ADR-0024): the active Combatant in the Who column, then its Actions and
- * Traits and every Legendary and Lair action. Each section fills as many rows as fit in the Who column's height, then
- * flows into a new column to the right; the banner scrolls sideways, never growing taller. Live, like the Combat
- * Tracker: it is drawn from every model as it arrives.
+ * The Turn box floating in the Map's top-right corner during Combat (ADR-0024, ADR-0033): the active Combatant at its
+ * top, then its Actions and Traits and every Legendary and Lair action stacked, one line each; it scrolls inside when
+ * longer than the Map leaves room for. Live, like the Combat Tracker: it is drawn from every model as it arrives.
  */
-export function TurnBanner({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
-  const banner = turnBanner(model)
-  if (!banner) return null
+export function TurnBox({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+  const turn = turnBox(model)
+  if (!turn) return null
   // Keyed by the turn, so an open pop-over closes when the turn changes.
-  return <TurnBannerOf key={`${banner.round}:${banner.active.id}`} banner={banner} dispatch={dispatch} />
+  return <TurnBoxOf key={`${turn.round}:${turn.active.id}`} turn={turn} dispatch={dispatch} />
 }
 
 /** An open pop-over: which line, and where on the page it shows. */
@@ -34,52 +26,42 @@ interface Popover {
   left: number
 }
 
-function TurnBannerOf({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
-  const whoRef = useRef<HTMLElement>(null)
-  const [height, setHeight] = useState(MIN_HEIGHT_PX)
+function TurnBoxOf({ turn, dispatch }: { turn: Turn; dispatch: Dispatch }) {
   const [popover, setPopover] = useState<Popover | null>(null)
-  useLayoutEffect(() => {
-    const who = whoRef.current
-    if (!who) return
-    const observer = new ResizeObserver(() => setHeight(who.offsetHeight))
-    observer.observe(who)
-    return () => observer.disconnect()
-  }, [])
-  const rowsPerColumn = Math.max(1, Math.floor((height - SECTION_PADDING_PX) / ROW_PX) - 1)
   const toggle = (key: string, line: HTMLElement) => {
     if (popover?.key === key) return setPopover(null)
     const rect = line.getBoundingClientRect()
     setPopover({ key, top: rect.bottom + 2, left: rect.left })
   }
   return (
-    <div className="turn-banner" role="region" aria-label="Turn banner" onScroll={() => setPopover(null)}>
-      <section className="turn-who" ref={whoRef} aria-label="Whose turn">
-        <Who banner={banner} dispatch={dispatch} />
+    <div className="turn-box" role="region" aria-label="Turn box">
+      <section className="turn-who" aria-label="Whose turn">
+        <Who turn={turn} dispatch={dispatch} />
       </section>
-      {banner.sections.map((section) => (
-        <section key={section.title} className="turn-section" aria-label={section.title}>
-          <h4>
-            {section.title}
-            {section.title === 'Lair' && banner.lair?.lair && (
-              <UsedTick label="Used this round" name={banner.lair.name} used={banner.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
-            )}
-          </h4>
-          <div className="turn-flow" style={{ gridTemplateRows: `repeat(${rowsPerColumn}, ${ROW_PX}px)` }}>
+      <div className="turn-lines" onScroll={() => setPopover(null)}>
+        {turn.sections.map((section) => (
+          <section key={section.title} className="turn-section" aria-label={section.title}>
+            <h4>
+              {section.title}
+              {section.title === 'Lair' && turn.lair?.lair && (
+                <UsedTick label="Used this round" name={turn.lair.name} used={turn.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
+              )}
+            </h4>
             {section.rows.map((row, i) => (
               <Row key={i} row={row} rowKey={`${section.title}-${i}`} popover={popover} onToggle={toggle} dispatch={dispatch} />
             ))}
-          </div>
-        </section>
-      ))}
+          </section>
+        ))}
+      </div>
     </div>
   )
 }
 
-function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
-  const { active: c, statBlock } = banner
+function Who({ turn, dispatch }: { turn: Turn; dispatch: Dispatch }) {
+  const { active: c, statBlock } = turn
   return (
     <>
-      <div className="muted small">Round {banner.round}</div>
+      <div className="muted small">Round {turn.round}</div>
       <div className="turn-name">{c.name}</div>
       {c.kind === 'monster' && (
         <>
@@ -99,10 +81,10 @@ function Who({ banner, dispatch }: { banner: Banner; dispatch: Dispatch }) {
           {c.reactionUsed !== null && <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />}
         </div>
       )}
-      {(banner.conditions.length > 0 || c.concentrating) && (
+      {(turn.conditions.length > 0 || c.concentrating) && (
         <ul className="condition-chips turn-conditions" aria-label="Conditions this turn">
           {c.concentrating && <ConcentratingChip mark={c.concentrating} name={c.name} />}
-          {banner.conditions.map(({ condition: k, bearer, endsThisTurn }) => (
+          {turn.conditions.map(({ condition: k, bearer, endsThisTurn }) => (
             <li
               key={k.id}
               className={`condition-chip ${CHIP_CLASS[k.kind]}${endsThisTurn ? ' ends-this-turn' : ''}`}
@@ -126,7 +108,7 @@ function Row({
   onToggle,
   dispatch,
 }: {
-  row: TurnBannerRow
+  row: TurnBoxRow
   rowKey: string
   popover: Popover | null
   onToggle: (key: string, line: HTMLElement) => void

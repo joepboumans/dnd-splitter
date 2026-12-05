@@ -43,14 +43,14 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     await panel.getByRole('spinbutton', { name: 'Initiative of Aria' }).press('Enter')
     await expect(turnOrder.getByRole('listitem').first()).toHaveAccessibleName('Aria')
 
-    // Aria now goes first, but the turn stays with whoever had it. N moves it on: the Turn banner shows the new active
+    // Aria now goes first, but the turn stays with whoever had it. N moves it on: the Turn box shows the new active
     // Combatant, and the detail window keeps showing what was selected.
     const activeName = () => turnOrder.locator('[aria-current="step"]').getAttribute('aria-label')
     const first = await activeName()
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect.poll(activeName).not.toBe(first)
-    const who = dm.getByRole('region', { name: 'Turn banner' }).getByRole('region', { name: 'Whose turn' })
+    const who = dm.getByRole('region', { name: 'Turn box' }).getByRole('region', { name: 'Whose turn' })
     await expect(who).toContainText((await activeName())!)
     await expect(panel.getByRole('heading', { level: 2 })).toContainText('Aria')
 
@@ -141,12 +141,12 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
     await expect(chips.getByRole('listitem').nth(1)).toHaveAttribute('title', `Stunned, until the start of ${other}'s turn, Round 1`)
 
     await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
-    const banner = dm.getByRole('region', { name: 'Turn banner' })
-    await expect(banner.getByRole('list', { name: 'Conditions this turn' }).getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
+    const turnBox = dm.getByRole('region', { name: 'Turn box' })
+    await expect(turnBox.getByRole('list', { name: 'Conditions this turn' }).getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
 
-    // Next moves the turn to the other Goblin, shown in the Turn banner while the detail window stays on the one
+    // Next moves the turn to the other Goblin, shown in the Turn box while the detail window stays on the one
     // selected; the notice sits under the Combat Tracker's header.
-    const who = banner.getByRole('region', { name: 'Whose turn' })
+    const who = turnBox.getByRole('region', { name: 'Whose turn' })
     await expect(who).toContainText(active)
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
@@ -214,8 +214,8 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await expect(ariaTick).toBeChecked()
     await pick('Aria')
     await expect(panel.getByRole('checkbox', { name: 'Reaction used: Aria' })).toBeChecked()
-    // On Aria's turn the Turn banner has it too (cleared, as a turn starts), and ticks the same reaction.
-    const who = dm.getByRole('region', { name: 'Turn banner' }).getByRole('region', { name: 'Whose turn' })
+    // On Aria's turn the Turn box has it too (cleared, as a turn starts), and ticks the same reaction.
+    const who = dm.getByRole('region', { name: 'Turn box' }).getByRole('region', { name: 'Whose turn' })
     await expect(async () => {
       if ((await who.locator('.turn-name').textContent()) !== 'Aria') {
         await dm.locator('body').click({ position: { x: 5, y: 5 } })

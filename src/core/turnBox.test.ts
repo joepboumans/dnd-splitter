@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
 import { fakePng } from './testing'
-import { featureOneLiner, turnBanner, type TurnBanner } from './turnBanner'
+import { featureOneLiner, turnBox, type TurnBox } from './turnBox'
 
-describe("a feature's one-liner in the Turn banner", () => {
+describe("a feature's one-liner in the Turn box", () => {
   it('reads a melee attack as to-hit, reach and damage', () => {
     expect(featureOneLiner('Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 11 (2d8 + 2) piercing damage.')).toBe(
       '+4 to hit · reach 5 ft. · 11 (2d8 + 2) piercing',
@@ -97,16 +97,16 @@ function fight(statBlocks: StatBlock[], rolls: number[], options: { pc?: string 
   return session
 }
 
-/** Moves the turn on until `name` takes it, and returns the banner then. */
-function turnOf(session: Session, name: string): TurnBanner {
+/** Moves the turn on until `name` takes it, and returns its Turn box then. */
+function turnOf(session: Session, name: string): TurnBox {
   for (let i = 0; i < 20 && !session.dmModel().combat!.combatants.find((c) => c.name === name)?.active; i++) session.dispatch({ type: 'nextTurn' })
   expect(session.dmModel().combat!.combatants.find((c) => c.active)?.name).toBe(name)
-  return turnBanner(session.dmModel())!
+  return turnBox(session.dmModel())!
 }
 
-/** The banner's sections as titles and rows: a feature by its name, a sub-heading as `# label`, a dimmed row with `~`. */
-function outline(banner: TurnBanner) {
-  return banner.sections.map((s) => ({
+/** The Turn box's sections as titles and rows: a feature by its name, a sub-heading as `# label`, a dimmed row with `~`. */
+function outline(turn: TurnBox) {
+  return turn.sections.map((s) => ({
     title: s.title,
     rows: s.rows.map((r) => {
       const dim = r.kind !== 'heading' && r.dimmed ? '~' : ''
@@ -117,17 +117,17 @@ function outline(banner: TurnBanner) {
   }))
 }
 
-describe('what the Turn banner shows', () => {
+describe('what the Turn box shows', () => {
   it('shows nothing outside Combat', () => {
-    expect(turnBanner(new Session().dmModel())).toBeNull()
+    expect(turnBox(new Session().dmModel())).toBeNull()
   })
 
   it("on a monster's turn: its Actions, with Bonus actions and Reactions under their own sub-headings, then its Traits", () => {
-    const banner = turnOf(fight([goblin], [10]), 'Goblin 1')
-    expect(banner.round).toBe(1)
-    expect(banner.active.name).toBe('Goblin 1')
-    expect(banner.statBlock?.ac).toBe(15)
-    expect(outline(banner)).toEqual([
+    const turn = turnOf(fight([goblin], [10]), 'Goblin 1')
+    expect(turn.round).toBe(1)
+    expect(turn.active.name).toBe('Goblin 1')
+    expect(turn.statBlock?.ac).toBe(15)
+    expect(outline(turn)).toEqual([
       { title: 'Actions', rows: ['Scimitar', 'Shortbow', '# Bonus actions', 'Dash', '# Reactions', 'Duck'] },
       { title: 'Traits', rows: ['Nimble Escape'] },
     ])
@@ -135,8 +135,8 @@ describe('what the Turn banner shows', () => {
 
   it("gives each feature its one-liner and casts it from the active monster's own Token", () => {
     const session = fight([goblin], [10])
-    const banner = turnOf(session, 'Goblin 1')
-    expect(banner.sections[0].rows[0]).toMatchObject({
+    const turn = turnOf(session, 'Goblin 1')
+    expect(turn.sections[0].rows[0]).toMatchObject({
       kind: 'feature',
       summary: '+4 to hit · reach 5 ft. · 5 (1d6 + 2) slashing',
       casterTokenId: session.dmModel().tokens[0].id,
@@ -148,10 +148,10 @@ describe('what the Turn banner shows', () => {
     expect(outline(turnOf(fight([goblin], [10], { pc: 'Aria' }), 'Aria'))).toEqual([])
 
     const session = fight([dragon, goblin], [15, 10], { pc: 'Aria' })
-    const banner = turnOf(session, 'Aria')
-    expect(banner.active.kind).toBe('pc')
-    expect(banner.statBlock).toBeNull()
-    expect(outline(banner)).toEqual([
+    const turn = turnOf(session, 'Aria')
+    expect(turn.active.kind).toBe('pc')
+    expect(turn.statBlock).toBeNull()
+    expect(outline(turn)).toEqual([
       { title: 'Legendary', rows: ['# Dragon 1', 'Detect', 'Tail Attack'] },
       { title: 'Lair', rows: ['Magma Eruption'] },
     ])
@@ -159,13 +159,13 @@ describe('what the Turn banner shows', () => {
 
   it("dims a monster's legendary actions on its own turn, and casts them from its own Token", () => {
     const session = fight([dragon], [15])
-    const banner = turnOf(session, 'Dragon 1')
-    expect(outline(banner)).toEqual([
+    const turn = turnOf(session, 'Dragon 1')
+    expect(outline(turn)).toEqual([
       { title: 'Actions', rows: ['Bite'] },
       { title: 'Legendary', rows: ['~# Dragon 1', '~Detect', '~Tail Attack'] },
       { title: 'Lair', rows: ['Magma Eruption'] },
     ])
-    expect(banner.sections[1].rows[1]).toMatchObject({ casterTokenId: session.dmModel().tokens[0].id })
+    expect(turn.sections[1].rows[1]).toMatchObject({ casterTokenId: session.dmModel().tokens[0].id })
   })
 
   it('lists every living monster with legendary actions, and leaves out a dead one', () => {
@@ -173,20 +173,20 @@ describe('what the Turn banner shows', () => {
     expect(outline(turnOf(session, 'Goblin 1')).find((s) => s.title === 'Legendary')?.rows).toEqual(['# Dragon 1', 'Detect', 'Tail Attack', '# Dragon 2', 'Detect', 'Tail Attack'])
 
     session.dispatch({ type: 'setHp', tokenId: session.dmModel().tokens[1].id, hp: { current: 0 } })
-    expect(outline(turnBanner(session.dmModel())!).find((s) => s.title === 'Legendary')?.rows).toEqual(['# Dragon 1', 'Detect', 'Tail Attack'])
+    expect(outline(turnBox(session.dmModel())!).find((s) => s.title === 'Legendary')?.rows).toEqual(['# Dragon 1', 'Detect', 'Tail Attack'])
   })
 
   it("on the Lair's turn: its lair actions per Stat Block, each headed by its name when there is more than one source", () => {
     const session = fight([dragon, lich], [15, 10])
-    const banner = turnOf(session, 'Lair')
-    expect(banner.statBlock).toBeNull()
-    expect(outline(banner)).toEqual([
+    const turn = turnOf(session, 'Lair')
+    expect(turn.statBlock).toBeNull()
+    expect(outline(turn)).toEqual([
       { title: 'Legendary', rows: ['# Dragon 1', 'Detect', 'Tail Attack'] },
       { title: 'Lair', rows: ['# Dragon', 'Magma Eruption', '# Lich', 'Tether'] },
     ])
     const [dragonToken, lichToken] = session.dmModel().tokens
-    expect(banner.sections[1].rows[1]).toMatchObject({ casterTokenId: dragonToken.id })
-    expect(banner.sections[1].rows[3]).toMatchObject({ casterTokenId: lichToken.id })
+    expect(turn.sections[1].rows[1]).toMatchObject({ casterTokenId: dragonToken.id })
+    expect(turn.sections[1].rows[3]).toMatchObject({ casterTokenId: lichToken.id })
   })
 
   it("heads the place's own lair actions as \"This place\" next to a Stat Block's", () => {
@@ -200,16 +200,16 @@ describe('what the Turn banner shows', () => {
     const session = fight([dragon, goblin], [15, 10])
     session.dispatch({ type: 'addMap', bytes: fakePng(600, 400), name: 'Cave' })
 
-    const banner = turnOf(session, 'Goblin 1')
-    expect(banner.statBlock?.ac).toBe(15)
-    expect(outline(banner)).toEqual([
+    const turn = turnOf(session, 'Goblin 1')
+    expect(turn.statBlock?.ac).toBe(15)
+    expect(outline(turn)).toEqual([
       { title: 'Actions', rows: ['Scimitar', 'Shortbow', '# Bonus actions', 'Dash', '# Reactions', 'Duck'] },
       { title: 'Traits', rows: ['Nimble Escape'] },
       { title: 'Legendary', rows: ['# Dragon 1', 'Detect', 'Tail Attack'] },
       { title: 'Lair', rows: ['Magma Eruption'] },
     ])
-    const goblinToken = banner.active.tokenId
-    expect(banner.sections[0].rows[0]).toMatchObject({ casterTokenId: goblinToken })
+    const goblinToken = turn.active.tokenId
+    expect(turn.sections[0].rows[0]).toMatchObject({ casterTokenId: goblinToken })
   })
 
   it('carries the Lair Combatant for its Used this round tick, on every turn', () => {
@@ -219,7 +219,7 @@ describe('what the Turn banner shows', () => {
   })
 })
 
-describe("the Turn banner's Conditions", () => {
+describe("the Turn box's Conditions", () => {
   it('lists the active Combatant\'s Conditions, marking the ones that end on this turn, and others\' that end on it', () => {
     const session = fight([goblin, goblin], [15, 10])
     const id = (name: string) => session.dmModel().combat!.combatants.find((c) => c.name === name)!.id
@@ -228,10 +228,10 @@ describe("the Turn banner's Conditions", () => {
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'poisoned', ends: { combatantId: id('Goblin 1'), at: 'end', rounds: 1 } })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 2'), condition: 'frightened', ends: { combatantId: id('Goblin 1'), at: 'end', rounds: 1 } })
     session.dispatch({ type: 'addCondition', combatantId: id('Goblin 2'), condition: 'prone' })
-    const chips = (banner: TurnBanner) => banner.conditions.map((c) => `${c.bearer.name}: ${c.condition.label}${c.endsThisTurn ? ' (ends this turn)' : ''}`)
+    const chips = (turn: TurnBox) => turn.conditions.map((c) => `${c.bearer.name}: ${c.condition.label}${c.endsThisTurn ? ' (ends this turn)' : ''}`)
 
     // Round 1: "until the end of its next turn" is in Round 2.
-    expect(chips(turnBanner(session.dmModel())!)).toEqual(['Goblin 1: Hexed', 'Goblin 1: Poisoned'])
+    expect(chips(turnBox(session.dmModel())!)).toEqual(['Goblin 1: Hexed', 'Goblin 1: Poisoned'])
 
     session.dispatch({ type: 'nextTurn' })
     session.dispatch({ type: 'nextTurn' })

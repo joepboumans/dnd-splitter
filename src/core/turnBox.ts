@@ -1,9 +1,10 @@
-// The Turn banner above the Map during Combat: what the DM can do this turn (ADR-0024). Pure: the DM Screen draws it.
+// The Turn box floating on the Map during Combat: what the DM can do this turn (ADR-0024, ADR-0033). Pure: the DM
+// Screen draws it.
 import type { StatBlock, StatBlockFeature } from './library'
 import type { CombatantView, ConditionView, DmScreenModel } from './types'
 
-/** One one-line row of a banner section. */
-export type TurnBannerRow =
+/** One one-line row of a Turn box section. */
+export type TurnBoxRow =
   | { kind: 'heading'; label: string }
   | {
       kind: 'feature'
@@ -18,12 +19,12 @@ export type TurnBannerRow =
   /** A monster with legendary actions: its name and pips, heading its legendary actions. */
   | { kind: 'legendary'; combatant: CombatantView; dimmed: boolean }
 
-export interface TurnBannerSection {
+export interface TurnBoxSection {
   title: 'Actions' | 'Traits' | 'Legendary' | 'Lair'
-  rows: TurnBannerRow[]
+  rows: TurnBoxRow[]
 }
 
-export interface TurnBanner {
+export interface TurnBox {
   round: number
   /** The Combatant whose turn it is. */
   active: CombatantView
@@ -37,21 +38,21 @@ export interface TurnBanner {
   /** The Lair Combatant when the Lair is in the Combat, for its Used this round tick. */
   lair: CombatantView | null
   /** The sections after the Who column, in order; one with nothing in it is left out. */
-  sections: TurnBannerSection[]
+  sections: TurnBoxSection[]
 }
 
-/** The Turn banner for the turn being taken, or null outside Combat or with nobody active. */
-export function turnBanner(model: DmScreenModel): TurnBanner | null {
+/** The Turn box for the turn being taken, or null outside Combat or with nobody active. */
+export function turnBox(model: DmScreenModel): TurnBox | null {
   const combat = model.combat
   const active = combat?.combatants.find((c) => c.active)
   if (!combat || !active) return null
   // From the Combatant, not the open Map's Tokens: its Token may be on another Map (ADR-0029).
   const statBlock = active.statBlock
-  const features = (list: StatBlockFeature[] | undefined, casterTokenId: string | null, dimmed = false): TurnBannerRow[] =>
+  const features = (list: StatBlockFeature[] | undefined, casterTokenId: string | null, dimmed = false): TurnBoxRow[] =>
     (list ?? []).map((feature) => ({ kind: 'feature', feature, summary: featureOneLiner(feature.text), casterTokenId, dimmed }))
-  const headed = (label: string, rows: TurnBannerRow[]): TurnBannerRow[] => (rows.length ? [{ kind: 'heading', label }, ...rows] : [])
+  const headed = (label: string, rows: TurnBoxRow[]): TurnBoxRow[] => (rows.length ? [{ kind: 'heading', label }, ...rows] : [])
   const tokenId = active.tokenId
-  const sections: TurnBannerSection[] = [
+  const sections: TurnBoxSection[] = [
     {
       title: 'Actions',
       rows: [...features(statBlock?.actions, tokenId), ...headed('Bonus actions', features(statBlock?.bonusActions, tokenId)), ...headed('Reactions', features(statBlock?.reactions, tokenId))],
@@ -62,7 +63,7 @@ export function turnBanner(model: DmScreenModel): TurnBanner | null {
       title: 'Legendary',
       rows: combat.combatants
         .filter((c) => c.legendary && !c.dead)
-        .flatMap((c): TurnBannerRow[] => [
+        .flatMap((c): TurnBoxRow[] => [
           { kind: 'legendary', combatant: c, dimmed: c.active },
           ...features(c.statBlock?.legendaryActions, c.tokenId, c.active),
         ]),
