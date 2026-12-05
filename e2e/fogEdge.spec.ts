@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, FogEdge, Point } from '../src/core/types'
-import { mapFit, playerScreenSettings, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, playerScreenSettings, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { pixelsAt, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -347,7 +347,8 @@ test('the Fog Edge and Backdrop menu opens from the Player Screen dialog, previe
     await expect(panel.getByRole('slider')).toHaveCount(4)
     await panel.getByRole('slider', { name: 'Softness' }).press('End')
     await expect(panel.getByText('0.50').first()).toBeVisible()
-    await expect(dm.getByRole('button', { name: 'Send 1 change' })).toHaveAttribute('title', /Fog Edge/)
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
+    await expect(dm.getByRole('region', { name: 'Send box' })).toContainText('Fog Edge')
     const spot = await playerSpot(player)
     const seen = async () => (await pixelsAt(player, dm, [spot(inside)]))[0][1]
     expect(await seen()).toBeGreaterThanOrEqual(MAP_AT_LEAST)

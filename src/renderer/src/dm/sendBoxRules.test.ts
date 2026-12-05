@@ -16,6 +16,7 @@ const none: UnsentChanges = {
   playerViewport: false,
   gridOverlay: false,
   backdrop: false,
+  fogEdge: false,
 }
 const maps = [
   { id: 'tavern', name: 'Tavern' },
