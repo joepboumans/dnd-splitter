@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { menuPlacement } from './RailMenu'
+import { describe, expect, it, vi } from 'vitest'
+
+// The renderer's api reads window.dndSplitter on import; menuPlacement never calls it.
+vi.stubGlobal('window', {})
+const { menuPlacement } = await import('./RailMenu')
 
 describe("where a rail button's menu opens", () => {
   it('opens down from the top of a button in the upper half of the window, to its right', () => {

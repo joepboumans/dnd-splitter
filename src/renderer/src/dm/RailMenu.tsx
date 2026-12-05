@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEscape } from './dialogs'
 
 /** Where a rail button's menu opens: to its right, downwards, or upwards in the window's lower half so it stays on screen. */
 export function menuPlacement(button: { top: number; bottom: number; right: number }, windowHeight: number): CSSProperties {
@@ -28,18 +29,8 @@ export function RailMenu({
   useEffect(() => {
     if (!at) return
     const onPointer = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setAt(null)
-    // Capture phase, so Esc closes the menu without also reaching the DM Screen's own shortcuts.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      setAt(null)
-    }
     document.addEventListener('pointerdown', onPointer)
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      window.removeEventListener('keydown', onKey, true)
-    }
+    return () => document.removeEventListener('pointerdown', onPointer)
   }, [at])
   return (
     <div ref={ref} className="rail-menu-host">
@@ -55,10 +46,20 @@ export function RailMenu({
         <span className="rail-menu-corner" />
       </button>
       {at && (
-        <div className="rail-menu" role="menu" aria-label={label} style={at}>
-          {children(() => setAt(null))}
-        </div>
+        <Menu label={label} at={at} close={() => setAt(null)}>
+          {children}
+        </Menu>
       )}
+    </div>
+  )
+}
+
+/** The open menu; Esc closes it without also reaching the DM Screen's own shortcuts. */
+function Menu({ label, at, close, children }: { label: string; at: CSSProperties; close: () => void; children: (close: () => void) => ReactNode }) {
+  useEscape(close)
+  return (
+    <div className="rail-menu" role="menu" aria-label={label} style={at}>
+      {children(close)}
     </div>
   )
 }

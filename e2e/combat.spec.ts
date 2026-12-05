@@ -415,7 +415,7 @@ test('the header stays one row at 440 and 280 px, its menus drop inside the trac
     }).toPass()
     await check()
 
-    // Previous and the Next turn bar, at the foot under the rows, move the turn as Shift+N and N do.
+    // Previous and the Next turn button, at the foot under the rows, move the turn as Shift+N and N do.
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
     const activeName = () => turnOrder.locator('[aria-current="step"]').getAttribute('aria-label')
     const first = await activeName()

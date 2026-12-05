@@ -162,8 +162,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
-      { keys: 'N', action: 'Next turn, as the Next turn bar at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box in the Map\'s top-right corner shows the new turn; the selection stays' },
-      { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn bar does' },
+      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box in the Map\'s top-right corner shows the new turn; the selection stays' },
+      { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn button does' },
       { keys: 'Move a monster in its turn', action: 'Paths, drags and arrow-key steps add up in the readout above its Token ("Moved 35 ft"), counting every second diagonal as 10 ft; it starts at 0 as its turn (or its Group\'s) starts, and Previous turn or Ctrl+Z bring the count back. A move in another Combatant\'s turn does not count, so the readout shows it apart ("not its turn: 20 ft"). Players never see it' },
       { keys: 'Click a line in the Turn box', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
@@ -234,8 +234,9 @@ export function App() {
   /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
   const [mapAreaWidth, setMapAreaWidth] = useState(0)
   const mapAreaRef = useRef<HTMLDivElement>(null)
-  const [sendBoxWidth, setSendBoxWidth] = useState(0)
-  const sendSlotRef = useRef<HTMLDivElement>(null)
+  /** The Map's right-hand column's width: its widest box (Turn box, Send box or Fog Edge and Backdrop menu). */
+  const [cornerWidth, setCornerWidth] = useState(0)
+  const cornerRef = useRef<HTMLDivElement>(null)
   /** The side panels' widths: the app's remembered ones, or the one being dragged. */
   const [panelWidths, setPanelWidths] = useState<PanelWidths>(DEFAULT_PANEL_WIDTHS)
   /** The Stat Block the Place Token tool places. */
@@ -584,18 +585,18 @@ export function App() {
     if (savedRight === undefined || savedLibrary === undefined || savedTracker === undefined || savedDetail === undefined) return
     setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary, combatTracker: savedTracker, detailWindow: savedDetail })
   }, [savedRight, savedLibrary, savedTracker, savedDetail])
-  // Follow the width the Map and a docked detail window share, and the Send box's (a pill is narrower).
+  // Follow the width the Map and a docked detail window share, and the Map's right-hand column's (a pill is narrower).
   useEffect(() => {
     const area = mapAreaRef.current
-    const slot = sendSlotRef.current
-    if (!area || !slot) return
+    const corner = cornerRef.current
+    if (!area || !corner) return
     const measure = () => {
       setMapAreaWidth(area.clientWidth)
-      setSendBoxWidth(slot.offsetWidth)
+      setCornerWidth(corner.offsetWidth)
     }
     const observer = new ResizeObserver(measure)
     observer.observe(area)
-    observer.observe(slot)
+    observer.observe(corner)
     measure()
     return () => observer.disconnect()
   }, [])
@@ -700,13 +701,14 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            <div className="map-corner">
+            <div className="map-corner" ref={cornerRef}>
+              {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
               {model?.combat && (
                 <PlaceEffectContext.Provider value={placeEffect}>
                   <TurnBox model={model} dispatch={dispatch} />
                 </PlaceEffectContext.Provider>
               )}
-              <div className="send-box-slot" ref={sendSlotRef}>
+              <div className="send-box-slot">
                 {model && (
                   <SendBox
                     model={model}
@@ -732,10 +734,9 @@ export function App() {
               </div>
             )}
           </div>
-          {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
           </div>
           {selectedMarker && model && (
-            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, sendBoxWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
+            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
           )}
         </div>
         {resizer(libraryOpen ? 'libraryDrawer' : 'rightPanel')}

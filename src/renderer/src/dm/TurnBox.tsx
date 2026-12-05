@@ -65,13 +65,11 @@ function Who({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
       <div className="muted small">Round {turn.round}</div>
       <div className="turn-name">{c.name}</div>
       {c.kind === 'monster' && (
-        <>
-          <div className="turn-stats">
-            {statBlock && <span>AC {statBlock.ac}</span>}
-            {c.hp && <HpReadout hp={c.hp} />}
-            {c.tokenId && <HpBox tokenId={c.tokenId} name={c.name} dispatch={dispatch} />}
-          </div>
-        </>
+        <div className="turn-stats">
+          {statBlock && <span>AC {statBlock.ac}</span>}
+          {c.hp && <HpReadout hp={c.hp} />}
+          {c.tokenId && <HpBox tokenId={c.tokenId} name={c.name} dispatch={dispatch} />}
+        </div>
       )}
       {c.kind === 'pc' && <div className="muted small">PC's turn</div>}
       {c.kind === 'lair' && <div className="muted small">Lair's turn</div>}

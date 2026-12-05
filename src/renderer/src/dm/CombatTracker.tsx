@@ -123,7 +123,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
 
 /**
  * One row (ADR-0033): the Round during Combat, or Start combat outside it; then icons for Add PC, Lair actions, and
- * during Combat Group (G) and End combat; the close button. Previous and Next turn are at the tracker's foot.
+ * during Combat Group and End combat; the close button. Previous and Next turn are at the tracker's foot.
  */
 function TrackerHeader({
   model,
@@ -156,7 +156,7 @@ function TrackerHeader({
           className="icon"
           onClick={onGroup}
           disabled={!canGroup}
-          aria-label="Group (G)"
+          aria-label="Group"
           title={`Group (G)\nJoin the selected monsters into a Group: one initiative roll, each still takes its own turn. Ctrl- or Shift-click rows to select several`}
         >
           <Group size={16} />
@@ -166,7 +166,7 @@ function TrackerHeader({
         <button
           className="icon danger"
           aria-label="End combat"
-          title="End combat"
+          title={`End combat\nHP stays on the Tokens. (Undo with Ctrl+Z)`}
           onClick={async () => (await ask('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)', 'End combat')) && dispatch({ type: 'endCombat' })}
         >
           <Flag size={16} />
@@ -179,7 +179,7 @@ function TrackerHeader({
   )
 }
 
-/** Pinned to the tracker's foot during Combat (ADR-0033): Previous turn and a wide Next turn bar. */
+/** Pinned to the tracker's foot during Combat (ADR-0033): Previous turn and a wide Next turn button. */
 function TrackerFoot({ onTurn }: Pick<CombatTrackerProps, 'onTurn'>) {
   return (
     <footer className="tracker-foot">

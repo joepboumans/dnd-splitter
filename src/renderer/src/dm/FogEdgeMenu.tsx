@@ -1,5 +1,5 @@
-// The Fog Edge and Backdrop menu, opened from the Player Screen dialog. It floats over a corner of the Map and dims
-// nothing, so the DM sees the Fog Edge change.
+// The Fog Edge and Backdrop menu, opened from the Player Screen dialog. It sits at the top of the Map's right-hand
+// column, above the Turn box, and dims nothing, so the DM sees the Fog Edge change.
 import { useEffect, useRef, useState } from 'react'
 import { FOG_EDGE_RANGES, FOG_EDGE_STYLES, fogEdgeNumbersOf, type FogEdgeNumber } from '../../../core/fogEdge'
 import type { DmScreenModel, FogEdge, FogEdgeStyle } from '../../../core/types'

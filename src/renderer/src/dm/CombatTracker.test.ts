@@ -36,10 +36,10 @@ function render(combat: CombatView | null): { header: string; foot: string } {
 const labels = (html: string) => [...html.matchAll(/<(?:button|summary)[^>]*aria-label="([^"]+)"/g)].map((m) => m[1])
 
 describe('the Combat Tracker header (ADR-0033): one row of icons', () => {
-  it('during Combat: the Round, then icons for Add PC, Lair actions, Group (G), End combat and close; no Previous or Next', () => {
+  it('during Combat: the Round, then icons for Add PC, Lair actions, Group, End combat and close; no Previous or Next', () => {
     const { header } = render(round3)
     expect(header).toContain('Round 3')
-    expect(labels(header)).toEqual(['Add PC', 'Lair actions', 'Group (G)', 'End combat', 'Close the Combat Tracker'])
+    expect(labels(header)).toEqual(['Add PC', 'Lair actions', 'Group', 'End combat', 'Close the Combat Tracker'])
   })
 
   it('outside Combat: Start combat, then Add PC, Lair actions and close', () => {
@@ -55,7 +55,7 @@ describe('the Combat Tracker header (ADR-0033): one row of icons', () => {
 })
 
 describe('the Combat Tracker’s foot (ADR-0033)', () => {
-  it('during Combat holds Previous turn and a Next turn bar', () => {
+  it('during Combat holds Previous turn and a Next turn button', () => {
     const { foot } = render(round3)
     expect(labels(foot)).toEqual(['Previous turn', 'Next turn'])
     expect(foot).toContain('aria-label="Next turn">Next turn <svg')
