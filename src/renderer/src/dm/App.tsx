@@ -6,7 +6,8 @@ import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } f
 import { api } from '../api'
 import { BookOpen, Folder, ListOrdered, Monitor, Palette } from 'lucide-react'
 import { RailAppButtons, SendCornerBox, SendPanelSection, SendRailBottom, SendRailTop, SendTabsRow, type SendProps, type SendVariant } from './prototypeSendPlacement'
-import { TurnBox, TurnSwitcher, useTurnVariant } from './prototypeTurnBox'
+import { TurnBox, type TurnVariant } from './prototypeTurnBox'
+import { HeaderSwitcher } from './prototypeTrackerHeader'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -597,7 +598,8 @@ export function App() {
   // PROTOTYPE (prototype/send-placement): no Top bar; Send's home depends on the variant.
   // Send's home is decided: the Map corner box (B).
   const variant = 'B' as SendVariant
-  const [turnVariant, setTurnVariant] = useTurnVariant()
+  // The Turn banner's form is decided: the open column, top-right (C).
+  const turnVariant = 'C' as TurnVariant
   const sendProps: SendProps = {
     model,
     status,
@@ -795,7 +797,7 @@ export function App() {
         />
       )}
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
-      <TurnSwitcher variant={turnVariant} onChange={setTurnVariant} />
+      <HeaderSwitcher />
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}

@@ -1,7 +1,8 @@
 // The Combat Tracker (ADR-0015): on the left of the DM Screen, between the tool rail and the Map. One row per Token
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
-import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Group, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
+import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Ellipsis, Flag, Group, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
+import { useHeaderVariant } from './prototypeTrackerHeader'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -38,6 +39,7 @@ export interface CombatTrackerProps {
 export function CombatTracker({ model, dispatch, selection, setSelection, onTurn, onStartCombat, onGroup, canGroup, onClose, width }: CombatTrackerProps) {
   const { combat } = model
   const { rows, notInCombat } = trackerRows(model)
+  const [headerVariant] = useHeaderVariant()
   // Dragging a row or a whole Group by its Grip (ADR-0018); the players' strip changes only on the drop.
   const listRef = useRef<HTMLOListElement>(null)
   const drag = useRowDrag(listRef, combat ? turnOrderDragRows(rows) : [], (dragged, drop) => void dispatch(dropCommand(dragged, drop)))
@@ -95,7 +97,10 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
   ])
   return (
     <aside className="combat-tracker" aria-label="Combat Tracker" style={{ width }}>
-      <TrackerHeader model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />
+      {/* PROTOTYPE (prototype/tracker-header): the header's variants. */}
+      {headerVariant === 'A' && <HeaderMenu model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />}
+      {headerVariant === 'B' && <HeaderIcons model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />}
+      {headerVariant === 'C' && <HeaderFooter model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />}
       {combat && <EndedNotice combat={combat} />}
       {combat && <ConcentrationNotices combat={combat} dispatch={dispatch} />}
       <ol className={`tracker-rows ${drag.listClass}`} aria-label={combat ? 'Turn order' : 'Tokens and PCs'} ref={listRef}>
@@ -114,6 +119,16 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
           </ul>
         </details>
       )}
+      {headerVariant === 'C' && combat && (
+        <footer className="proto-tracker-footer">
+          <button className="icon" onClick={() => onTurn(-1)} title="Previous turn (Shift+N)" aria-label="Previous turn">
+            <ChevronLeft size={18} />
+          </button>
+          <button className="primary" onClick={() => onTurn(1)} title="Next turn (N)" aria-label="Next turn">
+            Next turn <ChevronRight size={16} />
+          </button>
+        </footer>
+      )}
     </aside>
   )
 }
@@ -122,7 +137,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
  * Round, Previous and Next during Combat; Add PC, Lair and the Turn Order Strip's swap-side button; End combat, or
  * Start combat outside Combat; the close button.
  */
-function TrackerHeader({
+export function TrackerHeader({
   model,
   dispatch,
   onTurn,
@@ -197,6 +212,108 @@ function TrackerHeader({
       <button className="icon tracker-close" aria-label="Close the Combat Tracker" title="Close the Combat Tracker (T)" onClick={onClose}>
         <X size={16} />
       </button>
+    </header>
+  )
+}
+
+type HeaderProps = Pick<CombatTrackerProps, 'model' | 'dispatch' | 'onTurn' | 'onStartCombat' | 'onGroup' | 'canGroup' | 'onClose'>
+
+/** PROTOTYPE: everything rarely used, in one menu. */
+function MoreItems({ model, dispatch, onGroup, canGroup }: HeaderProps) {
+  const { combat } = model
+  const ask = useAsk()
+  return (
+    <div className="proto-more">
+      <div className="proto-more-label"><UserPlus size={14} /> Add PC</div>
+      <AddPc dispatch={dispatch} />
+      <details className="proto-more-lair">
+        <summary><Castle size={14} /> Lair actions</summary>
+        <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
+      </details>
+      <button onClick={() => dispatch({ type: 'swapStripSide' })}><ArrowLeftRight size={14} /> Swap the Turn Order Strip's side</button>
+      {combat && (
+        <button onClick={onGroup} disabled={!canGroup} title="Ctrl- or Shift-click rows to select several">
+          <Group size={14} /> Group selected (G)
+        </button>
+      )}
+      {combat && (
+        <button className="danger" onClick={async () => (await ask('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)', 'End combat')) && dispatch({ type: 'endCombat' })}>
+          <Flag size={14} /> End combat
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** PROTOTYPE A: Round, ‹, Next up front; the rest behind ⋯. */
+function HeaderMenu(p: HeaderProps) {
+  const { combat } = p.model
+  return (
+    <header className="tracker-header proto-one-row" role="toolbar" aria-label="Combat Tracker controls">
+      {combat ? (
+        <>
+          <span className="tracker-round">Round {combat.round}</span>
+          <button className="icon" onClick={() => p.onTurn(-1)} title="Previous turn (Shift+N)" aria-label="Previous turn"><ChevronLeft size={16} /></button>
+          <button className="primary" onClick={() => p.onTurn(1)} title="Next turn (N)" aria-label="Next turn">Next <ChevronRight size={14} /></button>
+        </>
+      ) : (
+        <button className="primary" onClick={p.onStartCombat}><Swords size={14} /> Start combat</button>
+      )}
+      <span className="spacer" />
+      <TrackerMenu summary={<Ellipsis size={16} />} title="More: Add PC, Lair actions, Strip side, Group, End combat">
+        <MoreItems {...p} />
+      </TrackerMenu>
+      <button className="icon" aria-label="Close the Combat Tracker" title="Close the Combat Tracker (T)" onClick={p.onClose}><X size={16} /></button>
+    </header>
+  )
+}
+
+/** PROTOTYPE B: every action stays one click away, as icons on one row. */
+function HeaderIcons(p: HeaderProps) {
+  const { model, dispatch } = p
+  const { combat } = model
+  const ask = useAsk()
+  return (
+    <header className="tracker-header proto-one-row" role="toolbar" aria-label="Combat Tracker controls">
+      {combat ? (
+        <>
+          <span className="tracker-round" title={`Round ${combat.round}`}>R{combat.round}</span>
+          <button className="icon" onClick={() => p.onTurn(-1)} title="Previous turn (Shift+N)" aria-label="Previous turn"><ChevronLeft size={16} /></button>
+          <button className="primary" onClick={() => p.onTurn(1)} title="Next turn (N)" aria-label="Next turn">Next <ChevronRight size={14} /></button>
+        </>
+      ) : (
+        <button className="primary" onClick={p.onStartCombat} title="Start combat"><Swords size={14} /> Start</button>
+      )}
+      <span className="spacer" />
+      <TrackerMenu summary={<UserPlus size={16} />} title="Add PC">
+        <AddPc dispatch={dispatch} />
+      </TrackerMenu>
+      <TrackerMenu summary={<Castle size={16} />} title="Lair actions">
+        <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
+      </TrackerMenu>
+      <button className="icon" aria-label="Swap the Turn Order Strip's side" title="Swap the Turn Order Strip's side" onClick={() => dispatch({ type: 'swapStripSide' })}><ArrowLeftRight size={16} /></button>
+      {combat && <button className="icon" onClick={p.onGroup} disabled={!p.canGroup} aria-label="Group (G)" title="Group (G): join the selected monsters"><Group size={16} /></button>}
+      {combat && (
+        <button className="icon danger" aria-label="End combat" title="End combat" onClick={async () => (await ask('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)', 'End combat')) && dispatch({ type: 'endCombat' })}>
+          <Flag size={16} />
+        </button>
+      )}
+      <button className="icon" aria-label="Close the Combat Tracker" title="Close the Combat Tracker (T)" onClick={p.onClose}><X size={16} /></button>
+    </header>
+  )
+}
+
+/** PROTOTYPE C: the header is only Round, ⋯ and ✕; Previous and Next are a bar pinned to the tracker's bottom. */
+function HeaderFooter(p: HeaderProps) {
+  const { combat } = p.model
+  return (
+    <header className="tracker-header proto-one-row" role="toolbar" aria-label="Combat Tracker controls">
+      {combat ? <span className="tracker-round">Round {combat.round}</span> : <button className="primary" onClick={p.onStartCombat}><Swords size={14} /> Start combat</button>}
+      <span className="spacer" />
+      <TrackerMenu summary={<Ellipsis size={16} />} title="More: Add PC, Lair actions, Strip side, Group, End combat">
+        <MoreItems {...p} />
+      </TrackerMenu>
+      <button className="icon" aria-label="Close the Combat Tracker" title="Close the Combat Tracker (T)" onClick={p.onClose}><X size={16} /></button>
     </header>
   )
 }
