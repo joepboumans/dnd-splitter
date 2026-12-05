@@ -285,9 +285,13 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 /* The Combat Tracker (ADR-0015): left of the Map; one row per Token and PC, the turn order during Combat. */
 .combat-tracker { flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
 .combat-tracker .ended-notice { margin: 0 8px 6px; }
-.tracker-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; background: var(--panel); }
-.tracker-turns, .tracker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.tracker-close { margin-left: auto; }
+/* One row (ADR-0033), down to the tracker's narrowest 280 px. Sticky, so the menus below drop inside it. */
+.tracker-header { display: flex; align-items: center; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; background: var(--panel); }
+.tracker-header-gap { flex: 1; }
+.tracker-header button.icon, .tracker-menu > summary { padding: 4px 5px; }
+/* Pinned to the tracker's foot during Combat: Previous, then a wide Next turn bar. */
+.tracker-foot { position: sticky; bottom: 0; z-index: 3; margin-top: auto; display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); background: var(--panel); }
+.tracker-foot .primary { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-weight: 600; padding: 8px; }
 .tracker-round { font-weight: 600; white-space: nowrap; }
 .tracker-rows { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 3px; }
 .tracker-empty { margin: 8px; }
@@ -364,11 +368,12 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .friendly-toggle { font-size: 11px; gap: 3px; color: var(--muted); white-space: nowrap; }
 /* Meaning colour, not a Theme role: green is a friendly combatant. */
 .friendly-toggle.on { color: #3fb950; }
-.tracker-menu { position: relative; }
-.tracker-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; white-space: nowrap; }
+.tracker-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; white-space: nowrap; }
 .tracker-menu > summary::-webkit-details-marker { display: none; }
 .tracker-menu[open] > summary { border-color: var(--muted); }
-.tracker-menu-body { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; width: 300px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); }
+/* Placed against the header, not its icon, so it spans the tracker and never runs past its left edge. */
+.tracker-menu-body { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); z-index: 20; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); }
+.tracker-menu-body .row > button { flex: none; white-space: nowrap; }
 .combatant-controls { display: flex; flex-direction: column; gap: 6px; }
 .combatant-controls .condition-chips, .combatant-controls .condition-editor { margin-left: 0; }
 .field-inline { display: inline-flex; align-items: center; gap: 4px; }
