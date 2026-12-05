@@ -132,8 +132,8 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
     const actions = turnBox.getByRole('region', { name: 'Actions' })
     await expect(actions).toContainText('Fire Breath (Recharge 5–6) 63 (18d6) fire · DC 21 Dexterity')
 
-    // It floats in the Map's top-right corner, 280 px wide, and leaves the Map's bottom-right corner free for the Send
-    // box. The Map starts right under the Map tabs.
+    // It floats in the Map's top-right corner, 280 px wide, above the Send box, here a pill. The Map starts right under
+    // the Map tabs.
     const box = (await turnBox.boundingBox())!
     const mapBox = (await dm.locator('.map-host').boundingBox())!
     const tabs = (await dm.locator('.map-tabs').boundingBox())!
@@ -143,7 +143,9 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
     expect(box.y).toBeLessThan(mapBox.y + 20)
     expect(mapBox.x + mapBox.width - (box.x + box.width)).toBeGreaterThan(0)
     expect(mapBox.x + mapBox.width - (box.x + box.width)).toBeLessThan(20)
-    expect(box.y + box.height).toBeLessThan(mapBox.y + mapBox.height - 100)
+    const sendBox = dm.getByRole('region', { name: 'Send box' })
+    const pill = (await sendBox.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(pill.y)
 
     // A click on the line shows its full text over the Map; a click on that closes it. The Turn box keeps its height.
     const popover = dm.getByRole('dialog', { name: 'Fire Breath (Recharge 5–6)' })
@@ -162,4 +164,32 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
     await expect.poll(() => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, kind: m.kind, rotation: m.rotation })))).toEqual([
       { label: 'Fire Breath', kind: 'cone', rotation: 90 },
     ])
+
+    // On a short Map its lines scroll inside it, and it reaches down to just above the pill.
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
+      win.unmaximize()
+      win.setFullScreen(false)
+      win.setSize(1280, 280)
+    })
+    await expect.poll(() => dm.evaluate(() => window.outerHeight)).toBe(280)
+    await expect.poll(() => turnBox.locator('.turn-lines').evaluate((lines) => lines.scrollHeight > lines.clientHeight)).toBe(true)
+    const short = (await turnBox.boundingBox())!
+    const shortPill = (await sendBox.boundingBox())!
+    expect(short.y + short.height).toBeLessThanOrEqual(shortPill.y)
+    expect(short.y + short.height).toBeGreaterThan(shortPill.y - 20)
+
+    // A long Unsent line wraps and makes the Send box taller; the Turn box still stops above it.
+    await dm.evaluate(async () => {
+      const api = window.dndSplitter
+      await api.dispatch({ type: 'addArea', name: 'Pit', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 70, y: 70 } }] })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 72, offsetX: 0, offsetY: 0 } })
+      await api.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
+      await api.dispatch({ type: 'zoomPlayerViewport', zoom: 0.5 })
+    })
+    await expect(sendBox).toContainText('Calibration')
+    expect((await sendBox.locator('.small').boundingBox())!.height).toBeGreaterThan(20)
+    const full = (await sendBox.boundingBox())!
+    const tall = (await turnBox.boundingBox())!
+    expect(tall.y + tall.height).toBeLessThanOrEqual(full.y)
   }))

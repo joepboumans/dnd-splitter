@@ -85,7 +85,12 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .map-box-grid select { width: 100%; }
 /* The Send box (ADR-0033): bottom-right on the Map, lined up with the Turn box above it; a pill when players see everything.
    Its width and margin match SEND_BOX_WIDTH and SEND_BOX_MARGIN in sendBoxRules.ts. */
-.send-box { position: absolute; right: 10px; bottom: 10px; z-index: 10; width: 280px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
+/* The Map's right-hand column (ADR-0033): the Turn box at the top, the Send box at the bottom. The Turn box shrinks to
+   the room the Send box leaves, however tall that is, so the two never overlap. Clicks pass through to the Map between. */
+.map-corner { position: absolute; top: 10px; right: 10px; bottom: 10px; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.map-corner > * { pointer-events: auto; }
+.send-box-slot { flex: none; margin-top: auto; }
+.send-box { width: 280px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
 .send-box.pill { width: auto; flex-direction: row; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-color: var(--line); border-radius: 999px; }
 .send-box .zoom-badge { align-self: flex-start; }
 .send-box-calm { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
@@ -110,11 +115,9 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .map-tab-menu button:hover:not(:disabled) { background: var(--panel-2); }
 .map-tab-add { margin: 0 0 3px 4px; }
 
-/* The Turn box (ADR-0024, ADR-0033): floats in the Map's top-right corner during Combat, a 280 px column whose lines
-   under the Who scroll inside it. --turn-box-clear-bottom keeps the Map's bottom-right corner free for the Send box: its
-   tallest (Player Screen hidden, with the Player Zoom warning and its buttons on two rows) is about 180 px, plus its 10 px
-   margin and a gap. */
-.turn-box { --turn-box-clear-bottom: 200px; position: absolute; top: 10px; right: 10px; z-index: 10; width: 280px; max-height: calc(100% - 10px - var(--turn-box-clear-bottom)); display: flex; flex-direction: column; overflow: hidden; background: var(--banner); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
+/* The Turn box (ADR-0024, ADR-0033): tops the Map's right-hand column during Combat, a 280 px column whose lines under
+   the Who scroll inside it. */
+.turn-box { min-height: 0; width: 280px; display: flex; flex-direction: column; overflow: hidden; background: var(--banner); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
 .turn-who { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--accent-soft); }
 .turn-lines { overflow-y: auto; min-height: 0; padding-bottom: 4px; }
 .turn-name { font-size: 16px; font-weight: 700; }

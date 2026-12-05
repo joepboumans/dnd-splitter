@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react'
-import { turnBox, type TurnBox as Turn, type TurnBoxRow } from '../../../core/turnBox'
+import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow } from '../../../core/turnBox'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
@@ -16,7 +16,7 @@ export function TurnBox({ model, dispatch }: { model: DmScreenModel; dispatch: D
   const turn = turnBox(model)
   if (!turn) return null
   // Keyed by the turn, so an open pop-over closes when the turn changes.
-  return <TurnBoxOf key={`${turn.round}:${turn.active.id}`} turn={turn} dispatch={dispatch} />
+  return <TurnBoxForTurn key={`${turn.round}:${turn.active.id}`} turn={turn} dispatch={dispatch} />
 }
 
 /** An open pop-over: which line, and where on the page it shows. */
@@ -26,7 +26,8 @@ interface Popover {
   left: number
 }
 
-function TurnBoxOf({ turn, dispatch }: { turn: Turn; dispatch: Dispatch }) {
+/** The Turn box for one turn: the Who on top, the lines under it. */
+function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
   const [popover, setPopover] = useState<Popover | null>(null)
   const toggle = (key: string, line: HTMLElement) => {
     if (popover?.key === key) return setPopover(null)
@@ -57,7 +58,7 @@ function TurnBoxOf({ turn, dispatch }: { turn: Turn; dispatch: Dispatch }) {
   )
 }
 
-function Who({ turn, dispatch }: { turn: Turn; dispatch: Dispatch }) {
+function Who({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
   const { active: c, statBlock } = turn
   return (
     <>

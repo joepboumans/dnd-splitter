@@ -40,11 +40,8 @@ import { arrowMove } from './arrowKeys'
 import { TurnBox } from './TurnBox'
 import { MapTabs } from './MapTabs'
 import { SendBox } from './SendBox'
-
-/** Whether there is something to Send: Unsent Changes, and a Player Screen shown to Send them to. */
-function canSend(model: DmScreenModel | null, status: AppStatus | null): boolean {
-  return !!model?.map && !!status?.playerScreenShown && model.unsent.count > 0
-}
+import { mapBoxDocks } from './mapBoxRules'
+import { sendBoxState } from './sendBoxRules'
 
 /**
  * The help overlay's list. Tool keys come from the rail; everything else is written here, next to the keyboard
@@ -58,7 +55,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like Send in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: '?', action: 'Open or close this help' },
     ],
@@ -229,6 +226,8 @@ export function App() {
   /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
   const [mapAreaWidth, setMapAreaWidth] = useState(0)
   const mapAreaRef = useRef<HTMLDivElement>(null)
+  const [sendBoxWidth, setSendBoxWidth] = useState(0)
+  const sendSlotRef = useRef<HTMLDivElement>(null)
   /** The side panels' widths: the app's remembered ones, or the one being dragged. */
   const [panelWidths, setPanelWidths] = useState<PanelWidths>(DEFAULT_PANEL_WIDTHS)
   /** The Stat Block the Place Token tool places. */
@@ -441,7 +440,9 @@ export function App() {
   const toggleHelp = useCallback(() => setOpenDialog((open) => (open === 'help' ? null : 'help')), [])
 
   const send = useCallback(() => {
-    if (canSend(modelRef.current, statusRef.current)) dispatch({ type: 'send' })
+    // Enter Sends only when the Send box offers Send.
+    const model = modelRef.current
+    if (model && sendBoxState(model, statusRef.current)?.kind === 'ready') dispatch({ type: 'send' })
   }, [dispatch])
 
   /** The Project undo or redo. While a Path is being drawn, undo takes back its last waypoint instead (ADR-0026). */
@@ -568,13 +569,19 @@ export function App() {
     if (savedRight === undefined || savedLibrary === undefined || savedTracker === undefined || savedDetail === undefined) return
     setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary, combatTracker: savedTracker, detailWindow: savedDetail })
   }, [savedRight, savedLibrary, savedTracker, savedDetail])
-  // Follow the width the Map and a docked detail window share.
+  // Follow the width the Map and a docked detail window share, and the Send box's (a pill is narrower).
   useEffect(() => {
     const area = mapAreaRef.current
-    if (!area) return
-    const observer = new ResizeObserver(() => setMapAreaWidth(area.clientWidth))
+    const slot = sendSlotRef.current
+    if (!area || !slot) return
+    const measure = () => {
+      setMapAreaWidth(area.clientWidth)
+      setSendBoxWidth(slot.offsetWidth)
+    }
+    const observer = new ResizeObserver(measure)
     observer.observe(area)
-    setMapAreaWidth(area.clientWidth)
+    observer.observe(slot)
+    measure()
     return () => observer.disconnect()
   }, [])
   const resizer = (panel: ResizablePanel) => (
@@ -602,7 +609,7 @@ export function App() {
   /** Start combat, from the Combat Tracker's header: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
 
-  const title = windowTitle(model?.map ? model.projectName : null, status)
+  const title = windowTitle(model?.maps.length ? model.projectName : null, status)
   useEffect(() => {
     document.title = title
   }, [title])
@@ -678,11 +685,28 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            {model?.combat && (
-              <PlaceEffectContext.Provider value={placeEffect}>
-                <TurnBox model={model} dispatch={dispatch} />
-              </PlaceEffectContext.Provider>
-            )}
+            <div className="map-corner">
+              {model?.combat && (
+                <PlaceEffectContext.Provider value={placeEffect}>
+                  <TurnBox model={model} dispatch={dispatch} />
+                </PlaceEffectContext.Provider>
+              )}
+              <div className="send-box-slot" ref={sendSlotRef}>
+                {model && (
+                  <SendBox
+                    model={model}
+                    status={status}
+                    zoomWarning={warning}
+                    onSend={send}
+                    onRevert={() => void revertToPlayers()}
+                    onUndo={() => dispatch({ type: 'undo' })}
+                    onRedo={() => dispatch({ type: 'redo' })}
+                    onShowPlayerScreen={() => void api.showPlayerScreen()}
+                    onTableScale={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })}
+                  />
+                )}
+              </div>
+            </div>
             {!model?.map && (
               <div className="empty">
                 <p>No Map yet.</p>
@@ -692,23 +716,10 @@ export function App() {
                 <button onClick={() => api.openProject().then(report)}>Open a Project</button>
               </div>
             )}
-            {model && (
-              <SendBox
-                model={model}
-                status={status}
-                zoomWarning={warning}
-                onSend={send}
-                onRevert={() => void revertToPlayers()}
-                onUndo={() => dispatch({ type: 'undo' })}
-                onRedo={() => dispatch({ type: 'redo' })}
-                onShowPlayerScreen={() => void api.showPlayerScreen()}
-                onTableScale={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })}
-              />
-            )}
           </div>
           </div>
           {selectedMarker && model && (
-            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} mapWidth={mapAreaWidth} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
+            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, sendBoxWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
           )}
         </div>
         {resizer('rightPanel')}

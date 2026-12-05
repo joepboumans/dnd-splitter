@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { browserWindowShowing, mapFit, withApp, tick, pickEffectMarkerTool } from './electronApp'
 import { solidPng } from './pngFixture'
 
-/** Opens the Library drawer from the top bar and returns it. */
+/** Opens the Library drawer from its button on the Tool Rail and returns it. */
 async function openLibrary(dm: Page) {
   await dm.getByRole('button', { name: 'Library', exact: true }).click()
   const library = dm.getByRole('complementary', { name: 'Library' })

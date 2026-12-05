@@ -13,10 +13,10 @@ const SIZE_LABEL = { sphere: 'Radius', cone: 'Length', line: 'Length', cube: 'Si
 const ORIGIN = { sphere: 'centre', cone: 'tip', line: 'start', cube: 'centre of one face' } as const
 const ROTATE_HINT = 'R / Shift+R rotates 15°'
 
-export function EffectMarkerBox({ marker: m, combat, mapWidth, dispatch, onClose }: { marker: EffectMarkerView; combat: CombatView | null; mapWidth: number; dispatch: Dispatch; onClose: () => void }) {
+export function EffectMarkerBox({ marker: m, combat, docked, dispatch, onClose }: { marker: EffectMarkerView; combat: CombatView | null; docked: boolean; dispatch: Dispatch; onClose: () => void }) {
   const update = (changes: EffectMarkerChanges) => dispatch({ type: 'updateEffectMarker', markerId: m.id, changes })
   return (
-    <MapBox label="Selected Effect Marker" mapWidth={mapWidth}>
+    <MapBox label="Selected Effect Marker" docked={docked}>
       <div className="map-box-line">
         <ColourField value={m.colour} onCommit={(colour) => update({ colour })} />
         <span className="muted" title={`Origin at the ${ORIGIN[m.kind]}. Drag it on the Map to move it.`}>

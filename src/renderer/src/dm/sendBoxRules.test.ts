@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DmScreenModel, UnsentChanges } from '../../../core/types'
-import { mapBoxDocks, sendBoxState } from './sendBoxRules'
+import { sendBoxState } from './sendBoxRules'
 
 const none: UnsentChanges = {
   count: 0,
@@ -64,15 +64,5 @@ describe('the Send box', () => {
       canRevert: true,
     })
     expect(sendBoxState(model({}), null)).toMatchObject({ kind: 'hidden', heading: 'No Unsent Changes', canRevert: false })
-  })
-})
-
-describe('the Map box beside the Send box', () => {
-  it('floats when the Map column has room for it between the Send box and the left edge', () => {
-    expect(mapBoxDocks(1200)).toBe(false)
-  })
-
-  it('docks under the Map when centred it would reach the Send box', () => {
-    expect(mapBoxDocks(900)).toBe(true)
   })
 })

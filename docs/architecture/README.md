@@ -101,9 +101,9 @@ flowchart TB
   rendererApi["renderer/src/api.ts<br/>window.dndSplitter"]
 
   subgraph dm["DM renderer (src/renderer/src/dm)"]
-    dmMain["main.tsx to App<br/>keyboard, dialogs, Send/Revert"]
+    dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
-    dmPanels["panels, Library drawer, Combat Tracker,<br/>Turn box, Detail window"]
+    dmPanels["panels, Library drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
