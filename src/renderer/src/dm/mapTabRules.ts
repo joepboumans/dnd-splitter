@@ -1,14 +1,5 @@
 import type { Command, DmScreenModel, MapTabView } from '../../../core/types'
 
-/**
- * The Send button's warning when players see another Map than the open one, so Send switches them: "Send: players
- * switch to Cave". Null while players see the open Map, or nothing yet (a black Player Screen).
- */
-export function sendWarning(model: Pick<DmScreenModel, 'maps' | 'openMapId' | 'shownMapId'>): string | null {
-  const name = switchTo(model)
-  return name && `Send: players switch to ${name}`
-}
-
 /** The open Map's name when players see another Map, so Send switches them to it; null otherwise. */
 export function switchTo(model: Pick<DmScreenModel, 'maps' | 'openMapId' | 'shownMapId'>): string | null {
   if (!model.shownMapId || model.shownMapId === model.openMapId) return null

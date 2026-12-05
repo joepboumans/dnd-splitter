@@ -49,12 +49,8 @@ test('the tool rail shows each tool with a tooltip, and M cycles the Effect Mark
     await dm.mouse.click(600, 400)
     await expect(menu).toHaveCount(0)
 
-    // The top bar keeps only Undo, Redo, Revert and Send for now; Send keeps its label.
-    await expect(dm.getByRole('button', { name: 'Undo' })).toHaveAttribute('title', 'Undo (Ctrl+Z)')
-    await expect(dm.getByRole('button', { name: /^(Send|Nothing to send)/ })).toHaveText('Nothing to send')
-    for (const moved of ['File', 'Library', 'Player Screen', 'Appearance', 'Start combat']) {
-      await expect(dm.locator('header.toolbar').getByRole('button', { name: moved, exact: true })).toHaveCount(0)
-    }
+    // There is no top bar: Undo, Redo, Revert and Send live in the Send box on the Map (ADR-0033).
+    await expect(dm.locator('header.toolbar')).toHaveCount(0)
   }))
 
 test('at 1280×800 the whole rail fits, Help included, and its app buttons work by mouse and by key', () =>

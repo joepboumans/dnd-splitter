@@ -12,7 +12,6 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     // Project files live behind the Tool Rail's File button, not in the sidebar; the window title carries the
     // Project's name and save status (ADR-0033).
     await expect(dm.locator('.sidebar').getByRole('button', { name: 'Save as…' })).toHaveCount(0)
-    await expect(dm.locator('.toolbar').getByRole('button', { name: 'File', exact: true })).toHaveCount(0)
     await expect(dm).toHaveTitle('Dialog test — All changes saved')
 
     const file = dm.getByRole('dialog', { name: 'File' })

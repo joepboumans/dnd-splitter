@@ -4,7 +4,7 @@ import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, ListOrdered, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, ListOrdered, Monitor } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -36,18 +36,10 @@ import { fromSquares } from '../../../core/grid'
 import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
-import { describeUnsent } from './unsentText'
 import { arrowMove } from './arrowKeys'
 import { TurnBox } from './TurnBox'
 import { MapTabs } from './MapTabs'
-import { sendWarning, switchTo } from './mapTabRules'
-
-/** The Send button's label: how many Unsent Changes, or the warning that Send switches players to the open Map. */
-function sendLabel(model: DmScreenModel | null): string {
-  const count = model?.unsent.count ?? 0
-  if (count === 0) return 'Nothing to send'
-  return (model && sendWarning(model)) ?? `Send ${count} change${count === 1 ? '' : 's'}`
-}
+import { SendBox } from './SendBox'
 
 /** Whether there is something to Send: Unsent Changes, and a Player Screen shown to Send them to. */
 function canSend(model: DmScreenModel | null, status: AppStatus | null): boolean {
@@ -63,7 +55,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
+      { keys: 'Enter', action: 'Send, like Send in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
@@ -76,7 +68,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Arrow keys', action: 'Move the selected Tokens or Effect Marker one Square; with nothing selected, pan the view; in the Player Viewport tool, nudge it' },
       { keys: '+ / = and -', action: 'Step the Player Zoom to the next notch' },
-      { keys: '0', action: 'Back to Table Scale (1×)' },
+      { keys: '0', action: 'Back to Table Scale (1×); so does a click on the Player Zoom warning at the top of the Send box' },
       { keys: 'Wheel (Player Viewport tool)', action: 'Over the Player Viewport: change its Player Zoom, snapping to notches; hold Shift for no snapping' },
       { keys: 'Drag (Player Viewport tool)', action: 'Move it; snaps to whole Squares at Table Scale' },
     ],
@@ -88,7 +80,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Double-click a Map tab', action: 'Rename the Map; Enter keeps the name, Esc cancels' },
       { keys: '▾ or right-click a Map tab', action: 'Its menu: Rename, Move left, Move right, Delete (asks first; a Project keeps at least one Map)' },
       { keys: '+ (after the tabs), or Import Map', action: 'Add a Map to this Project from an image or .dd2vtt; it opens' },
-      { keys: 'Send on another Map', action: 'The Send button reads "Send: players switch to <Map>"; Send shows players the open Map' },
+      { keys: 'Send on another Map', action: 'The Send box says players switch to <Map>; Send shows players the open Map' },
       { keys: 'Click a Combat Tracker row on another Map', action: 'Open the Map its Token is on' },
       { keys: 'Right-click a Token (Select), or Move to Map… in its detail window', action: 'Move to Map: the Token goes to the middle of that Map\'s Player Viewport, keeping its HP, Conditions and place in Combat; players see it after Send' },
     ],
@@ -618,42 +610,6 @@ export function App() {
   return (
     <AskContext.Provider value={ask}>
     <div className="app">
-      <header className="toolbar">
-        <div className="tools">
-          <button className="icon" aria-label="Undo" disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
-            <Undo2 size={18} />
-          </button>
-          <button className="icon" aria-label="Redo" disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
-            <Redo2 size={18} />
-          </button>
-          <button
-            className="icon"
-            aria-label="Revert"
-            disabled={!model?.map || model.unsent.nothingSent || model.unsent.count === 0}
-            onClick={revertToPlayers}
-            title={`Revert\nRevert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
-          >
-            <RotateCcw size={18} />
-          </button>
-          {warning && (
-            <button className="zoom-badge" onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="The Player Screen is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
-              {warning}
-            </button>
-          )}
-          <button
-            className="primary"
-            disabled={!canSend(model, status)}
-            onClick={send}
-            title={
-              status?.playerScreenShown
-                ? `Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.${model ? `\n${describeUnsent(model.unsent, switchTo(model))}` : ''}`
-                : 'Show the Player Screen first.'
-            }
-          >
-            {sendLabel(model)}
-          </button>
-        </div>
-      </header>
       <LibrarySpellsContext.Provider value={librarySpells}>
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
@@ -735,6 +691,19 @@ export function App() {
                 </button>
                 <button onClick={() => api.openProject().then(report)}>Open a Project</button>
               </div>
+            )}
+            {model && (
+              <SendBox
+                model={model}
+                status={status}
+                zoomWarning={warning}
+                onSend={send}
+                onRevert={() => void revertToPlayers()}
+                onUndo={() => dispatch({ type: 'undo' })}
+                onRedo={() => dispatch({ type: 'redo' })}
+                onShowPlayerScreen={() => void api.showPlayerScreen()}
+                onTableScale={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })}
+              />
             )}
           </div>
           </div>

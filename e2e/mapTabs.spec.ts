@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { browserWindowShowing, mapFit, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { browserWindowShowing, mapFit, showPlayerScreen, startCombat, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('during Combat the DM moves a Token to the other Map from its menu, and its tracker row opens that Map (ADR-0029)', () =>
@@ -89,12 +89,12 @@ test('the DM adds a second Map from its tab row, Sends it, and the Player Screen
     // Players see the Tavern: its tab gets the eye.
     await showPlayerScreen(dm)
     const player = await windowFor(app, 'player.html')
-    const send = dm.getByRole('button', { name: /^(Send|Nothing to send)/ })
+    const send = dm.getByRole('button', { name: 'Send', exact: true })
     await send.click()
     await expect(tab('Tavern')).toHaveAccessibleDescription('Shown to players')
     const shownMapId = () => player.evaluate(() => window.__playerModel?.map?.id ?? null)
+    await expect.poll(shownMapId).not.toBeNull()
     const tavernId = await shownMapId()
-    expect(tavernId).not.toBeNull()
     // A fight starts in the Tavern; Combat belongs to the Project, so it goes on when another Map opens.
     await startCombat(dm)
 
@@ -111,13 +111,13 @@ test('the DM adds a second Map from its tab row, Sends it, and the Player Screen
     await expect(tab('Tavern')).toHaveAccessibleDescription('Shown to players')
     expect(await shownMapId()).toBe(tavernId)
 
-    // The Send button warns that players switch; Send shows them the Cave.
-    await expect(send).toHaveText('Send: players switch to Cave')
+    // The Send box warns that players switch; Send shows them the Cave.
+    await expect(dm.getByRole('region', { name: 'Send box' })).toContainText('Cave was never Sent: players switch to it.')
     await send.click()
     await expect.poll(shownMapId).not.toBe(tavernId)
     await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width ?? null)).toBe(420)
     await expect(tab('Cave')).toHaveAccessibleDescription('Shown to players')
-    await expect(send).toHaveText('Nothing to send')
+    await expect(unsent(dm)).toHaveText('Players see everything')
 
     // A double-click renames a Map.
     await tab('Cave').dblclick()
@@ -134,7 +134,7 @@ test('the DM adds a second Map from its tab row, Sends it, and the Player Screen
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     await tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
     await expect(tab('Tavern')).toHaveAttribute('aria-selected', 'true')
-    await expect(send).toHaveText('Send: players switch to Tavern')
+    await expect(dm.getByRole('region', { name: 'Send box' })).toContainText('Unsent: players switch to Tavern.')
 
     // Delete asks first, counting what goes with the Map.
     await tabs.getByRole('button', { name: 'Tavern menu' }).click()

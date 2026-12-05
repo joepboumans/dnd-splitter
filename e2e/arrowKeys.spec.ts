@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, mapFollowed, openNarrowCombatTracker, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map with 70 px Squares, a revealed Area over all of it and a Goblin Token centred at (245, 245). */
@@ -36,13 +36,15 @@ test('the arrow keys move a selected Token one Square per press; players see it 
     await dm.keyboard.press('ArrowRight')
 
     // Players see it only after Send, two Squares to the right.
-    await expect(send).toHaveText('Send 1 change')
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     expect(await playersToken()).toEqual({ x: 245, y: 245 })
     await send.click()
     await expect.poll(playersToken).toEqual({ x: 385, y: 245 })
 
     // On the DM Screen it is there too: the old spot is empty, the new one selects it.
     await dm.keyboard.press('Escape')
+    await expect(detail).toHaveCount(0)
+    await mapFollowed(dm)
     await dm.mouse.click(onPage(245, 245).x, onPage(245, 245).y)
     await expect(detail).toHaveCount(0)
     await dm.mouse.click(onPage(385, 245).x, onPage(385, 245).y)
@@ -50,7 +52,7 @@ test('the arrow keys move a selected Token one Square per press; players see it 
 
     // The two presses are one undo step.
     await dm.keyboard.press('Control+z')
-    await expect(send).toHaveText('Send 1 change')
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     await send.click()
     await expect.poll(playersToken).toEqual({ x: 245, y: 245 })
   }))
@@ -66,7 +68,7 @@ test('with nothing selected the arrow keys pan the DM Screen view one Square', (
     await dm.keyboard.press('ArrowRight')
 
     // The view moved one Square to the right, so the Goblin is drawn one Square further left; nothing to Send.
-    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+    await expect(unsent(dm)).toHaveText('Players see everything')
     const detail = dm.getByRole('region', { name: 'Detail window' })
     await dm.mouse.click(onPage(245, 245).x, onPage(245, 245).y)
     await expect(detail).toHaveCount(0)

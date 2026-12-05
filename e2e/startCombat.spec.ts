@@ -99,8 +99,8 @@ test('with the Combat Tracker closed, the Tool Rail\'s Combat Tracker button and
     }, png)
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     const trackerButton = dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Combat Tracker', exact: true })
-    // Start combat lives only in the tracker's header, not in the top bar (ADR-0033).
-    await expect(dm.locator('header.toolbar').getByRole('button', { name: 'Start combat' })).toHaveCount(0)
+    // Start combat lives only in the tracker's header (ADR-0033).
+    await expect(dm.getByRole('button', { name: 'Start combat' })).toHaveCount(1)
     await expect(trackerButton).toHaveAttribute('aria-pressed', 'true')
     await trackerButton.click()
     await expect(tracker).toHaveCount(0)

@@ -46,9 +46,6 @@ button.small { padding: 1px 6px; font-size: 12px; }
 input, select { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0; }
 input[type='number'] { width: 80px; }
 input[type='color'] { padding: 0; width: 44px; height: 28px; }
-.toolbar { display: flex; justify-content: space-between; gap: 8px; padding: 8px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
-.tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.toolbar .tools { margin-left: auto; }
 button.icon { display: inline-flex; align-items: center; justify-content: center; padding: 5px; }
 .rail { display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; border-right: 1px solid var(--line); background: var(--panel); }
 .rail-group { display: flex; flex-direction: column; gap: 4px; }
@@ -86,6 +83,15 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .map-box-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
 .map-box-grid > span:nth-child(odd) { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .map-box-grid select { width: 100%; }
+/* The Send box (ADR-0033): bottom-right on the Map, lined up with the Turn box above it; a pill when players see everything.
+   Its width and margin match SEND_BOX_WIDTH and SEND_BOX_MARGIN in sendBoxRules.ts. */
+.send-box { position: absolute; right: 10px; bottom: 10px; z-index: 10; width: 280px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
+.send-box.pill { width: auto; flex-direction: row; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-color: var(--line); border-radius: 999px; }
+.send-box .zoom-badge { align-self: flex-start; }
+.send-box-calm { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.send-box-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 6px; }
+.send-box-actions button:not(.icon) { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.send-box-gap { flex: 1; }
 /* The Detail window and the Map; a floating Detail window positions itself against this row. */
 .map-row { flex: 1; display: flex; position: relative; min-width: 0; min-height: 0; }
 
@@ -105,8 +111,10 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .map-tab-add { margin: 0 0 3px 4px; }
 
 /* The Turn box (ADR-0024, ADR-0033): floats in the Map's top-right corner during Combat, a 280 px column whose lines
-   under the Who scroll inside it. --turn-box-clear-bottom keeps the Map's bottom-right corner free for the Send box. */
-.turn-box { --turn-box-clear-bottom: 170px; position: absolute; top: 10px; right: 10px; z-index: 10; width: 280px; max-height: calc(100% - 10px - var(--turn-box-clear-bottom)); display: flex; flex-direction: column; overflow: hidden; background: var(--banner); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
+   under the Who scroll inside it. --turn-box-clear-bottom keeps the Map's bottom-right corner free for the Send box: its
+   tallest (Player Screen hidden, with the Player Zoom warning and its buttons on two rows) is about 180 px, plus its 10 px
+   margin and a gap. */
+.turn-box { --turn-box-clear-bottom: 200px; position: absolute; top: 10px; right: 10px; z-index: 10; width: 280px; max-height: calc(100% - 10px - var(--turn-box-clear-bottom)); display: flex; flex-direction: column; overflow: hidden; background: var(--banner); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
 .turn-who { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--accent-soft); }
 .turn-lines { overflow-y: auto; min-height: 0; padding-bottom: 4px; }
 .turn-name { font-size: 16px; font-weight: 700; }

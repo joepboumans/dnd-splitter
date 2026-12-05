@@ -73,6 +73,14 @@ export async function pickEffectMarkerTool(dm: Page, name: 'Sphere' | 'Cone' | '
   await dm.getByRole('menu', { name: 'Effect Markers' }).getByRole('menuitemradio', { name, exact: true }).click()
 }
 
+/**
+ * The Send box's count of Unsent Changes ("2 Unsent Changes"), or "Players see everything" when it is a pill
+ * (ADR-0033).
+ */
+export function unsent(dm: Page): Locator {
+  return dm.getByRole('region', { name: 'Send box' }).locator('strong, .send-box-calm')
+}
+
 /** Opens the Player Screen dialog from the Tool Rail (unless it is open already) and returns it. */
 export async function playerScreenSettings(dm: Page): Promise<Locator> {
   const dialog = dm.getByRole('dialog', { name: 'Player Screen' })
@@ -148,6 +156,14 @@ export async function mapFit(dm: Page, width = 700, height = 700) {
 export async function tick(box: Locator, on = true): Promise<void> {
   if ((await box.isChecked()) !== on) await box.click()
   await expect(box).toBeChecked({ checked: on })
+}
+
+/**
+ * Waits two frames, so the Map has followed a layout change (the detail window opening or closing moves the canvas;
+ * the Map's view catches up on the next resize callback) before the next click on it.
+ */
+export async function mapFollowed(dm: Page): Promise<void> {
+  await dm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 }
 
 /** Waits for every running CSS transition and animation in `page` to finish, so boxes measured next are final. */
