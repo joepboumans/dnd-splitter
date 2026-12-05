@@ -1,3 +1,5 @@
+import { chmodSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
@@ -7,9 +9,11 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
 
-    // Project files live behind the File button, not in the sidebar; the save status stays in the top bar.
+    // Project files live behind the Tool Rail's File button, not in the sidebar; the window title carries the
+    // Project's name and save status (ADR-0033).
     await expect(dm.locator('.sidebar').getByRole('button', { name: 'Save as…' })).toHaveCount(0)
-    await expect(dm.locator('.toolbar').getByText('All changes saved')).toBeVisible()
+    await expect(dm.locator('.toolbar').getByRole('button', { name: 'File', exact: true })).toHaveCount(0)
+    await expect(dm).toHaveTitle('Dialog test — All changes saved')
 
     const file = dm.getByRole('dialog', { name: 'File' })
     await dm.getByRole('button', { name: 'File', exact: true }).click()
@@ -17,7 +21,7 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     await expect(file.getByText('Dialog test')).toBeVisible()
     await expect(file.getByText(/Not saved to a file yet/)).toBeVisible()
     await expect(file.getByText('All changes saved')).toBeVisible()
-    for (const action of ['Import Map…', 'Open…', 'Save as…']) await expect(file.getByRole('button', { name: action })).toBeVisible()
+    for (const action of ['Import Map…', 'Open…', 'Save as…', 'Appearance…']) await expect(file.getByRole('button', { name: action })).toBeVisible()
 
     await dm.keyboard.press('Escape')
     await expect(file).toBeHidden()
@@ -34,6 +38,21 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     await dm.getByRole('button', { name: 'File', exact: true }).click()
     await file.getByRole('button', { name: 'Open…' }).click()
     await expect(file).toBeHidden()
+
+    // A save error shows as a toast and a warning dot on the File button.
+    const dot = dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'File', exact: true }).locator('.warning-dot')
+    await expect(dot).toHaveCount(0)
+    // The unsaved-Projects folder made read-only, the next autosave fails.
+    const unsaved = join(await app.evaluate(({ app }) => app.getPath('userData')), 'unsaved')
+    chmodSync(unsaved, 0o500)
+    try {
+      await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } }))
+      await expect(dm).toHaveTitle(/^Dialog test — Autosave failed/)
+      await expect(dm.getByRole('alert')).toContainText('Autosave failed')
+      await expect(dot).toHaveCount(1)
+    } finally {
+      chmodSync(unsaved, 0o700)
+    }
   }))
 
 test('the Player Screen button opens a dialog with the Player Screen settings', () =>

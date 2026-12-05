@@ -4,14 +4,15 @@ import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, Monitor, Palette, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, ListOrdered, Monitor, Redo2, RotateCcw, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, toolForKey, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, type Ask } from './dialogs'
+import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
 import { currentTheme } from '../../../shared/theme'
@@ -66,7 +67,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
       { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
-      { keys: 'L', action: 'Open or close the Library' },
+      { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: '?', action: 'Open or close this help' },
     ],
   },
@@ -164,7 +165,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Combat',
     rows: [
-      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat (from its header, or the toolbar while it is closed); once you close it, it stays closed' },
+      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat from its header; once you close it, it stays closed. The Combat Tracker button on the Tool Rail does the same' },
       { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked, sorted highest initiative first; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed. The Lair is a row at 20 (losing ties) when there are lair actions; untick it to leave it out. Add PC at the bottom adds a PC to the Project, ticked. Begin starts Round 1 in the order shown; the unticked wait under Not in combat, each with Add to combat' },
       { keys: 'Tab / Shift+Tab (Start combat)', action: 'Move down / up the initiative boxes; leaving a box moves its row to its place only if you changed its initiative' },
       { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
@@ -560,6 +561,12 @@ export function App() {
     return () => clearTimeout(t)
   }, [error])
 
+  // A save error shows as a toast, and stays as a warning dot on the rail's File button (ADR-0033).
+  const saveError = status?.lastError ?? null
+  useEffect(() => {
+    if (saveError) setError(saveError)
+  }, [saveError])
+
   // The remembered widths arrive with the app status; each status is a new object, so follow the numbers only.
   const savedRight = status?.panelWidths.rightPanel
   const savedLibrary = status?.panelWidths.libraryDrawer
@@ -600,35 +607,19 @@ export function App() {
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
   const casterName = caster ? caster.name || caster.label : null
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
-  /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
+  /** Start combat, from the Combat Tracker's header: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
+
+  const title = windowTitle(model?.map ? model.projectName : null, status)
+  useEffect(() => {
+    document.title = title
+  }, [title])
 
   return (
     <AskContext.Provider value={ask}>
     <div className="app">
       <header className="toolbar">
         <div className="tools">
-          <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as`}>
-            <Folder size={18} />
-          </button>
-          <button
-            className={`icon${libraryOpen ? ' active' : ''}`}
-            aria-label="Library"
-            aria-pressed={libraryOpen}
-            onClick={() => setLibraryOpen((open) => !open)}
-            title={`Library (L)\nYour monsters and NPCs: search them, read their Stat Blocks and place them as Tokens`}
-          >
-            <BookOpen size={18} />
-          </button>
-          <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
-            <Monitor size={18} />
-          </button>
-          <button className="icon" aria-label="Appearance" onClick={() => setOpenDialog('appearance')} title={`Appearance\nThe DM Screen's Theme: pick, customise, export or import one`}>
-            <Palette size={18} />
-          </button>
-          <span className={`save-status muted small ${status?.lastError ? 'error' : ''}`} title={status?.filePath ?? undefined}>
-            {saveStatusText(status)}
-          </span>
           <button className="icon" aria-label="Undo" disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
             <Undo2 size={18} />
           </button>
@@ -644,12 +635,6 @@ export function App() {
           >
             <RotateCcw size={18} />
           </button>
-          {!tracker.open && model && !model.combat && (
-            // With the tracker closed its header's Start combat is out of reach; Begin opens the tracker (ADR-0015).
-            <button className="icon" aria-label="Start combat" onClick={startCombat} title={`Start combat\nPick who takes part, set initiatives and Groups, then Begin. Opens the Combat Tracker.`}>
-              <Swords size={18} />
-            </button>
-          )}
           {warning && (
             <button className="zoom-badge" onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="The Player Screen is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
               {warning}
@@ -671,7 +656,34 @@ export function App() {
       </header>
       <LibrarySpellsContext.Provider value={librarySpells}>
       <main className="workspace">
-        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
+        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
+          <button
+            className={`icon${tracker.open ? ' active' : ''}`}
+            aria-label="Combat Tracker"
+            aria-pressed={tracker.open}
+            disabled={!model}
+            onClick={() => setTracker(toggleTracker)}
+            title={`Combat Tracker (T)\nEvery Token and PC; Start combat from its header`}
+          >
+            <ListOrdered size={20} />
+          </button>
+          <button
+            className={`icon${libraryOpen ? ' active' : ''}`}
+            aria-label="Library"
+            aria-pressed={libraryOpen}
+            onClick={() => setLibraryOpen((open) => !open)}
+            title={`Library (L)\nYour monsters and NPCs: search them, read their Stat Blocks and place them as Tokens`}
+          >
+            <BookOpen size={20} />
+          </button>
+          <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
+            <Monitor size={20} />
+          </button>
+          <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as, Appearance\n${saveStatusText(status)}`}>
+            <Folder size={20} />
+            {saveError && <span className="warning-dot" aria-hidden />}
+          </button>
+        </ToolRail>
         {tracker.open && model && (
           <>
             <CombatTracker
@@ -782,7 +794,7 @@ export function App() {
         </div>
       </main>
       </LibrarySpellsContext.Provider>
-      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (
         <PlayerScreenDialog
           model={model}

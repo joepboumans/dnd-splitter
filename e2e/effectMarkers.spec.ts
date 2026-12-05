@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { browserWindowShowing, mapFit, withApp } from './electronApp'
+import { browserWindowShowing, mapFit, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('an Effect Marker is dragged out from its Origin; a click places the default size', () =>
@@ -25,7 +25,7 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     const sidebar = dm.locator('.sidebar')
     const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
     const size = selected.getByRole('spinbutton').nth(0)
-    await tool('Cone').click()
+    await pickEffectMarkerTool(dm, 'Cone')
 
     // Press near a Grid corner, drag 4 Squares down-right: a 20 ft cone at 45°.
     const from = screen(143, 138)
@@ -44,7 +44,7 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     // Back in Select with the new marker selected. A click without a drag places the default size; with Alt held at
     // release the tool stays active.
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
-    await tool('Cone').click()
+    await pickEffectMarkerTool(dm, 'Cone')
     const click = screen(420, 420)
     await dm.mouse.move(click.x, click.y)
     await dm.mouse.down()
@@ -52,7 +52,7 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     await dm.mouse.up()
     await dm.keyboard.up('Alt')
     await expect(size).toHaveValue('15')
-    await expect(tool('Cone')).toHaveAttribute('aria-pressed', 'true')
+    await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Cone · /)
 
     // Each creation is one undo step: the new marker goes, so the panel falls back to the Cone tool's options.
     await dm.getByRole('button', { name: 'Undo' }).click()
