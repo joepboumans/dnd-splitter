@@ -304,22 +304,6 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     expect(strip(Session.load(zipSync(files)))!.size).toBe(1)
   })
 
-  it('swaps to the opposite edge, keeping the flip', () => {
-    const session = arena([5])
-    place(session, goblin, 150)
-    session.dispatch({ type: 'send' })
-    session.dispatch({ type: 'startCombat' })
-    session.dispatch({ type: 'setDisplay', stripFlipped: true })
-
-    session.dispatch({ type: 'swapStripSide' })
-    expect(strip(session)).toMatchObject({ edge: 'right', flipped: true })
-    session.dispatch({ type: 'setDisplay', stripEdge: 'top' })
-    session.dispatch({ type: 'swapStripSide' })
-    expect(strip(session)!.edge).toBe('bottom')
-    session.dispatch({ type: 'swapStripSide' })
-    expect(strip(session)!.edge).toBe('top')
-  })
-
   it('shows the 5e conditions on a Combatant, never free-text tags', () => {
     const session = arena([10])
     place(session, goblin, 150)

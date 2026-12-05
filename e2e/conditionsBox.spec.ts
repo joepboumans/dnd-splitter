@@ -58,7 +58,7 @@ test('the Conditions box opens beside a Combat Tracker row’s + or the Detail w
 
     // A click outside closes it too.
     box = await openConditionsBox(dm, 'Goblin 2', plus)
-    await dm.getByRole('region', { name: 'Turn banner' }).click({ position: { x: 5, y: 5 } })
+    await dm.getByRole('region', { name: 'Turn box' }).click({ position: { x: 5, y: 5 } })
     await expect(box).toHaveCount(0)
 
     // It is placed once, so it closes when what holds its + scrolls; scrolling its own list does not close it.

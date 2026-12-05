@@ -3,10 +3,10 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapFit, withApp, tick } from './electronApp'
+import { browserWindowShowing, mapFit, withApp, tick, pickEffectMarkerTool } from './electronApp'
 import { solidPng } from './pngFixture'
 
-/** Opens the Library drawer from the top bar and returns it. */
+/** Opens the Library drawer from its button on the Tool Rail and returns it. */
 async function openLibrary(dm: Page) {
   await dm.getByRole('button', { name: 'Library', exact: true }).click()
   const library = dm.getByRole('complementary', { name: 'Library' })
@@ -463,7 +463,7 @@ test('the Spells tab: "fire cone" and Enter places Burning Hands from the active
     // The Effect Marker tools' panel keeps only its own options.
     await dm.keyboard.press('l')
     await expect(library).toBeHidden()
-    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Cone', exact: true }).click()
+    await pickEffectMarkerTool(dm, 'Cone')
     await expect(dm.getByRole('region', { name: 'Cone options' })).toBeVisible()
     await expect(dm.getByRole('searchbox', { name: 'Spell search' })).toHaveCount(0)
 

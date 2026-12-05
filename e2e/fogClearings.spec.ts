@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -55,7 +55,7 @@ test('on a Map with no Areas the Fog tool clears a gap players see after Send; S
     const options = dm.locator('.sidebar').getByRole('region', { name: 'Fog options' })
     await expect(options.getByRole('button', { name: 'Rectangle', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await drag(false)
-    await expect(dm.getByRole('button', { name: 'Send 1 change' })).toBeVisible()
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     await send.click()
     await expect.poll(async () => (await seenByPlayers(player, dm)).middle, { timeout: 30_000 }).toBeGreaterThanOrEqual(MAP_AT_LEAST)
     expect((await seenByPlayers(player, dm)).edge).toBeLessThanOrEqual(FOG_AT_MOST)

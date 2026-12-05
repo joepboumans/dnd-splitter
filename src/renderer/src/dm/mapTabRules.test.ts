@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import type { MapTabView } from '../../../core/types'
-import { deleteMapQuestion, moveMapCommand, moveToMapChoices, sendWarning } from './mapTabRules'
+import { deleteMapQuestion, moveMapCommand, moveToMapChoices, switchTo } from './mapTabRules'
 
 const tab = (id: string, name: string, tokenCount = 0, areaCount = 0, inCombatCount = 0): MapTabView => ({ id, name, tokenCount, areaCount, inCombatCount })
 const maps = [tab('tavern', 'Tavern'), tab('road', 'Road'), tab('cave', 'Cave')]
 
-describe('the Send button’s warning that players switch Map', () => {
+describe('the Map players switch to on Send', () => {
   it('names the open Map when players see another one', () => {
-    expect(sendWarning({ maps, openMapId: 'cave', shownMapId: 'tavern' })).toBe('Send: players switch to Cave')
+    expect(switchTo({ maps, openMapId: 'cave', shownMapId: 'tavern' })).toBe('Cave')
   })
 
   it('says nothing when players see the open Map', () => {
-    expect(sendWarning({ maps, openMapId: 'cave', shownMapId: 'cave' })).toBeNull()
+    expect(switchTo({ maps, openMapId: 'cave', shownMapId: 'cave' })).toBeNull()
   })
 
   it('says nothing while the Player Screen is black, as nothing was Sent yet', () => {
-    expect(sendWarning({ maps, openMapId: 'cave', shownMapId: null })).toBeNull()
+    expect(switchTo({ maps, openMapId: 'cave', shownMapId: null })).toBeNull()
   })
 
   it('still warns when the shown Map was deleted since', () => {
-    expect(sendWarning({ maps, openMapId: 'cave', shownMapId: 'gone' })).toBe('Send: players switch to Cave')
+    expect(switchTo({ maps, openMapId: 'cave', shownMapId: 'gone' })).toBe('Cave')
   })
 })
 

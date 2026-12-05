@@ -10,12 +10,8 @@ import { api } from '../api'
 import type { HelpSection } from './help'
 import { NumberField, RangeField } from './fields'
 import { rowDragOn } from './rowDrag'
+import { saveStatusText } from './saveStatus'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
-
-/** "All changes saved", "Saving…" or the last save error. */
-export function saveStatusText(status: AppStatus | null): string {
-  return status?.lastError ? status.lastError : status?.dirty ? 'Saving…' : 'All changes saved'
-}
 
 /** Esc closes what is open, without also reaching the DM Screen's own shortcuts. */
 export function useEscape(onClose: () => void) {
@@ -111,6 +107,7 @@ export function FileDialog({
   status,
   report,
   onAddMapPiece,
+  onAppearance,
   onClose,
 }: {
   model: DmScreenModel | null
@@ -118,6 +115,8 @@ export function FileDialog({
   /** Add Map Piece (ADR-0017): another image or `.dd2vtt` onto the Map. */
   onAddMapPiece: () => Promise<DispatchResponse>
   report: (r: DispatchResponse) => DispatchResponse
+  /** Opens Appearance, which lives here rather than on the Tool Rail (ADR-0033). */
+  onAppearance: () => void
   onClose: () => void
 }) {
   const run = (action: () => Promise<DispatchResponse>) => () =>
@@ -141,6 +140,9 @@ export function FileDialog({
         </button>
         <button onClick={run(api.openProject)}>Open…</button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
+        <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
+          Appearance…
+        </button>
       </div>
     </Dialog>
   )

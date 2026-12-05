@@ -45,7 +45,7 @@ import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceTo
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from './playerZoom'
 import { pixelsPerInch } from './tableScale'
 import { STRIP_SIZES } from './stripSize'
-import { oppositeEdge, STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
+import { STRIP_EDGES, stripEdgeOf } from './turnOrderStrip'
 import { DEFAULT_TOKEN_COLOUR, isOnGrid, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from './tokens'
 import type { CreatureSize, StatBlock } from './library'
 import type {
@@ -1498,9 +1498,6 @@ export class Session {
         this.display = next
         return {}
       }
-      case 'swapStripSide':
-        this.display = { ...this.display, stripEdge: oppositeEdge(stripEdgeOf(this.display)) }
-        return {}
       case 'setGridOverlay':
         if (command.screen === 'dm') this.dmGridOverlay = command.visible
         else this.view.gridOverlay = command.visible

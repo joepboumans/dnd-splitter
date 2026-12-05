@@ -8,7 +8,8 @@ lands._
 _Amended by ADR-0024: Next and Previous no longer select the new active Combatant; the Turn banner shows the turn._
 
 _Amended by ADR-0033: the header is one row, the Round then icons for Add PC, Lair, Group, End combat and ✕; Previous
-and Next turn sit at the tracker's foot; swap side for the Turn Order Strip is left to the Player Screen settings._
+and Next turn sit at the tracker's foot; swap side for the Turn Order Strip is left to the Player Screen settings. The
+Library drawer opens in the right panel's place, not over it._
 
 _Amended by [#158](https://github.com/joepboumans/dnd-splitter/issues/158): in the `-7`/`+5` HP box a plain number or `-5` damages and only `+5` heals._
 

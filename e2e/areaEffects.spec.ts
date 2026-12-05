@@ -97,7 +97,7 @@ test("the DM gives a placed marker a duration like a Condition's: the end of a c
     await expect.poll(playersSee).toEqual([cone])
   }))
 
-test("the Turn banner shows the active monster's actions above the Map, and its Place puts the area on the Map", () =>
+test("the Turn box shows the active monster's actions in the Map's top-right corner, and its Place puts the area on the Map", () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await openNarrowCombatTracker(dm)
@@ -117,35 +117,45 @@ test("the Turn banner shows the active monster's actions above the Map, and its 
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
-    // Measured before the banner opens: the Map stays where it is on screen when the banner pushes the canvas down.
+    // Measured before the Turn box opens: it floats over the Map, so the Map stays where it is on screen.
     const { onPage } = await mapFit(dm)
-    const banner = dm.getByRole('region', { name: 'Turn banner' })
-    await expect(banner).toHaveCount(0)
+    const turnBox = dm.getByRole('region', { name: 'Turn box' })
+    await expect(turnBox).toHaveCount(0)
     await startCombat(dm)
 
-    // Nothing opens on the turn: the banner shows the dragon, its numbers and its actions, one line each.
-    const who = banner.getByRole('region', { name: 'Whose turn' })
+    // Nothing opens on the turn: the Turn box shows the dragon, its numbers and its actions, one line each.
+    const who = turnBox.getByRole('region', { name: 'Whose turn' })
     await expect(who).toContainText('Adult Red Dragon 1')
     await expect(who).toContainText('AC 19')
     await expect(who).toContainText('256/256')
     await expect(dm.getByRole('region', { name: 'Detail window' })).toHaveCount(0)
-    const actions = banner.getByRole('region', { name: 'Actions' })
+    const actions = turnBox.getByRole('region', { name: 'Actions' })
     await expect(actions).toContainText('Fire Breath (Recharge 5–6) 63 (18d6) fire · DC 21 Dexterity')
 
-    // It sits above the Map, never over it.
-    const bannerBox = (await banner.boundingBox())!
+    // It floats in the Map's top-right corner, 280 px wide, above the Send box, here a pill. The Map starts right under
+    // the Map tabs.
+    const box = (await turnBox.boundingBox())!
     const mapBox = (await dm.locator('.map-host').boundingBox())!
-    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(mapBox.y + 0.5)
+    const tabs = (await dm.locator('.map-tabs').boundingBox())!
+    expect(mapBox.y).toBeCloseTo(tabs.y + tabs.height, 0)
+    expect(box.width).toBeCloseTo(280, 0)
+    expect(box.y).toBeGreaterThan(mapBox.y)
+    expect(box.y).toBeLessThan(mapBox.y + 20)
+    expect(mapBox.x + mapBox.width - (box.x + box.width)).toBeGreaterThan(0)
+    expect(mapBox.x + mapBox.width - (box.x + box.width)).toBeLessThan(20)
+    const sendBox = dm.getByRole('region', { name: 'Send box' })
+    const pill = (await sendBox.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(pill.y)
 
-    // A click on the line shows its full text over the Map; a click on that closes it. The banner keeps its height.
+    // A click on the line shows its full text over the Map; a click on that closes it. The Turn box keeps its height.
     const popover = dm.getByRole('dialog', { name: 'Fire Breath (Recharge 5–6)' })
     await actions.getByRole('button', { name: /^Fire Breath/ }).click()
     await expect(popover).toContainText('The dragon exhales fire in a 60-foot cone.')
-    expect((await banner.boundingBox())!.height).toBe(bannerBox.height)
+    expect((await turnBox.boundingBox())!.height).toBe(box.height)
     await popover.click()
     await expect(popover).toHaveCount(0)
 
-    // Place in the banner places the cone from the dragon's Token, as the Stat Block's does.
+    // Place in the Turn box places the cone from the dragon's Token, as the Stat Block's does.
     await actions.getByRole('button', { name: 'Place Fire Breath' }).click()
     const below = onPage(385, 650)
     await dm.mouse.move(below.x, below.y, { steps: 2 })
@@ -154,4 +164,32 @@ test("the Turn banner shows the active monster's actions above the Map, and its 
     await expect.poll(() => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, kind: m.kind, rotation: m.rotation })))).toEqual([
       { label: 'Fire Breath', kind: 'cone', rotation: 90 },
     ])
+
+    // On a short Map its lines scroll inside it, and it reaches down to just above the pill.
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
+      win.unmaximize()
+      win.setFullScreen(false)
+      win.setSize(1280, 280)
+    })
+    await expect.poll(() => dm.evaluate(() => window.outerHeight)).toBe(280)
+    await expect.poll(() => turnBox.locator('.turn-lines').evaluate((lines) => lines.scrollHeight > lines.clientHeight)).toBe(true)
+    const short = (await turnBox.boundingBox())!
+    const shortPill = (await sendBox.boundingBox())!
+    expect(short.y + short.height).toBeLessThanOrEqual(shortPill.y)
+    expect(short.y + short.height).toBeGreaterThan(shortPill.y - 20)
+
+    // A long Unsent line wraps and makes the Send box taller; the Turn box still stops above it.
+    await dm.evaluate(async () => {
+      const api = window.dndSplitter
+      await api.dispatch({ type: 'addArea', name: 'Pit', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 70, y: 70 } }] })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 72, offsetX: 0, offsetY: 0 } })
+      await api.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
+      await api.dispatch({ type: 'zoomPlayerViewport', zoom: 0.5 })
+    })
+    await expect(sendBox).toContainText('Calibration')
+    expect((await sendBox.locator('.small').boundingBox())!.height).toBeGreaterThan(20)
+    const full = (await sendBox.boundingBox())!
+    const tall = (await turnBox.boundingBox())!
+    expect(tall.y + tall.height).toBeLessThanOrEqual(full.y)
   }))

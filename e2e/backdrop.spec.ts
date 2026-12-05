@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { playerScreenSettings, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { playerScreenSettings, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -41,7 +41,7 @@ test('a revealed Inverse Area shows the Backdrop past the Map edge, in the colou
       await api.dispatch({ type: 'send' })
       await api.dispatch({ type: 'setBackdropColour', colour: '#c03030' })
     })
-    await expect(dm.getByRole('button', { name: 'Send 1 change' })).toBeVisible()
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     await expect(backdrop.getByText('unsent', { exact: true })).toBeVisible()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.areas[0]?.inverse ?? null)).toBe(true)
     expect(near(await playerPixel(player, dm, 0.03, 0.5), [192, 48, 48])).toBe(false)

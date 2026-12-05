@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, openNarrowCombatTracker, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('a Token placed from the Library in a hidden Area reaches the Player Screen only after reveal and Send', () =>
@@ -21,7 +21,7 @@ test('a Token placed from the Library in a hidden Area reaches the Player Screen
     // Pick the Goblin and click once inside the Den; Esc stops placing.
     await library.getByRole('searchbox', { name: 'Search the Library' }).fill('goblin')
     await library.getByRole('button', { name: 'Place Goblin', exact: true }).click()
-    await expect(dm.locator('.sidebar').getByText('Placing Goblin')).toBeVisible()
+    await expect(library.getByRole('button', { name: 'Place Goblin', exact: true })).toHaveAttribute('aria-pressed', 'true')
     const { onCanvas } = await mapFit(dm)
     await dm.locator('.map-host canvas').click({ position: onCanvas(250, 260) })
     await dm.keyboard.press('Escape')
@@ -41,7 +41,7 @@ test('a Token placed from the Library in a hidden Area reaches the Player Screen
 
     // Revealing the Den is an Unsent Change; only the Send shows players the Goblin, as its Token Label only.
     await sidebar.getByRole('region', { name: 'Areas', exact: true }).getByRole('button', { name: 'Reveal Den' }).click()
-    await expect(dm.getByRole('button', { name: 'Send 1 change' })).toBeVisible()
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     expect(await player.evaluate(() => window.__playerModel?.tokens.length)).toBe(0)
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect

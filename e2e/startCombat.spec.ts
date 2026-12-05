@@ -86,7 +86,7 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
     await expect(goblin4.getByText('new', { exact: true })).toHaveCount(0)
   }))
 
-test('with the Combat Tracker closed, Start combat is in the toolbar and Begin opens the tracker; Undo of End combat leaves it closed', () =>
+test('with the Combat Tracker closed, the Tool Rail\'s Combat Tracker button and T reopen it for Start combat; Undo of End combat leaves it closed', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -98,25 +98,33 @@ test('with the Combat Tracker closed, Start combat is in the toolbar and Begin o
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
     }, png)
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
-    const toolbarStart = dm.locator('header.toolbar').getByRole('button', { name: 'Start combat' })
-    await expect(toolbarStart).toHaveCount(0)
-    await tracker.getByRole('button', { name: 'Close the Combat Tracker' }).click()
+    const trackerButton = dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Combat Tracker', exact: true })
+    // Start combat lives only in the tracker's header (ADR-0033).
+    await expect(dm.getByRole('button', { name: 'Start combat' })).toHaveCount(1)
+    await expect(trackerButton).toHaveAttribute('aria-pressed', 'true')
+    await trackerButton.click()
+    await expect(tracker).toHaveCount(0)
+    await expect(trackerButton).toHaveAttribute('aria-pressed', 'false')
+    await dm.keyboard.press('t')
+    await expect(tracker).toBeVisible()
+    await dm.keyboard.press('t')
     await expect(tracker).toHaveCount(0)
 
-    await toolbarStart.click()
+    await trackerButton.click()
+    await tracker.getByRole('button', { name: 'Start combat' }).click()
     await dm.getByRole('dialog', { name: 'Start combat' }).getByRole('button', { name: 'Begin' }).click()
     await expect(tracker.getByText('Round 1')).toBeVisible()
-    await expect(toolbarStart).toHaveCount(0)
 
     await tracker.getByRole('button', { name: 'End combat' }).click()
     await dm.getByRole('alertdialog').getByRole('button', { name: 'End combat' }).click()
     await expect(tracker.getByText('Round 1')).toHaveCount(0)
     await tracker.getByRole('button', { name: 'Close the Combat Tracker' }).click()
     await dm.getByRole('button', { name: 'Undo' }).click()
-    // Combat is back, but only Start combat reopens the tracker.
+    // Combat is back, but the tracker stays closed until the DM opens it.
     await expect(dm.getByRole('button', { name: 'Redo' })).toBeEnabled()
-    await expect(toolbarStart).toHaveCount(0)
     await expect(tracker).toHaveCount(0)
+    await trackerButton.click()
+    await expect(tracker.getByText('Round 1')).toBeVisible()
   }))
 
 test('dragging rows by their grip on the Start combat screen and in the tracker keeps initiatives, and Begin keeps the order', () =>

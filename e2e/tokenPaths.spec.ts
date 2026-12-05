@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, mapFollowed, openNarrowCombatTracker, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map with 70 px Squares, a revealed Area over all of it and a Goblin Token centred at (245, 245). */
@@ -31,6 +31,7 @@ test('a Path planned for a Goblin shows its feet, and on Send players see the Go
     const click = (x: number, y: number) => dm.mouse.click(onPage(x, y).x, onPage(x, y).y)
     await click(245, 245)
     await expect(dm.getByRole('region', { name: 'Detail window' })).toContainText('Goblin 1')
+    await mapFollowed(dm)
     await dm.keyboard.press('w')
     await expect(dm.getByRole('button', { name: 'Path' })).toHaveAttribute('aria-pressed', 'true')
 
@@ -44,7 +45,7 @@ test('a Path planned for a Goblin shows its feet, and on Send players see the Go
     await dm.keyboard.press('Enter')
 
     // The Goblin is at the end and keeps its Path until Send.
-    await expect(send).toHaveText('Send 1 change')
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     await expect(readout).toContainText('25 ft')
     expect(await player.evaluate(() => window.__playerModel?.tokens[0]?.centre)).toEqual({ x: 245, y: 245 })
 
@@ -77,5 +78,5 @@ test('a Path planned for a Goblin shows its feet, and on Send players see the Go
     expect(onLastLeg).toBeGreaterThan(onEarlierLegs)
     // It went round by the waypoints, never straight across.
     expect(seen.every((p) => p.y <= 245 + 1e-6 || p.x >= 385 - 1e-6)).toBe(true)
-    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+    await expect(unsent(dm)).toHaveText('Players see everything')
   }))

@@ -4,14 +4,15 @@ import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, FogEdge, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, Monitor, Palette, Redo2, RotateCcw, Swords, Undo2 } from 'lucide-react'
+import { BookOpen, Folder, ListOrdered, Monitor } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, toolForKey, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, saveStatusText, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, type Ask } from './dialogs'
+import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
 import { currentTheme } from '../../../shared/theme'
@@ -36,23 +37,12 @@ import { fromSquares } from '../../../core/grid'
 import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
-import { describeUnsent } from './unsentText'
 import { arrowMove } from './arrowKeys'
-import { TurnBanner } from './TurnBanner'
+import { TurnBox } from './TurnBox'
 import { MapTabs } from './MapTabs'
-import { sendWarning, switchTo } from './mapTabRules'
-
-/** The Send button's label: how many Unsent Changes, or the warning that Send switches players to the open Map. */
-function sendLabel(model: DmScreenModel | null): string {
-  const count = model?.unsent.count ?? 0
-  if (count === 0) return 'Nothing to send'
-  return (model && sendWarning(model)) ?? `Send ${count} change${count === 1 ? '' : 's'}`
-}
-
-/** Whether there is something to Send: Unsent Changes, and a Player Screen shown to Send them to. */
-function canSend(model: DmScreenModel | null, status: AppStatus | null): boolean {
-  return !!model?.map && !!status?.playerScreenShown && model.unsent.count > 0
-}
+import { SendBox } from './SendBox'
+import { mapBoxDocks } from './mapBoxRules'
+import { sendBoxState } from './sendBoxRules'
 
 /**
  * The help overlay's list. Tool keys come from the rail; everything else is written here, next to the keyboard
@@ -63,12 +53,12 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
+      { keys: 'Enter', action: 'Send, like Send in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
-      { keys: 'L', action: 'Open or close the Library' },
+      { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: '?', action: 'Open or close this help' },
     ],
   },
@@ -77,7 +67,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Arrow keys', action: 'Move the selected Tokens or Effect Marker one Square; with nothing selected, pan the view; in the Player Viewport tool, nudge it' },
       { keys: '+ / = and -', action: 'Step the Player Zoom to the next notch' },
-      { keys: '0', action: 'Back to Table Scale (1×)' },
+      { keys: '0', action: 'Back to Table Scale (1×); so does a click on the Player Zoom warning at the top of the Send box' },
       { keys: 'Wheel (Player Viewport tool)', action: 'Over the Player Viewport: change its Player Zoom, snapping to notches; hold Shift for no snapping' },
       { keys: 'Drag (Player Viewport tool)', action: 'Move it; snaps to whole Squares at Table Scale' },
     ],
@@ -89,7 +79,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Double-click a Map tab', action: 'Rename the Map; Enter keeps the name, Esc cancels' },
       { keys: '▾ or right-click a Map tab', action: 'Its menu: Rename, Move left, Move right, Delete (asks first; a Project keeps at least one Map)' },
       { keys: '+ (after the tabs), or Import Map', action: 'Add a Map to this Project from an image or .dd2vtt; it opens' },
-      { keys: 'Send on another Map', action: 'The Send button reads "Send: players switch to <Map>"; Send shows players the open Map' },
+      { keys: 'Send on another Map', action: 'The Send box says players switch to <Map>; Send shows players the open Map' },
       { keys: 'Click a Combat Tracker row on another Map', action: 'Open the Map its Token is on' },
       { keys: 'Right-click a Token (Select), or Move to Map… in its detail window', action: 'Move to Map: the Token goes to the middle of that Map\'s Player Viewport, keeping its HP, Conditions and place in Combat; players see it after Send' },
     ],
@@ -166,16 +156,16 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Combat',
     rows: [
-      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat (from its header, or the toolbar while it is closed); once you close it, it stays closed' },
+      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat from its header; once you close it, it stays closed. The Combat Tracker button on the Tool Rail does the same' },
       { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked, sorted highest initiative first; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed. The Lair is a row at 20 (losing ties) when there are lair actions; untick it to leave it out. Add PC at the bottom adds a PC to the Project, ticked. Begin starts Round 1 in the order shown; the unticked wait under Not in combat, each with Add to combat' },
       { keys: 'Tab / Shift+Tab (Start combat)', action: 'Move down / up the initiative boxes; leaving a box moves its row to its place only if you changed its initiative' },
       { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
-      { keys: 'N', action: 'Next turn (Dead monsters are skipped; after the last turn a new Round starts). The Turn banner above the Map shows the new turn; the selection stays' },
-      { keys: 'Shift+N', action: 'Previous turn' },
+      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box in the Map\'s top-right corner shows the new turn; the selection stays' },
+      { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn button does' },
       { keys: 'Move a monster in its turn', action: 'Paths, drags and arrow-key steps add up in the readout above its Token ("Moved 35 ft"), counting every second diagonal as 10 ft; it starts at 0 as its turn (or its Group\'s) starts, and Previous turn or Ctrl+Z bring the count back. A move in another Combatant\'s turn does not count, so the readout shows it apart ("not its turn: 20 ft"). Players never see it' },
-      { keys: 'Click a line in the Turn banner', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
+      { keys: 'Click a line in the Turn box', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
       { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
       { keys: 'Click a PC\'s mark (on its row or in its detail window)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row' },
@@ -244,6 +234,9 @@ export function App() {
   /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
   const [mapAreaWidth, setMapAreaWidth] = useState(0)
   const mapAreaRef = useRef<HTMLDivElement>(null)
+  /** The Map's right-hand column's width: its widest box (Turn box, Send box or Fog Edge and Backdrop menu). */
+  const [cornerWidth, setCornerWidth] = useState(0)
+  const cornerRef = useRef<HTMLDivElement>(null)
   /** The side panels' widths: the app's remembered ones, or the one being dragged. */
   const [panelWidths, setPanelWidths] = useState<PanelWidths>(DEFAULT_PANEL_WIDTHS)
   /** The Stat Block the Place Token tool places. */
@@ -442,7 +435,7 @@ export function App() {
   }, [dispatch, ask])
 
   /**
-   * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn banner shows the new turn, and the Detail
+   * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn box shows the new turn, and the Detail
    * window opens only on a click (ADR-0024).
    */
   const turn = useCallback((step: 1 | -1) => void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }), [dispatch])
@@ -457,7 +450,9 @@ export function App() {
   const toggleHelp = useCallback(() => setOpenDialog((open) => (open === 'help' ? null : 'help')), [])
 
   const send = useCallback(() => {
-    if (canSend(modelRef.current, statusRef.current)) dispatch({ type: 'send' })
+    // Enter Sends only when the Send box offers Send.
+    const model = modelRef.current
+    if (model && sendBoxState(model, statusRef.current)?.kind === 'ready') dispatch({ type: 'send' })
   }, [dispatch])
 
   /** The Project undo or redo. While a Path is being drawn, undo takes back its last waypoint instead (ADR-0026). */
@@ -575,6 +570,12 @@ export function App() {
     return () => clearTimeout(t)
   }, [error])
 
+  // A save error shows as a toast, and stays as a warning dot on the rail's File button (ADR-0033).
+  const saveError = status?.lastError ?? null
+  useEffect(() => {
+    if (saveError) setError(saveError)
+  }, [saveError])
+
   // The remembered widths arrive with the app status; each status is a new object, so follow the numbers only.
   const savedRight = status?.panelWidths.rightPanel
   const savedLibrary = status?.panelWidths.libraryDrawer
@@ -584,13 +585,19 @@ export function App() {
     if (savedRight === undefined || savedLibrary === undefined || savedTracker === undefined || savedDetail === undefined) return
     setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary, combatTracker: savedTracker, detailWindow: savedDetail })
   }, [savedRight, savedLibrary, savedTracker, savedDetail])
-  // Follow the width the Map and a docked detail window share.
+  // Follow the width the Map and a docked detail window share, and the Map's right-hand column's (a pill is narrower).
   useEffect(() => {
     const area = mapAreaRef.current
-    if (!area) return
-    const observer = new ResizeObserver(() => setMapAreaWidth(area.clientWidth))
+    const corner = cornerRef.current
+    if (!area || !corner) return
+    const measure = () => {
+      setMapAreaWidth(area.clientWidth)
+      setCornerWidth(corner.offsetWidth)
+    }
+    const observer = new ResizeObserver(measure)
     observer.observe(area)
-    setMapAreaWidth(area.clientWidth)
+    observer.observe(corner)
+    measure()
     return () => observer.disconnect()
   }, [])
   const resizer = (panel: ResizablePanel) => (
@@ -615,16 +622,29 @@ export function App() {
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
   const casterName = caster ? caster.name || caster.label : null
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
-  /** Start combat, from the Combat Tracker's header or (tracker closed) the toolbar: opens the Start combat screen (ADR-0015). */
+  /** Start combat, from the Combat Tracker's header: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
+
+  const title = windowTitle(model?.maps.length ? model.projectName : null, status)
+  useEffect(() => {
+    document.title = title
+  }, [title])
 
   return (
     <AskContext.Provider value={ask}>
     <div className="app">
-      <header className="toolbar">
-        <div className="tools">
-          <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as`}>
-            <Folder size={18} />
+      <LibrarySpellsContext.Provider value={librarySpells}>
+      <main className="workspace">
+        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
+          <button
+            className={`icon${tracker.open ? ' active' : ''}`}
+            aria-label="Combat Tracker"
+            aria-pressed={tracker.open}
+            disabled={!model}
+            onClick={() => setTracker(toggleTracker)}
+            title={`Combat Tracker (T)\nEvery Token and PC; Start combat from its header`}
+          >
+            <ListOrdered size={20} />
           </button>
           <button
             className={`icon${libraryOpen ? ' active' : ''}`}
@@ -633,60 +653,16 @@ export function App() {
             onClick={() => setLibraryOpen((open) => !open)}
             title={`Library (L)\nYour monsters and NPCs: search them, read their Stat Blocks and place them as Tokens`}
           >
-            <BookOpen size={18} />
+            <BookOpen size={20} />
           </button>
           <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
-            <Monitor size={18} />
+            <Monitor size={20} />
           </button>
-          <button className="icon" aria-label="Appearance" onClick={() => setOpenDialog('appearance')} title={`Appearance\nThe DM Screen's Theme: pick, customise, export or import one`}>
-            <Palette size={18} />
+          <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as, Appearance\n${saveStatusText(status)}`}>
+            <Folder size={20} />
+            {saveError && <span className="warning-dot" aria-hidden />}
           </button>
-          <span className={`save-status muted small ${status?.lastError ? 'error' : ''}`} title={status?.filePath ?? undefined}>
-            {saveStatusText(status)}
-          </span>
-          <button className="icon" aria-label="Undo" disabled={!model?.canUndo} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)">
-            <Undo2 size={18} />
-          </button>
-          <button className="icon" aria-label="Redo" disabled={!model?.canRedo} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)">
-            <Redo2 size={18} />
-          </button>
-          <button
-            className="icon"
-            aria-label="Revert"
-            disabled={!model?.map || model.unsent.nothingSent || model.unsent.count === 0}
-            onClick={revertToPlayers}
-            title={`Revert\nRevert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)`}
-          >
-            <RotateCcw size={18} />
-          </button>
-          {!tracker.open && model && !model.combat && (
-            // With the tracker closed its header's Start combat is out of reach; Begin opens the tracker (ADR-0015).
-            <button className="icon" aria-label="Start combat" onClick={startCombat} title={`Start combat\nPick who takes part, set initiatives and Groups, then Begin. Opens the Combat Tracker.`}>
-              <Swords size={18} />
-            </button>
-          )}
-          {warning && (
-            <button className="zoom-badge" onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="The Player Screen is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
-              {warning}
-            </button>
-          )}
-          <button
-            className="primary"
-            disabled={!canSend(model, status)}
-            onClick={send}
-            title={
-              status?.playerScreenShown
-                ? `Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.${model ? `\n${describeUnsent(model.unsent, switchTo(model))}` : ''}`
-                : 'Show the Player Screen first.'
-            }
-          >
-            {sendLabel(model)}
-          </button>
-        </div>
-      </header>
-      <LibrarySpellsContext.Provider value={librarySpells}>
-      <main className="workspace">
-        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp} />
+        </ToolRail>
         {tracker.open && model && (
           <>
             <CombatTracker
@@ -706,12 +682,7 @@ export function App() {
         )}
         <div className="map-area" ref={mapAreaRef}>
           <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} />
-          {model?.combat && (
-            <PlaceEffectContext.Provider value={placeEffect}>
-              <TurnBanner model={model} dispatch={dispatch} />
-            </PlaceEffectContext.Provider>
-          )}
-          {/* Below the Turn banner: the Detail window and the Map side by side; a floating Detail window floats over this row. */}
+          {/* The Detail window and the Map side by side; a floating Detail window floats over this row. */}
           <div className="map-row">
           {detail && model && (
             <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
@@ -730,6 +701,29 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
+            <div className="map-corner" ref={cornerRef}>
+              {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
+              {model?.combat && (
+                <PlaceEffectContext.Provider value={placeEffect}>
+                  <TurnBox model={model} dispatch={dispatch} />
+                </PlaceEffectContext.Provider>
+              )}
+              <div className="send-box-slot">
+                {model && (
+                  <SendBox
+                    model={model}
+                    status={status}
+                    zoomWarning={warning}
+                    onSend={send}
+                    onRevert={() => void revertToPlayers()}
+                    onUndo={() => dispatch({ type: 'undo' })}
+                    onRedo={() => dispatch({ type: 'redo' })}
+                    onShowPlayerScreen={() => void api.showPlayerScreen()}
+                    onTableScale={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })}
+                  />
+                )}
+              </div>
+            </div>
             {!model?.map && (
               <div className="empty">
                 <p>No Map yet.</p>
@@ -740,15 +734,15 @@ export function App() {
               </div>
             )}
           </div>
-          {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
           </div>
           {selectedMarker && model && (
-            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} mapWidth={mapAreaWidth} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
+            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
           )}
         </div>
-        {resizer('rightPanel')}
+        {resizer(libraryOpen ? 'libraryDrawer' : 'rightPanel')}
+        {/* One right panel: the Library takes the right panel's place while open, so the Map and its boxes make room (ADR-0033). */}
         <div className="right-side">
-          <aside className="sidebar" style={{ width: panelWidths.rightPanel }}>
+          <aside className="sidebar" hidden={libraryOpen} style={{ width: panelWidths.rightPanel }}>
             <PlaceEffectContext.Provider value={placeEffect}>
               {model && (
                 <ContextPanel
@@ -774,8 +768,6 @@ export function App() {
             </PlaceEffectContext.Provider>
           </aside>
           {libraryOpen && (
-            <div className="library-overlay">
-              {resizer('libraryDrawer')}
               <LibraryDrawer
                 onClose={() => setLibraryOpen(false)}
                 tab={libraryTab}
@@ -794,12 +786,11 @@ export function App() {
                 placingId={placing?.statBlock.id ?? null}
                 width={panelWidths.libraryDrawer}
               />
-            </div>
           )}
         </div>
       </main>
       </LibrarySpellsContext.Provider>
-      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (
         <PlayerScreenDialog
           model={model}

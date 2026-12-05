@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp, tick } from './electronApp'
+import { showPlayerScreen, tick, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -64,7 +64,7 @@ test('the Inverse checkbox while drawing makes the new Area an Inverse Area, the
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
     }, png)
     const sidebar = dm.locator('.sidebar')
-    await expect(dm.getByRole('button', { name: 'Send 1 change' })).toBeVisible()
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     const fit = await dm.evaluate(() => {
       const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
       const zoom = Math.min(canvas.width / 700, canvas.height / 700) * 0.95

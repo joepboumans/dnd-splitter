@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { browserWindowShowing, mapFit, showPlayerScreen, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
 import { dmPixel, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -103,13 +103,13 @@ test('drawing a Sphere returns to Select with it selected; with Alt held at rele
     const tool = (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true })
     const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
 
-    await tool('Sphere').click()
+    await pickEffectMarkerTool(dm, 'Sphere')
     const a = onPage(140, 140)
     await dm.mouse.click(a.x, a.y)
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
     await expect(selected).toBeVisible()
 
-    await tool('Sphere').click()
+    await pickEffectMarkerTool(dm, 'Sphere')
     const b = onPage(560, 560)
     const c = onPage(560 + 140, 560)
     await dm.mouse.move(b.x, b.y)
@@ -119,7 +119,7 @@ test('drawing a Sphere returns to Select with it selected; with Alt held at rele
     await dm.mouse.up()
     await dm.keyboard.up('Alt')
     await expect(selected.getByRole('spinbutton').nth(0)).toHaveValue('10')
-    await expect(tool('Sphere')).toHaveAttribute('aria-pressed', 'true')
+    await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Sphere · /)
   }))
 
 test('on the Player Screen a Token is drawn above an Effect Marker, the Fog still hides its fogged part, and the marker shows there', () =>

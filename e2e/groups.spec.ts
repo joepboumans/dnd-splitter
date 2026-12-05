@@ -29,7 +29,7 @@ test('Groups: Ctrl-click two monster rows, G groups them under a header; rename 
     await expect(screen).toHaveCount(0)
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
     const row = (name: string) => turnOrder.getByRole('listitem', { name, exact: true }).locator('.row-name')
-    const groupButton = tracker.getByRole('button', { name: 'Group (G)' })
+    const groupButton = tracker.getByRole('button', { name: 'Group', exact: true })
     await expect(groupButton).toBeDisabled()
 
     // Ctrl-click selects a second row; the Group button then joins them.

@@ -46,15 +46,20 @@ button.small { padding: 1px 6px; font-size: 12px; }
 input, select { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0; }
 input[type='number'] { width: 80px; }
 input[type='color'] { padding: 0; width: 44px; height: 28px; }
-.toolbar { display: flex; justify-content: space-between; gap: 8px; padding: 8px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
-.tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.toolbar .tools { margin-left: auto; }
 button.icon { display: inline-flex; align-items: center; justify-content: center; padding: 5px; }
 .rail { display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; border-right: 1px solid var(--line); background: var(--panel); }
 .rail-group { display: flex; flex-direction: column; gap: 4px; }
 .rail-group + .rail-group { border-top: 1px solid var(--line); padding-top: 6px; }
 .rail-group.bottom { margin-top: auto; }
-.rail button.icon { width: 36px; height: 36px; }
+.rail button.icon { position: relative; width: 36px; height: 36px; }
+/* A save error on the rail's File button (ADR-0033). */
+.warning-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+/* A rail button that opens a menu: a small corner mark, and the menu fixed to its right. */
+.rail-menu-corner { position: absolute; right: 2px; bottom: 2px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.6; }
+.rail-menu { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: 2px; min-width: 140px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px var(--shadow); }
+.rail-menu > button { display: flex; align-items: center; gap: 8px; justify-content: flex-start; border-color: transparent; background: transparent; text-align: left; }
+.rail-menu > button:hover:not(:disabled) { background: var(--panel-2); }
+.rail-menu > button.active { background: var(--accent); color: var(--accent-ink); }
 .diagonal { transform: rotate(-45deg); }
 .workspace { flex: 1; display: flex; min-height: 0; }
 .map-host { flex: 1; position: relative; overflow: hidden; min-width: 0; }
@@ -78,10 +83,24 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .map-box-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
 .map-box-grid > span:nth-child(odd) { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .map-box-grid select { width: 100%; }
-/* The Detail window and the Map, under the Turn banner; a floating Detail window positions itself against this row. */
+/* The Map's right-hand column (ADR-0033): the Fog Edge and Backdrop menu and the Turn box at the top, the Send box at
+   the bottom. The menu and the Turn box shrink to the room the Send box leaves, however tall that is, so nothing on the
+   Map overlaps. Clicks pass through to the Map between. */
+.map-corner { position: absolute; top: 10px; right: 10px; bottom: 10px; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.map-corner > * { pointer-events: auto; }
+.send-box-slot { flex: none; margin-top: auto; }
+/* The Send box (ADR-0033): bottom-right on the Map, lined up with the Turn box above it; a pill when players see everything. */
+.send-box { width: 280px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
+.send-box.pill { width: auto; flex-direction: row; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-color: var(--line); border-radius: 999px; }
+.send-box .zoom-badge { align-self: flex-start; }
+.send-box-calm { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.send-box-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 6px; }
+.send-box-actions button:not(.icon) { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.send-box-gap { flex: 1; }
+/* The Detail window and the Map; a floating Detail window positions itself against this row. */
 .map-row { flex: 1; display: flex; position: relative; min-width: 0; min-height: 0; }
-/* The Fog Edge and Backdrop menu: over a corner of the Map, so the DM sees the Fog Edge change. */
-.fog-edge-menu { position: absolute; top: 12px; right: 12px; z-index: 12; width: 300px; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px var(--shadow); }
+/* The Fog Edge and Backdrop menu: at the top of the Map's right-hand column, so the DM sees the Fog Edge change. */
+.fog-edge-menu { flex: 0 1 auto; min-height: 0; width: 300px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px var(--shadow); }
 .fog-edge-menu > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .fog-edge-menu > header h2 { margin: 0; font-size: 14px; }
 .fog-edge-menu input[type='range'] { flex: 1; min-width: 0; }
@@ -102,18 +121,19 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .map-tab-menu button:hover:not(:disabled) { background: var(--panel-2); }
 .map-tab-add { margin: 0 0 3px 4px; }
 
-/* The Turn banner (ADR-0024): in the layout flow above the Map, as tall as its Who column; sections flow sideways. */
-.turn-banner { flex: none; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; border-bottom: 2px solid var(--accent); background: var(--banner); }
-.turn-who { flex: none; width: 200px; min-height: 88px; box-sizing: border-box; padding: 6px 10px; background: var(--accent-soft); }
+/* The Turn box (ADR-0024, ADR-0033): tops the Map's right-hand column during Combat, a 280 px column whose lines under
+   the Who scroll inside it. */
+.turn-box { min-height: 0; width: 280px; display: flex; flex-direction: column; overflow: hidden; background: var(--banner); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
+.turn-who { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--accent-soft); }
+.turn-lines { overflow-y: auto; min-height: 0; padding-bottom: 4px; }
 .turn-name { font-size: 16px; font-weight: 700; }
 .turn-stats { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0; font-size: 13px; }
 .turn-conditions { margin: 4px 0 0; }
 /* Meaning colour, not a Theme role: amber marks a Condition that ends this turn. */
 .condition-chip.ends-this-turn { border: 1px solid #e0a03a; color: #f3c27a; }
-.turn-section { flex: none; padding: 6px 10px; border-left: 1px solid var(--line); }
+.turn-section { padding: 2px 10px 4px; }
 .turn-section h4 { height: 22px; margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 8px; align-items: center; }
 .turn-section h4 .used-tick { text-transform: none; letter-spacing: 0; }
-.turn-flow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 250px); column-gap: 14px; }
 .turn-sub { height: 22px; font-size: 12px; font-weight: 600; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 .turn-line { height: 22px; display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; cursor: pointer; border-radius: 4px; padding: 0 3px; }
 .turn-line:hover { background: var(--panel-2); }
@@ -124,9 +144,8 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .detail-dock { display: flex; flex: none; min-height: 0; }
 .detail-dock.floating { position: absolute; top: 0; bottom: 0; left: 0; z-index: 5; box-shadow: 6px 0 20px var(--shadow); }
 .detail-window { flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
-/* The right panel, with the Library drawer over it while open. */
-.right-side { flex: none; position: relative; display: flex; min-height: 0; }
-.library-overlay { position: absolute; top: 0; bottom: 0; right: 0; z-index: 6; display: flex; box-shadow: -6px 0 20px var(--shadow); }
+/* The right panel, or the Library drawer in its place while open. */
+.right-side { flex: none; display: flex; min-height: 0; }
 .map-host canvas { display: block; }
 /* The movement readout above a Token (ADR-0026): its speeds, amber once passed and red past double, then the feet moved. */
 .token-readout { position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 1; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--input-bg) 85%, transparent); border: 1px solid var(--line); font-size: 12px; font-weight: 600; line-height: 1.4; text-align: center; white-space: nowrap; }
@@ -177,7 +196,10 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 /* Not a Theme role: a fixed dark edge keeps any Token or Marker colour visible on every Theme. */
 .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0006; }
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--toast-bg); color: var(--toast-text); padding: 10px 16px; border-radius: 8px; cursor: pointer; max-width: 70vw; }
-.modal-backdrop { position: fixed; inset: 0; background: var(--backdrop); display: flex; align-items: center; justify-content: center; }
+/* Stacking order on the DM Screen: panels and their headers 1–6, boxes floating on the Map (Map box, and the Map's
+   right-hand column: Fog Edge and Backdrop menu, Turn box, Send box) 10, their pop-ups and menus 20–30. Dialogs sit
+   above them all at 100 (#215). */
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; background: var(--backdrop); display: flex; align-items: center; justify-content: center; }
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; max-width: 480px; }
 .modal h2 { margin-top: 0; font-size: 18px; }
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
@@ -196,7 +218,6 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .help-section td { padding: 4px 0; }
 .help-section ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 .project-name { margin: 0; font-weight: 600; }
-.save-status { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-size span, .map-size button { white-space: nowrap; }
 .map-size input { min-width: 0; flex: 1; }
 .library-drawer { width: 380px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
@@ -291,9 +312,13 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 /* The Combat Tracker (ADR-0015): left of the Map; one row per Token and PC, the turn order during Combat. */
 .combat-tracker { flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
 .combat-tracker .ended-notice { margin: 0 8px 6px; }
-.tracker-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; background: var(--panel); }
-.tracker-turns, .tracker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.tracker-close { margin-left: auto; }
+/* One row (ADR-0033), down to the tracker's narrowest 280 px. Sticky, so the menus below drop inside it. */
+.tracker-header { display: flex; align-items: center; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; background: var(--panel); }
+.tracker-header-gap { flex: 1; }
+.tracker-header button.icon, .tracker-menu > summary { padding: 4px 5px; }
+/* Pinned to the tracker's foot during Combat: Previous, then a wide Next turn button. */
+.tracker-foot { position: sticky; bottom: 0; z-index: 3; margin-top: auto; display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); background: var(--panel); }
+.tracker-foot .primary { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-weight: 600; padding: 8px; }
 .tracker-round { font-weight: 600; white-space: nowrap; }
 .tracker-rows { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 3px; }
 .tracker-empty { margin: 8px; }
@@ -370,11 +395,12 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .friendly-toggle { font-size: 11px; gap: 3px; color: var(--muted); white-space: nowrap; }
 /* Meaning colour, not a Theme role: green is a friendly combatant. */
 .friendly-toggle.on { color: #3fb950; }
-.tracker-menu { position: relative; }
-.tracker-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; white-space: nowrap; }
+.tracker-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; white-space: nowrap; }
 .tracker-menu > summary::-webkit-details-marker { display: none; }
 .tracker-menu[open] > summary { border-color: var(--muted); }
-.tracker-menu-body { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; width: 300px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); }
+/* Placed against the header, not its icon, so it spans the tracker and never runs past its left edge. */
+.tracker-menu-body { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); z-index: 20; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); }
+.tracker-menu-body .row > button { flex: none; white-space: nowrap; }
 .combatant-controls { display: flex; flex-direction: column; gap: 6px; }
 .combatant-controls .condition-chips { margin-left: 0; }
 .field-inline { display: inline-flex; align-items: center; gap: 4px; }

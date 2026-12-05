@@ -8,11 +8,6 @@ export function stripEdgeOf(display: Pick<DisplaySettings, 'widthPx' | 'heightPx
   return display.stripEdge ?? (display.widthPx >= display.heightPx ? 'left' : 'top')
 }
 
-const OPPOSITE: Record<StripEdge, StripEdge> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
-
-/** The edge across the Player Display from `edge`. */
-export const oppositeEdge = (edge: StripEdge): StripEdge => OPPOSITE[edge]
-
 /** One card of the Turn Order Strip: a Combatant's own, or one for a whole Group (ADR-0015). */
 export type StripCard =
   | { kind: 'combatant'; id: string; active: boolean; combatant: StripCombatantView }
