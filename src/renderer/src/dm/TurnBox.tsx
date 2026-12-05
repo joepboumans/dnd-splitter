@@ -1,4 +1,6 @@
 import { useContext, useState } from 'react'
+import { Castle, Crown, Swords } from 'lucide-react'
+import { useSectionsVariant } from './prototypeTurnBoxSections'
 import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow } from '../../../core/turnBox'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -34,15 +36,21 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
     const rect = line.getBoundingClientRect()
     setPopover({ key, top: rect.bottom + 2, left: rect.left })
   }
+  const variant = useSectionsVariant()
+  // PROTOTYPE #227: the active Combatant's part, then a plain divider before the parts that apply on every turn.
+  const firstShared = turn.sections.findIndex((s) => s.title === 'Legendary' || s.title === 'Lair')
+  const part = (title: string) => (title === 'Legendary' ? 'legendary' : title === 'Lair' ? 'lair' : 'own')
+  const icon = (title: string) => (title === 'Legendary' ? <Crown size={13} /> : title === 'Lair' ? <Castle size={13} /> : null)
   return (
-    <div className="turn-box" role="region" aria-label="Turn box">
+    <div className={`turn-box proto-tb-${variant}`} role="region" aria-label="Turn box">
       <section className="turn-who" aria-label="Whose turn">
         <Who turn={turn} dispatch={dispatch} />
       </section>
       <div className="turn-lines" onScroll={() => setPopover(null)}>
-        {turn.sections.map((section) => (
-          <section key={section.title} className="turn-section" aria-label={section.title}>
+        {turn.sections.map((section, i) => (
+          <section key={section.title} className={`turn-section part-${part(section.title)}${i === firstShared && i > 0 ? ' proto-divider' : ''}`} aria-label={section.title}>
             <h4>
+              {icon(section.title)}
               {section.title}
               {section.title === 'Lair' && turn.lair?.lair && (
                 <UsedTick label="Used this round" name={turn.lair.name} used={turn.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
@@ -63,7 +71,7 @@ function Who({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
   return (
     <>
       <div className="muted small">Round {turn.round}</div>
-      <div className="turn-name">{c.name}</div>
+      <div className="turn-name"><Swords size={15} className="proto-who-icon" /> {c.name}</div>
       {c.kind === 'monster' && (
         <div className="turn-stats">
           {statBlock && <span>AC {statBlock.ac}</span>}

@@ -39,6 +39,7 @@ import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { arrowMove } from './arrowKeys'
 import { TurnBox } from './TurnBox'
+import { SectionsSwitcher } from './prototypeTurnBoxSections'
 import { MapTabs } from './MapTabs'
 import { SendBox } from './SendBox'
 import { mapBoxDocks } from './mapBoxRules'
@@ -633,6 +634,7 @@ export function App() {
   return (
     <AskContext.Provider value={ask}>
     <div className="app">
+      <SectionsSwitcher />
       <LibrarySpellsContext.Provider value={librarySpells}>
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>

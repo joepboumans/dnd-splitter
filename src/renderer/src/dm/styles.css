@@ -351,7 +351,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .drag-hidden { display: none !important; }
 .drag-grip:hover { color: inherit; }
 .drag-grip:active { cursor: grabbing; }
-.tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--gold); }
+.tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--heading); }
 .tracker-row.pc .row-name { font-style: italic; }
 .tracker-row .saves-line { margin: 2px 0 0; color: var(--muted); }
 .tracker-row .condition-chips { margin-left: 0; }
@@ -375,7 +375,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .setup-init-gap { width: 3.5em; flex: none; }
 .setup-init.missing { border-color: var(--gold); border-style: dashed; }
 .setup-lair-init { text-align: center; }
-.setup-row.lair .chip-face, .setup-row.lair .row-name { color: var(--gold); }
+.setup-row.lair .chip-face, .setup-row.lair .row-name { color: var(--heading); }
 .setup-add-pc { border-style: dashed; background: transparent; }
 .setup-add-pc input { flex: 1; min-width: 0; }
 .setup-reroll-gap { width: 26px; flex: none; }
@@ -510,3 +510,32 @@ img.condition-icon-preview { padding: 0; }
 .theme-editor { display: flex; flex-direction: column; gap: 6px; align-self: stretch; }
 .theme-editor details { display: flex; flex-direction: column; gap: 6px; }
 .theme-editor details > .field { margin-top: 6px; }
+
+/* ===== PROTOTYPE #227: Turn box parts. Never merge. ===== */
+.proto-switcher { position: fixed; right: 8px; bottom: 6px; z-index: 200; display: flex; gap: 6px; align-items: center; padding: 4px 8px; border-radius: 8px; background: #ff4fa8; color: #fff; font-size: 12px; box-shadow: 0 4px 14px #0008; }
+.proto-switcher button { background: #fff3; color: #fff; border: 0; padding: 2px 8px; border-radius: 5px; }
+.proto-switcher button.active { background: #fff; color: #c0156e; font-weight: 700; }
+.turn-box { --part-own: var(--accent); --part-legendary: var(--gold); --part-lair: var(--heading); }
+.turn-section h4 { gap: 6px; }
+.turn-section.part-own h4 { color: var(--part-own); }
+.turn-section.part-legendary h4 { color: var(--part-legendary); }
+.turn-section.part-lair h4 { color: var(--part-lair); }
+.proto-who-icon { color: var(--part-own); vertical-align: -2px; }
+.turn-section.proto-divider { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+/* All variants: the active Combatant's part reads as one tinted card with an accent stripe. */
+.turn-box .turn-who, .turn-box .turn-section.part-own { border-left: 4px solid var(--part-own); background: var(--accent-soft); }
+.turn-box .turn-section.part-legendary { border-left: 4px solid var(--part-legendary); }
+.turn-box .turn-section.part-lair { border-left: 4px solid var(--part-lair); }
+/* A: stripes + icons only (above). */
+/* B: the every-turn parts get their own faint tint too. */
+.proto-tb-B .turn-section.part-legendary { background: color-mix(in srgb, var(--part-legendary) 9%, transparent); }
+.proto-tb-B .turn-section.part-lair { background: color-mix(in srgb, var(--part-lair) 10%, transparent); }
+.proto-tb-B .turn-section.proto-divider { margin-top: 8px; }
+.proto-tb-B .turn-section.part-legendary + .turn-section.part-lair { margin-top: 4px; }
+/* C: no stripes on the every-turn parts; their heading is a solid bar in the part's colour. */
+.proto-tb-C .turn-section.part-legendary, .proto-tb-C .turn-section.part-lair { border-left: 0; padding-left: 0; padding-right: 0; }
+.proto-tb-C .turn-section.part-legendary h4, .proto-tb-C .turn-section.part-lair h4 { padding: 0 10px; color: var(--bg); }
+.proto-tb-C .turn-section.part-legendary h4 { background: var(--part-legendary); }
+.proto-tb-C .turn-section.part-lair h4 { background: var(--part-lair); }
+.proto-tb-C .turn-section.part-legendary > :not(h4), .proto-tb-C .turn-section.part-lair > :not(h4) { margin: 0 10px; }
+.proto-tb-C .turn-section.part-legendary + .turn-section.part-lair { margin-top: 4px; }
