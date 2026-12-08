@@ -105,19 +105,20 @@ export function HealthToggle({ combatant: c, dispatch }: { combatant: CombatantV
 }
 
 /**
- * The Friendly switch (ADR-0027) of a monster, in its detail window: players see its Turn Order Strip card with the
+ * The Friendly switch (ADR-0027) of a monster in its detail window, or icon-only on a Group header: players see its Turn Order Strip card with the
  * friendly band. Setting a Group member's sets its Group's.
  */
-export function FriendlyToggle({ name, friendly, onChange }: { name: string; friendly: boolean; onChange: (friendly: boolean) => void }) {
+export function FriendlyToggle({ name, friendly, iconOnly = false, onChange }: { name: string; friendly: boolean; iconOnly?: boolean; onChange: (friendly: boolean) => void }) {
   return (
     <button
-      className="toggle small"
+      className={`toggle small${iconOnly ? ' icon' : ''}`}
       aria-pressed={friendly}
       aria-label={`Friendly: ${name}`}
       title={friendly ? 'Friendly: players see a green band on its Turn Order Strip card' : 'Mark Friendly, an ally of the PCs: a green band on its Turn Order Strip card'}
       onClick={() => onChange(!friendly)}
     >
-      <Handshake size={12} /> Friendly
+      <Handshake size={12} />
+      {!iconOnly && ' Friendly'}
     </button>
   )
 }

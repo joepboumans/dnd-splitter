@@ -44,6 +44,13 @@ test('Groups: Ctrl-click two monster rows, G groups them under a header; rename 
     const at = names.indexOf('Group Goblins')
     expect(names.slice(at, at + 3)).toEqual(['Group Goblins', 'Goblin 1', 'Goblin 2'])
 
+    // The header's small Friendly button marks the whole Group.
+    const friendly = header.getByRole('button', { name: 'Friendly: Goblins' })
+    await friendly.click()
+    await expect(friendly).toHaveAttribute('aria-pressed', 'true')
+    await friendly.click()
+    await expect(friendly).toHaveAttribute('aria-pressed', 'false')
+
     // Renamed; then Ungroup takes the header away and leaves both rows.
     await header.getByRole('textbox').fill('Ambushers')
     await header.getByRole('textbox').press('Enter')

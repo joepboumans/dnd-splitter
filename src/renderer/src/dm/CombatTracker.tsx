@@ -5,7 +5,7 @@ import { Castle, ChevronLeft, ChevronRight, Flag, Group, Plus, Swords, Ungroup, 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { FriendlyMark, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, UsedTick } from './combatControls'
+import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
@@ -280,7 +280,7 @@ function GroupHeader({
         onBlur={rename}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
-      {group.friendly && <FriendlyMark />}
+      <FriendlyToggle iconOnly name={group.name} friendly={group.friendly} onChange={(friendly) => dispatch({ type: 'setGroupFriendly', groupId: group.id, friendly })} />
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps its initiative and place" onClick={() => dispatch({ type: 'ungroup', groupId: group.id })}>
         <Ungroup size={12} /> Ungroup
       </button>
