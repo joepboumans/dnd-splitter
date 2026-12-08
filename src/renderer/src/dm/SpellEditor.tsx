@@ -99,10 +99,11 @@ export function SpellEditor({
       <EditorField label="Duration">
         <input aria-label="Duration" value={draft.duration} placeholder="Up to 1 minute" onChange={(e) => set({ duration: e.target.value })} />
       </EditorField>
-      <label className="row">
-        <input type="checkbox" aria-label="Concentration" checked={draft.concentration} onChange={(e) => set({ concentration: e.target.checked })} />
-        Concentration
-      </label>
+      <div className="row">
+        <button type="button" className="toggle concentration" aria-pressed={draft.concentration} onClick={() => set({ concentration: !draft.concentration })}>
+          Concentration
+        </button>
+      </div>
       <EditorField label="Source">
         <input aria-label="Source" value={draft.source} placeholder="Such as XPHB; blank for your own" onChange={(e) => set({ source: e.target.value })} />
       </EditorField>
