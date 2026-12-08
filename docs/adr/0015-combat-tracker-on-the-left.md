@@ -26,8 +26,8 @@ at once, and still read the active monster's Stat Block without losing the turn 
   T toggles it; once closed it stays closed until the DM opens it again, except that Start combat always opens it. Its
   width can be dragged, about 280 to 700 px, remembered app-wide.
 - **A row** shows: initiative (during Combat only), image or colour and name, AC, an HP readout with the `-7`/`+5` HP
-  box on the row itself, the six saves in one line (proficient saves bold), Condition chips, and reaction and legendary
-  action pips. HP stays editable outside Combat, so damage from a trap before the fight counts.
+  box on the row itself, the six saves in one line (proficient saves bold), Condition chips, and reaction
+  pips. Legendary action pips stay in the Turn box and the Detail window, not on the row (PR #236). HP stays editable outside Combat, so damage from a trap before the fight counts.
 - **Header**: Round, Previous, Next, Add PC, Lair, swap-side for the Turn Order Strip, Group (G) and End combat, or
   Start combat outside Combat. The Tracker Bar is removed.
 - **Detail window**: selecting a row, or a Token on the Map, opens a window docked just right of the Combat Tracker
@@ -43,9 +43,9 @@ at once, and still read the active monster's Stat Block without losing the turn 
 ### Starting and running Combat
 
 - **Every Token takes part by default**, including ones players cannot see yet: they may act unseen.
-- **Start combat screen**: a dialog with one row per Token and PC: a "takes part" checkbox, initiative (monsters
+- **Start combat screen**: a dialog with one row per Token and PC: a Takes part / Sits out toggle (a checkbox until PR #236), initiative (monsters
   pre-rolled with a Reroll button, PCs empty to type, Tab moves down), and a Lair checkbox. Grouping works here too.
-  Begin starts Round 1. Unticked Tokens go to a collapsed "Not in combat" section of the tracker, each with "Add to
+  Begin starts Round 1. Tokens that sit out go to a collapsed "Not in combat" section of the tracker, each with "Add to
   combat".
 - **Initiative bonus**: a Stat Block may carry its own initiative bonus (2024 stat blocks print one). A roll uses it
   when present, else the Dex modifier.

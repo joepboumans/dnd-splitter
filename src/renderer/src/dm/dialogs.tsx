@@ -1,3 +1,4 @@
+import { FlipVertical2 } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
@@ -261,15 +262,15 @@ export function PlayerScreenDialog({
             </button>
           ))}
         </div>
-        <label className="check" title="Turn the strip's text to read for players on the opposite side of the table. The order then runs from the other end.">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={display.stripFlipped === true}
-            onChange={(e) => dispatch({ type: 'setDisplay', stripFlipped: e.target.checked })}
-          />
+        <button
+          className="toggle"
+          aria-pressed={display.stripFlipped === true}
+          title="Turn the strip's text to read for players on the opposite side of the table. The order then runs from the other end."
+          onClick={() => dispatch({ type: 'setDisplay', stripFlipped: display.stripFlipped !== true })}
+        >
+          <FlipVertical2 size={14} />
           Flip text
-        </label>
+        </button>
       </div>
       <div className="field">
         <span title="Draw the Turn Order Strip's cards and text bigger, on top of Table Scale, so players at the table can read it.">Strip size</span>
@@ -297,14 +298,20 @@ export function PlayerScreenDialog({
         onInput={setIconSize}
         onCommit={setIconSize}
       />
-      <label className="check">
-        <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />
-        Grid on DM Screen
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={gridOverlay.player} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'player', visible: e.target.checked })} />
-        Grid on Player Screen
-      </label>
+      <div className="field">
+        <span>Grid</span>
+        {(['dm', 'player'] as const).map((screen) => (
+          <button
+            key={screen}
+            className="toggle"
+            aria-pressed={gridOverlay[screen]}
+            aria-label={`Grid on ${screen === 'dm' ? 'DM' : 'Player'} Screen`}
+            onClick={() => dispatch({ type: 'setGridOverlay', screen, visible: !gridOverlay[screen] })}
+          >
+            {screen === 'dm' ? 'DM' : 'Player'} Screen
+          </button>
+        ))}
+      </div>
       <button disabled={!model.map} onClick={onFogEdge} title="How the Fog ends along Areas and Clearings on this Map, and the Backdrop colour. Players see changes after Send.">
         Fog Edge and Backdrop…
       </button>

@@ -6,7 +6,7 @@ import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, s
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
-import { Checklist } from './LibraryFiltersPanel'
+import { FilterChips } from './LibraryFiltersPanel'
 import { SpellEditor } from './SpellEditor'
 import { spellSummary } from './spellSearch'
 
@@ -155,20 +155,20 @@ function SpellFiltersPanel({ spells, filters, onChange }: { spells: readonly Spe
       </div>
       {options && (
         <div className="library-filters-panel small" aria-label="Spells filters" role="group">
-          <Checklist legend="Shape" items={options.shapes.map(({ value, count }) => ({ value, label: `${capitalise(value)} ${count}` }))} picked={filters.shapes} onChange={(shapes) => set({ shapes })} />
-          <Checklist
+          <FilterChips legend="Shape" items={options.shapes.map(({ value, count }) => ({ value, label: `${capitalise(value)} ${count}` }))} picked={filters.shapes} onChange={(shapes) => set({ shapes })} />
+          <FilterChips
             legend="Damage type"
             items={options.damageTypes.map(({ value, count }) => ({ value, label: `${value ? capitalise(value) : 'None'} ${count}` }))}
             picked={filters.damageTypes}
             onChange={(damageTypes) => set({ damageTypes })}
           />
-          <Checklist
+          <FilterChips
             legend="Source"
             items={options.sources.map(({ value, count }) => ({ value, label: `${value ?? 'No source'} ${count}` }))}
             picked={filters.sources}
             onChange={(sources) => set({ sources })}
           />
-          <Checklist
+          <FilterChips
             legend="Concentration"
             items={[
               { value: true, label: 'Concentration' },

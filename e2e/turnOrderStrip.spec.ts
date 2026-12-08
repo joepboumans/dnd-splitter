@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp, tick, settled } from './electronApp'
+import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp, settled } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it; returns the Area's id. */
@@ -272,14 +272,21 @@ test('a Goblin marked Friendly gets a green band on the Player Screen, and its c
     await expect(band).toHaveCSS('background-color', 'rgb(179, 38, 30)')
     await expect(card).toHaveCSS('background-color', 'rgb(63, 185, 80)')
 
-    // Marked Friendly from its tracker row: green band, live, without Send.
-    await tick(dm.getByRole('checkbox', { name: 'Friendly: Goblin 1' }))
+    // Marked Friendly in its detail window: green band, live, without Send; its tracker row shows the green mark.
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    const row = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true })
+    await expect(row.getByRole('img', { name: 'Friendly' })).toHaveCount(0)
+    await row.locator('.row-name').click()
+    const friendly = dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Friendly: Goblin 1' })
+    await friendly.click()
+    await expect(friendly).toHaveAttribute('aria-pressed', 'true')
     await expect(band).toHaveCSS('background-color', 'rgb(15, 122, 58)')
     await expect(card).toHaveCSS('border-top-color', 'rgb(15, 122, 58)')
+    await expect(row.getByRole('img', { name: 'Friendly' })).toBeVisible()
+    await expect(tracker.getByRole('button', { name: /^Friendly/ })).toHaveCount(0)
 
     // 1 damage of 7 HP: Hurt, so the card turns yellow, and flashes red as it gets worse.
     // Through the Combat Tracker's row: another panel can show a box of the same name.
-    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('1')
     await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect(card).toHaveCSS('background-color', 'rgb(227, 195, 65)')

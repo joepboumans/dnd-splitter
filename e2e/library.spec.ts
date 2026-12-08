@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapFit, withApp, tick, pickEffectMarkerTool } from './electronApp'
+import { browserWindowShowing, mapFit, withApp, pickEffectMarkerTool } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** Opens the Library drawer from its button on the Tool Rail and returns it. */
@@ -90,9 +90,13 @@ test('the DM adds, edits and deletes their own Spells in the Library', () =>
     await edit.getByLabel('Shape').selectOption('line')
     await edit.getByLabel('Size in feet').fill('60')
     await edit.getByLabel('Width in feet').fill('10')
+    const concentration = edit.getByRole('button', { name: 'Concentration' })
+    await expect(concentration).toHaveAttribute('aria-pressed', 'false')
+    await concentration.click()
+    await expect(concentration).toHaveAttribute('aria-pressed', 'true')
     await edit.getByRole('button', { name: 'Save' }).click()
     await expect(searingFan).toContainText('Line · 60 × 10 ft · fire')
-    expect(saved().spells[0]).toMatchObject({ shape: 'line', size: 60, width: 10, homebrew: true })
+    expect(saved().spells[0]).toMatchObject({ shape: 'line', size: 60, width: 10, concentration: true, homebrew: true })
 
     // A broken entry written by hand is reported, not a crash.
     const broken = saved()
@@ -236,9 +240,11 @@ test('the DM adds Features from the Library, scaled to the monster, and keeps Fe
     await picker.getByRole('searchbox', { name: 'Search Features' }).fill('scimitar')
     await picker.getByText('Scimitar · 1d6 slashing · 2 monsters').click()
     await expect(picker.getByLabel('Preview')).toContainText('+3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) slashing damage.')
-    await tick(picker.getByLabel('Pick Scimitar · 1d6 slashing · 2 monsters'))
+    const scimitar = picker.getByRole('button', { name: 'Pick Scimitar · 1d6 slashing · 2 monsters' })
+    await scimitar.click()
+    await expect(scimitar).toHaveAttribute('aria-pressed', 'true')
     await picker.getByRole('searchbox', { name: 'Search Features' }).fill('nimble')
-    await tick(picker.getByLabel(/^Pick Nimble Escape/))
+    await picker.getByRole('button', { name: /^Pick Nimble Escape/ }).click()
     await picker.getByRole('button', { name: 'Add 2' }).click()
     await expect(picker).toBeHidden()
     await expect(editor.getByLabel('Actions 1 name')).toHaveValue('Scimitar')
@@ -312,14 +318,14 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
 
     await library.getByRole('button', { name: 'Filters' }).click()
     const panel = library.getByRole('group', { name: 'Library filters' })
-    await expect(panel.getByRole('group', { name: 'Creature Type' }).locator('label')).toHaveText(['Beast 3', 'Dragon 1', 'Giant 2', 'Humanoid 3', 'Undead 2'])
-    await expect(panel.getByRole('group', { name: 'Source' }).locator('label')).toHaveText(['No source 11'])
-    await tick(panel.getByLabel('Huge'))
+    await expect(panel.getByRole('group', { name: 'Creature Type' }).getByRole('button')).toHaveText(['Beast 3', 'Dragon 1', 'Giant 2', 'Humanoid 3', 'Undead 2'])
+    await expect(panel.getByRole('group', { name: 'Source' }).getByRole('button')).toHaveText(['No source 11'])
+    await panel.getByRole('button', { name: 'Huge', pressed: false }).click()
     await expect(rows()).toHaveText([/^Hill Giant/])
-    await tick(panel.getByLabel('Huge'), false)
+    await panel.getByRole('button', { name: 'Huge', pressed: true }).click()
 
-    await tick(panel.getByLabel('Beast 3'))
-    await tick(panel.getByLabel('Undead 2'))
+    await panel.getByRole('button', { name: 'Beast 3', pressed: false }).click()
+    await panel.getByRole('button', { name: 'Undead 2', pressed: false }).click()
     await expect(rows()).toHaveCount(5)
     await panel.getByLabel('Highest CR').selectOption({ label: '1/8' })
     await expect(rows()).toHaveText([/^Cat/, /^Giant Rat/])
@@ -333,15 +339,17 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
 
     // Tick all shown ticks what the filters show; the ticks stay when Clear shows the rest.
     await library.getByText('Import and export').click()
-    await tick(library.getByLabel('Choose Stat Blocks to export'))
+    await library.getByRole('button', { name: 'Choose Stat Blocks…' }).click()
+    await expect(library.getByRole('button', { name: 'Done choosing' })).toBeVisible()
     await library.getByRole('button', { name: 'Tick all shown' }).click()
     await library.getByRole('button', { name: 'Clear' }).click()
     await expect(rows()).toHaveCount(11)
     await expect(library.getByRole('button', { name: 'Filters', exact: true })).toBeVisible()
-    await expect(library.getByLabel('Export Cat')).toBeChecked()
-    await expect(library.getByLabel('Export Giant Rat')).toBeChecked()
-    await expect(library.getByLabel('Export Wolf')).not.toBeChecked()
-    // With Export's checkboxes shown, Place still comes first and the checkbox second (#159).
+    await expect(library.getByRole('button', { name: 'Export Cat', pressed: true })).toBeVisible()
+    await expect(library.getByRole('button', { name: 'Export Giant Rat', pressed: true })).toBeVisible()
+    await expect(library.getByRole('button', { name: 'Export Wolf', pressed: false })).toBeVisible()
+    await expect(library.locator('.library-list li.picked')).toHaveCount(2)
+    // With Export's ticks shown, Place still comes first and the tick second (#159).
     const catControls = library.locator('.library-list li').filter({ hasText: 'Cat' }).first().locator('> *')
     await expect(catControls.nth(0)).toHaveAccessibleName('Place Cat')
     await expect(catControls.nth(1)).toHaveAccessibleName('Export Cat')
@@ -482,8 +490,8 @@ test('a built-in Spell is filtered by Shape and Damage type, edited into a Libra
     await library.getByRole('tab', { name: 'Spells' }).click()
     await library.getByRole('button', { name: 'Filters' }).click()
     const filters = library.getByRole('group', { name: 'Spells filters' })
-    await tick(filters.getByRole('checkbox', { name: /^Cone / }))
-    await tick(filters.getByRole('checkbox', { name: /^Fire / }))
+    await filters.getByRole('button', { name: /^Cone /, pressed: false }).click()
+    await filters.getByRole('button', { name: /^Fire /, pressed: false }).click()
     const list = library.getByRole('list', { name: 'Spells' })
     await expect(list.getByRole('listitem')).toHaveCount(1)
     await list.getByText('Burning Hands').click()

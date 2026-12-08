@@ -1,3 +1,4 @@
+import { Check, Square } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { canPick, featureFromVersion, pickerGroups, type PickerVersion } from '../../../core/featurePicker'
 import { canScale, type ScalingSource } from '../../../core/featureTemplates'
@@ -63,16 +64,20 @@ export function FeaturePicker({
         {groups.slice(0, SHOWN_GROUPS).flatMap((group) =>
           group.versions.map((version) => {
             const key = pickKey(version)
+            const picked = tickedKeys.has(key) && canPick(version, source)
             return (
               <li key={key} className={focused && pickKey(focused) === key ? 'selected' : undefined}>
-                <input
-                  type="checkbox"
+                <button
+                  type="button"
+                  className="toggle icon"
                   aria-label={`Pick ${version.label}`}
                   disabled={!canPick(version, source)}
                   title={canPick(version, source) ? undefined : SCALE_HINT}
-                  checked={tickedKeys.has(key) && canPick(version, source)}
-                  onChange={(e) => toggle(version, e.target.checked)}
-                />
+                  aria-pressed={picked}
+                  onClick={() => toggle(version, !picked)}
+                >
+                  {picked ? <Check size={14} /> : <Square size={14} />}
+                </button>
                 <span className="name" onClick={() => setFocused(version)} title="Click to preview">
                   {version.label}
                 </span>

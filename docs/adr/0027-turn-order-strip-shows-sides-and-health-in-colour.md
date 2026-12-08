@@ -32,7 +32,8 @@ see a Custom Condition next to it. Colour fixes the first two; written-out lines
   with the health colours.
 - **Friendly** is a flag on a monster Combatant, saved with the Combat. A Group is Friendly as a whole: setting it on
   the Group, or on any member, sets every member, and a monster that joins follows the Group. The DM sets it from the
-  monster's row, its Detail window or the Group's header row. Like the rest of the tracker it reaches players live
+  monster's Detail window, or for the whole Group from the small Handshake button on its header row; a Friendly
+  monster's tracker row shows a green Handshake mark (PR #236). Like the rest of the tracker it reaches players live
   (ADR-0013).
 - **PC colour** is an optional colour on a PC, kept with it in the Project and picked by clicking the PC's mark in its
   tracker row or Detail window.

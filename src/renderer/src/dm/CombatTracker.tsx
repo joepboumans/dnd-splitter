@@ -5,7 +5,7 @@ import { Castle, ChevronLeft, ChevronRight, Flag, Group, Plus, Swords, Ungroup, 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { FriendlyToggle, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, PcColourMark, SavesLine, UsedTick } from './combatControls'
+import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
@@ -280,7 +280,7 @@ function GroupHeader({
         onBlur={rename}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
-      <FriendlyToggle name={group.name} friendly={group.friendly} onChange={(friendly) => dispatch({ type: 'setGroupFriendly', groupId: group.id, friendly })} />
+      <FriendlyToggle iconOnly name={group.name} friendly={group.friendly} onChange={(friendly) => dispatch({ type: 'setGroupFriendly', groupId: group.id, friendly })} />
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps its initiative and place" onClick={() => dispatch({ type: 'ungroup', groupId: group.id })}>
         <Ungroup size={12} /> Ungroup
       </button>
@@ -363,17 +363,7 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
         {r.tokenId && (
           <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
         )}
-        {c?.kind === 'monster' && !inGroup && (
-          <FriendlyToggle name={c.name} friendly={c.friendly} onChange={(friendly) => dispatch({ type: 'setFriendly', combatantId: c.id, friendly })} />
-        )}
-        {c && (c.reactionUsed !== null || c.legendary) && (
-          <span className="row-pips">
-            {c.reactionUsed !== null && (
-              <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
-            )}
-            {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
-          </span>
-        )}
+        {c?.kind === 'monster' && !inGroup && c.friendly && <FriendlyMark />}
         {combat && !c && (
           <button
             className="small"
@@ -384,7 +374,14 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
           </button>
         )}
       </div>
-      {r.saves && <SavesLine saves={r.saves} />}
+      {(r.saves || (c && c.reactionUsed !== null)) && (
+        <div className="tracker-row-foot">
+          {r.saves && <SavesLine saves={r.saves} />}
+          {c && c.reactionUsed !== null && (
+            <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
+          )}
+        </div>
+      )}
       {c && (c.conditions.length > 0 || c.concentrating) && (
         <ConditionChips combatant={c} dispatch={dispatch} />
       )}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { withApp, tick } from './electronApp'
+import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the Start combat screen: sorted by initiative, untick, type a PC initiative with Tab, Add PC, Group, Begin; Add to combat; a placed Token joins as new', () =>
@@ -20,8 +20,8 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
 
     const screen = dm.getByRole('dialog', { name: 'Start combat' })
     const rows = screen.getByRole('list', { name: 'Combatants' })
-    await expect(rows.getByRole('checkbox')).toHaveCount(4)
-    for (const box of await rows.getByRole('checkbox').all()) await expect(box).toBeChecked()
+    await expect(rows.getByRole('button', { name: /takes part$/ })).toHaveCount(4)
+    for (const toggle of await rows.getByRole('button', { name: /takes part$/ }).all()) await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     // Monsters come pre-rolled (1-20 + 2); the PC's box is empty.
     expect(Number(await screen.getByRole('textbox', { name: 'Initiative of Goblin 1' }).inputValue())).toBeGreaterThanOrEqual(3)
     // The PC's box is empty and marked; Begin still works and says so.
@@ -38,7 +38,8 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
     expect(await names()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Aria'])
 
     // Goblin 3 sits this one out; Tab from Goblin 2's box skips its disabled one to Aria's.
-    await tick(screen.getByRole('checkbox', { name: 'Goblin 3 takes part' }), false)
+    await screen.getByRole('button', { name: 'Goblin 3 takes part' }).click()
+    await expect(screen.getByRole('button', { name: 'Goblin 3 takes part' })).toHaveAttribute('aria-pressed', 'false')
     await screen.getByRole('textbox', { name: 'Initiative of Goblin 2' }).focus()
     await dm.keyboard.press('Tab')
     await expect(screen.getByRole('textbox', { name: 'Initiative of Aria' })).toBeFocused()
@@ -51,7 +52,7 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
     await screen.getByRole('textbox', { name: 'New PC name' }).fill('Bram')
     await screen.getByRole('button', { name: 'Add PC' }).click()
     await expect(screen.getByRole('textbox', { name: 'Initiative of Bram' })).toBeFocused()
-    await expect(screen.getByRole('checkbox', { name: 'Bram takes part' })).toBeChecked()
+    await expect(screen.getByRole('button', { name: 'Bram takes part' })).toHaveAttribute('aria-pressed', 'true')
     expect(await names()).toEqual(['Aria', 'Goblin 1', 'Goblin 2', 'Goblin 3', 'Bram'])
 
     // Ctrl-click two names and G: one Group, one initiative box.

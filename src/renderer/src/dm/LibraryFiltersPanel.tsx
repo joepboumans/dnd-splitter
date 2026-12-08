@@ -46,7 +46,7 @@ export function LibraryFiltersPanel({
       </div>
       {options && (
         <div className="library-filters-panel small" aria-label="Library filters" role="group">
-          <Checklist
+          <FilterChips
             legend="Creature Type"
             items={options.types.map(({ value, count }) => ({ value, label: `${capitalise(value)} ${count}` }))}
             picked={filters.types}
@@ -60,13 +60,13 @@ export function LibraryFiltersPanel({
               {crSelect('Highest CR', filters.crMax, (crMax) => set({ crMax }))}
             </div>
           </fieldset>
-          <Checklist
+          <FilterChips
             legend="Size"
             items={CREATURE_SIZES.map((size) => ({ value: size, label: SIZE_NAMES[size] }))}
             picked={filters.sizes}
             onChange={(sizes) => set({ sizes })}
           />
-          <Checklist
+          <FilterChips
             legend="Source"
             items={options.sources.map(({ value, count }) => ({ value, label: `${value ?? 'No source'} ${count}` }))}
             picked={filters.sources}
@@ -78,8 +78,8 @@ export function LibraryFiltersPanel({
   )
 }
 
-/** One filter's checkboxes: ticking adds the value to the picks, unticking takes it out. */
-export function Checklist<V extends string | boolean | null>({
+/** One filter's chips: pressing adds the value to the picks, pressing again takes it out. */
+export function FilterChips<V extends string | boolean | null>({
   legend,
   items,
   picked,
@@ -94,14 +94,14 @@ export function Checklist<V extends string | boolean | null>({
     <fieldset>
       <legend>{legend}</legend>
       {items.map(({ value, label }) => (
-        <label key={String(value)}>
-          <input
-            type="checkbox"
-            checked={picked.includes(value)}
-            onChange={(e) => onChange(e.target.checked ? [...picked, value] : picked.filter((v) => v !== value))}
-          />
+        <button
+          key={String(value)}
+          className="small toggle"
+          aria-pressed={picked.includes(value)}
+          onClick={() => onChange(picked.includes(value) ? picked.filter((v) => v !== value) : [...picked, value])}
+        >
           {label}
-        </label>
+        </button>
       ))}
     </fieldset>
   )

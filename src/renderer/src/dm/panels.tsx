@@ -184,6 +184,22 @@ function FogOptions({
   )
 }
 
+/** Whether an Area covers inside its Shapes or, as an Inverse Area, everything outside them. */
+function Covers({ inverse, onChange }: { inverse: boolean; onChange: (inverse: boolean) => void }) {
+  return (
+    <div className="field">
+      <span>Covers</span>
+      <div className="segmented" role="group" aria-label="Covers" title="Inside its Shapes, or everything outside them: an Inverse Area">
+        {[false, true].map((outside) => (
+          <button key={String(outside)} className={inverse === outside ? 'active' : ''} aria-pressed={inverse === outside} onClick={() => onChange(outside)}>
+            {outside ? 'Outside' : 'Inside'}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Where a Shape drawn now goes, while Polygon or Rectangle is active; a new Area can be made an Inverse Area. */
 function DrawTarget({ target }: { target: DrawTargetInfo | null }) {
   if (!target) return null
@@ -191,10 +207,7 @@ function DrawTarget({ target }: { target: DrawTargetInfo | null }) {
     <>
       <p className="small draw-target">{target.text}</p>
       {target.newArea && (
-        <label className="check" title="The new Area covers everything outside the Shape you draw">
-          <input type="checkbox" checked={target.inverse} onChange={(e) => target.setInverse(e.target.checked)} />
-          Inverse: everything outside the Shape
-        </label>
+        <Covers inverse={target.inverse} onChange={target.setInverse} />
       )}
     </>
   )
@@ -491,10 +504,7 @@ function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmSc
         <span>{area.revealed ? 'Revealed' : 'Hidden'}</span>
         {model.unsent.areaIds.includes(area.id) && <UnsentTag />}
       </div>
-      <label className="check" title="Cover everything outside this Area's Shapes instead of inside them">
-        <input type="checkbox" checked={area.inverse} onChange={(e) => dispatch({ type: 'setAreaInverse', areaId: area.id, inverse: e.target.checked })} />
-        Inverse: everything outside its Shapes
-      </label>
+      <Covers inverse={area.inverse} onChange={(inverse) => dispatch({ type: 'setAreaInverse', areaId: area.id, inverse })} />
       <DrawTarget target={drawTarget} />
       <div className="row wrap">
         <button onClick={() => setRenaming(true)}>Rename</button>
