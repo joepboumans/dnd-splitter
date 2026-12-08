@@ -78,7 +78,7 @@ export function LibraryFiltersPanel({
   )
 }
 
-/** One filter's checkboxes: ticking adds the value to the picks, unticking takes it out. */
+/** One filter's chips: pressing adds the value to the picks, pressing again takes it out. */
 export function Checklist<V extends string | boolean | null>({
   legend,
   items,
@@ -94,14 +94,14 @@ export function Checklist<V extends string | boolean | null>({
     <fieldset>
       <legend>{legend}</legend>
       {items.map(({ value, label }) => (
-        <label key={String(value)}>
-          <input
-            type="checkbox"
-            checked={picked.includes(value)}
-            onChange={(e) => onChange(e.target.checked ? [...picked, value] : picked.filter((v) => v !== value))}
-          />
+        <button
+          key={String(value)}
+          className="small toggle"
+          aria-pressed={picked.includes(value)}
+          onClick={() => onChange(picked.includes(value) ? picked.filter((v) => v !== value) : [...picked, value])}
+        >
           {label}
-        </label>
+        </button>
       ))}
     </fieldset>
   )

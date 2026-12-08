@@ -1,6 +1,6 @@
 // The detail window (ADR-0015): docked right of the Combat Tracker, it shows the selected Token, PC or Lair in full.
 // Which one, and whether it floats over the Map, is decided in combatTracker.ts; this only draws it.
-import { X } from 'lucide-react'
+import { Eye, EyeOff, X } from 'lucide-react'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -129,10 +129,12 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
           <ColourField value={token.colour} onCommit={(colour) => update({ colour })} />
         </label>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={token.hiddenFromPlayers} onChange={(e) => update({ hiddenFromPlayers: e.target.checked })} />
-        Hidden from players
-      </label>
+      <div className="row">
+        <button className="toggle" aria-pressed={token.hiddenFromPlayers} onClick={() => update({ hiddenFromPlayers: !token.hiddenFromPlayers })}>
+          {token.hiddenFromPlayers ? <EyeOff size={14} /> : <Eye size={14} />}
+          {token.hiddenFromPlayers ? 'Hidden from players' : 'Shown to players'}
+        </button>
+      </div>
       {reason && <p className="muted small">{reason}.</p>}
       <div className="row">
         {model.combat && !inCombat && (

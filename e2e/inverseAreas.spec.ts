@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, tick, unsent, windowFor, withApp } from './electronApp'
+import { showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -23,10 +23,10 @@ test('an Inverse Area made from the right panel reveals everything outside its S
     const sidebar = dm.locator('.sidebar')
     const areas = sidebar.getByRole('region', { name: 'Areas', exact: true })
 
-    // Tick Inverse on the selected Area: the Areas list then marks it.
+    // Make the selected Area cover Outside: the Areas list then marks it inverse.
     await areas.getByText('Outside', { exact: true }).click()
     const selected = sidebar.getByRole('region', { name: 'Selected Area' })
-    await tick(selected.getByLabel('Inverse: everything outside its Shapes'))
+    await selected.getByRole('group', { name: 'Covers' }).getByRole('button', { name: 'Outside' }).click()
     await selected.getByRole('button', { name: 'Clear selection' }).click()
     await expect(areas.getByText('inverse', { exact: true })).toHaveCount(1)
 
@@ -53,7 +53,7 @@ test('an Inverse Area made from the right panel reveals everything outside its S
     await expect(sidebar.getByRole('region', { name: 'Selected Area' }).getByText('Hidden', { exact: true })).toBeVisible()
   }))
 
-test('the Inverse checkbox while drawing makes the new Area an Inverse Area, then resets', () =>
+test('Covers Outside while drawing makes the new Area an Inverse Area, then resets', () =>
   withApp(async (_app, dm) => {
     // The Map is fitted to the view when it arrives, so let the view come up first.
     await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -80,13 +80,15 @@ test('the Inverse checkbox while drawing makes the new Area an Inverse Area, the
 
     await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Rectangle', exact: true }).click()
     const options = sidebar.getByRole('region', { name: 'Rectangle options' })
-    const newAreaInverse = options.getByLabel('Inverse: everything outside the Shape')
-    await tick(newAreaInverse)
+    const newAreaOutside = options.getByRole('group', { name: 'Covers' }).getByRole('button', { name: 'Outside' })
+    const selectedOutside = sidebar.getByRole('region', { name: 'Selected Area' }).getByRole('group', { name: 'Covers' }).getByRole('button', { name: 'Outside' })
+    await newAreaOutside.click()
+    await expect(newAreaOutside).toHaveAttribute('aria-pressed', 'true')
     await drag({ x: 140, y: 140 }, { x: 420, y: 420 })
-    await expect(sidebar.getByRole('region', { name: 'Selected Area' }).getByLabel('Inverse: everything outside its Shapes')).toBeChecked()
+    await expect(selectedOutside).toHaveAttribute('aria-pressed', 'true')
 
     await dm.keyboard.press('Escape')
-    await expect(newAreaInverse).not.toBeChecked()
+    await expect(newAreaOutside).toHaveAttribute('aria-pressed', 'false')
     await drag({ x: 490, y: 490 }, { x: 630, y: 630 })
-    await expect(sidebar.getByRole('region', { name: 'Selected Area' }).getByLabel('Inverse: everything outside its Shapes')).not.toBeChecked()
+    await expect(selectedOutside).toHaveAttribute('aria-pressed', 'false')
   }))
