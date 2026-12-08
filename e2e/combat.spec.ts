@@ -180,7 +180,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
       const api = window.dndSplitter
       const base = { size: 'medium', ac: 15, hp: 50, speed: '30 ft.' } as const
       const knight = { ...base, id: 'knight', name: 'Knight', reactions: [{ name: 'Parry', text: '+2 AC.' }] }
-      const dragon = { ...base, id: 'dragon', name: 'Dragon', legendaryActions: [{ name: 'Tail', text: 'Tail attack.' }], lairActions: [{ name: 'Magma Eruption', text: 'Magma erupts.' }] }
+      const dragon = { ...base, id: 'dragon', name: 'Dragon', actions: [{ name: 'Bite', text: 'Bite attack.' }], legendaryActions: [{ name: 'Tail', text: 'Tail attack.' }], lairActions: [{ name: 'Magma Eruption', text: 'Magma erupts.' }] }
       const lich = { ...base, id: 'lich', name: 'Lich', lairActions: [{ name: 'Tether', text: 'A tether forms.' }] }
       await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
@@ -226,13 +226,17 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await expect(panel.getByRole('checkbox', { name: 'Reaction used: Aria' })).toBeChecked()
     // On Aria's turn the Turn box has it too (cleared, as a turn starts), and ticks the same reaction.
     const who = dm.getByRole('region', { name: 'Turn box' }).getByRole('region', { name: 'Whose turn' })
-    await expect(async () => {
-      if ((await who.locator('.turn-name').textContent()) !== 'Aria') {
-        await dm.locator('body').click({ position: { x: 5, y: 5 } })
-        await dm.keyboard.press('n')
-      }
-      await expect(who.locator('.turn-name')).toHaveText('Aria', { timeout: 500 })
-    }).toPass()
+    const turnTo = (name: string) =>
+      expect(async () => {
+        if ((await who.locator('.turn-name').textContent()) !== name) {
+          await dm.locator('body').click({ position: { x: 5, y: 5 } })
+          await dm.keyboard.press('n')
+        }
+        await expect(who.locator('.turn-name')).toHaveText(name, { timeout: 500 })
+      }).toPass()
+    await turnTo('Aria')
+    // The Who's icon follows the Combatant, as in the Combat Tracker: a person for a PC (#227).
+    await expect(who.locator('.turn-name svg.lucide-user')).toBeVisible()
     await expect(who.getByRole('checkbox', { name: 'Reaction used: Aria' })).not.toBeChecked()
     await tick(who.getByRole('checkbox', { name: 'Reaction used: Aria' }))
     await expect(ariaTick).toBeChecked()
@@ -249,6 +253,42 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await pick('Lair')
     await expect(panel.getByText('Falling Rocks.')).toBeVisible()
     await expect(turnOrder.getByRole('listitem', { name: 'Lair', exact: true })).toHaveCount(1)
+
+    // The Lair row takes the stat-block heading colour, gold being the Legendary's alone (#227).
+    const themeColour = (name: string) =>
+      dm.evaluate((name) => {
+        const probe = document.body.appendChild(document.createElement('i'))
+        probe.style.color = `var(${name})`
+        const colour = getComputedStyle(probe).color
+        probe.remove()
+        return colour
+      }, name)
+    const heading = await themeColour('--heading')
+    const gold = await themeColour('--gold')
+    await expect(turnOrder.getByRole('listitem', { name: 'Lair', exact: true }).locator('.row-name')).toHaveCSS('color', heading)
+    // In the Turn box, a monster's Who, Actions and Traits read as one card: no line cuts it. Legendary and Lair
+    // headings are bars in their colour with their icon, after a plain divider.
+    await turnTo('Dragon 1')
+    await expect(who.locator('.turn-name svg.lucide-swords')).toBeVisible()
+    await expect(who).toHaveCSS('border-bottom-style', 'none')
+    const box = dm.getByRole('region', { name: 'Turn box' })
+    const legendary = box.getByRole('region', { name: 'Legendary' })
+    const lair = box.getByRole('region', { name: 'Lair' })
+    await expect(legendary.locator('h4')).toHaveCSS('background-color', gold)
+    await expect(lair.locator('h4')).toHaveCSS('background-color', heading)
+    await expect(legendary.locator('h4 svg')).toBeVisible()
+    await expect(lair.locator('h4 svg')).toBeVisible()
+    await expect(legendary).toHaveCSS('border-top-style', 'solid')
+    await expect(lair).toHaveCSS('border-top-style', 'none')
+    // On the Lair's own turn, its Who wears the castle in the heading colour, still parted from the Legendary below; a
+    // ticked Used keeps the bar's text colour so it stays readable.
+    await turnTo('Lair')
+    await expect(who.locator('.turn-name svg.lucide-castle')).toHaveCSS('color', heading)
+    await expect(who).toHaveCSS('border-bottom-style', 'solid')
+    const used = lair.getByRole('checkbox', { name: 'Used this round: Lair' })
+    if (!(await used.isChecked())) await tick(used)
+    await expect(used).toBeChecked()
+    await expect(lair.locator('h4 .used-tick')).toHaveCSS('color', await lair.locator('h4').evaluate((h) => getComputedStyle(h).color))
   }))
 
 test('Concentrating: damage reminds the DM of the save; Lost ends it and offers its Effect Marker for removal', () =>

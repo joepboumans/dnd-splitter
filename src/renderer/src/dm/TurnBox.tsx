@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react'
-import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow } from '../../../core/turnBox'
-import type { DmScreenModel } from '../../../core/types'
+import { Castle, Crown, Swords, User, type LucideIcon } from 'lucide-react'
+import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow, type TurnBoxSection } from '../../../core/turnBox'
+import type { CombatantView, DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
 import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
@@ -10,7 +11,9 @@ import { PlaceButtons } from './StatBlockView'
 /**
  * The Turn box floating in the Map's top-right corner during Combat (ADR-0024, ADR-0033): the active Combatant at its
  * top, then its Actions and Traits and every Legendary and Lair action stacked, one line each; it scrolls inside when
- * longer than the Map leaves room for. Live, like the Combat Tracker: it is drawn from every model as it arrives.
+ * longer than the Map leaves room for. The active Combatant's part (Who, Actions, Traits) reads as one accent card;
+ * Legendary and Lair, which apply on every turn, follow a divider under heading bars in their own colour (#227). Live,
+ * like the Combat Tracker: it is drawn from every model as it arrives.
  */
 export function TurnBox({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
   const turn = turnBox(model)
@@ -18,6 +21,17 @@ export function TurnBox({ model, dispatch }: { model: DmScreenModel; dispatch: D
   // Keyed by the turn, so an open pop-over closes when the turn changes.
   return <TurnBoxForTurn key={`${turn.round}:${turn.active.id}`} turn={turn} dispatch={dispatch} />
 }
+
+/** Each section's class, which styles it, and its heading's icon. */
+const SECTIONS: Record<TurnBoxSection['title'], { className: string; Icon?: LucideIcon }> = {
+  Actions: { className: 'actions' },
+  Traits: { className: 'traits' },
+  Legendary: { className: 'legendary', Icon: Crown },
+  Lair: { className: 'lair', Icon: Castle },
+}
+
+/** The Who's icon, as in the Combat Tracker's rows. */
+const WHO_ICONS: Record<CombatantView['kind'], LucideIcon> = { monster: Swords, pc: User, lair: Castle }
 
 /** An open pop-over: which line, and where on the page it shows. */
 interface Popover {
@@ -36,23 +50,27 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
   }
   return (
     <div className="turn-box" role="region" aria-label="Turn box">
-      <section className="turn-who" aria-label="Whose turn">
+      <section className={`turn-who ${turn.active.kind}`} aria-label="Whose turn">
         <Who turn={turn} dispatch={dispatch} />
       </section>
       <div className="turn-lines" onScroll={() => setPopover(null)}>
-        {turn.sections.map((section) => (
-          <section key={section.title} className="turn-section" aria-label={section.title}>
-            <h4>
-              {section.title}
-              {section.title === 'Lair' && turn.lair?.lair && (
-                <UsedTick label="Used this round" name={turn.lair.name} used={turn.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
-              )}
-            </h4>
-            {section.rows.map((row, i) => (
-              <Row key={i} row={row} rowKey={`${section.title}-${i}`} popover={popover} onToggle={toggle} dispatch={dispatch} />
-            ))}
-          </section>
-        ))}
+        {turn.sections.map((section) => {
+          const { className, Icon } = SECTIONS[section.title]
+          return (
+            <section key={section.title} className={`turn-section ${className}`} aria-label={section.title}>
+              <h4>
+                {Icon && <Icon size={13} />}
+                {section.title}
+                {section.title === 'Lair' && turn.lair?.lair && (
+                  <UsedTick label="Used this round" name={turn.lair.name} used={turn.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
+                )}
+              </h4>
+              {section.rows.map((row, i) => (
+                <Row key={i} row={row} rowKey={`${section.title}-${i}`} popover={popover} onToggle={toggle} dispatch={dispatch} />
+              ))}
+            </section>
+          )
+        })}
       </div>
     </div>
   )
@@ -60,10 +78,14 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
 
 function Who({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
   const { active: c, statBlock } = turn
+  const Icon = WHO_ICONS[c.kind]
   return (
     <>
       <div className="muted small">Round {turn.round}</div>
-      <div className="turn-name">{c.name}</div>
+      <div className="turn-name">
+        <Icon size={15} />
+        {c.name}
+      </div>
       {c.kind === 'monster' && (
         <div className="turn-stats">
           {statBlock && <span>AC {statBlock.ac}</span>}

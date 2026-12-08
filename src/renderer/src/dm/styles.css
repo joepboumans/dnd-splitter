@@ -124,9 +124,13 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 /* The Turn box (ADR-0024, ADR-0033): tops the Map's right-hand column during Combat, a 280 px column whose lines under
    the Who scroll inside it. */
 .turn-box { min-height: 0; width: 280px; display: flex; flex-direction: column; overflow: hidden; background: var(--banner); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
-.turn-who { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--accent-soft); }
+.turn-who { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .turn-lines { overflow-y: auto; min-height: 0; padding-bottom: 4px; }
-.turn-name { font-size: 16px; font-weight: 700; }
+.turn-name { font-size: 16px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
+.turn-name svg { flex: none; color: var(--accent); }
+.turn-who.lair .turn-name svg { color: var(--heading); }
+/* Actions or Traits below continue the Who's card, so no line cuts it. */
+.turn-who:has(+ .turn-lines > .turn-section:is(.actions, .traits):first-child) { border-bottom: none; }
 .turn-stats { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0; font-size: 13px; }
 .turn-conditions { margin: 4px 0 0; }
 /* Meaning colour, not a Theme role: amber marks a Condition that ends this turn. */
@@ -134,6 +138,18 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .turn-section { padding: 2px 10px 4px; }
 .turn-section h4 { height: 22px; margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 8px; align-items: center; }
 .turn-section h4 .used-tick { text-transform: none; letter-spacing: 0; }
+/* On a heading bar the muted grey is unreadable: the line-through alone marks it used. */
+.turn-section h4 .used-tick.used { color: inherit; }
+/* The active Combatant's own parts continue its card; Legendary and Lair get heading bars in their colour after a divider. */
+.turn-section:is(.actions, .traits) { border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.turn-section:is(.actions, .traits) h4 { color: var(--accent); }
+.turn-section:is(.actions, .traits) + .turn-section:is(.legendary, .lair) { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+.turn-section:is(.legendary, .lair) { padding-left: 0; padding-right: 0; }
+.turn-section:is(.legendary, .lair) h4 { gap: 6px; padding: 0 10px; color: var(--bg); }
+.turn-section:is(.legendary, .lair) > :not(h4) { margin: 0 10px; }
+.turn-section.legendary h4 { background: var(--gold); }
+.turn-section.lair h4 { background: var(--heading); }
+.turn-section.legendary + .turn-section.lair { margin-top: 4px; }
 .turn-sub { height: 22px; font-size: 12px; font-weight: 600; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 .turn-line { height: 22px; display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; cursor: pointer; border-radius: 4px; padding: 0 3px; }
 .turn-line:hover { background: var(--panel-2); }
@@ -351,7 +367,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .drag-hidden { display: none !important; }
 .drag-grip:hover { color: inherit; }
 .drag-grip:active { cursor: grabbing; }
-.tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--gold); }
+.tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--heading); }
 .tracker-row.pc .row-name { font-style: italic; }
 .tracker-row .saves-line { margin: 2px 0 0; color: var(--muted); }
 .tracker-row .condition-chips { margin-left: 0; }
@@ -375,7 +391,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .setup-init-gap { width: 3.5em; flex: none; }
 .setup-init.missing { border-color: var(--gold); border-style: dashed; }
 .setup-lair-init { text-align: center; }
-.setup-row.lair .chip-face, .setup-row.lair .row-name { color: var(--gold); }
+.setup-row.lair .chip-face, .setup-row.lair .row-name { color: var(--heading); }
 .setup-add-pc { border-style: dashed; background: transparent; }
 .setup-add-pc input { flex: 1; min-width: 0; }
 .setup-reroll-gap { width: 26px; flex: none; }
