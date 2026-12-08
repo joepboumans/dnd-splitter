@@ -39,14 +39,15 @@ button {
 }
 button:hover:not(:disabled) { border-color: var(--muted); }
 button:disabled { opacity: 0.4; cursor: default; }
-button.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.active, button.toggle[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 button.primary { background: var(--primary); border-color: var(--primary-line); }
 button.danger { color: var(--danger-text); border-color: var(--danger-line); }
 button.small { padding: 1px 6px; font-size: 12px; }
-input, select { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0; }
+input:not([type='checkbox'], [type='radio']), select { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0; }
 input[type='number'] { width: 80px; }
 input[type='color'] { padding: 0; width: 44px; height: 28px; }
 button.icon { display: inline-flex; align-items: center; justify-content: center; padding: 5px; }
+button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; }
 .rail { display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; border-right: 1px solid var(--line); background: var(--panel); }
 .rail-group { display: flex; flex-direction: column; gap: 4px; }
 .rail-group + .rail-group { border-top: 1px solid var(--line); padding-top: 6px; }
