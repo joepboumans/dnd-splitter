@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapFit, withApp, tick, pickEffectMarkerTool } from './electronApp'
+import { browserWindowShowing, mapFit, withApp, pickEffectMarkerTool } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** Opens the Library drawer from its button on the Tool Rail and returns it. */
