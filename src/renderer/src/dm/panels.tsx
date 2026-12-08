@@ -191,10 +191,16 @@ function DrawTarget({ target }: { target: DrawTargetInfo | null }) {
     <>
       <p className="small draw-target">{target.text}</p>
       {target.newArea && (
-        <label className="check" title="The new Area covers everything outside the Shape you draw">
-          <input type="checkbox" checked={target.inverse} onChange={(e) => target.setInverse(e.target.checked)} />
-          Inverse: everything outside the Shape
-        </label>
+        <div className="field" title="Whether the new Area covers inside or outside the Shape you draw">
+          <span>Covers</span>
+          <div className="segmented" role="group" aria-label="Covers">
+            {[false, true].map((outside) => (
+              <button key={String(outside)} className={target.inverse === outside ? 'active' : ''} aria-pressed={target.inverse === outside} onClick={() => target.setInverse(outside)}>
+                {outside ? 'Outside' : 'Inside'}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
     </>
   )
@@ -491,10 +497,16 @@ function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmSc
         <span>{area.revealed ? 'Revealed' : 'Hidden'}</span>
         {model.unsent.areaIds.includes(area.id) && <UnsentTag />}
       </div>
-      <label className="check" title="Cover everything outside this Area's Shapes instead of inside them">
-        <input type="checkbox" checked={area.inverse} onChange={(e) => dispatch({ type: 'setAreaInverse', areaId: area.id, inverse: e.target.checked })} />
-        Inverse: everything outside its Shapes
-      </label>
+      <div className="field" title="Whether this Area covers inside its Shapes, or everything outside them">
+        <span>Covers</span>
+        <div className="segmented" role="group" aria-label="Covers">
+          {[false, true].map((outside) => (
+            <button key={String(outside)} className={area.inverse === outside ? 'active' : ''} aria-pressed={area.inverse === outside} onClick={() => dispatch({ type: 'setAreaInverse', areaId: area.id, inverse: outside })}>
+              {outside ? 'Outside' : 'Inside'}
+            </button>
+          ))}
+        </div>
+      </div>
       <DrawTarget target={drawTarget} />
       <div className="row wrap">
         <button onClick={() => setRenaming(true)}>Rename</button>
