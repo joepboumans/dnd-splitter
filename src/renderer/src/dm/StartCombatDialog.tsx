@@ -1,7 +1,7 @@
 // The Start combat screen (ADR-0015, ADR-0016): who takes part, initiatives (monsters pre-rolled, PCs typed) sorted
 // highest first, Groups, the Lair and Add PC. The rules are in core/combatSetup.ts; this only draws them, dispatches
 // `addPc` from its Add PC box and `startCombat` on Begin.
-import { Castle, Dices, EyeOff, Group, Swords, Ungroup, User, UserPlus } from 'lucide-react'
+import { Castle, Dices, EyeOff, Group, Swords, Ungroup, User, UserCheck, UserMinus, UserPlus } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   addSetupPc,
@@ -73,7 +73,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'g' || e.ctrlKey || e.metaKey || e.altKey) return
       const target = e.target as HTMLElement
-      if (target.closest('input:not([type="checkbox"]), textarea, select')) return
+      if (target.closest('input, textarea, select')) return
       e.stopPropagation()
       e.preventDefault()
       groupRef.current()
@@ -120,7 +120,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
     <Dialog title="Start combat" onClose={onClose} className="start-combat">
       <div ref={bodyRef} className="start-combat-body">
         <p className="muted small">
-          Untick who sits this fight out; they wait under Not in combat. A row moves to its place by initiative when you leave its box; drag its grip (⋮⋮) to put it anywhere, and Begin keeps this order. Ctrl- or Shift-click
+          Switch off who sits this fight out; they wait under Not in combat. A row moves to its place by initiative when you leave its box; drag its grip (⋮⋮) to put it anywhere, and Begin keeps this order. Ctrl- or Shift-click
           monster names, then Group (G), to give them one initiative roll.
         </p>
         <ul className={`setup-rows ${drag.listClass}`} aria-label="Combatants" ref={listRef}>
@@ -176,7 +176,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
           </button>
           <span className="spacer" />
           <button onClick={onClose}>Cancel</button>
-          <button className="primary" onClick={begin} title={missing ? 'Start Round 1 with everyone ticked; PCs without initiative go last until you type one in the tracker' : 'Start Round 1 with everyone ticked'}>
+          <button className="primary" onClick={begin} title={missing ? 'Start Round 1 with everyone who takes part; PCs without initiative go last until you type one in the tracker' : 'Start Round 1 with everyone who takes part'}>
             <Swords size={14} /> {missing ? `Begin (${missing} PC${missing === 1 ? '' : 's'} without initiative)` : 'Begin'}
           </button>
         </div>
@@ -286,7 +286,9 @@ function SetupRowItem({
   return (
     <li className={classes} aria-label={r.name} data-row-id={r.id} {...lineProps}>
       <DragGrip name={r.name} onPointerDown={onGrip} />
-      <input type="checkbox" checked={r.takesPart} aria-label={`${r.name} takes part`} title="Takes part" onChange={(e) => onTakesPart(e.target.checked)} />
+      <button className="toggle icon small" aria-pressed={r.takesPart} aria-label={`${r.name} takes part`} title={r.takesPart ? 'Takes part' : 'Sits out'} onClick={() => onTakesPart(!r.takesPart)}>
+        {r.takesPart ? <UserCheck size={14} /> : <UserMinus size={14} />}
+      </button>
       {inGroup ? (
         <span className="setup-init-gap" />
       ) : r.kind === 'lair' ? (
@@ -391,7 +393,7 @@ function SetupGroupHeader({
   )
 }
 
-/** The Add PC box at the bottom of the list (ADR-0016): the PC joins the Project, ticked, its initiative box focused. */
+/** The Add PC box at the bottom of the list (ADR-0016): the PC joins the Project, taking part, its initiative box focused. */
 function AddPcRow({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
   const [name, setName] = useState('')
   const add = () => {

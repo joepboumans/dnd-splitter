@@ -203,27 +203,27 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await pick('Lair')
     await expect(panel.getByText('Magma Eruption.')).toBeVisible()
     await expect(panel.getByText('Tether.')).toBeVisible()
-    await tick(panel.getByRole('checkbox', { name: 'Used this round: Lair' }))
-    await expect(panel.getByRole('checkbox', { name: 'Used this round: Lair' })).toBeChecked()
+    await panel.getByRole('button', { name: 'Used this round: Lair' }).click()
+    await expect(panel.getByRole('button', { name: 'Used this round: Lair' })).toHaveAttribute('aria-pressed', 'true')
     // The Lair has no reaction.
-    await expect(panel.getByRole('checkbox', { name: /^Reaction used/ })).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: /^Reaction used/ })).toHaveCount(0)
 
     // Every monster and PC has a reaction to tick; only the Dragon counts legendary actions.
     await pick('Knight 1')
-    await tick(panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' }))
-    await expect(panel.getByRole('checkbox', { name: 'Reaction used: Knight 1' })).toBeChecked()
+    await panel.getByRole('button', { name: 'Reaction used: Knight 1' }).click()
+    await expect(panel.getByRole('button', { name: 'Reaction used: Knight 1' })).toHaveAttribute('aria-pressed', 'true')
     // The row shows the same pip.
-    await expect(turnOrder.getByRole('listitem', { name: 'Knight 1', exact: true }).getByRole('checkbox', { name: 'Reaction used: Knight 1' })).toBeChecked()
+    await expect(turnOrder.getByRole('listitem', { name: 'Knight 1', exact: true }).getByRole('button', { name: 'Reaction used: Knight 1' })).toHaveAttribute('aria-pressed', 'true')
     // A Stat Block without reactions still has a reaction tick.
     await pick('Lich 1')
     await expect(panel.getByRole('heading', { level: 2 })).toContainText('Lich 1')
-    await expect(panel.getByRole('checkbox', { name: 'Reaction used: Lich 1' })).not.toBeChecked()
+    await expect(panel.getByRole('button', { name: 'Reaction used: Lich 1' })).toHaveAttribute('aria-pressed', 'false')
     // So does a PC, on its row; the Detail window shows the same tick.
-    const ariaTick = turnOrder.getByRole('listitem', { name: 'Aria', exact: true }).getByRole('checkbox', { name: 'Reaction used: Aria' })
-    await tick(ariaTick)
-    await expect(ariaTick).toBeChecked()
+    const ariaTick = turnOrder.getByRole('listitem', { name: 'Aria', exact: true }).getByRole('button', { name: 'Reaction used: Aria' })
+    await ariaTick.click()
+    await expect(ariaTick).toHaveAttribute('aria-pressed', 'true')
     await pick('Aria')
-    await expect(panel.getByRole('checkbox', { name: 'Reaction used: Aria' })).toBeChecked()
+    await expect(panel.getByRole('button', { name: 'Reaction used: Aria' })).toHaveAttribute('aria-pressed', 'true')
     // On Aria's turn the Turn box has it too (cleared, as a turn starts), and ticks the same reaction.
     const who = dm.getByRole('region', { name: 'Turn box' }).getByRole('region', { name: 'Whose turn' })
     const turnTo = (name: string) =>
@@ -237,9 +237,9 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await turnTo('Aria')
     // The Who's icon follows the Combatant, as in the Combat Tracker: a person for a PC (#227).
     await expect(who.locator('.turn-name svg.lucide-user')).toBeVisible()
-    await expect(who.getByRole('checkbox', { name: 'Reaction used: Aria' })).not.toBeChecked()
-    await tick(who.getByRole('checkbox', { name: 'Reaction used: Aria' }))
-    await expect(ariaTick).toBeChecked()
+    await expect(who.getByRole('button', { name: 'Reaction used: Aria' })).toHaveAttribute('aria-pressed', 'false')
+    await who.getByRole('button', { name: 'Reaction used: Aria' }).click()
+    await expect(ariaTick).toHaveAttribute('aria-pressed', 'true')
     await pick('Dragon 1')
     await panel.getByRole('button', { name: 'Legendary action 2' }).click()
     await expect(panel.getByRole('group', { name: 'Legendary actions used by Dragon 1: 2 of 3' })).toBeVisible()
@@ -285,9 +285,9 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await turnTo('Lair')
     await expect(who.locator('.turn-name svg.lucide-castle')).toHaveCSS('color', heading)
     await expect(who).toHaveCSS('border-bottom-style', 'solid')
-    const used = lair.getByRole('checkbox', { name: 'Used this round: Lair' })
-    if (!(await used.isChecked())) await tick(used)
-    await expect(used).toBeChecked()
+    const used = lair.getByRole('button', { name: 'Used this round: Lair' })
+    if ((await used.getAttribute('aria-pressed')) !== 'true') await used.click()
+    await expect(used).toHaveAttribute('aria-pressed', 'true')
     await expect(lair.locator('h4 .used-tick')).toHaveCSS('color', await lair.locator('h4').evaluate((h) => getComputedStyle(h).color))
   }))
 

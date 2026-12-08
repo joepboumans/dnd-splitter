@@ -105,19 +105,20 @@ export function HealthToggle({ combatant: c, dispatch }: { combatant: CombatantV
 }
 
 /**
- * The Friendly switch (ADR-0027) of a monster, or of a Group as a whole: players see its Turn Order Strip card with the
+ * The Friendly switch (ADR-0027) of a monster, in its detail window: players see its Turn Order Strip card with the
  * friendly band. Setting a Group member's sets its Group's.
  */
 export function FriendlyToggle({ name, friendly, onChange }: { name: string; friendly: boolean; onChange: (friendly: boolean) => void }) {
   return (
-    <label
-      className={`check friendly-toggle${friendly ? ' on' : ''}`}
+    <button
+      className="toggle small"
+      aria-pressed={friendly}
+      aria-label={`Friendly: ${name}`}
       title={friendly ? 'Friendly: players see a green band on its Turn Order Strip card' : 'Mark Friendly, an ally of the PCs: a green band on its Turn Order Strip card'}
-      onClick={(e) => e.stopPropagation()}
+      onClick={() => onChange(!friendly)}
     >
-      <input type="checkbox" checked={friendly} aria-label={`Friendly: ${name}`} onChange={(e) => onChange(e.target.checked)} />
       <Handshake size={12} /> Friendly
-    </label>
+    </button>
   )
 }
 
@@ -172,10 +173,9 @@ export function lairCanBeAdded(model: DmScreenModel, combat: CombatView): boolea
 /** A "used" tick: a monster's reaction or the Lair's lair action, given back at the start of its turn. */
 export function UsedTick({ label, name, used, onChange }: { label: string; name: string; used: boolean; onChange: (used: boolean) => void }) {
   return (
-    <label className={`check used-tick${used ? ' used' : ''}`} title={`${label}; given back at the start of its turn`}>
-      <input type="checkbox" checked={used} aria-label={`${label}: ${name}`} onChange={(e) => onChange(e.target.checked)} />
+    <button className={`used-tick${used ? ' used' : ''}`} aria-pressed={used} aria-label={`${label}: ${name}`} title={`${label}; given back at the start of its turn`} onClick={() => onChange(!used)}>
       {label === 'Reaction used' ? 'R' : 'Used'}
-    </label>
+    </button>
   )
 }
 
