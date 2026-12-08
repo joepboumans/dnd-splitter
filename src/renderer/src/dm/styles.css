@@ -451,6 +451,7 @@ img.condition-icon-preview { padding: 0; }
 .library-conditions input { width: 100%; min-width: 4em; box-sizing: border-box; }
 /* The one Concentration blue, as CONCENTRATION_BLUE_CSS. */
 .condition-chip.concentrating { background: #24489a; }
+button.toggle.concentration[aria-pressed='true'] { background: #24489a; border-color: #24489a; color: #fff; }
 .concentration-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .condition-ends { opacity: 0.7; }
 .chip-remove { background: none; border: 0; padding: 1px; color: inherit; cursor: pointer; }
