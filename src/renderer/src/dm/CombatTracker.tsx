@@ -5,7 +5,7 @@ import { Castle, ChevronLeft, ChevronRight, Flag, Group, Plus, Swords, Ungroup, 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { FriendlyMark, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, PcColourMark, SavesLine, UsedTick } from './combatControls'
+import { FriendlyMark, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
@@ -364,12 +364,9 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
           <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
         )}
         {c?.kind === 'monster' && !inGroup && c.friendly && <FriendlyMark />}
-        {c && (c.reactionUsed !== null || c.legendary) && (
+        {c && c.reactionUsed !== null && (
           <span className="row-pips">
-            {c.reactionUsed !== null && (
-              <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
-            )}
-            {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
+            <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
           </span>
         )}
         {combat && !c && (
