@@ -60,7 +60,7 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
 
     await expect(dm.locator('.sidebar').getByRole('button', { name: 'Show Player Screen' })).toHaveCount(0)
-    await expect(dm.locator('.sidebar').getByText('Grid on Player Screen')).toHaveCount(0)
+    await expect(dm.locator('.sidebar').getByRole('group', { name: 'Grid' })).toHaveCount(0)
 
     const settings = dm.getByRole('dialog', { name: 'Player Screen' })
     await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
@@ -94,11 +94,19 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await expect(readout).toBeVisible()
 
     // Settings apply straight from the dialog.
-    const playerGrid = settings.getByLabel('Grid on Player Screen')
-    const wasOn = await playerGrid.isChecked()
+    const grid = settings.getByRole('group', { name: 'Grid' })
+    const playerGrid = grid.getByRole('button', { name: 'Grid on Player Screen' })
+    const wasOn = await playerGrid.getAttribute('aria-pressed')
     await playerGrid.click()
-    await expect(playerGrid).toBeChecked({ checked: !wasOn })
-    await expect(settings.getByLabel('Grid on DM Screen')).toBeVisible()
+    await expect(playerGrid).toHaveAttribute('aria-pressed', wasOn === 'true' ? 'false' : 'true')
+    await expect(grid.getByRole('button', { name: 'Grid on DM Screen' })).toBeVisible()
+
+    // Flip text is a toggle button beside the strip's edge.
+    const flip = settings.getByRole('button', { name: 'Flip text' })
+    await expect(flip).toHaveAttribute('aria-pressed', 'false')
+    await flip.click()
+    await expect(flip).toHaveAttribute('aria-pressed', 'true')
+    await expect(settings.getByRole('checkbox')).toHaveCount(0)
 
     await dm.keyboard.press('Escape')
     await expect(settings).toBeHidden()
