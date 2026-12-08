@@ -364,11 +364,6 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
           <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
         )}
         {c?.kind === 'monster' && !inGroup && c.friendly && <FriendlyMark />}
-        {c && c.reactionUsed !== null && (
-          <span className="row-pips">
-            <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
-          </span>
-        )}
         {combat && !c && (
           <button
             className="small"
@@ -379,7 +374,14 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
           </button>
         )}
       </div>
-      {r.saves && <SavesLine saves={r.saves} />}
+      {(r.saves || (c && c.reactionUsed !== null)) && (
+        <div className="tracker-row-foot">
+          {r.saves && <SavesLine saves={r.saves} />}
+          {c && c.reactionUsed !== null && (
+            <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
+          )}
+        </div>
+      )}
       {c && (c.conditions.length > 0 || c.concentrating) && (
         <ConditionChips combatant={c} dispatch={dispatch} />
       )}

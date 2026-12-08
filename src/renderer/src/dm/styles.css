@@ -401,7 +401,8 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .row-init { width: 24px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
 .row-name { flex: 1 1 56px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-ac { font-size: 12px; white-space: nowrap; color: var(--muted); }
-.row-pips { display: inline-flex; align-items: center; gap: 4px; }
+.tracker-row-foot { display: flex; align-items: center; gap: 6px; }
+.tracker-row-foot .used-tick { margin: 2px 0 0 auto; }
 .not-in-combat { border-top: 1px solid var(--line); }
 .not-in-combat > summary { cursor: pointer; padding: 6px 8px; color: var(--muted); font-size: 12px; }
 .chip-face { width: 24px; height: 24px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--chip); color: var(--muted); flex: none; }
