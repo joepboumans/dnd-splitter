@@ -300,19 +300,17 @@ export function PlayerScreenDialog({
       />
       <div className="field">
         <span>Grid</span>
-        <div className="segmented" role="group" aria-label="Grid">
-          {(['dm', 'player'] as const).map((screen) => (
-            <button
-              key={screen}
-              className="toggle"
-              aria-pressed={gridOverlay[screen]}
-              aria-label={`Grid on ${screen === 'dm' ? 'DM' : 'Player'} Screen`}
-              onClick={() => dispatch({ type: 'setGridOverlay', screen, visible: !gridOverlay[screen] })}
-            >
-              {screen === 'dm' ? 'DM' : 'Player'} Screen
-            </button>
-          ))}
-        </div>
+        {(['dm', 'player'] as const).map((screen) => (
+          <button
+            key={screen}
+            className="toggle"
+            aria-pressed={gridOverlay[screen]}
+            aria-label={`Grid on ${screen === 'dm' ? 'DM' : 'Player'} Screen`}
+            onClick={() => dispatch({ type: 'setGridOverlay', screen, visible: !gridOverlay[screen] })}
+          >
+            {screen === 'dm' ? 'DM' : 'Player'} Screen
+          </button>
+        ))}
       </div>
       <button disabled={!model.map} onClick={onFogEdge} title="How the Fog ends along Areas and Clearings on this Map, and the Backdrop colour. Players see changes after Send.">
         Fog Edge and Backdrop…

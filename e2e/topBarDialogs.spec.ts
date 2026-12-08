@@ -94,12 +94,11 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await expect(readout).toBeVisible()
 
     // Settings apply straight from the dialog.
-    const grid = settings.getByRole('group', { name: 'Grid' })
-    const playerGrid = grid.getByRole('button', { name: 'Grid on Player Screen' })
+    const playerGrid = settings.getByRole('button', { name: 'Grid on Player Screen' })
     const wasOn = await playerGrid.getAttribute('aria-pressed')
     await playerGrid.click()
     await expect(playerGrid).toHaveAttribute('aria-pressed', wasOn === 'true' ? 'false' : 'true')
-    await expect(grid.getByRole('button', { name: 'Grid on DM Screen' })).toBeVisible()
+    await expect(settings.getByRole('button', { name: 'Grid on DM Screen' })).toBeVisible()
 
     // Flip text is a toggle button beside the strip's edge.
     const flip = settings.getByRole('button', { name: 'Flip text' })

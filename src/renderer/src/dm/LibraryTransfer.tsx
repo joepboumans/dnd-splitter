@@ -74,8 +74,7 @@ export function LibraryTransfer({
       <div className="library-transfer-body">
         <div className="row">
           <button
-            className="small toggle"
-            aria-pressed={chosen !== null}
+            className={`small toggle${chosen ? ' active' : ''}`}
             onClick={() => onChoose(chosen ? null : new Set())}
             title="Choose Stat Blocks to export"
           >

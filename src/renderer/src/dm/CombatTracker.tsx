@@ -1,11 +1,11 @@
 // The Combat Tracker (ADR-0015): on the left of the DM Screen, between the tool rail and the Map. One row per Token
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
-import { Castle, ChevronLeft, ChevronRight, Flag, Group, Handshake, Plus, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
+import { Castle, ChevronLeft, ChevronRight, Flag, Group, Plus, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, PcColourMark, SavesLine, UsedTick } from './combatControls'
+import { FriendlyMark, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, PcColourMark, SavesLine, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
@@ -280,11 +280,7 @@ function GroupHeader({
         onBlur={rename}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
-      {group.friendly && (
-        <span className="friendly-mark" role="img" aria-label="Friendly" title="Friendly: players see a green band on its Turn Order Strip card">
-          <Handshake size={12} />
-        </span>
-      )}
+      {group.friendly && <FriendlyMark />}
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps its initiative and place" onClick={() => dispatch({ type: 'ungroup', groupId: group.id })}>
         <Ungroup size={12} /> Ungroup
       </button>
@@ -367,11 +363,7 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
         {r.tokenId && (
           <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
         )}
-        {c?.kind === 'monster' && !inGroup && c.friendly && (
-          <span className="friendly-mark" role="img" aria-label="Friendly" title="Friendly: players see a green band on its Turn Order Strip card">
-            <Handshake size={12} />
-          </span>
-        )}
+        {c?.kind === 'monster' && !inGroup && c.friendly && <FriendlyMark />}
         {c && (c.reactionUsed !== null || c.legendary) && (
           <span className="row-pips">
             {c.reactionUsed !== null && (

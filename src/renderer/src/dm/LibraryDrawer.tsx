@@ -254,7 +254,7 @@ export function LibraryDrawer({
                     </button>
                     {chosen && (
                       <button
-                        className="icon small"
+                        className="toggle icon small"
                         aria-label={`Export ${statBlock.name}`}
                         aria-pressed={chosen.has(statBlock.id)}
                         onClick={() => {

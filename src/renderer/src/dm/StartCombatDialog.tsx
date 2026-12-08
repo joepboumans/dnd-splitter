@@ -369,7 +369,7 @@ function SetupGroupHeader({
       {...lineProps}
     >
       <DragGrip name={`Group ${group.name}`} group onPointerDown={onGrip} />
-      <span className="setup-check-gap" />
+      <span className="setup-toggle-gap" />
       <InitiativeBox value={group.initiative} label={`Initiative of ${group.name}`} allowEmpty={false} onSet={onInitiative} onLeave={onLeave} onTab={onTab} />
       <button className="icon small" aria-label={`Reroll ${group.name}`} title="Reroll: d20 + the members’ average modifier, rounded up" onClick={onReroll}>
         <Dices size={14} />

@@ -46,7 +46,7 @@ export function LibraryFiltersPanel({
       </div>
       {options && (
         <div className="library-filters-panel small" aria-label="Library filters" role="group">
-          <Checklist
+          <FilterChips
             legend="Creature Type"
             items={options.types.map(({ value, count }) => ({ value, label: `${capitalise(value)} ${count}` }))}
             picked={filters.types}
@@ -60,13 +60,13 @@ export function LibraryFiltersPanel({
               {crSelect('Highest CR', filters.crMax, (crMax) => set({ crMax }))}
             </div>
           </fieldset>
-          <Checklist
+          <FilterChips
             legend="Size"
             items={CREATURE_SIZES.map((size) => ({ value: size, label: SIZE_NAMES[size] }))}
             picked={filters.sizes}
             onChange={(sizes) => set({ sizes })}
           />
-          <Checklist
+          <FilterChips
             legend="Source"
             items={options.sources.map(({ value, count }) => ({ value, label: `${value ?? 'No source'} ${count}` }))}
             picked={filters.sources}
@@ -79,7 +79,7 @@ export function LibraryFiltersPanel({
 }
 
 /** One filter's chips: pressing adds the value to the picks, pressing again takes it out. */
-export function Checklist<V extends string | boolean | null>({
+export function FilterChips<V extends string | boolean | null>({
   legend,
   items,
   picked,

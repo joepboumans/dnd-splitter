@@ -122,6 +122,15 @@ export function FriendlyToggle({ name, friendly, onChange }: { name: string; fri
   )
 }
 
+/** The Friendly mark (ADR-0027) on a Combat Tracker row or Group header: shown only while friendly. */
+export function FriendlyMark() {
+  return (
+    <span className="friendly-mark" role="img" aria-label="Friendly" title="Friendly: players see a green band on its Turn Order Strip card">
+      <Handshake size={12} />
+    </span>
+  )
+}
+
 /** A PC's colour (ADR-0027) on its Turn Order Strip card, shown as its mark and picked by clicking it; unset is the default PC colour. */
 export function PcColourMark({ pc, dispatch }: { pc: { id: string; name: string; colour: string | null }; dispatch: Dispatch }) {
   const colour = pc.colour ?? DEFAULT_PC_COLOUR

@@ -395,7 +395,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .setup-add-pc { border-style: dashed; background: transparent; }
 .setup-add-pc input { flex: 1; min-width: 0; }
 .setup-reroll-gap { width: 26px; flex: none; }
-.setup-check-gap { width: 26px; flex: none; }
+.setup-toggle-gap { width: 26px; flex: none; }
 .start-combat-actions { align-items: center; }
 .start-combat-actions .spacer { flex: 1; }
 .row-init { width: 24px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
@@ -449,9 +449,9 @@ img.condition-icon-preview { padding: 0; }
 .library-conditions td.reset { width: 28px; text-align: center; }
 .library-conditions .condition-icon-preview { width: 22px; height: 22px; }
 .library-conditions input { width: 100%; min-width: 4em; box-sizing: border-box; }
-/* The one Concentration blue, as CONCENTRATION_BLUE_CSS. */
-.condition-chip.concentrating { background: #24489a; }
-button.toggle.concentration[aria-pressed='true'] { background: #24489a; border-color: #24489a; color: #fff; }
+/* --concentration-blue is CONCENTRATION_BLUE_CSS, set in main.tsx. */
+.condition-chip.concentrating { background: var(--concentration-blue); }
+button.toggle.concentration[aria-pressed='true'] { background: var(--concentration-blue); border-color: var(--concentration-blue); color: #fff; }
 .concentration-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .condition-ends { opacity: 0.7; }
 .chip-remove { background: none; border: 0; padding: 1px; color: inherit; cursor: pointer; }

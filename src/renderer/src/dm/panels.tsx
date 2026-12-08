@@ -184,6 +184,22 @@ function FogOptions({
   )
 }
 
+/** Whether an Area covers inside its Shapes or, as an Inverse Area, everything outside them. */
+function Covers({ inverse, onChange }: { inverse: boolean; onChange: (inverse: boolean) => void }) {
+  return (
+    <div className="field">
+      <span>Covers</span>
+      <div className="segmented" role="group" aria-label="Covers" title="Inside its Shapes, or everything outside them: an Inverse Area">
+        {[false, true].map((outside) => (
+          <button key={String(outside)} className={inverse === outside ? 'active' : ''} aria-pressed={inverse === outside} onClick={() => onChange(outside)}>
+            {outside ? 'Outside' : 'Inside'}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Where a Shape drawn now goes, while Polygon or Rectangle is active; a new Area can be made an Inverse Area. */
 function DrawTarget({ target }: { target: DrawTargetInfo | null }) {
   if (!target) return null
@@ -191,16 +207,7 @@ function DrawTarget({ target }: { target: DrawTargetInfo | null }) {
     <>
       <p className="small draw-target">{target.text}</p>
       {target.newArea && (
-        <div className="field" title="Whether the new Area covers inside or outside the Shape you draw">
-          <span>Covers</span>
-          <div className="segmented" role="group" aria-label="Covers">
-            {[false, true].map((outside) => (
-              <button key={String(outside)} className={target.inverse === outside ? 'active' : ''} aria-pressed={target.inverse === outside} onClick={() => target.setInverse(outside)}>
-                {outside ? 'Outside' : 'Inside'}
-              </button>
-            ))}
-          </div>
-        </div>
+        <Covers inverse={target.inverse} onChange={target.setInverse} />
       )}
     </>
   )
@@ -497,16 +504,7 @@ function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmSc
         <span>{area.revealed ? 'Revealed' : 'Hidden'}</span>
         {model.unsent.areaIds.includes(area.id) && <UnsentTag />}
       </div>
-      <div className="field" title="Whether this Area covers inside its Shapes, or everything outside them">
-        <span>Covers</span>
-        <div className="segmented" role="group" aria-label="Covers">
-          {[false, true].map((outside) => (
-            <button key={String(outside)} className={area.inverse === outside ? 'active' : ''} aria-pressed={area.inverse === outside} onClick={() => dispatch({ type: 'setAreaInverse', areaId: area.id, inverse: outside })}>
-              {outside ? 'Outside' : 'Inside'}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Covers inverse={area.inverse} onChange={(inverse) => dispatch({ type: 'setAreaInverse', areaId: area.id, inverse })} />
       <DrawTarget target={drawTarget} />
       <div className="row wrap">
         <button onClick={() => setRenaming(true)}>Rename</button>
