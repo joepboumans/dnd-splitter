@@ -72,17 +72,21 @@ export function LibraryTransfer({
     <details className="small library-transfer">
       <summary>Import and export</summary>
       <div className="library-transfer-body">
-        <label className="row">
-          <input type="checkbox" checked={chosen !== null} onChange={(e) => onChoose(e.target.checked ? new Set() : null)} />
-          <ListChecks size={14} /> Choose Stat Blocks to export
-        </label>
-        {chosen && (
-          <div className="row">
+        <div className="row">
+          <button
+            className="small toggle"
+            aria-pressed={chosen !== null}
+            onClick={() => onChoose(chosen ? null : new Set())}
+            title="Choose Stat Blocks to export"
+          >
+            <ListChecks size={14} /> {chosen ? 'Done choosing' : 'Choose Stat Blocks…'}
+          </button>
+          {chosen && (
             <button className="small" onClick={() => onChoose(new Set([...chosen, ...shownIds]))} title="Tick every Stat Block the search and filters show">
               Tick all shown
             </button>
-          </div>
-        )}
+          )}
+        </div>
         <div className="row">
           <button
             className="small"
