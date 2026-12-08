@@ -43,9 +43,9 @@ at once, and still read the active monster's Stat Block without losing the turn 
 ### Starting and running Combat
 
 - **Every Token takes part by default**, including ones players cannot see yet: they may act unseen.
-- **Start combat screen**: a dialog with one row per Token and PC: a "takes part" checkbox, initiative (monsters
+- **Start combat screen**: a dialog with one row per Token and PC: a Takes part / Sits out toggle (a checkbox until PR #236), initiative (monsters
   pre-rolled with a Reroll button, PCs empty to type, Tab moves down), and a Lair checkbox. Grouping works here too.
-  Begin starts Round 1. Unticked Tokens go to a collapsed "Not in combat" section of the tracker, each with "Add to
+  Begin starts Round 1. Tokens that sit out go to a collapsed "Not in combat" section of the tracker, each with "Add to
   combat".
 - **Initiative bonus**: a Stat Block may carry its own initiative bonus (2024 stat blocks print one). A roll uses it
   when present, else the Dex modifier.

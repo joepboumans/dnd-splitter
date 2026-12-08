@@ -51,7 +51,7 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    - press Delete to remove it. Backspace also removes it, unless you are drawing a Polygon.
 
    Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they appear and
-   disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. Tick
+   disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. Turn on
    **Hidden from players** to prepare a marker out of sight.
 7. In the Player Screen dialog, pick the Player Display or Windowed and press **Show Player Screen**. Then press
    **Send** whenever players should see your changes. Apart from Effect Markers, the Player Screen changes only on
