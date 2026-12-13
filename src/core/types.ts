@@ -51,7 +51,7 @@ export type ClearingStroke = { op: 'clear' | 'fog' } & (
 
 export type FogEdgeStyle = 'plain' | 'ragged' | 'curling' | 'tendrils'
 
-/** How the Fog ends along a Map's Areas and Clearings (ADR-0033); see `FOG_EDGE_RANGES` for the numbers. */
+/** How the Fog ends along a Map's Areas and Clearings (ADR-0035); see `FOG_EDGE_RANGES` for the numbers. */
 export interface FogEdge {
   style: FogEdgeStyle
   /** How far the Fog thins out over, in Squares; every style has it. */

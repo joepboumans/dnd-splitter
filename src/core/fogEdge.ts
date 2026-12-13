@@ -1,4 +1,4 @@
-// The Fog Edge (ADR-0033): how the Fog ends along Areas and Clearings, per Map.
+// The Fog Edge (ADR-0035): how the Fog ends along Areas and Clearings, per Map.
 import type { FogEdge, FogEdgeStyle } from './types'
 
 /** What a Map without a Fog Edge of its own has: as narrow as before Fog Edges. */

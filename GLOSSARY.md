@@ -128,7 +128,7 @@ The animated dark mist covering every part of the Map that is in neither a revea
 _Avoid_: Fog of war, mask, black-out
 
 **Fog Edge**:
-How the Fog ends along an Area or a Clearing that players see. It only ever reaches inward, over what is revealed, and never thins the Fog over hidden Map (ADR-0033). Each Map has its own, made of a style (**Plain**, **Ragged**, **Curling mist** or **Tendrils**), a softness that applies to every style, a reach, a speed for the styles that move, and a density for Tendrils; it waits for Send. It is only a look: what players count as seeing follows the outlines of Areas and Clearings. The Map edge has none.
+How the Fog ends along an Area or a Clearing that players see. It only ever reaches inward, over what is revealed, and never thins the Fog over hidden Map (ADR-0035). Each Map has its own, made of a style (**Plain**, **Ragged**, **Curling mist** or **Tendrils**), a softness that applies to every style, a reach, a speed for the styles that move, and a density for Tendrils; it waits for Send. It is only a look: what players count as seeing follows the outlines of Areas and Clearings. The Map edge has none.
 _Avoid_: Soft Edge (its old name), feather, blur, glow, fade (the reveal animation)
 
 ## Tokens
