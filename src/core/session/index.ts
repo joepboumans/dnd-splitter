@@ -31,7 +31,6 @@ import type {
   PlayerViewportView,
   Point,
   Rect,
-  ShapeInput,
   StripCombatantView,
   StripConditionView,
   StripGroupView,
@@ -42,7 +41,7 @@ import type {
 } from '../types'
 import { calibrationFromMapSize } from '../mapSize'
 import { changedFogEdge, DEFAULT_FOG_EDGE, storedFogEdge } from '../fogEdge'
-import { circleOverlapsClearings, validStroke } from '../clearings'
+import { circleOverlapsClearings } from '../clearings'
 import {
   clampConditionIconSize,
   type Condition,
@@ -63,7 +62,7 @@ import { concentrationLabel, concentrationOf } from '../concentration'
 import { mapImageId } from '../contentId'
 import { snapTokenCentre, tokenClearOfFog, tokenSquares } from '../tokens'
 import { effectMarkerView } from '../effectMarkers'
-import { fromSquares, normaliseCalibration, snapToGrid, type SquarePosition, toSquares } from '../grid'
+import { fromSquares, normaliseCalibration, type SquarePosition, toSquares } from '../grid'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect } from '../mapPieces'
 import { groupMembers, groupSummary } from '../groups'
 import { isWebp, readImageInfo } from '../imageInfo'
@@ -84,7 +83,7 @@ import {
   pcById,
   statBlockOfCombatant,
 } from './combat'
-import { finitePoint } from '../geometry'
+import { applyAreas, areaById } from './areas'
 import { applyMarkers } from './markers'
 import { applyTokens, tokenById } from './tokens'
 import {
@@ -106,7 +105,6 @@ import {
   type SavedState,
   type SentState,
   type SessionContext,
-  type Shape,
   statBlockOf,
   type StoredMapImage,
   type Token,
@@ -809,51 +807,18 @@ export class Session {
         this.calibratePiece(piece, calibrationFromMapSize(this.imageOf(piece), command.a, command.b))
         return {}
       }
-      case 'addArea': {
-        const area: Area = { id: this.newId('area'), name: command.name, shapes: command.shapes.map((s) => this.makeShape(s)) }
-        if (command.inverse) area.inverse = true
-        this.openMapState.areas.push(area)
-        return { createdId: area.id }
-      }
+      case 'addArea':
       case 'renameArea':
-        this.area(command.areaId).name = command.name
-        return {}
       case 'removeArea':
-        this.area(command.areaId)
-        // Its Reveal State stays put, so undoing the delete restores what players had seen.
-        this.openMapState.areas = this.openMapState.areas.filter((a) => a.id !== command.areaId)
-        return {}
-      case 'setAreaInverse': {
-        const area = this.area(command.areaId)
-        if (command.inverse) area.inverse = true
-        else delete area.inverse
-        return {}
-      }
-      case 'addShape': {
-        const shape = this.makeShape(command.shape)
-        this.area(command.areaId).shapes.push(shape)
-        return { createdId: shape.id }
-      }
-      case 'replaceShape': {
-        const area = this.area(command.areaId)
-        const index = this.shapeIndex(area, command.shapeId)
-        area.shapes[index] = { ...this.makeShape(command.shape), id: command.shapeId }
-        return {}
-      }
-      case 'moveShapeCorner': {
-        const area = this.area(command.areaId)
-        const shape = area.shapes[this.shapeIndex(area, command.shapeId)]
-        if (!(command.cornerIndex >= 0 && command.cornerIndex < shape.points.length)) throw new Error('No such corner')
-        shape.points[command.cornerIndex] = command.offGrid ? finitePoint(command.to) : this.snapToGrid(command.to)
-        // A rectangle with a moved corner is no longer a rectangle.
-        shape.kind = 'polygon'
-        return {}
-      }
-      case 'removeShape': {
-        const area = this.area(command.areaId)
-        area.shapes.splice(this.shapeIndex(area, command.shapeId), 1)
-        return {}
-      }
+      case 'setAreaInverse':
+      case 'addShape':
+      case 'replaceShape':
+      case 'moveShapeCorner':
+      case 'removeShape':
+      case 'addClearingStroke':
+      case 'fogEverything':
+      case 'setFogEdge':
+        return applyAreas(this.ctx, command)
       case 'addEffectMarker':
       case 'updateEffectMarker':
       case 'removeEffectMarker':
@@ -1001,18 +966,8 @@ export class Session {
         for (const live of this.mapLive.values()) live.sent = null
         this.shownMapId = null
         return {}
-      case 'addClearingStroke':
-        this.openMapState.clearings = [...(this.openMapState.clearings ?? []), validStroke(command.stroke)]
-        return {}
-      case 'fogEverything':
-        if (!this.openMapState.clearings?.length) throw new Error('This Map has no Clearings to fog')
-        delete this.openMapState.clearings
-        return {}
-      case 'setFogEdge':
-        this.openMapState.fogEdge = changedFogEdge(this.openFogEdge, command.changes)
-        return {}
       case 'setRevealed':
-        command.areaIds.forEach((id) => this.area(id))
+        command.areaIds.forEach((id) => areaById(this.ctx, id))
         for (const id of command.areaIds) {
           if (command.revealed) this.view.revealed.add(id)
           else this.view.revealed.delete(id)
@@ -1451,18 +1406,6 @@ export class Session {
     return new Set([...this.openMapState.pieces, ...(this.shownSent()?.pieces ?? [])].map((p) => p.imageId))
   }
 
-  private area(id: string): Area {
-    const area = this.openMapState.areas.find((a) => a.id === id)
-    if (!area) throw new Error(`No Area with id ${id}`)
-    return area
-  }
-
-  private shapeIndex(area: Area, shapeId: string): number {
-    const index = area.shapes.findIndex((s) => s.id === shapeId)
-    if (index < 0) throw new Error(`No Shape with id ${shapeId} in Area ${area.name}`)
-    return index
-  }
-
   private concentrationView(combat: Combat, combatantId: string): ConcentrationView | null {
     const mark = concentrationOf(combat, combatantId)
     if (!mark) return null
@@ -1646,23 +1589,6 @@ export class Session {
 
   private newId(prefix: string): string {
     return `${prefix}-${++this.idCounter}`
-  }
-
-  private makeShape(input: ShapeInput): Shape {
-    const id = this.newId('shape')
-    if (input.kind === 'rectangle') {
-      const a = this.snapToGrid(input.from)
-      const b = this.snapToGrid(input.to)
-      const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)]
-      const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)]
-      return { id, kind: 'rectangle', points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] }
-    }
-    return { id, kind: 'polygon', points: input.points.map((p) => (p.offGrid ? finitePoint(p) : this.snapToGrid(p))) }
-  }
-
-  /** Nearest Grid intersection, in Map pixels. */
-  private snapToGrid(p: Point): Point {
-    return snapToGrid(p, this.openMapState.calibration)
   }
 
   private areaView(a: Area): AreaView {
