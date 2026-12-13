@@ -117,7 +117,7 @@ flowchart TB
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
-    session["session.ts<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load"]
+    session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat.ts handles the Combat Commands"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
     domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip"]
   end
@@ -161,7 +161,7 @@ flowchart TB
   playerStrip --> domain
 ```
 
-- **Main process is the source of truth.** `src/main/index.ts` owns one `Session` (`src/core/session.ts`), the
+- **Main process is the source of truth.** `src/main/index.ts` owns one `Session` (`src/core/session/`), the
   windows, settings, autosave, Library and display handling.
 - **Renderers are clients.** The DM and Player renderers reach the main process only through `window.dndSplitter`,
   the `DndSplitterApi` exposed by `src/preload/index.ts` and typed in `src/shared/api.ts`. The renderers also import
@@ -599,8 +599,9 @@ Tokens, Combat, the Library and outside formats. No Electron, DOM, filesystem or
 only stateful object.
 
 - **Entrypoints:** `index.ts` (barrel for main: `Session`, `grid`, `types`, `tableScale`, `mapSize`, `backdrop`,
-  `FORMAT_VERSION`), `session.ts` (`Session`: dispatch, undo/redo, Send, Revert, `dmModel()`/`playerModel()`,
-  `save()`/`load()`, the Maps of a Project and Move to Map), `types.ts` (the `Command` union and both screen models),
+  `FORMAT_VERSION`), `session/index.ts` (`Session`: dispatch, undo/redo, Send, Revert, `dmModel()`/`playerModel()`,
+  `save()`/`load()`, the Maps of a Project and Move to Map; it hands Combat Commands to `session/combat.ts`, and
+  both share the Project state types in `session/state.ts`; only `session/index.ts` imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
   `libraryLairActions`, `open5eWeb` and `tableScale` directly; renderers
   and `shared` import submodules directly.
