@@ -1,9 +1,9 @@
-import { Check, Square } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { canPick, featureFromVersion, pickerGroups, type PickerVersion } from '../../../core/featurePicker'
 import { canScale, type ScalingSource } from '../../../core/featureTemplates'
 import type { FeatureSection, StatBlock, StatBlockFeature } from '../../../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../../../core/libraryFeatureTemplates'
+import { IconTick } from './IconTick'
 
 /** Shown while the monster being edited cannot be scaled (ADR-0019). */
 export const SCALE_HINT = 'Fill in ability scores and challenge to scale'
@@ -76,7 +76,7 @@ export function FeaturePicker({
                   aria-pressed={picked}
                   onClick={() => toggle(version, !picked)}
                 >
-                  {picked ? <Check size={14} /> : <Square size={14} />}
+                  <IconTick ticked={picked} />
                 </button>
                 <span className="name" onClick={() => setFocused(version)} title="Click to preview">
                   {version.label}

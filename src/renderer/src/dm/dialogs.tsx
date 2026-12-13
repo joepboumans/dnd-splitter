@@ -300,15 +300,20 @@ export function PlayerScreenDialog({
       />
       <div className="field">
         <span>Grid</span>
-        {(['dm', 'player'] as const).map((screen) => (
+        {(
+          [
+            ['dm', 'DM Screen'],
+            ['player', 'Player Screen'],
+          ] as const
+        ).map(([screen, label]) => (
           <button
             key={screen}
             className="toggle"
             aria-pressed={gridOverlay[screen]}
-            aria-label={`Grid on ${screen === 'dm' ? 'DM' : 'Player'} Screen`}
+            aria-label={`Grid on ${label}`}
             onClick={() => dispatch({ type: 'setGridOverlay', screen, visible: !gridOverlay[screen] })}
           >
-            {screen === 'dm' ? 'DM' : 'Player'} Screen
+            {label}
           </button>
         ))}
       </div>

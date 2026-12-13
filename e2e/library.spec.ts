@@ -339,8 +339,8 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
 
     // Tick all shown ticks what the filters show; the ticks stay when Clear shows the rest.
     await library.getByText('Import and export').click()
-    await library.getByRole('button', { name: 'Choose Stat Blocks…' }).click()
-    await expect(library.getByRole('button', { name: 'Done choosing' })).toBeVisible()
+    await library.getByRole('button', { name: 'Choose Stat Blocks', pressed: false }).click()
+    await expect(library.getByRole('button', { name: 'Choose Stat Blocks', pressed: true })).toBeVisible()
     await library.getByRole('button', { name: 'Tick all shown' }).click()
     await library.getByRole('button', { name: 'Clear' }).click()
     await expect(rows()).toHaveCount(11)

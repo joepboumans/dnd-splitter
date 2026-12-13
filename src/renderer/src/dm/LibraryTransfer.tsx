@@ -74,11 +74,12 @@ export function LibraryTransfer({
       <div className="library-transfer-body">
         <div className="row">
           <button
-            className={`small toggle${chosen ? ' active' : ''}`}
+            className="small toggle"
+            aria-pressed={!!chosen}
             onClick={() => onChoose(chosen ? null : new Set())}
             title="Choose Stat Blocks to export"
           >
-            <ListChecks size={14} /> {chosen ? 'Done choosing' : 'Choose Stat Blocks…'}
+            <ListChecks size={14} /> Choose Stat Blocks
           </button>
           {chosen && (
             <button className="small" onClick={() => onChoose(new Set([...chosen, ...shownIds]))} title="Tick every Stat Block the search and filters show">

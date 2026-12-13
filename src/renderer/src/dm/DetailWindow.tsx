@@ -130,9 +130,9 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
         </label>
       </div>
       <div className="row">
-        <button className={`toggle${token.hiddenFromPlayers ? ' active' : ''}`} onClick={() => update({ hiddenFromPlayers: !token.hiddenFromPlayers })}>
+        <button className="toggle" aria-pressed={token.hiddenFromPlayers} onClick={() => update({ hiddenFromPlayers: !token.hiddenFromPlayers })}>
           {token.hiddenFromPlayers ? <EyeOff size={14} /> : <Eye size={14} />}
-          {token.hiddenFromPlayers ? 'Hidden from players' : 'Shown to players'}
+          Hidden from players
         </button>
       </div>
       {reason && <p className="muted small">{reason}.</p>}
