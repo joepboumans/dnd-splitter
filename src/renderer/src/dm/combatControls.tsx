@@ -123,7 +123,7 @@ export function FriendlyToggle({ name, friendly, iconOnly = false, onChange }: {
   )
 }
 
-/** The Friendly mark (ADR-0027) on a Combat Tracker row or Group header: shown only while friendly. */
+/** The Friendly mark (ADR-0027) on a monster's Combat Tracker row: shown only while friendly. Its Group header has the FriendlyToggle instead. */
 export function FriendlyMark() {
   return (
     <span className="friendly-mark" role="img" aria-label="Friendly" title="Friendly: players see a green band on its Turn Order Strip card">

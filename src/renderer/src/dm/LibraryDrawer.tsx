@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, Square, X } from 'lucide-react'
+import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { activeFilterCount, filterStatBlocks, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
 import type { SpellFilters } from '../../../core/spells'
@@ -15,6 +15,7 @@ import { LibraryFiltersPanel } from './LibraryFiltersPanel'
 import { LibraryTransfer } from './LibraryTransfer'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
 import { prepareTokenImage } from './tokenImage'
+import { IconTick } from './IconTick'
 
 const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
@@ -241,8 +242,9 @@ export function LibraryDrawer({
             <ul className="list library-list">
               {statBlocks.map((statBlock) => {
                 const warning = imageWarning(statBlock, imageFailures[statBlock.id])
+                const picked = !!chosen?.has(statBlock.id)
                 return (
-                  <li key={statBlock.id} className={statBlock.id === selectedId ? 'selected' : chosen?.has(statBlock.id) ? 'picked' : undefined}>
+                  <li key={statBlock.id} className={statBlock.id === selectedId ? 'selected' : picked ? 'picked' : undefined}>
                     <button
                       className={`icon small${statBlock.id === placingId ? ' active' : ''}`}
                       aria-label={`Place ${statBlock.name}`}
@@ -256,14 +258,14 @@ export function LibraryDrawer({
                       <button
                         className="toggle icon small"
                         aria-label={`Export ${statBlock.name}`}
-                        aria-pressed={chosen.has(statBlock.id)}
+                        aria-pressed={picked}
                         onClick={() => {
                           const next = new Set(chosen)
                           if (!next.delete(statBlock.id)) next.add(statBlock.id)
                           setChosen(next)
                         }}
                       >
-                        {chosen.has(statBlock.id) ? <Check size={14} /> : <Square size={14} />}
+                        <IconTick ticked={picked} />
                       </button>
                     )}
                     <span className="token-swatch" style={{ background: statBlock.colour ?? 'var(--muted)' }} />

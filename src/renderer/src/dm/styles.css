@@ -43,7 +43,7 @@ button.active, button.toggle[aria-pressed='true'] { background: var(--accent); c
 button.primary { background: var(--primary); border-color: var(--primary-line); }
 button.danger { color: var(--danger-text); border-color: var(--danger-line); }
 button.small { padding: 1px 6px; font-size: 12px; }
-input:not([type='checkbox'], [type='radio']), select { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0; }
+input:not([type='radio']), select { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0; }
 input[type='number'] { width: 80px; }
 input[type='color'] { padding: 0; width: 44px; height: 28px; }
 button.icon { display: inline-flex; align-items: center; justify-content: center; padding: 5px; }
