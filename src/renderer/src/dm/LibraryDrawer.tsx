@@ -137,13 +137,13 @@ export function LibraryDrawer({
   }
 
   const duplicate = async (id: string) => {
-    const response = await api.duplicateStatBlock(id)
+    const response = await api.library({ type: 'duplicateStatBlock', statBlockId: id })
     if (response.ok) afterEdit(response.library, response.id)
     else setError(response.error)
   }
 
   const remove = async (id: string) => {
-    const response = await api.deleteStatBlock(id)
+    const response = await api.library({ type: 'deleteStatBlock', statBlockId: id })
     if (response.ok) afterEdit(response.library, null)
     else setError(response.error)
   }

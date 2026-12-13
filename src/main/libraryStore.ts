@@ -1,3 +1,4 @@
+import type { LibraryCommand } from '../shared/api'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import {
@@ -184,6 +185,65 @@ export class LibraryStore {
   private imageField(statBlockId: string): string | undefined {
     const parsed = parseLibrary(this.readJson())
     return parsed.ok ? parsed.statBlocks.find((s) => s.id === statBlockId)?.image : undefined
+  }
+
+  /**
+   * Makes one Library edit from the DM Screen (see `LibraryCommand`), written at once. Returns the id of the Stat
+   * Block, Spell or Lair Actions it made or changed, else null. Throws, writing nothing, on an edit it refuses.
+   */
+  apply(command: LibraryCommand): string | null {
+    // `?.`: the DM Screen is a renderer, so its message is checked here, not trusted.
+    switch (command?.type) {
+      case 'createStatBlock': {
+        const { added, rejected } = this.addStatBlocks([command.statBlock])
+        if (!added.length) throw new Error(rejected[0]?.message ?? 'The Stat Block was not added')
+        return added[0].id
+      }
+      case 'updateStatBlock':
+        this.updateStatBlock(command.statBlockId, command.statBlock)
+        return command.statBlockId
+      case 'duplicateStatBlock':
+        return this.duplicateStatBlock(command.statBlockId)
+      case 'deleteStatBlock':
+        this.deleteStatBlock(command.statBlockId)
+        return null
+      case 'createSpell':
+        return this.addSpell(command.spell)
+      case 'updateSpell':
+        this.updateSpell(command.spellId, command.spell)
+        return command.spellId
+      case 'deleteSpell':
+        this.deleteSpell(command.spellId)
+        return null
+      case 'createLairActions':
+        return this.addLairActions(command.lairActions)
+      case 'updateLairActions':
+        this.updateLairActions(command.id, command.lairActions)
+        return command.id
+      case 'deleteLairActions':
+        this.deleteLairActions(command.id)
+        return null
+      case 'saveFeatureTemplate':
+        this.saveFeatureTemplate(command.index, command.entry)
+        return null
+      case 'deleteFeatureTemplate':
+        this.deleteFeatureTemplate(command.index)
+        return null
+      case 'addCustomCondition':
+        this.addCustomCondition(command.entry)
+        return null
+      case 'updateCustomCondition':
+        this.updateCustomCondition(command.name, command.description)
+        return null
+      case 'deleteCustomCondition':
+        this.deleteCustomCondition(command.name)
+        return null
+      case 'setConditionIcon':
+        this.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
+        return null
+      default:
+        throw new Error(`Unknown Library edit: ${String((command as { type?: unknown } | null)?.type)}`)
+    }
   }
 
   /**

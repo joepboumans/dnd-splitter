@@ -116,6 +116,43 @@ export type BytesResponse = { ok: true; bytes: Uint8Array } | { ok: false; error
 /** A picked file's bytes, or null when the DM cancelled the pick. */
 export type PickedBytesResponse = { ok: true; bytes: Uint8Array | null } | { ok: false; error: string }
 
+/** One Library edit (ADR-0011), sent through `DndSplitterApi.library`. The fields are checked in the main process. */
+export type LibraryCommand =
+  /** Adds a new Stat Block (its fields, no id) to the Library; a taken name is added as a copy. */
+  | { type: 'createStatBlock'; statBlock: StatBlockFields }
+  /** Replaces a Stat Block's fields with edited ones, keeping its id and any unknown fields. */
+  | { type: 'updateStatBlock'; statBlockId: string; statBlock: StatBlockFields }
+  /** Adds a copy of a Stat Block, named as a copy. */
+  | { type: 'duplicateStatBlock'; statBlockId: string }
+  | { type: 'deleteStatBlock'; statBlockId: string }
+  /** Adds one of the DM's own Spells (its fields, no id) to the Library (ADR-0022); a taken name is refused. */
+  | { type: 'createSpell'; spell: SpellFields }
+  /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
+  | { type: 'updateSpell'; spellId: string; spell: SpellFields }
+  | { type: 'deleteSpell'; spellId: string }
+  /** Adds Lair Actions (their name and actions, no id) to the Library (ADR-0031). */
+  | { type: 'createLairActions'; lairActions: Omit<LairActions, 'id'> }
+  /** Replaces Lair Actions' name and actions, keeping their id and any unknown fields. */
+  | { type: 'updateLairActions'; id: string; lairActions: Omit<LairActions, 'id'> }
+  | { type: 'deleteLairActions'; id: string }
+  /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
+  | { type: 'saveFeatureTemplate'; index: number | null; entry: FeatureTemplate }
+  | { type: 'deleteFeatureTemplate'; index: number }
+  /** Saves a new Custom Condition (ADR-0025) to the Library; a name already there (ignoring case) is refused. */
+  | { type: 'addCustomCondition'; entry: CustomCondition }
+  /** Sets the description of the Library's Custom Condition called `name`; empty takes it off. */
+  | { type: 'updateCustomCondition'; name: string; description: string }
+  /** Takes a Custom Condition off the Library's list; chips already placed stay. */
+  | { type: 'deleteCustomCondition'; name: string }
+  /**
+   * Stores a prepared (128 px WebP) Condition Icon in the Library as a Custom Condition's or in place of a 5e
+   * condition's built-in one, and draws it on the Tokens at once; null takes it off ("Back to built-in").
+   */
+  | { type: 'setConditionIcon'; target: ConditionIconTarget; webp: Uint8Array | null }
+
+/** The Library edits that answer with the id of the Stat Block, Spell or Lair Actions they made or changed. */
+export type LibraryEditWithId = 'createStatBlock' | 'updateStatBlock' | 'duplicateStatBlock' | 'createSpell' | 'updateSpell' | 'createLairActions' | 'updateLairActions'
+
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
 
 /** Sends one command to the Session. */
@@ -161,39 +198,13 @@ export interface DndSplitterApi {
   storeLibraryImage(statBlockId: string, webp: Uint8Array): Promise<LibraryResponse>
   /** A ready Token Image, to show on the DM Screen. */
   libraryImage(statBlockId: string): Promise<BytesResponse>
-  /** Adds a new Stat Block (its fields, no id) to the Library; a taken name is added as a copy. */
-  createStatBlock(statBlock: StatBlockFields): Promise<LibraryEditResponse>
-  /** Replaces a Stat Block's fields with edited ones, keeping its id and any unknown fields. */
-  updateStatBlock(statBlockId: string, statBlock: StatBlockFields): Promise<LibraryEditResponse>
-  /** Adds a copy of a Stat Block, named as a copy. */
-  duplicateStatBlock(statBlockId: string): Promise<LibraryEditResponse>
-  deleteStatBlock(statBlockId: string): Promise<LibraryResponse>
-  /** Adds one of the DM's own Spells (its fields, no id) to the Library (ADR-0022); a taken name is refused. */
-  createSpell(spell: SpellFields): Promise<LibraryEditResponse>
-  /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
-  updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
-  deleteSpell(spellId: string): Promise<LibraryResponse>
-  /** Adds Lair Actions (their name and actions, no id) to the Library (ADR-0031). */
-  createLairActions(lairActions: Omit<LairActions, 'id'>): Promise<LibraryEditResponse>
-  /** Replaces Lair Actions' name and actions, keeping their id and any unknown fields. */
-  updateLairActions(id: string, lairActions: Omit<LairActions, 'id'>): Promise<LibraryEditResponse>
-  deleteLairActions(id: string): Promise<LibraryResponse>
-  /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
-  saveFeatureTemplate(index: number | null, entry: FeatureTemplate): Promise<LibraryResponse>
-  deleteFeatureTemplate(index: number): Promise<LibraryResponse>
-  /** Saves a new Custom Condition (ADR-0025) to the Library; a name already there (ignoring case) is refused. */
-  addCustomCondition(entry: CustomCondition): Promise<LibraryResponse>
-  /** Sets the description of the Library's Custom Condition called `name`; empty takes it off. */
-  updateCustomCondition(name: string, description: string): Promise<LibraryResponse>
-  /** Takes a Custom Condition off the Library's list; chips already placed stay. */
-  deleteCustomCondition(name: string): Promise<LibraryResponse>
+  /**
+   * Makes one Library edit (see `LibraryCommand`) and answers with the Library after it; edits that make or change a
+   * Stat Block, Spell or Lair Actions also answer with its id.
+   */
+  library<C extends LibraryCommand>(command: C): Promise<C['type'] extends LibraryEditWithId ? LibraryEditResponse : LibraryResponse>
   /** Lets the DM pick a PNG, WebP or JPEG for a Condition Icon (ADR-0032); refuses one over 25 MB. Null when cancelled. */
   pickConditionIcon(): Promise<PickedBytesResponse>
-  /**
-   * Stores a prepared (128 px WebP) Condition Icon in the Library as a Custom Condition's or in place of a 5e
-   * condition's built-in one, and draws it on the Tokens at once; null takes it off ("Back to built-in").
-   */
-  setConditionIcon(target: ConditionIconTarget, webp: Uint8Array | null): Promise<LibraryResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
   importLibrary(format: string): Promise<LibraryFilesImportResponse>
   /** Tells, once the DM has picked the files of an `importLibrary`, how many there are, for the busy note. */
@@ -249,23 +260,8 @@ export const IPC = {
   libraryImageSource: 'library:image-source',
   storeLibraryImage: 'library:store-image',
   libraryImage: 'library:image',
-  createStatBlock: 'library:create',
-  updateStatBlock: 'library:update',
-  duplicateStatBlock: 'library:duplicate',
-  deleteStatBlock: 'library:delete',
-  createSpell: 'library:create-spell',
-  updateSpell: 'library:update-spell',
-  deleteSpell: 'library:delete-spell',
-  createLairActions: 'library:create-lair-actions',
-  updateLairActions: 'library:update-lair-actions',
-  deleteLairActions: 'library:delete-lair-actions',
-  saveFeatureTemplate: 'library:save-feature-template',
-  deleteFeatureTemplate: 'library:delete-feature-template',
-  addCustomCondition: 'library:add-custom-condition',
-  updateCustomCondition: 'library:update-custom-condition',
-  deleteCustomCondition: 'library:delete-custom-condition',
+  library: 'library:edit',
   pickConditionIcon: 'library:pick-condition-icon',
-  setConditionIcon: 'library:set-condition-icon',
   importLibrary: 'library:import',
   importFilesPicked: 'library:import-files-picked',
   exportLibrary: 'library:export',

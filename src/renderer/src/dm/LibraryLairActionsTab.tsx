@@ -61,7 +61,7 @@ export function LibraryLairActionsTab({
           <Plus size={14} /> Add to Lair
         </button>
         <strong className="name">{entry.name}</strong>
-        {editable && <LairActionsEntryButtons name={entry.name} onEdit={() => setEditing(entry.id)} onDelete={() => void api.deleteLairActions(entry.id).then((r) => (r.ok ? onChanged(r.library) : onError(r.error)))} />}
+        {editable && <LairActionsEntryButtons name={entry.name} onEdit={() => setEditing(entry.id)} onDelete={() => void api.library({ type: 'deleteLairActions', id: entry.id }).then((r) => (r.ok ? onChanged(r.library) : onError(r.error)))} />}
       </div>
       <ul className="list compact">
         {entry.actions.map((a, i) => (
@@ -141,7 +141,7 @@ function LairActionsEditor({ entry, onSaved, onCancel }: { entry: LairActions | 
 
   const save = async () => {
     const fields = { name, actions }
-    const response = entry ? await api.updateLairActions(entry.id, fields) : await api.createLairActions(fields)
+    const response = entry ? await api.library({ type: 'updateLairActions', id: entry.id, lairActions: fields }) : await api.library({ type: 'createLairActions', lairActions: fields })
     if (response.ok) onSaved(response.library)
     else setSaveError(response.error)
   }

@@ -170,7 +170,7 @@ test('the Conditions box ticks Tags, replaces Concentrating through step 2, and 
 
     // When the Library cannot save it, the box says so and stays open; the chip stays on.
     box = await openConditionsBox(dm, 'Goblin 1')
-    await dm.evaluate(() => window.dndSplitter.addCustomCondition({ name: 'Hexed' }))
+    await dm.evaluate(() => window.dndSplitter.library({ type: 'addCustomCondition', entry: { name: 'Hexed' } }))
     await search.fill('Hexed')
     await option(box, '"Hexed" as a new Custom Condition').click()
     await box.getByRole('button', { name: 'Put on Goblin 1' }).click()

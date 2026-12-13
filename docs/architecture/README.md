@@ -233,7 +233,7 @@ flowchart LR
   bytes --> ui
   bytes --> playerUi
 
-  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:set-condition-icon also sets the icon on the Session and broadcasts.<br/>library:choose-folder and library:delete-custom-condition also update the Session's icons.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
+  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that LibraryStore.apply() makes.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts.<br/>library:choose-folder and library:edit deleteCustomCondition also update the Session's icons.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
   note -.-> handlers
   themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
   themeNote -.-> handlers
@@ -549,9 +549,9 @@ sequenceDiagram
   Main->>Disk: open dialog, read the PNG, WebP or JPEG (refused over 25 MB)
   Main-->>DM: { ok: true, bytes } (null when cancelled)
   DM->>DM: crop to a centred square, shrink to 128 px WebP
-  DM->>Preload: setConditionIcon(target, webp or null)
-  Preload->>Main: IPC library:set-condition-icon
-  Main->>Library: setConditionIcon() writes condition-icons/<id>.webp and library.json
+  DM->>Preload: library({ type: 'setConditionIcon', target, webp or null })
+  Preload->>Main: IPC library:edit
+  Main->>Library: apply() → setConditionIcon() writes condition-icons/<id>.webp and library.json
   Main->>Session: setConditionIcon(), then changed()
   Main-->>DM: model:dm, { ok: true, library }
   Main-->>Player: model:player with each Token's icon ids
@@ -570,9 +570,9 @@ sequenceDiagram
   Main->>Session: useLibraryConditionIcons(): in place of the old Library's, then changed()
 
   Note over DM,Library: Deleting a Custom Condition in the Library's Conditions tab
-  DM->>Preload: deleteCustomCondition(name)
-  Preload->>Main: IPC library:delete-custom-condition
-  Main->>Library: deleteCustomCondition()
+  DM->>Preload: library({ type: 'deleteCustomCondition', name })
+  Preload->>Main: IPC library:edit
+  Main->>Library: apply() → deleteCustomCondition()
   Main->>Session: forgetCustomCondition(): its icon goes once no Combatant uses it
 ```
 
@@ -634,8 +634,8 @@ A single sandboxed bridge: `index.ts` builds a `DndSplitterApi` from `ipcRendere
 The contract between processes: types, IPC channel names and small pure helpers, imported by at least two other
 modules.
 
-- **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`
-  and `LibraryView`), `panelWidths.ts`, `theme.ts` (Themes: colour roles, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
+- **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`,
+  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `theme.ts` (Themes: colour roles, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
   Node launcher can load it too).
 - **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-render, `renderer/src/api.ts`.
 

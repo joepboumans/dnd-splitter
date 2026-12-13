@@ -25,7 +25,7 @@ export function FeatureTemplatesSection({ library, onChanged }: { library: Libra
   const current = templates.find((t) => t.index === selected) ?? null
 
   const remove = async (index: number) => {
-    const response = await api.deleteFeatureTemplate(index)
+    const response = await api.library({ type: 'deleteFeatureTemplate', index })
     if (!response.ok) return setError(response.error)
     setSelected(null)
     onChanged(response.library)
@@ -111,7 +111,7 @@ function FeatureTemplateEditor({ template, onSaved, onCancel }: { template: Libr
 
   const save = async () => {
     if (typeof checked === 'string') return
-    const response = await api.saveFeatureTemplate(template?.index ?? null, checked)
+    const response = await api.library({ type: 'saveFeatureTemplate', index: template?.index ?? null, entry: checked })
     if (response.ok) onSaved(response.library)
     else setSaveError(response.error)
   }

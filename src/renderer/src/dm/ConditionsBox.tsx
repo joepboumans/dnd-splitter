@@ -229,7 +229,7 @@ function HowLong({ step, combatant: c, combat, dispatch, onBack, onDone, onNotSa
     if (!r.ok) return setError(r.error)
     // A new Custom Condition is saved to the Library on first use (ADR-0025).
     if (entry?.kind === 'new' && 'custom' in command && command.custom) {
-      const saved = await api.addCustomCondition(command.custom)
+      const saved = await api.library({ type: 'addCustomCondition', entry: command.custom })
       if (!saved.ok) return onNotSaved(`On ${c.name}, but not saved to the Library: ${saved.error}`)
     }
     onDone()
