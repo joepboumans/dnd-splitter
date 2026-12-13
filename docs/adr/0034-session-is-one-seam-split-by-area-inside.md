@@ -1,0 +1,22 @@
+# Session is one seam, split by area inside
+
+`Session` is the only way into the Project's state. Callers and tests use `dispatch`, `dmModel`, `playerModel`, `save`
+and `load`, and nothing more. Its code was one 3,000-line file, which an agent had to read whole to change one area. So
+the code splits into `src/core/session/`: `index.ts` holds the `Session` class (undo, Send, Revert, save and load),
+one file per area (`maps`, `areas`, `tokens`, `markers`, `combat`) handles that area's Commands on a shared context,
+and `views.ts` builds the screen models without changing anything. Only `session/index.ts` imports the area files.
+
+## Consequences
+
+- Session's public methods stay the same, so the Session tests keep driving it through `dispatch` and the models.
+  A test that imports an area file directly is testing past the interface.
+- A Command belongs to one area file. One that changes several areas, such as removing a Map with Combatants on it,
+  is handled in the area it is named after, which calls the others through the shared context.
+- How each Command is treated (undo, the Map it touches, ending an Effect Marker drag) stays in one table in
+  `session/index.ts`, not in the area files.
+
+## Considered options
+
+- **One file, as before**: every area is in reach, but an agent must read 3,000 lines to change one.
+- **Area modules with their own interfaces**, which the DM Screen and tests import: more to learn, and undo, Send and
+  Unsent Changes would then have to be guaranteed in every module instead of in one place.
