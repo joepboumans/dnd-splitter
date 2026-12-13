@@ -6,7 +6,7 @@ import { readImageInfo } from '../imageInfo'
 import type { StatBlock } from '../library'
 import { addMove, takingTurn } from '../movement'
 import { DEFAULT_TOKEN_COLOUR, isOnGrid, snapTokenCentre, tokenLabel, tokenSquares } from '../tokens'
-import type { Command, CommandResult, Point, TokenChanges } from '../types'
+import type { Calibration, Command, CommandResult, PlayerTokenView, Point, TokenChanges } from '../types'
 import { addToCombat, combatantOfToken, dropCombatantsWithoutTokens, requireCombat } from './combat'
 import { markerById } from './markers'
 import type { ProjectStatBlock, SessionContext, Token } from './state'
@@ -186,4 +186,21 @@ function movedKeepingSnap(from: Point, step: Point, snap: (p: Point) => Point): 
 /** Whether two Map points are the same, allowing for rounding. */
 function samePoint(a: Point, b: Point): boolean {
   return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
+}
+
+/** A Token's look as players see it, without marks. */
+export function playerTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
+  return {
+    id: t.id,
+    label: t.label,
+    colour: t.colour,
+    imageId: t.imageId ?? null,
+    centre: { ...t.centre },
+    diameterPx: tokenSquares(t.size) * calibration.pixelsPerSquare,
+  }
+}
+
+/** A Sent Token as players see it, with the Path that Send moved it along (ADR-0026). */
+export function sentTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
+  return { ...playerTokenView(t, calibration), ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}) }
 }
