@@ -4,7 +4,7 @@
 and `load`, and nothing more. Its code was one 3,000-line file, which an agent had to read whole to change one area. So
 the code splits into `src/core/session/`: `index.ts` holds the `Session` class (undo, Send, Revert, save and load),
 one file per area (`maps`, `areas`, `tokens`, `markers`, `combat`) handles that area's Commands on a shared context,
-and `views.ts` builds the screen models without changing anything. Only `session/index.ts` imports the area files.
+and an area's views sit beside it, such as `combatViews.ts`. Nothing outside `session/` imports these files.
 
 ## Consequences
 
@@ -16,11 +16,16 @@ and `views.ts` builds the screen models without changing anything. Only `session
   is a plain function of the Project state in `session/state.ts`.
 - The shared context holds only what lives in `Session` itself, such as the Project state, ids and the Effect Marker
   drag. It shrinks as areas move out of `Session`.
+- `dmModel`, `playerModel` and Unsent Changes stay in `session/index.ts`: they read what only `Session` keeps, such as
+  the shown Map, each Map's last Send, the Pings and the undo stacks. The parts that read only the Project state move
+  beside their area and take anything else they need, such as the Condition Icons or the display, as arguments.
 - How each Command is treated (undo, the Map it touches, ending an Effect Marker drag) stays in one table in
   `session/index.ts`, not in the area files.
 
 ## Considered options
 
 - **One file, as before**: every area is in reach, but an agent must read 3,000 lines to change one.
+- **One `views.ts` for both screen models**: it would need a read-only interface onto nearly all of `Session`'s own
+  state, about 20 members, which only moves the code without hiding anything.
 - **Area modules with their own interfaces**, which the DM Screen and tests import: more to learn, and undo, Send and
   Unsent Changes would then have to be guaranteed in every module instead of in one place.

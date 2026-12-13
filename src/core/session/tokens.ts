@@ -6,7 +6,7 @@ import { readImageInfo } from '../imageInfo'
 import type { StatBlock } from '../library'
 import { addMove, takingTurn } from '../movement'
 import { DEFAULT_TOKEN_COLOUR, isOnGrid, snapTokenCentre, tokenLabel, tokenSquares } from '../tokens'
-import type { Command, CommandResult, Point, TokenChanges } from '../types'
+import type { Calibration, Command, CommandResult, PlayerTokenView, Point, TokenChanges } from '../types'
 import { addToCombat, combatantOfToken, dropCombatantsWithoutTokens, requireCombat } from './combat'
 import { markerById } from './markers'
 import type { ProjectStatBlock, SessionContext, Token } from './state'
@@ -115,6 +115,10 @@ function keepStatBlockCopy(ctx: SessionContext, copy: ProjectStatBlock): string 
   }
 }
 
+/**
+ * Moves a Token through `waypoints` and keeps the Path (ADR-0026). A Token on the Grid stays on it, each waypoint
+ * snapped as a placed Token; an Off-Grid one's waypoints stay as given.
+ */
 function moveAlongPath(ctx: SessionContext, token: Token, waypoints: Point[]) {
   const c = ctx.openMap().calibration
   const onGrid = isOnGrid(token.centre, token.size, c)
@@ -129,6 +133,10 @@ function moveAlongPath(ctx: SessionContext, token: Token, waypoints: Point[]) {
   countMove(ctx, token, path)
 }
 
+/**
+ * Adds a move through `points` to the movement this turn of the Token's monster Combatant (ADR-0026), if it is that
+ * Combatant's turn or its Group's: measured on the Grid, carrying the diagonal parity on, unless a point is Off-Grid.
+ */
 function countMove(ctx: SessionContext, token: Token, points: Point[]) {
   const c = combatantOfToken(ctx, token.id)
   if (!c || !takingTurn(requireCombat(ctx), c)) return
@@ -178,4 +186,21 @@ function movedKeepingSnap(from: Point, step: Point, snap: (p: Point) => Point): 
 /** Whether two Map points are the same, allowing for rounding. */
 function samePoint(a: Point, b: Point): boolean {
   return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
+}
+
+/** A Token's look as players see it, without marks. */
+export function playerTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
+  return {
+    id: t.id,
+    label: t.label,
+    colour: t.colour,
+    imageId: t.imageId ?? null,
+    centre: { ...t.centre },
+    diameterPx: tokenSquares(t.size) * calibration.pixelsPerSquare,
+  }
+}
+
+/** A Sent Token as players see it, with the Path that Send moved it along (ADR-0026). */
+export function sentTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
+  return { ...playerTokenView(t, calibration), ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}) }
 }

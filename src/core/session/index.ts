@@ -1,57 +1,38 @@
-import { activeCombatant, type Combat, type Combatant, DEFAULT_PC_COLOUR, type HealthDescription, healthDescription, type Hp, LAIR_NAME } from '../combat'
+import { activeCombatant, type Combat, healthDescription } from '../combat'
 import { addEdgeSums, emptyEdgeSums, isBackdropColour, sumsColour } from '../backdrop'
 import { takingTurn } from '../movement'
 import type {
   AreaView,
   Calibration,
   ClearingStroke,
-  CombatantView,
-  CombatView,
   Command,
   CommandResult,
-  ConcentrationNoticeView,
-  ConcentrationView,
-  ConditionView,
   DisplaySettings,
   DmScreenModel,
   EffectMarkerView,
-  EndedView,
   FogEdge,
-  GroupView,
-  HealthMark,
   MapInfo,
   MapPieceView,
   MapPixels,
   MapTabView,
   PingTarget,
   PingView,
-  PlayerConditionView,
   PlayerScreenModel,
-  PlayerTokenView,
   PlayerViewportView,
   Point,
   Rect,
-  ShapeInput,
-  StripCombatantView,
-  StripConditionView,
-  StripGroupView,
-  TokenConditionMark,
   TokenView,
-  TurnOrderStripView,
   UnsentChanges,
 } from '../types'
 import { calibrationFromMapSize } from '../mapSize'
 import { changedFogEdge, DEFAULT_FOG_EDGE, storedFogEdge } from '../fogEdge'
-import { circleOverlapsClearings, validStroke } from '../clearings'
+import { circleOverlapsClearings } from '../clearings'
 import {
   clampConditionIconSize,
-  type Condition,
   conditionIconId,
   conditionIconKey,
   type ConditionIconTarget,
   conditionIconTargets,
-  conditionLabel,
-  conditionName,
   type CustomCondition,
   customConditionKey,
   FIVE_E_CONDITIONS,
@@ -59,36 +40,26 @@ import {
   playerCondition,
 } from '../conditions'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from '../playerZoom'
-import { concentrationLabel, concentrationOf } from '../concentration'
+import { concentrationOf } from '../concentration'
 import { mapImageId } from '../contentId'
 import { snapTokenCentre, tokenClearOfFog, tokenSquares } from '../tokens'
 import { effectMarkerView } from '../effectMarkers'
-import { fromSquares, normaliseCalibration, snapToGrid, type SquarePosition, toSquares } from '../grid'
+import { fromSquares, normaliseCalibration, type SquarePosition, toSquares } from '../grid'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect } from '../mapPieces'
-import { groupMembers, groupSummary } from '../groups'
+import { groupMembers } from '../groups'
 import { isWebp, readImageInfo } from '../imageInfo'
 import { parseDd2vtt } from '../dd2vtt'
 import { PingList, pointClearOfFog } from '../ping'
 import { pixelsPerInch } from '../tableScale'
 import { readProjectFile, writeProjectFile } from '../projectFile'
-import { type TurnBoundary, turnsLeft } from '../turnExpiry'
-import { STRIP_EDGES, stripEdgeOf } from '../turnOrderStrip'
+import { STRIP_EDGES } from '../turnOrderStrip'
 import { STRIP_SIZES } from '../stripSize'
 import { withRecentSpell } from '../spells'
-import {
-  applyCombat,
-  combatantOfToken,
-  dropCombatantsWithoutTokens,
-  lairGroups,
-  legendaryPerRound,
-  pcById,
-  statBlockOfCombatant,
-} from './combat'
-import { finitePoint } from '../geometry'
+import { applyCombat, combatantOfToken, dropCombatantsWithoutTokens } from './combat'
+import { applyAreas, areaById } from './areas'
 import { applyMarkers } from './markers'
-import { applyTokens, tokenById } from './tokens'
+import { applyTokens, playerTokenView, tokenById } from './tokens'
 import {
-  allMarkers,
   anyToken,
   type Area,
   type EffectMarker,
@@ -106,13 +77,13 @@ import {
   type SavedState,
   type SentState,
   type SessionContext,
-  type Shape,
   statBlockOf,
   type StoredMapImage,
   type Token,
   tokenHp,
   type ViewportPosition,
 } from './state'
+import { combatConditions, combatView, healthMark, playerTokenWithMarks, stripView, tokenConditions } from './combatViews'
 
 export const DEFAULT_DISPLAY: DisplaySettings = { diagonalCm: 58, widthPx: 1920, heightPx: 1080 }
 export const DEFAULT_CALIBRATION: Calibration = { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 }
@@ -809,51 +780,18 @@ export class Session {
         this.calibratePiece(piece, calibrationFromMapSize(this.imageOf(piece), command.a, command.b))
         return {}
       }
-      case 'addArea': {
-        const area: Area = { id: this.newId('area'), name: command.name, shapes: command.shapes.map((s) => this.makeShape(s)) }
-        if (command.inverse) area.inverse = true
-        this.openMapState.areas.push(area)
-        return { createdId: area.id }
-      }
+      case 'addArea':
       case 'renameArea':
-        this.area(command.areaId).name = command.name
-        return {}
       case 'removeArea':
-        this.area(command.areaId)
-        // Its Reveal State stays put, so undoing the delete restores what players had seen.
-        this.openMapState.areas = this.openMapState.areas.filter((a) => a.id !== command.areaId)
-        return {}
-      case 'setAreaInverse': {
-        const area = this.area(command.areaId)
-        if (command.inverse) area.inverse = true
-        else delete area.inverse
-        return {}
-      }
-      case 'addShape': {
-        const shape = this.makeShape(command.shape)
-        this.area(command.areaId).shapes.push(shape)
-        return { createdId: shape.id }
-      }
-      case 'replaceShape': {
-        const area = this.area(command.areaId)
-        const index = this.shapeIndex(area, command.shapeId)
-        area.shapes[index] = { ...this.makeShape(command.shape), id: command.shapeId }
-        return {}
-      }
-      case 'moveShapeCorner': {
-        const area = this.area(command.areaId)
-        const shape = area.shapes[this.shapeIndex(area, command.shapeId)]
-        if (!(command.cornerIndex >= 0 && command.cornerIndex < shape.points.length)) throw new Error('No such corner')
-        shape.points[command.cornerIndex] = command.offGrid ? finitePoint(command.to) : this.snapToGrid(command.to)
-        // A rectangle with a moved corner is no longer a rectangle.
-        shape.kind = 'polygon'
-        return {}
-      }
-      case 'removeShape': {
-        const area = this.area(command.areaId)
-        area.shapes.splice(this.shapeIndex(area, command.shapeId), 1)
-        return {}
-      }
+      case 'setAreaInverse':
+      case 'addShape':
+      case 'replaceShape':
+      case 'moveShapeCorner':
+      case 'removeShape':
+      case 'addClearingStroke':
+      case 'fogEverything':
+      case 'setFogEdge':
+        return applyAreas(this.ctx, command)
       case 'addEffectMarker':
       case 'updateEffectMarker':
       case 'removeEffectMarker':
@@ -1001,18 +939,8 @@ export class Session {
         for (const live of this.mapLive.values()) live.sent = null
         this.shownMapId = null
         return {}
-      case 'addClearingStroke':
-        this.openMapState.clearings = [...(this.openMapState.clearings ?? []), validStroke(command.stroke)]
-        return {}
-      case 'fogEverything':
-        if (!this.openMapState.clearings?.length) throw new Error('This Map has no Clearings to fog')
-        delete this.openMapState.clearings
-        return {}
-      case 'setFogEdge':
-        this.openMapState.fogEdge = changedFogEdge(this.openFogEdge, command.changes)
-        return {}
       case 'setRevealed':
-        command.areaIds.forEach((id) => this.area(id))
+        command.areaIds.forEach((id) => areaById(this.ctx, id))
         for (const id of command.areaIds) {
           if (command.revealed) this.view.revealed.add(id)
           else this.view.revealed.delete(id)
@@ -1098,8 +1026,8 @@ export class Session {
     const squarePx = squarePxFor(this.display)
     const revealed = new Set(sent.revealedAreaIds)
     const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings))
-    const conditions = this.combatConditions(new Set(tokens.map((t) => t.id)))
-    const tokenViews = tokens.map((t) => this.playerTokenWithMarks(t, sent.calibration))
+    const conditions = combatConditions(this.ctx, new Set(tokens.map((t) => t.id)))
+    const tokenViews = tokens.map((t) => playerTokenWithMarks(this.ctx, (target) => this.iconOf(target), t, sent.calibration))
     return {
       map: this.mapInfo(this.shownMapId!, sent.pieces, sent.calibration),
       calibration: { ...sent.calibration },
@@ -1121,44 +1049,9 @@ export class Session {
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
-      combat: this.prep.combat && this.stripView(this.prep.combat, sent.tokens),
+      combat: this.prep.combat && stripView(this.ctx, (target) => this.iconOf(target), this.display, this.prep.combat, sent.tokens),
       pings: this.pingsPlayersSee(),
     }
-  }
-
-  /**
-   * The Turn Order Strip players see (ADR-0013): live, but only with Combatants whose Token is among `tokens` (Sent and
-   * seen by players), drawn as Sent. Health Descriptions and Conditions are live; initiative is never shown.
-   */
-  private stripView(combat: Combat, sentTokens: Token[]): TurnOrderStripView {
-    const sent = new Map(sentTokens.map((t) => [t.id, t]))
-    const shown = new Set(combat.shownIds ?? [])
-    const active = activeCombatant(combat)
-    const seen = combat.combatants.filter((c) => c.kind !== 'monster' || shown.has(c.id))
-    // Drawn as Sent, like the Map: a monster by the Token Label players last saw.
-    const names = new Map(seen.map((c) => [c.id, c.kind === 'monster' ? (sent.get(c.tokenId)?.label ?? anyToken(this.prep, c.tokenId).label) : this.combatantFacts(c).name]))
-    const groupOf = (id: string) => {
-      const c = combat.combatants.find((x) => x.id === id)
-      return (c?.kind === 'monster' && c.groupId) || null
-    }
-    const combatants = seen.map((c): StripCombatantView => {
-      const facts = this.combatantFacts(c)
-      const groupId = groupOf(c.id)
-      const concentrating = concentrationOf(this.prep.combat, c.id) ? { concentrating: true as const } : {}
-      // With the icon each is drawn with, as on its Token (ADR-0032); when and on whose turn it ends stay the DM's.
-      const conditions: StripConditionView[] = this.tokenConditions(c.id)
-      const base = { id: c.id, kind: c.kind, name: names.get(c.id)!, active: c === active, conditions, ...concentrating, dead: facts.dead, groupId }
-      if (c.kind === 'pc') return { ...base, health: null, friendly: false, colour: pcById(this.ctx, c.pcId).colour ?? DEFAULT_PC_COLOUR }
-      if (c.kind === 'lair') return { ...base, health: null, friendly: false }
-      return { ...base, health: c.healthHidden ? null : facts.health, friendly: !!c.friendly }
-    })
-    const groups = (combat.groups ?? []).flatMap((g): StripGroupView[] => {
-      const seen = groupMembers(combat.combatants, g.id).filter((m) => shown.has(m.id))
-      if (!seen.length) return []
-      // A default name only from the members players have seen, so it never gives away one they have not.
-      return [{ id: g.id, name: groupSummary(g, seen, (m) => statBlockOfCombatant(this.ctx, m).name).name, friendly: isFriendlyGroup(groupMembers(combat.combatants, g.id)) }]
-    })
-    return { round: combat.round, edge: stripEdgeOf(this.display), flipped: this.display.stripFlipped === true, size: this.display.stripSize ?? 1, combatants, groups }
   }
 
   /**
@@ -1173,11 +1066,6 @@ export class Session {
     if (dragged && !shown.markers.some((m) => m.id === dragged.id)) markers.push(dragged)
     return markers.filter((m) => !m.hiddenFromPlayers)
   }
-
-  /**
-   * The full in-progress Effect Marker, checked like a committed one so players never see one that could not be
-   * placed. A new one gets the reserved id `addEffectMarker` will give it (see `reservedMarkerId`).
-   */
 
   /** Starts a Ping on the open Map; one on a Token replaces the Ping already running on it. */
   private ping(target: PingTarget) {
@@ -1226,7 +1114,7 @@ export class Session {
       display: { ...this.display },
       gridOverlay: { dm: this.dmGridOverlay, player: this.view.gridOverlay },
       backdrop: { colour: this.openMapState.backdrop?.colour ?? null, custom: !!this.openMapState.backdrop?.custom },
-      combat: this.prep.combat && this.combatView(this.prep.combat),
+      combat: this.prep.combat && combatView(this.ctx, this.prep.combat),
       pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
       recentSpells: [...this.recentSpells],
@@ -1451,129 +1339,6 @@ export class Session {
     return new Set([...this.openMapState.pieces, ...(this.shownSent()?.pieces ?? [])].map((p) => p.imageId))
   }
 
-  private area(id: string): Area {
-    const area = this.openMapState.areas.find((a) => a.id === id)
-    if (!area) throw new Error(`No Area with id ${id}`)
-    return area
-  }
-
-  private shapeIndex(area: Area, shapeId: string): number {
-    const index = area.shapes.findIndex((s) => s.id === shapeId)
-    if (index < 0) throw new Error(`No Shape with id ${shapeId} in Area ${area.name}`)
-    return index
-  }
-
-  private concentrationView(combat: Combat, combatantId: string): ConcentrationView | null {
-    const mark = concentrationOf(combat, combatantId)
-    if (!mark) return null
-    return { spell: mark.spell ?? null, ends: this.endsView(combat, mark.ends), turnsLeft: mark.ends ? turnsLeft(combat, mark.ends) : null }
-  }
-
-  /** When a Condition or Concentration ends, as the DM sees it: with the name of the Combatant whose turn it is. */
-  private endsView(combat: Combat, ends: TurnBoundary | undefined): ConditionView['ends'] {
-    if (!ends) return null
-    return { combatantId: ends.combatantId, combatantName: this.combatantName(combat, ends.combatantId), at: ends.at, round: ends.round }
-  }
-
-  private combatantName(combat: Combat, id: string): string {
-    const c = combat.combatants.find((x) => x.id === id)
-    return c ? this.combatantFacts(c).name : ''
-  }
-
-  private conditionViews(combat: Combat, combatantId: string): ConditionView[] {
-    return conditionsOn(combat, combatantId).map((c) => ({
-        id: c.id,
-        kind: c.kind,
-        name: conditionName(c),
-        label: conditionLabel(c),
-        ...(c.kind === 'custom' && c.description ? { description: c.description } : {}),
-        ends: this.endsView(combat, c.ends),
-        turnsLeft: c.ends ? turnsLeft(combat, c.ends) : null,
-      }))
-  }
-
-  /**
-   * What every view of a Combatant starts from: its name (a monster's Token's, a PC's, or "Lair"), and for a monster
-   * its Token, HP and Health Description. Dead only for a monster on 0 HP.
-   */
-  private combatantFacts(c: Combatant): { name: string; token: Token | null; hp: Hp | null; health: HealthDescription | null; dead: boolean } {
-    if (c.kind !== 'monster') return { name: c.kind === 'pc' ? pcById(this.ctx, c.pcId).name : LAIR_NAME, token: null, hp: null, health: null, dead: false }
-    const token = anyToken(this.prep, c.tokenId)
-    const hp = tokenHp(this.ctx, token)
-    const health = healthDescription(hp)
-    return { name: token.name, token, hp, health, dead: health === 'Dead' }
-  }
-
-  /** The 5e and Custom Conditions players see, by Combatant, with their turns left: PCs, and monsters whose Token is among `tokenIds`. */
-  private combatConditions(tokenIds: Set<string>): Record<string, PlayerConditionView[]> {
-    const combat = this.prep.combat
-    const seen: Record<string, PlayerConditionView[]> = {}
-    for (const c of combat?.combatants ?? []) {
-      if (c.kind === 'monster' && !tokenIds.has(c.tokenId)) continue
-      const shown = playerConditionsOn(combat!, c.id).map(({ view }) => view)
-      if (shown.length) seen[c.id] = shown
-    }
-    return seen
-  }
-
-  private combatView(combat: Combat): CombatView {
-    const active = activeCombatant(combat)
-    return {
-      round: combat.round,
-      groups: (combat.groups ?? []).map((g): GroupView => {
-        const members = groupMembers(combat.combatants, g.id)
-        return { ...groupSummary(g, members, (m) => statBlockOfCombatant(this.ctx, m).name), active: members.some((m) => m === active), friendly: isFriendlyGroup(members) }
-      }),
-      combatants: combat.combatants.map((c): CombatantView => {
-        const { name, token, hp, health, dead } = this.combatantFacts(c)
-        const groupId = (c.kind === 'monster' && c.groupId) || null
-        const isNew = c.kind === 'monster' && !!c.isNew
-        const base = { id: c.id, kind: c.kind, name, initiative: c.initiative, active: c === active, conditions: this.conditionViews(combat, c.id), concentrating: this.concentrationView(combat, c.id), dead, groupId, isNew }
-        if (c.kind !== 'monster' || !token || !hp) {
-          const lair = c.kind === 'lair' ? { used: !!c.used, groups: lairGroups(this.ctx, combat) } : null
-          const reactionUsed = c.kind === 'lair' ? null : !!c.reactionUsed
-          return { ...base, reactionUsed, legendary: null, tokenId: null, mapId: null, statBlock: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, friendly: false, lair }
-        }
-        const statBlock = statBlockOf(this.ctx, token)
-        const perRound = legendaryPerRound(statBlock)
-        return {
-          ...base,
-          tokenId: token.id,
-          mapId: mapOfToken(this.prep, token.id)!.id,
-          statBlock: structuredClone(statBlock),
-          pcId: null,
-          hp: { ...hp },
-          health,
-          healthHidden: !!c.healthHidden,
-          friendly: !!c.friendly,
-          reactionUsed: !!c.reactionUsed,
-          legendary: perRound === null ? null : { used: c.legendaryUsed ?? 0, perRound },
-          lair: null,
-        }
-      }),
-      ended: (combat.endedNotice ?? []).flatMap((id): EndedView[] => {
-        const c = combat.endedConditions?.find((x) => x.id === id)
-        const on = c && combat.combatants.find((x) => x.id === c.combatantId)
-        if (c) return on ? [{ kind: 'condition', label: conditionLabel(c), combatantName: this.combatantFacts(on).name }] : []
-        const mark = combat.endedConcentration?.find((x) => x.id === id)
-        const holder = mark && combat.combatants.find((x) => x.id === mark.combatantId)
-        if (mark) return holder ? [{ kind: 'concentration', label: concentrationLabel(mark), combatantName: this.combatantFacts(holder).name }] : []
-        const m = this.prep.maps.flatMap((x) => x.endedMarkers ?? []).find((x) => x.id === id)
-        return m ? [{ kind: 'effectMarker', label: m.label || 'Effect Marker' }] : []
-      }),
-      concentrationNotices: (combat.concentrationNotices ?? []).flatMap((n): ConcentrationNoticeView[] => {
-        const combatantName = this.combatantName(combat, n.combatantId)
-        if (n.kind === 'save') return [{ id: n.id, kind: 'save', combatantName, dc: n.dc }]
-        // Effect Markers already removed drop out of the offer, and with none left so does the notice.
-        const markers = n.markerIds.flatMap((id) => {
-          const m = allMarkers(this.prep).find((x) => x.id === id)
-          return m ? [{ id: m.id, label: m.label || 'Effect Marker' }] : []
-        })
-        return markers.length ? [{ id: n.id, kind: 'markers', combatantName, spell: n.spell ?? null, markers }] : []
-      }),
-    }
-  }
-
   private tokenView(t: Token): TokenView {
     const statBlock = statBlockOf(this.ctx, t)
     const hp = tokenHp(this.ctx, t)
@@ -1592,53 +1357,10 @@ export class Session {
       ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }), ownTurn: takingTurn(this.prep.combat!, combatant) } }),
       ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
       ...(combatant && {
-        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: healthMark(health), hp: { ...hp }, conditions: this.tokenConditions(combatant.id), ...(concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}) },
+        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: healthMark(health), hp: { ...hp }, conditions: tokenConditions(this.ctx, (target) => this.iconOf(target), combatant.id), ...(concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}) },
       }),
     }
   }
-
-  /**
-   * A Sent Token as players see it, with its marks while it is a Combatant: live, since the tracker is (ADR-0013). Only
-   * Tokens players can see get here, so a mark never gives away a hidden or Fogged one.
-   */
-  private playerTokenWithMarks(t: Token, calibration: Calibration): PlayerTokenView {
-    const view = sentTokenView(t, calibration)
-    const combatant = combatantOfToken(this.ctx, t.id)
-    if (!combatant) return view
-    const { health } = this.combatantFacts(combatant)
-    const concentrating = concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}
-    const conditions = this.tokenConditions(combatant.id)
-    return {
-      ...view,
-      marks: { active: activeCombatant(this.prep.combat!) === combatant, health: combatant.healthHidden ? null : healthMark(health), ...concentrating, ...(conditions.length ? { conditions } : {}) },
-    }
-  }
-
-  /**
-   * A Combatant's Condition Icons (ADR-0032), on its Token and its Strip card: its 5e and Custom Conditions as players
-   * see them, never a Tag.
-   */
-  private tokenConditions(combatantId: string): TokenConditionMark[] {
-    return playerConditionsOn(this.prep.combat!, combatantId).map(({ view }) => {
-      const icon = this.iconOf(view)
-      return icon ? { ...view, icon } : view
-    })
-  }
-
-  /**
-   * Moves a Token through `waypoints` and keeps the Path (ADR-0026). A Token on the Grid stays on it, each waypoint
-   * snapped as a placed Token; an Off-Grid one's waypoints stay as given.
-   */
-
-  /**
-   * Adds a move through `points` to the movement this turn of the Token's monster Combatant (ADR-0026), if it is that
-   * Combatant's turn or its Group's: measured on the Grid, carrying the diagonal parity on, unless a point is Off-Grid.
-   */
-
-  /**
-   * After Next turn (`forward`), ends the Conditions and removes the Effect Markers whose duration has run out, and
-   * names them in the notice; after Previous turn, brings back those that are no longer due and clears the notice.
-   */
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
     return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}) }
@@ -1646,23 +1368,6 @@ export class Session {
 
   private newId(prefix: string): string {
     return `${prefix}-${++this.idCounter}`
-  }
-
-  private makeShape(input: ShapeInput): Shape {
-    const id = this.newId('shape')
-    if (input.kind === 'rectangle') {
-      const a = this.snapToGrid(input.from)
-      const b = this.snapToGrid(input.to)
-      const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)]
-      const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)]
-      return { id, kind: 'rectangle', points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] }
-    }
-    return { id, kind: 'polygon', points: input.points.map((p) => (p.offGrid ? finitePoint(p) : this.snapToGrid(p))) }
-  }
-
-  /** Nearest Grid intersection, in Map pixels. */
-  private snapToGrid(p: Point): Point {
-    return snapToGrid(p, this.openMapState.calibration)
   }
 
   private areaView(a: Area): AreaView {
@@ -1757,17 +1462,6 @@ function revertedAreas(live: Area[], sent: Area[]): Area[] {
   return sent.map((a) => ({ ...a, name: names.get(a.id) ?? a.name }))
 }
 
-/** The Conditions on one Combatant, in the order added. */
-function conditionsOn(combat: Combat, combatantId: string): Condition[] {
-  return (combat.conditions ?? []).filter((c) => c.combatantId === combatantId)
-}
-
-/** A Group is Friendly as a whole (ADR-0027): its members are all marked or all not, so its first one says. */
-function isFriendlyGroup(members: Combatant[]): boolean {
-  const first = members[0]
-  return first?.kind === 'monster' && !!first.friendly
-}
-
 /** A Project not yet imported: one blank Map, and nothing shared yet. */
 function emptyPrep(): PrepState {
   return { maps: [emptyMap(BLANK_MAP_ID, 'Untitled', { ...DEFAULT_CALIBRATION })], combat: null, pcs: [], lairActions: [] }
@@ -1831,14 +1525,6 @@ function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
   return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null, command.run ?? null])
 }
 
-/** The Conditions on a Combatant that players may see, each as they see it with its turns left, and when it ends. */
-function playerConditionsOn(combat: Combat, combatantId: string): { view: PlayerConditionView; ends: TurnBoundary | undefined }[] {
-  return conditionsOn(combat, combatantId).flatMap((k) => {
-    const p = playerCondition(k)
-    return p ? [{ view: { ...p, turnsLeft: k.ends ? turnsLeft(combat, k.ends) : null }, ends: k.ends }] : []
-  })
-}
-
 /** The Tokens players were Sent, under the names the DM has given them since: names never reach players. */
 function revertedTokens(live: Token[], sent: Token[]): Token[] {
   const names = new Map(live.map((t) => [t.id, t.name]))
@@ -1860,23 +1546,6 @@ function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, c
   const diameter = tokenSquares(t.size) * calibration.pixelsPerSquare
   if (t.hiddenFromPlayers) return false
   return tokenClearOfFog(t.centre, diameter, areas.filter((a) => revealed.has(a.id))) || circleOverlapsClearings(t.centre, diameter / 2, clearings)
-}
-
-/** A Token's look as players see it, without marks. */
-function playerTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
-  return {
-    id: t.id,
-    label: t.label,
-    colour: t.colour,
-    imageId: t.imageId ?? null,
-    centre: { ...t.centre },
-    diameterPx: tokenSquares(t.size) * calibration.pixelsPerSquare,
-  }
-}
-
-/** A Sent Token as players see it, with the Path that Send moved it along (ADR-0026). */
-function sentTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
-  return { ...playerTokenView(t, calibration), ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}) }
 }
 
 /** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
@@ -1910,7 +1579,3 @@ function viewportView(calibration: Calibration, position: ViewportPosition, disp
   }
 }
 
-/** The Health Description a Token shows as Wounds: none while Healthy. */
-function healthMark(health: HealthDescription | null): HealthMark | null {
-  return health === null || health === 'Healthy' ? null : health
-}

@@ -93,6 +93,10 @@ function markerExpiry(ctx: SessionContext, duration: EffectDuration | null): Eff
   return turnBoundary(ctx, { combatantId: duration.combatantId ?? caster?.id ?? combat.activeId, at: duration.at ?? 'start', rounds: duration.rounds })
 }
 
+/**
+ * The full in-progress Effect Marker, checked like a committed one so players never see one that could not be
+ * placed. A new one gets the reserved id `addEffectMarker` will give it (see `MarkerDrag.reservedId`).
+ */
 function resolveInProgress(ctx: SessionContext, inProgress: InProgressEffectMarker): EffectMarker {
   if (isMarkerChange(inProgress)) {
     const marker = structuredClone(markerById(ctx, inProgress.markerId))
