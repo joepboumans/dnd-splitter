@@ -3,7 +3,7 @@
 `Session` is the only way into the Project's state. Callers and tests use `dispatch`, `dmModel`, `playerModel`, `save`
 and `load`, and nothing more. Its code was one 3,000-line file, which an agent had to read whole to change one area. So
 the code splits into `src/core/session/`: `index.ts` holds the `Session` class (undo, Send, Revert, save and load),
-one file per area (`maps`, `areas`, `tokens`, `markers`, `combat`) handles that area's Commands on a shared context,
+one file per area (`areas`, `tokens`, `markers`, `combat`) handles that area's Commands on a shared context,
 and an area's views sit beside it, such as `combatViews.ts`. Nothing outside `session/` imports these files.
 
 ## Consequences
@@ -19,6 +19,8 @@ and an area's views sit beside it, such as `combatViews.ts`. Nothing outside `se
 - `dmModel`, `playerModel` and Unsent Changes stay in `session/index.ts`: they read what only `Session` keeps, such as
   the shown Map, each Map's last Send, the Pings and the undo stacks. The parts that read only the Project state move
   beside their area and take anything else they need, such as the Condition Icons or the display, as arguments.
+- The Map Commands stay in `session/index.ts`: they act on what `Session` itself keeps, such as the open and shown
+  Map, each Map's last Send and the Map images, so moving them would only widen the shared context.
 - How each Command is treated (undo, the Map it touches, ending an Effect Marker drag) stays in one table in
   `session/index.ts`, not in the area files.
 
