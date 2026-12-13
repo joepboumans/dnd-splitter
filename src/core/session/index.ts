@@ -14,16 +14,11 @@ import type {
   ConditionView,
   DisplaySettings,
   DmScreenModel,
-  EffectDuration,
-  EffectKind,
-  EffectMarkerChanges,
-  EffectMarkerExpiry,
   EffectMarkerView,
   EndedView,
   FogEdge,
   GroupView,
   HealthMark,
-  InProgressEffectMarker,
   MapInfo,
   MapPieceView,
   MapPixels,
@@ -65,10 +60,10 @@ import {
   playerCondition,
 } from '../conditions'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from '../playerZoom'
-import { concentrationLabel, concentrationOf, oneMarkEach, withoutOffersOf } from '../concentration'
+import { concentrationLabel, concentrationOf } from '../concentration'
 import { contentId, mapImageId } from '../contentId'
 import { DEFAULT_TOKEN_COLOUR, isOnGrid, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from '../tokens'
-import { effectMarkerView, isMarkerChange, normaliseRotation } from '../effectMarkers'
+import { effectMarkerView } from '../effectMarkers'
 import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, type SquarePosition, toSquares } from '../grid'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect } from '../mapPieces'
 import { groupMembers, groupSummary } from '../groups'
@@ -78,7 +73,7 @@ import { PingList, pointClearOfFog } from '../ping'
 import { pixelsPerInch } from '../tableScale'
 import { readProjectFile, writeProjectFile } from '../projectFile'
 import type { StatBlock } from '../library'
-import { stepTurnEnds, type TurnBoundary, turnsLeft } from '../turnExpiry'
+import { type TurnBoundary, turnsLeft } from '../turnExpiry'
 import { STRIP_EDGES, stripEdgeOf } from '../turnOrderStrip'
 import { STRIP_SIZES } from '../stripSize'
 import { withRecentSpell } from '../spells'
@@ -86,16 +81,15 @@ import {
   addToCombat,
   applyCombat,
   combatantOfToken,
-  concentrateOn,
   dropCombatantsWithoutTokens,
   lairGroups,
   legendaryPerRound,
-  offerCastMarkers,
   pcById,
   requireCombat,
   statBlockOfCombatant,
-  turnBoundary,
 } from './combat'
+import { finitePoint } from '../geometry'
+import { applyMarkers, markerById } from './markers'
 import {
   type Area,
   type EffectMarker,
@@ -113,7 +107,9 @@ import {
   type StoredMapImage,
   type Token,
   type ViewportPosition,
-  setOrUnset,
+  allMarkers,
+  mapOfMarker,
+  type MarkerDrag,
   type SessionContext,
 } from './state'
 
@@ -238,7 +234,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   redo: { undo: 'none', endsMarkerDrag: true },
 }
 
-export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
+export { DEFAULT_MARKER_COLOUR } from './markers'
 
 export interface SessionOptions {
   /** Rolls a d20 for monster initiative; a test can hand in fixed rolls. */
@@ -257,6 +253,9 @@ export class Session {
 
   private readonly now: () => number
 
+  /** The Effect Marker drag players see (see `MarkerDrag`). Declared before `ctx`, which hands it on. */
+  private readonly drag: MarkerDrag = { shown: null, reservedId: null }
+
   /** What the area files may use of Session (ADR-0034). */
   private readonly ctx: SessionContext = {
     prep: () => this.prep,
@@ -267,9 +266,8 @@ export class Session {
     mapOfToken: (id) => this.mapOfToken(id),
     statBlockOf: (t) => this.statBlockOf(t),
     tokenHp: (t) => this.tokenHp(t),
-    allMarkers: () => this.allMarkers(),
     dropForgottenIcon: (key) => this.dropForgottenIcon(key),
-    stepDurations: (combat, forward) => this.stepDurations(combat, forward),
+    drag: this.drag,
   }
 
   constructor(options: SessionOptions = {}) {
@@ -301,17 +299,6 @@ export class Session {
   /** The DM Screen's grid overlay, the same on every Map. */
   private dmGridOverlay = true
   private idCounter = 0
-  /**
-   * The Effect Marker the DM is dragging, as players see it (ADR 0008), or null. Transient: kept out of PrepState,
-   * Unsent Changes, the DM Screen model and the saved Project.
-   */
-  private inProgress: EffectMarker | null = null
-  /**
-   * The id a dragged-out Effect Marker is shown to players with, and that `addEffectMarker` then gives it, so
-   * releasing the drag does not fade it out and back in. Taken from the id counter when first needed; kept until a
-   * marker is placed, so a cancelled drag and the next one share it.
-   */
-  private reservedMarkerId: string | null = null
   /** Map Piece images' pixels by image id, for sampling the Backdrop colour; provided by the DM Screen, never saved. */
   private mapPixels = new Map<string, MapPixels>()
   /**
@@ -409,7 +396,7 @@ export class Session {
     const result = this.run(command, continuesRun)
     this.keepDeletedShownMarkers(shownBefore)
     this.nudgeRun = run
-    if (COMMAND_TRAITS[command.type].endsMarkerDrag) this.inProgress = null
+    if (COMMAND_TRAITS[command.type].endsMarkerDrag) this.drag.shown = null
     this.markShownCards()
     return result
   }
@@ -450,7 +437,7 @@ export class Session {
     if (command.type === 'removeMap') return command.mapId
     // Move to Map touches both Maps; undoing it opens the one the Token left.
     if (command.type === 'changeHp' || command.type === 'setHp' || command.type === 'moveTokenToMap') return this.mapOfToken(command.tokenId)?.id ?? null
-    if (command.type === 'removeEffectMarker') return this.mapOfMarker(command.markerId)?.id ?? this.openMapId
+    if (command.type === 'removeEffectMarker') return mapOfMarker(this.prep, command.markerId)?.id ?? this.openMapId
     return COMMAND_TRAITS[command.type].undo === 'project' ? null : this.openMapId
   }
 
@@ -868,27 +855,11 @@ export class Session {
         area.shapes.splice(this.shapeIndex(area, command.shapeId), 1)
         return {}
       }
-      case 'addEffectMarker': {
-        const marker = this.newMarker(command.marker.kind)
-        this.applyMarkerChanges(marker, command.marker)
-        // Only a marker that can be placed uses up an id.
-        marker.id = this.reservedMarkerId ?? this.newId('marker')
-        this.reservedMarkerId = null
-        // Before it is on the Map, so a mark this replaces never offers the new marker for removal.
-        concentrateOn(this.ctx, marker, command.marker.concentration)
-        this.openMapState.markers.push(marker)
-        return { createdId: marker.id }
-      }
+      case 'addEffectMarker':
       case 'updateEffectMarker':
-        this.applyMarkerChanges(this.marker(command.markerId), command.changes)
-        return {}
-      case 'removeEffectMarker': {
-        // On any Map: a Concentrating caster's markers are offered for removal wherever they are (ADR-0029).
-        const map = this.mapOfMarker(command.markerId)
-        if (!map) throw new Error(`No Effect Marker with id ${command.markerId}`)
-        map.markers = map.markers.filter((m) => m.id !== command.markerId)
-        return {}
-      }
+      case 'removeEffectMarker':
+      case 'showInProgressEffectMarker':
+        return applyMarkers(this.ctx, command)
       case 'addToken': {
         const tokenId = this.addToken(command.statBlock, command.tokenImage, command.at, command.offGrid)
         // During Combat it joins at once (ADR-0015), marked new until the DM changes it.
@@ -966,9 +937,6 @@ export class Session {
       case 'updateLairAction':
       case 'removeLairAction':
         return applyCombat(this.ctx, command)
-      case 'showInProgressEffectMarker':
-        this.inProgress = command.inProgress && this.resolveInProgress(command.inProgress)
-        return {}
       case 'ping':
         this.ping(command.target)
         return {}
@@ -1229,7 +1197,7 @@ export class Session {
   private markersPlayersSee(): EffectMarker[] {
     const shown = this.shownMap()
     if (!shown) return (this.deletedShownMarkers ?? []).filter((m) => !m.hiddenFromPlayers)
-    const dragged = shown.id === this.openMapId ? this.inProgress : null
+    const dragged = shown.id === this.openMapId ? this.drag.shown : null
     const markers = shown.markers.map((m) => (m.id === dragged?.id ? dragged : m))
     if (dragged && !shown.markers.some((m) => m.id === dragged.id)) markers.push(dragged)
     return markers.filter((m) => !m.hiddenFromPlayers)
@@ -1239,19 +1207,6 @@ export class Session {
    * The full in-progress Effect Marker, checked like a committed one so players never see one that could not be
    * placed. A new one gets the reserved id `addEffectMarker` will give it (see `reservedMarkerId`).
    */
-  private resolveInProgress(inProgress: InProgressEffectMarker): EffectMarker {
-    if (isMarkerChange(inProgress)) {
-      const marker = structuredClone(this.marker(inProgress.markerId))
-      const { hiddenFromPlayers: _ignored, ...changes } = inProgress.changes as EffectMarkerChanges
-      this.applyMarkerChanges(marker, changes)
-      return marker
-    }
-    const marker = this.newMarker(inProgress.marker.kind)
-    this.applyMarkerChanges(marker, inProgress.marker)
-    this.reservedMarkerId ??= this.newId('marker')
-    marker.id = this.reservedMarkerId
-    return marker
-  }
 
   /** Starts a Ping on the open Map; one on a Token replaces the Ping already running on it. */
   private ping(target: PingTarget) {
@@ -1556,16 +1511,6 @@ export class Session {
     return this.prep.maps.find((m) => m.tokens.some((t) => t.id === id))
   }
 
-  /** The Map an Effect Marker is on. */
-  private mapOfMarker(id: string): MapState | undefined {
-    return this.prep.maps.find((m) => m.markers.some((x) => x.id === id))
-  }
-
-  /** The Effect Markers on every Map. */
-  private allMarkers(): EffectMarker[] {
-    return this.prep.maps.flatMap((m) => m.markers)
-  }
-
   /** A Token's HP: as the DM set it, else its Stat Block's. */
   private tokenHp(t: Token): Hp {
     const fromStatBlock = this.statBlockOf(t).hp
@@ -1682,7 +1627,7 @@ export class Session {
         if (n.kind === 'save') return [{ id: n.id, kind: 'save', combatantName, dc: n.dc }]
         // Effect Markers already removed drop out of the offer, and with none left so does the notice.
         const markers = n.markerIds.flatMap((id) => {
-          const m = this.allMarkers().find((x) => x.id === id)
+          const m = allMarkers(this.prep).find((x) => x.id === id)
           return m ? [{ id: m.id, label: m.label || 'Effect Marker' }] : []
         })
         return markers.length ? [{ id: n.id, kind: 'markers', combatantName, spell: n.spell ?? null, markers }] : []
@@ -1825,84 +1770,15 @@ export class Session {
       this.countMove(token, [from, token.centre])
     }
     if (markerId) {
-      const marker = this.marker(markerId)
+      const marker = markerById(this.ctx, markerId)
       marker.origin = movedKeepingSnap(marker.origin, step, (p) => snapToHalfSquare(p, c))
     }
-  }
-
-  private marker(id: string): EffectMarker {
-    const marker = this.openMapState.markers.find((m) => m.id === id)
-    if (!marker) throw new Error(`No Effect Marker with id ${id}`)
-    return marker
-  }
-
-  /** A marker with every field at its default and no id yet; the caller gives it one once it is valid. */
-  private newMarker(kind: EffectKind): EffectMarker {
-    return { id: '', kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false }
-  }
-
-  private applyMarkerChanges(marker: EffectMarker, changes: EffectMarkerChanges) {
-    const positive = (v: number, what: string) => {
-      if (!(v > 0) || !Number.isFinite(v)) throw new Error(`${what} must be a positive number of feet`)
-      return v
-    }
-    // Origins snap to half-Square points, so odd-Square-wide Lines and cubes cover whole Squares.
-    if (changes.origin) marker.origin = changes.offGrid ? finitePoint(changes.origin) : snapToHalfSquare(changes.origin, this.openMapState.calibration)
-    if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
-    if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
-    if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)
-    if (changes.colour !== undefined) marker.colour = changes.colour
-    if (changes.label !== undefined) marker.label = changes.label
-    if (changes.hiddenFromPlayers !== undefined) marker.hiddenFromPlayers = changes.hiddenFromPlayers
-    if (changes.duration !== undefined) {
-      // The caster stays its caster when the DM later changes how long it lasts.
-      if (changes.duration && changes.duration !== 'instantaneous' && changes.duration.tokenId !== undefined) marker.casterTokenId = changes.duration.tokenId
-      const expiry = this.markerExpiry(changes.duration)
-      if (expiry) marker.expiry = expiry
-      else delete marker.expiry
-    }
-  }
-
-  /** When an Effect Marker with this duration, placed now, ends; null outside Combat or without a duration. */
-  private markerExpiry(duration: EffectDuration | null): EffectMarkerExpiry | null {
-    const combat = this.prep.combat
-    if (!combat || duration === null) return null
-    if (!combat.activeId) return null
-    // Instantaneous: done once the turn it was placed in ends.
-    if (duration === 'instantaneous') return { combatantId: combat.activeId, at: 'end', round: combat.round, instantaneous: true }
-    const caster = duration.tokenId === undefined ? undefined : combatantOfToken(this.ctx, duration.tokenId)
-    return turnBoundary(this.ctx, { combatantId: duration.combatantId ?? caster?.id ?? combat.activeId, at: duration.at ?? 'start', rounds: duration.rounds })
   }
 
   /**
    * After Next turn (`forward`), ends the Conditions and removes the Effect Markers whose duration has run out, and
    * names them in the notice; after Previous turn, brings back those that are no longer due and clears the notice.
    */
-  private stepDurations(combat: Combat, forward: boolean) {
-    const conditions = stepTurnEnds(combat, forward, { live: combat.conditions ?? [], ended: combat.endedConditions ?? [] }, (c) => c.ends)
-    // Effect Markers end on every Map: Combat carries across them (ADR-0029).
-    const markerSteps = this.prep.maps.map((map) => ({ map, step: stepTurnEnds(combat, forward, { live: map.markers, ended: map.endedMarkers ?? [] }, (m) => m.expiry) }))
-    const justEndedMarkers = markerSteps.flatMap(({ step }) => step.justEnded)
-    const marks = stepTurnEnds(combat, forward, { live: combat.concentration ?? [], ended: combat.endedConcentration ?? [] }, (m) => m.ends)
-    setOrUnset(combat, 'conditions', conditions.live)
-    setOrUnset(combat, 'endedConditions', conditions.ended)
-    // A mark brought back by Previous turn never stands beside one the DM set since: that Combatant keeps the newer one.
-    const live = oneMarkEach(marks.live)
-    setOrUnset(combat, 'concentration', live)
-    setOrUnset(combat, 'endedConcentration', marks.ended.filter((m) => !live.includes(m)))
-    for (const mark of marks.justEnded) offerCastMarkers(this.ctx, combat, mark)
-    // A mark brought back takes back the removal offer its ending raised.
-    setOrUnset(combat, 'concentrationNotices', withoutOffersOf(combat.concentrationNotices ?? [], live))
-    for (const { map, step } of markerSteps) {
-      map.markers = step.live
-      setOrUnset(map, 'endedMarkers', step.ended)
-    }
-    // Instantaneous Effect Markers go without a notice.
-    const notice = [...conditions.justEnded, ...marks.justEnded, ...justEndedMarkers.filter((m) => !m.expiry?.instantaneous)].map((x) => x.id)
-    setOrUnset(combat, 'endedNotice', notice)
-    // A drag of a marker that just went is over.
-    if (justEndedMarkers.length) this.inProgress = null
-  }
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
     return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}) }
@@ -2199,12 +2075,6 @@ function viewportView(calibration: Calibration, position: ViewportPosition, disp
     squaresDown,
     mapRect: { ...topLeft, width: squaresAcross * pps, height: squaresDown * pps },
   }
-}
-
-/** A copy of an Off-Grid point, which must still be a real position. */
-function finitePoint(p: Point): Point {
-  if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error('A point must have finite coordinates')
-  return { x: p.x, y: p.y }
 }
 
 /** The Health Description a Token shows as Wounds: none while Healthy. */

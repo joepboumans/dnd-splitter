@@ -281,7 +281,31 @@ export interface SessionContext {
   mapOfToken(id: string): MapState | undefined
   statBlockOf(t: Token): ProjectStatBlock
   tokenHp(t: Token): Hp
-  allMarkers(): EffectMarker[]
   dropForgottenIcon(key: string): void
-  stepDurations(combat: Combat, forward: boolean): void
+  drag: MarkerDrag
+}
+
+/**
+ * The Effect Marker the DM is dragging, as players see it (ADR 0008): transient, kept out of PrepState, Unsent Changes,
+ * the DM Screen model and the saved Project.
+ */
+export interface MarkerDrag {
+  /** The dragged marker as players see it, or null. */
+  shown: EffectMarker | null
+  /**
+   * The id a dragged-out Effect Marker is shown to players with, and that `addEffectMarker` then gives it, so
+   * releasing the drag does not fade it out and back in. Taken from the id counter when first needed; kept until a
+   * marker is placed, so a cancelled drag and the next one share it.
+   */
+  reservedId: string | null
+}
+
+/** The Effect Markers on every Map. */
+export function allMarkers(prep: PrepState): EffectMarker[] {
+  return prep.maps.flatMap((m) => m.markers)
+}
+
+/** The Map an Effect Marker is on. */
+export function mapOfMarker(prep: PrepState, id: string): MapState | undefined {
+  return prep.maps.find((m) => m.markers.some((x) => x.id === id))
 }

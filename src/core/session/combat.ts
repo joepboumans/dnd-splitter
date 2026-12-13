@@ -19,15 +19,16 @@ import {
   refreshAtTurnStart,
   sortByInitiative,
 } from '../combat'
-import { boundaryAfter, type TurnBoundary } from '../turnExpiry'
+import { boundaryAfter, stepTurnEnds, type TurnBoundary } from '../turnExpiry'
 import type { Command, CommandResult, EffectMarkerInput, GroupSpec, LairView, TurnDuration } from '../types'
-import { type Concentration, type ConcentrationNotice, concentrationOf, concentrationSaveDc, withoutSaves } from '../concentration'
+import { type Concentration, type ConcentrationNotice, concentrationOf, concentrationSaveDc, oneMarkEach, withoutOffersOf, withoutSaves } from '../concentration'
 import { type Condition, conditionIconKey, conditionLabel, type CustomCondition, customConditionKey, fiveELabel, isFiveECondition } from '../conditions'
 import { groupMembers, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from '../groups'
 import { moveBlock } from '../dragOrder'
 import type { StatBlock } from '../library'
 import { stepMovement } from '../movement'
-import { type EffectMarker, type LairAction, type Pc, type Token, setOrUnset, type SessionContext } from './state'
+import { type EffectMarker, type LairAction, type Pc, type Token, setOrUnset,
+  allMarkers, type SessionContext } from './state'
 
 export type CombatCommand = Extract<
   Command,
@@ -186,7 +187,7 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
       if (combat.activeId !== before) stepMovement(combat, leaving, activeCombatant(combat), command.type === 'nextTurn')
       // A turn starting gives back its reaction, legendary actions and lair action; stepping back never does.
       if (command.type === 'nextTurn' && combat.activeId !== before) refreshAtTurnStart(activeCombatant(combat))
-      ctx.stepDurations(combat, command.type === 'nextTurn')
+      stepDurations(ctx, combat, command.type === 'nextTurn')
       return {}
     }
     case 'addCondition':
@@ -660,7 +661,7 @@ function endConcentration(ctx: SessionContext, combatantId: string) {
 export function offerCastMarkers(ctx: SessionContext, combat: Combat, mark: Concentration) {
   const notices = withoutSaves(combat.concentrationNotices ?? [], mark.combatantId)
   const c = combat.combatants.find((x) => x.id === mark.combatantId)
-  const markerIds = c?.kind === 'monster' ? ctx.allMarkers().filter((m) => m.casterTokenId === c.tokenId).map((m) => m.id) : []
+  const markerIds = c?.kind === 'monster' ? allMarkers(ctx.prep()).filter((m) => m.casterTokenId === c.tokenId).map((m) => m.id) : []
   if (markerIds.length) notices.push({ id: ctx.newId('notice'), kind: 'markers', combatantId: mark.combatantId, ...(mark.spell ? { spell: mark.spell } : {}), markerIds, markId: mark.id })
   setOrUnset(combat, 'concentrationNotices', notices)
 }
@@ -697,4 +698,30 @@ function lairActionText(name: string, text: string): { name: string; text: strin
 function pcName(name: string): string {
   if (!name.trim()) throw new Error('A PC needs a name')
   return name.trim()
+}
+
+function stepDurations(ctx: SessionContext, combat: Combat, forward: boolean) {
+  const conditions = stepTurnEnds(combat, forward, { live: combat.conditions ?? [], ended: combat.endedConditions ?? [] }, (c) => c.ends)
+  // Effect Markers end on every Map: Combat carries across them (ADR-0029).
+  const markerSteps = ctx.prep().maps.map((map) => ({ map, step: stepTurnEnds(combat, forward, { live: map.markers, ended: map.endedMarkers ?? [] }, (m) => m.expiry) }))
+  const justEndedMarkers = markerSteps.flatMap(({ step }) => step.justEnded)
+  const marks = stepTurnEnds(combat, forward, { live: combat.concentration ?? [], ended: combat.endedConcentration ?? [] }, (m) => m.ends)
+  setOrUnset(combat, 'conditions', conditions.live)
+  setOrUnset(combat, 'endedConditions', conditions.ended)
+  // A mark brought back by Previous turn never stands beside one the DM set since: that Combatant keeps the newer one.
+  const live = oneMarkEach(marks.live)
+  setOrUnset(combat, 'concentration', live)
+  setOrUnset(combat, 'endedConcentration', marks.ended.filter((m) => !live.includes(m)))
+  for (const mark of marks.justEnded) offerCastMarkers(ctx, combat, mark)
+  // A mark brought back takes back the removal offer its ending raised.
+  setOrUnset(combat, 'concentrationNotices', withoutOffersOf(combat.concentrationNotices ?? [], live))
+  for (const { map, step } of markerSteps) {
+    map.markers = step.live
+    setOrUnset(map, 'endedMarkers', step.ended)
+  }
+  // Instantaneous Effect Markers go without a notice.
+  const notice = [...conditions.justEnded, ...marks.justEnded, ...justEndedMarkers.filter((m) => !m.expiry?.instantaneous)].map((x) => x.id)
+  setOrUnset(combat, 'endedNotice', notice)
+  // A drag of a marker that just went is over.
+  if (justEndedMarkers.length) ctx.drag.shown = null
 }

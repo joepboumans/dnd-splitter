@@ -117,7 +117,7 @@ flowchart TB
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
-    session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat.ts handles the Combat Commands"]
+    session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat.ts and markers.ts handle<br/>their areas' Commands"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
     domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip"]
   end
@@ -600,8 +600,9 @@ only stateful object.
 
 - **Entrypoints:** `index.ts` (barrel for main: `Session`, `grid`, `types`, `tableScale`, `mapSize`, `backdrop`,
   `FORMAT_VERSION`), `session/index.ts` (`Session`: dispatch, undo/redo, Send, Revert, `dmModel()`/`playerModel()`,
-  `save()`/`load()`, the Maps of a Project and Move to Map; it hands Combat Commands to `session/combat.ts`, and
-  both share the Project state types in `session/state.ts`; only `session/index.ts` imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
+  `save()`/`load()`, the Maps of a Project and Move to Map; it hands Combat Commands to `session/combat.ts` and
+  Effect Marker Commands to `session/markers.ts`, which share the Project state types in `session/state.ts`; outside
+  `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
   `libraryLairActions`, `open5eWeb` and `tableScale` directly; renderers
   and `shared` import submodules directly.
