@@ -183,7 +183,7 @@ export function lairCanBeAdded(model: DmScreenModel, combat: CombatView): boolea
 /** A "used" tick: a monster's reaction or the Lair's lair action, given back at the start of its turn. */
 export function UsedTick({ label, name, used, onChange }: { label: string; name: string; used: boolean; onChange: (used: boolean) => void }) {
   return (
-    <button className={`used-tick${used ? ' used' : ''}`} aria-pressed={used} aria-label={`${label}: ${name}`} title={`${label}; given back at the start of its turn`} onClick={() => onChange(!used)}>
+    <button className="toggle used-tick" aria-pressed={used} aria-label={`${label}: ${name}`} title={`${label}; given back at the start of its turn`} onClick={() => onChange(!used)}>
       {label === 'Reaction used' ? 'R' : 'Used'}
     </button>
   )
