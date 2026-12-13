@@ -56,7 +56,7 @@ const PAD_SQUARES = 2
  * under the Map) shows its colour and the Grid, under Fog while that Area is hidden. That part is drawn over an extent
  * around the Map (`setExtent`) with distances of its own, so the Fog over the Map keeps its full resolution.
  *
- * The Fog Edge (`setFogEdge`, ADR-0033) is drawn from how far each point is from the nearest one not revealed. Those
+ * The Fog Edge (`setFogEdge`, ADR-0035) is drawn from how far each point is from the nearest one not revealed. Those
  * distances are only worked out when what is revealed changes. The Map edge has none: no distance counts from there.
  * As they are coarser than the screen on a large Map, what is revealed is also drawn pixel for pixel (`drawClips`), and
  * any pixel outside it is under Fog.
