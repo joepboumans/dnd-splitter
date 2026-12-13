@@ -6,7 +6,7 @@ import type { DmScreenModel, FogEdge, FogEdgeStyle } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { ColourField, RangeField } from './fields'
 import { Panel } from './Panel'
-import { UnsentTag } from './panels'
+import { UnsentTag } from './UnsentTag'
 
 const STYLE_NAMES: Record<FogEdgeStyle, string> = { plain: 'Plain', ragged: 'Ragged', curling: 'Curling mist', tendrils: 'Tendrils' }
 

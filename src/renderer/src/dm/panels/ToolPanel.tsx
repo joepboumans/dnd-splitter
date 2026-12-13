@@ -1,0 +1,170 @@
+import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../../core/playerZoom'
+import type { DmScreenModel, Rotation } from '../../../../core/types'
+import type { Dispatch } from '../../../../shared/api'
+import { Panel } from '../Panel'
+import { SIZE_NAMES } from '../StatBlockView'
+import { isFogTool, railToolInfo, type Tool } from '../tools/rail'
+import { FOG_BRUSH_FT, steppedFogBrush } from '../tools/fog'
+import type { ContextPanelProps, DrawTargetInfo } from './ContextPanel'
+import { DrawTarget } from './AreaPanels'
+import { CalibrationOptions, MapPiecesOptions } from './MapPieceOptions'
+
+export function ToolPanel({
+  model,
+  dispatch,
+  tool,
+  selection,
+  setSelection,
+  calibrationPoints,
+  onCalibrated,
+  onAddMapPiece,
+  drawTarget,
+  placing,
+  setTool,
+  fogBrushFt,
+  setFogBrushFt,
+}: ContextPanelProps & { drawTarget: DrawTargetInfo | null }) {
+  const info = railToolInfo(tool)
+  return (
+    <Panel title={info.name} label={`${info.name} options`}>
+      {tool === 'token' && (
+        <p className="small">
+          {placing ? (
+            <>
+              Placing <strong>{placing.statBlock.name}</strong> ({SIZE_NAMES[placing.statBlock.size]})
+            </>
+          ) : (
+            'Pick a Stat Block in the Library to place.'
+          )}
+        </p>
+      )}
+      {isFogTool(tool) ? (
+        <FogOptions tool={tool} dispatch={dispatch} hasClearings={model.clearings.length > 0} setTool={setTool} brushFt={fogBrushFt} setBrushFt={setFogBrushFt} />
+      ) : (
+        <p className="muted small">{info.hint}</p>
+      )}
+      <DrawTarget target={drawTarget} />
+      {tool === 'viewport' && <ViewportRotation model={model} dispatch={dispatch} />}
+      {tool === 'viewport' && <PlayerZoomOptions model={model} dispatch={dispatch} />}
+      {tool === 'pieces' && <MapPiecesOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} onAddMapPiece={onAddMapPiece} />}
+      {tool === 'calibrate' && (
+        <CalibrationOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} points={calibrationPoints} onDone={onCalibrated} />
+      )}
+    </Panel>
+  )
+}
+
+/** The Fog tool's options (ADR-0030): its mode, the brush size, Fog everything and a one-line hint. */
+function FogOptions({
+  tool,
+  dispatch,
+  hasClearings,
+  setTool,
+  brushFt,
+  setBrushFt,
+}: {
+  tool: Tool
+  dispatch: Dispatch
+  /** Fog everything is off when there is nothing to fog. */
+  hasClearings: boolean
+  setTool: (tool: Tool) => void
+  brushFt: number
+  setBrushFt: (ft: number) => void
+}) {
+  const brush = tool === 'fogBrush'
+  return (
+    <>
+      <div className="field">
+        <span>Mode</span>
+        <button aria-pressed={!brush} className={brush ? undefined : 'active'} onClick={() => setTool('fogRectangle')} title="Fog rectangle: snaps to the Grid (F switches)">
+          Rectangle
+        </button>
+        <button aria-pressed={brush} className={brush ? 'active' : undefined} onClick={() => setTool('fogBrush')} title="Fog brush: round and Off-Grid (F switches)">
+          Brush
+        </button>
+      </div>
+      <div className="field">
+        <span>Brush</span>
+        <button aria-label="Smaller brush" disabled={brushFt <= FOG_BRUSH_FT.min} onClick={() => setBrushFt(steppedFogBrush(brushFt, -1))} title="Smaller brush ([)">
+          −
+        </button>
+        <span aria-label="Brush radius">radius {brushFt} ft</span>
+        <button aria-label="Larger brush" disabled={brushFt >= FOG_BRUSH_FT.max} onClick={() => setBrushFt(steppedFogBrush(brushFt, 1))} title="Larger brush (])">
+          +
+        </button>
+      </div>
+      <div className="field">
+        <span />
+        <button disabled={!hasClearings} onClick={() => dispatch({ type: 'fogEverything' })} title="Remove every Clearing on this Map; revealed Areas stay revealed (Ctrl+Z undoes it)">
+          Fog everything
+        </button>
+      </div>
+      <p className="muted small">
+        {brush ? 'Drag to paint Fog away, click for one circle; Shift+drag fogs back.' : 'Drag a rectangle to clear Fog; Shift+drag fogs back.'}
+      </p>
+    </>
+  )
+}
+
+function ViewportRotation({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+  return (
+    <div className="field">
+      <span>Rotation</span>
+      <div className="segmented">
+        {([0, 90, 180, 270] as Rotation[]).map((rotation) => (
+          <button key={rotation} className={model.viewport.rotation === rotation ? 'active' : ''} onClick={() => dispatch({ type: 'rotatePlayerViewport', rotation })}>
+            {rotation}°
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The Player Zoom: a slider on a log scale with a tick at each notch, which it snaps to, plus Table Scale and Fit Map
+ * (ADR 0009).
+ */
+function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+  const { zoom } = model.viewport
+  const { min, fit } = model.playerZoom
+  const zoomed = !isTableScale(zoom)
+  return (
+    <>
+      <div className="field">
+        <span>Player Zoom</span>
+        <input
+          type="range"
+          aria-label="Player Zoom"
+          min={Math.log2(min)}
+          max={Math.log2(MAX_PLAYER_ZOOM)}
+          step="any"
+          list="player-zoom-notches"
+          value={Math.log2(zoom)}
+          onChange={(e) => {
+            const next = snapZoom(2 ** Number(e.target.value))
+            if (next !== zoom) dispatch({ type: 'zoomPlayerViewport', zoom: next })
+          }}
+        />
+        <datalist id="player-zoom-notches">
+          {ZOOM_NOTCHES.filter((n) => n >= min).map((n) => (
+            <option key={n} value={Math.log2(n)} />
+          ))}
+        </datalist>
+        <span className={zoomed ? 'zoom-value zoomed' : 'zoom-value'}>{zoomLabel(zoom)}</span>
+      </div>
+      <div className="field">
+        <span />
+        <button disabled={!zoomed} onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="Back to one Square per inch, for combat (0)">
+          Table Scale
+        </button>
+        <button disabled={fit === null} onClick={() => dispatch({ type: 'fitPlayerViewportToMap' })} title="Show the whole Map on the Player Display">
+          Fit Map
+        </button>
+      </div>
+      <p className="muted small">
+        {zoomed ? 'Not at Table Scale: minis will not match the Squares. Press 0 before combat.' : 'One Square per inch on the glass, for minis.'}
+      </p>
+    </>
+  )
+}
