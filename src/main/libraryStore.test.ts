@@ -179,6 +179,21 @@ describe('LibraryStore', () => {
       expect(existsSync(join(folder, 'images', 'goblin.webp'))).toBe(true)
     })
 
+    it('applies the DM Screen\'s Library edits, answering with the id only for what it made or changed', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+
+      expect(store.apply({ type: 'duplicateStatBlock', statBlockId: 'goblin' })).toBe('goblin-copy')
+      expect(store.apply({ type: 'createSpell', spell: { name: 'Fire Fan', shape: 'cone', size: 15 } })).toBe('fire-fan')
+      expect(store.apply({ type: 'deleteStatBlock', statBlockId: 'goblin' })).toBeNull()
+      expect(store.apply({ type: 'addCustomCondition', entry: { name: 'Hexed' } })).toBeNull()
+
+      expect(store.load()).toMatchObject({ statBlocks: [{ id: 'goblin-copy' }], spells: [{ id: 'fire-fan' }], customConditions: [{ name: 'Hexed' }] })
+      // A message the renderer made up is refused, not guessed at.
+      expect(() => store.apply({ type: 'dropTables' } as never)).toThrow('Unknown Library edit: dropTables')
+      expect(() => store.apply(null as never)).toThrow('Unknown Library edit: undefined')
+    })
+
     it('adds, edits and deletes Spells safely, keeping the Stat Blocks and unknown fields', () => {
       write([goblin], { spells: [{ id: 'mist', name: 'Mist', shape: 'sphere', size: 20, homebrew: true }] })
       const store = new LibraryStore(folder)

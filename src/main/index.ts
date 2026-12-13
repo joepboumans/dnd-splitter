@@ -2,12 +2,12 @@ import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
-import type { ConditionIconTarget } from '../core/conditions'
 import {
   IPC,
   type AppStatus,
   type BytesResponse,
   type DispatchResponse,
+  type LibraryCommand,
   type LibraryEditResponse,
   type LibraryExportResponse,
   type LibraryFilesImportResponse,
@@ -557,26 +557,6 @@ function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
   }
 }
 
-/** Runs a Library change and answers with the Library after it. */
-function libraryChange(run: (store: LibraryStore) => void): Promise<LibraryResponse> {
-  return libraryCall(() => {
-    const store = libraryStore()
-    run(store)
-    return { ok: true, library: store.load() }
-  })()
-}
-
-/** Runs a Library change and answers with the Library after it and the Stat Block it made or changed. */
-function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse {
-  try {
-    const store = libraryStore()
-    const id = run(store)
-    return { ok: true, library: store.load(), id }
-  } catch (error) {
-    return { ok: false, error: (error as Error).message }
-  }
-}
-
 /**
  * On opening a Project (ADR-0025, ADR-0032): its Custom Conditions the Library lacks, with their icons, are added to
  * the Library without asking; then the Library's Condition Icons win over the Project's on this computer. An unusable
@@ -659,72 +639,21 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
-  ipcMain.handle(IPC.createStatBlock, (_event, statBlock: unknown) =>
-    libraryEdit((store) => {
-      const { added, rejected } = store.addStatBlocks([statBlock])
-      if (!added.length) throw new Error(rejected[0]?.message ?? 'The Stat Block was not added')
-      return added[0].id
-    }),
-  )
-  ipcMain.handle(IPC.updateStatBlock, (_event, statBlockId: string, statBlock: unknown) =>
-    libraryEdit((store) => {
-      store.updateStatBlock(statBlockId, statBlock)
-      return statBlockId
-    }),
-  )
-  ipcMain.handle(IPC.duplicateStatBlock, (_event, statBlockId: string) => libraryEdit((store) => store.duplicateStatBlock(statBlockId)))
-  ipcMain.handle(IPC.deleteStatBlock, (_event, statBlockId: string) =>
-    libraryCall(() => {
-      libraryStore().deleteStatBlock(statBlockId)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.createSpell, (_event, spell: unknown) => libraryEdit((store) => store.addSpell(spell)))
-  ipcMain.handle(IPC.updateSpell, (_event, spellId: string, spell: unknown) =>
-    libraryEdit((store) => {
-      store.updateSpell(spellId, spell)
-      return spellId
-    }),
-  )
-  ipcMain.handle(IPC.deleteSpell, (_event, spellId: string) =>
-    libraryCall(() => {
-      libraryStore().deleteSpell(spellId)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.createLairActions, (_event, lairActions: unknown) => libraryEdit((store) => store.addLairActions(lairActions)))
-  ipcMain.handle(IPC.updateLairActions, (_event, id: string, lairActions: unknown) =>
-    libraryEdit((store) => {
-      store.updateLairActions(id, lairActions)
-      return id
-    }),
-  )
-  ipcMain.handle(IPC.deleteLairActions, (_event, id: string) =>
-    libraryCall(() => {
-      libraryStore().deleteLairActions(id)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.saveFeatureTemplate, (_event, index: number | null, entry: unknown) =>
-    libraryCall(() => {
-      libraryStore().saveFeatureTemplate(index, entry)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.deleteFeatureTemplate, (_event, index: number) =>
-    libraryCall(() => {
-      libraryStore().deleteFeatureTemplate(index)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.addCustomCondition, (_event, entry: unknown) => libraryChange((store) => store.addCustomCondition(entry)))
-  ipcMain.handle(IPC.updateCustomCondition, (_event, name: string, description: string) => libraryChange((store) => store.updateCustomCondition(name, description)))
-  ipcMain.handle(IPC.deleteCustomCondition, (_event, name: string) => 
-    libraryChange((store) => {
-      store.deleteCustomCondition(name)
-      session.forgetCustomCondition(String(name))
-    }),
-  )
+  // Every Library edit (ADR-0011). The open Project follows the two that reach it, live on both screens (ADR-0032).
+  ipcMain.handle(IPC.library, (_event, command: LibraryCommand): LibraryResponse | LibraryEditResponse => {
+    try {
+      const store = libraryStore()
+      const id = store.apply(command)
+      if (command.type === 'deleteCustomCondition') session.forgetCustomCondition(String(command.name))
+      if (command.type === 'setConditionIcon') {
+        session.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
+        changed()
+      }
+      return { ok: true, library: store.load(), ...(id === null ? {} : { id }) }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
   ipcMain.handle(IPC.pickConditionIcon, async (): Promise<PickedBytesResponse> => {
     try {
       const picked = await dialog.showOpenDialog(dmWindow!, {
@@ -738,16 +667,6 @@ function registerLibraryIpc() {
       return { ok: false, error: (error as Error).message }
     }
   })
-  // The Library keeps the icon for every Project; the open one draws it at once, live on both screens (ADR-0032).
-  ipcMain.handle(IPC.setConditionIcon, (_event, target: ConditionIconTarget, webp: Uint8Array | null) =>
-    libraryChange((store) => {
-      const image = webp ? new Uint8Array(webp) : null
-      store.setConditionIcon(target, image)
-      session.setConditionIcon(target, image)
-      changed()
-    }),
-  )
-
   ipcMain.handle(IPC.importLibrary, async (event, format: string): Promise<LibraryFilesImportResponse> => {
     try {
       const converter = converterById(format)

@@ -35,7 +35,7 @@ export function LibraryConditionsTab({
     void api.loadLibrary().then((r) => r.ok && onChanged(r.library))
   }, [])
   const remove = async (name: string) => {
-    if (await ask(`Delete the Custom Condition "${name}" from the Library? Chips already on Combatants stay.`, 'Delete')) show(await api.deleteCustomCondition(name))
+    if (await ask(`Delete the Custom Condition "${name}" from the Library? Chips already on Combatants stay.`, 'Delete')) show(await api.library({ type: 'deleteCustomCondition', name }))
   }
 
   return (
@@ -58,7 +58,7 @@ export function LibraryConditionsTab({
                   </button>
                 </td>
                 <td className="reset">
-                  <button className="icon small" aria-label={`Back to built-in for ${fiveELabel(id)}`} title="Back to the built-in icon" disabled={!fiveEIcons[id]} onClick={() => void api.setConditionIcon(target, null).then(show)}>
+                  <button className="icon small" aria-label={`Back to built-in for ${fiveELabel(id)}`} title="Back to the built-in icon" disabled={!fiveEIcons[id]} onClick={() => void api.library({ type: 'setConditionIcon', target, webp: null }).then(show)}>
                     <RotateCcw size={12} />
                   </button>
                 </td>
@@ -89,7 +89,7 @@ export function LibraryConditionsTab({
                   </button>
                 </td>
                 <td className="reset">
-                  <button className="icon small" aria-label={`Remove the icon of ${s.name}`} title="Show its two letters again" disabled={!s.icon} onClick={() => void api.setConditionIcon(target, null).then(show)}>
+                  <button className="icon small" aria-label={`Remove the icon of ${s.name}`} title="Show its two letters again" disabled={!s.icon} onClick={() => void api.library({ type: 'setConditionIcon', target, webp: null }).then(show)}>
                     <RotateCcw size={12} />
                   </button>
                 </td>
@@ -110,7 +110,7 @@ export function LibraryConditionsTab({
 /** A Custom Condition's description, saved on Enter or on leaving the field when it changed. */
 function DescriptionField({ condition: s, onSaved }: { condition: CustomCondition; onSaved: (r: LibraryResponse) => void }) {
   const [draft, setDraft] = useState(s.description ?? '')
-  const save = () => draft !== (s.description ?? '') && void api.updateCustomCondition(s.name, draft).then(onSaved)
+  const save = () => draft !== (s.description ?? '') && void api.library({ type: 'updateCustomCondition', name: s.name, description: draft }).then(onSaved)
   return (
     <input
       value={draft}
@@ -135,7 +135,7 @@ async function uploadIcon(target: ConditionIconTarget): Promise<LibraryResponse 
   if (!picked.ok) return picked
   if (!picked.bytes) return null
   try {
-    return await api.setConditionIcon(target, await prepareConditionIcon(picked.bytes))
+    return await api.library({ type: 'setConditionIcon', target, webp: await prepareConditionIcon(picked.bytes) })
   } catch (error) {
     return { ok: false, error: (error as Error).message }
   }

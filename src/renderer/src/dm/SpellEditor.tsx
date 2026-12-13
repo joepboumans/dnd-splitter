@@ -43,7 +43,7 @@ export function SpellEditor({
     setBusy(true)
     setSaveError(null)
     try {
-      const response = spell && !builtIn ? await api.updateSpell(spell.id, result.spell) : await api.createSpell(result.spell)
+      const response = spell && !builtIn ? await api.library({ type: 'updateSpell', spellId: spell.id, spell: result.spell }) : await api.library({ type: 'createSpell', spell: result.spell })
       if (!response.ok) throw new Error(response.error)
       onSaved(response.library, response.id)
     } catch (error) {

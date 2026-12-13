@@ -124,7 +124,7 @@ export function LibrarySpellsTab({
           spell={selected}
           onEdit={() => setEditing(selected.id)}
           onDelete={() =>
-            void api.deleteSpell(selected.id).then((r) => {
+            void api.library({ type: 'deleteSpell', spellId: selected.id }).then((r) => {
               if (r.ok) afterEdit(r.library, null)
               else onError(r.error)
             })

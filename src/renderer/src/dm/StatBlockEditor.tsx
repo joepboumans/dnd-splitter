@@ -85,7 +85,7 @@ export function StatBlockEditor({
     setBusy(true)
     setSaveError(null)
     try {
-      const response = statBlock ? await api.updateStatBlock(statBlock.id, result.statBlock) : await api.createStatBlock(result.statBlock)
+      const response = statBlock ? await api.library({ type: 'updateStatBlock', statBlockId: statBlock.id, statBlock: result.statBlock }) : await api.library({ type: 'createStatBlock', statBlock: result.statBlock })
       if (!response.ok) throw new Error(response.error)
       let library = response.library
       if (picked) {
@@ -188,7 +188,7 @@ export function StatBlockEditor({
                 setPicking(null)
               }}
               onSaveTemplate={async (template) => {
-                const response = await api.saveFeatureTemplate(null, template)
+                const response = await api.library({ type: 'saveFeatureTemplate', index: null, entry: template })
                 if (!response.ok) return response.error
                 onLibraryChange(response.library)
                 return null
