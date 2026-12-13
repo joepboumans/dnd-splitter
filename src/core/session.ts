@@ -175,103 +175,120 @@ interface ViewportPosition {
 }
 
 /**
- * Commands after which an in-progress Effect Marker is out of date: they commit or discard the drag, or change which
- * Effect Markers exist. Clearing it here, rather than waiting for the DM Screen to say so, means a commit and its
- * "stop showing the drag" can never reach the Player Screen in the wrong order. It is cleared only once the command
- * has succeeded: a refused commit changes nothing, and the DM Screen then cancels the drag itself.
+ * How Session treats each Command. A Record, so a new Command does not compile until it says how it is handled here.
+ *
+ * `undo`: whether it is a prep edit that goes through undo/redo, and which Map its undo step touches:
+ * - `none`: not undoable.
+ * - `openMap`: the open Map.
+ * - `project`: a Project part (Combat, PCs, lair actions, the Map list), so undoing it leaves the open Map open.
+ * - `itsMap`: a Map the command names or finds, which may not be the open one (see `touchedMap`).
+ *
+ * `endsMarkerDrag`: an in-progress Effect Marker is out of date afterwards: the command commits or discards the drag,
+ * or changes which Effect Markers exist. Clearing it here, rather than waiting for the DM Screen to say so, means a
+ * commit and its "stop showing the drag" can never reach the Player Screen in the wrong order. It is cleared only once
+ * the command has succeeded: a refused commit changes nothing, and the DM Screen then cancels the drag itself.
  */
-const ENDS_EFFECT_MARKER_DRAG = new Set<Command['type']>([
-  'addEffectMarker',
-  'updateEffectMarker',
-  'nudge',
-  'removeEffectMarker',
-  'undo',
-  'redo',
-  'importImageMap',
-  'importDd2vtt',
-  'blackOutPlayerScreen',
-  'addMap',
-  'removeMap',
-  'openMap',
-])
+interface CommandTraits {
+  undo: 'none' | 'openMap' | 'project' | 'itsMap'
+  endsMarkerDrag?: true
+}
 
-/** Commands that are prep edits and so go through undo/redo. */
-const PREP_EDITS = new Set<Command['type']>([
-  'addClearingStroke',
-  'fogEverything',
-  'setFogEdge',
-  'addMap',
-  'renameMap',
-  'reorderMaps',
-  'removeMap',
-  'addMapPiece',
-  'moveMapPiece',
-  'turnMapPiece',
-  'reorderMapPiece',
-  'removeMapPiece',
-  'setCalibration',
-  'calibrateFromCorners',
-  'calibrateFromMapSize',
-  'addArea',
-  'renameArea',
-  'removeArea',
-  'setAreaInverse',
-  'addShape',
-  'replaceShape',
-  'moveShapeCorner',
-  'removeShape',
-  'addEffectMarker',
-  'updateEffectMarker',
-  'removeEffectMarker',
-  'setBackdropColour',
-  'resetBackdropColour',
-  'addToken',
-  'moveToken',
-  'moveTokenAlongPath',
-  'moveTokenToMap',
-  'nudge',
-  'updateToken',
-  'removeToken',
+const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
+  importImageMap: { undo: 'none', endsMarkerDrag: true },
+  importDd2vtt: { undo: 'none', endsMarkerDrag: true },
+  addMap: { undo: 'itsMap', endsMarkerDrag: true },
+  renameMap: { undo: 'project' },
+  reorderMaps: { undo: 'project' },
+  removeMap: { undo: 'itsMap', endsMarkerDrag: true },
+  openMap: { undo: 'none', endsMarkerDrag: true },
+  addMapPiece: { undo: 'openMap' },
+  moveMapPiece: { undo: 'openMap' },
+  turnMapPiece: { undo: 'openMap' },
+  reorderMapPiece: { undo: 'openMap' },
+  removeMapPiece: { undo: 'openMap' },
+  setCalibration: { undo: 'openMap' },
+  calibrateFromCorners: { undo: 'openMap' },
+  calibrateFromMapSize: { undo: 'openMap' },
+  addArea: { undo: 'openMap' },
+  renameArea: { undo: 'openMap' },
+  removeArea: { undo: 'openMap' },
+  setAreaInverse: { undo: 'openMap' },
+  addShape: { undo: 'openMap' },
+  replaceShape: { undo: 'openMap' },
+  moveShapeCorner: { undo: 'openMap' },
+  removeShape: { undo: 'openMap' },
+  setRevealed: { undo: 'none' },
+  addClearingStroke: { undo: 'openMap' },
+  fogEverything: { undo: 'openMap' },
+  setFogEdge: { undo: 'openMap' },
+  addEffectMarker: { undo: 'openMap', endsMarkerDrag: true },
+  updateEffectMarker: { undo: 'openMap', endsMarkerDrag: true },
+  removeEffectMarker: { undo: 'itsMap', endsMarkerDrag: true },
+  showInProgressEffectMarker: { undo: 'none' },
+  ping: { undo: 'none' },
+  addToken: { undo: 'openMap' },
+  moveToken: { undo: 'openMap' },
+  moveTokenAlongPath: { undo: 'openMap' },
+  moveTokenToMap: { undo: 'itsMap' },
+  nudge: { undo: 'openMap', endsMarkerDrag: true },
+  updateToken: { undo: 'openMap' },
+  removeToken: { undo: 'openMap' },
+  movePlayerViewport: { undo: 'none' },
+  rotatePlayerViewport: { undo: 'none' },
+  centrePlayerViewport: { undo: 'none' },
+  zoomPlayerViewport: { undo: 'none' },
+  fitPlayerViewportToMap: { undo: 'none' },
+  setDisplay: { undo: 'none' },
+  setGridOverlay: { undo: 'none' },
+  addRecentSpell: { undo: 'none' },
+  setBackdropColour: { undo: 'openMap' },
+  resetBackdropColour: { undo: 'openMap' },
+  provideMapPixels: { undo: 'none' },
   // Combat (ADR-0013): every tracker change shares the one Undo history.
-  'startCombat',
-  'endCombat',
-  'addToCombat',
-  'removeCombatant',
-  'setInitiative',
-  'moveCombatant',
-  'moveGroup',
-  'nextTurn',
-  'previousTurn',
-  'groupCombatants',
-  'joinGroup',
-  'leaveGroup',
-  'ungroup',
-  'renameGroup',
-  'changeHp',
-  'setHp',
-  'setHealthHidden',
-  'setFriendly',
-  'setGroupFriendly',
-  'addPc',
-  'renamePc',
-  'setPcColour',
-  'removePc',
-  'setReactionUsed',
-  'setLegendaryActionsUsed',
-  'setLairUsed',
-  'addLairAction',
-  'addLairActions',
-  'updateLairAction',
-  'removeLairAction',
-  'addCondition',
-  'removeCondition',
-  'setConditionDuration',
-  'setConcentration',
-  'clearConcentration',
-  'setConcentrationDuration',
-  'loseConcentration',
-  'dismissConcentrationNotice',
-])
+  startCombat: { undo: 'project' },
+  endCombat: { undo: 'project' },
+  addToCombat: { undo: 'project' },
+  removeCombatant: { undo: 'project' },
+  setInitiative: { undo: 'project' },
+  moveCombatant: { undo: 'project' },
+  moveGroup: { undo: 'project' },
+  nextTurn: { undo: 'project' },
+  previousTurn: { undo: 'project' },
+  groupCombatants: { undo: 'project' },
+  joinGroup: { undo: 'project' },
+  leaveGroup: { undo: 'project' },
+  ungroup: { undo: 'project' },
+  renameGroup: { undo: 'project' },
+  changeHp: { undo: 'itsMap' },
+  setHp: { undo: 'itsMap' },
+  setHealthHidden: { undo: 'project' },
+  setFriendly: { undo: 'project' },
+  setGroupFriendly: { undo: 'project' },
+  addPc: { undo: 'project' },
+  renamePc: { undo: 'project' },
+  setPcColour: { undo: 'project' },
+  removePc: { undo: 'project' },
+  setReactionUsed: { undo: 'project' },
+  setLegendaryActionsUsed: { undo: 'project' },
+  setLairUsed: { undo: 'project' },
+  addLairAction: { undo: 'project' },
+  addLairActions: { undo: 'project' },
+  updateLairAction: { undo: 'project' },
+  removeLairAction: { undo: 'project' },
+  addCondition: { undo: 'project' },
+  removeCondition: { undo: 'project' },
+  setConditionDuration: { undo: 'project' },
+  setConcentration: { undo: 'project' },
+  clearConcentration: { undo: 'project' },
+  setConcentrationDuration: { undo: 'project' },
+  loseConcentration: { undo: 'project' },
+  dismissConcentrationNotice: { undo: 'project' },
+  send: { undo: 'none' },
+  blackOutPlayerScreen: { undo: 'none', endsMarkerDrag: true },
+  revert: { undo: 'none' },
+  undo: { undo: 'none', endsMarkerDrag: true },
+  redo: { undo: 'none', endsMarkerDrag: true },
+}
 
 export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
 
@@ -474,51 +491,6 @@ const rollD20 = () => 1 + Math.floor(Math.random() * 20)
 /** The id of the blank Map a Project holds before its first import. */
 const BLANK_MAP_ID = ''
 
-/**
- * Commands on the Project's own parts (Combat, PCs, lair actions): their undo steps touch no Map, so undoing them
- * leaves the open Map open. HP changes touch the Map of their Token instead (see `touchedMap`).
- */
-const PROJECT_EDITS = new Set<Command['type']>([
-  'startCombat',
-  'endCombat',
-  'addToCombat',
-  'removeCombatant',
-  'setInitiative',
-  'moveCombatant',
-  'moveGroup',
-  'nextTurn',
-  'previousTurn',
-  'groupCombatants',
-  'joinGroup',
-  'leaveGroup',
-  'ungroup',
-  'renameGroup',
-  'setHealthHidden',
-  'setFriendly',
-  'setGroupFriendly',
-  'addPc',
-  'renamePc',
-  'setPcColour',
-  'removePc',
-  'setReactionUsed',
-  'setLegendaryActionsUsed',
-  'setLairUsed',
-  'addLairAction',
-  'addLairActions',
-  'updateLairAction',
-  'removeLairAction',
-  'addCondition',
-  'removeCondition',
-  'setConditionDuration',
-  'setConcentration',
-  'clearConcentration',
-  'setConcentrationDuration',
-  'loseConcentration',
-  'dismissConcentrationNotice',
-  'renameMap',
-  'reorderMaps',
-])
-
 export class Session {
   private readonly rollD20: () => number
 
@@ -661,7 +633,7 @@ export class Session {
     const result = this.run(command, continuesRun)
     this.keepDeletedShownMarkers(shownBefore)
     this.nudgeRun = run
-    if (ENDS_EFFECT_MARKER_DRAG.has(command.type)) this.inProgress = null
+    if (COMMAND_TRAITS[command.type].endsMarkerDrag) this.inProgress = null
     this.markShownCards()
     return result
   }
@@ -676,7 +648,7 @@ export class Session {
       (input.type === 'importImageMap' || input.type === 'importDd2vtt') && this.hasMaps()
         ? { type: 'addMap', bytes: input.bytes, format: input.type === 'importDd2vtt' ? 'dd2vtt' : 'image', ...(input.name !== undefined ? { name: input.name } : {}) }
         : input
-    if (!PREP_EDITS.has(command.type)) return this.apply(command)
+    if (COMMAND_TRAITS[command.type].undo === 'none') return this.apply(command)
     // A Fog Edge that stays what it is makes no undo step, so Redo is kept.
     if (command.type === 'setFogEdge' && sameJson(changedFogEdge(this.openFogEdge, command.changes), this.openFogEdge)) return {}
 
@@ -703,7 +675,7 @@ export class Session {
     // Move to Map touches both Maps; undoing it opens the one the Token left.
     if (command.type === 'changeHp' || command.type === 'setHp' || command.type === 'moveTokenToMap') return this.mapOfToken(command.tokenId)?.id ?? null
     if (command.type === 'removeEffectMarker') return this.mapOfMarker(command.markerId)?.id ?? this.openMapId
-    return PROJECT_EDITS.has(command.type) ? null : this.openMapId
+    return COMMAND_TRAITS[command.type].undo === 'project' ? null : this.openMapId
   }
 
   /** A monster that joined by itself (ADR-0015) stops being marked new once the DM changes it or its Token. */
