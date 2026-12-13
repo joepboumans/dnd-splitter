@@ -90,3 +90,9 @@ function segmentCrossing(a: Point, b: Point, c: Point, d: Point): number | null 
   const u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / denominator
   return t > 0 && t < 1 && u >= 0 && u <= 1 ? t : null
 }
+
+/** A copy of an Off-Grid point, which must still be a real position. */
+export function finitePoint(p: Point): Point {
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error('A point must have finite coordinates')
+  return { x: p.x, y: p.y }
+}
