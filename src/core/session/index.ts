@@ -1129,11 +1129,6 @@ export class Session {
     return markers.filter((m) => !m.hiddenFromPlayers)
   }
 
-  /**
-   * The full in-progress Effect Marker, checked like a committed one so players never see one that could not be
-   * placed. A new one gets the reserved id `addEffectMarker` will give it (see `reservedMarkerId`).
-   */
-
   /** Starts a Ping on the open Map; one on a Token replaces the Ping already running on it. */
   private ping(target: PingTarget) {
     let own: PingTarget
@@ -1567,21 +1562,6 @@ export class Session {
       return icon ? { ...view, icon } : view
     })
   }
-
-  /**
-   * Moves a Token through `waypoints` and keeps the Path (ADR-0026). A Token on the Grid stays on it, each waypoint
-   * snapped as a placed Token; an Off-Grid one's waypoints stay as given.
-   */
-
-  /**
-   * Adds a move through `points` to the movement this turn of the Token's monster Combatant (ADR-0026), if it is that
-   * Combatant's turn or its Group's: measured on the Grid, carrying the diagonal parity on, unless a point is Off-Grid.
-   */
-
-  /**
-   * After Next turn (`forward`), ends the Conditions and removes the Effect Markers whose duration has run out, and
-   * names them in the notice; after Previous turn, brings back those that are no longer due and clears the notice.
-   */
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
     return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}) }

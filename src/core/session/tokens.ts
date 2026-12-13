@@ -115,6 +115,10 @@ function keepStatBlockCopy(ctx: SessionContext, copy: ProjectStatBlock): string 
   }
 }
 
+/**
+ * Moves a Token through `waypoints` and keeps the Path (ADR-0026). A Token on the Grid stays on it, each waypoint
+ * snapped as a placed Token; an Off-Grid one's waypoints stay as given.
+ */
 function moveAlongPath(ctx: SessionContext, token: Token, waypoints: Point[]) {
   const c = ctx.openMap().calibration
   const onGrid = isOnGrid(token.centre, token.size, c)
@@ -129,6 +133,10 @@ function moveAlongPath(ctx: SessionContext, token: Token, waypoints: Point[]) {
   countMove(ctx, token, path)
 }
 
+/**
+ * Adds a move through `points` to the movement this turn of the Token's monster Combatant (ADR-0026), if it is that
+ * Combatant's turn or its Group's: measured on the Grid, carrying the diagonal parity on, unless a point is Off-Grid.
+ */
 function countMove(ctx: SessionContext, token: Token, points: Point[]) {
   const c = combatantOfToken(ctx, token.id)
   if (!c || !takingTurn(requireCombat(ctx), c)) return

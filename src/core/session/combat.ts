@@ -711,6 +711,10 @@ function pcName(name: string): string {
   return name.trim()
 }
 
+/**
+ * After Next turn (`forward`), ends the Conditions and removes the Effect Markers whose duration has run out, and
+ * names them in the notice; after Previous turn, brings back those that are no longer due and clears the notice.
+ */
 function stepDurations(ctx: SessionContext, combat: Combat, forward: boolean) {
   const conditions = stepTurnEnds(combat, forward, { live: combat.conditions ?? [], ended: combat.endedConditions ?? [] }, (c) => c.ends)
   // Effect Markers end on every Map: Combat carries across them (ADR-0029).
