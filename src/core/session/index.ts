@@ -1,6 +1,6 @@
 import { activeCombatant, type Combat, type Combatant, DEFAULT_PC_COLOUR, type HealthDescription, healthDescription, type Hp, LAIR_NAME } from '../combat'
 import { addEdgeSums, emptyEdgeSums, isBackdropColour, sumsColour } from '../backdrop'
-import { addMove, takingTurn } from '../movement'
+import { takingTurn } from '../movement'
 import type {
   AreaView,
   Calibration,
@@ -35,7 +35,6 @@ import type {
   StripCombatantView,
   StripConditionView,
   StripGroupView,
-  TokenChanges,
   TokenConditionMark,
   TokenView,
   TurnOrderStripView,
@@ -61,10 +60,10 @@ import {
 } from '../conditions'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from '../playerZoom'
 import { concentrationLabel, concentrationOf } from '../concentration'
-import { contentId, mapImageId } from '../contentId'
-import { DEFAULT_TOKEN_COLOUR, isOnGrid, snapTokenCentre, tokenClearOfFog, tokenLabel, tokenSquares } from '../tokens'
+import { mapImageId } from '../contentId'
+import { snapTokenCentre, tokenClearOfFog, tokenSquares } from '../tokens'
 import { effectMarkerView } from '../effectMarkers'
-import { fromSquares, normaliseCalibration, snapToGrid, snapToHalfSquare, type SquarePosition, toSquares } from '../grid'
+import { fromSquares, normaliseCalibration, snapToGrid, type SquarePosition, toSquares } from '../grid'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect } from '../mapPieces'
 import { groupMembers, groupSummary } from '../groups'
 import { isWebp, readImageInfo } from '../imageInfo'
@@ -72,45 +71,47 @@ import { parseDd2vtt } from '../dd2vtt'
 import { PingList, pointClearOfFog } from '../ping'
 import { pixelsPerInch } from '../tableScale'
 import { readProjectFile, writeProjectFile } from '../projectFile'
-import type { StatBlock } from '../library'
 import { type TurnBoundary, turnsLeft } from '../turnExpiry'
 import { STRIP_EDGES, stripEdgeOf } from '../turnOrderStrip'
 import { STRIP_SIZES } from '../stripSize'
 import { withRecentSpell } from '../spells'
 import {
-  addToCombat,
   applyCombat,
   combatantOfToken,
   dropCombatantsWithoutTokens,
   lairGroups,
   legendaryPerRound,
   pcById,
-  requireCombat,
   statBlockOfCombatant,
 } from './combat'
 import { finitePoint } from '../geometry'
-import { applyMarkers, markerById } from './markers'
+import { applyMarkers } from './markers'
+import { applyTokens, tokenById } from './tokens'
 import {
+  allMarkers,
+  anyToken,
   type Area,
   type EffectMarker,
   type HistoryStep,
   type LiveState,
   type MapLive,
+  mapOfMarker,
+  mapOfToken,
   type MapPiece,
   type MapState,
+  type MarkerDrag,
   type PrepState,
   type ProjectStatBlock,
   type SavedMapLive,
   type SavedState,
   type SentState,
+  type SessionContext,
   type Shape,
+  statBlockOf,
   type StoredMapImage,
   type Token,
+  tokenHp,
   type ViewportPosition,
-  allMarkers,
-  mapOfMarker,
-  type MarkerDrag,
-  type SessionContext,
 } from './state'
 
 export const DEFAULT_DISPLAY: DisplaySettings = { diagonalCm: 58, widthPx: 1920, heightPx: 1080 }
@@ -256,20 +257,6 @@ export class Session {
   /** The Effect Marker drag players see (see `MarkerDrag`). Declared before `ctx`, which hands it on. */
   private readonly drag: MarkerDrag = { shown: null, reservedId: null }
 
-  /** What the area files may use of Session (ADR-0034). */
-  private readonly ctx: SessionContext = {
-    prep: () => this.prep,
-    openMap: () => this.openMapState,
-    newId: (prefix) => this.newId(prefix),
-    rollD20: () => this.rollD20(),
-    anyToken: (id) => this.anyToken(id),
-    mapOfToken: (id) => this.mapOfToken(id),
-    statBlockOf: (t) => this.statBlockOf(t),
-    tokenHp: (t) => this.tokenHp(t),
-    dropForgottenIcon: (key) => this.dropForgottenIcon(key),
-    drag: this.drag,
-  }
-
   constructor(options: SessionOptions = {}) {
     this.rollD20 = options.rollD20 ?? rollD20
     this.now = options.now ?? Date.now
@@ -306,14 +293,14 @@ export class Session {
    * only ever added to while the Project is open, so undo can always bring back a Token's image. Saving drops the
    * unused ones.
    */
-  private tokenImages = new Map<string, Uint8Array>()
+  private readonly tokenImages = new Map<string, Uint8Array>()
   /**
    * The Stat Block copies Tokens were placed with, by copy id, a content hash, one pool for every Map: Tokens placed
    * from the same unchanged Stat Block share one copy, and editing it in the Library makes a new copy for the Tokens
    * placed after. Kept out of PrepState for the same reason as `tokenImages`: undo never loses the Stat Block of a
    * Token that Revert or redo can bring back.
    */
-  private statBlocks = new Map<string, ProjectStatBlock>()
+  private readonly statBlocks = new Map<string, ProjectStatBlock>()
   /**
    * Uploaded Condition Icons (ADR-0032): their 128 px WebP bytes by id, and the icon each target uses, by
    * `conditionIconKey`: the Library's on this computer, which win, and the opened Project's own. Never changed by undo;
@@ -333,6 +320,18 @@ export class Session {
   private redoStack: HistoryStep[] = []
   /** The selection the last command nudged, while a run of arrow-key moves goes on; any other command ends the run. */
   private nudgeRun: string | null = null
+
+  /** What the area files may use of Session (ADR-0034). Declared after the fields it hands on. */
+  private readonly ctx: SessionContext = {
+    prep: () => this.prep,
+    openMap: () => this.openMapState,
+    newId: (prefix) => this.newId(prefix),
+    rollD20: () => this.rollD20(),
+    dropForgottenIcon: (key) => this.dropForgottenIcon(key),
+    drag: this.drag,
+    statBlocks: this.statBlocks,
+    tokenImages: this.tokenImages,
+  }
 
   /** The open Map's state (ADR-0029): its Map Pieces, Areas, Tokens and Effect Markers. */
   private get openMapState(): MapState {
@@ -436,7 +435,7 @@ export class Session {
   private touchedMap(command: Command): string | null {
     if (command.type === 'removeMap') return command.mapId
     // Move to Map touches both Maps; undoing it opens the one the Token left.
-    if (command.type === 'changeHp' || command.type === 'setHp' || command.type === 'moveTokenToMap') return this.mapOfToken(command.tokenId)?.id ?? null
+    if (command.type === 'changeHp' || command.type === 'setHp' || command.type === 'moveTokenToMap') return mapOfToken(this.prep, command.tokenId)?.id ?? null
     if (command.type === 'removeEffectMarker') return mapOfMarker(this.prep, command.markerId)?.id ?? this.openMapId
     return COMMAND_TRAITS[command.type].undo === 'project' ? null : this.openMapId
   }
@@ -571,8 +570,8 @@ export class Session {
     session.display = Number.isFinite(iconSize) ? { ...display, conditionIconSize: clampConditionIconSize(iconSize!) } : display
     session.dmGridOverlay = state.dmGridOverlay
     session.idCounter = state.idCounter
-    session.tokenImages = new Map(Object.entries(tokenImages))
-    session.statBlocks = new Map(Object.entries(state.statBlocks))
+    for (const [id, bytes] of Object.entries(tokenImages)) session.tokenImages.set(id, bytes)
+    for (const [id, statBlock] of Object.entries(state.statBlocks)) session.statBlocks.set(id, statBlock)
     session.recentSpells = [...state.recentSpells]
     // An icon whose image is missing from the file falls back to the built-in icon or the two letters.
     for (const { target, icon } of conditionIconTargets(state.customConditions, state.fiveEIcons)) {
@@ -860,43 +859,15 @@ export class Session {
       case 'removeEffectMarker':
       case 'showInProgressEffectMarker':
         return applyMarkers(this.ctx, command)
-      case 'addToken': {
-        const tokenId = this.addToken(command.statBlock, command.tokenImage, command.at, command.offGrid)
-        // During Combat it joins at once (ADR-0015), marked new until the DM changes it.
-        const combat = this.prep.combat
-        if (combat) {
-          addToCombat(this.ctx, combat, [tokenId], [])
-          const joined = combat.combatants.find((c) => c.kind === 'monster' && c.tokenId === tokenId)
-          if (joined?.kind === 'monster') joined.isNew = true
-        }
-        return { createdId: tokenId }
-      }
-      case 'moveToken': {
-        const token = this.token(command.tokenId)
-        const from = token.centre
-        token.centre = command.offGrid ? finitePoint(command.to) : snapTokenCentre(command.to, token.size, this.openMapState.calibration)
-        delete token.path
-        // A drag counts as the shortest Square route from where it started (ADR-0026).
-        this.countMove(token, [from, token.centre])
-        return {}
-      }
+      case 'addToken':
+      case 'moveToken':
       case 'moveTokenAlongPath':
-        this.moveAlongPath(this.token(command.tokenId), command.waypoints)
-        return {}
+      case 'nudge':
+      case 'updateToken':
+      case 'removeToken':
+        return applyTokens(this.ctx, command)
       case 'moveTokenToMap':
         this.moveTokenToMap(command.tokenId, command.mapId)
-        return {}
-      case 'nudge':
-        this.nudge(command.tokenIds, command.markerId ?? null, command.by)
-        return {}
-      case 'updateToken':
-        applyTokenChanges(this.token(command.tokenId), command.changes)
-        return {}
-      case 'removeToken':
-        this.token(command.tokenId)
-        this.openMapState.tokens = this.openMapState.tokens.filter((t) => t.id !== command.tokenId)
-        dropCombatantsWithoutTokens(this.ctx)
-        delete this.openMapState.tokenHp[command.tokenId]
         return {}
       case 'startCombat':
       case 'endCombat':
@@ -1165,7 +1136,7 @@ export class Session {
     const active = activeCombatant(combat)
     const seen = combat.combatants.filter((c) => c.kind !== 'monster' || shown.has(c.id))
     // Drawn as Sent, like the Map: a monster by the Token Label players last saw.
-    const names = new Map(seen.map((c) => [c.id, c.kind === 'monster' ? (sent.get(c.tokenId)?.label ?? this.anyToken(c.tokenId).label) : this.combatantFacts(c).name]))
+    const names = new Map(seen.map((c) => [c.id, c.kind === 'monster' ? (sent.get(c.tokenId)?.label ?? anyToken(this.prep, c.tokenId).label) : this.combatantFacts(c).name]))
     const groupOf = (id: string) => {
       const c = combat.combatants.find((x) => x.id === id)
       return (c?.kind === 'monster' && c.groupId) || null
@@ -1212,7 +1183,7 @@ export class Session {
   private ping(target: PingTarget) {
     let own: PingTarget
     if ('tokenId' in target) {
-      this.token(target.tokenId)
+      tokenById(this.ctx, target.tokenId)
       own = { tokenId: target.tokenId }
     } else {
       if (!Number.isFinite(target.point.x) || !Number.isFinite(target.point.y)) throw new Error('Not a Map point')
@@ -1362,8 +1333,8 @@ export class Session {
     this.openMapId = imageId
     this.shownMapId = null
     this.mapLive = new Map([[imageId, newLive()]])
-    this.statBlocks = new Map()
-    this.tokenImages = new Map()
+    this.statBlocks.clear()
+    this.tokenImages.clear()
     this.recentSpells = []
     this.undoStack = []
     this.redoStack = []
@@ -1492,38 +1463,6 @@ export class Session {
     return index
   }
 
-  /** A Token on the open Map, which Map-level commands act on. */
-  private token(id: string): Token {
-    const token = this.openMapState.tokens.find((t) => t.id === id)
-    if (!token) throw new Error(`No Token with id ${id}`)
-    return token
-  }
-
-  /** A Token on any Map: Combat carries across Maps, so a Combatant's Token may be on another (ADR-0029). */
-  private anyToken(id: string): Token {
-    const token = this.mapOfToken(id)?.tokens.find((t) => t.id === id)
-    if (!token) throw new Error(`No Token with id ${id}`)
-    return token
-  }
-
-  /** The Map a Token is on. */
-  private mapOfToken(id: string): MapState | undefined {
-    return this.prep.maps.find((m) => m.tokens.some((t) => t.id === id))
-  }
-
-  /** A Token's HP: as the DM set it, else its Stat Block's. */
-  private tokenHp(t: Token): Hp {
-    const fromStatBlock = this.statBlockOf(t).hp
-    return this.mapOfToken(t.id)?.tokenHp[t.id] ?? { current: fromStatBlock, max: fromStatBlock, temp: 0 }
-  }
-
-  private statBlockOf(t: Token): ProjectStatBlock {
-    // Every Token's copy is kept while the Project is open, and loading checks the file has it.
-    const statBlock = this.statBlocks.get(t.statBlockCopyId)
-    if (!statBlock) throw new Error(`No Stat Block for the Token ${t.name}`)
-    return statBlock
-  }
-
   private concentrationView(combat: Combat, combatantId: string): ConcentrationView | null {
     const mark = concentrationOf(combat, combatantId)
     if (!mark) return null
@@ -1559,8 +1498,8 @@ export class Session {
    */
   private combatantFacts(c: Combatant): { name: string; token: Token | null; hp: Hp | null; health: HealthDescription | null; dead: boolean } {
     if (c.kind !== 'monster') return { name: c.kind === 'pc' ? pcById(this.ctx, c.pcId).name : LAIR_NAME, token: null, hp: null, health: null, dead: false }
-    const token = this.anyToken(c.tokenId)
-    const hp = this.tokenHp(token)
+    const token = anyToken(this.prep, c.tokenId)
+    const hp = tokenHp(this.ctx, token)
     const health = healthDescription(hp)
     return { name: token.name, token, hp, health, dead: health === 'Dead' }
   }
@@ -1595,12 +1534,12 @@ export class Session {
           const reactionUsed = c.kind === 'lair' ? null : !!c.reactionUsed
           return { ...base, reactionUsed, legendary: null, tokenId: null, mapId: null, statBlock: null, pcId: c.kind === 'pc' ? c.pcId : null, hp: null, health: null, healthHidden: false, friendly: false, lair }
         }
-        const statBlock = this.statBlockOf(token)
+        const statBlock = statBlockOf(this.ctx, token)
         const perRound = legendaryPerRound(statBlock)
         return {
           ...base,
           tokenId: token.id,
-          mapId: this.mapOfToken(token.id)!.id,
+          mapId: mapOfToken(this.prep, token.id)!.id,
           statBlock: structuredClone(statBlock),
           pcId: null,
           hp: { ...hp },
@@ -1635,52 +1574,9 @@ export class Session {
     }
   }
 
-  /** Places a Token, copying its Stat Block and Token Image into the Project; returns its id. */
-  private addToken(statBlock: StatBlock, image: Uint8Array | undefined, at: Point, offGrid?: boolean): string {
-    if (!statBlock?.id || !statBlock.name || tokenSquares(statBlock.size) === undefined) throw new Error('Pick a Stat Block to place')
-    const centre = offGrid ? finitePoint(at) : snapTokenCentre(at, statBlock.size, this.openMapState.calibration)
-    let imageId: string | undefined
-    if (image) {
-      if (readImageInfo(image).mime !== 'image/webp') throw new Error('A Token Image must be WebP')
-      imageId = contentId('token-image', image)
-      if (!this.tokenImages.has(imageId)) this.tokenImages.set(imageId, new Uint8Array(image))
-    }
-    const { image: _libraryPath, ...copy } = statBlock
-    const statBlockCopyId = this.keepStatBlockCopy(copy)
-    // Numbered across the Project, as the Combat Tracker lists every Map's Tokens together (ADR-0029).
-    const number = 1 + Math.max(0, ...this.prep.maps.flatMap((m) => m.tokens).filter((t) => t.statBlockId === statBlock.id).map((t) => t.number))
-    const token: Token = {
-      id: this.newId('token'),
-      statBlockId: statBlock.id,
-      statBlockCopyId,
-      number,
-      name: `${statBlock.name} ${number}`,
-      label: tokenLabel(statBlock.name, number),
-      colour: statBlock.colour ?? DEFAULT_TOKEN_COLOUR,
-      size: statBlock.size,
-      centre,
-      ...(imageId ? { imageId } : {}),
-      hiddenFromPlayers: false,
-    }
-    this.openMapState.tokens.push(token)
-    return token.id
-  }
-
-  /** Stores a Stat Block copy under its content hash, sharing an identical copy already stored; returns its id. */
-  private keepStatBlockCopy(copy: ProjectStatBlock): string {
-    const json = JSON.stringify(copy)
-    const base = contentId('stat-block', new TextEncoder().encode(json))
-    for (let n = 1; ; n++) {
-      const id = n === 1 ? base : `${base}-${n}`
-      const kept = this.statBlocks.get(id)
-      if (!kept) this.statBlocks.set(id, structuredClone(copy))
-      if (!kept || JSON.stringify(kept) === json) return id
-    }
-  }
-
   private tokenView(t: Token): TokenView {
-    const statBlock = this.statBlockOf(t)
-    const hp = this.tokenHp(t)
+    const statBlock = statBlockOf(this.ctx, t)
+    const hp = tokenHp(this.ctx, t)
     const health = healthDescription(hp)
     const combatant = combatantOfToken(this.ctx, t.id)
     return {
@@ -1733,47 +1629,11 @@ export class Session {
    * Moves a Token through `waypoints` and keeps the Path (ADR-0026). A Token on the Grid stays on it, each waypoint
    * snapped as a placed Token; an Off-Grid one's waypoints stay as given.
    */
-  private moveAlongPath(token: Token, waypoints: Point[]) {
-    const c = this.openMapState.calibration
-    const onGrid = isOnGrid(token.centre, token.size, c)
-    const path = [token.centre]
-    for (const p of waypoints) {
-      const at = onGrid ? snapTokenCentre(p, token.size, c) : finitePoint(p)
-      if (!samePoint(at, path[path.length - 1])) path.push(at)
-    }
-    if (path.length < 2) throw new Error('A Path needs a waypoint away from the Token')
-    token.centre = path[path.length - 1]
-    token.path = path
-    this.countMove(token, path)
-  }
 
   /**
    * Adds a move through `points` to the movement this turn of the Token's monster Combatant (ADR-0026), if it is that
    * Combatant's turn or its Group's: measured on the Grid, carrying the diagonal parity on, unless a point is Off-Grid.
    */
-  private countMove(token: Token, points: Point[]) {
-    const c = combatantOfToken(this.ctx, token.id)
-    if (!c || !takingTurn(requireCombat(this.ctx), c)) return
-    const cal = this.openMapState.calibration
-    c.moved = addMove(c.moved, points, cal, points.some((p) => !isOnGrid(p, token.size, cal)))
-  }
-
-  /** Moves Tokens and an Effect Marker whole Squares, keeping what is on the Grid snapped and what is Off-Grid exact. */
-  private nudge(tokenIds: string[], markerId: string | null, by: SquarePosition) {
-    const c = this.openMapState.calibration
-    const step = { x: by.col * c.pixelsPerSquare, y: by.row * c.pixelsPerSquare }
-    for (const id of tokenIds) {
-      const token = this.token(id)
-      const from = token.centre
-      token.centre = movedKeepingSnap(token.centre, step, (p) => snapTokenCentre(p, token.size, c))
-      delete token.path
-      this.countMove(token, [from, token.centre])
-    }
-    if (markerId) {
-      const marker = markerById(this.ctx, markerId)
-      marker.origin = movedKeepingSnap(marker.origin, step, (p) => snapToHalfSquare(p, c))
-    }
-  }
 
   /**
    * After Next turn (`forward`), ends the Conditions and removes the Effect Markers whose duration has run out, and
@@ -1845,8 +1705,8 @@ export class Session {
    * snapped to that Map's Grid. Its Combatant names it by id, so it keeps its place in the Combat and its Conditions.
    */
   private moveTokenToMap(tokenId: string, mapId: string) {
-    const token = this.anyToken(tokenId)
-    const from = this.mapOfToken(tokenId)!
+    const token = anyToken(this.prep, tokenId)
+    const from = mapOfToken(this.prep, tokenId)!
     const to = this.mapById(mapId)
     if (to === from) throw new Error(`${token.name} is already on ${to.name}`)
     const { mapRect } = viewportView(to.calibration, this.liveOf(to.id).viewport, this.display)
@@ -1971,23 +1831,12 @@ function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
   return JSON.stringify([[...command.tokenIds].sort(), command.markerId ?? null, command.run ?? null])
 }
 
-/** A point moved by `step`: snapped again if it was on a snap point (`snap` leaves it where it is), else exactly. */
-function movedKeepingSnap(from: Point, step: Point, snap: (p: Point) => Point): Point {
-  const to = { x: from.x + step.x, y: from.y + step.y }
-  return samePoint(snap(from), from) ? snap(to) : to
-}
-
 /** The Conditions on a Combatant that players may see, each as they see it with its turns left, and when it ends. */
 function playerConditionsOn(combat: Combat, combatantId: string): { view: PlayerConditionView; ends: TurnBoundary | undefined }[] {
   return conditionsOn(combat, combatantId).flatMap((k) => {
     const p = playerCondition(k)
     return p ? [{ view: { ...p, turnsLeft: k.ends ? turnsLeft(combat, k.ends) : null }, ends: k.ends }] : []
   })
-}
-
-/** Whether two Map points are the same, allowing for rounding. */
-function samePoint(a: Point, b: Point): boolean {
-  return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 }
 
 /** The Tokens players were Sent, under the names the DM has given them since: names never reach players. */
@@ -2000,22 +1849,6 @@ function revertedTokens(live: Token[], sent: Token[]): Token[] {
 function playerFacing(t: Token | undefined) {
   if (!t) return undefined
   return { label: t.label, colour: t.colour, size: t.size, centre: t.centre, imageId: t.imageId ?? null, hidden: t.hiddenFromPlayers }
-}
-
-function applyTokenChanges(token: Token, changes: TokenChanges) {
-  if (changes.name !== undefined) {
-    if (!changes.name.trim()) throw new Error('A Token needs a name')
-    token.name = changes.name.trim()
-  }
-  if (changes.label !== undefined) {
-    if (!changes.label.trim()) throw new Error('A Token needs a Token Label')
-    token.label = changes.label.trim()
-  }
-  if (changes.colour !== undefined) {
-    if (!/^#[0-9a-f]{6}$/i.test(changes.colour)) throw new Error('Token colour must look like #rrggbb')
-    token.colour = changes.colour.toLowerCase()
-  }
-  if (changes.hiddenFromPlayers !== undefined) token.hiddenFromPlayers = changes.hiddenFromPlayers
 }
 
 /**
