@@ -27,8 +27,19 @@ import { groupMembers, placeAfterGroup, placeGroupByInitiative, rollGroupInitiat
 import { moveBlock } from '../dragOrder'
 import type { StatBlock } from '../library'
 import { stepMovement } from '../movement'
-import { type EffectMarker, type LairAction, type Pc, type Token, setOrUnset,
-  allMarkers, type SessionContext } from './state'
+import {
+  allMarkers,
+  anyToken,
+  type EffectMarker,
+  type LairAction,
+  mapOfToken,
+  type Pc,
+  type SessionContext,
+  setOrUnset,
+  statBlockOf,
+  type Token,
+  tokenHp,
+} from './state'
 
 export type CombatCommand = Extract<
   Command,
@@ -236,15 +247,15 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
     }
     case 'changeHp': {
       if (!Number.isInteger(command.delta)) throw new Error('Damage and healing must be whole numbers')
-      ctx.mapOfToken(command.tokenId)!.tokenHp[command.tokenId] = applyHpChange(ctx.tokenHp(ctx.anyToken(command.tokenId)), command.delta)
+      mapOfToken(ctx.prep(), command.tokenId)!.tokenHp[command.tokenId] = applyHpChange(tokenHp(ctx, anyToken(ctx.prep(), command.tokenId)), command.delta)
       afterHpChange(ctx, command.tokenId, -command.delta)
       return {}
     }
     case 'setHp': {
-      const hp = { ...ctx.tokenHp(ctx.anyToken(command.tokenId)), ...command.hp }
+      const hp = { ...tokenHp(ctx, anyToken(ctx.prep(), command.tokenId)), ...command.hp }
       if (![hp.current, hp.max, hp.temp].every((v) => Number.isInteger(v) && v >= 0)) throw new Error('HP must be a whole number, 0 or more')
       if (hp.max < 1) throw new Error('Max HP must be at least 1')
-      ctx.mapOfToken(command.tokenId)!.tokenHp[command.tokenId] = { ...hp, current: Math.min(hp.current, hp.max) }
+      mapOfToken(ctx.prep(), command.tokenId)!.tokenHp[command.tokenId] = { ...hp, current: Math.min(hp.current, hp.max) }
       afterHpChange(ctx, command.tokenId, 0)
       return {}
     }
@@ -404,12 +415,12 @@ export function pcById(ctx: SessionContext, id: string): Pc {
 
 /** A monster Combatant's Stat Block, through its Token. */
 export function statBlockOfCombatant(ctx: SessionContext, c: MonsterCombatant): StatBlock {
-  return ctx.statBlockOf(ctx.anyToken(c.tokenId))
+  return statBlockOf(ctx, anyToken(ctx.prep(), c.tokenId))
 }
 
 /** A monster on 0 HP: still on the Map, but its turns are skipped. */
 function isDead(ctx: SessionContext, c: Combatant): boolean {
-  return c.kind === 'monster' && ctx.tokenHp(ctx.anyToken(c.tokenId)).current <= 0
+  return c.kind === 'monster' && tokenHp(ctx, anyToken(ctx.prep(), c.tokenId)).current <= 0
 }
 
 /** Starts Combat with the given Tokens (else every Token, ADR-0015) and every PC, on the top living turn of Round 1. */
@@ -441,7 +452,7 @@ export function addToCombat(
   pcIds: string[],
   { groups = [], initiatives = {} }: { groups?: GroupSpec[]; initiatives?: Record<string, number | null> } = {},
 ) {
-  const tokens = [...new Set(tokenIds)].map((id) => ctx.anyToken(id))
+  const tokens = [...new Set(tokenIds)].map((id) => anyToken(ctx.prep(), id))
   const pcs = [...new Set(pcIds)].map((id) => pcById(ctx, id))
   const inCombat = new Set(combat.combatants.flatMap((c) => (c.kind === 'monster' ? [c.tokenId] : c.kind === 'pc' ? [c.pcId] : [])))
   const added: Combatant[] = []
@@ -451,7 +462,7 @@ export function addToCombat(
   // Each Group to make, by its Tokens that join now: its id and its one roll, made when its first Token comes.
   const groupOf = new Map<string, { spec: GroupSpec; tokens: Token[]; group?: CombatGroup; initiative?: number }>()
   for (const spec of groups) {
-    const entry = { spec, tokens: [...new Set(spec.tokenIds)].filter((id) => !inCombat.has(id)).map((id) => ctx.anyToken(id)) }
+    const entry = { spec, tokens: [...new Set(spec.tokenIds)].filter((id) => !inCombat.has(id)).map((id) => anyToken(ctx.prep(), id)) }
     if (entry.tokens.length < 2) throw new Error('A Group needs two or more Tokens')
     for (const t of entry.tokens) {
       if (groupOf.has(t.id)) throw new Error(`${t.name} is in two Groups`)
@@ -460,7 +471,7 @@ export function addToCombat(
   }
   for (const t of tokens) {
     if (inCombat.has(t.id)) continue
-    const statBlock = ctx.statBlockOf(t)
+    const statBlock = statBlockOf(ctx, t)
     const dexMod = dexModifier(statBlock)
     const entry = groupOf.get(t.id)
     let groupId: string | undefined
@@ -470,7 +481,7 @@ export function addToCombat(
         const name = entry.spec.name?.trim()
         entry.group = { id: ctx.newId('group'), ...(name ? { name } : {}) }
         entry.initiative =
-          wholeOrNull(entry.spec.initiative) ?? rollGroupInitiative(entry.tokens.map((m) => initiativeModifier(ctx.statBlockOf(m))), ctx.rollD20)
+          wholeOrNull(entry.spec.initiative) ?? rollGroupInitiative(entry.tokens.map((m) => initiativeModifier(statBlockOf(ctx, m))), ctx.rollD20)
         combat.groups = [...(combat.groups ?? []), entry.group]
       }
       groupId = entry.group.id
@@ -494,8 +505,8 @@ export function lairGroups(ctx: SessionContext, combat: Combat): LairView['group
   const groups = new Map<string, LairView['groups'][number]>()
   for (const c of combat.combatants) {
     if (c.kind !== 'monster' || groups.has(c.statBlockId)) continue
-    const token = ctx.anyToken(c.tokenId)
-    const statBlock = ctx.statBlockOf(token)
+    const token = anyToken(ctx.prep(), c.tokenId)
+    const statBlock = statBlockOf(ctx, token)
     if (statBlock.lairActions?.length) groups.set(c.statBlockId, { name: statBlock.name, tokenId: token.id, actions: structuredClone(statBlock.lairActions) })
   }
   // The Project's own: the typed ones, then each heading of those added from Lair Actions, in the order first added.
@@ -616,7 +627,7 @@ function afterHpChange(ctx: SessionContext, tokenId: string, damage: number) {
   const combatant = combatantOfToken(ctx, tokenId)
   if (!combatant || !concentrationOf(ctx.prep().combat, combatant.id)) return
   const combat = requireCombat(ctx)
-  if (ctx.tokenHp(ctx.anyToken(tokenId)).current <= 0) endConcentration(ctx, combatant.id)
+  if (tokenHp(ctx, anyToken(ctx.prep(), tokenId)).current <= 0) endConcentration(ctx, combatant.id)
   else if (damage > 0) {
     const notice: ConcentrationNotice = { id: ctx.newId('notice'), kind: 'save', combatantId: combatant.id, dc: concentrationSaveDc(damage) }
     combat.concentrationNotices = [...(combat.concentrationNotices ?? []), notice]

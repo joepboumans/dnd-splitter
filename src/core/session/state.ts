@@ -270,19 +270,20 @@ export function setOrUnset<O extends object, K extends keyof O>(owner: O, key: K
 
 /**
  * What an area file may use of Session (ADR-0034). `prep` and `openMap` are functions because undo replaces the state
- * they return. Members that belong to areas not yet split out of Session are reached through here until they move.
+ * they return. It holds only what Session itself keeps: the Project state, ids, dice, the Effect Marker drag and the
+ * Token pools outside undo, plus `dropForgottenIcon` until the Condition Icons move out of Session.
  */
 export interface SessionContext {
   prep(): PrepState
   openMap(): MapState
   newId(prefix: string): string
   rollD20(): number
-  anyToken(id: string): Token
-  mapOfToken(id: string): MapState | undefined
-  statBlockOf(t: Token): ProjectStatBlock
-  tokenHp(t: Token): Hp
   dropForgottenIcon(key: string): void
   drag: MarkerDrag
+  /** The Stat Block copies Tokens were placed with, by copy id (see `Token.statBlockCopyId`). Never replaced. */
+  statBlocks: Map<string, ProjectStatBlock>
+  /** Token Images by id. Never replaced. */
+  tokenImages: Map<string, Uint8Array>
 }
 
 /**
@@ -308,4 +309,29 @@ export function allMarkers(prep: PrepState): EffectMarker[] {
 /** The Map an Effect Marker is on. */
 export function mapOfMarker(prep: PrepState, id: string): MapState | undefined {
   return prep.maps.find((m) => m.markers.some((x) => x.id === id))
+}
+
+/** A Token on any Map: Combat carries across Maps, so a Combatant's Token may be on another (ADR-0029). */
+export function anyToken(prep: PrepState, id: string): Token {
+  const token = mapOfToken(prep, id)?.tokens.find((t) => t.id === id)
+  if (!token) throw new Error(`No Token with id ${id}`)
+  return token
+}
+
+/** The Map a Token is on. */
+export function mapOfToken(prep: PrepState, id: string): MapState | undefined {
+  return prep.maps.find((m) => m.tokens.some((t) => t.id === id))
+}
+
+export function statBlockOf(ctx: SessionContext, t: Token): ProjectStatBlock {
+  // Every Token's copy is kept while the Project is open, and loading checks the file has it.
+  const statBlock = ctx.statBlocks.get(t.statBlockCopyId)
+  if (!statBlock) throw new Error(`No Stat Block for the Token ${t.name}`)
+  return statBlock
+}
+
+/** A Token's HP: as the DM set it, else its Stat Block's. */
+export function tokenHp(ctx: SessionContext, t: Token): Hp {
+  const fromStatBlock = statBlockOf(ctx, t).hp
+  return mapOfToken(ctx.prep(), t.id)?.tokenHp[t.id] ?? { current: fromStatBlock, max: fromStatBlock, temp: 0 }
 }
