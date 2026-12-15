@@ -252,14 +252,14 @@ _Avoid_: Turn (which is one Combatant's part of a Round)
 
 **Health Description**:
 The word players see for a monster's HP: Healthy (90% or more), Hurt (below 90%), Bloodied (50% or less), Looking Rough
-(20% or less) or Dead (0). PCs have none, and the DM can hide it per monster.
+(20% or less) or Dead (0). PCs have none, and the DM can hide it per monster Token; the hiding lasts across Combats.
 _Avoid_: HP bar, health status, Defeated
 
 **Wounds**:
-The scratches, blood and cracks drawn on a monster's Token during Combat, building up with its Health Description: none
-while Healthy, scratches when Hurt, blood too when Bloodied, cracks too when Looking Rough, and the same under the Dead
-cross. No two Tokens wear them alike, but a Token always looks the same at the same Health Description. Players see them
-unless the DM hides that monster's Health Description.
+The scratches, blood and cracks drawn on a monster's Token, in or out of Combat, building up with its Health Description:
+none while Healthy, scratches when Hurt, blood too when Bloodied, cracks too when Looking Rough, and the same under the
+Dead cross. No two Tokens wear them alike, but a Token always looks the same at the same Health Description. Players see
+them unless the DM hides that monster's Health Description: during Combat at once, outside Combat on Send.
 _Avoid_: Damage marks, health status, battle damage
 
 **Condition**:
