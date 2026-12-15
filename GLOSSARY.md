@@ -336,3 +336,31 @@ The ⋮⋮ handle at the start of a row or Group header on the Start combat scre
 place a drag starts. A drag changes the order, never an initiative, and joins or leaves a Group by where the row lands
 (ADR-0018).
 _Avoid_: Drag handle, handle
+
+## Notes
+
+**Notes folder**:
+The folder of Markdown files, with any subfolders, that a Project keeps its Notes in. Each Project remembers its own; a
+new Project starts with the last one used. An Obsidian vault works as a Notes folder as it is.
+_Avoid_: Vault (unless it is an Obsidian one), notebook, wiki
+
+**Note**:
+One Markdown file in the Notes folder. Notes link to each other by name; renaming or moving a Note in the app updates
+those links. Players never see a Note unless the DM shows it as a Handout.
+_Avoid_: Page, document, entry
+
+**Notes drawer**:
+The drawer on the DM Screen that shows the Notes folder as a tree, the open Note to read or edit, and a search over Note
+names and headings that Ctrl+Space opens. A Map can pin one Note, which opens in it when the DM switches to that Map.
+_Avoid_: Notes panel, sidebar, journal
+
+**Handout**:
+An image from the Notes folder, or a whole Note, that the DM shows over the Map on the Player Screen. It shows at once,
+without Send, turned like the Token Labels, as a card or filling the screen, until the DM hides it. It is never saved.
+_Avoid_: Reveal (which is for Areas), share, popup
+
+**Notion import**:
+Copying a Notion "Markdown & CSV" export into a subfolder of the Notes folder, as Notes. Importing the same pages again
+writes to the same subfolder and lists every Note that differs from Notion's for the DM to keep, replace or keep both.
+There is no live link to Notion.
+_Avoid_: Notion sync, Notion integration
