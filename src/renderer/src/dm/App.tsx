@@ -18,6 +18,7 @@ import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
 import { currentTheme } from '../../../shared/theme'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
+import { FirstStartPrototype } from './FirstStartPrototype'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
@@ -827,6 +828,7 @@ export function App() {
           }}
         />
       )}
+      <FirstStartPrototype model={model} dispatch={dispatch} onImportMap={() => void api.importMap().then(report)} onOpenProject={() => void api.openProject().then(report)} />
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>

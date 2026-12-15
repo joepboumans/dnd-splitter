@@ -1,0 +1,35 @@
+/* PROTOTYPE (#265), throwaway. */
+.proto-switcher { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: #ff2fa0; color: #fff; font: 600 12px system-ui; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.proto-switcher button { background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 999px; padding: 3px 8px; cursor: pointer; }
+
+.proto-welcome { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; background: var(--bg); text-align: center; }
+.proto-welcome h1 { margin: 0; font-size: 28px; }
+.proto-welcome .lead { max-width: 560px; color: var(--muted); margin: 0; }
+.proto-screens { display: flex; align-items: center; gap: 14px; }
+.proto-screens .screen { display: flex; flex-direction: column; gap: 4px; width: 180px; padding: 22px 12px; border: 2px solid var(--line); border-radius: 8px; background: var(--panel); }
+.proto-screens .screen span { color: var(--muted); font-size: 12px; }
+.proto-screens .screen.player { transform: perspective(300px) rotateX(28deg); }
+.proto-screens .arrow { color: var(--gold); font-weight: 600; }
+.proto-ways { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.proto-ways .way { display: flex; flex-direction: column; gap: 4px; width: 220px; padding: 16px; text-align: left; }
+.proto-ways .way span { font-size: 12px; opacity: .8; font-weight: normal; }
+.proto-welcome .link, .proto-tour .link, .proto-checklist .link { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; }
+
+.proto-tour { position: fixed; inset: 0; z-index: 9000; }
+.proto-tour .hole { position: fixed; border-radius: 8px; box-shadow: 0 0 0 9999px rgba(0,0,0,.62); outline: 2px solid var(--gold); transition: all .25s ease; pointer-events: none; }
+.proto-tour .dim { position: fixed; inset: 0; background: rgba(0,0,0,.62); }
+.proto-tour .bubble { position: fixed; width: 320px; padding: 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,.5); transition: all .25s ease; }
+.proto-tour .bubble h3 { margin: 4px 0; }
+.proto-tour .bubble p { margin: 0 0 10px; color: var(--muted); }
+.proto-tour .bubble .row { display: flex; gap: 6px; align-items: center; }
+
+.proto-checklist { position: fixed; left: 64px; bottom: 16px; z-index: 60; width: 280px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+.proto-checklist header { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.proto-checklist .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.proto-checklist .bar div { height: 100%; background: var(--gold); transition: width .3s; }
+.proto-checklist ol { list-style: none; margin: 0; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+.proto-checklist li { display: flex; gap: 8px; align-items: flex-start; }
+.proto-checklist li span { display: flex; flex-direction: column; }
+.proto-checklist li small { color: var(--muted); }
+.proto-checklist li.done { opacity: .55; }
+.proto-checklist li.done b { text-decoration: line-through; }
