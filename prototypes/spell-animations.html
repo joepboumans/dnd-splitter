@@ -1,0 +1,123 @@
+<!doctype html>
+<!-- PROTOTYPE (#266), throwaway, branch prototype/spell-animations. What should animated spell effects look like?
+     Canvas 2D for the look only; the real one would be a Pixi shader band (research #257). Double-click to open. -->
+<html><head><meta charset="utf-8"><title>PROTOTYPE spell animations</title>
+<style>
+  body { margin: 0; background: #15171c; color: #ddd; font: 13px system-ui; display: flex; height: 100vh; }
+  aside { width: 260px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: #1d2027; }
+  aside h2 { margin: 0; font-size: 15px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { background: #2a2e38; color: #ddd; border: 1px solid #3a3f4b; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: #2f7f8a; border-color: #4fb3bf; color: #fff; }
+  label { display: flex; flex-direction: column; gap: 4px; }
+  small { color: #999; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  canvas { max-width: 100%; max-height: 100%; }
+  #bar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 999px; background: #ff2fa0; color: #fff; font-weight: 600; }
+  #bar button { background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 999px; padding: 3px 9px; cursor: pointer; }
+</style></head><body>
+<aside>
+  <h2>Spell animations</h2>
+  <div><small>Damage type</small><div class="seg" id="types"></div></div>
+  <div><small>Show on the Map</small><div class="seg" id="shapes"></div></div>
+  <label>Strength <input id="strength" type="range" min="0.2" max="2" step="0.1" value="1"></label>
+  <label>Speed <input id="speed" type="range" min="0.2" max="2" step="0.1" value="1"></label>
+  <div><small>Animations</small><div class="seg"><button id="onoff" aria-pressed="true">On</button></div></div>
+  <small>Pink bar or ← → : style A band along the edge, B particles from the edge, C moving fill inside.</small>
+  <small id="fps"></small>
+</aside>
+<main><canvas id="c"></canvas></main>
+<div id="bar"><button id="prev">‹</button><span id="label"></span><button id="next">›</button></div>
+<script src="demo-map.js"></script>
+<script>
+const SQ = DEMO_MAP.SQ, W = DEMO_MAP.W, H = DEMO_MAP.H
+const c = document.getElementById('c'); c.width = W; c.height = H; const g = c.getContext('2d')
+const bg = document.createElement('canvas'); bg.width = W; bg.height = H; drawDemoMap(bg.getContext('2d'))
+
+const TYPES = {
+  fire:      { col: [255, 120, 30], hot: [255, 230, 120], rise: -1, jag: 0.6, label: 'Fire' },
+  cold:      { col: [120, 200, 255], hot: [235, 250, 255], rise: 0.1, jag: 0.2, label: 'Cold' },
+  lightning: { col: [140, 170, 255], hot: [255, 255, 255], rise: 0, jag: 1.6, label: 'Lightning' },
+  acid:      { col: [110, 220, 60], hot: [220, 255, 140], rise: -0.4, jag: 0.3, label: 'Acid' },
+  necrotic:  { col: [70, 40, 90], hot: [150, 120, 170], rise: -0.6, jag: 0.4, label: 'Necrotic' },
+  radiant:   { col: [255, 210, 90], hot: [255, 255, 220], rise: -0.3, jag: 0.1, label: 'Radiant' },
+}
+// Effect Markers as in the real app: centre/size in Squares.
+const SHAPES = {
+  sphere: { label: 'Fireball 20 ft', pts: () => circle(600, 400, 4 * SQ) },
+  cone:   { label: 'Cone 15 ft',     pts: () => [[300, 300], [300 + 3 * SQ, 300 - 1.5 * SQ], [300 + 3 * SQ, 300 + 1.5 * SQ]] },
+  line:   { label: 'Line 60 ft',     pts: () => [[180, 640], [180 + 12 * SQ, 640], [180 + 12 * SQ, 640 + SQ], [180, 640 + SQ]] },
+  cube:   { label: 'Cube 15 ft',     pts: () => [[880, 120], [880 + 3 * SQ, 120], [880 + 3 * SQ, 120 + 3 * SQ], [880, 120 + 3 * SQ]] },
+  all:    { label: 'All four', pts: null },
+}
+function circle(x, y, r) { const p = []; for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; p.push([x + Math.cos(a) * r, y + Math.sin(a) * r]) } return p }
+const VARIANTS = ['A: band along the edge', 'B: particles from the edge', 'C: moving fill inside']
+const st = { type: localStorage.sa_type || 'fire', shape: localStorage.sa_shape || 'sphere', v: +(localStorage.sa_v || 0), on: true }
+
+// Points every few px along the closed outline, with the outward normal.
+function walk(pts, step = 6) {
+  const out = []; let s = 0
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length], L = Math.hypot(x2 - x1, y2 - y1)
+    const nx = (y2 - y1) / L, ny = -(x2 - x1) / L
+    for (let d = 0; d < L; d += step) out.push({ x: x1 + (x2 - x1) * d / L, y: y1 + (y2 - y1) * d / L, nx, ny, s: s + d })
+    s += L
+  }
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length
+  for (const p of out) if ((p.x - cx) * p.nx + (p.y - cy) * p.ny < 0) { p.nx = -p.nx; p.ny = -p.ny }
+  return out
+}
+const noise = (a, b) => Math.sin(a * 1.7 + b) * 0.5 + Math.sin(a * 3.1 - b * 1.3) * 0.3 + Math.sin(a * 7.3 + b * 2.1) * 0.2
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
+function path(pts) { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath() }
+
+let parts = []
+function draw(t) {
+  const T = TYPES[st.type], k = +strength.value, sp = +speed.value, tt = t / 1000 * sp
+  g.drawImage(bg, 0, 0)
+  const shapes = st.shape === 'all' ? ['sphere', 'cone', 'line', 'cube'] : [st.shape]
+  for (const name of shapes) {
+    const pts = SHAPES[name].pts()
+    // The marker as today: a translucent fill and a solid outline.
+    path(pts); g.fillStyle = rgba(T.col, 0.18); g.fill(); g.lineWidth = 2; g.strokeStyle = rgba(T.col, 0.9); g.stroke()
+    if (!st.on) continue
+    const w = walk(pts)
+    if (st.v === 0) {
+      g.save(); g.globalCompositeOperation = 'lighter'
+      for (const p of w) {
+        const n = noise(p.s / 40, tt * (2 + T.jag * 3)), h = Math.max(0, (6 + n * 10 * (0.5 + T.jag)) * k)
+        const grad = g.createLinearGradient(p.x, p.y, p.x + p.nx * h, p.y + p.ny * h + T.rise * h * 0.6)
+        grad.addColorStop(0, rgba(T.hot, 0.55)); grad.addColorStop(1, rgba(T.col, 0))
+        g.strokeStyle = grad; g.lineWidth = 7; g.beginPath(); g.moveTo(p.x - p.nx * 3, p.y - p.ny * 3); g.lineTo(p.x + p.nx * h, p.y + p.ny * h + T.rise * h * 0.6); g.stroke()
+      }
+      g.restore()
+    } else if (st.v === 1) {
+      for (let i = 0; i < 3 * k; i++) { const p = w[(Math.random() * w.length) | 0]; parts.push({ x: p.x, y: p.y, vx: p.nx * (0.3 + Math.random() * 0.8) + (Math.random() - 0.5) * T.jag, vy: p.ny * (0.3 + Math.random() * 0.8) + T.rise * 0.8, life: 1, type: st.type }) }
+    } else {
+      g.save(); path(pts); g.clip(); g.globalCompositeOperation = 'lighter'
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys)
+      for (let y = y0; y < y1; y += 14) for (let x = x0; x < x1; x += 14) {
+        const n = noise(x / 60 + tt, y / 50 + T.rise * tt * 2) * 0.5 + 0.5
+        g.fillStyle = rgba(mix(T.col, T.hot, n), 0.22 * n * k); g.fillRect(x, y, 14, 14)
+      }
+      g.restore()
+    }
+  }
+  // Particles live across frames.
+  g.save(); g.globalCompositeOperation = 'lighter'
+  parts = parts.filter((p) => (p.life -= 0.018 * sp) > 0)
+  for (const p of parts) { const T2 = TYPES[p.type]; p.x += p.vx * sp; p.y += p.vy * sp; g.fillStyle = rgba(mix(T2.col, T2.hot, p.life), p.life * 0.9); g.fillRect(p.x - 1.5, p.y - 1.5, 3, 3) }
+  g.restore()
+}
+
+// UI
+function seg(el, items, key, onPick) { el.innerHTML = ''; for (const [k, v] of Object.entries(items)) { const b = document.createElement('button'); b.textContent = v.label; b.setAttribute('aria-pressed', st[key] === k); b.onclick = () => { st[key] = k; localStorage['sa_' + key] = k; onPick() }; el.appendChild(b) } }
+function ui() { seg(types, TYPES, 'type', ui); seg(shapes, SHAPES, 'shape', ui); label.textContent = 'PROTOTYPE ' + VARIANTS[st.v]; onoff.textContent = st.on ? 'On' : 'Off'; onoff.setAttribute('aria-pressed', st.on); parts = [] }
+const cycle = (d) => { st.v = (st.v + d + 3) % 3; localStorage.sa_v = st.v; ui() }
+prev.onclick = () => cycle(-1); next.onclick = () => cycle(1); onoff.onclick = () => { st.on = !st.on; ui() }
+addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1) })
+ui()
+let last = performance.now(), frames = 0
+requestAnimationFrame(function loop(t) { draw(t); frames++; if (t - last > 1000) { fps.textContent = `${frames} fps (canvas 2D, not the real renderer)`; frames = 0; last = t } requestAnimationFrame(loop) })
+</script></body></html>
