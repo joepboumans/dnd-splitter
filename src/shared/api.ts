@@ -261,7 +261,7 @@ export interface DndSplitterApi {
   // Notes (#272): paths are inside the Project's Notes folder (`DmScreenModel.notesFolder`), with `/`; others are refused.
   /** Lets the DM pick the Project's Notes folder, which new Projects then start with. The path, or null when cancelled. */
   chooseNotesFolder(): Promise<NotesResponse<string | null>>
-  /** Every file and folder in the Notes folder, depth first and sorted; hidden ones (`.obsidian`) are left out. */
+  /** Every file and folder in the Notes folder, depth first and sorted; hidden ones (`.obsidian`, `.trash`) are left out. */
   listNotes(): Promise<NotesResponse<NoteEntry[]>>
   readNote(path: string): Promise<NotesResponse<string>>
   /** A file's bytes, such as an image a Note shows (`![[map.png]]`). */
@@ -273,8 +273,8 @@ export interface DndSplitterApi {
   createNoteFolder(path: string): Promise<NotesResponse>
   /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
   moveNote(from: string, to: string): Promise<NotesResponse>
-  /** Moves a Note, file or folder to the Recycle Bin or Trash. Ask the DM first with the app's own dialog. */
-  trashNote(path: string): Promise<NotesResponse>
+  /** Deletes a Note, file or folder into the Notes folder's `.trash`; its path there, so moveNote back undoes it. Ask the DM first with the app's own dialog. */
+  trashNote(path: string): Promise<NotesResponse<string>>
   /** Whether the Notes folder is an Obsidian vault, so the drawer offers Open in Obsidian. */
   isObsidianVault(): Promise<NotesResponse<boolean>>
   /** Opens a Note in Obsidian (`obsidian://open`); refused when the folder is not a vault. */

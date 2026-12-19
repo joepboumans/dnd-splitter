@@ -562,6 +562,22 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .notes-tree li { padding: 0; }
 .notes-entry { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 3px 6px; border: none; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notes-entry[aria-current='page'] { font-weight: 600; color: var(--gold); }
+.notes-tree-bar { flex: none; width: 36px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: var(--bg); border-right: 1px solid var(--line); cursor: pointer; }
+.notes-tree-bar:hover { background: var(--panel-2); }
+.notes-tree-head { gap: 2px; }
+.notes-tree-head .library-folder { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes-tree { flex: 1; min-height: 40px; }
+.notes-tree li { border-radius: 4px; }
+.notes-tree li.drop-target, .notes-tree.drop-target { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--accent-soft); }
+.notes-naming input { width: 100%; padding: 2px 6px; }
+.notes-undo { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.notes-undo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.notes-undo button { display: inline-flex; align-items: center; gap: 4px; }
+.token-menu hr { width: 100%; margin: 2px 0; border: none; border-top: 1px solid var(--line); }
+.note-move-picker { width: 420px; }
+.note-move-picker .modal-body { align-items: stretch; }
+.note-move-picker .list { max-height: 40vh; overflow-y: auto; }
+.note-move-picker li { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .notes-missing { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .note-search { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .note-search input { width: 100%; }
