@@ -546,6 +546,10 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .notes-entry { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 3px 6px; border: none; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notes-entry[aria-current='page'] { font-weight: 600; color: var(--gold); }
 .notes-missing { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.note-search { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.note-search input { width: 100%; }
+.note-search .list { max-height: 30vh; overflow-y: auto; }
+.note-search li { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .note-view { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .note-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-reader { line-height: 1.5; overflow-wrap: anywhere; }

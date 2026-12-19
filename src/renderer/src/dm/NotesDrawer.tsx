@@ -4,6 +4,7 @@ import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import type { Ask } from './dialogs'
 import { NoteEditor } from './NoteEditor'
+import { NoteSearch } from './NoteSearch'
 import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 import { renderNote } from './noteRender'
 
@@ -55,7 +56,7 @@ type PathField = { kind: 'note' | 'folder' | 'move'; value: string } | null
  * folder tree, the open Note rendered (links open in the drawer, with back and forward) or edited in CodeMirror, and
  * New Note, New folder, Rename or move, Delete (to the Trash, after asking) and Open in Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, width }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, width, searchRequest = 0 }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
@@ -63,6 +64,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, width }: {
   onClose: () => void
   onError: (message: string) => void
   width: number
+  /** Bumped (Ctrl+Space) to open the search box. */
+  searchRequest?: number
 }) {
   const { history, navigate, replace, setDirty } = notes
   const current = currentNote(history)
@@ -86,6 +89,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, width }: {
   useEffect(() => setDirty(dirty), [dirty, setDirty])
   const reader = useRef<HTMLDivElement>(null)
   const pendingHeading = useRef<string | null>(null)
+  const [searching, setSearching] = useState(false)
+  useEffect(() => setSearching(searchRequest > 0), [searchRequest])
 
   const check = useCallback(<T,>(r: NotesResponse<T>): r is { ok: true; value: T } => {
     if (!r.ok) onError(r.error)
@@ -283,6 +288,21 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, width }: {
                   Cancel
                 </button>
               </form>
+            )}
+            {searching && (
+              <NoteSearch
+                key={searchRequest}
+                paths={paths}
+                onClose={() => setSearching(false)}
+                onPick={(path, heading) => {
+                  setSearching(false)
+                  pendingHeading.current = heading ?? null
+                  if (path !== current) return open(path)
+                  pendingHeading.current = null
+                  const found = [...(reader.current?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].find((h) => h.textContent?.trim() === heading?.trim())
+                  found?.scrollIntoView({ block: 'start' })
+                }}
+              />
             )}
             <ul className="list notes-tree" aria-label="Notes folder">
               {entries?.filter((e) => !hidden(e.path)).map((e) => (
