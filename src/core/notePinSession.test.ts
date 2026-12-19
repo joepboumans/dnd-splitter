@@ -43,4 +43,16 @@ describe('a Note pinned to a Map (#295)', () => {
     expect(map(session, 'Cave').notePath).toBe('Places/Deep cave.md')
     expect(map(session, 'Tavern').notePath).toBe('Town/Inn/Tavern.md')
   })
+
+  it('a pinned Note moved to the Trash, or inside a folder that is, is unpinned', () => {
+    const session = tavernAndCave()
+    session.dispatch({ type: 'pinNote', mapId: map(session, 'Cave').id, path: 'Places/Cave.md' })
+    session.dispatch({ type: 'pinNote', mapId: map(session, 'Tavern').id, path: 'Town/Inn/Tavern.md' })
+
+    session.dispatch({ type: 'moveNotePins', from: 'Places/Cave.md', to: null })
+    session.dispatch({ type: 'moveNotePins', from: 'Town', to: null })
+
+    expect(map(session, 'Cave').notePath).toBeNull()
+    expect(map(session, 'Tavern').notePath).toBeNull()
+  })
 })

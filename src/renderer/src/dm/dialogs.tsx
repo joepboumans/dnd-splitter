@@ -132,6 +132,8 @@ export function FileDialog({
   model,
   status,
   report,
+  switchProject,
+  onChooseNotesFolder,
   onAddMapPiece,
   onAppearance,
   onClose,
@@ -141,6 +143,9 @@ export function FileDialog({
   /** Add Map Piece (ADR-0017): another image or `.dd2vtt` onto the Map. */
   onAddMapPiece: () => Promise<DispatchResponse>
   report: (r: DispatchResponse) => DispatchResponse
+  /** Runs an action that may switch Project or Notes folder, asking first about unsaved Note edits. */
+  switchProject: (action: () => Promise<DispatchResponse>) => Promise<DispatchResponse>
+  onChooseNotesFolder: () => Promise<DispatchResponse>
   /** Opens Appearance, which lives here rather than on the Tool Rail (ADR-0033). */
   onAppearance: () => void
   onClose: () => void
@@ -150,7 +155,7 @@ export function FileDialog({
       .then(report)
       .then((r) => r.ok && onClose())
   const ask = useAsk()
-  const start = (begin: () => Promise<DispatchResponse>) => () => void startNewProject(ask, model, status, begin).then((r) => r && report(r).ok && onClose())
+  const start = (begin: () => Promise<DispatchResponse>) => () => void startNewProject(ask, model, status, () => switchProject(begin)).then((r) => r && report(r).ok && onClose())
   return (
     <Dialog title="File" onClose={onClose}>
       {model?.map && <p className="project-name">{model.projectName}</p>}
@@ -160,7 +165,7 @@ export function FileDialog({
         {saveStatusText(status)}
       </p>
       <div className="row wrap">
-        <button onClick={run(api.importMap)} title={model?.map ? 'Add a Map to this Project from an image or .dd2vtt' : 'Start a new Project from one image or .dd2vtt'}>
+        <button onClick={run(model?.maps.length ? api.importMap : () => switchProject(api.importMap))} title={model?.map ? 'Add a Map to this Project from an image or .dd2vtt' : 'Start a new Project from one image or .dd2vtt'}>
           Import Map…
         </button>
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
@@ -169,7 +174,7 @@ export function FileDialog({
         <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Player Display settings stay">
           New Project
         </button>
-        <button onClick={run(api.openProject)}>Open…</button>
+        <button onClick={run(() => switchProject(api.openProject))}>Open…</button>
         <button onClick={start(api.openSample)} title="Save this Project and open the sample: a forest ruin with its Grid set, one Area and two Goblins">
           Open sample
         </button>
@@ -183,7 +188,7 @@ export function FileDialog({
         <span className="muted small" title={model?.notesFolder ?? undefined}>
           {model?.notesFolder ?? 'None'}
         </span>
-        <button onClick={() => void api.chooseNotesFolder().then((r) => !r.ok && report({ ok: false, error: r.error }))} title="This Project's folder of Markdown Notes; an Obsidian vault works as it is. New Projects start with the last one picked">
+        <button onClick={() => void onChooseNotesFolder().then((r) => !r.ok && report(r))} title="This Project's folder of Markdown Notes; an Obsidian vault works as it is. New Projects start with the last one picked">
           Choose…
         </button>
       </div>

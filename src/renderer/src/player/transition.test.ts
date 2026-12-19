@@ -155,7 +155,6 @@ function model(imageId: string, display: Partial<PlayerScreenModel['display']> =
     combat: null,
     combatConditions: {},
     pings: [],
-    handout: null,
   }
 }
 

@@ -9,7 +9,7 @@ import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
-import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
+import type { Command, CommandResult, DmScreenModel, HandoutView, PlayerScreenModel } from '../core/types'
 
 /** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
 export interface NoteEntry {
@@ -290,7 +290,8 @@ export interface DndSplitterApi {
   handoutImage(handoutId: string, index: number): Promise<BytesResponse>
   // Player Screen
   /** Null means black: nothing has been Sent yet. */
-  onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
+  /** The Player Screen's model (null while it is black) and the Handout over it, which shows even then. */
+  onPlayerModel(listener: (model: PlayerScreenModel | null, handout: HandoutView | null) => void): () => void
   /** Asks the main process to send the current models again. */
   ready(): void
 }

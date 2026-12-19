@@ -18,20 +18,30 @@ describe('Handout', () => {
 
     session.dispatch({ type: 'showHandout', handout: { name: 'Portrait.png', html: null, images: [portrait] } })
 
-    const shown = session.playerModel()!.handout!
+    const shown = session.playerHandout()!
     expect(shown).toEqual({ id: expect.any(String), layout: 'card', html: null, images: 1 })
     expect(session.handoutImageBytes(shown.id, 0)).toEqual(portrait)
     expect(session.dmModel().handout).toEqual({ name: 'Portrait.png', layout: 'card' })
   })
 
+  it('shows on the Player Screen before any Send, over the black screen', () => {
+    const session = new Session()
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000), name: 'Arena' })
+
+    session.dispatch({ type: 'showHandout', handout: { name: 'Portrait.png', html: null, images: [portrait] } })
+
+    expect(session.playerModel()).toBeNull()
+    expect(session.playerHandout()).toEqual({ id: expect.any(String), layout: 'card', html: null, images: 1 })
+  })
+
   it('is gone from both screens after Hide', () => {
     const session = sentArena()
     session.dispatch({ type: 'showHandout', handout: { name: 'Portrait.png', html: null, images: [portrait] } })
-    const id = session.playerModel()!.handout!.id
+    const id = session.playerHandout()!.id
 
     session.dispatch({ type: 'hideHandout' })
 
-    expect(session.playerModel()!.handout).toBeNull()
+    expect(session.playerHandout()).toBeNull()
     expect(session.dmModel().handout).toBeNull()
     expect(session.handoutImageBytes(id, 0)).toBeUndefined()
   })
@@ -39,12 +49,12 @@ describe('Handout', () => {
   it('a Note Handout carries its rendered HTML and image bytes; showing another replaces it', () => {
     const session = sentArena()
     session.dispatch({ type: 'showHandout', handout: { name: 'Portrait.png', html: null, images: [portrait] } })
-    const first = session.playerModel()!.handout!.id
+    const first = session.playerHandout()!.id
     const map = fakePng(50, 50)
 
     session.dispatch({ type: 'showHandout', handout: { name: 'Letter.md', html: '<p>Dear party</p><img data-image="0" alt="seal">', images: [map] } })
 
-    const shown = session.playerModel()!.handout!
+    const shown = session.playerHandout()!
     expect(shown).toEqual({ id: expect.any(String), layout: 'card', html: '<p>Dear party</p><img data-image="0" alt="seal">', images: 1 })
     expect(shown.id).not.toBe(first)
     expect(session.handoutImageBytes(first, 0)).toBeUndefined()
@@ -58,11 +68,11 @@ describe('Handout', () => {
     session.dispatch({ type: 'showHandout', handout: { name: 'Portrait.png', html: null, images: [portrait] } })
 
     session.dispatch({ type: 'setHandoutLayout', layout: 'fill' })
-    expect(session.playerModel()!.handout!.layout).toBe('fill')
+    expect(session.playerHandout()!.layout).toBe('fill')
     expect(session.dmModel().handout!.layout).toBe('fill')
 
     session.dispatch({ type: 'showHandout', handout: { name: 'Map.png', html: null, images: [portrait] } })
-    expect(session.playerModel()!.handout!.layout).toBe('fill')
+    expect(session.playerHandout()!.layout).toBe('fill')
   })
 
   it('is not saved, not an Undo step and not an Unsent Change, and Revert leaves it up', () => {

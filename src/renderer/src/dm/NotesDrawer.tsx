@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, Pencil, Pin, Presentation, Save, Trash2, X } from 'lucide-react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import type { Ask } from './dialogs'
@@ -14,10 +14,6 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
 const depthOf = (path: string) => path.split('/').length - 1
 
-/** Opens a Note (a path in the Notes folder) in the Notes drawer, opening the drawer. For other parts of the DM Screen. */
-export const OpenNoteContext = createContext<(path: string) => void>(() => {})
-export const useOpenNote = () => useContext(OpenNoteContext)
-
 export interface NoteNavigation {
   history: NoteHistory
   /** Moves through the history, first asking the DM when the open Note has unsaved edits; false when they keep it. */
@@ -30,7 +26,7 @@ export interface NoteNavigation {
 
 /**
  * The Notes drawer's open Note and back/forward list, held by the DM Screen so they outlive the drawer and anything
- * can open a Note (`OpenNoteContext`). The one place the open Note is kept.
+ * can open a Note. The one place the open Note is kept.
  */
 export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Promise<boolean> } {
   const [history, setHistory] = useState(EMPTY_HISTORY)
@@ -57,7 +53,7 @@ type PathField = { kind: 'note' | 'folder' | 'move'; value: string } | null
  * folder tree, the open Note rendered (links open in the drawer, with back and forward) or edited in CodeMirror, and
  * New Note, New folder, Rename or move, Delete (to the Trash, after asking) and Open in Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPin, onMoved, width, searchRequest = 0 }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPin, onMoved, onChooseFolder, width, searchRequest = 0 }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
@@ -68,8 +64,10 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   pinned: { mapName: string; path: string | null } | null
   /** Pins a Note to the open Map, or unpins (null). */
   onPin: (path: string | null) => void
-  /** A Note or folder moved, so pins follow it. */
-  onMoved: (from: string, to: string) => void
+  /** A Note or folder moved, or went to the Trash (null), so pins follow it. */
+  onMoved: (from: string, to: string | null) => void
+  /** Picks another Notes folder, asking first about unsaved edits. */
+  onChooseFolder: () => void
   width: number
   /** Bumped (Ctrl+Space) to open the search box. */
   searchRequest?: number
@@ -238,13 +236,12 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
     const isFolder = entries?.find((e) => e.path === target)?.folder
     if (!(await ask(`Move ${isFolder ? 'the folder ' : ''}${target} to the Trash?`, 'Move to Trash'))) return
     if (!check(await api.trashNote(target))) return
+    onMoved(target, null)
     setPicked(null)
     replace((h) => removeFromHistory(h, target))
     await refresh()
   }
 
-  // The new folder arrives with the DM Screen model, which reloads the drawer.
-  const chooseFolder = () => void api.chooseNotesFolder().then(check)
   const hidden = (path: string) => [...collapsed].some((c) => path.startsWith(`${c}/`))
 
   return (
@@ -259,7 +256,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
         {listError ? (
           <div className="notes-missing">
             <p>{folder ? listError : 'This Project has no Notes folder yet.'}</p>
-            <button className="primary" onClick={chooseFolder}>
+            <button className="primary" onClick={onChooseFolder}>
               Choose Notes folder
             </button>
           </div>
@@ -281,7 +278,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
               <button className="danger icon" aria-label="Delete" disabled={!target} title={`Delete ${target ?? ''}\nMoves it to the Trash`} onClick={() => void remove()}>
                 <Trash2 size={16} />
               </button>
-              <button className="icon" aria-label="Choose Notes folder" title="Choose another Notes folder" onClick={chooseFolder}>
+              <button className="icon" aria-label="Choose Notes folder" title="Choose another Notes folder" onClick={onChooseFolder}>
                 <FolderOpen size={16} />
               </button>
             </div>

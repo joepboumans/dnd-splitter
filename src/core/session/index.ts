@@ -19,6 +19,7 @@ import type {
   PingView,
   HandoutContent,
   HandoutLayout,
+  HandoutView,
   PlayerScreenModel,
   PlayerViewportView,
   Point,
@@ -772,7 +773,9 @@ export class Session {
         const { from, to } = command
         // A Set, in case history steps share Map objects: each moves once.
         for (const map of new Set([this.prep, ...this.undoStack.map((s) => s.prep), ...this.redoStack.map((s) => s.prep)].flatMap((p) => p.maps))) {
-          if (map.notePath === from || map.notePath?.startsWith(`${from}/`)) map.notePath = to + map.notePath.slice(from.length)
+          if (map.notePath !== from && !map.notePath?.startsWith(`${from}/`)) continue
+          if (to === null) delete map.notePath
+          else map.notePath = to + map.notePath.slice(from.length)
         }
         return {}
       }
@@ -1134,8 +1137,12 @@ export class Session {
       backdropColour: sent.backdrop?.colour ?? null,
       combat: this.prep.combat && stripView(this.ctx, (target) => this.iconOf(target), this.display, this.prep.combat, sent.tokens),
       pings: this.pingsPlayersSee(),
-      handout: this.handout && { id: this.handout.id, layout: this.handoutLayout, html: this.handout.html, images: this.handout.images.length },
     }
+  }
+
+  /** The Handout up on the Player Screen, or null; live, so it shows before any Send too, over the black screen. */
+  playerHandout(): HandoutView | null {
+    return this.handout && { id: this.handout.id, layout: this.handoutLayout, html: this.handout.html, images: this.handout.images.length }
   }
 
   /** An image of the Handout up, by its id and index; undefined once that Handout is hidden or replaced. */

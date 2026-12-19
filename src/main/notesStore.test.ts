@@ -71,6 +71,14 @@ describe('the Notes folder', () => {
     expect(existsSync(join(dirname(folder), 'escape.md'))).toBe(false)
   })
 
+  it('takes a name that only starts with two dots, like ..draft.md', () => {
+    store.createNote('..draft.md', 'idea')
+    store.createNote('NPCs/..old/Bob.md')
+
+    expect(store.read('..draft.md')).toBe('idea')
+    expect(text('NPCs/..old/Bob.md')).toBe('')
+  })
+
   it('trashes a Note through the system Trash', async () => {
     put('Old.md', '')
 

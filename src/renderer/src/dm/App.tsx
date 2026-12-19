@@ -33,8 +33,8 @@ import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { HandoutBox } from './HandoutBox'
-import { NotesDrawer, OpenNoteContext, useNoteNavigation } from './NotesDrawer'
-import { openInHistory } from './noteHistory'
+import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
+import { EMPTY_HISTORY, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
@@ -276,7 +276,29 @@ export function App() {
   const ask = useCallback<Ask>((question, confirmLabel, otherLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, otherLabel, answer: resolve })), [])
   openDialogRef.current = openDialog
   const noteNavigation = useNoteNavigation(ask)
-  const { leave: leaveNote, navigate: navigateNotes } = noteNavigation
+  const { leave: leaveNote, navigate: navigateNotes, replace: replaceNotes } = noteNavigation
+  /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
+  const [projectSwitches, setProjectSwitches] = useState(0)
+  /**
+   * Switches Project or Notes folder with `action`, first asking about unsaved Note edits (#139), which would otherwise
+   * be lost or saved into the other folder.
+   */
+  const switchProject = useCallback(
+    async (action: () => Promise<DispatchResponse>): Promise<DispatchResponse> => {
+      if (!(await leaveNote())) return { ok: true, result: { canceled: true } }
+      const r = await action()
+      if (r.ok && !r.result.canceled) setProjectSwitches((n) => n + 1)
+      return r
+    },
+    [leaveNote],
+  )
+  const chooseNotesFolder = useCallback(
+    () =>
+      switchProject(() =>
+        api.chooseNotesFolder().then((r): DispatchResponse => (r.ok ? { ok: true, result: r.value ? {} : { canceled: true } } : r)),
+      ),
+    [switchProject],
+  )
   /** Opens or closes a drawer; leaving the Notes drawer with unsaved edits asks first. */
   const toggleDrawer = useCallback(
     async (which: 'library' | 'notes') => {
@@ -292,14 +314,19 @@ export function App() {
   const modelRef = useRef(model)
   modelRef.current = model
   const openMapTab = model?.maps.find((m) => m.id === model.openMapId)
-  // Switching to a Map with a pinned Note opens it in the Notes drawer (#295); not on the first model, at start.
+  // Switching to a Map, or to a Project, with a pinned Note opens it in the Notes drawer (#295); not on the first model,
+  // at start. The new Project's model comes before its switch is counted, so both are in by then.
   const lastOpenMapId = useRef<string | null | undefined>(undefined)
+  const seenProjectSwitches = useRef(0)
   useEffect(() => {
     if (!model) return
     const previous = lastOpenMapId.current
     lastOpenMapId.current = model.openMapId
-    if (previous !== undefined && previous !== model.openMapId && openMapTab?.notePath) openNote(openMapTab.notePath)
-  }, [model, openMapTab, openNote])
+    const switched = seenProjectSwitches.current !== projectSwitches
+    seenProjectSwitches.current = projectSwitches
+    if (switched) replaceNotes(() => EMPTY_HISTORY)
+    if ((switched || (previous !== undefined && previous !== model.openMapId)) && openMapTab?.notePath) openNote(openMapTab.notePath)
+  }, [model, openMapTab, openNote, projectSwitches, replaceNotes])
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -694,7 +721,6 @@ export function App() {
 
   return (
     <AskContext.Provider value={ask}>
-    <OpenNoteContext.Provider value={openNote}>
     <FocusInitiativeContext.Provider value={focusInitiativeOf}>
     <div className="app">
       <LibrarySpellsContext.Provider value={librarySpells}>
@@ -801,10 +827,10 @@ export function App() {
             {!model?.map && (
               <div className="empty">
                 <p>No Map yet.</p>
-                <button className="primary" onClick={() => api.importMap().then(report)}>
+                <button className="primary" onClick={() => switchProject(api.importMap).then(report)}>
                   Import a Map (PNG, JPG or .dd2vtt)
                 </button>
-                <button onClick={() => api.openProject().then(report)}>Open a Project</button>
+                <button onClick={() => switchProject(api.openProject).then(report)}>Open a Project</button>
               </div>
             )}
           </div>
@@ -871,6 +897,7 @@ export function App() {
               pinned={openMapTab ? { mapName: openMapTab.name, path: openMapTab.notePath } : null}
               onPin={(path) => openMapTab && void dispatch({ type: 'pinNote', mapId: openMapTab.id, path })}
               onMoved={(from, to) => void dispatch({ type: 'moveNotePins', from, to })}
+              onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
               width={panelWidths.notesDrawer}
               searchRequest={noteSearch}
             />
@@ -878,7 +905,7 @@ export function App() {
         </div>
       </main>
       </LibrarySpellsContext.Provider>
-      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (
         <PlayerScreenDialog
           model={model}
@@ -905,8 +932,8 @@ export function App() {
       )}
       {touring && (
         <Tour
-          onSample={() => startNewProject(ask, model, status, api.openSample).then((r) => !!r && report(r).ok)}
-          onImportMap={() => api.importMap().then((r) => report(r).ok)}
+          onSample={() => startNewProject(ask, model, status, () => switchProject(api.openSample)).then((r) => !!r && report(r).ok)}
+          onImportMap={() => switchProject(api.importMap).then((r) => report(r).ok)}
           onEnd={endTour}
         />
       )}
@@ -948,7 +975,6 @@ export function App() {
       )}
     </div>
     </FocusInitiativeContext.Provider>
-    </OpenNoteContext.Provider>
     </AskContext.Provider>
   )
 }

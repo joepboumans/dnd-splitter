@@ -3,7 +3,7 @@ import { join, basename, dirname, extname } from 'node:path'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
-import { Session, usableResolution, type Command } from '../core'
+import { Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
 import {
   IPC,
   type AppStatus,
@@ -117,7 +117,7 @@ function broadcast() {
 
 function sendPlayerModel() {
   if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.webContents.send(IPC.playerModel, session.playerModel())
+    playerWindow.webContents.send(IPC.playerModel, session.playerModel(), session.playerHandout())
   }
 }
 
@@ -370,9 +370,7 @@ function registerIpc() {
       // An in-progress Effect Marker only changes what players see: nothing to save, and the DM Screen draws its
       // own, so at pointer rate only the Player Screen is updated.
       if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
-      // The Map pixels are not a change to the Project; a Backdrop colour sampled from them is saved with the next one.
-      // Nor is a Ping or a Handout, which are never saved: both screens update, with nothing to autosave.
-      else if (['provideMapPixels', 'ping', 'showHandout', 'hideHandout', 'setHandoutLayout'].includes(command.type)) broadcast()
+      else if (UNSAVED_COMMANDS.has(command.type)) broadcast()
       else changed()
       return { ok: true, result }
     } catch (error) {
@@ -391,7 +389,7 @@ function registerIpc() {
           { name: 'All files', extensions: ['*'] },
         ],
       })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: { canceled: true } }
       const source = picked.filePaths[0]
       const bytes = new Uint8Array(readFileSync(source))
       const name = basename(source, extname(source))
@@ -403,6 +401,7 @@ function registerIpc() {
         return { ok: true, result }
       }
       const next = session.emptyProject()
+      next.dispatch({ type: 'setNotesFolder', path: settings.lastNotesFolder })
       next.dispatch(
         extname(source).toLowerCase() === '.dd2vtt' ? { type: 'importDd2vtt', bytes, name } : { type: 'importImageMap', bytes, name },
       )
@@ -446,7 +445,7 @@ function registerIpc() {
         properties: ['openFile'],
         filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
       })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: { canceled: true } }
       const path = picked.filePaths[0]
       const opened = Session.load(new Uint8Array(readFileSync(path)))
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.

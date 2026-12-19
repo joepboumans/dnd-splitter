@@ -136,6 +136,12 @@ export interface MapPixels {
   rgba: Uint8Array
 }
 
+/**
+ * Commands that change no Project: the Map pixels (a Backdrop colour sampled from them is saved with the next change), a
+ * Ping and a Handout, which are never saved. Both screens update, with nothing to autosave.
+ */
+export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'showHandout', 'hideHandout', 'setHandoutLayout'])
+
 export type Command =
   | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
   | { type: 'importDd2vtt'; bytes: Uint8Array; name?: string }
@@ -151,10 +157,10 @@ export type Command =
   /** Pins a Note (a path in the Notes folder) to a Map, or unpins it (null): opening the Map opens the Note (#295). Undoable. */
   | { type: 'pinNote'; mapId: string; path: string | null }
   /**
-   * A Note or folder moved in the Notes folder: Notes pinned at or under `from` follow it to `to`. Not undoable, like the
-   * move itself, and applied to the undo history too.
+   * A Note or folder moved in the Notes folder: Notes pinned at or under `from` follow it to `to`, or are unpinned when it
+   * went to the Trash (null). Not undoable, like the move itself, and applied to the undo history too.
    */
-  | { type: 'moveNotePins'; from: string; to: string }
+  | { type: 'moveNotePins'; from: string; to: string | null }
   /** Deletes a Map with its Tokens and Areas; the last Map stays. Deleting the shown Map takes effect on the next Send. */
   | { type: 'removeMap'; mapId: string }
   /** Makes a Map the open Map, the one the DM Screen shows and edits. Not an edit: never undone, never an Unsent Change. */
@@ -839,8 +845,6 @@ export interface PlayerScreenModel {
   combatConditions: Record<string, PlayerConditionView[]>
   /** The running Pings players could see: on a Token in `tokens`, or a point inside a revealed Area or a Clearing. */
   pings: PingView[]
-  /** The Handout over the Map, live (not part of Send), or null. */
-  handout: HandoutView | null
 }
 
 /** A 5e or Custom Condition players see, with its turns left as the DM sees it (null without a duration). */

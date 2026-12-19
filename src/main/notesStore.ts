@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { rewriteLinks } from '../core/noteLinks'
 import type { NoteEntry } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
@@ -19,7 +19,7 @@ export class NotesStore {
   private inside(path: string): string {
     const absolute = resolve(this.folder, path)
     const rel = relative(this.folder, absolute)
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new Error(`${path || 'That'} is outside the Notes folder`)
+    if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error(`${path || 'That'} is outside the Notes folder`)
     return absolute
   }
 

@@ -219,10 +219,10 @@ async function start() {
     layout()
   }
 
-  api.onPlayerModel((next) => {
+  api.onPlayerModel((next, handout) => {
     receive(next)
     render()
-    drawHandout(next?.handout ?? null)
+    drawHandout(handout)
   })
   app.ticker.add((ticker) => {
     tokens.tick(ticker.deltaMS)

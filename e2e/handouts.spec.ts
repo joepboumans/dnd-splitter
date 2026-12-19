@@ -89,3 +89,20 @@ test('Handout: the DM shows an image from the Notes drawer; players see it at on
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('Handout: shows on the Player Screen before any Send, over the black screen', async () => {
+  await withApp(async (app, dm) => {
+    const png = [...solidPng(400, 400, [60, 90, 60])]
+    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' }), png)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await expect.poll(() => player.evaluate(() => window.__playerModel ?? null)).toBeNull()
+
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'showHandout', handout: { name: 'Letter.md', html: '<p>Meet me at dawn.</p>', images: [] } }))
+
+    const handout = player.locator('#handout')
+    await expect(handout).toBeVisible()
+    await expect(handout).toContainText('Meet me at dawn.')
+    expect(await player.evaluate(() => window.__playerModel ?? null)).toBeNull()
+  })
+})
