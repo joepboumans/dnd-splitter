@@ -16,14 +16,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tag must match package.json version
-        run: node scripts/check-release-version.mjs "$GITHUB_REF_NAME"
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
       # One job creates the draft so the build jobs do not race to create it.
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+          if is_draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
+            # The builds upload with --clobber, so they must never touch a published release.
+            if [ "$is_draft" != "true" ]; then
+              echo "::error::Release $GITHUB_REF_NAME is already published; refusing to overwrite its assets"
+              exit 1
+            fi
+          else
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+          fi
 
   build:
     needs: draft
