@@ -84,7 +84,7 @@ function savePath(): string {
 }
 const settingsPath = () => userDataFile('settings.json')
 
-const updates = new Updates(autoUpdater, () => sendStatus())
+const updates = new Updates(autoUpdater, () => sendStatus(), console.error, app.getVersion())
 
 const autosaver = new Autosaver(() => saveNow(), AUTOSAVE_DELAY_MS)
 

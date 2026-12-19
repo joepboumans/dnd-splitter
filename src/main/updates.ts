@@ -1,9 +1,11 @@
+import type { UpdateCheck } from '../shared/api'
+
 /** The part of electron-updater's `autoUpdater` this app uses, so tests can pass a fake. */
 export interface Updater {
   autoDownload: boolean
   autoInstallOnAppQuit: boolean
   allowPrerelease: boolean
-  checkForUpdates(): Promise<unknown>
+  checkForUpdates(): Promise<{ isUpdateAvailable: boolean; updateInfo: { version: string } } | null>
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void
   on(event: 'update-downloaded', listener: (info: { version: string }) => void): unknown
   on(event: 'error', listener: (error: Error) => void): unknown
@@ -18,6 +20,7 @@ export class Updates {
     private readonly updater: Updater,
     onChange: () => void,
     private readonly log: (message: string, error: unknown) => void = console.error,
+    private readonly currentVersion = '',
   ) {
     // Never restarts by itself: the update waits for the DM to quit or pick Restart now.
     updater.autoDownload = true
@@ -36,11 +39,16 @@ export class Updates {
     if (checkForUpdates) void this.check()
   }
 
-  async check() {
+  /** What Check now shows; the check at start ignores it. A found version downloads in the background. */
+  async check(): Promise<UpdateCheck> {
     try {
-      await this.updater.checkForUpdates()
+      const result = await this.updater.checkForUpdates()
+      // null: not a packaged build, so there is nothing to update.
+      if (result?.isUpdateAvailable) return { found: 'downloading', version: result.updateInfo.version }
+      return { found: 'none', version: this.currentVersion }
     } catch (error) {
       this.log('Update check failed', error)
+      return { found: 'failed' }
     }
   }
 

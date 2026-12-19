@@ -110,3 +110,19 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await dm.keyboard.press('Escape')
     await expect(settings).toBeHidden()
   }))
+
+test('in the File dialog Updates is Automatic or Manual, and Check now says what it found (#281)', () =>
+  withApp(async (_app, dm) => {
+    const file = dm.getByRole('dialog', { name: 'File' })
+    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    const updates = file.getByRole('group', { name: 'Updates' })
+    await expect(updates.getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'true')
+
+    await updates.getByRole('button', { name: 'Manual' }).click()
+    await expect(updates.getByRole('button', { name: 'Manual' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(updates.getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'false')
+
+    // A build that is not packaged has nothing to update, so the check finds the running version.
+    await file.getByRole('button', { name: 'Check now' }).click()
+    await expect(file.getByRole('status')).toHaveText(/^Up to date \(v\d+\.\d+\.\d+\)$/)
+  }))

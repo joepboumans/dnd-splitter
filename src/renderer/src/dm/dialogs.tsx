@@ -180,19 +180,46 @@ export function FileDialog({
       </div>
       <div className="field">
         <span>Updates</span>
-        <button
-          className="toggle"
-          aria-pressed={status?.checkForUpdates ?? true}
-          title="Look for a newer version when the app starts; it downloads in the background and installs when you quit"
-          onClick={() => void api.setCheckForUpdates(!(status?.checkForUpdates ?? true))}
-        >
-          Check for updates
-        </button>
-        <button onClick={() => void api.checkForUpdates()} title="Look for a newer version now">
-          Check now
-        </button>
+        <div className="segmented" role="group" aria-label="Updates">
+          {[
+            { automatic: true, label: 'Automatic', title: 'Look for a newer version when the app starts; it downloads in the background and installs when you quit' },
+            { automatic: false, label: 'Manual', title: 'Only look for a newer version when you press Check now' },
+          ].map(({ automatic, label, title }) => {
+            const on = (status?.checkForUpdates ?? true) === automatic
+            return (
+              <button key={label} className={on ? 'active' : ''} aria-pressed={on} title={title} onClick={() => void api.setCheckForUpdates(automatic)}>
+                {label}
+              </button>
+            )
+          })}
+        </div>
+        <CheckNow />
       </div>
     </Dialog>
+  )
+}
+
+/** Check now and a line saying what it found (#281); the check at start stays silent. */
+function CheckNow() {
+  const [found, setFound] = useState<string | null>(null)
+  const check = async () => {
+    setFound('Checking…')
+    const result = await api.checkForUpdates()
+    setFound(
+      result.found === 'failed'
+        ? 'Couldn’t check. Are you online?'
+        : result.found === 'downloading'
+          ? `Downloading v${result.version}…`
+          : `Up to date${result.version ? ` (v${result.version})` : ''}`,
+    )
+  }
+  return (
+    <>
+      <button onClick={() => void check()} disabled={found === 'Checking…'} title="Look for a newer version now">
+        Check now
+      </button>
+      {found && <span className="muted small" role="status">{found}</span>}
+    </>
   )
 }
 

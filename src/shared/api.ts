@@ -31,6 +31,9 @@ export interface DisplayChoice {
   dmScreen: boolean
 }
 
+/** What Check now found (#281): up to date at `version`, downloading `version`, or the check failed. */
+export type UpdateCheck = { found: 'none' | 'downloading'; version: string } | { found: 'failed' }
+
 export interface AppStatus {
   /** Where the Project autosaves to, or null if it lives only in the app's recovery file. */
   filePath: string | null
@@ -202,8 +205,8 @@ export interface DndSplitterApi {
   importTheme(): Promise<ThemeImportResponse>
   /** Turns the check for a newer version at start on or off, on this computer. */
   setCheckForUpdates(on: boolean): Promise<void>
-  /** Checks for a newer version now; a found one downloads and shows as `updateReady`. A failure shows nothing. */
-  checkForUpdates(): Promise<void>
+  /** Checks for a newer version now; a found one downloads and then shows as `updateReady`. */
+  checkForUpdates(): Promise<UpdateCheck>
   /** Quits, installs the downloaded update and opens the app again. */
   restartToInstall(): Promise<void>
   /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */

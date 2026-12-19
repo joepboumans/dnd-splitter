@@ -77,4 +77,18 @@ describe('updates', () => {
 
     expect(updater).toMatchObject({ autoDownload: true, autoInstallOnAppQuit: true, allowPrerelease: false })
   })
+
+  it('Check now tells the DM what it found: up to date, downloading a version, or that it could not check', async () => {
+    const { updater } = fakeUpdater()
+    const updates = new Updates(updater, () => {}, () => {}, '1.1.0')
+
+    updater.checkForUpdates.mockResolvedValueOnce({ isUpdateAvailable: false, updateInfo: { version: '1.1.0' } } as never)
+    expect(await updates.check()).toEqual({ found: 'none', version: '1.1.0' })
+
+    updater.checkForUpdates.mockResolvedValueOnce({ isUpdateAvailable: true, updateInfo: { version: '1.1.1' } } as never)
+    expect(await updates.check()).toEqual({ found: 'downloading', version: '1.1.1' })
+
+    updater.checkForUpdates.mockRejectedValueOnce(new Error('offline'))
+    expect(await updates.check()).toEqual({ found: 'failed' })
+  })
 })
