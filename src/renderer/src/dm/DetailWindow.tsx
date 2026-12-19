@@ -4,7 +4,7 @@ import { Eye, EyeOff, X } from 'lucide-react'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, UsedTick } from './combatControls'
+import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import type { DetailView } from './combatTrackerRules'
 import { ConditionChips } from './ConditionsEditor'
 import { ConditionsBoxButton } from './ConditionsBox'
@@ -58,7 +58,7 @@ function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { com
           <span className="muted small">Init</span>
           <InitiativeField combatant={c} dispatch={dispatch} />
         </label>
-        {c.health && <HealthToggle combatant={c} dispatch={dispatch} />}
+        {c.health && c.tokenId && <HealthToggle tokenId={c.tokenId} name={c.name} health={c.health} hidden={c.healthHidden} dispatch={dispatch} />}
         {c.kind === 'monster' && <FriendlyToggle name={c.name} friendly={c.friendly} onChange={(friendly) => dispatch({ type: 'setFriendly', combatantId: c.id, friendly })} />}
       </div>
       <div className="row wrap">
@@ -102,6 +102,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
     <>
       <div className="row hp-fields">
         <HpBox tokenId={token.id} name={token.name} dispatch={dispatch} />
+        {!inCombat && <HealthToggle tokenId={token.id} name={token.name} health={token.health} hidden={token.healthHidden} dispatch={dispatch} />}
         {(['current', 'max', 'temp'] as const).map((field) => (
           <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
         ))}
@@ -157,6 +158,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
 
 /** A PC: a name and its Turn Order Strip colour, kept in the Project between Combats. */
 function PcDetails({ model, pc, inCombat, dispatch }: { model: DmScreenModel; pc: PcView; inCombat: boolean; dispatch: Dispatch }) {
+  const addPcToCombat = useAddPcToCombat(dispatch)
   return (
     <>
       <div className="row">
@@ -173,7 +175,7 @@ function PcDetails({ model, pc, inCombat, dispatch }: { model: DmScreenModel; pc
       </div>
       <div className="row">
         {model.combat && !inCombat && (
-          <button className="primary" onClick={() => dispatch({ type: 'addToCombat', pcIds: [pc.id] })}>
+          <button className="primary" onClick={() => addPcToCombat(pc.id)}>
             Add to combat
           </button>
         )}

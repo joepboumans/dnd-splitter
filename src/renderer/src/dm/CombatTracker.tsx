@@ -5,7 +5,7 @@ import { Castle, ChevronLeft, ChevronRight, Flag, Group, Plus, Swords, Ungroup, 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, UsedTick } from './combatControls'
+import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, initiativeClass, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
@@ -146,7 +146,7 @@ function TrackerHeader({
       )}
       <span className="tracker-header-gap" />
       <TrackerMenu summary={<UserPlus size={16} />} label="Add PC" title="Add a PC to the Project; during Combat they join it">
-        <AddPc dispatch={dispatch} />
+        <AddPc dispatch={dispatch} inCombat={!!combat} />
       </TrackerMenu>
       <TrackerMenu summary={<Castle size={16} />} label="Lair actions" title="Lair actions of this place">
         <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
@@ -213,17 +213,44 @@ function TrackerMenu({ summary, label, title, children }: { summary: ReactNode; 
   )
 }
 
-/** A box to add a PC by name. */
-function AddPc({ dispatch }: { dispatch: Dispatch }) {
+/** A box to add a PC by name; during Combat also its initiative, optional (blank joins last, marked missing). */
+function AddPc({ dispatch, inCombat }: { dispatch: Dispatch; inCombat: boolean }) {
   const [name, setName] = useState('')
+  const [initiative, setInitiative] = useState('')
+  const initiativeRef = useRef<HTMLInputElement>(null)
+  const value = initiative.trim() === '' ? null : Number(initiative)
+  const valid = !!name.trim() && (value === null || Number.isInteger(value))
   const add = () => {
-    if (!name.trim()) return
-    void dispatch({ type: 'addPc', name }).then((r) => r.ok && setName(''))
+    if (!valid) return
+    void dispatch({ type: 'addPc', name, ...(inCombat ? { initiative: value } : {}) }).then((r) => {
+      if (!r.ok) return
+      setName('')
+      setInitiative('')
+    })
   }
   return (
     <div className="row">
-      <input value={name} placeholder="PC name" aria-label="New PC name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-      <button onClick={add} disabled={!name.trim()}>
+      <input
+        value={name}
+        placeholder="PC name"
+        aria-label="New PC name"
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && (inCombat ? initiativeRef.current?.focus() : add())}
+      />
+      {inCombat && (
+        <input
+          ref={initiativeRef}
+          className="initiative"
+          type="number"
+          value={initiative}
+          placeholder="Init"
+          aria-label="New PC initiative"
+          title="Its initiative; leave blank if not rolled yet"
+          onChange={(e) => setInitiative(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+        />
+      )}
+      <button onClick={add} disabled={!valid}>
         Add PC
       </button>
     </div>
@@ -315,6 +342,7 @@ interface TrackerRowItemProps {
  * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
  */
 function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
+  const addPcToCombat = useAddPcToCombat(dispatch)
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
   const classes = ['tracker-row', r.kind, inGroup && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group']
@@ -332,7 +360,7 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
       <div className="tracker-row-main">
         {onGrip && <DragGrip name={r.name} onPointerDown={onGrip} />}
         {combat && (
-          <span className="row-init" title="Initiative">
+          <span className={initiativeClass('row-init', r)} title="Initiative">
             {r.initiative ?? '–'}
           </span>
         )}
@@ -368,7 +396,7 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
           <button
             className="small"
             title={r.tokenId ? 'Roll its initiative and put it in the turn order' : 'Put it in the turn order; type its initiative'}
-            onClick={() => dispatch(r.tokenId ? { type: 'addToCombat', tokenIds: [r.tokenId] } : { type: 'addToCombat', pcIds: [r.pcId!] })}
+            onClick={() => (r.tokenId ? dispatch({ type: 'addToCombat', tokenIds: [r.tokenId] }) : addPcToCombat(r.pcId!))}
           >
             Add to combat
           </button>

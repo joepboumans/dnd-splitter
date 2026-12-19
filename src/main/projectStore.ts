@@ -62,15 +62,20 @@ export interface Settings {
   panelWidths: PanelWidths
   /** The DM Screen's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
   appearance: Appearance
+  /** False until the guided tour (#282) ends or is skipped; only a first start, with no settings file yet, has it false. */
+  tourSeen: boolean
+  /** Whether the app checks GitHub Releases for a newer version at start (#281). */
+  checkForUpdates: boolean
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined) }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true, tourSeen: true }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
   } catch {
-    return defaults
+    // No settings file yet: this computer's first start, so the guided tour starts by itself.
+    return { ...defaults, tourSeen: false }
   }
   // Older settings files lack the newer fields; a hand-edited one may hold values that can't be used.
   return {
@@ -81,6 +86,8 @@ export function readSettings(path: string): Settings {
     libraryFolder: typeof saved.libraryFolder === 'string' && saved.libraryFolder ? saved.libraryFolder : null,
     panelWidths: usablePanelWidths(saved.panelWidths),
     appearance: usableAppearance(saved.appearance),
+    tourSeen: saved.tourSeen !== false,
+    checkForUpdates: saved.checkForUpdates !== false,
   }
 }
 

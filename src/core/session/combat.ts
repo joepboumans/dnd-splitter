@@ -260,17 +260,17 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
       return {}
     }
     case 'setHealthHidden': {
-      const c = combatantById(ctx, command.combatantId)
-      if (c.kind !== 'monster') throw new Error('Only monsters have a Health Description')
-      if (command.hidden) c.healthHidden = true
-      else delete c.healthHidden
+      const token = anyToken(ctx.prep(), command.tokenId)
+      if (command.hidden) token.healthHidden = true
+      else delete token.healthHidden
       return {}
     }
     case 'addPc': {
+      if (command.initiative != null && !Number.isInteger(command.initiative)) throw new Error('Initiative must be a whole number')
       const pc = { id: ctx.newId('pc'), name: pcName(command.name) }
       ctx.prep().pcs.push(pc)
       const { combat } = ctx.prep()
-      if (combat) addToCombat(ctx, combat, [], [pc.id])
+      if (combat) addToCombat(ctx, combat, [], [pc.id], { initiatives: { [pc.id]: command.initiative ?? null } })
       return { createdId: pc.id }
     }
     case 'renamePc':

@@ -31,6 +31,9 @@ export interface DisplayChoice {
   dmScreen: boolean
 }
 
+/** What Check now found (#281): up to date at `version`, downloading `version`, or the check failed. */
+export type UpdateCheck = { found: 'none' | 'downloading'; version: string } | { found: 'failed' }
+
 export interface AppStatus {
   /** Where the Project autosaves to, or null if it lives only in the app's recovery file. */
   filePath: string | null
@@ -54,6 +57,12 @@ export interface AppStatus {
   panelWidths: PanelWidths
   /** The DM Screen's Theme and the DM's own Themes (#177); the same for every Project. */
   appearance: Appearance
+  /** False until the guided tour (#282) ends or is skipped; only a first start has it false. */
+  tourSeen: boolean
+  /** Whether the app checks for a newer version at start (#281); the same for every Project. */
+  checkForUpdates: boolean
+  /** The newer version downloaded and waiting to install on quit, or null. */
+  updateReady: string | null
 }
 
 /** Export a Theme: the path written, or null when the DM cancelled. */
@@ -167,6 +176,12 @@ export interface DndSplitterApi {
   /** Lets the DM pick an image or `.dd2vtt` and adds it to the Map as a Map Piece (ADR-0017); its id is `createdId`. */
   addMapPiece(): Promise<DispatchResponse>
   openProject(): Promise<DispatchResponse>
+  /** Saves the open Project, then starts an empty one that keeps the Player Display settings. */
+  newProject(): Promise<DispatchResponse>
+  /** Saves the open Project, then opens the sample Project (#282) as a new, unsaved one. */
+  openSample(): Promise<DispatchResponse>
+  /** Remembers that the guided tour ended or was skipped, so it never starts by itself again. */
+  markTourSeen(): Promise<void>
   saveProjectAs(): Promise<DispatchResponse>
   choosePlayerDisplay(displayId: number | null): Promise<void>
   /** Opens the Player Screen if it is not up yet. */
@@ -188,6 +203,12 @@ export interface DndSplitterApi {
   exportTheme(theme: Theme): Promise<ThemeExportResponse>
   /** Reads a Theme file the DM picks; the caller adds it as a custom Theme. */
   importTheme(): Promise<ThemeImportResponse>
+  /** Turns the check for a newer version at start on or off, on this computer. */
+  setCheckForUpdates(on: boolean): Promise<void>
+  /** Checks for a newer version now; a found one downloads and then shows as `updateReady`. */
+  checkForUpdates(): Promise<UpdateCheck>
+  /** Quits, installs the downloaded update and opens the app again. */
+  restartToInstall(): Promise<void>
   /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */
   loadLibrary(): Promise<LibraryResponse>
   /** Lets the DM pick another Library folder; an empty folder gets an empty `library.json`. */
@@ -243,6 +264,9 @@ export const IPC = {
   importMap: 'dm:import-map',
   addMapPiece: 'dm:add-map-piece',
   openProject: 'dm:open-project',
+  newProject: 'dm:new-project',
+  openSample: 'dm:open-sample',
+  tourSeen: 'dm:tour-seen',
   saveProjectAs: 'dm:save-project-as',
   choosePlayerDisplay: 'dm:choose-player-display',
   showPlayerScreen: 'dm:show-player-screen',
@@ -255,6 +279,9 @@ export const IPC = {
   setAppearance: 'dm:set-appearance',
   exportTheme: 'dm:export-theme',
   importTheme: 'dm:import-theme',
+  setCheckForUpdates: 'dm:set-check-for-updates',
+  checkForUpdates: 'dm:check-for-updates',
+  restartToInstall: 'dm:restart-to-install',
   loadLibrary: 'library:load',
   chooseLibraryFolder: 'library:choose-folder',
   libraryImageSource: 'library:image-source',

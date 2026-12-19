@@ -1,8 +1,8 @@
 // The small controls the Combat Tracker's rows and the detail window share (ADR-0013, ADR-0015): HP box, initiative,
 // HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
 import { Eye, EyeOff, Handshake, User, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { DEFAULT_PC_COLOUR, parseHpChange, type Hp, type Save } from '../../../core/combat'
+import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { DEFAULT_PC_COLOUR, type HealthDescription, parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -27,10 +27,34 @@ export function PcName({ pc, dispatch }: { pc: { id: string; name: string }; dis
   )
 }
 
+/** The PC whose initiative box takes focus when it is next drawn: one just put in the Combat by Add to combat. App provides it. */
+export const FocusInitiativeContext = createContext<MutableRefObject<string | null>>({ current: null })
+
+/** Add to combat for a PC: it joins, then its initiative box (in the detail window) takes the cursor. */
+export function useAddPcToCombat(dispatch: Dispatch) {
+  const focusInitiativeOf = useContext(FocusInitiativeContext)
+  return (pcId: string) => {
+    focusInitiativeOf.current = pcId
+    void dispatch({ type: 'addToCombat', pcIds: [pcId] }).then((r) => {
+      if (!r.ok) focusInitiativeOf.current = null
+    })
+  }
+}
+
+/** The initiative box's class: a PC in Combat with no initiative yet is marked missing. */
+export const initiativeClass = (base: string, c: { kind: string; initiative: number | null }) => `${base}${c.kind === 'pc' && c.initiative === null ? ' missing' : ''}`
+
 export function InitiativeField({ combatant: c, dispatch }: { combatant: CombatantView; dispatch: Dispatch }) {
   const shown = c.initiative === null ? '' : String(c.initiative)
   const [text, setText] = useState(shown)
   useEffect(() => setText(shown), [shown])
+  const ref = useRef<HTMLInputElement>(null)
+  const focusInitiativeOf = useContext(FocusInitiativeContext)
+  useEffect(() => {
+    if (c.pcId === null || c.pcId !== focusInitiativeOf.current) return
+    focusInitiativeOf.current = null
+    ref.current?.focus()
+  }, [c.pcId, focusInitiativeOf])
   const commit = () => {
     const value = text.trim() === '' ? null : Number(text)
     if (value === c.initiative) return
@@ -40,7 +64,8 @@ export function InitiativeField({ combatant: c, dispatch }: { combatant: Combata
   }
   return (
     <input
-      className="initiative"
+      ref={ref}
+      className={initiativeClass('initiative', c)}
       type="number"
       value={text}
       placeholder="–"
@@ -89,17 +114,16 @@ export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: stri
   )
 }
 
-/** The Health Description, with an eye to hide it from players (shown by default). */
-export function HealthToggle({ combatant: c, dispatch }: { combatant: CombatantView; dispatch: Dispatch }) {
-  const hidden = c.healthHidden
+/** A monster Token's Health Description, with an eye to hide it from players (shown by default); kept across Combats. */
+export function HealthToggle({ tokenId, name, health, hidden, dispatch }: { tokenId: string; name: string; health: HealthDescription; hidden: boolean; dispatch: Dispatch }) {
   return (
     <button
-      className={`health-word health-${c.health!.toLowerCase().replace(' ', '-')}${hidden ? ' hidden' : ''}`}
+      className={`health-word health-${health.toLowerCase().replace(' ', '-')}${hidden ? ' hidden' : ''}`}
       title={hidden ? 'Health Description hidden from players: click to show' : 'Players see this Health Description: click to hide'}
-      aria-label={hidden ? `Show the Health Description of ${c.name}` : `Hide the Health Description of ${c.name}`}
-      onClick={() => dispatch({ type: 'setHealthHidden', combatantId: c.id, hidden: !hidden })}
+      aria-label={hidden ? `Show the Health Description of ${name}` : `Hide the Health Description of ${name}`}
+      onClick={() => dispatch({ type: 'setHealthHidden', tokenId, hidden: !hidden })}
     >
-      {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {c.health}
+      {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {health}
     </button>
   )
 }

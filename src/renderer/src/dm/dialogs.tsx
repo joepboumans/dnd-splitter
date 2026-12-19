@@ -43,8 +43,8 @@ export function Dialog({ title, onClose, children, className }: { title: string;
   )
 }
 
-/** Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms. */
-export type Ask = (question: string, confirmLabel: string) => Promise<boolean>
+/** Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms, 'other' for the optional third choice. */
+export type Ask = (question: string, confirmLabel: string, otherLabel?: string) => Promise<boolean | 'other'>
 
 /** The DM Screen's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
 export const AskContext = createContext<Ask>(() => Promise.resolve(false))
@@ -52,12 +52,12 @@ export const useAsk = () => useContext(AskContext)
 
 /**
  * The in-app replacement for the native confirm pop-up: after a native pop-up, Electron on Linux stops turning keystrokes into text
- * (#139). Enter confirms, or cancels with focus on Cancel; Esc or a click outside cancels; Tab stays on its two
- * buttons. It keeps the keyboard to itself while open, so the DM Screen's shortcuts are off, and gives focus back to
+ * (#139). Enter picks the focused button; Esc or a click outside cancels; Tab stays on its buttons. It keeps the keyboard to itself while open, so the DM Screen's shortcuts are off, and gives focus back to
  * whatever had it.
  */
-export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: string; confirmLabel: string; onAnswer: (ok: boolean) => void }) {
+export function ConfirmDialog({ question, confirmLabel, otherLabel, onAnswer }: { question: string; confirmLabel: string; otherLabel?: string; onAnswer: (ok: boolean | 'other') => void }) {
   const confirmButton = useRef<HTMLButtonElement>(null)
+  const otherButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const answer = useRef(onAnswer)
   answer.current = onAnswer
@@ -67,15 +67,17 @@ export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: 
     // Capture phase, and every key stops here, so none reaches the DM Screen's shortcuts.
     const onKey = (e: KeyboardEvent) => {
       e.stopPropagation()
-      const buttons = [confirmButton.current, cancelButton.current]
+      const buttons = [confirmButton.current, otherButton.current, cancelButton.current].filter((b) => b !== null)
       if (e.key === 'Enter') {
         e.preventDefault()
-        answer.current(document.activeElement !== cancelButton.current)
+        const focused = document.activeElement
+        answer.current(focused === otherButton.current ? 'other' : focused !== cancelButton.current)
       } else if (e.key === 'Escape') answer.current(false)
       else if (e.key === 'Tab') {
-        // Focus trap: Tab and Shift+Tab only go between the two buttons.
+        // Focus trap: Tab and Shift+Tab only go round the buttons.
         e.preventDefault()
-        buttons[document.activeElement === buttons[0] ? 1 : 0]?.focus()
+        const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        buttons[(at + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus()
       }
     }
     window.addEventListener('keydown', onKey, true)
@@ -93,6 +95,11 @@ export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: 
             <button ref={confirmButton} className="danger" onClick={() => onAnswer(true)}>
               {confirmLabel}
             </button>
+            {otherLabel && (
+              <button ref={otherButton} onClick={() => onAnswer('other')}>
+                {otherLabel}
+              </button>
+            )}
             <button ref={cancelButton} onClick={() => onAnswer(false)}>
               Cancel
             </button>
@@ -101,6 +108,24 @@ export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: 
       </div>
     </div>
   )
+}
+
+/**
+ * Starts a new Project with `begin` (empty, or the sample), asking first when the open one has content but was never
+ * saved to a file (#283): start now, Save as… first, or cancel. Null when the DM cancelled.
+ */
+export async function startNewProject(ask: Ask, model: DmScreenModel | null, status: AppStatus | null, begin: () => Promise<DispatchResponse>): Promise<DispatchResponse | null> {
+  // Never named: it stays in the unsaved-Projects folder, so ask before leaving it there. An empty one is no loss.
+  const hasContent = !!model && (model.maps.length > 0 || model.tokens.length > 0 || model.pcs.length > 0)
+  if (hasContent && !status?.filePath) {
+    const answer = await ask('This Project is not saved to a file yet; it stays in the app’s unsaved-Projects folder. Save it first?', 'New Project', 'Save as…')
+    if (!answer) return null
+    if (answer === 'other') {
+      const saved = await api.saveProjectAs()
+      if (!saved.ok || saved.result.canceled) return saved.ok ? null : saved
+    }
+  }
+  return begin()
 }
 
 export function FileDialog({
@@ -124,6 +149,8 @@ export function FileDialog({
     action()
       .then(report)
       .then((r) => r.ok && onClose())
+  const ask = useAsk()
+  const start = (begin: () => Promise<DispatchResponse>) => () => void startNewProject(ask, model, status, begin).then((r) => r && report(r).ok && onClose())
   return (
     <Dialog title="File" onClose={onClose}>
       {model?.map && <p className="project-name">{model.projectName}</p>}
@@ -139,13 +166,60 @@ export function FileDialog({
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
           Add Map Piece…
         </button>
+        <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Player Display settings stay">
+          New Project
+        </button>
         <button onClick={run(api.openProject)}>Open…</button>
+        <button onClick={start(api.openSample)} title="Save this Project and open the sample: a forest ruin with its Grid set, one Area and two Goblins">
+          Open sample
+        </button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
         <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
           Appearance…
         </button>
       </div>
+      <div className="field">
+        <span>Updates</span>
+        <div className="segmented" role="group" aria-label="Updates">
+          {[
+            { automatic: true, label: 'Automatic', title: 'Look for a newer version when the app starts; it downloads in the background and installs when you quit' },
+            { automatic: false, label: 'Manual', title: 'Only look for a newer version when you press Check now' },
+          ].map(({ automatic, label, title }) => {
+            const on = (status?.checkForUpdates ?? true) === automatic
+            return (
+              <button key={label} className={on ? 'active' : ''} aria-pressed={on} title={title} onClick={() => void api.setCheckForUpdates(automatic)}>
+                {label}
+              </button>
+            )
+          })}
+        </div>
+        <CheckNow />
+      </div>
     </Dialog>
+  )
+}
+
+/** Check now and a line saying what it found (#281); the check at start stays silent. */
+function CheckNow() {
+  const [found, setFound] = useState<string | null>(null)
+  const check = async () => {
+    setFound('Checking…')
+    const result = await api.checkForUpdates()
+    setFound(
+      result.found === 'failed'
+        ? 'Couldn’t check. Are you online?'
+        : result.found === 'downloading'
+          ? `Downloading v${result.version}…`
+          : `Up to date${result.version ? ` (v${result.version})` : ''}`,
+    )
+  }
+  return (
+    <>
+      <button onClick={() => void check()} disabled={found === 'Checking…'} title="Look for a newer version now">
+        Check now
+      </button>
+      {found && <span className="muted small" role="status">{found}</span>}
+    </>
   )
 }
 
@@ -389,9 +463,10 @@ function ResolutionField({
 }
 
 /** The help overlay: every DM Screen shortcut and mouse control, grouped by what the DM is doing. Read-only. */
-export function HelpDialog({ sections, onClose }: { sections: HelpSection[]; onClose: () => void }) {
+export function HelpDialog({ sections, onTour, onClose }: { sections: HelpSection[]; onTour: () => void; onClose: () => void }) {
   return (
     <Dialog title="Help" onClose={onClose} className="help">
+      <button onClick={onTour}>Take the tour again</button>
       {sections.map((section) => (
         <section key={section.title} className="help-section">
           <h3>{section.title}</h3>

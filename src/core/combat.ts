@@ -44,8 +44,6 @@ export interface MonsterCombatant {
   initiative: number
   /** Breaks initiative ties between monsters. */
   dexMod: number
-  /** Set when the DM hides its Health Description from players. */
-  healthHidden?: true
   /** Set when the DM marks it Friendly, an ally of the PCs (ADR-0027). A Group's members are all set or all not. */
   friendly?: true
   /** Set once it has used its reaction; cleared at the start of its turn. */

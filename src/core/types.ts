@@ -316,7 +316,7 @@ export type Command =
   /** Sets a monster Token's current, max or temp HP. */
   | { type: 'setHp'; tokenId: string; hp: Partial<Hp> }
   /** Hides a monster Combatant's Health Description from players, or shows it again. */
-  | { type: 'setHealthHidden'; combatantId: string; hidden: boolean }
+  | { type: 'setHealthHidden'; tokenId: string; hidden: boolean }
   /**
    * Marks a monster Combatant Friendly (an ally of the PCs), or not. In a Group it sets the Group as a whole: its
    * members follow.
@@ -324,8 +324,8 @@ export type Command =
   | { type: 'setFriendly'; combatantId: string; friendly: boolean }
   /** Marks a Group Friendly, or not; every member follows, and so does a monster that joins it later. */
   | { type: 'setGroupFriendly'; groupId: string; friendly: boolean }
-  /** Adds a PC to the Project, and to the Combat if one is going on. */
-  | { type: 'addPc'; name: string }
+  /** Adds a PC to the Project, and to the Combat if one is going on, placed by `initiative` when given (last, with none, when not). */
+  | { type: 'addPc'; name: string; initiative?: number | null }
   | { type: 'renamePc'; pcId: string; name: string }
   /** Sets a PC's colour (`#rrggbb`) for its Turn Order Strip card; null goes back to the default PC colour. */
   | { type: 'setPcColour'; pcId: string; colour: string | null }
@@ -389,6 +389,8 @@ export interface GroupSpec {
 export interface CommandResult {
   /** Id of the Area, Shape or Effect Marker the command created, if any. */
   createdId?: string
+  /** True when the DM cancelled the file picker (Save as). */
+  canceled?: true
 }
 
 /** The Map (ADR-0017): its edge, the bounding rectangle of its Map Pieces in Map pixels, and the pieces. */
@@ -455,7 +457,9 @@ export interface PlayerTokenView {
   centre: Point
   /** Across, in Map pixels: its 5e size in Squares (Tiny is half a Square). */
   diameterPx: number
-  /** Its marks while its Token is a Combatant (ADR-0013); unset otherwise. */
+  /**
+   * Its marks: live while it is a Combatant (ADR-0013), else its Wounds as last Sent (#269); unset when it shows none.
+   */
   marks?: TokenMarks
   /**
    * The waypoints of the Path its last Send moved it along (ADR-0026), from where it was to `centre`, so the Player
@@ -467,7 +471,7 @@ export interface PlayerTokenView {
 /** The Health Descriptions a Token shows as Wounds (and, at Dead, the cross). Healthy shows nothing. */
 export type HealthMark = Exclude<HealthDescription, 'Healthy'>
 
-/** What a Combatant's Token shows players: whose turn it is, and its health unless the DM hid it. */
+/** What a Token shows players: whose turn it is (in Combat), and its health unless the DM hid it. */
 export interface TokenMarks {
   /** In the turn being taken. */
   active: boolean
@@ -485,7 +489,7 @@ export interface TokenMarks {
  */
 export type TokenConditionMark = PlayerConditionView & { icon?: string }
 
-/** What a Combatant's Token shows the DM: the HP ring too, and its health even when hidden from players. */
+/** What a monster Token shows the DM, in or out of Combat: the HP ring too, and its health even when hidden from players. */
 export interface DmTokenMarks extends TokenMarks {
   hp: Hp
   /** As players see them, on every Combatant's Token: Tags never appear on Tokens. */
@@ -504,6 +508,8 @@ export interface TokenView extends PlayerTokenView {
   /** Its HP, starting at the Stat Block's; kept after Combat ends. */
   hp: Hp
   health: HealthDescription
+  /** The DM hid its Health Description from players; kept across Combats. */
+  healthHidden: boolean
   /** Its Combatant while it is in the Combat, else null. */
   combatantId: string | null
   marks?: DmTokenMarks

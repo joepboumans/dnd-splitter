@@ -832,7 +832,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(19)
+    expect(json.formatVersion).toBe(20)
     expect(Object.keys(files)).toContain(`map-images/${session.dmModel().map!.pieces[0].imageId}.png`)
   })
 
@@ -1855,5 +1855,20 @@ describe('Backdrop', () => {
     session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000) })
     expect(session.dmModel().mapPixelsNeeded).toHaveLength(1)
     expect(session.dmModel().backdrop.colour).toBeNull()
+  })
+})
+
+describe('starting a new Project', () => {
+  it('is empty and keeps the Player Display settings', () => {
+    const old = sessionWithMap()
+    old.dispatch({ type: 'setDisplay', diagonalCm: 81, widthPx: 3840, heightPx: 2160 })
+    old.dispatch({ type: 'send' })
+
+    const fresh = old.emptyProject()
+
+    expect(fresh.dmModel().maps).toEqual([])
+    expect(fresh.dmModel().projectName).toBe('Untitled')
+    expect(fresh.dmModel().display).toMatchObject({ diagonalCm: 81, widthPx: 3840, heightPx: 2160 })
+    expect(fresh.playerModel()).toBeNull()
   })
 })

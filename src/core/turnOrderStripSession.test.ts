@@ -199,7 +199,7 @@ describe('the Turn Order Strip in the Player Screen model', () => {
 
     session.dispatch({ type: 'changeHp', tokenId: g1, delta: -4 })
     expect(strip(session)!.combatants[0]).toMatchObject({ health: 'Bloodied', dead: false })
-    session.dispatch({ type: 'setHealthHidden', combatantId: ogreCombatant.id, hidden: true })
+    session.dispatch({ type: 'setHealthHidden', tokenId: session.dmModel().combat!.combatants.find((c) => c.id === ogreCombatant.id)!.tokenId!, hidden: true })
     expect(strip(session)!.combatants[1].health).toBeNull()
 
     session.dispatch({ type: 'changeHp', tokenId: g1, delta: -10 })

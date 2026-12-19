@@ -3,7 +3,7 @@ import { mapFit, openNarrowCombatTracker, showPlayerScreen, startCombat, windowF
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
-test('Token marks: the DM sees the turn halo, both screens show Wounds live, players lose them when the DM hides its health', () =>
+test('Token marks: the DM sees the turn halo, both screens show Wounds live, players lose them when the DM hides its health, and Wounds outlast Combat', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const tracker = await openNarrowCombatTracker(dm)
@@ -68,5 +68,24 @@ test('Token marks: the DM sees the turn halo, both screens show Wounds live, pla
       await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })
       await dm.screenshot({ path: `${process.env.TOKEN_MARKS_SCREENSHOT}-dm.png` })
       await player.screenshot({ path: `${process.env.TOKEN_MARKS_SCREENSHOT}-player.png` })
+    } else {
+      await goblin1.getByRole('button', { name: 'Show the Health Description of Goblin 1' }).click()
+      await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })
     }
+
+    // End combat keeps the Wounds and the DM's HP ring, without the turn halo (#269).
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'endCombat' }))
+    await expect.poll(marks).toEqual({ active: false, health: 'Bloodied' })
+    await expect.poll(() => labels(dm)).toEqual(['Graphics', 'Graphics', 'hpRing', 'label', 'marks', 'wounds'])
+    await expect.poll(() => labels(player)).toEqual(['Graphics', 'Graphics', 'label', 'marks', 'wounds'])
+
+    // Outside Combat a kill reaches players on Send; the Health toggle is in the Token's detail window.
+    await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).getByText('Goblin 1').click()
+    await expect(goblin1.getByRole('button', { name: 'Hide the Health Description of Goblin 1' })).toHaveText(/Bloodied/)
+    await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('-4')
+    await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
+    await expect.poll(() => labels(dm)).toContain('dead')
+    expect(await marks()).toEqual({ active: false, health: 'Bloodied' })
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await expect.poll(marks).toEqual({ active: false, health: 'Dead' })
   }))

@@ -1,5 +1,7 @@
+/// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
+import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
 import {
@@ -20,7 +22,9 @@ import {
   type ThemeImportResponse,
 } from '../shared/api'
 import { converterById } from '../core/converters'
+import { parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
+import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
@@ -28,6 +32,7 @@ import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } 
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
@@ -78,6 +83,8 @@ function savePath(): string {
   return recoveryFile
 }
 const settingsPath = () => userDataFile('settings.json')
+
+const updates = new Updates(autoUpdater, () => sendStatus(), console.error, app.getVersion())
 
 const autosaver = new Autosaver(() => saveNow(), AUTOSAVE_DELAY_MS)
 
@@ -136,6 +143,9 @@ function status(): AppStatus {
     diagonalUnit: settings.diagonalUnit,
     panelWidths: settings.panelWidths,
     appearance: settings.appearance,
+    tourSeen: settings.tourSeen,
+    checkForUpdates: settings.checkForUpdates,
+    updateReady: updates.readyVersion,
   }
 }
 
@@ -158,6 +168,21 @@ function replaceSession(next: Session, path: string | null) {
   syncDisplayResolution()
   saveNow()
   broadcast()
+}
+
+/** The sample Project (#282): the forest-ruins demo Map (40 px a Square) with its Grid set, one Area and two Goblins from the built-in Library. */
+function sampleProject(): Session {
+  const next = session.emptyProject()
+  next.dispatch({ type: 'importImageMap', bytes: new Uint8Array(readFileSync(sampleMapPath)), name: 'Sample: Forest ruins' })
+  next.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 40, offsetX: 0, offsetY: 0 } })
+  next.dispatch({ type: 'addArea', name: 'Ruined hall', shapes: [{ kind: 'rectangle', from: { x: 480, y: 160 }, to: { x: 720, y: 360 } }] })
+  const parsed = parseLibrary(JSON.stringify(sampleLibrary))
+  const goblin = parsed.ok ? parsed.statBlocks.find((s) => s.id === 'goblin') : undefined
+  if (!goblin) throw new Error('The sample Project needs the Goblin from the built-in Library')
+  for (const at of [{ x: 540, y: 220 }, { x: 620, y: 300 }]) next.dispatch({ type: 'addToken', statBlock: goblin, at })
+  // Setting up the sample is not the DM's work: Undo right after opening it does nothing.
+  next.clearHistory()
+  return next
 }
 
 // ---------------------------------------------------------------- windows
@@ -374,13 +399,10 @@ function registerIpc() {
         changed()
         return { ok: true, result }
       }
-      const next = new Session()
+      const next = session.emptyProject()
       next.dispatch(
         extname(source).toLowerCase() === '.dd2vtt' ? { type: 'importDd2vtt', bytes, name } : { type: 'importImageMap', bytes, name },
       )
-      // Carry the Player Display settings over to the new Project.
-      const { diagonalCm, widthPx, heightPx } = session.dmModel().display
-      next.dispatch({ type: 'setDisplay', diagonalCm, widthPx, heightPx })
 
       const target = await dialog.showSaveDialog(dmWindow!, {
         title: 'Save new Project as',
@@ -431,6 +453,26 @@ function registerIpc() {
     }),
   )
 
+  // Saves the open Project, then starts an empty one or the sample as a new, unsaved one; players see nothing.
+  for (const [channel, next] of [
+    [IPC.newProject, () => session.emptyProject()],
+    [IPC.openSample, sampleProject],
+  ] as const) {
+    ipcMain.handle(
+      channel,
+      respond(async () => {
+        replaceSession(next(), null)
+        return { ok: true, result: {} }
+      }),
+    )
+  }
+
+  ipcMain.handle(IPC.tourSeen, () => {
+    settings.tourSeen = true
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
+
   ipcMain.handle(
     IPC.saveProjectAs,
     respond(async () => {
@@ -439,7 +481,7 @@ function registerIpc() {
         defaultPath: filePath ?? `${session.dmModel().projectName}.dndsplit`,
         filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
       })
-      if (target.canceled || !target.filePath) return { ok: true, result: {} }
+      if (target.canceled || !target.filePath) return { ok: true, result: { canceled: true } }
       autosaver.cancel()
       filePath = withExtension(target.filePath)
       rememberProject(filePath)
@@ -493,6 +535,16 @@ function registerIpc() {
     dmWindow?.setBackgroundColor(currentTheme(settings.appearance).colours.bg)
     sendStatus()
   })
+
+  ipcMain.handle(IPC.setCheckForUpdates, (_event, on: unknown) => {
+    settings.checkForUpdates = on === true
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
+
+  ipcMain.handle(IPC.checkForUpdates, () => updates.check())
+
+  ipcMain.handle(IPC.restartToInstall, () => updates.restart())
 
   ipcMain.handle(IPC.exportTheme, async (_event, theme: Theme): Promise<ThemeExportResponse> => {
     try {
@@ -784,6 +836,7 @@ app.whenReady().then(() => {
   registerOpen5eIpc()
   createDmWindow()
   placePlayerScreen()
+  updates.start(settings.checkForUpdates)
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(event as 'display-added', () => {
       const stillThere = screen.getAllDisplays().some((d) => d.id === playerDisplayId)

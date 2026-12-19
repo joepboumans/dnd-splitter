@@ -10,14 +10,20 @@ describe('app settings', () => {
   const path = join(dir, 'settings.json')
   afterEach(() => rmSync(path, { force: true }))
 
+  it('has the guided tour still to take only on first start, when there is no settings file yet', () => {
+    expect(readSettings(path).tourSeen).toBe(false)
+    writeSettings(path, { ...readSettings(path), tourSeen: true })
+    expect(readSettings(path).tourSeen).toBe(true)
+  })
+
   it('defaults to no resolution override and inches when the settings predate them', () => {
     writeFileSync(path, JSON.stringify({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7 }))
 
-    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: { rightPanel: 330, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] } })
+    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: { rightPanel: 330, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] }, checkForUpdates: true, tourSeen: true })
   })
 
   it('keeps the resolution override and diagonal unit across a restart', () => {
-    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib', panelWidths: { rightPanel: 330, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] } })
+    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib', panelWidths: { rightPanel: 330, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] }, checkForUpdates: true, tourSeen: true })
 
     expect(readSettings(path)).toMatchObject({ resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib' })
   })
@@ -45,5 +51,13 @@ describe('app settings', () => {
     writeSettings(path, { ...readSettings(path), appearance: { themeName: 'Mine', custom: [mine] } })
 
     expect(readSettings(path).appearance).toEqual({ themeName: 'Mine', custom: [mine] })
+  })
+
+  it('keeps Check for updates off once the DM turned it off, and on for anything else', () => {
+    writeSettings(path, { ...readSettings(path), checkForUpdates: false })
+    expect(readSettings(path).checkForUpdates).toBe(false)
+
+    writeFileSync(path, JSON.stringify({ checkForUpdates: 'no' }))
+    expect(readSettings(path).checkForUpdates).toBe(true)
   })
 })

@@ -12,6 +12,8 @@ export interface SetupTokenInput {
   id: string
   name: string
   statBlock: Pick<StatBlock, 'name' | 'abilities' | 'initiativeBonus' | 'lairActions'>
+  /** Unset: its Stat Block's full HP. */
+  hp?: { current: number }
 }
 
 export interface CombatSetupInput {
@@ -69,14 +71,14 @@ export type SetupLine = { kind: 'group'; group: SetupGroupView } | { kind: 'row'
 type Roll = () => number
 
 /**
- * The screen as it opens: every Token, PC and the Lair takes part, monsters rolled d20 + initiative modifier, PCs
+ * The screen as it opens: every Token but a Dead one (0 HP, #269), every PC and the Lair takes part, monsters rolled d20 + initiative modifier, PCs
  * empty, sorted highest first (ADR-0016).
  */
 export function newCombatSetup(input: CombatSetupInput, rollD20: Roll): CombatSetup {
   const rows: SetupRow[] = [
       ...input.tokens.map((t): SetupRow => {
         const modifier = initiativeModifier(t.statBlock)
-        const monster = { kind: 'monster' as const, id: t.id, name: t.name, takesPart: true, statBlockName: t.statBlock.name }
+        const monster = { kind: 'monster' as const, id: t.id, name: t.name, takesPart: (t.hp?.current ?? 1) > 0, statBlockName: t.statBlock.name }
         return { ...monster, initiative: rollD20() + modifier, modifier, hasLairActions: !!t.statBlock.lairActions?.length, groupId: null }
       }),
       ...input.pcs.map(pcRow),

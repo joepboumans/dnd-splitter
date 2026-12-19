@@ -54,6 +54,8 @@ export interface Token {
   /** The Token Image (see `tokenImages`), copied from its Stat Block when placed. */
   imageId?: string
   hiddenFromPlayers: boolean
+  /** Set when the DM hides its Health Description from players; lasts across Combats. */
+  healthHidden?: true
   /**
    * Its Path (ADR-0026), from where the move started to `centre`. Live: an Unsent Change, dropped by a later drag and at
    * Send. Sent: the Path that Send moved it along, which players see it travel.
@@ -223,6 +225,11 @@ export interface SentState {
   /** Unset when the Backdrop colour had not been sampled yet at that Send. */
   backdrop?: Backdrop
   tokens: Token[]
+  /**
+   * The Map's `tokenHp` at that Send, for the Wounds players see outside Combat; a Combatant's follows its live HP
+   * (ADR-0013). Unset only before format 20 loads.
+   */
+  tokenHp?: Record<string, Hp>
 }
 
 /** A Map's `MapLive` as the Project file stores it. */

@@ -72,6 +72,13 @@ describe('the Start combat screen (ADR-0015)', () => {
     ])
   })
 
+  it('a Dead Token (0 HP) starts sitting out, and can be switched back on (#269)', () => {
+    const withDead = { ...input, tokens: input.tokens.map((t) => (t.id === 't2' ? { ...t, hp: { current: 0 } } : t)) }
+    const setup = newCombatSetup(withDead, dice(10, 3, 7))
+    expect(rows(setup)).toContainEqual(['Goblin 2', false, 5])
+    expect(rows(setTakesPart(setup, 't2', true))).toContainEqual(['Goblin 2', true, 5])
+  })
+
   it('Begin starts Combat with the ticked Tokens and PCs and their initiatives; unticked ones stay out', () => {
     let setup = newCombatSetup(input, dice(10, 3, 7))
     setup = setTakesPart(setup, 't2', false)

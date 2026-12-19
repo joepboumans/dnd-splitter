@@ -43,6 +43,7 @@
     "vitest": "^2.1.9"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "fflate": "^0.8.3"
   },
   "build": {
@@ -53,6 +54,7 @@
     },
     "files": [
       "out/**/*",
+      "resources/**",
       "package.json",
       "THIRD_PARTY_NOTICES.md"
     ],
