@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, GripHorizontal, PanelLeft, PanelRight, Pencil, PictureInPicture2, Pin, Presentation, Save, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ExternalLink, GripHorizontal, PanelRight, PictureInPicture2, Pin, Presentation, Save, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { NotesPane } from '../../../shared/notesPane'
 import { isImagePath } from '../../../core/noteLinks'
@@ -9,12 +9,9 @@ import { handoutFrom } from './HandoutBox'
 import { NoteSearch } from './NoteSearch'
 import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
+import { NotesTree } from './NotesTree'
 import { useFloatingDrawer } from './useFloatingDrawer'
 import { useHistoryInput } from './useHistoryInput'
-
-const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
-const depthOf = (path: string) => path.split('/').length - 1
 
 export interface NoteNavigation {
   history: NoteHistory
@@ -47,14 +44,11 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
   return { history, navigate, replace: setHistory, setDirty, leave }
 }
 
-/** What the path field under the drawer's buttons is making: a Note, a folder, or a new path for the picked entry. */
-type PathField = { kind: 'note' | 'folder' | 'move'; value: string } | null
-
 /**
  * The Notes drawer (#272) over the Project's Notes folder: docked as a wide pane in place of the right panel, or
- * popped out as a window floating over the Map (#299). The folder tree sits in a column that folds away once a Note is
- * picked; the open Note is one live view (#298; links open in the drawer, with back and forward). New
- * Note, New folder, Rename or move, Delete (to the Trash, after asking) and Open in Obsidian.
+ * popped out as a window floating over the Map (#299). The file tree (NotesTree, #308) sits in a column that folds
+ * to a thin bar; the open Note is one live view (#298; links open in the drawer, with back and forward), with Open in
+ * Obsidian.
  */
 export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPin, onMoved, onChooseFolder, width, pane, onPane, searchRequest = 0 }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
@@ -67,7 +61,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   pinned: { mapName: string; path: string | null } | null
   /** Pins a Note to the open Map, or unpins (null). */
   onPin: (path: string | null) => void
-  /** A Note or folder moved, or went to the Trash (null), so pins follow it. */
+  /** A Note or folder moved, or was deleted (null), so pins follow it. */
   onMoved: (from: string, to: string | null) => void
   /** Picks another Notes folder, asking first about unsaved edits. */
   onChooseFolder: () => void
@@ -85,10 +79,6 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   const [entries, setEntries] = useState<NoteEntry[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
   const [vault, setVault] = useState(false)
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
-  /** The tree entry the buttons act on; the open Note when none was clicked since. */
-  const [picked, setPicked] = useState<string | null>(null)
-  const [field, setField] = useState<PathField>(null)
   /** The open Note's text as saved, and with the DM's edits. */
   const [text, setText] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
@@ -177,53 +167,10 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
     return true
   }
 
-  const target = picked ?? current
-  const targetFolder = target ? (entries?.find((e) => e.path === target)?.folder ? `${target}/` : folderOf(target)) : ''
-
-  async function submitField() {
-    if (!field) return
-    const value = field.value.trim().replace(/^\/+|\/+$/g, '')
-    if (!value) return
-    if (field.kind === 'note') {
-      const path = /\.md$/i.test(value) ? value : `${value}.md`
-      if (!check(await api.createNote(path))) return
-      setField(null)
-      await refresh()
-      void open(path)
-    } else if (field.kind === 'folder') {
-      if (!check(await api.createNoteFolder(value))) return
-      setField(null)
-      await refresh()
-    } else if (target && value !== target) {
-      // A move reloads the open Note (it may move, or have its links rewritten), so save its edits first rather than drop them.
-      if (!(await save())) return
-      if (!check(await api.moveNote(target, value))) return
-      onMoved(target, value)
-      setField(null)
-      setPicked(value)
-      replace((h) => moveInHistory(h, target, value))
-      setReloads((n) => n + 1)
-      await refresh()
-    } else setField(null)
-  }
-
-  async function remove() {
-    if (!target) return
-    const isFolder = entries?.find((e) => e.path === target)?.folder
-    if (!(await ask(`Move ${isFolder ? 'the folder ' : ''}${target} to the Trash?`, 'Move to Trash'))) return
-    if (!check(await api.trashNote(target))) return
-    onMoved(target, null)
-    setPicked(null)
-    replace((h) => removeFromHistory(h, target))
-    await refresh()
-  }
-
   const [showTree, setShowTree] = useState(true)
   const box = useRef<HTMLElement>(null)
   const { floating, float, dockHint, header, popOut, dock } = useFloatingDrawer(box, pane, onPane)
   const historyInput = useHistoryInput(box, navigate)
-
-  const hidden = (path: string) => [...collapsed].some((c) => path.startsWith(`${c}/`))
 
   return (
     <>
@@ -256,81 +203,30 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
             <X size={16} />
           </button>
         </div>
-        {showTree && !listError && (
-          <div className="notes-tree-col">
-            <div className="row">
-              <span className="muted small library-folder" title={folder ?? undefined}>
-                {folder ? nameOf(folder.replace(/[\\/]+$/, '').replace(/\\/g, '/')) : 'Loading…'}
-              </span>
-              <button className="icon" aria-label="New Note" title={`New Note\nIn the picked folder, or next to the open Note`} onClick={() => setField({ kind: 'note', value: targetFolder })}>
-                <FilePlus size={16} />
-              </button>
-              <button className="icon" aria-label="New folder" title="New folder" onClick={() => setField({ kind: 'folder', value: targetFolder })}>
-                <FolderPlus size={16} />
-              </button>
-              <button className="icon" aria-label="Rename or move" disabled={!target} title={`Rename or move ${target ?? ''}\nLinks to it in other Notes are updated`} onClick={() => target && setField({ kind: 'move', value: target })}>
-                <Pencil size={16} />
-              </button>
-              <button className="danger icon" aria-label="Delete" disabled={!target} title={`Delete ${target ?? ''}\nMoves it to the Trash`} onClick={() => void remove()}>
-                <Trash2 size={16} />
-              </button>
-              <button className="icon" aria-label="Choose Notes folder" title="Choose another Notes folder" onClick={onChooseFolder}>
-                <FolderOpen size={16} />
-              </button>
-            </div>
-            {field && (
-              <form
-                className="row"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void submitField()
-                }}
-              >
-                <input
-                  autoFocus
-                  aria-label={field.kind === 'note' ? 'New Note path' : field.kind === 'folder' ? 'New folder path' : 'New path'}
-                  value={field.value}
-                  onChange={(e) => setField({ ...field, value: e.target.value })}
-                  onKeyDown={(e) => e.key === 'Escape' && setField(null)}
-                />
-                <button type="submit" className="primary small">
-                  {field.kind === 'move' ? 'Rename' : 'Create'}
-                </button>
-                <button type="button" className="small" onClick={() => setField(null)}>
-                  Cancel
-                </button>
-              </form>
-            )}
-            <ul className="list notes-tree" aria-label="Notes folder">
-              {entries?.filter((e) => !hidden(e.path)).map((e) => (
-                <li key={e.path} className={e.path === target ? 'selected' : undefined} style={{ paddingLeft: 6 + depthOf(e.path) * 14 }}>
-                  <button
-                    className="notes-entry"
-                    aria-current={e.path === current ? 'page' : undefined}
-                    aria-expanded={e.folder ? !collapsed.has(e.path) : undefined}
-                    onClick={() => {
-                      setPicked(e.path)
-                      // The tree folds away only once the Note is open, not when the DM keeps their unsaved edits.
-                      if (!e.folder) return void open(e.path).then((ok) => ok && setShowTree(false))
-                      const next = new Set(collapsed)
-                      if (!next.delete(e.path)) next.add(e.path)
-                      setCollapsed(next)
-                    }}
-                  >
-                    {e.folder && (collapsed.has(e.path) ? <ChevronRight size={14} /> : <ChevronDown size={14} />)}
-                    {e.folder ? nameOf(e.path) : nameOf(e.path).replace(/\.md$/i, '')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {entries?.length === 0 && <p className="muted small">The Notes folder is empty. Make a Note with New Note.</p>}
-          </div>
+        {!listError && (
+          <NotesTree
+            folder={folder}
+            entries={entries}
+            current={current}
+            shown={showTree}
+            onShow={setShowTree}
+            onOpen={open}
+            onSearch={() => setSearching(true)}
+            onChooseFolder={onChooseFolder}
+            ask={ask}
+            onError={onError}
+            refresh={refresh}
+            // A move reloads the open Note (it may move, or have its links rewritten), so save its edits first rather than drop them.
+            beforeMove={save}
+            afterMove={(from, to) => {
+              onMoved(from, to)
+              replace((h) => (to === null ? removeFromHistory(h, from) : moveInHistory(h, from, to)))
+              if (to !== null) setReloads((n) => n + 1)
+            }}
+          />
         )}
         <div className="notes-main">
           <div className="notes-toolbar">
-            <button className="toggle icon" aria-pressed={showTree} disabled={!!listError} aria-label="Notes tree" title="Show or hide the Notes tree" onClick={() => setShowTree(!showTree)}>
-              <PanelLeft size={16} />
-            </button>
             <button className="icon" aria-label="Back" disabled={history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
               <ArrowLeft size={16} />
             </button>
@@ -377,12 +273,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
               onClose={() => setSearching(false)}
               onPick={(path, heading) => {
                 setSearching(false)
-                // Scroll and fold only once the Note is open, not when the DM keeps their unsaved edits.
-                void (path === current ? Promise.resolve(true) : open(path)).then((ok) => {
-                  if (!ok) return
-                  setShowTree(false)
-                  setHeading(heading ? { name: heading } : null)
-                })
+                // Scroll only once the Note is open, not when the DM keeps their unsaved edits.
+                void (path === current ? Promise.resolve(true) : open(path)).then((ok) => ok && setHeading(heading ? { name: heading } : null))
               }}
             />
           )}

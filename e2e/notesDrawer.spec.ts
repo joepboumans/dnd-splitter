@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -80,8 +80,6 @@ test('a Note pinned to a Map opens in the Notes drawer when the DM switches to t
       await pin.click()
       await expect(pin).toHaveAttribute('aria-pressed', 'true')
 
-      // Picking a Note folded the tree away; its toggle brings it back.
-      await drawer.getByRole('button', { name: 'Notes tree' }).click()
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Inn' }).click()
       await drawer.getByRole('button', { name: 'Close Notes' }).click()
       const tabs = dm.getByRole('tablist', { name: 'Maps' })
@@ -105,17 +103,15 @@ test('the Notes drawer pops out over the Map, moves, docks again when dropped on
       await notesButton.click()
       const drawer = dm.getByRole('complementary', { name: 'Notes' })
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
-      const treeToggle = drawer.getByRole('button', { name: 'Notes tree' })
       // Docked: the Notes take the right panel's place.
       await expect(drawer).toHaveClass(/docked/)
-      await expect(treeToggle).toHaveAttribute('aria-pressed', 'true')
 
-      // Picking a Note folds the tree away; clicking into the Note does not bring it back, its toggle does.
+      // Picking a Note keeps the tree (#308); it folds to a thin bar and opens again from there.
       await tree.getByRole('button', { name: 'Session 1' }).click()
+      await expect(tree).toBeVisible()
+      await drawer.getByRole('button', { name: 'Fold the Notes tree' }).click()
       await expect(tree).toHaveCount(0)
-      await drawer.getByRole('textbox', { name: 'Note text' }).click()
-      await expect(tree).toHaveCount(0)
-      await treeToggle.click()
+      await drawer.getByRole('button', { name: 'Show the Notes tree' }).click()
       await expect(tree).toBeVisible()
 
       await drawer.getByRole('button', { name: 'Pop out' }).click()
@@ -307,7 +303,6 @@ test('unsaved edits survive a move, and keeping them leaves the tree and the Not
       await editor.click()
       await editor.press('Control+End')
       await editor.pressSequentially('Owes 5 gp.')
-      await drawer.getByRole('button', { name: 'Notes tree' }).click()
       await tree.getByRole('button', { name: 'Lila' }).click()
       const question = dm.getByRole('alertdialog')
       await question.getByRole('button', { name: 'Cancel' }).click()
@@ -315,12 +310,72 @@ test('unsaved edits survive a move, and keeping them leaves the tree and the Not
       await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Bob')
 
       // Moving the folder holding Bob saves his edits first rather than dropping them.
-      await tree.getByRole('button', { name: 'NPCs' }).click()
-      await drawer.getByRole('button', { name: 'Rename or move' }).click()
-      await drawer.getByRole('textbox', { name: 'New path' }).fill('People')
-      await drawer.getByRole('button', { name: 'Rename', exact: true }).click()
+      await tree.getByRole('button', { name: 'NPCs' }).click({ button: 'right' })
+      await dm.getByRole('menuitem', { name: 'Rename' }).click()
+      await drawer.getByRole('textbox', { name: 'New name' }).fill('People')
+      await drawer.getByRole('textbox', { name: 'New name' }).press('Enter')
       await expect.poll(() => readFileSync(join(folder, 'People', 'Bob.md'), 'utf8')).toBe('# Bob\n\nSee [[Lila]].\nOwes 5 gp.')
       await expect(editor).toContainText('Owes 5 gp.')
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('the DM manages Notes in the tree: New Note here named in place, drag into a folder, Move to…, Delete to .trash, and Undo (#308)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  mkdirSync(join(folder, 'NPCs'))
+  mkdirSync(join(folder, 'Places'))
+  writeFileSync(join(folder, 'Inbox.md'), '# Inbox\n')
+  writeFileSync(join(folder, 'Session 1.md'), 'See [the inbox](Inbox.md).\n')
+  const at = (path: string) => join(folder, path)
+  try {
+    await withApp(async (_app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+
+      // Right-click a folder, New Note here, and type its name in place.
+      await tree.getByRole('button', { name: 'NPCs' }).click({ button: 'right' })
+      await dm.getByRole('menuitem', { name: 'New Note here' }).click()
+      await drawer.getByRole('textbox', { name: 'New Note name' }).fill('Bob')
+      await drawer.getByRole('textbox', { name: 'New Note name' }).press('Enter')
+      await expect.poll(() => existsSync(at('NPCs/Bob.md'))).toBe(true)
+      await expect(drawer.getByRole('region', { name: 'Note NPCs/Bob.md' })).toBeVisible()
+
+      // Drag a Note onto a folder.
+      await tree.getByRole('button', { name: 'Inbox' }).dragTo(tree.getByRole('button', { name: 'Places' }))
+      await expect.poll(() => existsSync(at('Places/Inbox.md'))).toBe(true)
+      expect(existsSync(at('Inbox.md'))).toBe(false)
+      await expect.poll(() => readFileSync(at('Session 1.md'), 'utf8')).toBe('See [the inbox](Places/Inbox.md).\n')
+
+      // Move to… picks a folder by typing.
+      await tree.getByRole('button', { name: 'Bob' }).click({ button: 'right' })
+      await dm.getByRole('menuitem', { name: 'Move to…' }).click()
+      await dm.getByRole('textbox', { name: 'Search folders' }).fill('plac')
+      await dm.getByRole('textbox', { name: 'Search folders' }).press('Enter')
+      await expect.poll(() => existsSync(at('Places/Bob.md'))).toBe(true)
+      expect(existsSync(at('NPCs/Bob.md'))).toBe(false)
+
+      // Del deletes into .trash after the app's own question; Ctrl+Z in the tree brings it back.
+      await tree.getByRole('button', { name: 'Session 1' }).focus()
+      await dm.keyboard.press('Delete')
+      await dm.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+      await expect.poll(() => existsSync(at('.trash/Session 1.md'))).toBe(true)
+      expect(existsSync(at('Session 1.md'))).toBe(false)
+      await expect(tree.getByRole('button', { name: 'Session 1' })).toHaveCount(0)
+      await tree.getByRole('button', { name: 'Places' }).focus()
+      await dm.keyboard.press('Control+z')
+      await expect.poll(() => existsSync(at('Session 1.md'))).toBe(true)
+      expect(existsSync(at('.trash/Session 1.md'))).toBe(false)
+
+      // Undo again takes back the Move to…, then the drag.
+      await dm.keyboard.press('Control+z')
+      await expect.poll(() => existsSync(at('NPCs/Bob.md'))).toBe(true)
+      await dm.keyboard.press('Control+z')
+      await expect.poll(() => existsSync(at('Inbox.md'))).toBe(true)
+      await expect.poll(() => readFileSync(at('Session 1.md'), 'utf8')).toBe('See [the inbox](Inbox.md).\n')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
