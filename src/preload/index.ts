@@ -12,6 +12,7 @@ const api: DndSplitterApi = {
   importMap: () => ipcRenderer.invoke(IPC.importMap),
   addMapPiece: () => ipcRenderer.invoke(IPC.addMapPiece),
   openProject: () => ipcRenderer.invoke(IPC.openProject),
+  newProject: () => ipcRenderer.invoke(IPC.newProject),
   saveProjectAs: () => ipcRenderer.invoke(IPC.saveProjectAs),
   choosePlayerDisplay: (displayId) => ipcRenderer.invoke(IPC.choosePlayerDisplay, displayId),
   showPlayerScreen: () => ipcRenderer.invoke(IPC.showPlayerScreen),

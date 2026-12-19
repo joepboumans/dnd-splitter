@@ -519,6 +519,14 @@ export class Session {
     return writeProjectFile(state, mapImages, tokenImages, conditionIcons)
   }
 
+  /** A fresh, empty Project that keeps this one's Player Display settings: they belong to this computer, not the Project. */
+  emptyProject(): Session {
+    const next = new Session({ rollD20: this.rollD20, now: this.now })
+    const { diagonalCm, widthPx, heightPx } = this.dmModel().display
+    next.dispatch({ type: 'setDisplay', diagonalCm, widthPx, heightPx })
+    return next
+  }
+
   static load(bytes: Uint8Array, options: SessionOptions = {}): Session {
     const { state, mapImages, tokenImages, conditionIcons } = readProjectFile<SavedState>(bytes)
     const session = new Session(options)

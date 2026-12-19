@@ -124,6 +124,13 @@ export function FileDialog({
     action()
       .then(report)
       .then((r) => r.ok && onClose())
+  const ask = useAsk()
+  const newProject = async () => {
+    // Never named: it stays in the unsaved-Projects folder, so ask before leaving it there (#283).
+    const leaving = model?.map && !status?.filePath
+    if (leaving && !(await ask('This Project is not saved to a file yet; it stays in the app’s unsaved-Projects folder. Use Save as… first to pick a place, or start a new Project now?', 'New Project'))) return
+    await run(api.newProject)()
+  }
   return (
     <Dialog title="File" onClose={onClose}>
       {model?.map && <p className="project-name">{model.projectName}</p>}
@@ -138,6 +145,9 @@ export function FileDialog({
         </button>
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
           Add Map Piece…
+        </button>
+        <button onClick={() => void newProject()} title="Save this Project and start an empty one; the Player Display settings stay">
+          New Project
         </button>
         <button onClick={run(api.openProject)}>Open…</button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
