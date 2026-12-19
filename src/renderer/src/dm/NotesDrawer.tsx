@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, Pencil, Save, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, Pencil, Pin, Save, Trash2, X } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
@@ -55,13 +55,19 @@ type PathField = { kind: 'note' | 'folder' | 'move'; value: string } | null
  * folder tree, the open Note rendered (links open in the drawer, with back and forward) or edited in CodeMirror, and
  * New Note, New folder, Rename or move, Delete (to the Trash, after asking) and Open in Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, width }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPin, onMoved, width }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
   ask: Ask
   onClose: () => void
   onError: (message: string) => void
+  /** The open Map's name and the Note pinned to it (#295); null without a Map. */
+  pinned: { mapName: string; path: string | null } | null
+  /** Pins a Note to the open Map, or unpins (null). */
+  onPin: (path: string | null) => void
+  /** A Note or folder moved, so pins follow it. */
+  onMoved: (from: string, to: string) => void
   width: number
 }) {
   const { history, navigate, replace, setDirty } = notes
@@ -201,6 +207,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, width }: {
       // Moving the open Note reloads it, so its unsaved edits would go: ask first, as leaving it would.
       if (target === current && !(await navigate((h) => h))) return
       if (!check(await api.moveNote(target, value))) return
+      onMoved(target, value)
       setField(null)
       setPicked(value)
       replace((h) => moveInHistory(h, target, value))
@@ -319,6 +326,17 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, width }: {
                     {nameOf(current).replace(/\.md$/i, '')}
                     {dirty && ' •'}
                   </strong>
+                  {pinned && (
+                    <button
+                      className="toggle icon"
+                      aria-pressed={pinned.path === current}
+                      aria-label={`Pin to ${pinned.mapName}`}
+                      title={pinned.path === current ? `Pinned to ${pinned.mapName}: opens with the Map. Click to unpin` : `Pin to ${pinned.mapName}\nOpening the Map opens this Note`}
+                      onClick={() => onPin(pinned.path === current ? null : current)}
+                    >
+                      <Pin size={16} />
+                    </button>
+                  )}
                   {vault && (
                     <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then(check)}>
                       <ExternalLink size={16} />
