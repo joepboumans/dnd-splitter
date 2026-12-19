@@ -360,7 +360,8 @@ without Send, turned like the Token Labels, as a card or filling the screen, unt
 _Avoid_: Reveal (which is for Areas), share, popup
 
 **Notion import**:
-Copying a Notion "Markdown & CSV" export into a subfolder of the Notes folder, as Notes. Importing the same pages again
-writes to the same subfolder and lists every Note that differs from Notion's for the DM to keep, replace or keep both.
-There is no live link to Notion.
+Copying a Notion "Markdown & CSV" export into a subfolder of the Notes folder, as Notes. Each Note remembers the Notion
+page it came from. Importing the same pages again writes to the same subfolder: a Note changed only in Notion is
+updated, one changed only by the DM is kept, and one changed on both sides is listed for the DM to keep, replace or keep
+both. There is no live link to Notion.
 _Avoid_: Notion sync, Notion integration
