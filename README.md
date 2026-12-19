@@ -99,6 +99,20 @@ npm run dist:linux   # AppImage in release/
 npm run dist:win     # NSIS installer in release/ (build on Windows)
 ```
 
+`dist:*` never publishes. On Windows, `dist:win` needs Developer Mode or an admin shell, because electron-builder
+extracts an archive that holds symlinks. `build/icon.png` is a placeholder icon until #279 supplies the real one.
+
+### Releasing
+
+```sh
+npm version X.Y.Z && git push --follow-tags
+```
+
+The `v*` tag starts `.github/workflows/release.yml`. It fails if the tag differs from `package.json`'s version, then
+builds the AppImage and the Windows installer on GitHub-hosted runners. It attaches them, with the auto-update files
+(`latest.yml`, `latest-linux.yml`, `.blockmap`), to a draft Release with generated notes. Review the draft on GitHub
+and publish it.
+
 Code layout:
 
 - `src/core/` is the Session core, written in plain TypeScript with no Electron, DOM or PixiJS. It takes commands,

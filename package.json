@@ -16,8 +16,8 @@
     "test:e2e": "electron-vite build && playwright test",
     "test:e2e:hidden": "electron-vite build && E2E_HIDDEN=1 xvfb-run -a -s \"-screen 0 2560x1440x24\" sh scripts/with-window-manager.sh playwright test",
     "arch:module": "node scripts/arch/module.mjs",
-    "dist:linux": "electron-vite build && electron-builder --linux AppImage",
-    "dist:win": "electron-vite build && electron-builder --win nsis"
+    "dist:linux": "electron-vite build && electron-builder --linux AppImage --publish never",
+    "dist:win": "electron-vite build && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -60,7 +60,8 @@
       "target": [
         "AppImage"
       ],
-      "category": "Game"
+      "category": "Game",
+      "artifactName": "DnD-Splitter-${version}.${ext}"
     },
     "win": {
       "target": [
@@ -69,8 +70,13 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "DnD-Splitter-Setup-${version}.${ext}"
     },
-    "publish": null
+    "publish": {
+      "provider": "github",
+      "owner": "joepboumans",
+      "repo": "dnd-splitter"
+    }
   }
 }

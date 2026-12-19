@@ -1,0 +1,53 @@
+# Builds the installers on a version tag and attaches them, with the auto-update files, to a draft Release (#280).
+# Release with `npm version X.Y.Z && git push --follow-tags`, then review and publish the draft on GitHub.
+# GitHub-hosted runners only: self-hosted runners on a public repo can be taken over by fork PRs.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must match package.json version
+        run: node scripts/check-release-version.mjs "$GITHUB_REF_NAME"
+      # One job creates the draft so the build jobs do not race to create it.
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+
+  build:
+    needs: draft
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            script: dist:linux
+            # The AppImage carries its blockmap inside the file, so Linux has no .blockmap.
+            files: release/DnD-Splitter-*.AppImage release/latest-linux.yml
+          - os: windows-latest
+            script: dist:win
+            files: release/DnD-Splitter-Setup-*.exe release/DnD-Splitter-Setup-*.exe.blockmap release/latest.yml
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ${{ matrix.script }}
+      - name: Attach to draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.files }} --clobber
