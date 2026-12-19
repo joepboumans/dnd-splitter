@@ -62,10 +62,12 @@ export interface Settings {
   panelWidths: PanelWidths
   /** The DM Screen's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
   appearance: Appearance
+  /** Whether the app checks GitHub Releases for a newer version at start (#281). */
+  checkForUpdates: boolean
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined) }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -81,6 +83,7 @@ export function readSettings(path: string): Settings {
     libraryFolder: typeof saved.libraryFolder === 'string' && saved.libraryFolder ? saved.libraryFolder : null,
     panelWidths: usablePanelWidths(saved.panelWidths),
     appearance: usableAppearance(saved.appearance),
+    checkForUpdates: saved.checkForUpdates !== false,
   }
 }
 
