@@ -4,10 +4,11 @@ import { Application, Container, Graphics } from 'pixi.js'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
-import type { PlayerScreenModel, Point, Rect } from '../../../core/types'
+import type { HandoutView, PlayerScreenModel, Point, Rect } from '../../../core/types'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
+import { sanitizeHandoutHtml } from '../render/handoutHtml'
 import { drawGrid } from '../render/grid'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
@@ -27,6 +28,43 @@ declare global {
     __playerPingsDrawn?: string[]
   }
 }
+
+/**
+ * Shows the Handout (#273) over the Map, or none. It is not turned: Token Labels turn against the Map to read upright
+ * on the Player Display (ADR-0010), and a Handout reads the same way. Its images come as bytes, never paths.
+ */
+function handoutDrawer() {
+  const root = document.getElementById('handout')!
+  let shownId: string | null = null
+  let urls: string[] = []
+  return (handout: HandoutView | null) => {
+    root.hidden = !handout
+    root.classList.toggle('fill', handout?.layout === 'fill')
+    if ((handout?.id ?? null) === shownId) return
+    shownId = handout?.id ?? null
+    urls.forEach((url) => URL.revokeObjectURL(url))
+    urls = []
+    root.replaceChildren()
+    if (!handout) return
+    const card = document.createElement('div')
+    if (handout.html === null) card.append(Object.assign(document.createElement('img'), { alt: '' }))
+    else {
+      card.className = 'note'
+      card.innerHTML = sanitizeHandoutHtml(handout.html)
+    }
+    root.append(card)
+    const id = handout.id
+    card.querySelectorAll('img').forEach((img) => {
+      void api.handoutImage(id, Number(img.dataset.image ?? 0)).then((r) => {
+        if (!r.ok || shownId !== id) return
+        const url = URL.createObjectURL(new Blob([r.bytes as Uint8Array<ArrayBuffer>]))
+        urls.push(url)
+        img.src = url
+      })
+    })
+  }
+}
+const drawHandout = handoutDrawer()
 
 async function start() {
   const stage = document.getElementById('stage')!
@@ -184,6 +222,7 @@ async function start() {
   api.onPlayerModel((next) => {
     receive(next)
     render()
+    drawHandout(next?.handout ?? null)
   })
   app.ticker.add((ticker) => {
     tokens.tick(ticker.deltaMS)

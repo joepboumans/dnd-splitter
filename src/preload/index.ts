@@ -63,6 +63,7 @@ const api: DndSplitterApi = {
   mapImage: (imageId) => ipcRenderer.invoke(IPC.mapImage, imageId),
   tokenImage: (imageId) => ipcRenderer.invoke(IPC.tokenImage, imageId),
   conditionIcon: (iconId) => ipcRenderer.invoke(IPC.conditionIcon, iconId),
+  handoutImage: (handoutId, index) => ipcRenderer.invoke(IPC.handoutImage, handoutId, index),
   onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
   ready: () => ipcRenderer.send(IPC.ready),
 }

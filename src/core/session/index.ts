@@ -17,6 +17,8 @@ import type {
   MapTabView,
   PingTarget,
   PingView,
+  HandoutContent,
+  HandoutLayout,
   PlayerScreenModel,
   PlayerViewportView,
   Point,
@@ -142,6 +144,9 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   removeEffectMarker: { undo: 'itsMap', endsMarkerDrag: true },
   showInProgressEffectMarker: { undo: 'none' },
   ping: { undo: 'none' },
+  showHandout: { undo: 'none' },
+  hideHandout: { undo: 'none' },
+  setHandoutLayout: { undo: 'none' },
   addToken: { undo: 'openMap' },
   moveToken: { undo: 'openMap' },
   moveTokenAlongPath: { undo: 'openMap' },
@@ -288,6 +293,10 @@ export class Session {
   private recentSpells: string[] = []
   /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
   private readonly pings: PingList
+  /** The Handout up and how it is laid out (#273): like the Pings, kept out of PrepState, undo, Revert and saving. */
+  private handout: (HandoutContent & { id: string }) | null = null
+  private handoutLayout: HandoutLayout = 'card'
+  private handoutCounter = 0
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -890,6 +899,19 @@ export class Session {
       case 'ping':
         this.ping(command.target)
         return {}
+      case 'showHandout': {
+        const { name, html, images } = command.handout
+        if (html === null && images.length !== 1) throw new Error('An image Handout shows one image')
+        this.handout = { id: `handout-${++this.handoutCounter}`, name, html, images: [...images] }
+        return {}
+      }
+      case 'hideHandout':
+        this.handout = null
+        return {}
+      case 'setHandoutLayout':
+        if (!this.handout) throw new Error('No Handout is up')
+        this.handoutLayout = command.layout
+        return {}
       case 'movePlayerViewport':
         this.moveViewportTo(this.squarePosition(toSquares(command.topLeft, this.openMapState.calibration)))
         return {}
@@ -1096,7 +1118,13 @@ export class Session {
       backdropColour: sent.backdrop?.colour ?? null,
       combat: this.prep.combat && stripView(this.ctx, (target) => this.iconOf(target), this.display, this.prep.combat, sent.tokens),
       pings: this.pingsPlayersSee(),
+      handout: this.handout && { id: this.handout.id, layout: this.handoutLayout, html: this.handout.html, images: this.handout.images.length },
     }
+  }
+
+  /** An image of the Handout up, by its id and index; undefined once that Handout is hidden or replaced. */
+  handoutImageBytes(handoutId: string, index: number): Uint8Array | undefined {
+    return this.handout?.id === handoutId ? this.handout.images[index] : undefined
   }
 
   /**
@@ -1155,6 +1183,7 @@ export class Session {
       tokens: this.openMapState.tokens.map((t) => this.tokenView(t)),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
+      handout: this.handout && { name: this.handout.name, layout: this.handoutLayout },
       viewport: this.liveViewportView(),
       playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },

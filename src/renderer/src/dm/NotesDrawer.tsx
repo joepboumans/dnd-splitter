@@ -1,8 +1,9 @@
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, Pencil, Save, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, Pencil, Presentation, Save, Trash2, X } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import type { Ask } from './dialogs'
+import { handoutFrom } from './HandoutBox'
 import { NoteEditor } from './NoteEditor'
 import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 import { renderNote } from './noteRender'
@@ -175,6 +176,17 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, width }: {
     } else open(path)
   }
 
+  /** Shows the open image or Note, as saved, to players as a Handout (#273). */
+  async function showToPlayers() {
+    if (!current) return
+    try {
+      const r = await api.dispatch({ type: 'showHandout', handout: await handoutFrom(current, paths) })
+      if (!r.ok) onError(r.error)
+    } catch (error) {
+      onError((error as Error).message)
+    }
+  }
+
   async function save() {
     if (!current || draft === null) return
     if (check(await api.writeNote(current, draft))) setText(draft)
@@ -319,6 +331,9 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, width }: {
                     {nameOf(current).replace(/\.md$/i, '')}
                     {dirty && ' •'}
                   </strong>
+                  <button className="icon" aria-label="Show to players" title={`Show to players\nA Handout over the Map, at once, without Send${IMAGE.test(current) ? '' : '; the Note as last saved'}`} onClick={() => void showToPlayers()}>
+                    <Presentation size={16} />
+                  </button>
                   {vault && (
                     <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then(check)}>
                       <ExternalLink size={16} />

@@ -90,6 +90,10 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .map-corner { position: absolute; top: 10px; right: 10px; bottom: 10px; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .map-corner > * { pointer-events: auto; }
 .send-box-slot { flex: none; margin-top: auto; }
+/* A Handout up on the Player Screen (#273), above the Send box. */
+.handout-box { margin-bottom: 10px; width: 280px; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
+.handout-box .handout-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handout-box button.small { display: inline-flex; align-items: center; gap: 4px; }
 /* The Send box (ADR-0033): bottom-right on the Map, lined up with the Turn box above it; a pill when players see everything. */
 .send-box { width: 280px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
 .send-box.pill { width: auto; flex-direction: row; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-color: var(--line); border-radius: 999px; }

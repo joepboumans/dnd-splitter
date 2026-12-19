@@ -207,6 +207,10 @@ export type Command =
    * `PING_MS`. Never saved and never undone. A new Ping on a Token replaces the one already running on it.
    */
   | { type: 'ping'; target: PingTarget }
+  /** Shows a Handout on the Player Screen at once, replacing the one up (#273). Live, never saved. */
+  | { type: 'showHandout'; handout: HandoutContent }
+  | { type: 'hideHandout' }
+  | { type: 'setHandoutLayout'; layout: HandoutLayout }
   /**
    * Places a Token from a Stat Block (ADR-0010), copying the Stat Block and its Token Image (WebP bytes) into the
    * Project. `at` is snapped to the centre of the Square, or of the 2x2, 3x3 or 4x4 block it covers, unless
@@ -772,6 +776,28 @@ export interface PingView {
   startedAt: number
 }
 
+/** A Handout as a centred card, or filling the Player Screen. */
+export type HandoutLayout = 'card' | 'fill'
+
+/**
+ * What a Handout shows (#273), built from the Notes folder: one image (`html` null), or a rendered Note whose images
+ * are `<img data-image="i">`, `i` indexing `images`. Never file paths.
+ */
+export interface HandoutContent {
+  /** The file name, for the DM Screen. */
+  name: string
+  html: string | null
+  images: Uint8Array[]
+}
+
+/** The Handout up on the Player Screen; its image bytes come by `id` and index (`handoutImage`). */
+export interface HandoutView {
+  id: string
+  layout: HandoutLayout
+  html: string | null
+  images: number
+}
+
 export interface PlayerScreenModel {
   map: MapInfo | null
   calibration: Calibration
@@ -806,6 +832,8 @@ export interface PlayerScreenModel {
   combatConditions: Record<string, PlayerConditionView[]>
   /** The running Pings players could see: on a Token in `tokens`, or a point inside a revealed Area or a Clearing. */
   pings: PingView[]
+  /** The Handout over the Map, live (not part of Send), or null. */
+  handout: HandoutView | null
 }
 
 /** A 5e or Custom Condition players see, with its turns left as the DM sees it (null without a duration). */
@@ -851,6 +879,8 @@ export interface DmScreenModel {
   effectMarkers: EffectMarkerView[]
   /** The running Pings on the open Map, each with whether players see it too (else it is drawn grey). */
   pings: (PingView & { seenByPlayers: boolean })[]
+  /** The Handout up on the Player Screen, or null. */
+  handout: { name: string; layout: HandoutLayout } | null
   viewport: PlayerViewportView
   playerZoom: {
     /** The Player Zoom players see now, or null before the first Send. */

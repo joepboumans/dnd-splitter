@@ -371,8 +371,8 @@ function registerIpc() {
       // own, so at pointer rate only the Player Screen is updated.
       if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
       // The Map pixels are not a change to the Project; a Backdrop colour sampled from them is saved with the next one.
-      // Nor is a Ping, which is never saved: both screens update, with nothing to autosave.
-      else if (command.type === 'provideMapPixels' || command.type === 'ping') broadcast()
+      // Nor is a Ping or a Handout, which are never saved: both screens update, with nothing to autosave.
+      else if (['provideMapPixels', 'ping', 'showHandout', 'hideHandout', 'setHandoutLayout'].includes(command.type)) broadcast()
       else changed()
       return { ok: true, result }
     } catch (error) {
@@ -756,6 +756,13 @@ function registerLibraryIpc() {
     bytesCall(() => {
       const bytes = session.tokenImageBytes(imageId)
       if (!bytes) throw new Error(`No Token Image ${imageId} in this Project`)
+      return bytes
+    }),
+  )
+  ipcMain.handle(IPC.handoutImage, (_event, handoutId: string, index: number) =>
+    bytesCall(() => {
+      const bytes = session.handoutImageBytes(handoutId, index)
+      if (!bytes) throw new Error('That Handout is no longer up')
       return bytes
     }),
   )
