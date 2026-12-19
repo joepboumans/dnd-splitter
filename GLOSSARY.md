@@ -235,6 +235,12 @@ A monster, PC or Lair in the turn order. A monster Combatant links to its Token 
 Combatant is a name only, kept in the Project between fights.
 _Avoid_: Creature, entity, unit
 
+**Character Sheet**:
+A copy of what a player's More Purple More Better sheet holds (stats, saves, skills, attacks, features and spells),
+attached to a PC so the DM can read it in its Detail window. The DM imports it from the sheet's PDF and imports it again
+when the player levels up. Players never see it here; they keep their own sheets. It has no HP to track.
+_Avoid_: Stat Block (which is a monster's), character, PC sheet
+
 **Lair**:
 The one Combatant at initiative 20 that lists the lair actions of every NPC in the fight that has them, plus any the DM
 typed for the place itself or added from Lair Actions.
