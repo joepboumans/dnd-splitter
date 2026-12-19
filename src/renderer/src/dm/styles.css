@@ -613,3 +613,12 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-live button.cm-lp-tick[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
 .cm-lp-done { text-decoration: line-through; color: var(--muted); opacity: .7; }
 .cm-lp-hr { border-bottom: 1px solid var(--line); line-height: .8 !important; margin-bottom: .8em; }
+/* The [[ / ![[ / # picker in the Note editor (#310); its hint is the list's own header, so nothing covers it. */
+.cm-tooltip.cm-tooltip-autocomplete { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); color: var(--text); font: 13px system-ui, sans-serif; }
+.cm-tooltip.cm-tooltip-autocomplete > ul { max-height: 18em; min-width: 320px; font-family: system-ui, sans-serif !important; }
+.cm-tooltip.cm-tooltip-autocomplete > ul > li { display: flex; align-items: baseline; gap: 10px; padding: 3px 8px !important; }
+.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--accent-soft); color: var(--text); }
+.cm-tooltip.cm-tooltip-autocomplete > ul > completion-section { display: block; padding: 3px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.cm-tooltip-autocomplete .cm-completionLabel { font-weight: 600; }
+.cm-tooltip-autocomplete .cm-completionDetail { color: var(--muted); font-style: normal; margin-left: 0; }
+.cm-note-inserted { margin-left: auto; color: var(--muted); font: 11px ui-monospace, monospace; }

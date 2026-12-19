@@ -67,6 +67,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings; ↑/↓ pick, Enter opens, Esc closes. Works while editing a Note too' },
       { keys: 'Ctrl+S (Notes drawer)', action: 'Save the Note you are editing' },
+      { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
       { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note or image in the drawer, at the heading the link names; Back and Forward go through the Notes opened' },
       { keys: 'Ctrl+Enter (Notes drawer)', action: 'Open the link the cursor is in, the keyboard way to follow a link; move the cursor onto a link with the arrow keys' },
       { keys: 'Ctrl+click a link (Notes drawer)', action: 'Put the cursor in the link to edit it instead of opening it' },

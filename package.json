@@ -20,6 +20,7 @@
     "dist:win": "electron-vite build && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.13.1",

@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
 import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
+import { noteCompletion } from './noteCompletion'
 
 /** A blob URL for a file in the Notes folder (revoke it when done), or null when it cannot be read. */
 async function noteFileUrl(path: string): Promise<string | null> {
@@ -59,6 +60,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
         keepLineEndings(text),
         history(),
         keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (latest.current.onSave(), true) }, { key: 'Mod-Enter', run: followAtCursor }, ...defaultKeymap, ...historyKeymap]),
+        noteCompletion({ path, paths: () => latest.current.paths, readNote: (file) => api.readNote(file).then((r) => (r.ok ? r.value : null)) }),
         livePreview({
           resolve: (link) => resolveLink(link, path, latest.current.paths),
           imageUrl: (file) => {
