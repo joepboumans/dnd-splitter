@@ -1,5 +1,6 @@
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, Pencil, Pin, Presentation, Save, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, PanelLeft, PanelRight, Pencil, PictureInPicture2, Pin, Presentation, Save, Trash2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { clampFloat, docksOnDrop, firstFloat, type FloatRect, type NotesPane } from '../../../shared/notesPane'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import type { Ask } from './dialogs'
@@ -48,12 +49,15 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
 /** What the path field under the drawer's buttons is making: a Note, a folder, or a new path for the picked entry. */
 type PathField = { kind: 'note' | 'folder' | 'move'; value: string } | null
 
+const view = () => ({ width: window.innerWidth, height: window.innerHeight })
+
 /**
- * The Notes drawer (#272) over the Project's Notes folder, in place of the right panel like the Library drawer: the
- * folder tree, the open Note rendered (links open in the drawer, with back and forward) or edited in CodeMirror, and
- * New Note, New folder, Rename or move, Delete (to the Trash, after asking) and Open in Obsidian.
+ * The Notes drawer (#272) over the Project's Notes folder: docked as a wide pane in place of the right panel, or
+ * popped out as a window floating over the Map (#299). The folder tree sits in a column that folds away once a Note is
+ * picked; the open Note is rendered (links open in the drawer, with back and forward) or edited in CodeMirror. New
+ * Note, New folder, Rename or move, Delete (to the Trash, after asking) and Open in Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPin, onMoved, onChooseFolder, width, searchRequest = 0 }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPin, onMoved, onChooseFolder, width, pane, onPane, searchRequest = 0 }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
@@ -68,7 +72,12 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   onMoved: (from: string, to: string | null) => void
   /** Picks another Notes folder, asking first about unsaved edits. */
   onChooseFolder: () => void
+  /** The docked width. */
   width: number
+  /** Docked or floating, and where it floats. */
+  pane: NotesPane
+  /** The DM moved, resized, popped out or docked it; `save` once they let go, to keep it on this computer. */
+  onPane: (pane: NotesPane, save?: boolean) => void
   /** Bumped (Ctrl+Space) to open the search box. */
   searchRequest?: number
 }) {
@@ -242,26 +251,73 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
     await refresh()
   }
 
+  const [showTree, setShowTree] = useState(true)
+  const [dockHint, setDockHint] = useState(false)
+  const box = useRef<HTMLElement>(null)
+  const floating = pane.floating && pane.float !== null
+  // shortcut: clamped when drawn, not on every window resize; a resize redraws soon enough through other state.
+  const float = pane.float && clampFloat(pane.float, view())
+  const latest = useRef({ pane, onPane })
+  latest.current = { pane, onPane }
+  // CSS resize does the corner: follow the size it lands on, and keep it once the DM stops dragging.
+  useEffect(() => {
+    const el = box.current
+    if (!floating || !el) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const observer = new ResizeObserver(() => {
+      const { pane, onPane } = latest.current
+      if (!pane.float || (el.offsetWidth === pane.float.w && el.offsetHeight === pane.float.h)) return
+      const next = { ...pane, float: { ...pane.float, w: el.offsetWidth, h: el.offsetHeight } }
+      onPane(next)
+      clearTimeout(timer)
+      timer = setTimeout(() => onPane(next, true), 300)
+    })
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      clearTimeout(timer)
+    }
+  }, [floating])
+  /** Dragging the floating window by its toolbar: where the pointer grabbed it, and where it is now. */
+  const drag = useRef<{ dx: number; dy: number; at: FloatRect } | null>(null)
+  const grab = (e: PointerEvent) => {
+    if (!floating || !float || e.button !== 0 || (e.target as HTMLElement).closest('button, input, a')) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { dx: e.clientX - float.x, dy: e.clientY - float.y, at: float }
+  }
+  const moveTo = (e: PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    d.at = clampFloat({ ...d.at, x: e.clientX - d.dx, y: e.clientY - d.dy }, view())
+    setDockHint(docksOnDrop(e.clientX, window.innerWidth))
+    onPane({ floating: true, float: d.at })
+  }
+  const drop = (e: PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    drag.current = null
+    setDockHint(false)
+    onPane({ floating: !docksOnDrop(e.clientX, window.innerWidth), float: d.at }, true)
+  }
+  const popOut = () => onPane({ floating: true, float: clampFloat(pane.float ?? firstFloat(view()), view()) }, true)
+
   const hidden = (path: string) => [...collapsed].some((c) => path.startsWith(`${c}/`))
 
   return (
-    <aside className="library-drawer notes-drawer" aria-label="Notes" style={{ width }}>
-      <header className="panel-title">
-        <h2>Notes</h2>
-        <button className="small" onClick={onClose} title="Close the Notes" aria-label="Close Notes">
-          <X size={14} />
-        </button>
-      </header>
-      <div className="library-body">
-        {listError ? (
-          <div className="notes-missing">
-            <p>{folder ? listError : 'This Project has no Notes folder yet.'}</p>
-            <button className="primary" onClick={onChooseFolder}>
-              Choose Notes folder
-            </button>
-          </div>
-        ) : (
-          <>
+    <>
+      {dockHint && (
+        <div className="notes-dock-hint" style={{ width }}>
+          Drop to dock
+        </div>
+      )}
+      <aside
+        ref={box}
+        className={`notes-drawer ${floating ? 'floating' : 'docked'}`}
+        aria-label="Notes"
+        style={floating && float ? { left: float.x, top: float.y, width: float.w, height: float.h } : { width }}
+      >
+        {showTree && !listError && (
+          <div className="notes-tree-col">
             <div className="row">
               <span className="muted small library-folder" title={folder ?? undefined}>
                 {folder ? nameOf(folder.replace(/[\\/]+$/, '').replace(/\\/g, '/')) : 'Loading…'}
@@ -305,21 +361,6 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
                 </button>
               </form>
             )}
-            {searching && (
-              <NoteSearch
-                key={searchRequest}
-                paths={paths}
-                onClose={() => setSearching(false)}
-                onPick={(path, heading) => {
-                  setSearching(false)
-                  pendingHeading.current = heading ?? null
-                  if (path !== current) return open(path)
-                  pendingHeading.current = null
-                  const found = [...(reader.current?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].find((h) => h.textContent?.trim() === heading?.trim())
-                  found?.scrollIntoView({ block: 'start' })
-                }}
-              />
-            )}
             <ul className="list notes-tree" aria-label="Notes folder">
               {entries?.filter((e) => !hidden(e.path)).map((e) => (
                 <li key={e.path} className={e.path === target ? 'selected' : undefined} style={{ paddingLeft: 6 + depthOf(e.path) * 14 }}>
@@ -329,7 +370,10 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
                     aria-expanded={e.folder ? !collapsed.has(e.path) : undefined}
                     onClick={() => {
                       setPicked(e.path)
-                      if (!e.folder) return open(e.path)
+                      if (!e.folder) {
+                        setShowTree(false)
+                        return open(e.path)
+                      }
                       const next = new Set(collapsed)
                       if (!next.delete(e.path)) next.add(e.path)
                       setCollapsed(next)
@@ -342,70 +386,118 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
               ))}
             </ul>
             {entries?.length === 0 && <p className="muted small">The Notes folder is empty. Make a Note with New Note.</p>}
+          </div>
+        )}
+        <div className="notes-main">
+          <div className="notes-toolbar" onPointerDown={grab} onPointerMove={moveTo} onPointerUp={drop} onLostPointerCapture={drop}>
+            <button className="toggle icon" aria-pressed={showTree} disabled={!!listError} aria-label="Notes tree" title="Show or hide the Notes tree" onClick={() => setShowTree(!showTree)}>
+              <PanelLeft size={16} />
+            </button>
+            <button className="icon" aria-label="Back" disabled={history.at <= 0} title="Back" onClick={() => void navigate(back)}>
+              <ArrowLeft size={16} />
+            </button>
+            <button className="icon" aria-label="Forward" disabled={history.at >= history.paths.length - 1} title="Forward" onClick={() => void navigate(forward)}>
+              <ArrowRight size={16} />
+            </button>
+            <span className="notes-crumb" title={current ?? undefined}>
+              {current && current.replace(/\.md$/i, '').split('/').join(' / ')}
+              {dirty && ' •'}
+            </span>
             {current && (
-              <section className="note-view" aria-label={`Note ${current}`}>
-                <div className="row">
-                  <button className="icon" aria-label="Back" disabled={history.at <= 0} title="Back" onClick={() => void navigate(back)}>
-                    <ArrowLeft size={16} />
+              <>
+                {pinned && (
+                  <button
+                    className="toggle icon"
+                    aria-pressed={pinned.path === current}
+                    aria-label={`Pin to ${pinned.mapName}`}
+                    title={pinned.path === current ? `Pinned to ${pinned.mapName}: opens with the Map. Click to unpin` : `Pin to ${pinned.mapName}\nOpening the Map opens this Note`}
+                    onClick={() => onPin(pinned.path === current ? null : current)}
+                  >
+                    <Pin size={16} />
                   </button>
-                  <button className="icon" aria-label="Forward" disabled={history.at >= history.paths.length - 1} title="Forward" onClick={() => void navigate(forward)}>
-                    <ArrowRight size={16} />
+                )}
+                <button className="icon" aria-label="Show to players" title={`Show to players\nA Handout over the Map, at once, without Send${IMAGE.test(current) ? '' : '; the Note as last saved'}`} onClick={() => void showToPlayers()}>
+                  <Presentation size={16} />
+                </button>
+                {vault && (
+                  <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then(check)}>
+                    <ExternalLink size={16} />
                   </button>
-                  <strong className="note-title" title={current}>
-                    {nameOf(current).replace(/\.md$/i, '')}
-                    {dirty && ' •'}
-                  </strong>
-                  <button className="icon" aria-label="Show to players" title={`Show to players\nA Handout over the Map, at once, without Send${IMAGE.test(current) ? '' : '; the Note as last saved'}`} onClick={() => void showToPlayers()}>
-                    <Presentation size={16} />
+                )}
+                {text !== null && draft === null && (
+                  <button className="small" onClick={() => setDraft(text)}>
+                    Edit
                   </button>
-                  {pinned && (
+                )}
+                {draft !== null && (
+                  <>
+                    <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
+                      <Save size={14} /> Save
+                    </button>
                     <button
-                      className="toggle icon"
-                      aria-pressed={pinned.path === current}
-                      aria-label={`Pin to ${pinned.mapName}`}
-                      title={pinned.path === current ? `Pinned to ${pinned.mapName}: opens with the Map. Click to unpin` : `Pin to ${pinned.mapName}\nOpening the Map opens this Note`}
-                      onClick={() => onPin(pinned.path === current ? null : current)}
+                      className="small"
+                      onClick={async () => {
+                        if (dirty && !(await ask('Stop editing and throw away the edits you have not saved?', 'Throw away'))) return
+                        setDraft(null)
+                      }}
                     >
-                      <Pin size={16} />
+                      Done
                     </button>
-                  )}
-                  {vault && (
-                    <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then(check)}>
-                      <ExternalLink size={16} />
-                    </button>
-                  )}
-                  {text !== null && draft === null && (
-                    <button className="small" onClick={() => setDraft(text)}>
-                      Edit
-                    </button>
-                  )}
-                  {draft !== null && (
-                    <>
-                      <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-                        <Save size={14} /> Save
-                      </button>
-                      <button
-                        className="small"
-                        onClick={async () => {
-                          if (dirty && !(await ask('Stop editing and throw away the edits you have not saved?', 'Throw away'))) return
-                          setDraft(null)
-                        }}
-                      >
-                        Done
-                      </button>
-                    </>
-                  )}
-                </div>
+                  </>
+                )}
+              </>
+            )}
+            {floating ? (
+              <button className="icon" aria-label="Dock" title={'Dock to the side\nOr drag the window to the right edge'} onClick={() => onPane({ ...pane, floating: false }, true)}>
+                <PanelRight size={16} />
+              </button>
+            ) : (
+              <button className="icon" aria-label="Pop out" title="Pop out over the Map" onClick={popOut}>
+                <PictureInPicture2 size={16} />
+              </button>
+            )}
+            <button className="icon" onClick={onClose} title="Close the Notes" aria-label="Close Notes">
+              <X size={16} />
+            </button>
+          </div>
+          {searching && (
+            <NoteSearch
+              key={searchRequest}
+              paths={paths}
+              onClose={() => setSearching(false)}
+              onPick={(path, heading) => {
+                setSearching(false)
+                setShowTree(false)
+                pendingHeading.current = heading ?? null
+                if (path !== current) return open(path)
+                pendingHeading.current = null
+                const found = [...(reader.current?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].find((h) => h.textContent?.trim() === heading?.trim())
+                found?.scrollIntoView({ block: 'start' })
+              }}
+            />
+          )}
+          <div className="notes-page">
+            {listError ? (
+              <div className="notes-missing">
+                <p>{folder ? listError : 'This Project has no Notes folder yet.'}</p>
+                <button className="primary" onClick={onChooseFolder}>
+                  Choose Notes folder
+                </button>
+              </div>
+            ) : current ? (
+              <section className="note-view" aria-label={`Note ${current}`}>
                 {draft !== null ? (
                   <NoteEditor key={`${current} ${editorLoads}`} value={draft} onChange={setDraft} onSave={() => void save()} />
                 ) : (
                   <div className="note-reader" ref={reader} onClick={followLink} dangerouslySetInnerHTML={{ __html: html }} />
                 )}
               </section>
+            ) : (
+              <p className="muted">Pick a Note from the tree.</p>
             )}
-          </>
-        )}
-      </div>
-    </aside>
+          </div>
+        </div>
+      </aside>
+    </>
   )
 }

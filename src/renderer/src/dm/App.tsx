@@ -36,6 +36,7 @@ import { HandoutBox } from './HandoutBox'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { EMPTY_HISTORY, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
+import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
@@ -67,6 +68,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings; ↑/↓ pick, Enter opens, Esc closes. Works while editing a Note too' },
       { keys: 'Ctrl+S (Notes drawer)', action: 'Save the Note you are editing' },
       { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note in the drawer; Back and Forward go through the Notes opened' },
+      { keys: 'Drag the toolbar (floating Notes)', action: 'Move the popped-out Notes window over the Map; drop it on the right edge of the window to dock it again. Its corner resizes it' },
       { keys: '?', action: 'Open or close this help' },
       { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
     ],
@@ -259,6 +261,7 @@ export function App() {
   const cornerRef = useRef<HTMLDivElement>(null)
   /** The side panels' widths: the app's remembered ones, or the one being dragged. */
   const [panelWidths, setPanelWidths] = useState<PanelWidths>(DEFAULT_PANEL_WIDTHS)
+  const [notesPane, setNotesPane] = useState<NotesPane>(DEFAULT_NOTES_PANE)
   /** The Stat Block the Place Token tool places. */
   const [placing, setPlacing] = useState<Placing | null>(null)
   /** The area the Place Area tool places, picked from a Token's Stat Block. */
@@ -674,6 +677,12 @@ export function App() {
     if (savedRight === undefined || savedLibrary === undefined || savedNotes === undefined || savedTracker === undefined || savedDetail === undefined) return
     setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary, notesDrawer: savedNotes, combatTracker: savedTracker, detailWindow: savedDetail })
   }, [savedRight, savedLibrary, savedNotes, savedTracker, savedDetail])
+  // The same for where the Notes drawer sits: follow the saved value, not each status object, so a drag is not reset.
+  const savedNotesPane = status && JSON.stringify(status.notesPane)
+  useEffect(() => {
+    if (savedNotesPane) setNotesPane(JSON.parse(savedNotesPane) as NotesPane)
+  }, [savedNotesPane])
+  const notesDocked = drawer === 'notes' && !notesPane.floating
   // Follow the width the Map and a docked detail window share, and the Map's right-hand column's (a pill is narrower).
   useEffect(() => {
     const area = mapAreaRef.current
@@ -839,10 +848,10 @@ export function App() {
             <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
           )}
         </div>
-        {resizer(drawer === 'library' ? 'libraryDrawer' : drawer === 'notes' ? 'notesDrawer' : 'rightPanel')}
+        {resizer(libraryOpen ? 'libraryDrawer' : notesDocked ? 'notesDrawer' : 'rightPanel')}
         {/* One right panel: the Library takes the right panel's place while open, so the Map and its boxes make room (ADR-0033). */}
         <div className="right-side">
-          <aside className="sidebar" hidden={drawer !== null} style={{ width: panelWidths.rightPanel }}>
+          <aside className="sidebar" hidden={libraryOpen || notesDocked} style={{ width: panelWidths.rightPanel }}>
             <PlaceEffectContext.Provider value={placeEffect}>
               {model && (
                 <ContextPanel
@@ -899,6 +908,11 @@ export function App() {
               onMoved={(from, to) => void dispatch({ type: 'moveNotePins', from, to })}
               onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
               width={panelWidths.notesDrawer}
+              pane={notesPane}
+              onPane={(pane, save) => {
+                setNotesPane(pane)
+                if (save) void api.setNotesPane(pane)
+              }}
               searchRequest={noteSearch}
             />
           )}
