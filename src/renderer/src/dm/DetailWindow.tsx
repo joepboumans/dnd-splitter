@@ -58,7 +58,7 @@ function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { com
           <span className="muted small">Init</span>
           <InitiativeField combatant={c} dispatch={dispatch} />
         </label>
-        {c.health && <HealthToggle combatant={c} dispatch={dispatch} />}
+        {c.health && c.tokenId && <HealthToggle tokenId={c.tokenId} name={c.name} health={c.health} hidden={c.healthHidden} dispatch={dispatch} />}
         {c.kind === 'monster' && <FriendlyToggle name={c.name} friendly={c.friendly} onChange={(friendly) => dispatch({ type: 'setFriendly', combatantId: c.id, friendly })} />}
       </div>
       <div className="row wrap">
@@ -102,6 +102,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
     <>
       <div className="row hp-fields">
         <HpBox tokenId={token.id} name={token.name} dispatch={dispatch} />
+        {!inCombat && <HealthToggle tokenId={token.id} name={token.name} health={token.health} hidden={token.healthHidden} dispatch={dispatch} />}
         {(['current', 'max', 'temp'] as const).map((field) => (
           <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
         ))}

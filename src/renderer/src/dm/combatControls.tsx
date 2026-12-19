@@ -2,7 +2,7 @@
 // HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
 import { Eye, EyeOff, Handshake, User, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { DEFAULT_PC_COLOUR, parseHpChange, type Hp, type Save } from '../../../core/combat'
+import { DEFAULT_PC_COLOUR, type HealthDescription, parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -89,17 +89,16 @@ export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: stri
   )
 }
 
-/** The Health Description, with an eye to hide it from players (shown by default). */
-export function HealthToggle({ combatant: c, dispatch }: { combatant: CombatantView; dispatch: Dispatch }) {
-  const hidden = c.healthHidden
+/** A monster Token's Health Description, with an eye to hide it from players (shown by default); kept across Combats. */
+export function HealthToggle({ tokenId, name, health, hidden, dispatch }: { tokenId: string; name: string; health: HealthDescription; hidden: boolean; dispatch: Dispatch }) {
   return (
     <button
-      className={`health-word health-${c.health!.toLowerCase().replace(' ', '-')}${hidden ? ' hidden' : ''}`}
+      className={`health-word health-${health.toLowerCase().replace(' ', '-')}${hidden ? ' hidden' : ''}`}
       title={hidden ? 'Health Description hidden from players: click to show' : 'Players see this Health Description: click to hide'}
-      aria-label={hidden ? `Show the Health Description of ${c.name}` : `Hide the Health Description of ${c.name}`}
-      onClick={() => dispatch({ type: 'setHealthHidden', combatantId: c.id, hidden: !hidden })}
+      aria-label={hidden ? `Show the Health Description of ${name}` : `Hide the Health Description of ${name}`}
+      onClick={() => dispatch({ type: 'setHealthHidden', tokenId, hidden: !hidden })}
     >
-      {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {c.health}
+      {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {health}
     </button>
   )
 }

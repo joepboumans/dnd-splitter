@@ -52,6 +52,7 @@ const token = (id: string, extra: Partial<TokenView> = {}): TokenView => ({
   statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, savingThrows: { dex: 6 } },
   hp: { current: 7, max: 7, temp: 0 },
   health: 'Healthy',
+  healthHidden: false,
   combatantId: null,
   ...extra,
 })

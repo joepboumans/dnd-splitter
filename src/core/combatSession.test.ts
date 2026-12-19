@@ -168,10 +168,9 @@ describe('monster HP', () => {
     const session = arena([10])
     place(session, ogre, 450)
     session.dispatch({ type: 'startCombat' })
-    const id = combatant(session, 'Ogre 1').id
     expect(combatant(session, 'Ogre 1').healthHidden).toBe(false)
 
-    session.dispatch({ type: 'setHealthHidden', combatantId: id, hidden: true })
+    session.dispatch({ type: 'setHealthHidden', tokenId: combatant(session, 'Ogre 1').tokenId!, hidden: true })
 
     expect(combatant(session, 'Ogre 1').healthHidden).toBe(true)
   })
@@ -264,7 +263,7 @@ describe('saving and reopening a Combat', () => {
     session.dispatch({ type: 'startCombat' })
     session.dispatch({ type: 'setInitiative', combatantId: combatant(session, 'Aria').id, initiative: 4 })
     session.dispatch({ type: 'changeHp', tokenId: g1, delta: -5 })
-    session.dispatch({ type: 'setHealthHidden', combatantId: combatant(session, 'Ogre 1').id, hidden: true })
+    session.dispatch({ type: 'setHealthHidden', tokenId: combatant(session, 'Ogre 1').tokenId!, hidden: true })
     for (let i = 0; i < 5; i++) session.dispatch({ type: 'nextTurn' })
     const before = session.dmModel()
     expect([before.combat!.round, active(session)]).toEqual([2, ['Ogre 1']])

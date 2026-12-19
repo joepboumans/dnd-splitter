@@ -3,7 +3,7 @@ import { CONDITION_ICONS_DIR } from './conditions'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 19
+export const FORMAT_VERSION = 20
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -172,6 +172,21 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 19 carries the uploaded Condition Icons its Combatants use (ADR-0032): each Custom Condition's `icon`, the
   // 5e conditions' replacements in `fiveEIcons` and the images in `condition-icons/`. Earlier Projects have none.
   18: (state) => ({ ...state, fiveEIcons: {} }),
+  // Format 20 keeps Health hidden on the Token, across Combats, and each Send's HP for the Wounds players see outside
+  // Combat (#269). An ongoing Combat's hidden monsters hide their Tokens; each Send takes its Map's HP as it is now.
+  19: (state) => {
+    type T = { id: string; healthHidden?: true }
+    const prep = state.prep as { maps: { id: string; tokens?: T[]; tokenHp?: unknown }[]; combat?: { combatants: { tokenId?: string; healthHidden?: true }[] } | null }
+    const hidden = new Set<string>()
+    for (const c of prep.combat?.combatants ?? []) {
+      if (c.healthHidden && c.tokenId) hidden.add(c.tokenId)
+      delete c.healthHidden
+    }
+    const mapLive = (state.mapLive ?? {}) as Record<string, { sent: { tokens?: T[]; tokenHp?: unknown } | null }>
+    for (const [id, live] of Object.entries(mapLive)) if (live.sent) live.sent.tokenHp = structuredClone(prep.maps.find((m) => m.id === id)?.tokenHp ?? {})
+    for (const t of [...prep.maps.flatMap((m) => m.tokens ?? []), ...Object.values(mapLive).flatMap((l) => l.sent?.tokens ?? [])]) if (hidden.has(t.id)) t.healthHidden = true
+    return state
+  },
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {
