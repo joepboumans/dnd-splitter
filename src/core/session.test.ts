@@ -1857,3 +1857,18 @@ describe('Backdrop', () => {
     expect(session.dmModel().backdrop.colour).toBeNull()
   })
 })
+
+describe('starting a new Project', () => {
+  it('is empty and keeps the Player Display settings', () => {
+    const old = sessionWithMap()
+    old.dispatch({ type: 'setDisplay', diagonalCm: 81, widthPx: 3840, heightPx: 2160 })
+    old.dispatch({ type: 'send' })
+
+    const fresh = old.emptyProject()
+
+    expect(fresh.dmModel().maps).toEqual([])
+    expect(fresh.dmModel().projectName).toBe('Untitled')
+    expect(fresh.dmModel().display).toMatchObject({ diagonalCm: 81, widthPx: 3840, heightPx: 2160 })
+    expect(fresh.playerModel()).toBeNull()
+  })
+})

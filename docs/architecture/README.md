@@ -391,6 +391,13 @@ sequenceDiagram
   Main-->>DM: model:dm and app:status
   Main-->>Player: model:player = null (black) until the next Send
 
+  Note over Main,Player: New Project (#283)
+  DM->>Main: invoke newProject() (asks first in the app's dialog when never saved to a file)
+  Main->>Session: session.emptyProject() keeps the Player Display settings
+  Main->>Main: replaceSession(next, null): flush autosave, then save to userData/unsaved
+  Main-->>DM: model:dm (empty DM Screen) and app:status
+  Main-->>Player: model:player = null (black)
+
   Note over Main,Player: Import Map into a Project that has Maps (ADR-0029)
   DM->>Main: invoke importMap()
   Main->>Main: showOpenDialog(image or .dd2vtt) and read bytes
@@ -402,8 +409,7 @@ sequenceDiagram
   Note over Main,Player: Import Map before the first Map
   DM->>Main: invoke importMap()
   Main->>Main: showOpenDialog(image or .dd2vtt) and read bytes
-  Main->>Session: new Session, dispatch(importImageMap or importDd2vtt)
-  Main->>Session: carry the current display settings across
+  Main->>Session: session.emptyProject() (keeps the display settings), dispatch(importImageMap or importDd2vtt)
   Main->>Main: showSaveDialog, then replaceSession()
   Main-->>DM: model:dm and app:status
   Main-->>Player: black until Send
