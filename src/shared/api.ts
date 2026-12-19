@@ -1,4 +1,5 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
+import type { NotesPane } from './notesPane'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { Appearance, Theme } from './theme'
 import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
@@ -64,6 +65,8 @@ export interface AppStatus {
   diagonalUnit: DiagonalUnit
   /** How wide the DM dragged the right panel and the Library drawer; the same for every Project. */
   panelWidths: PanelWidths
+  /** Whether the Notes drawer is docked or floating, and where it floats (#299); the same for every Project. */
+  notesPane: NotesPane
   /** The DM Screen's Theme and the DM's own Themes (#177); the same for every Project. */
   appearance: Appearance
   /** False until the guided tour (#282) ends or is skipped; only a first start has it false. */
@@ -204,6 +207,8 @@ export interface DndSplitterApi {
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
   /** Remembers how wide the DM dragged a panel, clamped to about 280-700 px, for every Project. */
   setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
+  /** Remembers whether the Notes drawer is docked or floating, and where it floats, for every Project. */
+  setNotesPane(pane: NotesPane): Promise<void>
   /** The Appearance at startup, read before the first paint so the DM Screen never flashes another Theme. */
   initialAppearance: Appearance
   /** Saves the chosen Theme and the custom Themes on this computer. */
@@ -312,6 +317,7 @@ export const IPC = {
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',
   setPanelWidth: 'dm:set-panel-width',
+  setNotesPane: 'dm:set-notes-pane',
   appearance: 'dm:appearance',
   setAppearance: 'dm:set-appearance',
   exportTheme: 'dm:export-theme',

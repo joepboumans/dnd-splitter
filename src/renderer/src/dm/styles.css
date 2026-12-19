@@ -544,8 +544,21 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .theme-editor { display: flex; flex-direction: column; gap: 6px; align-self: stretch; }
 .theme-editor details { display: flex; flex-direction: column; gap: 6px; }
 .theme-editor details > .field { margin-top: 6px; }
-/* The Notes drawer (#272): the folder tree above the open Note. */
-.notes-tree { max-height: 30vh; overflow-y: auto; flex: none; }
+/* The Notes drawer (#272, #299): a wide pane docked on the right or floating over the Map; the folder tree in a column
+   on its left that folds away, the Note in a centred readable column. */
+.notes-drawer { display: flex; min-height: 0; background: var(--panel); }
+.notes-drawer.docked { flex: none; max-width: calc(100vw - 360px); border-left: 1px solid var(--line); }
+.notes-drawer.floating { position: fixed; z-index: 60; min-width: 360px; min-height: 240px; max-width: 100vw; max-height: 100vh; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; resize: both; box-shadow: 0 6px 24px var(--shadow); }
+.notes-tree-col { width: 240px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
+.notes-drawer.floating .notes-tree-col { width: 200px; }
+.notes-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.notes-toolbar { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.notes-drawer.floating .notes-toolbar { cursor: move; background: var(--bg); touch-action: none; }
+.notes-crumb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; text-align: center; }
+.notes-main > .note-search { padding: 8px 12px 0; }
+.notes-page { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 48px; }
+.notes-page > * { max-width: 720px; margin: 0 auto; }
+.notes-dock-hint { position: fixed; top: 0; right: 0; bottom: 0; z-index: 59; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-weight: 600; pointer-events: none; }
 .notes-tree li { padding: 0; }
 .notes-entry { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 3px 6px; border: none; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notes-entry[aria-current='page'] { font-weight: 600; color: var(--gold); }
@@ -555,17 +568,16 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-search .list { max-height: 30vh; overflow-y: auto; }
 .note-search li { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .note-view { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-.note-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-image { max-width: 100%; }
 /* The Note page's live preview (#298) */
-.note-page { overflow-wrap: anywhere; }
-.note-page .cm-editor { background: transparent; min-height: 12em; }
-.note-page .cm-editor.cm-focused { outline: none; }
-.note-page .cm-scroller { font: 15px/1.6 Georgia, 'Iowan Old Style', 'DejaVu Serif', serif; }
-.note-page .cm-content { padding: 0; caret-color: var(--accent); }
-.note-page .cm-line { padding: 0; }
-.note-page .cm-cursor { border-left-color: var(--accent); }
-.note-page .cm-selectionBackground, .note-page .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
+.note-live { overflow-wrap: anywhere; }
+.note-live .cm-editor { background: transparent; min-height: 12em; }
+.note-live .cm-editor.cm-focused { outline: none; }
+.note-live .cm-scroller { font: 15px/1.6 Georgia, 'Iowan Old Style', 'DejaVu Serif', serif; }
+.note-live .cm-content { padding: 0; caret-color: var(--accent); }
+.note-live .cm-line { padding: 0; }
+.note-live .cm-cursor { border-left-color: var(--accent); }
+.note-live .cm-selectionBackground, .note-live .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
 .cm-lp-h { font-family: system-ui, sans-serif; font-weight: 700; color: var(--heading); }
 .cm-lp-h1 { font-size: 1.75em; padding-top: .6em !important; border-bottom: 1px solid var(--rule); }
 .cm-lp-h2 { font-size: 1.4em; padding-top: .5em !important; }
@@ -594,10 +606,10 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .cm-lp-bullet { color: var(--accent); padding-right: 2px; }
 .cm-lp-listmark { color: var(--muted); }
 /* Typora-style faint markers of the construct around the cursor */
-.note-page .cm-lp-mark { color: var(--muted); opacity: .6; font: 400 .8em ui-monospace, monospace; font-style: normal; text-decoration: none; letter-spacing: -.02em; }
+.note-live .cm-lp-mark { color: var(--muted); opacity: .6; font: 400 .8em ui-monospace, monospace; font-style: normal; text-decoration: none; letter-spacing: -.02em; }
 /* Task tick: a rounded box the size of the text, on the first line's baseline */
-.note-page button.cm-lp-tick { box-sizing: border-box; width: 1em; height: 1em; min-width: 0; padding: 1px; margin: 0 .45em 0 0; vertical-align: -.14em; display: inline-flex; border: 1.5px solid var(--muted); border-radius: 4px; background: transparent; color: var(--accent-ink); cursor: pointer; }
-.note-page button.cm-lp-tick:hover { border-color: var(--accent); }
-.note-page button.cm-lp-tick[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
+.note-live button.cm-lp-tick { box-sizing: border-box; width: 1em; height: 1em; min-width: 0; padding: 1px; margin: 0 .45em 0 0; vertical-align: -.14em; display: inline-flex; border: 1.5px solid var(--muted); border-radius: 4px; background: transparent; color: var(--accent-ink); cursor: pointer; }
+.note-live button.cm-lp-tick:hover { border-color: var(--accent); }
+.note-live button.cm-lp-tick[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
 .cm-lp-done { text-decoration: line-through; color: var(--muted); opacity: .7; }
 .cm-lp-hr { border-bottom: 1px solid var(--line); line-height: .8 !important; margin-bottom: .8em; }

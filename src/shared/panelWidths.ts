@@ -10,12 +10,18 @@ export type PanelWidths = Record<ResizablePanel, number>
 
 export const MIN_PANEL_WIDTH = 280
 export const MAX_PANEL_WIDTH = 700
+/** The docked Notes drawer is a wide reading pane (#299), about half the screen. */
+const MAX_NOTES_WIDTH = 1600
 
-export const DEFAULT_PANEL_WIDTHS: PanelWidths = { rightPanel: 330, libraryDrawer: 380, notesDrawer: 420, combatTracker: 440, detailWindow: 400 }
+export const DEFAULT_PANEL_WIDTHS: PanelWidths = { rightPanel: 330, libraryDrawer: 380, notesDrawer: 800, combatTracker: 440, detailWindow: 400 }
 
-/** A panel width the DM can drag to: whole pixels, between about 280 and 700. */
-export function clampPanelWidth(width: number): number {
-  return Math.round(Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, width)))
+export function maxPanelWidth(panel?: ResizablePanel): number {
+  return panel === 'notesDrawer' ? MAX_NOTES_WIDTH : MAX_PANEL_WIDTH
+}
+
+/** A panel width the DM can drag to: whole pixels, between about 280 and 700 (1600 for the Notes). */
+export function clampPanelWidth(width: number, panel?: ResizablePanel): number {
+  return Math.round(Math.min(maxPanelWidth(panel), Math.max(MIN_PANEL_WIDTH, width)))
 }
 
 /**
@@ -24,7 +30,7 @@ export function clampPanelWidth(width: number): number {
  * left; the Combat Tracker's and detail window's is their right one.
  */
 export function draggedPanelWidth(panel: ResizablePanel, startWidth: number, dx: number): number {
-  return clampPanelWidth(ON_THE_RIGHT.has(panel) ? startWidth - dx : startWidth + dx)
+  return clampPanelWidth(ON_THE_RIGHT.has(panel) ? startWidth - dx : startWidth + dx, panel)
 }
 
 /** Panel widths read back from the settings file: a missing or hand-edited width gets the default or is clamped. */
@@ -32,7 +38,7 @@ export function usablePanelWidths(saved: unknown): PanelWidths {
   const widths = (saved ?? {}) as Partial<Record<ResizablePanel, unknown>>
   const usable = (panel: ResizablePanel) => {
     const width = widths[panel]
-    return typeof width === 'number' && Number.isFinite(width) ? clampPanelWidth(width) : DEFAULT_PANEL_WIDTHS[panel]
+    return typeof width === 'number' && Number.isFinite(width) ? clampPanelWidth(width, panel) : DEFAULT_PANEL_WIDTHS[panel]
   }
   return Object.fromEntries(PANELS.map((panel) => [panel, usable(panel)])) as PanelWidths
 }

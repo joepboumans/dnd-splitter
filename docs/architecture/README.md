@@ -99,7 +99,7 @@ flowchart TB
 
   subgraph shared["Shared contract (src/shared)"]
     api["api.ts<br/>DndSplitterApi, IPC channels,<br/>request/response DTOs"]
-    sharedParts["panelWidths, theme, displayNames,<br/>electronDisplay"]
+    sharedParts["panelWidths, notesPane, theme, displayNames,<br/>electronDisplay"]
   end
 
   rendererApi["renderer/src/api.ts<br/>window.dndSplitter"]
@@ -248,7 +248,7 @@ flowchart LR
   themeNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
-  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:move, notes:trash, notes:watch,<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:changed is a main-to-renderer event with the watched Note's new text.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal."]
+  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:move, notes:trash, notes:watch,<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:changed is a main-to-renderer event with the watched Note's new text.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>dm:set-notes-pane (#299) keeps the Notes drawer docked or floating, and where it floats,<br/>as a device setting in settings.json; it comes back in app:status."]
   notesNote -.-> handlers
 ```
 
@@ -670,7 +670,7 @@ The contract between processes: types, IPC channel names and small pure helpers,
 modules.
 
 - **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`,
-  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `theme.ts` (Themes: colour roles, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
+  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `notesPane.ts` (where the Notes drawer sits: docked or floating, and the floating window kept inside the app window), `theme.ts` (Themes: colour roles, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
   Node launcher can load it too).
 - **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-render, `renderer/src/api.ts`.
 

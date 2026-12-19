@@ -75,7 +75,7 @@ export function NotePage({ path, text, paths, heading, onChange, onSave, onFollo
     if (heading) scrollTo(heading.name)
   }, [heading])
 
-  return <div className="note-page" ref={host} />
+  return <div className="note-live" ref={host} />
 }
 
 /** An image file from the Notes folder, opened on its own. */

@@ -28,6 +28,7 @@ import sampleLibrary from '../core/sampleLibrary.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
+import { usableNotesPane } from '../shared/notesPane'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
@@ -144,6 +145,7 @@ function status(): AppStatus {
     resolutionOverride: settings.resolutionOverride,
     diagonalUnit: settings.diagonalUnit,
     panelWidths: settings.panelWidths,
+    notesPane: settings.notesPane,
     appearance: settings.appearance,
     tourSeen: settings.tourSeen,
     checkForUpdates: settings.checkForUpdates,
@@ -525,6 +527,12 @@ function registerIpc() {
 
   ipcMain.handle(IPC.setPanelWidth, (_event, panel: ResizablePanel, width: number) => {
     settings.panelWidths = usablePanelWidths({ ...settings.panelWidths, [panel]: width })
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
+
+  ipcMain.handle(IPC.setNotesPane, (_event, pane: unknown) => {
+    settings.notesPane = usableNotesPane(pane)
     writeSettings(settingsPath(), settings)
     sendStatus()
   })

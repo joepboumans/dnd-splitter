@@ -24,6 +24,7 @@ const api: DndSplitterApi = {
   setResolutionOverride: (resolution) => ipcRenderer.invoke(IPC.setResolutionOverride, resolution),
   setDiagonalUnit: (unit) => ipcRenderer.invoke(IPC.setDiagonalUnit, unit),
   setPanelWidth: (panel, width) => ipcRenderer.invoke(IPC.setPanelWidth, panel, width),
+  setNotesPane: (pane) => ipcRenderer.invoke(IPC.setNotesPane, pane),
   // Synchronous on purpose: the Theme must be on the page before its first paint.
   initialAppearance: ipcRenderer.sendSync(IPC.appearance),
   setAppearance: (appearance) => ipcRenderer.invoke(IPC.setAppearance, appearance),
