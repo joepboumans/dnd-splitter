@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
-import { headingsOf, searchNotes, type SearchableNote } from './noteSearch'
+import { headingsOf, searchNotes, type SearchableNote } from './noteMatch'
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 /** Enough hits to pick from; the rest are a few more letters away. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzyScore, headingsOf, searchNotes } from './noteSearch'
+import { fuzzyScore, headingsOf, searchNotes } from './noteMatch'
 
 describe('fuzzyScore', () => {
   it('matches the query letters in order, ignoring case, and rejects the rest', () => {
