@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
-import { headingPosition, livePreviewLanguage, previewDecorations, tickChange } from './livePreview'
+import { headingPosition, keepLineEndings, linkAt, livePreviewLanguage, previewDecorations, tickChange } from './livePreview'
 
 const host = { resolve: () => 'Bob.md', imageUrl: () => '' }
 
@@ -62,5 +62,30 @@ describe('headingPosition', () => {
   it('finds a heading by name without case, or null', () => {
     expect(headingPosition('# Session 1\n\n## The Ambush ##\n', 'the ambush')).toBe(13)
     expect(headingPosition('# Session 1\n', 'Nope')).toBeNull()
+  })
+})
+
+describe('line endings', () => {
+  const edited = (doc: string) => EditorState.create({ doc, extensions: keepLineEndings(doc) }).update({ changes: { from: 1, insert: 'x' } }).state.sliceDoc()
+
+  it('a CRLF Note keeps CRLF on every line after an edit', () => {
+    expect(edited('a\r\nb\r\nc\r\n')).toBe('ax\r\nb\r\nc\r\n')
+  })
+
+  it('an LF Note keeps LF', () => {
+    expect(edited('a\nb\n')).toBe('ax\nb\n')
+  })
+})
+
+describe('the link at the cursor', () => {
+  const at = (source: string) => {
+    const pos = source.indexOf('¦')
+    return linkAt(EditorState.create({ doc: source.replace('¦', '') }), pos)?.target ?? null
+  }
+
+  it('finds the wikilink or Markdown link holding the cursor, on its own line', () => {
+    expect(at('# Inn\n\nMeet [[Bo¦b|the barkeep]] here.')).toBe('Bob')
+    expect(at('See [the ma¦p](Maps/Cave.md).')).toBe('Maps/Cave.md')
+    expect(at('See [[Bob]] o¦r not.')).toBeNull()
   })
 })

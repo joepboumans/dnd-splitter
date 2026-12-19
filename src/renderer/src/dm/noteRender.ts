@@ -1,7 +1,6 @@
 import { Marked, type Tokens } from 'marked'
-import { parseLinks, resolveLink, type NoteLink } from '../../../core/noteLinks'
+import { isImagePath, parseLinks, resolveLink, type NoteLink } from '../../../core/noteLinks'
 
-const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -49,7 +48,7 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
           const link = (token as unknown as { link: NoteLink }).link
           const resolved = resolveLink(link, fromPath, paths)
           const shown = link.alias ?? (link.target ? link.target + (link.heading ? ` > ${link.heading}` : '') : (link.heading ?? ''))
-          if (link.embed && resolved && IMAGE.test(resolved)) return imageHtml(resolved, link.alias ?? link.target)
+          if (link.embed && resolved && isImagePath(resolved)) return imageHtml(resolved, link.alias ?? link.target)
           return linkHtml(resolved, link.heading, escape(shown), `No Note named ${link.target}`)
         },
       },

@@ -34,6 +34,9 @@ function splitHeading(target: string): { target: string; heading?: string } {
   return hash < 0 ? { target } : { target: target.slice(0, hash), heading: target.slice(hash + 1) }
 }
 
+/** Whether a file in the Notes folder is an image, by its extension. */
+export const isImagePath = (path: string): boolean => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(path)
+
 export function parseLinks(markdown: string): NoteLink[] {
   const links: NoteLink[] = []
   for (const m of markdown.matchAll(LINK)) {

@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the DM opens a Note as one live page, follows a wikilink, types a heading, ticks a task and saves only what changed (#298)', async () => {
+test('the DM opens a Note as one live view, follows a wikilink, types a heading, ticks a task and saves only what changed (#298)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
   mkdirSync(join(folder, 'NPCs'))
   writeFileSync(join(folder, 'Session 1.md'), '# Session 1\n\nThe party meets [[Bob the Barkeep|Bob]] at the inn.\n')
@@ -19,7 +19,7 @@ test('the DM opens a Note as one live page, follows a wikilink, types a heading,
       await expect(tree.getByRole('button')).toHaveText(['NPCs', 'Bob the Barkeep', 'Session 1'])
 
       await tree.getByRole('button', { name: 'Session 1' }).click()
-      // One page: rendered and editable at once, with no Edit button.
+      // One view: rendered and editable at once, with no Edit button.
       const reader = drawer.getByRole('textbox', { name: 'Note text' })
       await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Session 1')
       await expect(drawer.getByRole('button', { name: 'Edit' })).toHaveCount(0)
@@ -32,9 +32,11 @@ test('the DM opens a Note as one live page, follows a wikilink, types a heading,
       await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Bob')
 
       const editor = reader
-      await expect(editor.getByRole('button', { name: 'Done, untick' })).toHaveAttribute('aria-pressed', 'true')
-      await editor.getByRole('button', { name: 'Not done, tick' }).click()
-      await expect(editor.getByRole('button', { name: 'Done, untick' })).toHaveCount(2)
+      // A tick is named by its task; aria-pressed says whether it is done.
+      await expect(editor.getByRole('button', { name: 'Meet Bob' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(editor.getByRole('button', { name: 'Pay Bob' })).toHaveAttribute('aria-pressed', 'false')
+      await editor.getByRole('button', { name: 'Pay Bob' }).click()
+      await expect(editor.getByRole('button', { name: 'Pay Bob' })).toHaveAttribute('aria-pressed', 'true')
       await editor.click()
       await editor.press('Control+End')
       // `## ` makes a heading at once, on the line being typed.
@@ -156,6 +158,89 @@ test('the Notes drawer pops out over the Map, moves, docks again when dropped on
       await drawer.getByRole('button', { name: 'Close Notes' }).click()
       await notesButton.click()
       await expect(drawer).toHaveClass(/docked/)
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('editing a CRLF Note keeps its CRLF line endings; Ctrl+S with no edits writes nothing', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  const file = join(folder, 'Inn.md')
+  writeFileSync(file, '# The Inn\r\n\r\nAle is cheap.\r\n')
+  try {
+    await withApp(async (_app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Inn' }).click()
+      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      await expect(editor.getByRole('heading', { level: 1 })).toHaveText('The Inn')
+
+      const written = statSync(file).mtimeMs
+      await editor.click()
+      await editor.press('Control+s')
+      await dm.waitForTimeout(300)
+      expect(statSync(file).mtimeMs).toBe(written)
+
+      await editor.press('Control+End')
+      await editor.pressSequentially('Rooms: 2 sp.')
+      await editor.press('Enter')
+      await editor.pressSequentially('Stables.')
+      await editor.press('Control+s')
+      await expect.poll(() => readFileSync(file, 'utf8')).toBe('# The Inn\r\n\r\nAle is cheap.\r\nRooms: 2 sp.\r\nStables.')
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('unsaved edits survive a move, and keeping them leaves the tree and the Note as they were', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  mkdirSync(join(folder, 'NPCs'))
+  writeFileSync(join(folder, 'NPCs', 'Bob.md'), '# Bob\n\nSee [[Lila]].\n')
+  writeFileSync(join(folder, 'Lila.md'), '# Lila\n')
+  try {
+    await withApp(async (_app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+      await tree.getByRole('button', { name: 'Bob' }).click()
+      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Bob')
+
+      // Ctrl+Enter follows the link holding the cursor.
+      await editor.click()
+      await editor.press('Control+End')
+      await editor.press('ArrowUp')
+      await editor.press('End')
+      await editor.press('ArrowLeft')
+      await editor.press('ArrowLeft')
+      await editor.press('ArrowLeft')
+      await editor.press('Control+Enter')
+      await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Lila')
+      await drawer.getByRole('button', { name: 'Back' }).click()
+      await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Bob')
+
+      // Unsaved edits, then the tree: keeping the edits leaves the tree open and Bob showing.
+      await editor.click()
+      await editor.press('Control+End')
+      await editor.pressSequentially('Owes 5 gp.')
+      await drawer.getByRole('button', { name: 'Notes tree' }).click()
+      await tree.getByRole('button', { name: 'Lila' }).click()
+      const question = dm.getByRole('alertdialog')
+      await question.getByRole('button', { name: 'Cancel' }).click()
+      await expect(tree).toBeVisible()
+      await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Bob')
+
+      // Moving the folder holding Bob saves his edits first rather than dropping them.
+      await tree.getByRole('button', { name: 'NPCs' }).click()
+      await drawer.getByRole('button', { name: 'Rename or move' }).click()
+      await drawer.getByRole('textbox', { name: 'New path' }).fill('People')
+      await drawer.getByRole('button', { name: 'Rename', exact: true }).click()
+      await expect.poll(() => readFileSync(join(folder, 'People', 'Bob.md'), 'utf8')).toBe('# Bob\n\nSee [[Lila]].\nOwes 5 gp.')
+      await expect(editor).toContainText('Owes 5 gp.')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

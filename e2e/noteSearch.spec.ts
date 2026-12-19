@@ -28,7 +28,7 @@ test('Ctrl+Space opens the Notes search; typing and Enter open the Note, by name
       await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Bob')
       await expect(search).toHaveCount(0)
 
-      // From the Note page too, and a heading hit opens its Note.
+      // From the open Note too, and a heading hit opens its Note.
       await reader.press('Control+Space')
       await expect(search).toBeFocused()
       await search.pressSequentially('ambush')

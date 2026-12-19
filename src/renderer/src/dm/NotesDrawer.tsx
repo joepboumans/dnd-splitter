@@ -1,15 +1,15 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, PanelLeft, PanelRight, Pencil, PictureInPicture2, Pin, Presentation, Save, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { clampFloat, docksOnDrop, firstFloat, type FloatRect, type NotesPane } from '../../../shared/notesPane'
+import { isImagePath } from '../../../core/noteLinks'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import type { Ask } from './dialogs'
 import { handoutFrom } from './HandoutBox'
 import { NoteSearch } from './NoteSearch'
 import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
-import { NoteImage, NotePage } from './NotePage'
+import { NoteImage, NoteView } from './NoteView'
 
-const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
 const depthOf = (path: string) => path.split('/').length - 1
@@ -48,12 +48,12 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
 /** What the path field under the drawer's buttons is making: a Note, a folder, or a new path for the picked entry. */
 type PathField = { kind: 'note' | 'folder' | 'move'; value: string } | null
 
-const view = () => ({ width: window.innerWidth, height: window.innerHeight })
+const windowSize = () => ({ width: window.innerWidth, height: window.innerHeight })
 
 /**
  * The Notes drawer (#272) over the Project's Notes folder: docked as a wide pane in place of the right panel, or
  * popped out as a window floating over the Map (#299). The folder tree sits in a column that folds away once a Note is
- * picked; the open Note is one live-preview page (#298; links open in the drawer, with back and forward). New
+ * picked; the open Note is one live view (#298; links open in the drawer, with back and forward). New
  * Note, New folder, Rename or move, Delete (to the Trash, after asking) and Open in Obsidian.
  */
 export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPin, onMoved, onChooseFolder, width, pane, onPane, searchRequest = 0 }: {
@@ -96,8 +96,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   const [loaded, setLoaded] = useState<string | null>(null)
   /** Bumped to load the open Note again, after a move rewrote its links. */
   const [reloads, setReloads] = useState(0)
-  /** Bumped to load outside changes into the page. */
-  const [pageLoads, setPageLoads] = useState(0)
+  /** Bumped to load outside changes into the Note view. */
+  const [viewLoads, setViewLoads] = useState(0)
   /** The heading a link or the search asked for; a new object scrolls again. */
   const [heading, setHeading] = useState<{ name: string } | null>(null)
   const dirty = draft !== null && draft !== text
@@ -125,7 +125,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   useEffect(() => {
     setText(null)
     setDraft(null)
-    if (!current || IMAGE.test(current)) return
+    if (!current || isImagePath(current)) return
     let live = true
     void api.readNote(current).then((r) => {
       if (!live) return
@@ -149,13 +149,14 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
         setText(change.text)
         setDraft(change.text)
         setHeading(null)
-        setPageLoads((n) => n + 1)
+        setViewLoads((n) => n + 1)
       }),
     [current],
   )
 
   const paths = useMemo(() => (entries ?? []).filter((e) => !e.folder).map((e) => e.path), [entries])
-  const open = (path: string) => void navigate((h) => openInHistory(h, path))
+  /** Opens a Note, asking first about unsaved edits; false when the DM keeps the open one. */
+  const open = (path: string) => navigate((h) => openInHistory(h, path))
 
   /** Shows the open image or Note, as saved, to players as a Handout (#273). */
   async function showToPlayers() {
@@ -168,9 +169,12 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
     }
   }
 
-  async function save() {
-    if (!current || draft === null) return
-    if (check(await api.writeNote(current, draft))) setText(draft)
+  /** Writes the open Note's edits; true when there were none or they are saved. */
+  async function save(): Promise<boolean> {
+    if (!current || draft === null || !dirty) return true
+    if (!check(await api.writeNote(current, draft))) return false
+    setText(draft)
+    return true
   }
 
   const target = picked ?? current
@@ -185,14 +189,14 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
       if (!check(await api.createNote(path))) return
       setField(null)
       await refresh()
-      open(path)
+      void open(path)
     } else if (field.kind === 'folder') {
       if (!check(await api.createNoteFolder(value))) return
       setField(null)
       await refresh()
     } else if (target && value !== target) {
-      // Moving the open Note reloads it, so its unsaved edits would go: ask first, as leaving it would.
-      if (target === current && !(await navigate((h) => h))) return
+      // A move reloads the open Note (it may move, or have its links rewritten), so save its edits first rather than drop them.
+      if (!(await save())) return
       if (!check(await api.moveNote(target, value))) return
       onMoved(target, value)
       setField(null)
@@ -219,7 +223,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   const box = useRef<HTMLElement>(null)
   const floating = pane.floating && pane.float !== null
   // shortcut: clamped when drawn, not on every window resize; a resize redraws soon enough through other state.
-  const float = pane.float && clampFloat(pane.float, view())
+  const float = pane.float && clampFloat(pane.float, windowSize())
   const latest = useRef({ pane, onPane })
   latest.current = { pane, onPane }
   // CSS resize does the corner: follow the size it lands on, and keep it once the DM stops dragging.
@@ -251,7 +255,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   const moveTo = (e: PointerEvent) => {
     const d = drag.current
     if (!d) return
-    d.at = clampFloat({ ...d.at, x: e.clientX - d.dx, y: e.clientY - d.dy }, view())
+    d.at = clampFloat({ ...d.at, x: e.clientX - d.dx, y: e.clientY - d.dy }, windowSize())
     setDockHint(docksOnDrop(e.clientX, window.innerWidth))
     onPane({ floating: true, float: d.at })
   }
@@ -262,7 +266,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
     setDockHint(false)
     onPane({ floating: !docksOnDrop(e.clientX, window.innerWidth), float: d.at }, true)
   }
-  const popOut = () => onPane({ floating: true, float: clampFloat(pane.float ?? firstFloat(view()), view()) }, true)
+  const popOut = () => onPane({ floating: true, float: clampFloat(pane.float ?? firstFloat(windowSize()), windowSize()) }, true)
 
   const hidden = (path: string) => [...collapsed].some((c) => path.startsWith(`${c}/`))
 
@@ -333,10 +337,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
                     aria-expanded={e.folder ? !collapsed.has(e.path) : undefined}
                     onClick={() => {
                       setPicked(e.path)
-                      if (!e.folder) {
-                        setShowTree(false)
-                        return open(e.path)
-                      }
+                      // The tree folds away only once the Note is open, not when the DM keeps their unsaved edits.
+                      if (!e.folder) return void open(e.path).then((ok) => ok && setShowTree(false))
                       const next = new Set(collapsed)
                       if (!next.delete(e.path)) next.add(e.path)
                       setCollapsed(next)
@@ -379,7 +381,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
                     <Pin size={16} />
                   </button>
                 )}
-                <button className="icon" aria-label="Show to players" title={`Show to players\nA Handout over the Map, at once, without Send${IMAGE.test(current) ? '' : '; the Note as last saved'}`} onClick={() => void showToPlayers()}>
+                <button className="icon" aria-label="Show to players" title={`Show to players\nA Handout over the Map, at once, without Send${isImagePath(current) ? '' : '; the Note as last saved'}`} onClick={() => void showToPlayers()}>
                   <Presentation size={16} />
                 </button>
                 {vault && (
@@ -387,7 +389,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
                     <ExternalLink size={16} />
                   </button>
                 )}
-                {!IMAGE.test(current) && (
+                {!isImagePath(current) && (
                   <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
                     <Save size={14} /> Save
                   </button>
@@ -414,13 +416,16 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
               onClose={() => setSearching(false)}
               onPick={(path, heading) => {
                 setSearching(false)
-                setShowTree(false)
-                setHeading(heading ? { name: heading } : null)
-                if (path !== current) open(path)
+                // Scroll and fold only once the Note is open, not when the DM keeps their unsaved edits.
+                void (path === current ? Promise.resolve(true) : open(path)).then((ok) => {
+                  if (!ok) return
+                  setShowTree(false)
+                  setHeading(heading ? { name: heading } : null)
+                })
               }}
             />
           )}
-          <div className="notes-page">
+          <div className="notes-body">
             {listError ? (
               <div className="notes-missing">
                 <p>{folder ? listError : 'This Project has no Notes folder yet.'}</p>
@@ -430,23 +435,20 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
               </div>
             ) : current ? (
               <section className="note-view" aria-label={`Note ${current}`}>
-                {IMAGE.test(current) ? (
+                {isImagePath(current) ? (
                   <NoteImage path={current} />
                 ) : (
                   text !== null &&
                   loaded === current && (
-                    <NotePage
-                      key={`${current} ${pageLoads}`}
+                    <NoteView
+                      key={`${current} ${viewLoads}`}
                       path={current}
                       text={text}
                       paths={paths}
                       heading={heading}
                       onChange={setDraft}
                       onSave={() => void save()}
-                      onFollowLink={(path, name) => {
-                        setHeading(name ? { name } : null)
-                        open(path)
-                      }}
+                      onFollowLink={(path, name) => void open(path).then((ok) => ok && setHeading(name ? { name } : null))}
                     />
                   )
                 )}

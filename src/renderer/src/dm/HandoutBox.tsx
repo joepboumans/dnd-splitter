@@ -1,10 +1,9 @@
 import { EyeOff } from 'lucide-react'
 import type { Command, DmScreenModel, HandoutContent, HandoutLayout } from '../../../core/types'
+import { isImagePath } from '../../../core/noteLinks'
 import { api } from '../api'
 import { sanitizeHandoutHtml } from '../render/handoutHtml'
 import { renderNote } from './noteRender'
-
-const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
 
 async function fileBytes(path: string): Promise<Uint8Array> {
   const r = await api.readNoteFile(path)
@@ -18,7 +17,7 @@ async function fileBytes(path: string): Promise<Uint8Array> {
  */
 export async function handoutFrom(path: string, paths: readonly string[]): Promise<HandoutContent> {
   const name = path.slice(path.lastIndexOf('/') + 1)
-  if (IMAGE.test(path)) return { name, html: null, images: [await fileBytes(path)] }
+  if (isImagePath(path)) return { name, html: null, images: [await fileBytes(path)] }
   const note = await api.readNote(path)
   if (!note.ok) throw new Error(note.error)
   const files: string[] = []

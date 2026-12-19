@@ -1,16 +1,22 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { EditorView, keymap } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
-import { resolveLink } from '../../../core/noteLinks'
+import { resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
-import { headingPosition, livePreview } from './livePreview'
+import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
+
+/** A blob URL for a file in the Notes folder (revoke it when done), or null when it cannot be read. */
+async function noteFileUrl(path: string): Promise<string | null> {
+  const r = await api.readNoteFile(path)
+  return r.ok ? URL.createObjectURL(new Blob([r.value as Uint8Array<ArrayBuffer>])) : null
+}
 
 /**
- * The open Note as one live-preview page (#298): Markdown renders as the DM types it, the file stays plain Markdown and
- * is never reformatted. Links follow on click, task ticks toggle, Ctrl+S saves. It takes `text` once; give it a new
- * `key` to load other text. `heading` scrolls to that heading whenever a new object is passed.
+ * The open Note, live (#298): Markdown renders as the DM types it, the file stays plain Markdown and is never
+ * reformatted, line endings included. Links follow on click or Ctrl+Enter, task ticks toggle, Ctrl+S saves. It takes
+ * `text` once; give it a new `key` to load other text. `heading` scrolls to that heading whenever a new object is passed.
  */
-export function NotePage({ path, text, paths, heading, onChange, onSave, onFollowLink }: {
+export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink }: {
   /** The Note's path in the Notes folder. */
   path: string
   text: string
@@ -33,6 +39,16 @@ export function NotePage({ path, text, paths, heading, onChange, onSave, onFollo
     if (v && at !== null) v.dispatch({ effects: EditorView.scrollIntoView(at, { y: 'start' }) })
   }
 
+  const follow = (link: NoteLink, to: string) => (to === path ? link.heading && scrollTo(link.heading) : latest.current.onFollowLink(to, link.heading))
+  /** Ctrl+Enter follows the link holding the cursor, the keyboard's way to a link; elsewhere it does what it did. */
+  const followAtCursor = (v: EditorView) => {
+    const link = linkAt(v.state, v.state.selection.main.head)
+    const to = link && resolveLink(link, path, latest.current.paths)
+    if (!link || !to) return false
+    follow(link, to)
+    return true
+  }
+
   useEffect(() => {
     // Images come from the Notes folder as bytes; an empty dispatch redraws once one is in.
     const urls = new Map<string, string>()
@@ -40,26 +56,28 @@ export function NotePage({ path, text, paths, heading, onChange, onSave, onFollo
       doc: text,
       parent: host.current!,
       extensions: [
+        keepLineEndings(text),
         history(),
-        keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (latest.current.onSave(), true) }, ...defaultKeymap, ...historyKeymap]),
+        keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (latest.current.onSave(), true) }, { key: 'Mod-Enter', run: followAtCursor }, ...defaultKeymap, ...historyKeymap]),
         livePreview({
           resolve: (link) => resolveLink(link, path, latest.current.paths),
           imageUrl: (file) => {
             if (!urls.has(file)) {
               urls.set(file, '')
-              void api.readNoteFile(file).then((r) => {
-                if (!r.ok || !view.current) return
-                urls.set(file, URL.createObjectURL(new Blob([r.value as Uint8Array<ArrayBuffer>])))
+              void noteFileUrl(file).then((url) => {
+                if (!url) return
+                if (!view.current) return URL.revokeObjectURL(url)
+                urls.set(file, url)
                 view.current.dispatch({})
               })
             }
             return urls.get(file)!
           },
-          open: (link, to) => (to === path ? link.heading && scrollTo(link.heading) : latest.current.onFollowLink(to, link.heading)),
+          open: follow,
         }),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
-        EditorView.updateListener.of((u) => u.docChanged && latest.current.onChange(u.state.doc.toString())),
+        EditorView.updateListener.of((u) => u.docChanged && latest.current.onChange(u.state.sliceDoc())),
       ],
     })
     view.current = v
@@ -84,9 +102,10 @@ export function NoteImage({ path }: { path: string }) {
   useEffect(() => {
     let url = ''
     let live = true
-    void api.readNoteFile(path).then((r) => {
-      if (!r.ok || !live) return
-      url = URL.createObjectURL(new Blob([r.value as Uint8Array<ArrayBuffer>]))
+    void noteFileUrl(path).then((u) => {
+      if (!u) return
+      if (!live) return URL.revokeObjectURL(u)
+      url = u
       img.current!.src = url
     })
     return () => {

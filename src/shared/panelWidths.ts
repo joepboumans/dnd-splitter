@@ -13,7 +13,11 @@ export const MAX_PANEL_WIDTH = 700
 /** The docked Notes drawer is a wide reading pane (#299), about half the screen. */
 const MAX_NOTES_WIDTH = 1600
 
-export const DEFAULT_PANEL_WIDTHS: PanelWidths = { rightPanel: 330, libraryDrawer: 380, notesDrawer: 800, combatTracker: 440, detailWindow: 400 }
+/** The Notes drawer's 0: not resized yet, so about half the window (see `notesDrawerWidth`). */
+export const DEFAULT_PANEL_WIDTHS: PanelWidths = { rightPanel: 330, libraryDrawer: 380, notesDrawer: 0, combatTracker: 440, detailWindow: 400 }
+
+/** The docked Notes drawer's width: the one the DM dragged to, or about half a `windowWidth` wide window until then. */
+export const notesDrawerWidth = (saved: number, windowWidth: number): number => saved || clampPanelWidth(windowWidth / 2, 'notesDrawer')
 
 export function maxPanelWidth(panel?: ResizablePanel): number {
   return panel === 'notesDrawer' ? MAX_NOTES_WIDTH : MAX_PANEL_WIDTH
@@ -38,7 +42,7 @@ export function usablePanelWidths(saved: unknown): PanelWidths {
   const widths = (saved ?? {}) as Partial<Record<ResizablePanel, unknown>>
   const usable = (panel: ResizablePanel) => {
     const width = widths[panel]
-    return typeof width === 'number' && Number.isFinite(width) ? clampPanelWidth(width, panel) : DEFAULT_PANEL_WIDTHS[panel]
+    return typeof width === 'number' && Number.isFinite(width) && width > 0 ? clampPanelWidth(width, panel) : DEFAULT_PANEL_WIDTHS[panel]
   }
   return Object.fromEntries(PANELS.map((panel) => [panel, usable(panel)])) as PanelWidths
 }

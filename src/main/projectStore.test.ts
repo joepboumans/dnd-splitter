@@ -19,11 +19,11 @@ describe('app settings', () => {
   it('defaults to no resolution override and inches when the settings predate them', () => {
     writeFileSync(path, JSON.stringify({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7 }))
 
-    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: { rightPanel: 330, libraryDrawer: 380, notesDrawer: 800, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] }, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: { floating: false, float: null } })
+    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: { rightPanel: 330, libraryDrawer: 380, notesDrawer: 0, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] }, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: { floating: false, float: null } })
   })
 
   it('keeps the resolution override and diagonal unit across a restart', () => {
-    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib', panelWidths: { rightPanel: 330, libraryDrawer: 380, notesDrawer: 800, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] }, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: { floating: false, float: null } })
+    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib', panelWidths: { rightPanel: 330, libraryDrawer: 380, notesDrawer: 0, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] }, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: { floating: false, float: null } })
 
     expect(readSettings(path)).toMatchObject({ resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib' })
   })
@@ -43,7 +43,7 @@ describe('app settings', () => {
   it('brings a saved panel width it cannot use back within 280 to 700 px, or to the default', () => {
     writeFileSync(path, JSON.stringify({ panelWidths: { rightPanel: 5000, libraryDrawer: 'wide' } }))
 
-    expect(readSettings(path).panelWidths).toEqual({ rightPanel: 700, libraryDrawer: 380, notesDrawer: 800, combatTracker: 440, detailWindow: 400 })
+    expect(readSettings(path).panelWidths).toEqual({ rightPanel: 700, libraryDrawer: 380, notesDrawer: 0, combatTracker: 440, detailWindow: 400 })
   })
 
   it('keeps the chosen Theme and the custom Themes across a restart', () => {

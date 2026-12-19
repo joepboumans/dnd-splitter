@@ -37,7 +37,7 @@ import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { EMPTY_HISTORY, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
-import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
+import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { turnedBy } from '../../../core/mapPieces'
@@ -67,7 +67,10 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings; ↑/↓ pick, Enter opens, Esc closes. Works while editing a Note too' },
       { keys: 'Ctrl+S (Notes drawer)', action: 'Save the Note you are editing' },
-      { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note in the drawer; Back and Forward go through the Notes opened' },
+      { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note or image in the drawer, at the heading the link names; Back and Forward go through the Notes opened' },
+      { keys: 'Ctrl+Enter (Notes drawer)', action: 'Open the link the cursor is in, the keyboard way to follow a link; move the cursor onto a link with the arrow keys' },
+      { keys: 'Ctrl+click a link (Notes drawer)', action: 'Put the cursor in the link to edit it instead of opening it' },
+      { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
       { keys: 'Drag the toolbar (floating Notes)', action: 'Move the popped-out Notes window over the Map; drop it on the right edge of the window to dock it again. Its corner resizes it' },
       { keys: '?', action: 'Open or close this help' },
       { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
@@ -698,10 +701,12 @@ export function App() {
     measure()
     return () => observer.disconnect()
   }, [])
+  // shortcut: half the window as drawn, not on each window resize; a resize redraws soon enough through other state.
+  const shownWidths = { ...panelWidths, notesDrawer: notesDrawerWidth(panelWidths.notesDrawer, window.innerWidth) }
   const resizer = (panel: ResizablePanel) => (
     <PanelResizer
       panel={panel}
-      width={panelWidths[panel]}
+      width={shownWidths[panel]}
       onResize={(width) => setPanelWidths((widths) => ({ ...widths, [panel]: width }))}
       onCommit={(width) => void api.setPanelWidth(panel, width)}
     />
@@ -907,7 +912,7 @@ export function App() {
               onPin={(path) => openMapTab && void dispatch({ type: 'pinNote', mapId: openMapTab.id, path })}
               onMoved={(from, to) => void dispatch({ type: 'moveNotePins', from, to })}
               onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
-              width={panelWidths.notesDrawer}
+              width={shownWidths.notesDrawer}
               pane={notesPane}
               onPane={(pane, save) => {
                 setNotesPane(pane)

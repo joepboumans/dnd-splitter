@@ -1,11 +1,11 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { syntaxTree } from '@codemirror/language'
-import type { ChangeSpec, EditorState, Extension, Range, SelectionRange } from '@codemirror/state'
+import { EditorState, type ChangeSpec, type Extension, type Range, type SelectionRange } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
-import { parseLinks, type NoteLink } from '../../../core/noteLinks'
+import { isImagePath, parseLinks, type NoteLink } from '../../../core/noteLinks'
 
 /**
- * The Note page's live preview (#298) for CodeMirror 6, Typora-like: Markdown renders in place from the Lezer tree,
+ * The Note view's live preview (#298) for CodeMirror 6, Typora-like: Markdown renders in place from the Lezer tree,
  * also on the cursor line, and only the markers of the construct around the cursor show, small and faint. The
  * document is only ever changed by the DM's typing and the task tick, which swaps one character.
  */
@@ -22,11 +22,23 @@ export interface LivePreviewHost {
 export const livePreviewLanguage = markdown({ base: markdownLanguage })
 
 const CALLOUT = /^(\s*>\s*)\[!(\w+)\]([+-]?)\s*/
-const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
 const CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 
 /** Ticks or unticks the task whose `[ ]` / `[x]` has its middle character at `at`: that one character only. */
 export const tickChange = (ticked: boolean, at: number): ChangeSpec => ({ from: at, to: at + 1, insert: ticked ? ' ' : 'x' })
+
+/**
+ * Keeps the Note's own line ending (CRLF or LF, by its first line break) on save; without it every line of a CRLF Note
+ * would turn LF at the first keystroke. Read the text back with `state.sliceDoc()`, which joins lines with it.
+ * shortcut: a Note mixing CRLF and LF keeps the first kind as line breaks and the other inside lines; fine unless a DM hits one.
+ */
+export const keepLineEndings = (text: string): Extension => (/\r?\n/.exec(text)?.[0] === '\r\n' ? EditorState.lineSeparator.of('\r\n') : [])
+
+/** The link (wikilink or Markdown link) holding the cursor at `pos`, or null. */
+export function linkAt(state: EditorState, pos: number): NoteLink | null {
+  const line = state.doc.lineAt(pos)
+  return parseLinks(line.text).find((l) => line.from + l.start <= pos && pos <= line.from + l.start + l.text.length) ?? null
+}
 
 /** Where the heading named `name` starts (Markdown `#` headings, without case), or null. */
 export function headingPosition(doc: string, name: string): number | null {
@@ -41,17 +53,18 @@ export function headingPosition(doc: string, name: string): number | null {
 }
 
 class TickWidget extends WidgetType {
-  constructor(readonly ticked: boolean, readonly at: number) {
+  /** `label`: the task's text, so the button keeps its name and `aria-pressed` gives the state. */
+  constructor(readonly ticked: boolean, readonly at: number, readonly label: string) {
     super()
   }
   eq(o: TickWidget) {
-    return o.ticked === this.ticked && o.at === this.at
+    return o.ticked === this.ticked && o.at === this.at && o.label === this.label
   }
   toDOM(view: EditorView) {
     const b = document.createElement('button')
     b.className = 'toggle icon cm-lp-tick'
     b.setAttribute('aria-pressed', String(this.ticked))
-    b.setAttribute('aria-label', this.ticked ? 'Done, untick' : 'Not done, tick')
+    b.setAttribute('aria-label', this.label || 'Task')
     b.innerHTML = this.ticked ? CHECK : ''
     b.onmousedown = (e) => e.preventDefault()
     b.onclick = () => view.dispatch({ changes: tickChange(this.ticked, this.at) })
@@ -129,7 +142,7 @@ export function previewDecorations(
   const marker = (from: number, to: number, show: boolean, space = false) => (show ? mark(from, to, 'cm-lp-mark') : hide(from, space ? withSpace(to) : to))
   const image = (link: NoteLink | undefined, alt: string, from: number, to: number) => {
     const path = link ? host.resolve(link) : null
-    widget(from, to, new ImageWidget(path && IMAGE.test(path) ? host.imageUrl(path) : null, alt))
+    widget(from, to, new ImageWidget(path && isImagePath(path) ? host.imageUrl(path) : null, alt))
   }
 
   for (const { from, to } of visible) {
@@ -233,7 +246,7 @@ export function previewDecorations(
           }
           case 'TaskMarker': {
             const ticked = /x/i.test(doc.sliceString(node.from, node.to))
-            widget(node.from, node.to, new TickWidget(ticked, node.from + 1))
+            widget(node.from, node.to, new TickWidget(ticked, node.from + 1, doc.sliceString(node.to, doc.lineAt(node.to).to).trim()))
             if (ticked) mark(node.to, doc.lineAt(node.to).to, 'cm-lp-done')
             return
           }
