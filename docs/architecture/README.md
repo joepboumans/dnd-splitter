@@ -65,7 +65,7 @@ flowchart LR
   app <-->|read and write| projectFiles
   app <-->|read and write| settings
   app <-->|"read Library, store images,<br/>take in a Project's Custom Conditions"| libraryFolder
-  app <-->|"list, read, write, move, trash Notes;<br/>watch the open Note"| notesFolder
+  app <-->|"list, read, write, move, trash Notes;<br/>watch the open Note;<br/>Open in Obsidian (obsidian://)"| notesFolder
   importFiles -->|"import Maps, Map Pieces<br/>or Library entries"| app
   app <-->|"HTTPS when downloading an Open5e<br/>document's creatures or spells"| open5e
 ```
@@ -107,7 +107,7 @@ flowchart TB
   subgraph dm["DM renderer (src/renderer/src/dm)"]
     dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
-    dmPanels["panels, Library drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
+    dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
@@ -248,7 +248,7 @@ flowchart LR
   themeNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
-  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:move, notes:trash and notes:watch are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:changed is a main-to-renderer event with the watched Note's new text."]
+  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:move, notes:trash, notes:watch,<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:changed is a main-to-renderer event with the watched Note's new text.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal."]
   notesNote -.-> handlers
 ```
 

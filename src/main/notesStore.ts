@@ -98,6 +98,16 @@ export class NotesStore {
     return this.trashItem(this.inside(path))
   }
 
+  isObsidianVault(): boolean {
+    return existsSync(resolve(this.folder, '.obsidian'))
+  }
+
+  /** The `obsidian://` link that opens a Note in Obsidian, or null when the folder is not an Obsidian vault. */
+  obsidianUri(path: string): string | null {
+    const absolute = this.inside(path)
+    return this.isObsidianVault() ? `obsidian://open?path=${encodeURIComponent(absolute)}` : null
+  }
+
   /** Calls `changed` with the Note's text whenever it changes on disk, by this app or another (Obsidian); returns a stop function. */
   watch(path: string, changed: (text: string) => void): () => void {
     const absolute = this.inside(path)

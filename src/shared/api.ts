@@ -270,6 +270,10 @@ export interface DndSplitterApi {
   moveNote(from: string, to: string): Promise<NotesResponse>
   /** Moves a Note, file or folder to the Recycle Bin or Trash. Ask the DM first with the app's own dialog. */
   trashNote(path: string): Promise<NotesResponse>
+  /** Whether the Notes folder is an Obsidian vault, so the drawer offers Open in Obsidian. */
+  isObsidianVault(): Promise<NotesResponse<boolean>>
+  /** Opens a Note in Obsidian (`obsidian://open`); refused when the folder is not a vault. */
+  openInObsidian(path: string): Promise<NotesResponse>
   /** Watches one Note (the open one) for changes on disk, replacing the last watched one; null stops watching. */
   watchNote(path: string | null): Promise<NotesResponse>
   /** The watched Note's text after it changed on disk, by this app or another (Obsidian). */
@@ -336,6 +340,8 @@ export const IPC = {
   moveNote: 'notes:move',
   trashNote: 'notes:trash',
   watchNote: 'notes:watch',
+  isObsidianVault: 'notes:is-obsidian-vault',
+  openInObsidian: 'notes:open-in-obsidian',
   noteChanged: 'notes:changed',
   dmModel: 'model:dm',
   playerModel: 'model:player',

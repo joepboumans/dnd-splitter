@@ -710,6 +710,13 @@ function registerNotesIpc() {
     await notesStore().trash(path)
     return null
   })
+  handle(IPC.isObsidianVault, () => notesStore().isObsidianVault())
+  handle(IPC.openInObsidian, async (path: string) => {
+    const uri = notesStore().obsidianUri(path)
+    if (!uri) throw new Error('The Notes folder is not an Obsidian vault')
+    await shell.openExternal(uri)
+    return null
+  })
   handle(IPC.watchNote, (path: string | null) => {
     watchNote(path)
     return null

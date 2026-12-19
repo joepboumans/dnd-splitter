@@ -36,6 +36,6 @@ describe('dragging a panel by its inner edge', () => {
 
 describe('panel widths read back from the settings file', () => {
   it('gives the Combat Tracker and detail window their defaults when settings from before ADR-0015 lack them', () => {
-    expect(usablePanelWidths({ rightPanel: 520, libraryDrawer: 300 })).toEqual({ rightPanel: 520, libraryDrawer: 300, combatTracker: 440, detailWindow: 400 })
+    expect(usablePanelWidths({ rightPanel: 520, libraryDrawer: 300 })).toEqual({ rightPanel: 520, libraryDrawer: 300, notesDrawer: 420, combatTracker: 440, detailWindow: 400 })
   })
 })

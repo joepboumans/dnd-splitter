@@ -4,7 +4,7 @@ import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, FogEdge, Point, ShapeInput } from '../../../core/types'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, ListOrdered, Monitor } from 'lucide-react'
+import { BookOpen, Folder, ListOrdered, Monitor, NotebookText } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -32,6 +32,8 @@ import { FogEdgeMenu } from './FogEdgeMenu'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
+import { NotesDrawer, OpenNoteContext, useNoteNavigation } from './NotesDrawer'
+import { openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_PANEL_WIDTHS, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
@@ -61,6 +63,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
+      { keys: 'Ctrl+S (Notes drawer)', action: 'Save the Note you are editing' },
+      { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note in the drawer; Back and Forward go through the Notes opened' },
       { keys: '?', action: 'Open or close this help' },
       { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
     ],
@@ -228,7 +232,11 @@ export function App() {
   const fogEdgeOpenRef = useRef(fogEdgeOpen)
   fogEdgeOpenRef.current = fogEdgeOpen
   const [newAreaInverse, setNewAreaInverse] = useState(false)
-  const [libraryOpen, setLibraryOpen] = useState(false)
+  /** The drawer in the right panel's place (ADR-0033), if any: the Library or the Notes. */
+  const [drawer, setDrawer] = useState<'library' | 'notes' | null>(null)
+  const drawerRef = useRef(drawer)
+  drawerRef.current = drawer
+  const libraryOpen = drawer === 'library'
   /** The Library filters, kept while the drawer is closed and cleared when the app restarts (ADR-0023). */
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(NO_FILTERS)
   /** The drawer's tab and the Spells filters, kept like the Library filters until the app restarts (ADR-0031). */
@@ -260,6 +268,20 @@ export function App() {
   const focusInitiativeOf = useRef<string | null>(null)
   const ask = useCallback<Ask>((question, confirmLabel, otherLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, otherLabel, answer: resolve })), [])
   openDialogRef.current = openDialog
+  const noteNavigation = useNoteNavigation(ask)
+  const { leave: leaveNote, navigate: navigateNotes } = noteNavigation
+  /** Opens or closes a drawer; leaving the Notes drawer with unsaved edits asks first. */
+  const toggleDrawer = useCallback(
+    async (which: 'library' | 'notes') => {
+      if (drawerRef.current === 'notes' && !(await leaveNote())) return
+      setDrawer((open) => (open === which ? null : which))
+    },
+    [leaveNote],
+  )
+  const openNote = useCallback(
+    (path: string) => void navigateNotes((h) => openInHistory(h, path)).then((ok) => ok && setDrawer('notes')),
+    [navigateNotes],
+  )
   const modelRef = useRef(model)
   modelRef.current = model
   const statusRef = useRef(status)
@@ -490,7 +512,8 @@ export function App() {
       // A slider has no use for Ctrl+Z, so undo works right after dragging one.
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
       const closesFogEdge = e.key === 'Escape' && !!target.closest('.fog-edge-menu')
-      if (target.closest('input, textarea, select') && !undoOnSlider && !closesFogEdge) return
+      // A contenteditable is the Notes editor (CodeMirror), which keeps its keys.
+      if (target.closest('input, textarea, select, [contenteditable="true"]') && !undoOnSlider && !closesFogEdge) return
       // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
       if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
@@ -561,7 +584,7 @@ export function App() {
         // Matched on the typed character, so it works on any keyboard layout, AltGr ones included.
         toggleHelp()
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
-        setLibraryOpen((open) => !open)
+        void toggleDrawer('library')
       } else if (e.key.toLowerCase() === 't' && !ctrl && !e.altKey) {
         setTracker(toggleTracker)
       } else if (e.key.toLowerCase() === 'g' && !ctrl && !e.altKey) {
@@ -577,7 +600,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected])
+  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected, toggleDrawer])
 
   useEffect(() => {
     if (!error) return
@@ -594,12 +617,13 @@ export function App() {
   // The remembered widths arrive with the app status; each status is a new object, so follow the numbers only.
   const savedRight = status?.panelWidths.rightPanel
   const savedLibrary = status?.panelWidths.libraryDrawer
+  const savedNotes = status?.panelWidths.notesDrawer
   const savedTracker = status?.panelWidths.combatTracker
   const savedDetail = status?.panelWidths.detailWindow
   useEffect(() => {
-    if (savedRight === undefined || savedLibrary === undefined || savedTracker === undefined || savedDetail === undefined) return
-    setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary, combatTracker: savedTracker, detailWindow: savedDetail })
-  }, [savedRight, savedLibrary, savedTracker, savedDetail])
+    if (savedRight === undefined || savedLibrary === undefined || savedNotes === undefined || savedTracker === undefined || savedDetail === undefined) return
+    setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary, notesDrawer: savedNotes, combatTracker: savedTracker, detailWindow: savedDetail })
+  }, [savedRight, savedLibrary, savedNotes, savedTracker, savedDetail])
   // Follow the width the Map and a docked detail window share, and the Map's right-hand column's (a pill is narrower).
   useEffect(() => {
     const area = mapAreaRef.current
@@ -647,6 +671,7 @@ export function App() {
 
   return (
     <AskContext.Provider value={ask}>
+    <OpenNoteContext.Provider value={openNote}>
     <FocusInitiativeContext.Provider value={focusInitiativeOf}>
     <div className="app">
       <LibrarySpellsContext.Provider value={librarySpells}>
@@ -666,10 +691,19 @@ export function App() {
             className={`icon${libraryOpen ? ' active' : ''}`}
             aria-label="Library"
             aria-pressed={libraryOpen}
-            onClick={() => setLibraryOpen((open) => !open)}
+            onClick={() => void toggleDrawer('library')}
             title={`Library (L)\nYour monsters and NPCs: search them, read their Stat Blocks and place them as Tokens`}
           >
             <BookOpen size={20} />
+          </button>
+          <button
+            className={`icon${drawer === 'notes' ? ' active' : ''}`}
+            aria-label="Notes"
+            aria-pressed={drawer === 'notes'}
+            onClick={() => void toggleDrawer('notes')}
+            title={`Notes\nYour Notes folder (an Obsidian vault works): read, edit and link Notes`}
+          >
+            <NotebookText size={20} />
           </button>
           <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
             <Monitor size={20} />
@@ -755,10 +789,10 @@ export function App() {
             <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
           )}
         </div>
-        {resizer(libraryOpen ? 'libraryDrawer' : 'rightPanel')}
+        {resizer(drawer === 'library' ? 'libraryDrawer' : drawer === 'notes' ? 'notesDrawer' : 'rightPanel')}
         {/* One right panel: the Library takes the right panel's place while open, so the Map and its boxes make room (ADR-0033). */}
         <div className="right-side">
-          <aside className="sidebar" hidden={libraryOpen} style={{ width: panelWidths.rightPanel }}>
+          <aside className="sidebar" hidden={drawer !== null} style={{ width: panelWidths.rightPanel }}>
             <PlaceEffectContext.Provider value={placeEffect}>
               {model && (
                 <ContextPanel
@@ -785,7 +819,7 @@ export function App() {
           </aside>
           {libraryOpen && (
               <LibraryDrawer
-                onClose={() => setLibraryOpen(false)}
+                onClose={() => setDrawer(null)}
                 tab={libraryTab}
                 onTabChange={setLibraryTab}
                 filters={libraryFilters}
@@ -802,6 +836,16 @@ export function App() {
                 placingId={placing?.statBlock.id ?? null}
                 width={panelWidths.libraryDrawer}
               />
+          )}
+          {drawer === 'notes' && (
+            <NotesDrawer
+              folder={model?.notesFolder ?? null}
+              notes={noteNavigation}
+              ask={ask}
+              onClose={() => void toggleDrawer('notes')}
+              onError={setError}
+              width={panelWidths.notesDrawer}
+            />
           )}
         </div>
       </main>
@@ -876,6 +920,7 @@ export function App() {
       )}
     </div>
     </FocusInitiativeContext.Provider>
+    </OpenNoteContext.Provider>
     </AskContext.Provider>
   )
 }

@@ -124,3 +124,13 @@ describe('watching the open Note', () => {
     stop()
   })
 })
+
+describe('Open in Obsidian', () => {
+  it("is offered only when the Notes folder is a vault, and opens the Note by its full path", () => {
+    put('NPCs/Bob the Barkeep.md', '')
+    expect(store.obsidianUri('NPCs/Bob the Barkeep.md')).toBeNull()
+    put('.obsidian/app.json', '{}')
+    expect(store.obsidianUri('NPCs/Bob the Barkeep.md')).toBe(`obsidian://open?path=${encodeURIComponent(join(folder, 'NPCs/Bob the Barkeep.md'))}`)
+    expect(() => store.obsidianUri('../elsewhere.md')).toThrow(/outside/)
+  })
+})

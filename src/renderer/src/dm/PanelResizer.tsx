@@ -4,6 +4,7 @@ import { draggedPanelWidth, MAX_PANEL_WIDTH, MIN_PANEL_WIDTH, type ResizablePane
 const LABELS: Record<ResizablePanel, string> = {
   rightPanel: 'Resize the right panel',
   libraryDrawer: 'Resize the Library',
+  notesDrawer: 'Resize the Notes',
   combatTracker: 'Resize the Combat Tracker',
   detailWindow: 'Resize the detail window',
 }
