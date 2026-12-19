@@ -87,6 +87,7 @@ flowchart TB
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
     libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions"]
     displayParts["displays.ts, identify.ts<br/>Player Display choice, physical resolution"]
+    updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
   end
 
   subgraph preload["Preload (sandboxed, contextIsolation)"]
@@ -142,6 +143,7 @@ flowchart TB
   mainIndex --> projectStore
   mainIndex --> libraryStore
   mainIndex --> displayParts
+  mainIndex --> updatesPart
   mainIndex --> api
   mainIndex --> sharedParts
   session --> types
@@ -237,6 +239,8 @@ flowchart LR
   note -.-> handlers
   themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
   themeNote -.-> handlers
+  updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
+  updateNote -.-> handlers
 ```
 
 Each kind of command takes its own path:
@@ -263,7 +267,7 @@ The three pushes:
 | --- | --- | --- |
 | `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
 | `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; `null` means black. | Player Screen via `model:player`. |
-| `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths. | DM Screen via `app:status`. |
+| `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
 
 ### Send vs live
 
@@ -391,6 +395,13 @@ sequenceDiagram
   Main-->>DM: model:dm and app:status
   Main-->>Player: model:player = null (black) until the next Send
 
+  Note over Main,Player: New Project (#283)
+  DM->>Main: invoke newProject() (asks first in the app's dialog when never saved to a file)
+  Main->>Session: session.emptyProject() keeps the Player Display settings
+  Main->>Main: replaceSession(next, null): flush autosave, then save to userData/unsaved
+  Main-->>DM: model:dm (empty DM Screen) and app:status
+  Main-->>Player: model:player = null (black)
+
   Note over Main,Player: Import Map into a Project that has Maps (ADR-0029)
   DM->>Main: invoke importMap()
   Main->>Main: showOpenDialog(image or .dd2vtt) and read bytes
@@ -402,8 +413,7 @@ sequenceDiagram
   Note over Main,Player: Import Map before the first Map
   DM->>Main: invoke importMap()
   Main->>Main: showOpenDialog(image or .dd2vtt) and read bytes
-  Main->>Session: new Session, dispatch(importImageMap or importDd2vtt)
-  Main->>Session: carry the current display settings across
+  Main->>Session: session.emptyProject() (keeps the display settings), dispatch(importImageMap or importDd2vtt)
   Main->>Main: showSaveDialog, then replaceSession()
   Main-->>DM: model:dm and app:status
   Main-->>Player: black until Send
@@ -617,7 +627,7 @@ place that constructs a `Session`. It marshals between core and the renderers th
 
 - **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions),
-  `displays.ts` and `identify.ts`.
+  `displays.ts`, `identify.ts` and `updates.ts` (electron-updater behind a small seam).
 - **Imports:** core, shared. **Imported by:** nothing.
 
 ### preload (`src/preload`)

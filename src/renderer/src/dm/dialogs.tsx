@@ -124,6 +124,13 @@ export function FileDialog({
     action()
       .then(report)
       .then((r) => r.ok && onClose())
+  const ask = useAsk()
+  const newProject = async () => {
+    // Never named: it stays in the unsaved-Projects folder, so ask before leaving it there (#283).
+    const leaving = model?.map && !status?.filePath
+    if (leaving && !(await ask('This Project is not saved to a file yet; it stays in the app’s unsaved-Projects folder. Use Save as… first to pick a place, or start a new Project now?', 'New Project'))) return
+    await run(api.newProject)()
+  }
   return (
     <Dialog title="File" onClose={onClose}>
       {model?.map && <p className="project-name">{model.projectName}</p>}
@@ -139,10 +146,27 @@ export function FileDialog({
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
           Add Map Piece…
         </button>
+        <button onClick={() => void newProject()} title="Save this Project and start an empty one; the Player Display settings stay">
+          New Project
+        </button>
         <button onClick={run(api.openProject)}>Open…</button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
         <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
           Appearance…
+        </button>
+      </div>
+      <div className="field">
+        <span>Updates</span>
+        <button
+          className="toggle"
+          aria-pressed={status?.checkForUpdates ?? true}
+          title="Look for a newer version when the app starts; it downloads in the background and installs when you quit"
+          onClick={() => void api.setCheckForUpdates(!(status?.checkForUpdates ?? true))}
+        >
+          Check for updates
+        </button>
+        <button onClick={() => void api.checkForUpdates()} title="Look for a newer version now">
+          Check now
         </button>
       </div>
     </Dialog>

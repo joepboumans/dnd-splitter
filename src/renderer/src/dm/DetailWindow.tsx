@@ -4,7 +4,7 @@ import { Eye, EyeOff, X } from 'lucide-react'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, UsedTick } from './combatControls'
+import { addPcToCombat, FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, UsedTick } from './combatControls'
 import type { DetailView } from './combatTrackerRules'
 import { ConditionChips } from './ConditionsEditor'
 import { ConditionsBoxButton } from './ConditionsBox'
@@ -174,7 +174,7 @@ function PcDetails({ model, pc, inCombat, dispatch }: { model: DmScreenModel; pc
       </div>
       <div className="row">
         {model.combat && !inCombat && (
-          <button className="primary" onClick={() => dispatch({ type: 'addToCombat', pcIds: [pc.id] })}>
+          <button className="primary" onClick={() => addPcToCombat(pc.id, dispatch)}>
             Add to combat
           </button>
         )}

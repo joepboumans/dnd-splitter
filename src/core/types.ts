@@ -324,8 +324,8 @@ export type Command =
   | { type: 'setFriendly'; combatantId: string; friendly: boolean }
   /** Marks a Group Friendly, or not; every member follows, and so does a monster that joins it later. */
   | { type: 'setGroupFriendly'; groupId: string; friendly: boolean }
-  /** Adds a PC to the Project, and to the Combat if one is going on. */
-  | { type: 'addPc'; name: string }
+  /** Adds a PC to the Project, and to the Combat if one is going on, placed by `initiative` when given (last, with none, when not). */
+  | { type: 'addPc'; name: string; initiative?: number | null }
   | { type: 'renamePc'; pcId: string; name: string }
   /** Sets a PC's colour (`#rrggbb`) for its Turn Order Strip card; null goes back to the default PC colour. */
   | { type: 'setPcColour'; pcId: string; colour: string | null }
