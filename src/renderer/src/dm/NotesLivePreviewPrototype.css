@@ -1,0 +1,76 @@
+/* PROTOTYPE (notes live preview), throwaway. */
+.proto-switcher { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: #ff2fa0; color: #fff; font: 600 12px system-ui; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.proto-switcher button { background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 999px; padding: 3px 8px; cursor: pointer; }
+.proto-flash { position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%); z-index: 9999; padding: 8px 14px; border-radius: 6px; background: var(--chip); color: var(--text); box-shadow: 0 4px 16px var(--shadow); }
+
+/* Shared page pieces */
+.proto-notes { position: fixed; z-index: 60; display: flex; background: var(--panel); color: var(--text); box-shadow: 0 0 24px var(--shadow); }
+.proto-note-toolbar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); flex: none; }
+.proto-crumb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; text-align: center; }
+.proto-note-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.proto-note-column { max-width: 720px; margin: 0 auto; padding: 24px 32px 80px; }
+.proto-note-title { font: 700 30px/1.2 Georgia, 'Iowan Old Style', 'DejaVu Serif', serif; margin-bottom: 12px; color: var(--text); }
+
+/* Tree */
+.proto-tree { display: flex; flex-direction: column; gap: 2px; padding: 8px; font-size: 13px; }
+.proto-tree-folder { display: flex; align-items: center; gap: 6px; color: var(--muted); padding: 4px 4px 2px; }
+.proto-tree-note { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 8px 4px 20px; border: 0; background: none; color: var(--text); text-align: left; border-radius: 4px; cursor: pointer; }
+.proto-tree-note:hover { background: var(--chip); }
+.proto-tree-note.current { background: var(--accent-soft); color: var(--accent); }
+
+/* A: drawer page */
+.proto-a { top: 0; right: 0; bottom: 0; width: 480px; flex-direction: column; border-left: 1px solid var(--line); }
+.proto-a .proto-note-column { padding: 20px 24px 80px; }
+.proto-a-tree { max-height: 35%; overflow-y: auto; border-bottom: 1px solid var(--line); background: var(--bg); }
+
+/* B: wide pane */
+.proto-b { top: 0; right: 0; bottom: 0; border-left: 1px solid var(--line); }
+.proto-b-grip { width: 5px; cursor: ew-resize; flex: none; background: var(--line); }
+.proto-b-grip:hover { background: var(--accent); }
+.proto-b-tree { width: 220px; flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
+.proto-b-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* C: floating window */
+.proto-c { width: 640px; height: 70vh; min-width: 360px; min-height: 240px; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; resize: both; }
+.proto-c-bar { cursor: move; background: var(--bg); flex: none; }
+.proto-c-body { flex: 1; min-height: 0; display: flex; }
+.proto-c-body > .proto-note-scroll { flex: 1; }
+.proto-c-tree { width: 190px; flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
+
+/* The live preview */
+.proto-live .cm-editor { background: transparent; }
+.proto-live .cm-scroller { font: 16px/1.65 Georgia, 'Iowan Old Style', 'DejaVu Serif', serif; }
+.proto-live .cm-editor.cm-focused { outline: none; }
+.proto-live .cm-content { padding: 0; caret-color: var(--accent); }
+.proto-live .cm-line { padding: 0; }
+.proto-live .cm-cursor { border-left-color: var(--accent); }
+.proto-live .cm-selectionBackground, .proto-live .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
+.cm-lp-h { font-family: system-ui, sans-serif; font-weight: 700; color: var(--heading); }
+.cm-lp-h1 { font-size: 1.75em; padding-top: .6em !important; border-bottom: 1px solid var(--rule); }
+.cm-lp-h2 { font-size: 1.4em; padding-top: .5em !important; }
+.cm-lp-h3 { font-size: 1.2em; padding-top: .4em !important; }
+.cm-lp-h4, .cm-lp-h5, .cm-lp-h6 { font-size: 1.05em; }
+.cm-lp-strong { font-weight: 700; }
+.cm-lp-em { font-style: italic; }
+.cm-lp-strike { text-decoration: line-through; color: var(--muted); }
+.cm-lp-code-inline { font: .88em ui-monospace, monospace; background: var(--input-bg); border-radius: 3px; padding: 1px 4px; }
+.cm-lp-codeblock { font: 14px/1.5 ui-monospace, monospace; background: var(--input-bg); padding: 0 12px !important; }
+.cm-lp-codeblock-first { border-radius: 6px 6px 0 0; padding-top: 4px !important; }
+.cm-lp-codeblock-last { border-radius: 0 0 6px 6px; padding-bottom: 4px !important; }
+.cm-lp-codelang { color: var(--muted); font-size: 11px; }
+.cm-lp-link { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.cm-lp-missing { color: var(--muted); text-decoration: underline dotted; }
+.cm-lp-image { display: block; max-width: 100%; border-radius: 6px; margin: 6px 0; }
+.cm-lp-quote { border-left: 3px solid var(--line); padding-left: 14px !important; color: var(--muted); font-style: italic; }
+.cm-lp-callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 0 12px !important; }
+.cm-lp-callout-title { font-weight: 700; color: var(--accent); padding-top: 6px !important; }
+.cm-lp-callout-warning { background: var(--notice-bg); border-left-color: var(--amber); }
+.cm-lp-callout-warning.cm-lp-callout-title { color: var(--amber); }
+.cm-lp-callout-tip { background: #173326; border-left-color: #5ed39a; }
+.cm-lp-callout-tip.cm-lp-callout-title { color: #5ed39a; }
+.cm-lp-callout-label { font-weight: 700; }
+.cm-lp-bullet { color: var(--accent); padding-right: 2px; }
+.cm-lp-listmark { color: var(--muted); }
+.cm-lp-tick { width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; vertical-align: -3px; margin-right: 6px; }
+.cm-lp-done { text-decoration: line-through; color: var(--muted); }
+.cm-lp-hr { border-bottom: 1px solid var(--line); line-height: .8 !important; margin-bottom: .8em; }

@@ -46,6 +46,7 @@ import { arrowMove } from './arrowKeys'
 import { TurnBox } from './TurnBox'
 import { MapTabs } from './MapTabs'
 import { SendBox } from './SendBox'
+import { NotesLivePreviewPrototype } from './NotesLivePreviewPrototype'
 import { mapBoxDocks } from './mapBoxRules'
 import { sendBoxState } from './sendBoxRules'
 
@@ -959,6 +960,7 @@ export function App() {
           }}
         />
       )}
+      <NotesLivePreviewPrototype model={model} dispatch={dispatch} />
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
       {status?.updateReady && (
         <div className="update-notice" role="status">
