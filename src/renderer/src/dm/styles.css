@@ -638,3 +638,16 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .cm-tooltip-autocomplete .cm-completionLabel { font-weight: 600; }
 .cm-tooltip-autocomplete .cm-completionDetail { color: var(--muted); font-style: normal; margin-left: 0; }
 .cm-note-inserted { margin-left: auto; color: var(--muted); font: 11px ui-monospace, monospace; }
+/* The formatting bar on top of the Note (#309): sticky at the very top of the scrolling page, over the page's top
+   padding, so it never covers the Note's first line. */
+.note-format-bar { position: sticky; top: -16px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 0; margin-top: -16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.note-format-bar > button, .format-menu > button { padding: 4px 6px; display: inline-flex; align-items: center; gap: 1px; border: none; background: none; }
+.note-format-bar > button:hover, .format-menu > button:hover { background: var(--panel-2); }
+.format-menu { position: relative; }
+.format-menu .map-tab-menu { min-width: 220px; }
+.format-choice { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
+.format-h1 span:first-child { font-size: 1.4em; font-weight: 700; }
+.format-h2 span:first-child { font-size: 1.2em; font-weight: 700; }
+.format-h3 span:first-child { font-size: 1.05em; font-weight: 700; }
+.format-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+.format-hint { margin-left: auto; }

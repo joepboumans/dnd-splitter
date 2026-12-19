@@ -3,7 +3,9 @@ import { EditorView, keymap } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
 import { resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
+import { FormatBar } from './FormatBar'
 import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
+import { formatKeymap, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
 
 /** A blob URL for a file in the Notes folder (revoke it when done), or null when it cannot be read. */
@@ -15,7 +17,8 @@ async function noteFileUrl(path: string): Promise<string | null> {
 /**
  * The open Note, live (#298): Markdown renders as the DM types it, the file stays plain Markdown and is never
  * reformatted, line endings included. Links follow on click or Ctrl+Enter, task ticks toggle, Ctrl+S saves. It takes
- * `text` once; give it a new `key` to load other text. `heading` scrolls to that heading whenever a new object is passed.
+ * `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309).
+ * `heading` scrolls to that heading whenever a new object is passed.
  */
 export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink }: {
   /** The Note's path in the Notes folder. */
@@ -59,8 +62,8 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       extensions: [
         keepLineEndings(text),
         history(),
-        keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (latest.current.onSave(), true) }, { key: 'Mod-Enter', run: followAtCursor }, ...defaultKeymap, ...historyKeymap]),
-        noteCompletion({ path, paths: () => latest.current.paths, readNote: (file) => api.readNote(file).then((r) => (r.ok ? r.value : null)) }),
+        keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (latest.current.onSave(), true) }, { key: 'Mod-Enter', run: followAtCursor }, ...formatKeymap, ...defaultKeymap, ...historyKeymap]),
+        noteCompletion({ path, paths: () => latest.current.paths, readNote: (file) => api.readNote(file).then((r) => (r.ok ? r.value : null)) }, [slashMenu]),
         livePreview({
           resolve: (link) => resolveLink(link, path, latest.current.paths),
           imageUrl: (file) => {
@@ -95,7 +98,12 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
     if (heading) scrollTo(heading.name)
   }, [heading])
 
-  return <div className="note-live" ref={host} />
+  return (
+    <>
+      <FormatBar view={() => view.current} />
+      <div className="note-live" ref={host} />
+    </>
+  )
 }
 
 /** An image file from the Notes folder, opened on its own. */

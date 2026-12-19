@@ -1,4 +1,4 @@
-import { autocompletion, completionKeymap, startCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
+import { autocompletion, completionKeymap, startCompletion, type Completion, type CompletionContext, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete'
 import { Prec, type Extension } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { isImagePath, resolveLink } from '../../../core/noteLinks'
@@ -118,11 +118,11 @@ export function openNotePicker(view: EditorView, kind: 'link' | 'embed'): void {
   if (!selected) startCompletion(view)
 }
 
-/** The `[[` / `![[` / `#` picker for the Note editor. */
-export function noteCompletion(host: NoteCompletionHost): Extension {
+/** The `[[` / `![[` / `#` picker for the Note editor, with `more` sources sharing its list (the `/` menu). */
+export function noteCompletion(host: NoteCompletionHost, more: CompletionSource[] = []): Extension {
   return [
     autocompletion({
-      override: [noteLinkSource(host)],
+      override: [noteLinkSource(host), ...more],
       icons: false,
       // Ctrl+Space stays the Notes search (#294), so the default keymap is left out.
       defaultKeymap: false,
