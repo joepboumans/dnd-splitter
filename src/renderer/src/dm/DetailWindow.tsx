@@ -4,7 +4,7 @@ import { Eye, EyeOff, X } from 'lucide-react'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { addPcToCombat, FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, UsedTick } from './combatControls'
+import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import type { DetailView } from './combatTrackerRules'
 import { ConditionChips } from './ConditionsEditor'
 import { ConditionsBoxButton } from './ConditionsBox'
@@ -158,6 +158,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
 
 /** A PC: a name and its Turn Order Strip colour, kept in the Project between Combats. */
 function PcDetails({ model, pc, inCombat, dispatch }: { model: DmScreenModel; pc: PcView; inCombat: boolean; dispatch: Dispatch }) {
+  const addPcToCombat = useAddPcToCombat(dispatch)
   return (
     <>
       <div className="row">
@@ -174,7 +175,7 @@ function PcDetails({ model, pc, inCombat, dispatch }: { model: DmScreenModel; pc
       </div>
       <div className="row">
         {model.combat && !inCombat && (
-          <button className="primary" onClick={() => addPcToCombat(pc.id, dispatch)}>
+          <button className="primary" onClick={() => addPcToCombat(pc.id)}>
             Add to combat
           </button>
         )}

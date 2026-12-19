@@ -130,4 +130,20 @@ describe('Health hidden in the Project file', () => {
     loaded.dispatch({ type: 'endCombat' })
     expect(loaded.dmModel().unsent.count).toBe(0)
   })
+
+  it('an older file with damage done outside Combat after the last Send shows players no Wound until the next Send', () => {
+    const { session, hurt } = fight()
+    session.dispatch({ type: 'endCombat' })
+    session.dispatch({ type: 'changeHp', tokenId: hurt, delta: -30 })
+    const files = unzipSync(session.save())
+    const { state } = JSON.parse(strFromU8(files['project.json']))
+    for (const live of Object.values(state.mapLive) as { sent: { tokenHp?: unknown } | null }[]) delete live.sent?.tokenHp
+    files['project.json'] = strToU8(JSON.stringify({ formatVersion: 19, state }))
+
+    const loaded = Session.load(zipSync(files))
+    expect(playerMarks(loaded, hurt)?.health).toBeUndefined()
+    expect(loaded.dmModel().unsent.count).toBe(1)
+    loaded.dispatch({ type: 'send' })
+    expect(playerMarks(loaded, hurt)?.health).toBe('Bloodied')
+  })
 })

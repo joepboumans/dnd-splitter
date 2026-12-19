@@ -22,9 +22,9 @@ import {
   type ThemeImportResponse,
 } from '../shared/api'
 import { converterById } from '../core/converters'
+import { parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
-import type { StatBlock } from '../core/library'
-import sampleMapPath from '../../prototypes/demo-map.png?asset'
+import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
@@ -170,19 +170,18 @@ function replaceSession(next: Session, path: string | null) {
   broadcast()
 }
 
-/** Saves the open Project, then starts `next` (empty by default) as a new, unsaved one; players see nothing. */
-function startNewProject(next = session.emptyProject()) {
-  replaceSession(next, null)
-}
-
 /** The sample Project (#282): the forest-ruins demo Map (40 px a Square) with its Grid set, one Area and two Goblins from the built-in Library. */
 function sampleProject(): Session {
   const next = session.emptyProject()
   next.dispatch({ type: 'importImageMap', bytes: new Uint8Array(readFileSync(sampleMapPath)), name: 'Sample: Forest ruins' })
   next.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 40, offsetX: 0, offsetY: 0 } })
   next.dispatch({ type: 'addArea', name: 'Ruined hall', shapes: [{ kind: 'rectangle', from: { x: 480, y: 160 }, to: { x: 720, y: 360 } }] })
-  const goblin = sampleLibrary.statBlocks.find((s) => s.id === 'goblin') as StatBlock
+  const parsed = parseLibrary(JSON.stringify(sampleLibrary))
+  const goblin = parsed.ok ? parsed.statBlocks.find((s) => s.id === 'goblin') : undefined
+  if (!goblin) throw new Error('The sample Project needs the Goblin from the built-in Library')
   for (const at of [{ x: 540, y: 220 }, { x: 620, y: 300 }]) next.dispatch({ type: 'addToken', statBlock: goblin, at })
+  // Setting up the sample is not the DM's work: Undo right after opening it does nothing.
+  next.clearHistory()
   return next
 }
 
@@ -454,21 +453,19 @@ function registerIpc() {
     }),
   )
 
-  ipcMain.handle(
-    IPC.newProject,
-    respond(async () => {
-      startNewProject()
-      return { ok: true, result: {} }
-    }),
-  )
-
-  ipcMain.handle(
-    IPC.openSample,
-    respond(async () => {
-      startNewProject(sampleProject())
-      return { ok: true, result: {} }
-    }),
-  )
+  // Saves the open Project, then starts an empty one or the sample as a new, unsaved one; players see nothing.
+  for (const [channel, next] of [
+    [IPC.newProject, () => session.emptyProject()],
+    [IPC.openSample, sampleProject],
+  ] as const) {
+    ipcMain.handle(
+      channel,
+      respond(async () => {
+        replaceSession(next(), null)
+        return { ok: true, result: {} }
+      }),
+    )
+  }
 
   ipcMain.handle(IPC.tourSeen, () => {
     settings.tourSeen = true
@@ -484,7 +481,7 @@ function registerIpc() {
         defaultPath: filePath ?? `${session.dmModel().projectName}.dndsplit`,
         filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
       })
-      if (target.canceled || !target.filePath) return { ok: true, result: {} }
+      if (target.canceled || !target.filePath) return { ok: true, result: { canceled: true } }
       autosaver.cancel()
       filePath = withExtension(target.filePath)
       rememberProject(filePath)

@@ -173,17 +173,23 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // 5e conditions' replacements in `fiveEIcons` and the images in `condition-icons/`. Earlier Projects have none.
   18: (state) => ({ ...state, fiveEIcons: {} }),
   // Format 20 keeps Health hidden on the Token, across Combats, and each Send's HP for the Wounds players see outside
-  // Combat (#269). An ongoing Combat's hidden monsters hide their Tokens; each Send takes its Map's HP as it is now.
+  // Combat (#269). An ongoing Combat's hidden monsters hide their Tokens. Players saw marks only in Combat, so each Send
+  // takes the HP of the ongoing Combat's Tokens as it is now and none for the rest: their damage is an Unsent Change.
   19: (state) => {
     type T = { id: string; healthHidden?: true }
-    const prep = state.prep as { maps: { id: string; tokens?: T[]; tokenHp?: unknown }[]; combat?: { combatants: { tokenId?: string; healthHidden?: true }[] } | null }
+    const prep = state.prep as { maps: { id: string; tokens?: T[]; tokenHp?: Record<string, unknown> }[]; combat?: { combatants: { tokenId?: string; healthHidden?: true }[] } | null }
     const hidden = new Set<string>()
+    const fighting = new Set<string>()
     for (const c of prep.combat?.combatants ?? []) {
+      if (c.tokenId) fighting.add(c.tokenId)
       if (c.healthHidden && c.tokenId) hidden.add(c.tokenId)
       delete c.healthHidden
     }
     const mapLive = (state.mapLive ?? {}) as Record<string, { sent: { tokens?: T[]; tokenHp?: unknown } | null }>
-    for (const [id, live] of Object.entries(mapLive)) if (live.sent) live.sent.tokenHp = structuredClone(prep.maps.find((m) => m.id === id)?.tokenHp ?? {})
+    for (const [id, live] of Object.entries(mapLive)) {
+      const hp = prep.maps.find((m) => m.id === id)?.tokenHp ?? {}
+      if (live.sent) live.sent.tokenHp = structuredClone(Object.fromEntries(Object.entries(hp).filter(([tokenId]) => fighting.has(tokenId))))
+    }
     for (const t of [...prep.maps.flatMap((m) => m.tokens ?? []), ...Object.values(mapLive).flatMap((l) => l.sent?.tokens ?? [])]) if (hidden.has(t.id)) t.healthHidden = true
     return state
   },

@@ -54,6 +54,7 @@
     },
     "files": [
       "out/**/*",
+      "resources/**",
       "package.json",
       "THIRD_PARTY_NOTICES.md"
     ],

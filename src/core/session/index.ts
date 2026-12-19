@@ -521,6 +521,12 @@ export class Session {
     return writeProjectFile(state, mapImages, tokenImages, conditionIcons)
   }
 
+  /** Forgets the Undo and Redo history. */
+  clearHistory() {
+    this.undoStack = []
+    this.redoStack = []
+  }
+
   /** A fresh, empty Project that keeps this one's Player Display settings: they belong to this computer, not the Project. */
   emptyProject(): Session {
     const next = new Session({ rollD20: this.rollD20, now: this.now })

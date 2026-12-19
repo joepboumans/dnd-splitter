@@ -43,8 +43,8 @@ export function Dialog({ title, onClose, children, className }: { title: string;
   )
 }
 
-/** Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms. */
-export type Ask = (question: string, confirmLabel: string) => Promise<boolean>
+/** Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms, 'other' for the optional third choice. */
+export type Ask = (question: string, confirmLabel: string, otherLabel?: string) => Promise<boolean | 'other'>
 
 /** The DM Screen's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
 export const AskContext = createContext<Ask>(() => Promise.resolve(false))
@@ -52,12 +52,12 @@ export const useAsk = () => useContext(AskContext)
 
 /**
  * The in-app replacement for the native confirm pop-up: after a native pop-up, Electron on Linux stops turning keystrokes into text
- * (#139). Enter confirms, or cancels with focus on Cancel; Esc or a click outside cancels; Tab stays on its two
- * buttons. It keeps the keyboard to itself while open, so the DM Screen's shortcuts are off, and gives focus back to
+ * (#139). Enter picks the focused button; Esc or a click outside cancels; Tab stays on its buttons. It keeps the keyboard to itself while open, so the DM Screen's shortcuts are off, and gives focus back to
  * whatever had it.
  */
-export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: string; confirmLabel: string; onAnswer: (ok: boolean) => void }) {
+export function ConfirmDialog({ question, confirmLabel, otherLabel, onAnswer }: { question: string; confirmLabel: string; otherLabel?: string; onAnswer: (ok: boolean | 'other') => void }) {
   const confirmButton = useRef<HTMLButtonElement>(null)
+  const otherButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const answer = useRef(onAnswer)
   answer.current = onAnswer
@@ -67,15 +67,17 @@ export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: 
     // Capture phase, and every key stops here, so none reaches the DM Screen's shortcuts.
     const onKey = (e: KeyboardEvent) => {
       e.stopPropagation()
-      const buttons = [confirmButton.current, cancelButton.current]
+      const buttons = [confirmButton.current, otherButton.current, cancelButton.current].filter((b) => b !== null)
       if (e.key === 'Enter') {
         e.preventDefault()
-        answer.current(document.activeElement !== cancelButton.current)
+        const focused = document.activeElement
+        answer.current(focused === otherButton.current ? 'other' : focused !== cancelButton.current)
       } else if (e.key === 'Escape') answer.current(false)
       else if (e.key === 'Tab') {
-        // Focus trap: Tab and Shift+Tab only go between the two buttons.
+        // Focus trap: Tab and Shift+Tab only go round the buttons.
         e.preventDefault()
-        buttons[document.activeElement === buttons[0] ? 1 : 0]?.focus()
+        const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        buttons[(at + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus()
       }
     }
     window.addEventListener('keydown', onKey, true)
@@ -93,6 +95,11 @@ export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: 
             <button ref={confirmButton} className="danger" onClick={() => onAnswer(true)}>
               {confirmLabel}
             </button>
+            {otherLabel && (
+              <button ref={otherButton} onClick={() => onAnswer('other')}>
+                {otherLabel}
+              </button>
+            )}
             <button ref={cancelButton} onClick={() => onAnswer(false)}>
               Cancel
             </button>
@@ -104,13 +111,20 @@ export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: 
 }
 
 /**
- * Starts a new Project with `begin` (empty, or the sample), asking first when the open one was never saved to a
- * file (#283); null when the DM cancelled.
+ * Starts a new Project with `begin` (empty, or the sample), asking first when the open one has content but was never
+ * saved to a file (#283): start now, Save as… first, or cancel. Null when the DM cancelled.
  */
 export async function startNewProject(ask: Ask, model: DmScreenModel | null, status: AppStatus | null, begin: () => Promise<DispatchResponse>): Promise<DispatchResponse | null> {
-  // Never named: it stays in the unsaved-Projects folder, so ask before leaving it there.
-  const leaving = model?.map && !status?.filePath
-  if (leaving && !(await ask('This Project is not saved to a file yet; it stays in the app’s unsaved-Projects folder. Use Save as… first to pick a place, or start a new Project now?', 'New Project'))) return null
+  // Never named: it stays in the unsaved-Projects folder, so ask before leaving it there. An empty one is no loss.
+  const hasContent = !!model && (model.maps.length > 0 || model.tokens.length > 0 || model.pcs.length > 0)
+  if (hasContent && !status?.filePath) {
+    const answer = await ask('This Project is not saved to a file yet; it stays in the app’s unsaved-Projects folder. Save it first?', 'New Project', 'Save as…')
+    if (!answer) return null
+    if (answer === 'other') {
+      const saved = await api.saveProjectAs()
+      if (!saved.ok || saved.result.canceled) return saved.ok ? null : saved
+    }
+  }
   return begin()
 }
 

@@ -396,7 +396,7 @@ sequenceDiagram
   Main-->>Player: model:player = null (black) until the next Send
 
   Note over Main,Player: New Project (#283)
-  DM->>Main: invoke newProject() (asks first in the app's dialog when never saved to a file)
+  DM->>Main: invoke newProject() (asks first in the app's dialog when never saved to a file and not empty: New Project, Save as… then new, or Cancel)
   Main->>Session: session.emptyProject() keeps the Player Display settings
   Main->>Main: replaceSession(next, null): flush autosave, then save to userData/unsaved
   Main-->>DM: model:dm (empty DM Screen) and app:status
@@ -404,8 +404,8 @@ sequenceDiagram
 
   Note over Main,Player: Open sample, from File or the guided tour (#282)
   DM->>Main: invoke openSample() (asks first like New Project)
-  Main->>Session: session.emptyProject(), then dispatch the bundled demo Map, Grid, one Area, two Goblins
-  Main->>Main: startNewProject(sample): replaceSession(sample, null), the New Project path
+  Main->>Session: session.emptyProject(), then dispatch the bundled Map (resources/sample-map.png), Grid, one Area, two Goblins, then clearHistory()
+  Main->>Main: replaceSession(sample, null), the New Project path
   Main-->>DM: model:dm and app:status
   Main-->>Player: model:player = null (black)
   DM->>Main: invoke markTourSeen() (dm:tour-seen) when the tour ends or is skipped

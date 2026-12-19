@@ -5,7 +5,7 @@ import { Castle, ChevronLeft, ChevronRight, Flag, Group, Plus, Swords, Ungroup, 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { addPcToCombat, FriendlyMark, FriendlyToggle, HpBox, HpReadout, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, UsedTick } from './combatControls'
+import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, initiativeClass, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
@@ -342,6 +342,7 @@ interface TrackerRowItemProps {
  * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
  */
 function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
+  const addPcToCombat = useAddPcToCombat(dispatch)
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
   const classes = ['tracker-row', r.kind, inGroup && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group']
@@ -359,7 +360,7 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
       <div className="tracker-row-main">
         {onGrip && <DragGrip name={r.name} onPointerDown={onGrip} />}
         {combat && (
-          <span className={`row-init${r.kind === 'pc' && r.initiative === null ? ' missing' : ''}`} title="Initiative">
+          <span className={initiativeClass('row-init', r)} title="Initiative">
             {r.initiative ?? '–'}
           </span>
         )}
@@ -395,7 +396,7 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
           <button
             className="small"
             title={r.tokenId ? 'Roll its initiative and put it in the turn order' : 'Put it in the turn order; type its initiative'}
-            onClick={() => (r.tokenId ? dispatch({ type: 'addToCombat', tokenIds: [r.tokenId] }) : addPcToCombat(r.pcId!, dispatch))}
+            onClick={() => (r.tokenId ? dispatch({ type: 'addToCombat', tokenIds: [r.tokenId] }) : addPcToCombat(r.pcId!))}
           >
             Add to combat
           </button>

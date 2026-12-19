@@ -389,6 +389,8 @@ export interface GroupSpec {
 export interface CommandResult {
   /** Id of the Area, Shape or Effect Marker the command created, if any. */
   createdId?: string
+  /** True when the DM cancelled the file picker (Save as). */
+  canceled?: true
 }
 
 /** The Map (ADR-0017): its edge, the bounding rectangle of its Map Pieces in Map pixels, and the pieces. */

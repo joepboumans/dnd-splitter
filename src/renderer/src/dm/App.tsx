@@ -26,6 +26,7 @@ import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type Placin
 import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
 import { ContextPanel } from './panels/ContextPanel'
 import { CombatTracker } from './CombatTracker'
+import { FocusInitiativeContext } from './combatControls'
 import { DetailWindow } from './DetailWindow'
 import { FogEdgeMenu } from './FogEdgeMenu'
 import { EffectMarkerBox } from './EffectMarkerBox'
@@ -61,6 +62,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: '?', action: 'Open or close this help' },
+      { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
     ],
   },
   {
@@ -158,10 +160,12 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'Combat',
     rows: [
       { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat from its header; once you close it, it stays closed. The Combat Tracker button on the Tool Rail does the same' },
-      { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked, sorted highest initiative first; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed. The Lair is a row at 20 (losing ties) when there are lair actions; untick it to leave it out. Add PC at the bottom adds a PC to the Project, ticked. Begin starts Round 1 in the order shown; the unticked wait under Not in combat, each with Add to combat' },
+      { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked (a Token at 0 HP starts unticked), sorted highest initiative first; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed. The Lair is a row at 20 (losing ties) when there are lair actions; untick it to leave it out. Add PC at the bottom adds a PC to the Project, ticked. Begin starts Round 1 in the order shown; the unticked wait under Not in combat, each with Add to combat' },
       { keys: 'Tab / Shift+Tab (Start combat)', action: 'Move down / up the initiative boxes; leaving a box moves its row to its place only if you changed its initiative' },
       { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
+      { keys: 'Enter (Add PC, in Combat)', action: 'In the PC name: move to its initiative box. In the initiative box: add the PC (blank joins last, marked missing)' },
+      { keys: 'Add to combat (a PC)', action: 'Put the PC in the turn order and the cursor in its initiative box' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
       { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box in the Map\'s top-right corner shows the new turn; the selection stays' },
       { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn button does' },
@@ -252,8 +256,9 @@ export function App() {
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
   /** The question in the in-app confirm dialog (#139), with how to answer it. */
-  const [asking, setAsking] = useState<{ question: string; confirmLabel: string; answer: (ok: boolean) => void } | null>(null)
-  const ask = useCallback<Ask>((question, confirmLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, answer: resolve })), [])
+  const [asking, setAsking] = useState<{ question: string; confirmLabel: string; otherLabel?: string; answer: (ok: boolean | 'other') => void } | null>(null)
+  const focusInitiativeOf = useRef<string | null>(null)
+  const ask = useCallback<Ask>((question, confirmLabel, otherLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, otherLabel, answer: resolve })), [])
   openDialogRef.current = openDialog
   const modelRef = useRef(model)
   modelRef.current = model
@@ -642,6 +647,7 @@ export function App() {
 
   return (
     <AskContext.Provider value={ask}>
+    <FocusInitiativeContext.Provider value={focusInitiativeOf}>
     <div className="app">
       <LibrarySpellsContext.Provider value={librarySpells}>
       <main className="workspace">
@@ -847,6 +853,7 @@ export function App() {
         <ConfirmDialog
           question={asking.question}
           confirmLabel={asking.confirmLabel}
+          otherLabel={asking.otherLabel}
           onAnswer={(ok) => {
             setAsking(null)
             asking.answer(ok)
@@ -868,6 +875,7 @@ export function App() {
         </div>
       )}
     </div>
+    </FocusInitiativeContext.Provider>
     </AskContext.Provider>
   )
 }
