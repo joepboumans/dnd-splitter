@@ -151,6 +151,8 @@ export interface MapState {
   tokenHp: Record<string, Hp>
   /** Effect Markers whose duration ran out in this Combat, kept so Previous turn can bring them back (ADR-0013). Unset: none. */
   endedMarkers?: EffectMarker[]
+  /** The Note pinned to it (#295), a path in the Notes folder; unset: none, as in Projects saved before pins. */
+  notePath?: string
 }
 
 /** Everything undo/redo covers: every Map's prep edits and the Project's combat tracker (ADR-0029). */

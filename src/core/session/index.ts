@@ -117,6 +117,8 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   addMap: { undo: 'itsMap', endsMarkerDrag: true },
   renameMap: { undo: 'project' },
   reorderMaps: { undo: 'project' },
+  pinNote: { undo: 'project' },
+  moveNotePins: { undo: 'none' },
   removeMap: { undo: 'itsMap', endsMarkerDrag: true },
   openMap: { undo: 'none', endsMarkerDrag: true },
   addMapPiece: { undo: 'openMap' },
@@ -354,7 +356,7 @@ export class Session {
   private mapTab(map: MapState): MapTabView {
     const inCombat = new Set(this.prep.combat?.combatants.flatMap((c) => (c.kind === 'monster' ? [c.tokenId] : [])))
     const inCombatCount = map.tokens.filter((t) => inCombat.has(t.id)).length
-    return { id: map.id, name: map.name, tokenCount: map.tokens.length, areaCount: map.areas.length, inCombatCount }
+    return { id: map.id, name: map.name, tokenCount: map.tokens.length, areaCount: map.areas.length, inCombatCount, notePath: map.notePath ?? null }
   }
 
   /** The shown Map, unless the Player Screen is black or the shown Map was deleted since. */
@@ -758,6 +760,20 @@ export class Session {
         const name = command.name.trim()
         if (!name) throw new Error('A Map needs a name')
         this.mapById(command.mapId).name = name
+        return {}
+      }
+      case 'pinNote': {
+        const map = this.mapById(command.mapId)
+        if (command.path) map.notePath = command.path
+        else delete map.notePath
+        return {}
+      }
+      case 'moveNotePins': {
+        const { from, to } = command
+        // A Set, in case history steps share Map objects: each moves once.
+        for (const map of new Set([this.prep, ...this.undoStack.map((s) => s.prep), ...this.redoStack.map((s) => s.prep)].flatMap((p) => p.maps))) {
+          if (map.notePath === from || map.notePath?.startsWith(`${from}/`)) map.notePath = to + map.notePath.slice(from.length)
+        }
         return {}
       }
       case 'reorderMaps': {

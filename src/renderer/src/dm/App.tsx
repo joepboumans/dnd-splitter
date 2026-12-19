@@ -64,6 +64,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
+      { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings; ↑/↓ pick, Enter opens, Esc closes. Works while editing a Note too' },
       { keys: 'Ctrl+S (Notes drawer)', action: 'Save the Note you are editing' },
       { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note in the drawer; Back and Forward go through the Notes opened' },
       { keys: '?', action: 'Open or close this help' },
@@ -235,6 +236,11 @@ export function App() {
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   /** The drawer in the right panel's place (ADR-0033), if any: the Library or the Notes. */
   const [drawer, setDrawer] = useState<'library' | 'notes' | null>(null)
+  /** Bumped by Ctrl+Space to open the Notes search; back to 0 once the Notes drawer closes. */
+  const [noteSearch, setNoteSearch] = useState(0)
+  useEffect(() => {
+    if (drawer !== 'notes') setNoteSearch(0)
+  }, [drawer])
   const drawerRef = useRef(drawer)
   drawerRef.current = drawer
   const libraryOpen = drawer === 'library'
@@ -285,6 +291,15 @@ export function App() {
   )
   const modelRef = useRef(model)
   modelRef.current = model
+  const openMapTab = model?.maps.find((m) => m.id === model.openMapId)
+  // Switching to a Map with a pinned Note opens it in the Notes drawer (#295); not on the first model, at start.
+  const lastOpenMapId = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (!model) return
+    const previous = lastOpenMapId.current
+    lastOpenMapId.current = model.openMapId
+    if (previous !== undefined && previous !== model.openMapId && openMapTab?.notePath) openNote(openMapTab.notePath)
+  }, [model, openMapTab, openNote])
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -513,6 +528,13 @@ export function App() {
       // A slider has no use for Ctrl+Z, so undo works right after dragging one.
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
       const closesFogEdge = e.key === 'Escape' && !!target.closest('.fog-edge-menu')
+      // Ctrl+Space (never a bare Space) searches the Notes, from text fields and the Note editor too.
+      if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
+        e.preventDefault()
+        setDrawer('notes')
+        setNoteSearch((n) => n + 1)
+        return
+      }
       // A contenteditable is the Notes editor (CodeMirror), which keeps its keys.
       if (target.closest('input, textarea, select, [contenteditable="true"]') && !undoOnSlider && !closesFogEdge) return
       // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
@@ -846,7 +868,11 @@ export function App() {
               ask={ask}
               onClose={() => void toggleDrawer('notes')}
               onError={setError}
+              pinned={openMapTab ? { mapName: openMapTab.name, path: openMapTab.notePath } : null}
+              onPin={(path) => openMapTab && void dispatch({ type: 'pinNote', mapId: openMapTab.id, path })}
+              onMoved={(from, to) => void dispatch({ type: 'moveNotePins', from, to })}
               width={panelWidths.notesDrawer}
+              searchRequest={noteSearch}
             />
           )}
         </div>
