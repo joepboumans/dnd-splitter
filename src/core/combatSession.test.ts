@@ -344,3 +344,54 @@ describe('the tracker is live', () => {
     expect(order(session)).toEqual(['Goblin 1'])
   })
 })
+
+describe('adding a PC during Combat (#271)', () => {
+  /** Goblin 1 at 12, Ogre 1 at 2, with Ogre 1's turn up in Round 1. */
+  function midRound() {
+    const session = arena([10, 3])
+    place(session, goblin, 150)
+    place(session, ogre, 450)
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'nextTurn' })
+    return session
+  }
+
+  it('Add PC with an initiative places the PC by it and keeps the current turn; one undo takes it out', () => {
+    const session = midRound()
+
+    session.dispatch({ type: 'addPc', name: 'Aria', initiative: 8 })
+
+    expect(session.dmModel().combat!.combatants.map((c) => [c.name, c.initiative])).toEqual([
+      ['Goblin 1', 12],
+      ['Aria', 8],
+      ['Ogre 1', 2],
+    ])
+    expect(active(session)).toEqual(['Ogre 1'])
+    session.dispatch({ type: 'undo' })
+    expect(order(session)).toEqual(['Goblin 1', 'Ogre 1'])
+    expect(session.dmModel().pcs).toEqual([])
+  })
+
+  it('Add PC with no initiative joins last with none', () => {
+    const session = midRound()
+
+    session.dispatch({ type: 'addPc', name: 'Aria' })
+
+    expect(combatant(session, 'Aria').initiative).toBeNull()
+    expect(order(session)).toEqual(['Goblin 1', 'Ogre 1', 'Aria'])
+  })
+
+  it('a PC added above the current turn has its first turn next Round', () => {
+    const session = midRound()
+    session.dispatch({ type: 'addPc', name: 'Aria', initiative: 20 })
+
+    session.dispatch({ type: 'nextTurn' })
+
+    expect([session.dmModel().combat!.round, active(session)]).toEqual([2, ['Aria']])
+  })
+
+  it('refuses an initiative that is not a whole number', () => {
+    const session = midRound()
+    expect(() => session.dispatch({ type: 'addPc', name: 'Aria', initiative: 1.5 })).toThrow(/whole number/)
+  })
+})

@@ -1,7 +1,7 @@
 // The small controls the Combat Tracker's rows and the detail window share (ADR-0013, ADR-0015): HP box, initiative,
 // HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
 import { Eye, EyeOff, Handshake, User, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_PC_COLOUR, parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
@@ -27,10 +27,27 @@ export function PcName({ pc, dispatch }: { pc: { id: string; name: string }; dis
   )
 }
 
+// The PC whose initiative box takes focus when it is next drawn: one just put in the Combat by Add to combat.
+let focusInitiativeOf: string | null = null
+
+/** Add to combat for a PC: it joins, then its initiative box (in the detail window) takes the cursor. */
+export function addPcToCombat(pcId: string, dispatch: Dispatch) {
+  focusInitiativeOf = pcId
+  void dispatch({ type: 'addToCombat', pcIds: [pcId] }).then((r) => {
+    if (!r.ok) focusInitiativeOf = null
+  })
+}
+
 export function InitiativeField({ combatant: c, dispatch }: { combatant: CombatantView; dispatch: Dispatch }) {
   const shown = c.initiative === null ? '' : String(c.initiative)
   const [text, setText] = useState(shown)
   useEffect(() => setText(shown), [shown])
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (c.pcId === null || c.pcId !== focusInitiativeOf) return
+    focusInitiativeOf = null
+    ref.current?.focus()
+  }, [c.pcId])
   const commit = () => {
     const value = text.trim() === '' ? null : Number(text)
     if (value === c.initiative) return
@@ -40,7 +57,8 @@ export function InitiativeField({ combatant: c, dispatch }: { combatant: Combata
   }
   return (
     <input
-      className="initiative"
+      ref={ref}
+      className={`initiative${c.kind === 'pc' && c.initiative === null ? ' missing' : ''}`}
       type="number"
       value={text}
       placeholder="–"
