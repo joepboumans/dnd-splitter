@@ -5,11 +5,11 @@ import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the DM opens a Note in the Notes drawer, follows a wikilink, and edits and saves the linked Note', async () => {
+test('the DM opens a Note as one live page, follows a wikilink, types a heading, ticks a task and saves only what changed (#298)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
   mkdirSync(join(folder, 'NPCs'))
   writeFileSync(join(folder, 'Session 1.md'), '# Session 1\n\nThe party meets [[Bob the Barkeep|Bob]] at the inn.\n')
-  writeFileSync(join(folder, 'NPCs', 'Bob the Barkeep.md'), '# Bob\n\nSells ale.\n')
+  writeFileSync(join(folder, 'NPCs', 'Bob the Barkeep.md'), '# Bob\n\nSells  ale.\n\n- [ ] Pay Bob\n- [x] Meet Bob\n')
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
@@ -19,8 +19,10 @@ test('the DM opens a Note in the Notes drawer, follows a wikilink, and edits and
       await expect(tree.getByRole('button')).toHaveText(['NPCs', 'Bob the Barkeep', 'Session 1'])
 
       await tree.getByRole('button', { name: 'Session 1' }).click()
-      const reader = drawer.locator('.note-reader')
+      // One page: rendered and editable at once, with no Edit button.
+      const reader = drawer.getByRole('textbox', { name: 'Note text' })
       await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Session 1')
+      await expect(drawer.getByRole('button', { name: 'Edit' })).toHaveCount(0)
 
       await reader.getByRole('link', { name: 'Bob' }).click()
       await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Bob')
@@ -29,16 +31,22 @@ test('the DM opens a Note in the Notes drawer, follows a wikilink, and edits and
       await drawer.getByRole('button', { name: 'Forward' }).click()
       await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Bob')
 
-      await drawer.getByRole('button', { name: 'Edit' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const editor = reader
+      await expect(editor.getByRole('button', { name: 'Done, untick' })).toHaveAttribute('aria-pressed', 'true')
+      await editor.getByRole('button', { name: 'Not done, tick' }).click()
+      await expect(editor.getByRole('button', { name: 'Done, untick' })).toHaveCount(2)
+      await editor.click()
       await editor.press('Control+End')
+      // `## ` makes a heading at once, on the line being typed.
+      await editor.pressSequentially('## Debts')
+      await expect(editor.getByRole('heading', { level: 2 })).toContainText('Debts')
+      await editor.press('Enter')
       await editor.pressSequentially('Owes Lila 5 gp.')
       // L types into the Note rather than opening the Library.
       await expect(dm.getByRole('complementary', { name: 'Library' })).toHaveCount(0)
       await editor.press('Control+s')
-      await expect.poll(() => readFileSync(join(folder, 'NPCs', 'Bob the Barkeep.md'), 'utf8')).toBe('# Bob\n\nSells ale.\nOwes Lila 5 gp.')
-      await drawer.getByRole('button', { name: 'Done' }).click()
-      await expect(reader).toContainText('Owes Lila 5 gp.')
+      // The file stays plain Markdown, changed only where the DM edited: the double space and the list stay as written.
+      await expect.poll(() => readFileSync(join(folder, 'NPCs', 'Bob the Barkeep.md'), 'utf8')).toBe('# Bob\n\nSells  ale.\n\n- [x] Pay Bob\n- [x] Meet Bob\n## Debts\nOwes Lila 5 gp.')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -76,7 +84,7 @@ test('a Note pinned to a Map opens in the Notes drawer when the DM switches to t
       await tabs.getByRole('tab', { name: 'Tavern', exact: true }).click()
       await expect(drawer).toHaveCount(0)
       await tabs.getByRole('tab', { name: 'Cave', exact: true }).click()
-      await expect(drawer.locator('.note-reader').getByRole('heading', { level: 1 })).toHaveText('The Cave')
+      await expect(drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('The Cave')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

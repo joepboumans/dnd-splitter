@@ -1,13 +1,12 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, FilePlus, FolderOpen, FolderPlus, Pencil, Pin, Presentation, Save, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import type { Ask } from './dialogs'
 import { handoutFrom } from './HandoutBox'
-import { NoteEditor } from './NoteEditor'
 import { NoteSearch } from './NoteSearch'
 import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
-import { renderNote } from './noteRender'
+import { NoteImage, NotePage } from './NotePage'
 
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
@@ -50,7 +49,7 @@ type PathField = { kind: 'note' | 'folder' | 'move'; value: string } | null
 
 /**
  * The Notes drawer (#272) over the Project's Notes folder, in place of the right panel like the Library drawer: the
- * folder tree, the open Note rendered (links open in the drawer, with back and forward) or edited in CodeMirror, and
+ * folder tree, the open Note as one live-preview page (links open in the drawer, with back and forward), and
  * New Note, New folder, Rename or move, Delete (to the Trash, after asking) and Open in Obsidian.
  */
 export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPin, onMoved, onChooseFolder, width, searchRequest = 0 }: {
@@ -81,19 +80,21 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   /** The tree entry the buttons act on; the open Note when none was clicked since. */
   const [picked, setPicked] = useState<string | null>(null)
   const [field, setField] = useState<PathField>(null)
-  /** The open Note's text as saved, and the DM's edits while editing. */
+  /** The open Note's text as saved, and with the DM's edits. */
   const [text, setText] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
+  /** The Note `text` was read from: for one render after a switch it is still the last Note's. */
+  const [loaded, setLoaded] = useState<string | null>(null)
   /** Bumped to load the open Note again, after a move rewrote its links. */
   const [reloads, setReloads] = useState(0)
-  /** Bumped to load outside changes into the editor. */
-  const [editorLoads, setEditorLoads] = useState(0)
+  /** Bumped to load outside changes into the page. */
+  const [pageLoads, setPageLoads] = useState(0)
+  /** The heading a link or the search asked for; a new object scrolls again. */
+  const [heading, setHeading] = useState<{ name: string } | null>(null)
   const dirty = draft !== null && draft !== text
-  const live = useRef({ dirty, text, editing: draft !== null })
-  live.current = { dirty, text, editing: draft !== null }
+  const live = useRef({ dirty, text })
+  live.current = { dirty, text }
   useEffect(() => setDirty(dirty), [dirty, setDirty])
-  const reader = useRef<HTMLDivElement>(null)
-  const pendingHeading = useRef<string | null>(null)
   const [searching, setSearching] = useState(false)
   useEffect(() => setSearching(searchRequest > 0), [searchRequest])
 
@@ -117,7 +118,13 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
     setDraft(null)
     if (!current || IMAGE.test(current)) return
     let live = true
-    void api.readNote(current).then((r) => live && (r.ok ? setText(r.value) : onError(r.error)))
+    void api.readNote(current).then((r) => {
+      if (!live) return
+      if (!r.ok) return onError(r.error)
+      setText(r.value)
+      setDraft(r.value)
+      setLoaded(current)
+    })
     void api.watchNote(current)
     return () => {
       live = false
@@ -128,62 +135,18 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
     () =>
       api.onNoteChanged((change) => {
         // Last save wins: outside changes reload the Note only while it has no unsaved edits.
-        const { dirty, text, editing } = live.current
+        const { dirty, text } = live.current
         if (change.path !== current || dirty || change.text === text) return
         setText(change.text)
-        if (!editing) return
         setDraft(change.text)
-        setEditorLoads((n) => n + 1)
+        setHeading(null)
+        setPageLoads((n) => n + 1)
       }),
     [current],
   )
 
   const paths = useMemo(() => (entries ?? []).filter((e) => !e.folder).map((e) => e.path), [entries])
-  const html = useMemo(() => {
-    if (!current) return ''
-    if (IMAGE.test(current)) return renderNote(`![[${current}]]`, current, paths)
-    return text === null ? '' : renderNote(text, current, paths)
-  }, [current, text, paths])
-
-  const reading = draft === null
-  // Images in the Note come from the Notes folder as bytes; scroll to a linked heading once the Note is in.
-  useEffect(() => {
-    const root = reader.current
-    if (!root) return
-    const urls: string[] = []
-    for (const img of root.querySelectorAll<HTMLImageElement>('img[data-file]')) {
-      void api.readNoteFile(img.dataset.file!).then((r) => {
-        if (!r.ok) return
-        const url = URL.createObjectURL(new Blob([r.value as Uint8Array<ArrayBuffer>]))
-        urls.push(url)
-        img.src = url
-      })
-    }
-    const heading = pendingHeading.current
-    if (heading && html) {
-      pendingHeading.current = null
-      const found = [...root.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((h) => h.textContent?.trim().toLowerCase() === heading.trim().toLowerCase())
-      found?.scrollIntoView({ block: 'start' })
-    }
-    return () => urls.forEach((url) => URL.revokeObjectURL(url))
-  }, [html, reading])
-
   const open = (path: string) => void navigate((h) => openInHistory(h, path))
-
-  function followLink(e: MouseEvent) {
-    const a = (e.target as HTMLElement).closest('a')
-    if (!a) return
-    e.preventDefault()
-    const path = a.dataset.note
-    if (!path) return
-    pendingHeading.current = a.dataset.heading ?? null
-    if (path === current) {
-      const heading = pendingHeading.current
-      pendingHeading.current = null
-      const found = [...reader.current!.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((h) => h.textContent?.trim().toLowerCase() === heading?.trim().toLowerCase())
-      found?.scrollIntoView({ block: 'start' })
-    } else open(path)
-  }
 
   /** Shows the open image or Note, as saved, to players as a Handout (#273). */
   async function showToPlayers() {
@@ -312,11 +275,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
                 onClose={() => setSearching(false)}
                 onPick={(path, heading) => {
                   setSearching(false)
-                  pendingHeading.current = heading ?? null
-                  if (path !== current) return open(path)
-                  pendingHeading.current = null
-                  const found = [...(reader.current?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].find((h) => h.textContent?.trim() === heading?.trim())
-                  found?.scrollIntoView({ block: 'start' })
+                  setHeading(heading ? { name: heading } : null)
+                  if (path !== current) open(path)
                 }}
               />
             )}
@@ -374,32 +334,31 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
                       <ExternalLink size={16} />
                     </button>
                   )}
-                  {text !== null && draft === null && (
-                    <button className="small" onClick={() => setDraft(text)}>
-                      Edit
+                  {!IMAGE.test(current) && (
+                    <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
+                      <Save size={14} /> Save
                     </button>
                   )}
-                  {draft !== null && (
-                    <>
-                      <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-                        <Save size={14} /> Save
-                      </button>
-                      <button
-                        className="small"
-                        onClick={async () => {
-                          if (dirty && !(await ask('Stop editing and throw away the edits you have not saved?', 'Throw away'))) return
-                          setDraft(null)
-                        }}
-                      >
-                        Done
-                      </button>
-                    </>
-                  )}
                 </div>
-                {draft !== null ? (
-                  <NoteEditor key={`${current} ${editorLoads}`} value={draft} onChange={setDraft} onSave={() => void save()} />
+                {IMAGE.test(current) ? (
+                  <NoteImage path={current} />
                 ) : (
-                  <div className="note-reader" ref={reader} onClick={followLink} dangerouslySetInnerHTML={{ __html: html }} />
+                  text !== null &&
+                  loaded === current && (
+                    <NotePage
+                      key={`${current} ${pageLoads}`}
+                      path={current}
+                      text={text}
+                      paths={paths}
+                      heading={heading}
+                      onChange={setDraft}
+                      onSave={() => void save()}
+                      onFollowLink={(path, name) => {
+                        setHeading(name ? { name } : null)
+                        open(path)
+                      }}
+                    />
+                  )
                 )}
               </section>
             )}

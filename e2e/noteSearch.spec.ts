@@ -13,7 +13,7 @@ test('Ctrl+Space opens the Notes search; typing and Enter open the Note, by name
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       const drawer = dm.getByRole('complementary', { name: 'Notes' })
-      const reader = drawer.locator('.note-reader')
+      const reader = drawer.getByRole('textbox', { name: 'Note text' })
 
       await expect(dm.getByRole('button', { name: 'Notes', exact: true })).toBeVisible()
       // A bare Space does not open it.
@@ -28,9 +28,8 @@ test('Ctrl+Space opens the Notes search; typing and Enter open the Note, by name
       await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Bob')
       await expect(search).toHaveCount(0)
 
-      // From the Note editor too, and a heading hit opens its Note.
-      await drawer.getByRole('button', { name: 'Edit' }).click()
-      await drawer.getByRole('textbox', { name: 'Note text' }).press('Control+Space')
+      // From the Note page too, and a heading hit opens its Note.
+      await reader.press('Control+Space')
       await expect(search).toBeFocused()
       await search.pressSequentially('ambush')
       await expect(drawer.getByRole('option', { selected: true })).toContainText('The ambush at the bridge')

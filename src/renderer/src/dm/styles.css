@@ -556,12 +556,48 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-search li { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .note-view { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .note-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note-reader { line-height: 1.5; overflow-wrap: anywhere; }
-.note-reader img { max-width: 100%; }
-.note-reader a[data-note] { color: var(--gold); }
-.note-reader .note-missing { color: var(--muted); text-decoration: underline dotted; }
-.note-reader pre { overflow-x: auto; }
-.note-reader blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted); }
-.note-editor { border: 1px solid var(--line); border-radius: 6px; background: var(--input-bg); }
-.note-editor .cm-editor { min-height: 12em; }
-.note-editor .cm-editor.cm-focused { outline: none; }
+.note-image { max-width: 100%; }
+/* The Note page's live preview (#298) */
+.note-page { overflow-wrap: anywhere; }
+.note-page .cm-editor { background: transparent; min-height: 12em; }
+.note-page .cm-editor.cm-focused { outline: none; }
+.note-page .cm-scroller { font: 15px/1.6 Georgia, 'Iowan Old Style', 'DejaVu Serif', serif; }
+.note-page .cm-content { padding: 0; caret-color: var(--accent); }
+.note-page .cm-line { padding: 0; }
+.note-page .cm-cursor { border-left-color: var(--accent); }
+.note-page .cm-selectionBackground, .note-page .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
+.cm-lp-h { font-family: system-ui, sans-serif; font-weight: 700; color: var(--heading); }
+.cm-lp-h1 { font-size: 1.75em; padding-top: .6em !important; border-bottom: 1px solid var(--rule); }
+.cm-lp-h2 { font-size: 1.4em; padding-top: .5em !important; }
+.cm-lp-h3 { font-size: 1.2em; padding-top: .4em !important; }
+.cm-lp-h4, .cm-lp-h5, .cm-lp-h6 { font-size: 1.05em; }
+.cm-lp-strong { font-weight: 700; }
+.cm-lp-em { font-style: italic; }
+.cm-lp-strike { text-decoration: line-through; color: var(--muted); }
+.cm-lp-code-inline { font: .88em ui-monospace, monospace; background: var(--input-bg); border-radius: 3px; padding: 1px 4px; }
+.cm-lp-codeblock { font: 14px/1.5 ui-monospace, monospace; background: var(--input-bg); padding: 0 12px !important; }
+.cm-lp-codeblock-first { border-radius: 6px 6px 0 0; padding-top: 4px !important; }
+.cm-lp-codeblock-last { border-radius: 0 0 6px 6px; padding-bottom: 4px !important; }
+.cm-lp-codelang { color: var(--muted); font-size: 11px; }
+.cm-lp-link { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.cm-lp-missing { color: var(--muted); text-decoration: underline dotted; cursor: text; }
+.cm-lp-external { text-decoration: underline dotted; }
+.cm-lp-image { display: block; max-width: 100%; border-radius: 6px; margin: 6px 0; }
+.cm-lp-quote { border-left: 3px solid var(--line); padding-left: 14px !important; color: var(--muted); font-style: italic; }
+.cm-lp-callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 0 12px !important; }
+.cm-lp-callout-title { font-weight: 700; color: var(--accent); padding-top: 6px !important; }
+.cm-lp-callout-warning { background: var(--notice-bg); border-left-color: var(--amber); }
+.cm-lp-callout-warning.cm-lp-callout-title { color: var(--amber); }
+.cm-lp-callout-tip { background: #173326; border-left-color: #5ed39a; }
+.cm-lp-callout-tip.cm-lp-callout-title { color: #5ed39a; }
+.cm-lp-callout-label { font-weight: 700; }
+.cm-lp-bullet { color: var(--accent); padding-right: 2px; }
+.cm-lp-listmark { color: var(--muted); }
+/* Typora-style faint markers of the construct around the cursor */
+.note-page .cm-lp-mark { color: var(--muted); opacity: .6; font: 400 .8em ui-monospace, monospace; font-style: normal; text-decoration: none; letter-spacing: -.02em; }
+/* Task tick: a rounded box the size of the text, on the first line's baseline */
+.note-page button.cm-lp-tick { box-sizing: border-box; width: 1em; height: 1em; min-width: 0; padding: 1px; margin: 0 .45em 0 0; vertical-align: -.14em; display: inline-flex; border: 1.5px solid var(--muted); border-radius: 4px; background: transparent; color: var(--accent-ink); cursor: pointer; }
+.note-page button.cm-lp-tick:hover { border-color: var(--accent); }
+.note-page button.cm-lp-tick[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
+.cm-lp-done { text-decoration: line-through; color: var(--muted); opacity: .7; }
+.cm-lp-hr { border-bottom: 1px solid var(--line); line-height: .8 !important; margin-bottom: .8em; }
