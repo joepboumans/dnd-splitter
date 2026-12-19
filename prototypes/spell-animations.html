@@ -22,8 +22,8 @@
   <div><small>Show on the Map</small><div class="seg" id="shapes"></div></div>
   <label>Strength <input id="strength" type="range" min="0.2" max="2" step="0.1" value="1"></label>
   <label>Speed <input id="speed" type="range" min="0.2" max="2" step="0.1" value="1"></label>
-  <div><small>Animations</small><div class="seg"><button id="onoff" aria-pressed="true">On</button></div></div>
-  <small>Pink bar or ← → : style A band along the edge, B particles from the edge, C moving fill inside.</small>
+  <div><small>Animations</small><div class="seg"><button id="onoff" aria-pressed="true">On</button><button id="replay">Place again</button></div></div>
+  <small>Pink bar or ← → : D (new) the outline itself is a moving texture that draws in when placed. A–C: the earlier tries.</small>
   <small id="fps"></small>
 </aside>
 <main><canvas id="c"></canvas></main>
@@ -51,8 +51,8 @@ const SHAPES = {
   all:    { label: 'All four', pts: null },
 }
 function circle(x, y, r) { const p = []; for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; p.push([x + Math.cos(a) * r, y + Math.sin(a) * r]) } return p }
-const VARIANTS = ['A: band along the edge', 'B: particles from the edge', 'C: moving fill inside']
-const st = { type: localStorage.sa_type || 'fire', shape: localStorage.sa_shape || 'sphere', v: +(localStorage.sa_v || 0), on: true }
+const VARIANTS = ['A: band along the edge', 'B: particles from the edge', 'C: moving fill inside', 'D: textured line, draws in']
+const st = { type: localStorage.sa_type || 'fire', shape: localStorage.sa_shape || 'sphere', v: +(localStorage.sa_v || 3), on: true, placedAt: performance.now() }
 
 // Points every few px along the closed outline, with the outward normal.
 function walk(pts, step = 6) {
@@ -72,6 +72,34 @@ const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
 function path(pts) { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath() }
 
+// Stand-in texture strips, one per damage type: what an artist's tileable strip would be. 256 x 16 px, tiles sideways.
+const STRIPS = {}
+for (const [k, T] of Object.entries(TYPES)) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 16; const x = cv.getContext('2d')
+  for (let i = 0; i < 256; i++) for (let j = 0; j < 16; j++) {
+    const edge = 1 - Math.abs(j - 7.5) / 8
+    let v
+    if (k === 'lightning') v = Math.abs(j - 8 - 5 * Math.sin(i * 0.31) * Math.sin(i * 0.07)) < 1.4 ? 1 : 0.15 * edge
+    else if (k === 'cold') v = edge * (0.55 + 0.45 * ((i * 7 + j * 13) % 23 < 3 ? 1 : 0.4 + 0.2 * Math.sin(i * 0.4)))
+    else v = edge * (0.5 + 0.5 * (noise(i / 9, j / 3) * 0.5 + 0.5))
+    const c = mix(T.col, T.hot, Math.max(0, v - 0.3))
+    x.fillStyle = rgba(c, Math.min(1, v * 1.2)); x.fillRect(i, j, 1, 1)
+  }
+  STRIPS[k] = cv
+}
+// Draws the strip along the outline, scrolling, and only up to `upTo` of its length (the draw-in).
+function texturedLine(w, strip, scroll, width, upTo) {
+  const total = w[w.length - 1].s
+  for (let i = 0; i < w.length; i++) {
+    const p = w[i], q = w[(i + 1) % w.length]
+    if (p.s > upTo * total) break
+    const a = Math.atan2(q.y - p.y, q.x - p.x), len = Math.hypot(q.x - p.x, q.y - p.y) + 0.8
+    const sx = ((p.s + scroll) % 256 + 256) % 256
+    g.save(); g.translate(p.x, p.y); g.rotate(a)
+    g.drawImage(strip, sx, 0, Math.min(len, 256 - sx), 16, 0, -width / 2, len, width)
+    g.restore()
+  }
+}
 let parts = []
 function draw(t) {
   const T = TYPES[st.type], k = +strength.value, sp = +speed.value, tt = t / 1000 * sp
@@ -80,7 +108,13 @@ function draw(t) {
   for (const name of shapes) {
     const pts = SHAPES[name].pts()
     // The marker as today: a translucent fill and a solid outline.
-    path(pts); g.fillStyle = rgba(T.col, 0.18); g.fill(); g.lineWidth = 2; g.strokeStyle = rgba(T.col, 0.9); g.stroke()
+    path(pts); g.fillStyle = rgba(T.col, 0.18); g.fill()
+    if (st.v === 3 && st.on) {
+      const upTo = Math.min(1, (t - st.placedAt) / 700)
+      texturedLine(walk(pts, 4), STRIPS[st.type], tt * 40 * (st.type === 'lightning' ? 3 : 1), 6 + 4 * k, upTo)
+      continue
+    }
+    g.lineWidth = 2; g.strokeStyle = rgba(T.col, 0.9); g.stroke()
     if (!st.on) continue
     const w = walk(pts)
     if (st.v === 0) {
@@ -113,9 +147,9 @@ function draw(t) {
 
 // UI
 function seg(el, items, key, onPick) { el.innerHTML = ''; for (const [k, v] of Object.entries(items)) { const b = document.createElement('button'); b.textContent = v.label; b.setAttribute('aria-pressed', st[key] === k); b.onclick = () => { st[key] = k; localStorage['sa_' + key] = k; onPick() }; el.appendChild(b) } }
-function ui() { seg(types, TYPES, 'type', ui); seg(shapes, SHAPES, 'shape', ui); label.textContent = 'PROTOTYPE ' + VARIANTS[st.v]; onoff.textContent = st.on ? 'On' : 'Off'; onoff.setAttribute('aria-pressed', st.on); parts = [] }
-const cycle = (d) => { st.v = (st.v + d + 3) % 3; localStorage.sa_v = st.v; ui() }
-prev.onclick = () => cycle(-1); next.onclick = () => cycle(1); onoff.onclick = () => { st.on = !st.on; ui() }
+function ui() { seg(types, TYPES, 'type', ui); seg(shapes, SHAPES, 'shape', ui); label.textContent = 'PROTOTYPE ' + VARIANTS[st.v]; onoff.textContent = st.on ? 'On' : 'Off'; onoff.setAttribute('aria-pressed', st.on); parts = []; st.placedAt = performance.now() }
+const cycle = (d) => { st.v = (st.v + d + VARIANTS.length) % VARIANTS.length; localStorage.sa_v = st.v; ui() }
+prev.onclick = () => cycle(-1); next.onclick = () => cycle(1); onoff.onclick = () => { st.on = !st.on; ui() }; replay.onclick = () => { st.placedAt = performance.now() }
 addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1) })
 ui()
 let last = performance.now(), frames = 0
