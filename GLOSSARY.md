@@ -366,6 +366,16 @@ The drawer on the DM Screen that shows the Notes folder as a tree, the open Note
 names and headings that Ctrl+Space opens. A Map can pin one Note, which opens in it when the DM switches to that Map.
 _Avoid_: Notes panel, sidebar, journal
 
+**Embed**:
+Another Note, or one heading's section of it, shown inside a Note as a framed, read-only block with the other Note's
+name on top; written `![[Note]]` or `![[Note#Heading]]`. Editing happens in the other Note.
+_Avoid_: Transclusion, include
+
+**Link preview**:
+The card that shows a linked Note, or its section, when the DM rests the pointer on a link in a Note. For a Note with
+properties (such as an item in a folder of item Notes) it shows them and the first paragraph. Never shown to players.
+_Avoid_: Tooltip, hover card
+
 **Handout**:
 An image from the Notes folder, or a whole Note, that the DM shows over the Map on the Player Screen. It shows at once,
 without Send, turned like the Token Labels, as a card or filling the screen, until the DM hides it. It is never saved.
