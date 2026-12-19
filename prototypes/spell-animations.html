@@ -23,7 +23,7 @@
   <label>Strength <input id="strength" type="range" min="0.2" max="2" step="0.1" value="1"></label>
   <label>Speed <input id="speed" type="range" min="0.2" max="2" step="0.1" value="1"></label>
   <div><small>Animations</small><div class="seg"><button id="onoff" aria-pressed="true">On</button><button id="replay">Place again</button></div></div>
-  <small>Pink bar or ← → : D (new) the outline itself is a moving texture that draws in when placed. A–C: the earlier tries.</small>
+  <small>Pink bar or ← → : E (new) the outline's texture moves in place; the marker grows from its origin when placed (Place again). A–D: earlier tries.</small>
   <small id="fps"></small>
 </aside>
 <main><canvas id="c"></canvas></main>
@@ -43,16 +43,17 @@ const TYPES = {
   radiant:   { col: [255, 210, 90], hot: [255, 255, 220], rise: -0.3, jag: 0.1, label: 'Radiant' },
 }
 // Effect Markers as in the real app: centre/size in Squares.
+// pts(u): the outline at u of its full size (1 = placed). Origins: sphere and cube their centre, cone its tip, line its start.
 const SHAPES = {
-  sphere: { label: 'Fireball 20 ft', pts: () => circle(600, 400, 4 * SQ) },
-  cone:   { label: 'Cone 15 ft',     pts: () => [[300, 300], [300 + 3 * SQ, 300 - 1.5 * SQ], [300 + 3 * SQ, 300 + 1.5 * SQ]] },
-  line:   { label: 'Line 60 ft',     pts: () => [[180, 640], [180 + 12 * SQ, 640], [180 + 12 * SQ, 640 + SQ], [180, 640 + SQ]] },
-  cube:   { label: 'Cube 15 ft',     pts: () => [[880, 120], [880 + 3 * SQ, 120], [880 + 3 * SQ, 120 + 3 * SQ], [880, 120 + 3 * SQ]] },
+  sphere: { label: 'Fireball 20 ft', pts: (u = 1) => circle(600, 400, Math.max(1, 4 * SQ * u)) },
+  cone:   { label: 'Cone 15 ft',     pts: (u = 1) => [[300, 300], [300 + 3 * SQ * u, 300 - 1.5 * SQ * u], [300 + 3 * SQ * u, 300 + 1.5 * SQ * u]] },
+  line:   { label: 'Line 60 ft',     pts: (u = 1) => [[180, 640], [180 + 12 * SQ * u, 640], [180 + 12 * SQ * u, 640 + SQ], [180, 640 + SQ]] },
+  cube:   { label: 'Cube 15 ft',     pts: (u = 1) => { const h = 1.5 * SQ * u, cx = 880 + 1.5 * SQ, cy = 120 + 1.5 * SQ; return [[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]] } },
   all:    { label: 'All four', pts: null },
 }
 function circle(x, y, r) { const p = []; for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; p.push([x + Math.cos(a) * r, y + Math.sin(a) * r]) } return p }
-const VARIANTS = ['A: band along the edge', 'B: particles from the edge', 'C: moving fill inside', 'D: textured line, draws in']
-const st = { type: localStorage.sa_type || 'fire', shape: localStorage.sa_shape || 'sphere', v: +(localStorage.sa_v || 3), on: true, placedAt: performance.now() }
+const VARIANTS = ['A: band along the edge', 'B: particles from the edge', 'C: moving fill inside', 'D: textured line, draws in', 'E: texture animates in place, marker grows from its origin']
+const st = { type: localStorage.sa_type || 'fire', shape: localStorage.sa_shape || 'sphere', v: +(localStorage.sa_v || 4), on: true, placedAt: performance.now() }
 
 // Points every few px along the closed outline, with the outward normal.
 function walk(pts, step = 6) {
@@ -87,6 +88,24 @@ for (const [k, T] of Object.entries(TYPES)) {
   }
   STRIPS[k] = cv
 }
+// E: 8 frames per type of the same strip at different moments; shown in turn, so the texture moves in place.
+const FRAMES = {}
+for (const [k, T] of Object.entries(TYPES)) {
+  FRAMES[k] = []
+  for (let f = 0; f < 8; f++) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 16; const x = cv.getContext('2d'), ph = f / 8 * Math.PI * 2
+    for (let i = 0; i < 256; i++) for (let j = 0; j < 16; j++) {
+      const edge = 1 - Math.abs(j - 7.5) / 8
+      let v
+      if (k === 'lightning') v = Math.abs(j - 8 - 5 * Math.sin(i * 0.31 + f * 2.3) * Math.sin(i * 0.07 + f)) < 1.4 ? 1 : 0.12 * edge
+      else if (k === 'cold') v = edge * (0.55 + 0.45 * (((i * 7 + j * 13 + f * 5) % 23) < 3 ? 1 : 0.4 + 0.2 * Math.sin(i * 0.4 + ph)))
+      else v = edge * (0.5 + 0.5 * (noise(i / 9 + Math.sin(ph) * 0.6, j / 3 + ph) * 0.5 + 0.5))
+      const c = mix(T.col, T.hot, Math.max(0, v - 0.3))
+      x.fillStyle = rgba(c, Math.min(1, v * 1.2)); x.fillRect(i, j, 1, 1)
+    }
+    FRAMES[k].push(cv)
+  }
+}
 // Draws the strip along the outline, scrolling, and only up to `upTo` of its length (the draw-in).
 function texturedLine(w, strip, scroll, width, upTo) {
   const total = w[w.length - 1].s
@@ -108,6 +127,14 @@ function draw(t) {
   for (const name of shapes) {
     const pts = SHAPES[name].pts()
     // The marker as today: a translucent fill and a solid outline.
+    if (st.v === 4) {
+      // E: grows from its origin over 0.6 s (ease out), texture frames cycle at 10 a second, no scrolling.
+      const a = Math.min(1, (t - st.placedAt) / 600), u = st.on ? 1 - (1 - a) ** 3 : 1, grown = SHAPES[name].pts(u)
+      path(grown); g.fillStyle = rgba(T.col, 0.18); g.fill()
+      if (st.on) texturedLine(walk(grown, 4), FRAMES[st.type][Math.floor(t / 100 * sp) % 8], 0, 6 + 4 * k, 1)
+      else { g.lineWidth = 2; g.strokeStyle = rgba(T.col, 0.9); g.stroke() }
+      continue
+    }
     path(pts); g.fillStyle = rgba(T.col, 0.18); g.fill()
     if (st.v === 3 && st.on) {
       const upTo = Math.min(1, (t - st.placedAt) / 700)
