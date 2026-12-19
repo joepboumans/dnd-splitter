@@ -113,7 +113,7 @@ export function combatView(ctx: SessionContext, combat: Combat): CombatView {
         pcId: null,
         hp: { ...hp },
         health,
-        healthHidden: !!c.healthHidden,
+        healthHidden: !!token.healthHidden,
         friendly: !!c.friendly,
         reactionUsed: !!c.reactionUsed,
         legendary: perRound === null ? null : { used: c.legendaryUsed ?? 0, perRound },
@@ -155,20 +155,31 @@ export function tokenConditions(ctx: SessionContext, iconOf: IconOf, combatantId
 }
 
 /**
- * A Sent Token as players see it, with its marks while it is a Combatant: live, since the tracker is (ADR-0013). Only
- * Tokens players can see get here, so a mark never gives away a hidden or Fogged one.
+ * A Sent Token as players see it, with its marks. While it is a Combatant they are live, since the tracker is
+ * (ADR-0013); otherwise its Wounds are as Sent (`sentHp`, #269). Only Tokens players can see get here, so a mark never
+ * gives away a hidden or Fogged one.
  */
-export function playerTokenWithMarks(ctx: SessionContext, iconOf: IconOf, t: Token, calibration: Calibration): PlayerTokenView {
+export function playerTokenWithMarks(ctx: SessionContext, iconOf: IconOf, t: Token, calibration: Calibration, sentHp: Record<string, Hp>): PlayerTokenView {
   const view = sentTokenView(t, calibration)
   const combatant = combatantOfToken(ctx, t.id)
-  if (!combatant) return view
-  const { health } = combatantFacts(ctx, combatant)
+  if (!combatant) {
+    const health = sentHealthMark(ctx, t, sentHp)
+    return health ? { ...view, marks: { active: false, health } } : view
+  }
+  const { token, health } = combatantFacts(ctx, combatant)
   const concentrating = concentrationOf(ctx.prep().combat, combatant.id) ? { concentrating: true as const } : {}
   const conditions = tokenConditions(ctx, iconOf, combatant.id)
   return {
     ...view,
-    marks: { active: activeCombatant(ctx.prep().combat!) === combatant, health: combatant.healthHidden ? null : healthMark(health), ...concentrating, ...(conditions.length ? { conditions } : {}) },
+    marks: { active: activeCombatant(ctx.prep().combat!) === combatant, health: token!.healthHidden ? null : healthMark(health), ...concentrating, ...(conditions.length ? { conditions } : {}) },
   }
+}
+
+/** The Wounds players see on a Token from its HP in `hps` (else its Stat Block's), or null when hidden or Healthy. */
+export function sentHealthMark(ctx: SessionContext, t: Token, hps: Record<string, Hp>): HealthMark | null {
+  if (t.healthHidden) return null
+  const full = statBlockOf(ctx, t).hp
+  return healthMark(healthDescription(hps[t.id] ?? { current: full, max: full, temp: 0 }))
 }
 
 /**
@@ -195,7 +206,7 @@ export function stripView(ctx: SessionContext, iconOf: IconOf, display: DisplayS
     const base = { id: c.id, kind: c.kind, name: names.get(c.id)!, active: c === active, conditions, ...concentrating, dead: facts.dead, groupId }
     if (c.kind === 'pc') return { ...base, health: null, friendly: false, colour: pcById(ctx, c.pcId).colour ?? DEFAULT_PC_COLOUR }
     if (c.kind === 'lair') return { ...base, health: null, friendly: false }
-    return { ...base, health: c.healthHidden ? null : facts.health, friendly: !!c.friendly }
+    return { ...base, health: facts.token?.healthHidden ? null : facts.health, friendly: !!c.friendly }
   })
   const groups = (combat.groups ?? []).flatMap((g): StripGroupView[] => {
     const seen = groupMembers(combat.combatants, g.id).filter((m) => shown.has(m.id))

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState, type CSSProperties } from 'react'
 import { useEscape } from './dialogs'
-import { stepFrom, TOUR, type TourStep } from './tour'
+import { stepFrom, TOUR, type TourStep } from './tourSteps'
 
 const onScreen = (step: TourStep) => !!document.querySelector(step.at)
 

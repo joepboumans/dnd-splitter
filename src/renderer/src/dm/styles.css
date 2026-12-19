@@ -213,6 +213,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .unsent-tag { font-size: 11px; padding: 0 6px; border-radius: 9px; color: var(--accent-ink); background: var(--gold); white-space: nowrap; }
 /* Not a Theme role: a fixed dark edge keeps any Token or Marker colour visible on every Theme. */
 .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0006; }
+/* Bottom left, clear of the Tool Rail and the toast; under the dialogs (#281). */
+.update-notice { position: fixed; bottom: 16px; left: 64px; z-index: 50; display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--toast-bg); color: var(--toast-text); padding: 10px 16px; border-radius: 8px; cursor: pointer; max-width: 70vw; }
 /* Stacking order on the DM Screen: panels and their headers 1–6, boxes floating on the Map (Map box, and the Map's
    right-hand column: Fog Edge and Backdrop menu, Turn box, Send box) 10, their pop-ups and menus 20–30. Dialogs sit
@@ -397,7 +399,8 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .setup-row .row-name { flex: 1; min-width: 0; }
 .setup-init { width: 3.5em; text-align: center; }
 .setup-init-gap { width: 3.5em; flex: none; }
-.setup-init.missing { border-color: var(--gold); border-style: dashed; }
+.setup-init.missing, .initiative.missing { border-color: var(--gold); border-style: dashed; }
+.row-init.missing { color: var(--gold); }
 .setup-lair-init { text-align: center; }
 .setup-row.lair .chip-face, .setup-row.lair .row-name { color: var(--heading); }
 .setup-add-pc { border-style: dashed; background: transparent; }

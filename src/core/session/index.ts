@@ -1,4 +1,4 @@
-import { activeCombatant, type Combat, healthDescription } from '../combat'
+import { activeCombatant, type Combat, healthDescription, type Hp } from '../combat'
 import { addEdgeSums, emptyEdgeSums, isBackdropColour, sumsColour } from '../backdrop'
 import { takingTurn } from '../movement'
 import type {
@@ -83,7 +83,7 @@ import {
   tokenHp,
   type ViewportPosition,
 } from './state'
-import { combatConditions, combatView, healthMark, playerTokenWithMarks, stripView, tokenConditions } from './combatViews'
+import { combatConditions, combatView, healthMark, playerTokenWithMarks, sentHealthMark, stripView, tokenConditions } from './combatViews'
 
 export const DEFAULT_DISPLAY: DisplaySettings = { diagonalCm: 58, widthPx: 1920, heightPx: 1080 }
 export const DEFAULT_CALIBRATION: Calibration = { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 }
@@ -368,6 +368,7 @@ export class Session {
     this.nudgeRun = run
     if (COMMAND_TRAITS[command.type].endsMarkerDrag) this.drag.shown = null
     this.markShownCards()
+    this.followLiveHealth()
     return result
   }
 
@@ -449,8 +450,9 @@ export class Session {
       markers: map.markers,
       ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
       tokens: revertedTokens(map.tokens, sent.tokens),
-      // The tracker is live (ADR-0013), so Revert leaves HP, and the Combat less any Combatant whose Token is gone again.
-      tokenHp: map.tokenHp,
+      // The tracker is live (ADR-0013), so Revert leaves a Combatant's HP, and the Combat less any Combatant whose Token
+      // is gone again. Other Tokens get their HP as Sent (#269).
+      tokenHp: revertedHp(map.tokenHp, sent.tokenHp ?? {}, (id) => !!combatantOfToken(this.ctx, id)),
     })
     this.prep.maps = this.prep.maps.map((m) => (m === map ? reverted : m))
     this.restoreLive(map.id, { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay })
@@ -563,6 +565,7 @@ export class Session {
       if (t.imageId && !session.tokenImages.has(t.imageId)) delete t.imageId
     }
     session.markShownCards()
+    session.followLiveHealth()
     return session
   }
 
@@ -688,6 +691,26 @@ export class Session {
   }
 
   /** Marks the cards players can see now as shown (ADR-0015): monster Combatants whose Token on the shown Map they see. */
+  /**
+   * A Combatant's health is live (ADR-0013), so its Token's last Send follows its HP and Health hidden: End combat then
+   * leaves players seeing what they saw, with no Unsent Change (#269).
+   */
+  private followLiveHealth() {
+    for (const c of this.prep.combat?.combatants ?? []) {
+      if (c.kind !== 'monster') continue
+      const map = mapOfToken(this.prep, c.tokenId)!
+      const sent = this.liveOf(map.id).sent
+      const sentToken = sent?.tokens.find((t) => t.id === c.tokenId)
+      if (!sent || !sentToken) continue
+      const hp = map.tokenHp[c.tokenId]
+      const sentHp = (sent.tokenHp ??= {})
+      if (hp) sentHp[c.tokenId] = { ...hp }
+      else delete sentHp[c.tokenId]
+      if (anyToken(this.prep, c.tokenId).healthHidden) sentToken.healthHidden = true
+      else delete sentToken.healthHidden
+    }
+  }
+
   private markShownCards() {
     const combat = this.prep.combat
     const sent = this.shownSent()
@@ -1015,6 +1038,7 @@ export class Session {
       gridOverlay: this.view.gridOverlay,
       ...(this.openMapState.backdrop ? { backdrop: this.openMapState.backdrop } : {}),
       tokens: this.openMapState.tokens,
+      tokenHp: this.openMapState.tokenHp,
     })
   }
 
@@ -1035,7 +1059,7 @@ export class Session {
     const revealed = new Set(sent.revealedAreaIds)
     const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings))
     const conditions = combatConditions(this.ctx, new Set(tokens.map((t) => t.id)))
-    const tokenViews = tokens.map((t) => playerTokenWithMarks(this.ctx, (target) => this.iconOf(target), t, sent.calibration))
+    const tokenViews = tokens.map((t) => playerTokenWithMarks(this.ctx, (target) => this.iconOf(target), t, sent.calibration, sent.tokenHp ?? {}))
     return {
       map: this.mapInfo(this.shownMapId!, sent.pieces, sent.calibration),
       calibration: { ...sent.calibration },
@@ -1182,7 +1206,14 @@ export class Session {
 
     const sentTokens = new Map(sent.tokens.map((t) => [t.id, t]))
     // A Path counts even where it ends where the Token was: players would see it travel (ADR-0026).
-    const tokenIds = this.openMapState.tokens.filter((t) => t.path || !sameJson(playerFacing(sentTokens.get(t.id)), playerFacing(t))).map((t) => t.id)
+    // Outside Combat, Wounds count too (#269); a Combatant's last Send follows its health (`followLiveHealth`).
+    const woundsChanged = (t: Token, was: Token) => sentHealthMark(this.ctx, was, sent.tokenHp ?? {}) !== sentHealthMark(this.ctx, t, this.openMapState.tokenHp)
+    const tokenIds = this.openMapState.tokens
+      .filter((t) => {
+        const was = sentTokens.get(t.id)
+        return t.path || !sameJson(playerFacing(was), playerFacing(t)) || (was && woundsChanged(t, was))
+      })
+      .map((t) => t.id)
     const liveTokenIds = new Set(this.openMapState.tokens.map((t) => t.id))
     const removedTokens = sent.tokens.filter((t) => !liveTokenIds.has(t.id)).length
 
@@ -1361,12 +1392,14 @@ export class Session {
       statBlock: structuredClone(statBlock),
       hp: { ...hp },
       health,
+      healthHidden: !!t.healthHidden,
       combatantId: combatant?.id ?? null,
       ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }), ownTurn: takingTurn(this.prep.combat!, combatant) } }),
       ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
-      ...(combatant && {
-        marks: { active: activeCombatant(this.prep.combat!) === combatant, health: healthMark(health), hp: { ...hp }, conditions: tokenConditions(this.ctx, (target) => this.iconOf(target), combatant.id), ...(concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}) },
-      }),
+      // The HP ring and Wounds follow its HP in or out of Combat (#269); the rest only while it is a Combatant.
+      marks: combatant
+        ? { active: activeCombatant(this.prep.combat!) === combatant, health: healthMark(health), hp: { ...hp }, conditions: tokenConditions(this.ctx, (target) => this.iconOf(target), combatant.id), ...(concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}) }
+        : { active: false, health: healthMark(health), hp: { ...hp }, conditions: [] },
     }
   }
 
@@ -1503,7 +1536,6 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
     case 'moveCombatant':
     case 'joinGroup':
     case 'leaveGroup':
-    case 'setHealthHidden':
     case 'setReactionUsed':
     case 'setLegendaryActionsUsed':
     case 'addCondition':
@@ -1521,6 +1553,7 @@ function changedCombatants(command: Command, combat: Combat): { combatantIds: st
       return ids(membersOf(command.groupId))
     case 'changeHp':
     case 'setHp':
+    case 'setHealthHidden':
     case 'updateToken':
       return { combatantIds: [], tokenIds: [command.tokenId] }
     default:
@@ -1537,6 +1570,11 @@ function nudgeKey(command: Extract<Command, { type: 'nudge' }>): string {
 function revertedTokens(live: Token[], sent: Token[]): Token[] {
   const names = new Map(live.map((t) => [t.id, t.name]))
   return sent.map(({ path: _sentPath, ...t }) => ({ ...t, name: names.get(t.id) ?? t.name }))
+}
+
+/** The HP Revert leaves: a Combatant's live, every other Token's as Sent. */
+function revertedHp(live: Record<string, Hp>, sent: Record<string, Hp>, isCombatant: (tokenId: string) => boolean): Record<string, Hp> {
+  return Object.fromEntries([...Object.entries(live).filter(([id]) => isCombatant(id)), ...Object.entries(sent).filter(([id]) => !isCombatant(id))])
 }
 
 /** What players see of a Token, to tell which Tokens have Unsent Changes; undefined for none. */

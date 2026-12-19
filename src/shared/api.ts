@@ -56,6 +56,10 @@ export interface AppStatus {
   appearance: Appearance
   /** False until the guided tour (#282) ends or is skipped; only a first start has it false. */
   tourSeen: boolean
+  /** Whether the app checks for a newer version at start (#281); the same for every Project. */
+  checkForUpdates: boolean
+  /** The newer version downloaded and waiting to install on quit, or null. */
+  updateReady: string | null
 }
 
 /** Export a Theme: the path written, or null when the DM cancelled. */
@@ -196,6 +200,12 @@ export interface DndSplitterApi {
   exportTheme(theme: Theme): Promise<ThemeExportResponse>
   /** Reads a Theme file the DM picks; the caller adds it as a custom Theme. */
   importTheme(): Promise<ThemeImportResponse>
+  /** Turns the check for a newer version at start on or off, on this computer. */
+  setCheckForUpdates(on: boolean): Promise<void>
+  /** Checks for a newer version now; a found one downloads and shows as `updateReady`. A failure shows nothing. */
+  checkForUpdates(): Promise<void>
+  /** Quits, installs the downloaded update and opens the app again. */
+  restartToInstall(): Promise<void>
   /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */
   loadLibrary(): Promise<LibraryResponse>
   /** Lets the DM pick another Library folder; an empty folder gets an empty `library.json`. */
@@ -266,6 +276,9 @@ export const IPC = {
   setAppearance: 'dm:set-appearance',
   exportTheme: 'dm:export-theme',
   importTheme: 'dm:import-theme',
+  setCheckForUpdates: 'dm:set-check-for-updates',
+  checkForUpdates: 'dm:check-for-updates',
+  restartToInstall: 'dm:restart-to-install',
   loadLibrary: 'library:load',
   chooseLibraryFolder: 'library:choose-folder',
   libraryImageSource: 'library:image-source',

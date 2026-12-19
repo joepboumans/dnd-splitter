@@ -12,6 +12,8 @@ _Amended by ADR-0032: Tokens show a Condition Icon for each Condition players se
 
 _Amended by [#194](https://github.com/joepboumans/dnd-splitter/issues/194): a monster's Token shows Wounds for its Health Description, Hurt included, on both screens, in place of the Bloodied and Looking Rough marks; Dead keeps its cross ("Token marks" below)._
 
+_Amended by [#269](https://github.com/joepboumans/dnd-splitter/issues/269): a monster Token's HP ring (DM only), Wounds and Dead cross follow its HP in or out of Combat; outside Combat players see them on Send. Health hidden belongs to the Token and lasts across Combats. A Dead Token starts Start combat sitting out._
+
 _Amended by [#192](https://github.com/joepboumans/dnd-splitter/issues/192): a Concentrating Combatant's Token shows the Concentration ring on both screens ("Token marks" below)._
 
 The combat tracker lives in the DM Screen's right panel while combat is active, and every tracker change reaches the

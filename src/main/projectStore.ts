@@ -64,10 +64,12 @@ export interface Settings {
   appearance: Appearance
   /** False until the guided tour (#282) ends or is skipped; only a first start, with no settings file yet, has it false. */
   tourSeen: boolean
+  /** Whether the app checks GitHub Releases for a newer version at start (#281). */
+  checkForUpdates: boolean
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), tourSeen: true }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true, tourSeen: true }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -85,6 +87,7 @@ export function readSettings(path: string): Settings {
     panelWidths: usablePanelWidths(saved.panelWidths),
     appearance: usableAppearance(saved.appearance),
     tourSeen: saved.tourSeen !== false,
+    checkForUpdates: saved.checkForUpdates !== false,
   }
 }
 

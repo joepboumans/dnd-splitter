@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stepFrom, TOUR, type TourStep } from './tour'
+import { stepFrom, TOUR, type TourStep } from './tourSteps'
 
 const titles = (onScreen: (step: TourStep) => boolean) => {
   const seen: string[] = []
