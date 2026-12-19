@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory } from './noteHistory'
+import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, historyStep, removeFromHistory } from './noteHistory'
 
 const visit = (...paths: string[]) => paths.reduce(openInHistory, EMPTY_HISTORY)
 
@@ -28,5 +28,27 @@ describe('the Notes drawer history', () => {
   it('forgets a deleted Note or folder', () => {
     expect(removeFromHistory(visit('NPCs/Bob.md', 'Index.md', 'NPCs/Gilda.md'), 'NPCs')).toEqual(visit('Index.md'))
     expect(currentNote(removeFromHistory(visit('Index.md'), 'Index.md'))).toBeNull()
+  })
+})
+
+describe('going back and forward through the Notes from the mouse and keyboard', () => {
+  it('takes the mouse Back and Forward buttons', () => {
+    expect(historyStep({ button: 3 })).toBe(back)
+    expect(historyStep({ button: 4 })).toBe(forward)
+    expect(historyStep({ button: 0 })).toBeNull()
+    expect(historyStep({ button: 2 })).toBeNull()
+  })
+
+  it('takes Alt+Left and Alt+Right, not the arrows alone', () => {
+    expect(historyStep({ key: 'ArrowLeft', altKey: true })).toBe(back)
+    expect(historyStep({ key: 'ArrowRight', altKey: true })).toBe(forward)
+    expect(historyStep({ key: 'ArrowLeft', altKey: false })).toBeNull()
+    expect(historyStep({ key: 'ArrowUp', altKey: true })).toBeNull()
+  })
+
+  it('takes the Windows mouse buttons from the app window only while the pointer was last over the drawer', () => {
+    expect(historyStep({ command: 'browser-backward', overDrawer: true })).toBe(back)
+    expect(historyStep({ command: 'browser-forward', overDrawer: true })).toBe(forward)
+    expect(historyStep({ command: 'browser-backward', overDrawer: false })).toBeNull()
   })
 })
