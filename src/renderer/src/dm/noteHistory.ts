@@ -18,6 +18,20 @@ export function openInHistory(h: NoteHistory, path: string): NoteHistory {
 export const back = (h: NoteHistory): NoteHistory => (h.at > 0 ? { ...h, at: h.at - 1 } : h)
 export const forward = (h: NoteHistory): NoteHistory => (h.at < h.paths.length - 1 ? { ...h, at: h.at + 1 } : h)
 
+/**
+ * Which way a mouse button (Back 3, Forward 4), Alt+←/→, or Windows' `app-command` for the mouse buttons goes through
+ * the Notes (#313); null for anything else. The app-command reaches the whole window, so it counts only while the
+ * pointer was last over the drawer.
+ */
+export function historyStep(
+  input: { button: number } | { key: string; altKey: boolean } | { command: string; overDrawer: boolean },
+): typeof back | null {
+  if ('button' in input) return input.button === 3 ? back : input.button === 4 ? forward : null
+  if ('key' in input) return !input.altKey ? null : input.key === 'ArrowLeft' ? back : input.key === 'ArrowRight' ? forward : null
+  if (!input.overDrawer) return null
+  return input.command === 'browser-backward' ? back : input.command === 'browser-forward' ? forward : null
+}
+
 const under = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
 
 /** After `from` (a Note or folder) was renamed or moved to `to`. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampFloat, docksOnDrop, usableNotesPane } from './notesPane'
+import { clampFloat, docksOnDrop, popsOut, usableNotesPane } from './notesPane'
 
 const view = { width: 1600, height: 900 }
 
@@ -12,6 +12,18 @@ describe('dropping the floating Notes window', () => {
   it('leaves it floating when let go anywhere else', () => {
     expect(docksOnDrop(1500, 1600)).toBe(false)
     expect(docksOnDrop(10, 1600)).toBe(false)
+  })
+})
+
+describe('dragging the docked Notes drawer by its header bar', () => {
+  it('pops it out once the pointer is pulled about 40 px out over the Map', () => {
+    expect(popsOut(960, 1000)).toBe(true)
+    expect(popsOut(700, 1000)).toBe(true)
+  })
+
+  it('keeps it docked while the pointer stays on or near the drawer', () => {
+    expect(popsOut(961, 1000)).toBe(false)
+    expect(popsOut(1100, 1000)).toBe(false)
   })
 })
 
