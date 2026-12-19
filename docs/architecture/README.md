@@ -45,8 +45,9 @@ flowchart LR
 
   subgraph local["Local storage (userData and chosen folders)"]
     projectFiles["Project files<br/>.dndsplit: one or more Maps (Areas, Tokens,<br/>each Map's last Send), Combat, PCs,<br/>no Undo history"]
-    settings["settings.json<br/>last Project, Player Display,<br/>panel widths, Library folder"]
+    settings["settings.json<br/>last Project, Player Display,<br/>panel widths, Library folder,<br/>last Notes folder"]
     libraryFolder["Library folder<br/>library.json + images/"]
+    notesFolder["Notes folder<br/>Markdown Notes, images<br/>(an Obsidian vault works)"]
     importFiles["Files the DM imports<br/>map images, .dd2vtt,<br/>5etools, Open5e, Improved Initiative"]
   end
 
@@ -64,6 +65,7 @@ flowchart LR
   app <-->|read and write| projectFiles
   app <-->|read and write| settings
   app <-->|"read Library, store images,<br/>take in a Project's Custom Conditions"| libraryFolder
+  app <-->|"list, read, write, move, trash Notes;<br/>watch the open Note"| notesFolder
   importFiles -->|"import Maps, Map Pieces<br/>or Library entries"| app
   app <-->|"HTTPS when downloading an Open5e<br/>document's creatures or spells"| open5e
 ```
@@ -86,6 +88,7 @@ flowchart TB
     mainIndex["index.ts<br/>app lifecycle, windows, IPC handlers,<br/>broadcast, autosave wiring"]
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
     libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions"]
+    notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>Trash, watch the open Note"]
     displayParts["displays.ts, identify.ts<br/>Player Display choice, physical resolution"]
     updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
   end
@@ -120,7 +123,7 @@ flowchart TB
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas<br/>handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks"]
   end
 
   dmMain --> dmMap
@@ -142,6 +145,7 @@ flowchart TB
   mainIndex --> session
   mainIndex --> projectStore
   mainIndex --> libraryStore
+  mainIndex --> notesStore
   mainIndex --> displayParts
   mainIndex --> updatesPart
   mainIndex --> api
@@ -151,6 +155,9 @@ flowchart TB
   projectStore --> sharedParts
   libraryStore --> domain
   libraryStore --> api
+  notesStore --> domain
+  notesStore --> api
+  notesStore --> projectStore
   displayParts --> domain
 
   dmMain --> types
@@ -241,6 +248,8 @@ flowchart LR
   themeNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
+  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:move, notes:trash and notes:watch are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:changed is a main-to-renderer event with the watched Note's new text."]
+  notesNote -.-> handlers
 ```
 
 Each kind of command takes its own path:
@@ -255,6 +264,7 @@ Each kind of command takes its own path:
 | Ping | `ping` | Immediate, through `broadcast`, where players could see a Token there | Neither saved nor undoable; it runs out after 2.5 s. |
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
+| Notes folder | `setNotesFolder` | Unchanged | Autosaved in the Project; not undoable. |
 | Revert | `revert` | DM Screen matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
 
 `provideMapPixels` and `ping` broadcast models without scheduling an autosave, because neither is Project data. With
@@ -625,7 +635,7 @@ only stateful object.
   `session/combatViews.ts`; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
-  `libraryLairActions`, `open5eWeb` and `tableScale` directly; renderers
+  `libraryLairActions`, `noteLinks`, `open5eWeb` and `tableScale` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -636,6 +646,7 @@ place that constructs a `Session`. It marshals between core and the renderers th
 
 - **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions),
+  `notesStore.ts` (the Notes folder: files, link rewrites on move with `core/noteLinks.ts`, Trash, watching a Note),
   `displays.ts`, `identify.ts` and `updates.ts` (electron-updater behind a small seam).
 - **Imports:** core, shared. **Imported by:** nothing.
 

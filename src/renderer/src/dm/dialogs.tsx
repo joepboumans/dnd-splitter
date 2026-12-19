@@ -179,6 +179,15 @@ export function FileDialog({
         </button>
       </div>
       <div className="field">
+        <span>Notes folder</span>
+        <span className="muted small" title={model?.notesFolder ?? undefined}>
+          {model?.notesFolder ?? 'None'}
+        </span>
+        <button onClick={() => void api.chooseNotesFolder().then((r) => !r.ok && report({ ok: false, error: r.error }))} title="This Project's folder of Markdown Notes; an Obsidian vault works as it is. New Projects start with the last one picked">
+          Choose…
+        </button>
+      </div>
+      <div className="field">
         <span>Updates</span>
         <div className="segmented" role="group" aria-label="Updates">
           {[

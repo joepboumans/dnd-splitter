@@ -11,6 +11,15 @@ import type { ConverterExport, FileImportReport, ImportReport } from '../core/co
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
+/** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
+export interface NoteEntry {
+  path: string
+  folder: boolean
+}
+
+/** A Notes call's answer: its value, or why it failed. */
+export type NotesResponse<T = null> = { ok: true; value: T } | { ok: false; error: string }
+
 /** A Map Piece image as the screens decode it. */
 export interface MapImage {
   imageId: string
@@ -244,6 +253,27 @@ export interface DndSplitterApi {
   cancelOpen5eImport(): Promise<void>
   onOpen5eProgress(listener: (progress: Open5eProgressEvent) => void): () => void
   onDmModel(listener: (model: DmScreenModel) => void): () => void
+  // Notes (#272): paths are inside the Project's Notes folder (`DmScreenModel.notesFolder`), with `/`; others are refused.
+  /** Lets the DM pick the Project's Notes folder, which new Projects then start with. The path, or null when cancelled. */
+  chooseNotesFolder(): Promise<NotesResponse<string | null>>
+  /** Every file and folder in the Notes folder, depth first and sorted; hidden ones (`.obsidian`) are left out. */
+  listNotes(): Promise<NotesResponse<NoteEntry[]>>
+  readNote(path: string): Promise<NotesResponse<string>>
+  /** A file's bytes, such as an image a Note shows (`![[map.png]]`). */
+  readNoteFile(path: string): Promise<NotesResponse<Uint8Array>>
+  /** Saves a Note; the last save wins against other apps. */
+  writeNote(path: string, text: string): Promise<NotesResponse>
+  /** Makes a Note (`.md`) with its folders; refuses one that exists. */
+  createNote(path: string, text?: string): Promise<NotesResponse>
+  createNoteFolder(path: string): Promise<NotesResponse>
+  /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
+  moveNote(from: string, to: string): Promise<NotesResponse>
+  /** Moves a Note, file or folder to the Recycle Bin or Trash. Ask the DM first with the app's own dialog. */
+  trashNote(path: string): Promise<NotesResponse>
+  /** Watches one Note (the open one) for changes on disk, replacing the last watched one; null stops watching. */
+  watchNote(path: string | null): Promise<NotesResponse>
+  /** The watched Note's text after it changed on disk, by this app or another (Obsidian). */
+  onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
   /** A Map Piece image of the open Project, by the id a Map Piece in either screen's model names. */
@@ -296,6 +326,17 @@ export const IPC = {
   importOpen5eDocument: 'library:open5e-import',
   cancelOpen5eImport: 'library:open5e-cancel',
   open5eProgress: 'library:open5e-progress',
+  chooseNotesFolder: 'notes:choose-folder',
+  listNotes: 'notes:list',
+  readNote: 'notes:read',
+  readNoteFile: 'notes:read-file',
+  writeNote: 'notes:write',
+  createNote: 'notes:create-note',
+  createNoteFolder: 'notes:create-folder',
+  moveNote: 'notes:move',
+  trashNote: 'notes:trash',
+  watchNote: 'notes:watch',
+  noteChanged: 'notes:changed',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',

@@ -156,6 +156,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   fitPlayerViewportToMap: { undo: 'none' },
   setDisplay: { undo: 'none' },
   setGridOverlay: { undo: 'none' },
+  setNotesFolder: { undo: 'none' },
   addRecentSpell: { undo: 'none' },
   setBackdropColour: { undo: 'openMap' },
   resetBackdropColour: { undo: 'openMap' },
@@ -235,6 +236,7 @@ export class Session {
   }
 
   private projectName = 'Untitled'
+  private notesFolder: string | null = null
   /**
    * Map Piece images by id, a content hash, for every Map. Kept out of PrepState so undo never copies image bytes;
    * only ever added to while the Project is open, so undo and Revert can always bring back a removed Map Piece or Map.
@@ -485,6 +487,7 @@ export class Session {
     if (this.shownMapId !== null && !mapLive[this.shownMapId]) mapLive[this.shownMapId] = saved(this.shownMapId, undefined)
     const state: SavedState = {
       projectName: this.projectName,
+      notesFolder: this.notesFolder,
       prep: this.prep,
       mapLive,
       openMapId: this.openMapId,
@@ -545,6 +548,7 @@ export class Session {
     }
     for (const map of [...state.prep.maps, ...sents]) if (map.fogEdge !== undefined) map.fogEdge = storedFogEdge(map.fogEdge)
     session.projectName = state.projectName
+    session.notesFolder = state.notesFolder
     session.prep = state.prep
     session.openMapId = state.prep.maps.some((m) => m.id === state.openMapId) ? state.openMapId : state.prep.maps[0].id
     session.shownMapId = state.shownMapId
@@ -914,6 +918,9 @@ export class Session {
         this.centreViewportOn({ x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 })
         return {}
       }
+      case 'setNotesFolder':
+        this.notesFolder = command.path
+        return {}
       case 'setDisplay': {
         const next = { ...this.display }
         if (command.diagonalCm !== undefined) next.diagonalCm = command.diagonalCm
@@ -1136,6 +1143,7 @@ export class Session {
     const seen = new Set(this.pingsPlayersSee().map((p) => p.id))
     return {
       projectName: this.projectName,
+      notesFolder: this.notesFolder,
       maps: this.hasMaps() ? this.prep.maps.map((m) => this.mapTab(m)) : [],
       openMapId: this.hasMaps() ? this.openMapId : null,
       shownMapId: this.shownMapId,

@@ -1,8 +1,8 @@
 /// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname } from 'node:path'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
 import {
   IPC,
@@ -15,6 +15,7 @@ import {
   type LibraryFilesImportResponse,
   type LibraryImportResponse,
   type LibraryResponse,
+  type NotesResponse,
   type Open5eDocumentsResponse,
   type Open5eProgressEvent,
   type PickedBytesResponse,
@@ -32,6 +33,7 @@ import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } 
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { NotesStore } from './notesStore'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
@@ -163,6 +165,7 @@ function replaceSession(next: Session, path: string | null) {
   autosaver.flush()
   session = next
   filePath = path
+  watchNote(null)
   recoveryFile = null
   if (path) rememberProject(path)
   syncDisplayResolution()
@@ -461,7 +464,9 @@ function registerIpc() {
     ipcMain.handle(
       channel,
       respond(async () => {
-        replaceSession(next(), null)
+        const project = next()
+        project.dispatch({ type: 'setNotesFolder', path: settings.lastNotesFolder })
+        replaceSession(project, null)
         return { ok: true, result: {} }
       }),
     )
@@ -638,6 +643,77 @@ async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<B
   } catch (error) {
     return { ok: false, error: (error as Error).message }
   }
+}
+
+let notes: NotesStore | null = null
+let stopWatchingNote: (() => void) | null = null
+
+/** The store for the open Project's Notes folder (#272); refuses when none is picked or it is gone. */
+function notesStore(): NotesStore {
+  const folder = session.dmModel().notesFolder
+  if (!folder) throw new Error('Pick a Notes folder first')
+  if (!existsSync(folder)) throw new Error(`The Notes folder ${folder} is missing`)
+  if (notes?.folder !== folder) notes = new NotesStore(folder, (path) => shell.trashItem(path))
+  return notes
+}
+
+function watchNote(path: string | null) {
+  stopWatchingNote?.()
+  stopWatchingNote = path === null ? null : notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text }))
+}
+
+function registerNotesIpc() {
+  const handle = <A extends unknown[], T>(channel: string, run: (...args: A) => T | Promise<T>) =>
+    ipcMain.handle(channel, async (_event, ...args): Promise<NotesResponse<T>> => {
+      try {
+        return { ok: true, value: await run(...(args as A)) }
+      } catch (error) {
+        return { ok: false, error: (error as Error).message }
+      }
+    })
+  handle(IPC.chooseNotesFolder, async () => {
+    const picked = await dialog.showOpenDialog(dmWindow!, {
+      title: 'Choose Notes folder',
+      defaultPath: session.dmModel().notesFolder ?? settings.lastNotesFolder ?? undefined,
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    const folder = picked.canceled ? null : (picked.filePaths[0] ?? null)
+    if (folder) {
+      watchNote(null)
+      session.dispatch({ type: 'setNotesFolder', path: folder })
+      settings.lastNotesFolder = folder
+      writeSettings(settingsPath(), settings)
+      changed()
+    }
+    return folder
+  })
+  handle(IPC.listNotes, () => notesStore().list())
+  handle(IPC.readNote, (path: string) => notesStore().read(path))
+  handle(IPC.readNoteFile, (path: string) => notesStore().readBytes(path))
+  handle(IPC.writeNote, (path: string, text: string) => {
+    notesStore().write(path, text)
+    return null
+  })
+  handle(IPC.createNote, (path: string, text?: string) => {
+    notesStore().createNote(path, text)
+    return null
+  })
+  handle(IPC.createNoteFolder, (path: string) => {
+    notesStore().createFolder(path)
+    return null
+  })
+  handle(IPC.moveNote, (from: string, to: string) => {
+    notesStore().move(from, to)
+    return null
+  })
+  handle(IPC.trashNote, async (path: string) => {
+    await notesStore().trash(path)
+    return null
+  })
+  handle(IPC.watchNote, (path: string | null) => {
+    watchNote(path)
+    return null
+  })
 }
 
 function registerLibraryIpc() {
@@ -833,6 +909,7 @@ app.whenReady().then(() => {
   takeInLibrary(session)
   registerIpc()
   registerLibraryIpc()
+  registerNotesIpc()
   registerOpen5eIpc()
   createDmWindow()
   placePlayerScreen()

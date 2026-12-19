@@ -1,0 +1,135 @@
+/**
+ * Links between files in a Notes folder: Obsidian wikilinks (`[[Note]]`, `[[Note#Heading]]`, `[[Note|text]]`,
+ * `![[image.png]]`) and Markdown links (`[text](Folder/Note.md)`). Paths are relative to the Notes folder, with `/`.
+ * Shared by the main-process store (rewriting links on a move) and the reader (following them).
+ */
+
+export interface NoteLink {
+  kind: 'wiki' | 'markdown'
+  /** `![[…]]` or `![…](…)`: shows the target in place. */
+  embed: boolean
+  /** The file part as written (Markdown links URL-decoded); empty for a heading in the same Note. */
+  target: string
+  heading?: string
+  /** The text shown: a wikilink's `|text`, or a Markdown link's `[text]`. */
+  alias?: string
+  /** The whole link as it stands in the Note, and where it starts. */
+  text: string
+  start: number
+}
+
+// shortcut: links inside code blocks and `<…>` Markdown destinations are not told apart; handle them if a DM hits one.
+const LINK = /(!?)\[\[([^\]]*?)\]\]|(!?)\[([^\]]*)\]\(([^)\s]*)\)/g
+
+function decode(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+function splitHeading(target: string): { target: string; heading?: string } {
+  const hash = target.indexOf('#')
+  return hash < 0 ? { target } : { target: target.slice(0, hash), heading: target.slice(hash + 1) }
+}
+
+export function parseLinks(markdown: string): NoteLink[] {
+  const links: NoteLink[] = []
+  for (const m of markdown.matchAll(LINK)) {
+    const base = { text: m[0], start: m.index }
+    if (m[2] !== undefined) {
+      const bar = m[2].indexOf('|')
+      const { target, heading } = splitHeading(bar < 0 ? m[2] : m[2].slice(0, bar))
+      links.push({ kind: 'wiki', embed: m[1] === '!', target, ...(heading !== undefined ? { heading } : {}), ...(bar < 0 ? {} : { alias: m[2].slice(bar + 1) }), ...base })
+    } else {
+      // A web or other scheme link (https:, obsidian:, mailto:) is not a file in the folder.
+      if (/^[a-z][a-z0-9+.-]*:/i.test(m[5])) continue
+      const { target, heading } = splitHeading(m[5])
+      links.push({ kind: 'markdown', embed: m[3] === '!', target: decode(target), ...(heading !== undefined ? { heading: decode(heading) } : {}), alias: m[4], ...base })
+    }
+  }
+  return links
+}
+
+const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
+const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+
+/** Joins and normalises `.` and `..`; null when the path climbs out of the Notes folder. */
+function joinPath(folder: string, target: string): string | null {
+  const parts: string[] = []
+  for (const part of (target.startsWith('/') ? target : folder + target).split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') {
+      if (!parts.length) return null
+      parts.pop()
+    } else parts.push(part)
+  }
+  return parts.join('/')
+}
+
+function relativePath(fromFolder: string, to: string): string {
+  const from = fromFolder.split('/').filter(Boolean)
+  const parts = to.split('/')
+  let same = 0
+  while (same < from.length && same < parts.length - 1 && from[same] === parts[same]) same++
+  return [...from.slice(same).map(() => '..'), ...parts.slice(same)].join('/')
+}
+
+/** The file a link points at, from the Note at `fromPath`, among `paths` (every file in the folder); null if missing. */
+export function resolveLink(link: Pick<NoteLink, 'kind' | 'target'>, fromPath: string, paths: readonly string[]): string | null {
+  if (!link.target) return fromPath
+  const lower = paths.map((p) => p.toLowerCase())
+  if (link.kind === 'markdown') {
+    for (const candidate of [joinPath(folderOf(fromPath), link.target), joinPath('', link.target)]) {
+      const at = candidate === null ? -1 : lower.indexOf(candidate.toLowerCase())
+      if (at >= 0) return paths[at]
+    }
+    return null
+  }
+  // Obsidian matches names without case, takes a Note before a file of the same name, and accepts the end of a path.
+  for (const wanted of [`${link.target}.md`, link.target].map((t) => t.toLowerCase().replace(/^\/+/, ''))) {
+    const matches = paths.filter((_, i) => lower[i] === wanted || lower[i].endsWith(`/${wanted}`))
+    if (!matches.length) continue
+    const exact = matches.find((p) => p.toLowerCase() === wanted)
+    if (exact) return exact
+    const nextTo = matches.find((p) => folderOf(p) === folderOf(fromPath))
+    if (nextTo) return nextTo
+    return matches.reduce((a, b) => (b.split('/').length < a.split('/').length || (b.split('/').length === a.split('/').length && b.length < a.length) ? b : a))
+  }
+  return null
+}
+
+/**
+ * The Note at `fromPath` with its links rewritten after the files in `moves` (old path to new path) moved, including
+ * this Note itself. `paths` are every file before the move. Links to files that did not move, and missing targets,
+ * stay as written.
+ */
+export function rewriteLinks(markdown: string, fromPath: string, paths: readonly string[], moves: ReadonlyMap<string, string>): string {
+  const after = paths.map((p) => moves.get(p) ?? p)
+  const newFrom = moves.get(fromPath) ?? fromPath
+  let out = markdown
+  for (const link of parseLinks(markdown).reverse()) {
+    if (!link.target) continue
+    const old = resolveLink(link, fromPath, paths)
+    if (old === null) continue
+    const moved = moves.get(old) ?? old
+    const heading = link.heading !== undefined ? `#${link.heading}` : ''
+    const bang = link.embed ? '!' : ''
+    let replacement: string
+    if (link.kind === 'wiki') {
+      if (moved === old) continue
+      const written = link.target.toLowerCase().endsWith('.md') ? moved : moved.replace(/\.md$/i, '')
+      const byName = nameOf(written)
+      const target = !link.target.includes('/') && resolveLink({ kind: 'wiki', target: byName }, newFrom, after) === moved ? byName : written
+      replacement = `${bang}[[${target}${heading}${link.alias !== undefined ? `|${link.alias}` : ''}]]`
+    } else {
+      const relative = joinPath(folderOf(fromPath), link.target) === old
+      const target = relative ? relativePath(folderOf(newFrom), moved) : moved
+      if (target === link.target) continue
+      replacement = `${bang}[${link.alias}](${target.replace(/ /g, '%20')}${heading.replace(/ /g, '%20')})`
+    }
+    out = out.slice(0, link.start) + replacement + out.slice(link.start + link.text.length)
+  }
+  return out
+}

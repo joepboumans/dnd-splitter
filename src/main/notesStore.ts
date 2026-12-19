@@ -1,0 +1,121 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { rewriteLinks } from '../core/noteLinks'
+import type { NoteEntry } from '../shared/api'
+import { writeFileAtomic } from './projectStore'
+
+/**
+ * The files of one Notes folder (#272). Every path is relative to the folder, with `/`; a path that resolves outside
+ * it, or to the folder itself, is refused.
+ */
+export class NotesStore {
+  constructor(
+    readonly folder: string,
+    /** Moves a file to the system Trash: `shell.trashItem` in the app. */
+    private readonly trashItem: (absolutePath: string) => Promise<void>,
+  ) {}
+
+  // shortcut: a lexical check, so a symlink inside the folder can still point out of it; check realpath if that matters.
+  private inside(path: string): string {
+    const absolute = resolve(this.folder, path)
+    const rel = relative(this.folder, absolute)
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new Error(`${path || 'That'} is outside the Notes folder`)
+    return absolute
+  }
+
+  /** Every file and folder, depth first, each folder's entries sorted by name; hidden ones (`.obsidian`, `.trash`) are left out. */
+  list(): NoteEntry[] {
+    const entries: NoteEntry[] = []
+    const walk = (folder: string, prefix: string) => {
+      const children = readdirSync(folder, { withFileTypes: true })
+        .filter((d) => !d.name.startsWith('.'))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+      for (const child of children) {
+        const path = prefix + child.name
+        entries.push({ path, folder: child.isDirectory() })
+        if (child.isDirectory()) walk(resolve(folder, child.name), `${path}/`)
+      }
+    }
+    walk(this.folder, '')
+    return entries
+  }
+
+  read(path: string): string {
+    return readFileSync(this.inside(path), 'utf8')
+  }
+
+  /** A file's bytes, for images a Note shows. */
+  readBytes(path: string): Uint8Array {
+    return new Uint8Array(readFileSync(this.inside(path)))
+  }
+
+  write(path: string, text: string) {
+    writeFileAtomic(this.inside(path), new TextEncoder().encode(text))
+  }
+
+  createNote(path: string, text = '') {
+    const absolute = this.inside(path)
+    mkdirSync(dirname(absolute), { recursive: true })
+    try {
+      writeFileSync(absolute, text, { flag: 'wx' })
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new Error(`${path} already exists`, { cause: error })
+      throw error
+    }
+  }
+
+  createFolder(path: string) {
+    const absolute = this.inside(path)
+    if (existsSync(absolute)) throw new Error(`${path} already exists`)
+    mkdirSync(absolute, { recursive: true })
+  }
+
+  /** Renames or moves a Note, file or folder, then rewrites the links to what moved in every Note. */
+  move(from: string, to: string) {
+    const source = this.inside(from)
+    const target = this.inside(to)
+    if (existsSync(target)) throw new Error(`${to} already exists`)
+    const before = this.list()
+      .filter((e) => !e.folder)
+      .map((e) => e.path)
+    const moves = new Map<string, string>()
+    for (const path of before) {
+      if (path === from) moves.set(path, to)
+      else if (path.startsWith(`${from}/`)) moves.set(path, to + path.slice(from.length))
+    }
+    mkdirSync(dirname(target), { recursive: true })
+    renameSync(source, target)
+    for (const path of before.filter((p) => p.toLowerCase().endsWith('.md'))) {
+      const now = moves.get(path) ?? path
+      const text = this.read(now)
+      const rewritten = rewriteLinks(text, path, before, moves)
+      if (rewritten !== text) this.write(now, rewritten)
+    }
+  }
+
+  /** Moves a Note, file or folder to the system Trash. */
+  trash(path: string): Promise<void> {
+    return this.trashItem(this.inside(path))
+  }
+
+  /** Calls `changed` with the Note's text whenever it changes on disk, by this app or another (Obsidian); returns a stop function. */
+  watch(path: string, changed: (text: string) => void): () => void {
+    const absolute = this.inside(path)
+    // Polling, because editors save by replacing the file, which a native watcher on the file loses track of. Our own
+    // poll, not fs.watchFile, whose first look is late: a change before it would never count.
+    // Size and inode too: mtime ticks coarsely, and a save that replaces the file gives it a new inode.
+    const stamp = () => {
+      const s = statSync(absolute, { throwIfNoEntry: false })
+      return s && `${s.mtimeMs}:${s.size}:${s.ino}`
+    }
+    let seen = stamp()
+    const timer = setInterval(() => {
+      const now = stamp()
+      if (!now || now === seen) return
+      seen = now
+      changed(readFileSync(absolute, 'utf8'))
+    }, 300)
+    timer.unref()
+    return () => clearInterval(timer)
+  }
+}

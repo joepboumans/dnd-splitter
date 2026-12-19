@@ -243,6 +243,8 @@ export interface SavedMapLive {
 /** The JSON part of a `.dndsplit` file (format 18, ADR-0029). */
 export interface SavedState {
   projectName: string
+  /** The Project's Notes folder, an absolute path, or null (format 21, #272). */
+  notesFolder: string | null
   prep: PrepState
   /** Each Map's state outside undo, by Map id: every Map in `prep`, and the shown Map even when deleted. */
   mapLive: Record<string, SavedMapLive>

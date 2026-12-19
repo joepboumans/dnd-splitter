@@ -252,6 +252,8 @@ export type Command =
   | { type: 'fitPlayerViewportToMap' }
   | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize; conditionIconSize?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
+  /** Sets the Project's Notes folder (#272), an absolute path, or none. Not undoable, like the Player Display settings. */
+  | { type: 'setNotesFolder'; path: string | null }
   /**
    * A Spell was placed from the Spell search (ADR-0022): it goes first in the Project's Recent Spells, which keep the
    * ten most recent, each name once. Not an undo step.
@@ -830,6 +832,8 @@ export interface MapTabView {
 
 export interface DmScreenModel {
   projectName: string
+  /** The Project's Notes folder (#272), an absolute path, or null when none is picked. */
+  notesFolder: string | null
   /** The Project's Maps in order; empty before the first Map is imported. */
   maps: MapTabView[]
   /** The Map the DM Screen shows and edits (`map`), or null before the first Map is imported. */
