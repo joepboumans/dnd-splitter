@@ -1,5 +1,6 @@
 import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
+import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
 import { Session, usableResolution, type Command } from '../core'
 import {
@@ -28,6 +29,7 @@ import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } 
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
@@ -78,6 +80,8 @@ function savePath(): string {
   return recoveryFile
 }
 const settingsPath = () => userDataFile('settings.json')
+
+const updates = new Updates(autoUpdater, () => sendStatus())
 
 const autosaver = new Autosaver(() => saveNow(), AUTOSAVE_DELAY_MS)
 
@@ -136,6 +140,8 @@ function status(): AppStatus {
     diagonalUnit: settings.diagonalUnit,
     panelWidths: settings.panelWidths,
     appearance: settings.appearance,
+    checkForUpdates: settings.checkForUpdates,
+    updateReady: updates.readyVersion,
   }
 }
 
@@ -494,6 +500,16 @@ function registerIpc() {
     sendStatus()
   })
 
+  ipcMain.handle(IPC.setCheckForUpdates, (_event, on: unknown) => {
+    settings.checkForUpdates = on === true
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
+
+  ipcMain.handle(IPC.checkForUpdates, () => updates.check())
+
+  ipcMain.handle(IPC.restartToInstall, () => updates.restart())
+
   ipcMain.handle(IPC.exportTheme, async (_event, theme: Theme): Promise<ThemeExportResponse> => {
     try {
       const target = await dialog.showSaveDialog(dmWindow!, {
@@ -784,6 +800,7 @@ app.whenReady().then(() => {
   registerOpen5eIpc()
   createDmWindow()
   placePlayerScreen()
+  updates.start(settings.checkForUpdates)
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(event as 'display-added', () => {
       const stillThere = screen.getAllDisplays().some((d) => d.id === playerDisplayId)

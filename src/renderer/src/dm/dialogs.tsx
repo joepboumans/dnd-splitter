@@ -145,6 +145,20 @@ export function FileDialog({
           Appearance…
         </button>
       </div>
+      <div className="field">
+        <span>Updates</span>
+        <button
+          className="toggle"
+          aria-pressed={status?.checkForUpdates ?? true}
+          title="Look for a newer version when the app starts; it downloads in the background and installs when you quit"
+          onClick={() => void api.setCheckForUpdates(!(status?.checkForUpdates ?? true))}
+        >
+          Check for updates
+        </button>
+        <button onClick={() => void api.checkForUpdates()} title="Look for a newer version now">
+          Check now
+        </button>
+      </div>
     </Dialog>
   )
 }

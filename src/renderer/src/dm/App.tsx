@@ -828,6 +828,14 @@ export function App() {
         />
       )}
       {tokenMenu && model && <TokenMenu state={tokenMenu} model={model} dispatch={dispatch} onClose={() => setTokenMenu(null)} />}
+      {status?.updateReady && (
+        <div className="update-notice" role="status">
+          Update ready: restart to install
+          <button onClick={() => void api.restartToInstall()} title={`Quit, install version ${status.updateReady} and open the app again`}>
+            Restart now
+          </button>
+        </div>
+      )}
       {error && (
         <div className="toast" role="alert" onClick={() => setError(null)}>
           {error}
