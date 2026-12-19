@@ -211,6 +211,12 @@ _Avoid_: Custom effect, preset, template
 A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Player Screen as it happens, without a Send, so players can watch it being placed.
 _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 
+**Marker Texture**:
+The animated texture drawn as an Effect Marker's outline, on both screens, while Animations are on: the one its Spell
+has, else the one for its damage type, else none (a plain line). The DM sets one per damage type in the Library and can
+give a Spell its own. When placed, the marker grows from its origin to full size.
+_Avoid_: Spell effect, animation, skin
+
 **Origin**:
 The point an Effect Marker is measured from: the centre of a sphere, the tip of a cone, the start of a line, the face-centre of a cube.
 _Avoid_: Anchor, pivot
