@@ -45,8 +45,9 @@ flowchart LR
 
   subgraph local["Local storage (userData and chosen folders)"]
     projectFiles["Project files<br/>.dndsplit: one or more Maps (Areas, Tokens,<br/>each Map's last Send), Combat, PCs,<br/>no Undo history"]
-    settings["settings.json<br/>last Project, Player Display,<br/>panel widths, Library folder"]
+    settings["settings.json<br/>last Project, Player Display,<br/>panel widths, Library folder,<br/>last Notes folder"]
     libraryFolder["Library folder<br/>library.json + images/"]
+    notesFolder["Notes folder<br/>Markdown Notes, images<br/>(an Obsidian vault works)"]
     importFiles["Files the DM imports<br/>map images, .dd2vtt,<br/>5etools, Open5e, Improved Initiative"]
   end
 
@@ -64,6 +65,7 @@ flowchart LR
   app <-->|read and write| projectFiles
   app <-->|read and write| settings
   app <-->|"read Library, store images,<br/>take in a Project's Custom Conditions"| libraryFolder
+  app <-->|"list, read, write, move, trash Notes;<br/>watch the open Note;<br/>Open in Obsidian (obsidian://)"| notesFolder
   importFiles -->|"import Maps, Map Pieces<br/>or Library entries"| app
   app <-->|"HTTPS when downloading an Open5e<br/>document's creatures or spells"| open5e
 ```
@@ -86,6 +88,7 @@ flowchart TB
     mainIndex["index.ts<br/>app lifecycle, windows, IPC handlers,<br/>broadcast, autosave wiring"]
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
     libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions"]
+    notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>Trash, watch the open Note"]
     displayParts["displays.ts, identify.ts<br/>Player Display choice, physical resolution"]
     updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
   end
@@ -104,7 +107,7 @@ flowchart TB
   subgraph dm["DM renderer (src/renderer/src/dm)"]
     dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
-    dmPanels["panels, Library drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
+    dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
@@ -114,13 +117,13 @@ flowchart TB
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring"]
+    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring,<br/>Handout HTML sanitizer"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas<br/>handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks"]
   end
 
   dmMain --> dmMap
@@ -142,6 +145,7 @@ flowchart TB
   mainIndex --> session
   mainIndex --> projectStore
   mainIndex --> libraryStore
+  mainIndex --> notesStore
   mainIndex --> displayParts
   mainIndex --> updatesPart
   mainIndex --> api
@@ -151,6 +155,9 @@ flowchart TB
   projectStore --> sharedParts
   libraryStore --> domain
   libraryStore --> api
+  notesStore --> domain
+  notesStore --> api
+  notesStore --> projectStore
   displayParts --> domain
 
   dmMain --> types
@@ -212,13 +219,13 @@ flowchart LR
   files[("Project file / recovery file")]
 
   ui --> dmApi --> invoke --> handlers
-  playerUi -->|mapImage, tokenImage, conditionIcon, ready| invoke
+  playerUi -->|mapImage, tokenImage, conditionIcon, handoutImage, ready| invoke
   handlers -->|"dm:dispatch<br/>(send refused while the Player Screen is Hidden)"| dispatcher
   dispatcher --> prep
   dispatcher -->|send| sent
   dispatcher -->|"every other command"| changed
   dispatcher -->|"showInProgressEffectMarker"| playerOnly["sendPlayerModel() only<br/>no autosave, no DM model"]
-  dispatcher -->|"provideMapPixels, ping<br/>no autosave"| broadcast
+  dispatcher -->|"provideMapPixels, ping,<br/>showHandout, hideHandout, setHandoutLayout<br/>no autosave"| broadcast
   playerOnly --> receive
   changed --> autosaver --> files
   changed --> broadcast
@@ -231,7 +238,7 @@ flowchart LR
   invoke -->|"app:ready"| handlers
   handlers -->|"on ready: broadcast"| broadcast
 
-  handlers -->|"map:image, token:image, condition:icon"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>BytesResponse"]
+  handlers -->|"map:image, token:image, condition:icon, handout:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>Session.handoutImageBytes()<br/>BytesResponse"]
   bytes --> ui
   bytes --> playerUi
 
@@ -241,6 +248,8 @@ flowchart LR
   themeNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
+  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:move, notes:trash, notes:watch,<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:changed is a main-to-renderer event with the watched Note's new text.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal."]
+  notesNote -.-> handlers
 ```
 
 Each kind of command takes its own path:
@@ -253,11 +262,17 @@ Each kind of command takes its own path:
 | Live Effect Marker | `showInProgressEffectMarker` | Player model only, at pointer rate | Neither saved nor undoable while dragging. |
 | Committed Effect Marker | `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` | Immediate, through `broadcast`, for markers on the shown Map only | Autosaved and undoable. |
 | Ping | `ping` | Immediate, through `broadcast`, where players could see a Token there | Neither saved nor undoable; it runs out after 2.5 s. |
+| Handout | `showHandout`, `hideHandout`, `setHandoutLayout` | Immediate, through `broadcast`: one image or rendered Note over the Map, its images fetched by `handout:image` | Neither saved nor undoable; it ends on Hide or when the app closes. |
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
+| Notes folder | `setNotesFolder` | Unchanged | Autosaved in the Project; not undoable. |
 | Revert | `revert` | DM Screen matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
 
-`provideMapPixels` and `ping` broadcast models without scheduling an autosave, because neither is Project data. With
+`provideMapPixels`, `ping` and the Handout commands broadcast models without scheduling an autosave, because none is
+Project data. A Handout (#273) is built on the DM Screen: the main process reads the image or Note through
+`notes:read` and `notes:read-file`, the DM Screen renders the Note and cuts it down to plain formatting, and
+`showHandout` carries that HTML and the image bytes, never paths. The Player Screen cuts the HTML down again before
+showing it. With
 `provideMapPixels` the DM Screen hands the Session a small decoded copy of a Map Piece image so it can sample the
 Backdrop colour.
 
@@ -266,13 +281,13 @@ The three pushes:
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
-| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; `null` means black. | Player Screen via `model:player`. |
+| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Handout up and the live display; `null` means black. | Player Screen via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
 
 ### Send vs live
 
 The central rule: the Player Screen follows the last Send (ADR-0006), except Effect Markers (ADR-0008), Combat
-(ADR-0013), Pings and the physical display settings, which are live. Players see one Map, the shown Map: the one last
+(ADR-0013), Pings, the Handout and the physical display settings, which are live. Players see one Map, the shown Map: the one last
 Sent. The DM edits the open Map, which may be another (ADR-0029); then players see no Pings.
 
 ```mermaid
@@ -625,7 +640,7 @@ only stateful object.
   `session/combatViews.ts`; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
-  `libraryLairActions`, `open5eWeb` and `tableScale` directly; renderers
+  `libraryLairActions`, `noteLinks`, `open5eWeb` and `tableScale` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -636,6 +651,7 @@ place that constructs a `Session`. It marshals between core and the renderers th
 
 - **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions),
+  `notesStore.ts` (the Notes folder: files, link rewrites on move with `core/noteLinks.ts`, Trash, watching a Note),
   `displays.ts`, `identify.ts` and `updates.ts` (electron-updater behind a small seam).
 - **Imports:** core, shared. **Imported by:** nothing.
 

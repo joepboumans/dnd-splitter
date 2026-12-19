@@ -1,9 +1,9 @@
 /// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname } from 'node:path'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
-import { Session, usableResolution, type Command } from '../core'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
+import { Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
 import {
   IPC,
   type AppStatus,
@@ -15,6 +15,7 @@ import {
   type LibraryFilesImportResponse,
   type LibraryImportResponse,
   type LibraryResponse,
+  type NotesResponse,
   type Open5eDocumentsResponse,
   type Open5eProgressEvent,
   type PickedBytesResponse,
@@ -32,6 +33,7 @@ import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } 
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { NotesStore } from './notesStore'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
@@ -115,7 +117,7 @@ function broadcast() {
 
 function sendPlayerModel() {
   if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.webContents.send(IPC.playerModel, session.playerModel())
+    playerWindow.webContents.send(IPC.playerModel, session.playerModel(), session.playerHandout())
   }
 }
 
@@ -163,6 +165,7 @@ function replaceSession(next: Session, path: string | null) {
   autosaver.flush()
   session = next
   filePath = path
+  watchNote(null)
   recoveryFile = null
   if (path) rememberProject(path)
   syncDisplayResolution()
@@ -367,9 +370,7 @@ function registerIpc() {
       // An in-progress Effect Marker only changes what players see: nothing to save, and the DM Screen draws its
       // own, so at pointer rate only the Player Screen is updated.
       if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
-      // The Map pixels are not a change to the Project; a Backdrop colour sampled from them is saved with the next one.
-      // Nor is a Ping, which is never saved: both screens update, with nothing to autosave.
-      else if (command.type === 'provideMapPixels' || command.type === 'ping') broadcast()
+      else if (UNSAVED_COMMANDS.has(command.type)) broadcast()
       else changed()
       return { ok: true, result }
     } catch (error) {
@@ -388,7 +389,7 @@ function registerIpc() {
           { name: 'All files', extensions: ['*'] },
         ],
       })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: { canceled: true } }
       const source = picked.filePaths[0]
       const bytes = new Uint8Array(readFileSync(source))
       const name = basename(source, extname(source))
@@ -400,6 +401,7 @@ function registerIpc() {
         return { ok: true, result }
       }
       const next = session.emptyProject()
+      next.dispatch({ type: 'setNotesFolder', path: settings.lastNotesFolder })
       next.dispatch(
         extname(source).toLowerCase() === '.dd2vtt' ? { type: 'importDd2vtt', bytes, name } : { type: 'importImageMap', bytes, name },
       )
@@ -443,7 +445,7 @@ function registerIpc() {
         properties: ['openFile'],
         filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
       })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: { canceled: true } }
       const path = picked.filePaths[0]
       const opened = Session.load(new Uint8Array(readFileSync(path)))
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
@@ -461,7 +463,9 @@ function registerIpc() {
     ipcMain.handle(
       channel,
       respond(async () => {
-        replaceSession(next(), null)
+        const project = next()
+        project.dispatch({ type: 'setNotesFolder', path: settings.lastNotesFolder })
+        replaceSession(project, null)
         return { ok: true, result: {} }
       }),
     )
@@ -640,6 +644,84 @@ async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<B
   }
 }
 
+let notes: NotesStore | null = null
+let stopWatchingNote: (() => void) | null = null
+
+/** The store for the open Project's Notes folder (#272); refuses when none is picked or it is gone. */
+function notesStore(): NotesStore {
+  const folder = session.dmModel().notesFolder
+  if (!folder) throw new Error('Pick a Notes folder first')
+  if (!existsSync(folder)) throw new Error(`The Notes folder ${folder} is missing`)
+  if (notes?.folder !== folder) notes = new NotesStore(folder, (path) => shell.trashItem(path))
+  return notes
+}
+
+function watchNote(path: string | null) {
+  stopWatchingNote?.()
+  stopWatchingNote = path === null ? null : notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text }))
+}
+
+function registerNotesIpc() {
+  const handle = <A extends unknown[], T>(channel: string, run: (...args: A) => T | Promise<T>) =>
+    ipcMain.handle(channel, async (_event, ...args): Promise<NotesResponse<T>> => {
+      try {
+        return { ok: true, value: await run(...(args as A)) }
+      } catch (error) {
+        return { ok: false, error: (error as Error).message }
+      }
+    })
+  handle(IPC.chooseNotesFolder, async () => {
+    const picked = await dialog.showOpenDialog(dmWindow!, {
+      title: 'Choose Notes folder',
+      defaultPath: session.dmModel().notesFolder ?? settings.lastNotesFolder ?? undefined,
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    const folder = picked.canceled ? null : (picked.filePaths[0] ?? null)
+    if (folder) {
+      watchNote(null)
+      session.dispatch({ type: 'setNotesFolder', path: folder })
+      settings.lastNotesFolder = folder
+      writeSettings(settingsPath(), settings)
+      changed()
+    }
+    return folder
+  })
+  handle(IPC.listNotes, () => notesStore().list())
+  handle(IPC.readNote, (path: string) => notesStore().read(path))
+  handle(IPC.readNoteFile, (path: string) => notesStore().readBytes(path))
+  handle(IPC.writeNote, (path: string, text: string) => {
+    notesStore().write(path, text)
+    return null
+  })
+  handle(IPC.createNote, (path: string, text?: string) => {
+    notesStore().createNote(path, text)
+    return null
+  })
+  handle(IPC.createNoteFolder, (path: string) => {
+    notesStore().createFolder(path)
+    return null
+  })
+  handle(IPC.moveNote, (from: string, to: string) => {
+    notesStore().move(from, to)
+    return null
+  })
+  handle(IPC.trashNote, async (path: string) => {
+    await notesStore().trash(path)
+    return null
+  })
+  handle(IPC.isObsidianVault, () => notesStore().isObsidianVault())
+  handle(IPC.openInObsidian, async (path: string) => {
+    const uri = notesStore().obsidianUri(path)
+    if (!uri) throw new Error('The Notes folder is not an Obsidian vault')
+    await shell.openExternal(uri)
+    return null
+  })
+  handle(IPC.watchNote, (path: string | null) => {
+    watchNote(path)
+    return null
+  })
+}
+
 function registerLibraryIpc() {
   ipcMain.handle(IPC.loadLibrary, libraryCall(() => ({ ok: true, library: libraryStore().load() })))
 
@@ -673,6 +755,13 @@ function registerLibraryIpc() {
     bytesCall(() => {
       const bytes = session.tokenImageBytes(imageId)
       if (!bytes) throw new Error(`No Token Image ${imageId} in this Project`)
+      return bytes
+    }),
+  )
+  ipcMain.handle(IPC.handoutImage, (_event, handoutId: string, index: number) =>
+    bytesCall(() => {
+      const bytes = session.handoutImageBytes(handoutId, index)
+      if (!bytes) throw new Error('That Handout is no longer up')
       return bytes
     }),
   )
@@ -833,6 +922,7 @@ app.whenReady().then(() => {
   takeInLibrary(session)
   registerIpc()
   registerLibraryIpc()
+  registerNotesIpc()
   registerOpen5eIpc()
   createDmWindow()
   placePlayerScreen()

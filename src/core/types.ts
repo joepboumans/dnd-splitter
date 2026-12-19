@@ -136,6 +136,12 @@ export interface MapPixels {
   rgba: Uint8Array
 }
 
+/**
+ * Commands that change no Project: the Map pixels (a Backdrop colour sampled from them is saved with the next change), a
+ * Ping and a Handout, which are never saved. Both screens update, with nothing to autosave.
+ */
+export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'showHandout', 'hideHandout', 'setHandoutLayout'])
+
 export type Command =
   | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
   | { type: 'importDd2vtt'; bytes: Uint8Array; name?: string }
@@ -148,6 +154,13 @@ export type Command =
   | { type: 'renameMap'; mapId: string; name: string }
   /** Moves a Map to `toIndex` in the Project's order of Maps. */
   | { type: 'reorderMaps'; mapId: string; toIndex: number }
+  /** Pins a Note (a path in the Notes folder) to a Map, or unpins it (null): opening the Map opens the Note (#295). Undoable. */
+  | { type: 'pinNote'; mapId: string; path: string | null }
+  /**
+   * A Note or folder moved in the Notes folder: Notes pinned at or under `from` follow it to `to`, or are unpinned when it
+   * went to the Trash (null). Not undoable, like the move itself, and applied to the undo history too.
+   */
+  | { type: 'moveNotePins'; from: string; to: string | null }
   /** Deletes a Map with its Tokens and Areas; the last Map stays. Deleting the shown Map takes effect on the next Send. */
   | { type: 'removeMap'; mapId: string }
   /** Makes a Map the open Map, the one the DM Screen shows and edits. Not an edit: never undone, never an Unsent Change. */
@@ -207,6 +220,10 @@ export type Command =
    * `PING_MS`. Never saved and never undone. A new Ping on a Token replaces the one already running on it.
    */
   | { type: 'ping'; target: PingTarget }
+  /** Shows a Handout on the Player Screen at once, replacing the one up (#273). Live, never saved. */
+  | { type: 'showHandout'; handout: HandoutContent }
+  | { type: 'hideHandout' }
+  | { type: 'setHandoutLayout'; layout: HandoutLayout }
   /**
    * Places a Token from a Stat Block (ADR-0010), copying the Stat Block and its Token Image (WebP bytes) into the
    * Project. `at` is snapped to the centre of the Square, or of the 2x2, 3x3 or 4x4 block it covers, unless
@@ -252,6 +269,8 @@ export type Command =
   | { type: 'fitPlayerViewportToMap' }
   | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize; conditionIconSize?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
+  /** Sets the Project's Notes folder (#272), an absolute path, or none. Not undoable, like the Player Display settings. */
+  | { type: 'setNotesFolder'; path: string | null }
   /**
    * A Spell was placed from the Spell search (ADR-0022): it goes first in the Project's Recent Spells, which keep the
    * ten most recent, each name once. Not an undo step.
@@ -770,6 +789,28 @@ export interface PingView {
   startedAt: number
 }
 
+/** A Handout as a centred card, or filling the Player Screen. */
+export type HandoutLayout = 'card' | 'fill'
+
+/**
+ * What a Handout shows (#273), built from the Notes folder: one image (`html` null), or a rendered Note whose images
+ * are `<img data-image="i">`, `i` indexing `images`. Never file paths.
+ */
+export interface HandoutContent {
+  /** The file name, for the DM Screen. */
+  name: string
+  html: string | null
+  images: Uint8Array[]
+}
+
+/** The Handout up on the Player Screen; its image bytes come by `id` and index (`handoutImage`). */
+export interface HandoutView {
+  id: string
+  layout: HandoutLayout
+  html: string | null
+  images: number
+}
+
 export interface PlayerScreenModel {
   map: MapInfo | null
   calibration: Calibration
@@ -826,10 +867,14 @@ export interface MapTabView {
   tokenCount: number
   areaCount: number
   inCombatCount: number
+  /** The Note pinned to it (#295), a path in the Notes folder, or null. */
+  notePath: string | null
 }
 
 export interface DmScreenModel {
   projectName: string
+  /** The Project's Notes folder (#272), an absolute path, or null when none is picked. */
+  notesFolder: string | null
   /** The Project's Maps in order; empty before the first Map is imported. */
   maps: MapTabView[]
   /** The Map the DM Screen shows and edits (`map`), or null before the first Map is imported. */
@@ -847,6 +892,8 @@ export interface DmScreenModel {
   effectMarkers: EffectMarkerView[]
   /** The running Pings on the open Map, each with whether players see it too (else it is drawn grey). */
   pings: (PingView & { seenByPlayers: boolean })[]
+  /** The Handout up on the Player Screen, or null. */
+  handout: { name: string; layout: HandoutLayout } | null
   viewport: PlayerViewportView
   playerZoom: {
     /** The Player Zoom players see now, or null before the first Send. */

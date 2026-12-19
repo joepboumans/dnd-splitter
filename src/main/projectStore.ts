@@ -66,10 +66,12 @@ export interface Settings {
   tourSeen: boolean
   /** Whether the app checks GitHub Releases for a newer version at start (#281). */
   checkForUpdates: boolean
+  /** The Notes folder last picked (#272), which a new Project starts with; null before the first pick. */
+  lastNotesFolder: string | null
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true, tourSeen: true }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true, tourSeen: true, lastNotesFolder: null }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -88,6 +90,7 @@ export function readSettings(path: string): Settings {
     appearance: usableAppearance(saved.appearance),
     tourSeen: saved.tourSeen !== false,
     checkForUpdates: saved.checkForUpdates !== false,
+    lastNotesFolder: typeof saved.lastNotesFolder === 'string' && saved.lastNotesFolder ? saved.lastNotesFolder : null,
   }
 }
 

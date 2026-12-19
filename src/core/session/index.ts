@@ -17,6 +17,9 @@ import type {
   MapTabView,
   PingTarget,
   PingView,
+  HandoutContent,
+  HandoutLayout,
+  HandoutView,
   PlayerScreenModel,
   PlayerViewportView,
   Point,
@@ -115,6 +118,8 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   addMap: { undo: 'itsMap', endsMarkerDrag: true },
   renameMap: { undo: 'project' },
   reorderMaps: { undo: 'project' },
+  pinNote: { undo: 'project' },
+  moveNotePins: { undo: 'none' },
   removeMap: { undo: 'itsMap', endsMarkerDrag: true },
   openMap: { undo: 'none', endsMarkerDrag: true },
   addMapPiece: { undo: 'openMap' },
@@ -142,6 +147,9 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   removeEffectMarker: { undo: 'itsMap', endsMarkerDrag: true },
   showInProgressEffectMarker: { undo: 'none' },
   ping: { undo: 'none' },
+  showHandout: { undo: 'none' },
+  hideHandout: { undo: 'none' },
+  setHandoutLayout: { undo: 'none' },
   addToken: { undo: 'openMap' },
   moveToken: { undo: 'openMap' },
   moveTokenAlongPath: { undo: 'openMap' },
@@ -156,6 +164,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   fitPlayerViewportToMap: { undo: 'none' },
   setDisplay: { undo: 'none' },
   setGridOverlay: { undo: 'none' },
+  setNotesFolder: { undo: 'none' },
   addRecentSpell: { undo: 'none' },
   setBackdropColour: { undo: 'openMap' },
   resetBackdropColour: { undo: 'openMap' },
@@ -235,6 +244,7 @@ export class Session {
   }
 
   private projectName = 'Untitled'
+  private notesFolder: string | null = null
   /**
    * Map Piece images by id, a content hash, for every Map. Kept out of PrepState so undo never copies image bytes;
    * only ever added to while the Project is open, so undo and Revert can always bring back a removed Map Piece or Map.
@@ -286,6 +296,10 @@ export class Session {
   private recentSpells: string[] = []
   /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
   private readonly pings: PingList
+  /** The Handout up and how it is laid out (#273): like the Pings, kept out of PrepState, undo, Revert and saving. */
+  private handout: (HandoutContent & { id: string }) | null = null
+  private handoutLayout: HandoutLayout = 'card'
+  private handoutCounter = 0
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -343,7 +357,7 @@ export class Session {
   private mapTab(map: MapState): MapTabView {
     const inCombat = new Set(this.prep.combat?.combatants.flatMap((c) => (c.kind === 'monster' ? [c.tokenId] : [])))
     const inCombatCount = map.tokens.filter((t) => inCombat.has(t.id)).length
-    return { id: map.id, name: map.name, tokenCount: map.tokens.length, areaCount: map.areas.length, inCombatCount }
+    return { id: map.id, name: map.name, tokenCount: map.tokens.length, areaCount: map.areas.length, inCombatCount, notePath: map.notePath ?? null }
   }
 
   /** The shown Map, unless the Player Screen is black or the shown Map was deleted since. */
@@ -485,6 +499,7 @@ export class Session {
     if (this.shownMapId !== null && !mapLive[this.shownMapId]) mapLive[this.shownMapId] = saved(this.shownMapId, undefined)
     const state: SavedState = {
       projectName: this.projectName,
+      notesFolder: this.notesFolder,
       prep: this.prep,
       mapLive,
       openMapId: this.openMapId,
@@ -545,6 +560,7 @@ export class Session {
     }
     for (const map of [...state.prep.maps, ...sents]) if (map.fogEdge !== undefined) map.fogEdge = storedFogEdge(map.fogEdge)
     session.projectName = state.projectName
+    session.notesFolder = state.notesFolder
     session.prep = state.prep
     session.openMapId = state.prep.maps.some((m) => m.id === state.openMapId) ? state.openMapId : state.prep.maps[0].id
     session.shownMapId = state.shownMapId
@@ -747,6 +763,22 @@ export class Session {
         this.mapById(command.mapId).name = name
         return {}
       }
+      case 'pinNote': {
+        const map = this.mapById(command.mapId)
+        if (command.path) map.notePath = command.path
+        else delete map.notePath
+        return {}
+      }
+      case 'moveNotePins': {
+        const { from, to } = command
+        // A Set, in case history steps share Map objects: each moves once.
+        for (const map of new Set([this.prep, ...this.undoStack.map((s) => s.prep), ...this.redoStack.map((s) => s.prep)].flatMap((p) => p.maps))) {
+          if (map.notePath !== from && !map.notePath?.startsWith(`${from}/`)) continue
+          if (to === null) delete map.notePath
+          else map.notePath = to + map.notePath.slice(from.length)
+        }
+        return {}
+      }
       case 'reorderMaps': {
         const map = this.mapById(command.mapId)
         if (!Number.isFinite(command.toIndex)) throw new Error('A Map moves to a place in the order')
@@ -886,6 +918,19 @@ export class Session {
       case 'ping':
         this.ping(command.target)
         return {}
+      case 'showHandout': {
+        const { name, html, images } = command.handout
+        if (html === null && images.length !== 1) throw new Error('An image Handout shows one image')
+        this.handout = { id: `handout-${++this.handoutCounter}`, name, html, images: [...images] }
+        return {}
+      }
+      case 'hideHandout':
+        this.handout = null
+        return {}
+      case 'setHandoutLayout':
+        if (!this.handout) throw new Error('No Handout is up')
+        this.handoutLayout = command.layout
+        return {}
       case 'movePlayerViewport':
         this.moveViewportTo(this.squarePosition(toSquares(command.topLeft, this.openMapState.calibration)))
         return {}
@@ -914,6 +959,9 @@ export class Session {
         this.centreViewportOn({ x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 })
         return {}
       }
+      case 'setNotesFolder':
+        this.notesFolder = command.path
+        return {}
       case 'setDisplay': {
         const next = { ...this.display }
         if (command.diagonalCm !== undefined) next.diagonalCm = command.diagonalCm
@@ -1092,6 +1140,16 @@ export class Session {
     }
   }
 
+  /** The Handout up on the Player Screen, or null; live, so it shows before any Send too, over the black screen. */
+  playerHandout(): HandoutView | null {
+    return this.handout && { id: this.handout.id, layout: this.handoutLayout, html: this.handout.html, images: this.handout.images.length }
+  }
+
+  /** An image of the Handout up, by its id and index; undefined once that Handout is hidden or replaced. */
+  handoutImageBytes(handoutId: string, index: number): Uint8Array | undefined {
+    return this.handout?.id === handoutId ? this.handout.images[index] : undefined
+  }
+
   /**
    * The shown Map's current Effect Markers (ADR-0029: no other Map's reach players), or those it had when deleted, with the in-progress one in its
    * place (or added last) while the DM drags on the shown Map, less those hidden from players.
@@ -1136,6 +1194,7 @@ export class Session {
     const seen = new Set(this.pingsPlayersSee().map((p) => p.id))
     return {
       projectName: this.projectName,
+      notesFolder: this.notesFolder,
       maps: this.hasMaps() ? this.prep.maps.map((m) => this.mapTab(m)) : [],
       openMapId: this.hasMaps() ? this.openMapId : null,
       shownMapId: this.shownMapId,
@@ -1147,6 +1206,7 @@ export class Session {
       tokens: this.openMapState.tokens.map((t) => this.tokenView(t)),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
+      handout: this.handout && { name: this.handout.name, layout: this.handoutLayout },
       viewport: this.liveViewportView(),
       playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },

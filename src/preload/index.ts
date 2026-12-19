@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type DndSplitterApi } from '../shared/api'
+import type { HandoutView, PlayerScreenModel } from '../core/types'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const handler = (_event: unknown, value: T) => listener(value)
@@ -46,11 +47,29 @@ const api: DndSplitterApi = {
   cancelOpen5eImport: () => ipcRenderer.invoke(IPC.cancelOpen5eImport),
   onOpen5eProgress: (listener) => subscribe(IPC.open5eProgress, listener),
   onDmModel: (listener) => subscribe(IPC.dmModel, listener),
+  chooseNotesFolder: () => ipcRenderer.invoke(IPC.chooseNotesFolder),
+  listNotes: () => ipcRenderer.invoke(IPC.listNotes),
+  readNote: (path) => ipcRenderer.invoke(IPC.readNote, path),
+  readNoteFile: (path) => ipcRenderer.invoke(IPC.readNoteFile, path),
+  writeNote: (path, text) => ipcRenderer.invoke(IPC.writeNote, path, text),
+  createNote: (path, text) => ipcRenderer.invoke(IPC.createNote, path, text),
+  createNoteFolder: (path) => ipcRenderer.invoke(IPC.createNoteFolder, path),
+  moveNote: (from, to) => ipcRenderer.invoke(IPC.moveNote, from, to),
+  trashNote: (path) => ipcRenderer.invoke(IPC.trashNote, path),
+  watchNote: (path) => ipcRenderer.invoke(IPC.watchNote, path),
+  isObsidianVault: () => ipcRenderer.invoke(IPC.isObsidianVault),
+  openInObsidian: (path) => ipcRenderer.invoke(IPC.openInObsidian, path),
+  onNoteChanged: (listener) => subscribe(IPC.noteChanged, listener),
   onStatus: (listener) => subscribe(IPC.status, listener),
   mapImage: (imageId) => ipcRenderer.invoke(IPC.mapImage, imageId),
   tokenImage: (imageId) => ipcRenderer.invoke(IPC.tokenImage, imageId),
   conditionIcon: (iconId) => ipcRenderer.invoke(IPC.conditionIcon, iconId),
-  onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
+  handoutImage: (handoutId, index) => ipcRenderer.invoke(IPC.handoutImage, handoutId, index),
+  onPlayerModel: (listener) => {
+    const handler = (_event: unknown, model: PlayerScreenModel | null, handout: HandoutView | null) => listener(model, handout)
+    ipcRenderer.on(IPC.playerModel, handler)
+    return () => ipcRenderer.removeListener(IPC.playerModel, handler)
+  },
   ready: () => ipcRenderer.send(IPC.ready),
 }
 

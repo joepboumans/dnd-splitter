@@ -151,6 +151,8 @@ export interface MapState {
   tokenHp: Record<string, Hp>
   /** Effect Markers whose duration ran out in this Combat, kept so Previous turn can bring them back (ADR-0013). Unset: none. */
   endedMarkers?: EffectMarker[]
+  /** The Note pinned to it (#295), a path in the Notes folder; unset: none, as in Projects saved before pins. */
+  notePath?: string
 }
 
 /** Everything undo/redo covers: every Map's prep edits and the Project's combat tracker (ADR-0029). */
@@ -243,6 +245,8 @@ export interface SavedMapLive {
 /** The JSON part of a `.dndsplit` file (format 18, ADR-0029). */
 export interface SavedState {
   projectName: string
+  /** The Project's Notes folder, an absolute path, or null (format 21, #272). */
+  notesFolder: string | null
   prep: PrepState
   /** Each Map's state outside undo, by Map id: every Map in `prep`, and the shown Map even when deleted. */
   mapLive: Record<string, SavedMapLive>

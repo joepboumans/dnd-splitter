@@ -3,7 +3,7 @@ import { CONDITION_ICONS_DIR } from './conditions'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 20
+export const FORMAT_VERSION = 21
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -193,6 +193,8 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
     for (const t of [...prep.maps.flatMap((m) => m.tokens ?? []), ...Object.values(mapLive).flatMap((l) => l.sent?.tokens ?? [])]) if (hidden.has(t.id)) t.healthHidden = true
     return state
   },
+  // Format 21 keeps the Project's Notes folder (#272). Earlier Projects had none.
+  20: (state) => ({ ...state, notesFolder: null }),
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {
