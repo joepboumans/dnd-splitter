@@ -54,6 +54,8 @@ export interface AppStatus {
   panelWidths: PanelWidths
   /** The DM Screen's Theme and the DM's own Themes (#177); the same for every Project. */
   appearance: Appearance
+  /** False until the guided tour (#282) ends or is skipped; only a first start has it false. */
+  tourSeen: boolean
 }
 
 /** Export a Theme: the path written, or null when the DM cancelled. */
@@ -169,6 +171,10 @@ export interface DndSplitterApi {
   openProject(): Promise<DispatchResponse>
   /** Saves the open Project, then starts an empty one that keeps the Player Display settings. */
   newProject(): Promise<DispatchResponse>
+  /** Saves the open Project, then opens the sample Project (#282) as a new, unsaved one. */
+  openSample(): Promise<DispatchResponse>
+  /** Remembers that the guided tour ended or was skipped, so it never starts by itself again. */
+  markTourSeen(): Promise<void>
   saveProjectAs(): Promise<DispatchResponse>
   choosePlayerDisplay(displayId: number | null): Promise<void>
   /** Opens the Player Screen if it is not up yet. */
@@ -246,6 +252,8 @@ export const IPC = {
   addMapPiece: 'dm:add-map-piece',
   openProject: 'dm:open-project',
   newProject: 'dm:new-project',
+  openSample: 'dm:open-sample',
+  tourSeen: 'dm:tour-seen',
   saveProjectAs: 'dm:save-project-as',
   choosePlayerDisplay: 'dm:choose-player-display',
   showPlayerScreen: 'dm:show-player-screen',

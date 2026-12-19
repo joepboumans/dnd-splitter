@@ -103,6 +103,17 @@ export function ConfirmDialog({ question, confirmLabel, onAnswer }: { question: 
   )
 }
 
+/**
+ * Starts a new Project with `begin` (empty, or the sample), asking first when the open one was never saved to a
+ * file (#283); null when the DM cancelled.
+ */
+export async function startNewProject(ask: Ask, model: DmScreenModel | null, status: AppStatus | null, begin: () => Promise<DispatchResponse>): Promise<DispatchResponse | null> {
+  // Never named: it stays in the unsaved-Projects folder, so ask before leaving it there.
+  const leaving = model?.map && !status?.filePath
+  if (leaving && !(await ask('This Project is not saved to a file yet; it stays in the app’s unsaved-Projects folder. Use Save as… first to pick a place, or start a new Project now?', 'New Project'))) return null
+  return begin()
+}
+
 export function FileDialog({
   model,
   status,
@@ -125,12 +136,7 @@ export function FileDialog({
       .then(report)
       .then((r) => r.ok && onClose())
   const ask = useAsk()
-  const newProject = async () => {
-    // Never named: it stays in the unsaved-Projects folder, so ask before leaving it there (#283).
-    const leaving = model?.map && !status?.filePath
-    if (leaving && !(await ask('This Project is not saved to a file yet; it stays in the app’s unsaved-Projects folder. Use Save as… first to pick a place, or start a new Project now?', 'New Project'))) return
-    await run(api.newProject)()
-  }
+  const start = (begin: () => Promise<DispatchResponse>) => () => void startNewProject(ask, model, status, begin).then((r) => r && report(r).ok && onClose())
   return (
     <Dialog title="File" onClose={onClose}>
       {model?.map && <p className="project-name">{model.projectName}</p>}
@@ -146,10 +152,13 @@ export function FileDialog({
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
           Add Map Piece…
         </button>
-        <button onClick={() => void newProject()} title="Save this Project and start an empty one; the Player Display settings stay">
+        <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Player Display settings stay">
           New Project
         </button>
         <button onClick={run(api.openProject)}>Open…</button>
+        <button onClick={start(api.openSample)} title="Save this Project and open the sample: a forest ruin with its Grid set, one Area and two Goblins">
+          Open sample
+        </button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
         <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
           Appearance…
@@ -399,9 +408,10 @@ function ResolutionField({
 }
 
 /** The help overlay: every DM Screen shortcut and mouse control, grouped by what the DM is doing. Read-only. */
-export function HelpDialog({ sections, onClose }: { sections: HelpSection[]; onClose: () => void }) {
+export function HelpDialog({ sections, onTour, onClose }: { sections: HelpSection[]; onTour: () => void; onClose: () => void }) {
   return (
     <Dialog title="Help" onClose={onClose} className="help">
+      <button onClick={onTour}>Take the tour again</button>
       {sections.map((section) => (
         <section key={section.title} className="help-section">
           <h3>{section.title}</h3>

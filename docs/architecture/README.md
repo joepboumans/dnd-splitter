@@ -398,6 +398,15 @@ sequenceDiagram
   Main-->>DM: model:dm (empty DM Screen) and app:status
   Main-->>Player: model:player = null (black)
 
+  Note over Main,Player: Open sample, from File or the guided tour (#282)
+  DM->>Main: invoke openSample() (asks first like New Project)
+  Main->>Session: session.emptyProject(), then dispatch the bundled demo Map, Grid, one Area, two Goblins
+  Main->>Main: startNewProject(sample): replaceSession(sample, null), the New Project path
+  Main-->>DM: model:dm and app:status
+  Main-->>Player: model:player = null (black)
+  DM->>Main: invoke markTourSeen() (dm:tour-seen) when the tour ends or is skipped
+  Main->>Main: settings.tourSeen = true in settings.json; app:status carries it
+
   Note over Main,Player: Import Map into a Project that has Maps (ADR-0029)
   DM->>Main: invoke importMap()
   Main->>Main: showOpenDialog(image or .dd2vtt) and read bytes

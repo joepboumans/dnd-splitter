@@ -11,7 +11,8 @@ import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, toolForKey, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, startNewProject, type Ask } from './dialogs'
+import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
@@ -275,6 +276,15 @@ export function App() {
     if (!response.ok) setError(response.error)
     return response
   }, [])
+  // The guided tour (#282) starts by itself only on this computer's first start.
+  const [touring, setTouring] = useState(false)
+  useEffect(() => {
+    if (status?.tourSeen === false) setTouring(true)
+  }, [status?.tourSeen])
+  const endTour = () => {
+    setTouring(false)
+    void api.markTourSeen()
+  }
   const previewFogEdge = useCallback((edge: FogEdge | null) => viewRef.current?.setFogEdgePreview(edge), [])
   const dispatch = useCallback((command: Command) => api.dispatch(command).then(report), [report])
 
@@ -805,7 +815,23 @@ export function App() {
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => setTracker(openTracker())} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'appearance' && <AppearanceDialog appearance={appearance} onClose={() => setOpenDialog(null)} />}
-      {openDialog === 'help' && <HelpDialog sections={HELP_SECTIONS} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'help' && (
+        <HelpDialog
+          sections={HELP_SECTIONS}
+          onTour={() => {
+            setOpenDialog(null)
+            setTouring(true)
+          }}
+          onClose={() => setOpenDialog(null)}
+        />
+      )}
+      {touring && (
+        <Tour
+          onSample={() => startNewProject(ask, model, status, api.openSample).then((r) => !!r && report(r).ok)}
+          onImportMap={() => api.importMap().then((r) => report(r).ok)}
+          onEnd={endTour}
+        />
+      )}
       {stackPicker && model && (
         <StackPicker
           state={stackPicker}

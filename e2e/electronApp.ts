@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
@@ -8,9 +8,12 @@ import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/elec
 /**
  * Launches the built app with a throwaway user-data folder, runs `body` once the DM Screen is up, then closes the
  * app and deletes the folder. Given a `keepUserData` folder instead, it uses that and keeps it, to test a restart.
+ * A folder without settings starts as a returning DM's, with the guided tour taken (#282), unless `firstStart`.
  */
-export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>, keepUserData?: string): Promise<void> {
+export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>, keepUserData?: string, { firstStart = false } = {}): Promise<void> {
   const userData = keepUserData ?? mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
+  const settings = join(userData, 'settings.json')
+  if (!firstStart && !existsSync(settings)) writeFileSync(settings, JSON.stringify({ tourSeen: true }))
   const display = displayForTests()
   const app = await electron.launch({
     args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args],

@@ -1,3 +1,4 @@
+/// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname } from 'node:path'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
@@ -21,6 +22,8 @@ import {
 } from '../shared/api'
 import { converterById } from '../core/converters'
 import sampleLibrary from '../core/sampleLibrary.json'
+import type { StatBlock } from '../core/library'
+import sampleMapPath from '../../prototypes/demo-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
@@ -136,6 +139,7 @@ function status(): AppStatus {
     diagonalUnit: settings.diagonalUnit,
     panelWidths: settings.panelWidths,
     appearance: settings.appearance,
+    tourSeen: settings.tourSeen,
   }
 }
 
@@ -160,9 +164,20 @@ function replaceSession(next: Session, path: string | null) {
   broadcast()
 }
 
-/** Saves the open Project, then starts an empty, unsaved one with this computer's Player Display settings; players see nothing. */
-function startNewProject() {
-  replaceSession(session.emptyProject(), null)
+/** Saves the open Project, then starts `next` (empty by default) as a new, unsaved one; players see nothing. */
+function startNewProject(next = session.emptyProject()) {
+  replaceSession(next, null)
+}
+
+/** The sample Project (#282): the forest-ruins demo Map (40 px a Square) with its Grid set, one Area and two Goblins from the built-in Library. */
+function sampleProject(): Session {
+  const next = session.emptyProject()
+  next.dispatch({ type: 'importImageMap', bytes: new Uint8Array(readFileSync(sampleMapPath)), name: 'Sample: Forest ruins' })
+  next.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 40, offsetX: 0, offsetY: 0 } })
+  next.dispatch({ type: 'addArea', name: 'Ruined hall', shapes: [{ kind: 'rectangle', from: { x: 480, y: 160 }, to: { x: 720, y: 360 } }] })
+  const goblin = sampleLibrary.statBlocks.find((s) => s.id === 'goblin') as StatBlock
+  for (const at of [{ x: 540, y: 220 }, { x: 620, y: 300 }]) next.dispatch({ type: 'addToken', statBlock: goblin, at })
+  return next
 }
 
 // ---------------------------------------------------------------- windows
@@ -440,6 +455,20 @@ function registerIpc() {
       return { ok: true, result: {} }
     }),
   )
+
+  ipcMain.handle(
+    IPC.openSample,
+    respond(async () => {
+      startNewProject(sampleProject())
+      return { ok: true, result: {} }
+    }),
+  )
+
+  ipcMain.handle(IPC.tourSeen, () => {
+    settings.tourSeen = true
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
 
   ipcMain.handle(
     IPC.saveProjectAs,

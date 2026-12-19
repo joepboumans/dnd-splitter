@@ -217,6 +217,14 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* Stacking order on the DM Screen: panels and their headers 1–6, boxes floating on the Map (Map box, and the Map's
    right-hand column: Fog Edge and Backdrop menu, Turn box, Send box) 10, their pop-ups and menus 20–30. Dialogs sit
    above them all at 100 (#215). */
+/* The guided tour (#282): under the modals (100), so the app's own confirm dialog shows over it. */
+.tour { position: fixed; inset: 0; z-index: 90; }
+.tour-hole { position: fixed; border-radius: 8px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.62); outline: 2px solid var(--gold); transition: all 0.25s ease; pointer-events: none; }
+.tour-dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.62); }
+.tour-bubble { position: fixed; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 30px var(--shadow); transition: all 0.25s ease; }
+.tour-bubble h3, .tour-bubble p { margin: 0; }
+.tour-bubble p { color: var(--muted); }
+.tour-skip { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; background: var(--backdrop); display: flex; align-items: center; justify-content: center; }
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; max-width: 480px; }
 .modal h2 { margin-top: 0; font-size: 18px; }
