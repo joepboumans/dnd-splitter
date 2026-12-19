@@ -18,24 +18,16 @@
 .proto-tree-note:hover { background: var(--chip); }
 .proto-tree-note.current { background: var(--accent-soft); color: var(--accent); }
 
-/* A: drawer page */
-.proto-a { top: 0; right: 0; bottom: 0; width: 480px; flex-direction: column; border-left: 1px solid var(--line); }
-.proto-a .proto-note-column { padding: 20px 24px 80px; }
-.proto-a-tree { max-height: 35%; overflow-y: auto; border-bottom: 1px solid var(--line); background: var(--bg); }
-
-/* B: wide pane */
-.proto-b { top: 0; right: 0; bottom: 0; border-left: 1px solid var(--line); }
-.proto-b-grip { width: 5px; cursor: ew-resize; flex: none; background: var(--line); }
-.proto-b-grip:hover { background: var(--accent); }
-.proto-b-tree { width: 220px; flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
-.proto-b-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-
-/* C: floating window */
-.proto-c { width: 640px; height: 70vh; min-width: 360px; min-height: 240px; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; resize: both; }
-.proto-c-bar { cursor: move; background: var(--bg); flex: none; }
-.proto-c-body { flex: 1; min-height: 0; display: flex; }
-.proto-c-body > .proto-note-scroll { flex: 1; }
-.proto-c-tree { width: 190px; flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
+/* Docked (B) and floating (C) */
+.proto-docked { top: 0; right: 0; bottom: 0; border-left: 1px solid var(--line); }
+.proto-floating { min-width: 360px; min-height: 240px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; resize: both; }
+.proto-floating .proto-note-toolbar { cursor: move; background: var(--bg); }
+.proto-grip { width: 5px; cursor: ew-resize; flex: none; background: var(--line); }
+.proto-grip:hover { background: var(--accent); }
+.proto-tree-col { width: 220px; flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); }
+.proto-floating .proto-tree-col { width: 190px; }
+.proto-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.proto-dock-hint { position: fixed; top: 0; right: 0; bottom: 0; z-index: 59; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font: 600 14px system-ui; }
 
 /* The live preview */
 .proto-live .cm-editor { background: transparent; }
@@ -71,6 +63,11 @@
 .cm-lp-callout-label { font-weight: 700; }
 .cm-lp-bullet { color: var(--accent); padding-right: 2px; }
 .cm-lp-listmark { color: var(--muted); }
-.cm-lp-tick { width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; vertical-align: -3px; margin-right: 6px; }
-.cm-lp-done { text-decoration: line-through; color: var(--muted); }
+/* Typora-style faint markers of the construct around the cursor */
+.proto-live .cm-lp-mark { color: var(--muted); opacity: .6; font: 400 .72em ui-monospace, monospace; font-style: normal; text-decoration: none; letter-spacing: -.02em; }
+/* Task tick: a rounded box the size of the text, on the first line's baseline */
+.proto-live button.cm-lp-tick { box-sizing: border-box; width: 1em; height: 1em; min-width: 0; padding: 1px; margin: 0 .45em 0 0; vertical-align: -.14em; display: inline-flex; border: 1.5px solid var(--muted); border-radius: 4px; background: transparent; color: var(--accent-ink); cursor: pointer; }
+.proto-live button.cm-lp-tick:hover { border-color: var(--accent); }
+.proto-live button.cm-lp-tick[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
+.cm-lp-done { text-decoration: line-through; color: var(--muted); opacity: .7; }
 .cm-lp-hr { border-bottom: 1px solid var(--line); line-height: .8 !important; margin-bottom: .8em; }

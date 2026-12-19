@@ -1,22 +1,15 @@
-// PROTOTYPE (notes live preview, after #272/#293): what should taking Notes look like? One Obsidian-style live-preview
-// editor in three layouts, switched from the pink bar at the bottom: A side drawer page, B wide pane with tree, C floating window.
+// PROTOTYPE (notes live preview, after #272/#293): what should taking Notes look like? A Typora-style live-preview editor
+// in a wide docked pane (tree folds away while you type) that pops out into a floating window over the Map and docks back.
 // Throwaway: lives on branch prototype/notes-live-preview, never merged. Notes are in memory; nothing is saved.
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { EditorView, keymap } from '@codemirror/view'
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ExternalLink, FileText, FolderOpen, PanelLeft, Pin, Presentation, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ExternalLink, FileText, FolderOpen, PanelLeft, PanelRight, PictureInPicture2, Pin, Presentation, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import demoMapUrl from '../../../../prototypes/demo-map.png'
 import { livePreview } from './NotesLivePreviewPrototype.livePreview'
 import './NotesLivePreviewPrototype.css'
-
-const VARIANTS = [
-  { key: 'A', name: 'Drawer page' },
-  { key: 'B', name: 'Wide pane + tree' },
-  { key: 'C', name: 'Floating window' },
-] as const
-type Key = (typeof VARIANTS)[number]['key']
 
 const SESSION = 'Sessions/Session 12 - The Sunken Crypt.md'
 const MIRELA = 'NPCs/Mirela the Ferrywoman.md'
@@ -80,32 +73,21 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/
 const pathOf = (target: string, notes: Record<string, string>) => Object.keys(notes).find((p) => nameOf(p).toLowerCase() === target.toLowerCase())
 
 export function NotesLivePreviewPrototype({ model, dispatch }: { model: DmScreenModel | null; dispatch: Dispatch }) {
-  const [variant, setVariant] = useState<Key>(() => (localStorage.getItem('proto-notes-live') as Key) ?? 'A')
   const [open, setOpen] = useState(true)
   const [notes, setNotes] = useState(SAMPLE)
   const [hist, setHist] = useState({ list: [SESSION], at: 0 })
   const [flash, setFlash] = useState<string | null>(null)
-  useEffect(() => localStorage.setItem('proto-notes-live', variant), [variant])
+  // Docked/floating, the float rectangle and the docked width live here, in memory, so closing and reopening keeps them.
+  const [layout, setLayout] = useState<Layout>(() => ({
+    floating: false,
+    width: Math.round(window.innerWidth / 2),
+    float: { x: Math.round(window.innerWidth * 0.4), y: 80, w: 640, h: Math.round(window.innerHeight * 0.7) },
+  }))
   useEffect(() => {
     if (!flash) return
     const t = setTimeout(() => setFlash(null), 2000)
     return () => clearTimeout(t)
   }, [flash])
-  const step = (d: number) => {
-    const i = VARIANTS.findIndex((v) => v.key === variant)
-    setVariant(VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length].key)
-    setOpen(true)
-  }
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement
-      if (t.closest('input, textarea, [contenteditable]')) return
-      if (e.altKey && e.key === 'ArrowLeft') step(-1)
-      if (e.altKey && e.key === 'ArrowRight') step(1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
   const loadSample = async () => {
     const bytes = new Uint8Array(await (await fetch(demoMapUrl)).arrayBuffer())
     await dispatch({ type: 'importImageMap', bytes, name: 'Sample: Forest ruins' })
@@ -133,23 +115,23 @@ export function NotesLivePreviewPrototype({ model, dispatch }: { model: DmScreen
     onStub: setFlash,
     mapName: model?.map ? 'Sample: Forest ruins' : null,
   }
-  const tree = <Tree notes={notes} current={current} onPick={go} />
-  const cur = VARIANTS.find((v) => v.key === variant)!
   return (
     <>
-      {open && variant === 'A' && <DrawerPage page={page} tree={tree} />}
-      {open && variant === 'B' && <WidePane page={page} tree={tree} />}
-      {open && variant === 'C' && <FloatingWindow page={page} tree={tree} />}
+      {open && <NotesPane page={page} layout={layout} setLayout={setLayout} tree={(onPick) => <Tree notes={notes} current={current} onPick={(p) => { go(p); onPick() }} />} />}
       {flash && <div className="proto-flash">{flash}</div>}
-      <div className="proto-switcher" role="toolbar" aria-label="Prototype variants">
-        <button onClick={() => step(-1)} aria-label="Previous variant"><ChevronLeft size={16} /></button>
-        <span>PROTOTYPE {cur.key} ({cur.name})</span>
-        <button onClick={() => step(1)} aria-label="Next variant"><ChevronRight size={16} /></button>
+      <div className="proto-switcher" role="toolbar" aria-label="Prototype">
+        <span>PROTOTYPE: Notes</span>
         {!open && <button onClick={() => setOpen(true)}>Open Note</button>}
         {!model?.map && <button onClick={() => void loadSample()}>Load sample Map</button>}
       </div>
     </>
   )
+}
+
+interface Layout {
+  floating: boolean
+  width: number
+  float: { x: number; y: number; w: number; h: number }
 }
 
 interface PageProps {
@@ -198,16 +180,16 @@ function LiveEditor({ path, text, onChange, onOpen, exists }: Pick<PageProps, 'p
 function Toolbar({ page, children }: { page: PageProps; children?: React.ReactNode }) {
   const [pinned, setPinned] = useState(false)
   return (
-    <div className="proto-note-toolbar">
-      {children}
+    <>
       <button className="icon" disabled={!page.canBack} onClick={page.onBack} aria-label="Back" title="Back"><ArrowLeft size={16} /></button>
       <button className="icon" disabled={!page.canForward} onClick={page.onForward} aria-label="Forward" title="Forward"><ArrowRight size={16} /></button>
       <span className="proto-crumb" title={page.path}>{page.path.replace(/\.md$/, '').split('/').join(' / ')}</span>
       <button className="toggle icon" aria-pressed={pinned} disabled={!page.mapName} onClick={() => setPinned(!pinned)} aria-label="Pin to this Map" title={page.mapName ? `Pin to ${page.mapName}` : 'Open a Map to pin'}><Pin size={16} /></button>
       <button className="icon" onClick={() => page.onStub('Would send this Note to the Player Screen as a Handout')} aria-label="Show to players" title="Show to players"><Presentation size={16} /></button>
       <button className="icon" onClick={() => page.onStub('Would open this Note in Obsidian')} aria-label="Open in Obsidian" title="Open in Obsidian"><ExternalLink size={16} /></button>
+      {children}
       <button className="icon" onClick={page.onClose} aria-label="Close" title="Close"><X size={16} /></button>
-    </div>
+    </>
   )
 }
 
@@ -238,67 +220,63 @@ function Tree({ notes, current, onPick }: { notes: Record<string, string>; curre
   )
 }
 
-/** A: the existing side drawer, as a proper note page. The tree folds down above the page. */
-function DrawerPage({ page, tree }: { page: PageProps; tree: React.ReactNode }) {
-  const [showTree, setShowTree] = useState(false)
-  return (
-    <aside className="proto-notes proto-a">
-      <Toolbar page={page}>
-        <button className="toggle icon" aria-pressed={showTree} onClick={() => setShowTree(!showTree)} aria-label="Show the Notes tree" title="Notes tree"><PanelLeft size={16} /></button>
-      </Toolbar>
-      {showTree && <div className="proto-a-tree">{tree}</div>}
-      <NoteBody page={page} />
-    </aside>
-  )
-}
+const EDGE = 32 // px from the right edge where dropping a floating window docks it
 
-/** B: a wide pane, resizable from its left edge, with a collapsible tree on its left and a centred text column. */
-function WidePane({ page, tree }: { page: PageProps; tree: React.ReactNode }) {
-  const [width, setWidth] = useState(() => Math.round(window.innerWidth / 2))
+/** The Notes pane: docked wide on the right (drag the left edge), or floating over the Map (drag the bar, resize the corner).
+ * The tree folds away once you click into the text or pick a Note; the tree button brings it back. */
+function NotesPane({ page, layout, setLayout, tree }: { page: PageProps; layout: Layout; setLayout: (f: (l: Layout) => Layout) => void; tree: (onPick: () => void) => React.ReactNode }) {
   const [showTree, setShowTree] = useState(true)
-  const drag = (e: ReactPointerEvent) => {
+  const [dockHint, setDockHint] = useState(false)
+  const box = useRef<HTMLElement>(null)
+  const { floating, float } = layout
+  // CSS resize does the corner; keep the size it lands on.
+  useEffect(() => {
+    if (!floating || !box.current) return
+    const el = box.current
+    const ro = new ResizeObserver(() => setLayout((l) => ({ ...l, float: { ...l.float, w: el.offsetWidth, h: el.offsetHeight } })))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [floating])
+  const resizeDocked = (e: ReactPointerEvent) => {
     const el = e.currentTarget as HTMLElement
     el.setPointerCapture(e.pointerId)
-    el.onpointermove = (m) => setWidth(Math.min(window.innerWidth - 200, Math.max(420, window.innerWidth - m.clientX)))
+    el.onpointermove = (m) => setLayout((l) => ({ ...l, width: Math.min(window.innerWidth - 200, Math.max(420, window.innerWidth - m.clientX)) }))
     el.onpointerup = () => (el.onpointermove = null)
   }
-  return (
-    <aside className="proto-notes proto-b" style={{ width }}>
-      <div className="proto-b-grip" onPointerDown={drag} title="Drag to resize" />
-      {showTree && <div className="proto-b-tree">{tree}</div>}
-      <div className="proto-b-main">
-        <Toolbar page={page}>
-          <button className="toggle icon" aria-pressed={showTree} onClick={() => setShowTree(!showTree)} aria-label="Show the Notes tree" title="Notes tree"><PanelLeft size={16} /></button>
-        </Toolbar>
-        <NoteBody page={page} />
-      </div>
-    </aside>
-  )
-}
-
-/** C: a floating window over the Map: drag its title bar, resize from the corner, its own tree toggle. */
-function FloatingWindow({ page, tree }: { page: PageProps; tree: React.ReactNode }) {
-  const [pos, setPos] = useState({ x: Math.round(window.innerWidth * 0.42), y: 80 })
-  const [showTree, setShowTree] = useState(false)
-  const drag = (e: ReactPointerEvent) => {
-    if ((e.target as HTMLElement).closest('button')) return
+  const moveFloat = (e: ReactPointerEvent) => {
+    if (!floating || (e.target as HTMLElement).closest('button')) return
     const el = e.currentTarget as HTMLElement
-    const start = { x: e.clientX - pos.x, y: e.clientY - pos.y }
+    const start = { x: e.clientX - float.x, y: e.clientY - float.y }
     el.setPointerCapture(e.pointerId)
-    el.onpointermove = (m) => setPos({ x: m.clientX - start.x, y: Math.max(0, m.clientY - start.y) })
-    el.onpointerup = () => (el.onpointermove = null)
+    el.onpointermove = (m) => {
+      setDockHint(m.clientX >= window.innerWidth - EDGE)
+      setLayout((l) => ({ ...l, float: { ...l.float, x: m.clientX - start.x, y: Math.max(0, m.clientY - start.y) } }))
+    }
+    el.onpointerup = (u) => {
+      el.onpointermove = null
+      setDockHint(false)
+      if (u.clientX >= window.innerWidth - EDGE) setLayout((l) => ({ ...l, floating: false }))
+    }
   }
+  const style = floating ? { left: float.x, top: float.y, width: float.w, height: float.h } : { width: layout.width }
   return (
-    <div className="proto-notes proto-c" style={{ left: pos.x, top: pos.y }}>
-      <div className="proto-c-bar" onPointerDown={drag}>
-        <Toolbar page={page}>
-          <button className="toggle icon" aria-pressed={showTree} onClick={() => setShowTree(!showTree)} aria-label="Show the Notes tree" title="Notes tree"><PanelLeft size={16} /></button>
-        </Toolbar>
-      </div>
-      <div className="proto-c-body">
-        {showTree && <div className="proto-c-tree">{tree}</div>}
-        <NoteBody page={page} />
-      </div>
-    </div>
+    <>
+      {dockHint && <div className="proto-dock-hint" style={{ width: layout.width }}>Drop to dock</div>}
+      <aside ref={box} className={`proto-notes ${floating ? 'proto-floating' : 'proto-docked'}`} style={style}>
+        {!floating && <div className="proto-grip" onPointerDown={resizeDocked} title="Drag to resize" />}
+        {showTree && <div className="proto-tree-col">{tree(() => setShowTree(false))}</div>}
+        <div className="proto-main" onClickCapture={(e) => (e.target as HTMLElement).closest('.proto-live') && setShowTree(false)}>
+          <div className="proto-note-toolbar" onPointerDown={moveFloat}>
+            <button className="toggle icon" aria-pressed={showTree} onClick={() => setShowTree(!showTree)} aria-label="Show the Notes tree" title="Notes tree"><PanelLeft size={16} /></button>
+            <Toolbar page={page}>
+              {floating
+                ? <button className="icon" onClick={() => setLayout((l) => ({ ...l, floating: false }))} aria-label="Dock to the side" title="Dock to the side (or drag to the right edge)"><PanelRight size={16} /></button>
+                : <button className="icon" onClick={() => setLayout((l) => ({ ...l, floating: true }))} aria-label="Pop out" title="Pop out over the Map"><PictureInPicture2 size={16} /></button>}
+            </Toolbar>
+          </div>
+          <NoteBody page={page} />
+        </div>
+      </aside>
+    </>
   )
 }

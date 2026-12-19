@@ -1,5 +1,6 @@
 // PROTOTYPE (notes live preview): an Obsidian-style live preview for CodeMirror 6. Throwaway, branch prototype/notes-live-preview.
-// Markdown renders in place from the Lezer tree; the raw syntax shows only on the lines the selection touches.
+// Markdown renders in place from the Lezer tree, also on the cursor line (Typora-like); only the markers of the construct
+// around the cursor show, small and faint.
 // The document is never changed except by the DM's typing and the task tick (which swaps one character).
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { syntaxTree } from '@codemirror/language'
@@ -17,9 +18,8 @@ export interface LivePreviewHost {
 
 const WIKILINK = /(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]+))?\]\]/g
 const CALLOUT = /^(\s*>\s*)\[!(\w+)\]([+-]?)\s*/
-const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
+const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
 const CHECK = svg('<path d="M20 6 9 17l-5-5"/>')
-const SQUARE = svg('<rect width="18" height="18" x="3" y="3" rx="2"/>')
 
 class TickWidget extends WidgetType {
   constructor(readonly ticked: boolean, readonly at: number) { super() }
@@ -29,7 +29,7 @@ class TickWidget extends WidgetType {
     b.className = 'toggle icon cm-lp-tick'
     b.setAttribute('aria-pressed', String(this.ticked))
     b.setAttribute('aria-label', this.ticked ? 'Done, untick' : 'Not done, tick')
-    b.innerHTML = this.ticked ? CHECK : SQUARE
+    b.innerHTML = this.ticked ? CHECK : ''
     b.onmousedown = (e) => e.preventDefault()
     b.onclick = () => view.dispatch({ changes: { from: this.at, to: this.at + 1, insert: this.ticked ? ' ' : 'x' } })
     return b
@@ -63,34 +63,22 @@ class ImageWidget extends WidgetType {
   }
 }
 
-/** The line numbers the selection touches: their syntax shows raw. */
-function activeLines(view: EditorView): Set<number> {
-  const { state } = view
-  const lines = new Set<number>()
-  // Unfocused, the whole Note reads rendered.
-  if (!view.hasFocus) return lines
-  for (const r of state.selection.ranges) {
-    const a = state.doc.lineAt(r.from).number, b = state.doc.lineAt(r.to).number
-    for (let n = a; n <= b; n++) lines.add(n)
-  }
-  return lines
-}
-
 function build(view: EditorView, host: LivePreviewHost): DecorationSet {
   const { state } = view
   const doc = state.doc
-  const active = activeLines(view)
-  const onActive = (pos: number) => active.has(doc.lineAt(pos).number)
-  const spanActive = (from: number, to: number) => {
-    for (let n = doc.lineAt(from).number; n <= doc.lineAt(to).number; n++) if (active.has(n)) return true
-    return false
-  }
+  // Typora-style: formatting always applies. Only the markers of the construct around the cursor show, small and faint.
+  // Unfocused, the whole Note reads rendered.
+  const ranges = view.hasFocus ? state.selection.ranges : []
+  const near = (from: number, to: number) => ranges.some((r) => r.from <= to && r.to >= from)
+  const onLine = (pos: number) => { const l = doc.lineAt(pos); return near(l.from, l.to) }
   const out: Range<Decoration>[] = []
   const hide = (from: number, to: number) => from < to && out.push(Decoration.replace({}).range(from, to))
   const line = (pos: number, cls: string) => out.push(Decoration.line({ class: cls }).range(doc.lineAt(pos).from))
   const mark = (from: number, to: number, cls: string, attrs?: Record<string, string>) => from < to && out.push(Decoration.mark({ class: cls, attributes: attrs }).range(from, to))
   // A hidden mark takes the space after it too (`# `, `> `), but never the line break.
-  const hideWithSpace = (from: number, to: number) => hide(from, doc.sliceString(to, to + 1) === ' ' ? to + 1 : to)
+  const withSpace = (to: number) => (doc.sliceString(to, to + 1) === ' ' ? to + 1 : to)
+  /** A syntax marker: faint when its construct holds the cursor, gone otherwise. */
+  const marker = (from: number, to: number, show: boolean, space = false) => (show ? mark(from, to, 'cm-lp-mark') : hide(from, space ? withSpace(to) : to))
 
   for (const { from, to } of view.visibleRanges) {
     syntaxTree(state).iterate({
@@ -101,26 +89,30 @@ function build(view: EditorView, host: LivePreviewHost): DecorationSet {
         if (heading) { line(node.from, `cm-lp-h cm-lp-h${heading[1]}`); return }
         switch (name) {
           case 'HeaderMark':
-            if (node.node.parent?.name.startsWith('ATXHeading') && !onActive(node.from)) hideWithSpace(node.from, node.to)
+            if (node.node.parent?.name.startsWith('ATXHeading')) marker(node.from, node.to, onLine(node.from), true)
             return
-          case 'Emphasis': mark(node.from, node.to, 'cm-lp-em'); return
-          case 'StrongEmphasis': mark(node.from, node.to, 'cm-lp-strong'); return
-          case 'Strikethrough': mark(node.from, node.to, 'cm-lp-strike'); return
-          case 'EmphasisMark': case 'StrikethroughMark':
-            if (!onActive(node.from)) hide(node.from, node.to)
+          case 'Emphasis': case 'StrongEmphasis': case 'Strikethrough': {
+            mark(node.from, node.to, name === 'Emphasis' ? 'cm-lp-em' : name === 'Strikethrough' ? 'cm-lp-strike' : 'cm-lp-strong')
+            const show = near(node.from, node.to)
+            node.node.getChildren(name === 'Strikethrough' ? 'StrikethroughMark' : 'EmphasisMark').forEach((m) => marker(m.from, m.to, show))
             return
-          case 'InlineCode':
+          }
+          case 'InlineCode': {
             mark(node.from, node.to, 'cm-lp-code-inline')
-            if (!onActive(node.from)) node.node.getChildren('CodeMark').forEach((m) => hide(m.from, m.to))
+            const show = near(node.from, node.to)
+            node.node.getChildren('CodeMark').forEach((m) => marker(m.from, m.to, show))
             return false
+          }
           case 'FencedCode': {
             const first = doc.lineAt(node.from), last = doc.lineAt(node.to)
-            const open = spanActive(node.from, node.to)
             for (let n = first.number; n <= last.number; n++) {
               const l = doc.line(n)
               line(l.from, `cm-lp-codeblock${n === first.number ? ' cm-lp-codeblock-first' : ''}${n === last.number ? ' cm-lp-codeblock-last' : ''}`)
             }
-            if (!open) {
+            if (near(node.from, node.to)) {
+              mark(first.from, first.to, 'cm-lp-mark')
+              if (last.number !== first.number) mark(last.from, last.to, 'cm-lp-mark')
+            } else {
               const lang = doc.sliceString(first.from, first.to).replace(/^\s*(```|~~~)/, '').trim()
               out.push(Decoration.replace({ widget: new TextWidget(lang, 'cm-lp-codelang') }).range(first.from, first.to))
               if (last.number !== first.number) hide(last.from, last.to)
@@ -132,14 +124,17 @@ function build(view: EditorView, host: LivePreviewHost): DecorationSet {
             const url = node.node.getChild('URL')
             if (text.length < 2) return
             const label = { from: text[0].to, to: text[1].from }
-            const raw = onActive(node.from)
-            mark(label.from, label.to, 'cm-lp-link', url && !raw ? { 'data-lp-href': doc.sliceString(url.from, url.to) } : undefined)
-            if (!raw) { hide(node.from, label.from); hide(label.to, node.to) }
+            const show = near(node.from, node.to)
+            // Inside the link it is text to edit, not a click target.
+            mark(label.from, label.to, 'cm-lp-link', url && !show ? { 'data-lp-href': doc.sliceString(url.from, url.to) } : undefined)
+            marker(node.from, label.from, show)
+            marker(label.to, node.to, show)
             return false
           }
           case 'Image': {
             // `![[name]]` is an embed, drawn by the wikilink pass below.
-            if (onActive(node.from) || doc.sliceString(node.from, node.from + 3) === '![[') return false
+            if (doc.sliceString(node.from, node.from + 3) === '![[') return false
+            if (near(node.from, node.to)) { mark(node.from, node.to, 'cm-lp-mark'); return false }
             const marks = node.node.getChildren('LinkMark')
             const url = node.node.getChild('URL')
             const alt = marks.length >= 2 ? doc.sliceString(marks[0].to, marks[1].from) : ''
@@ -154,23 +149,25 @@ function build(view: EditorView, host: LivePreviewHost): DecorationSet {
               const l = doc.line(n)
               line(l.from, callout ? `cm-lp-callout cm-lp-callout-${callout[2].toLowerCase()}${n === first.number ? ' cm-lp-callout-title' : ''}` : 'cm-lp-quote')
             }
-            if (callout && !active.has(first.number)) {
+            if (callout) {
               const end = first.from + callout[0].length
               const title = first.text.slice(callout[0].length).trim()
-              out.push(Decoration.replace({ widget: new TextWidget(title ? '' : callout[2][0].toUpperCase() + callout[2].slice(1).toLowerCase(), 'cm-lp-callout-label') }).range(first.from, end))
+              if (onLine(first.from)) mark(first.from, end, 'cm-lp-mark')
+              else out.push(Decoration.replace({ widget: new TextWidget(title ? '' : callout[2][0].toUpperCase() + callout[2].slice(1).toLowerCase(), 'cm-lp-callout-label') }).range(first.from, end))
             }
             return
           }
           case 'QuoteMark':
-            if (!onActive(node.from) && !(CALLOUT.test(doc.lineAt(node.from).text) && doc.lineAt(node.from).from === doc.lineAt(node.node.parent!.from).from)) hideWithSpace(node.from, node.to)
+            // A callout's first line is handled whole by its Blockquote.
+            if (CALLOUT.test(doc.lineAt(node.from).text) && doc.lineAt(node.from).from === doc.lineAt(node.node.parent!.from).from) return
+            marker(node.from, node.to, onLine(node.from), true)
             return
           case 'ListMark': {
-            const item = node.node.parent
-            const task = item?.getChild('Task')
+            const task = node.node.parent?.getChild('Task')
             const bullet = /^[-*+]$/.test(doc.sliceString(node.from, node.to))
-            if (task) { hideWithSpace(node.from, node.to); return }
-            if (bullet && !onActive(node.from)) out.push(Decoration.replace({ widget: new TextWidget('•', 'cm-lp-bullet') }).range(node.from, node.to))
-            else mark(node.from, node.to, 'cm-lp-listmark')
+            if (task) { hide(node.from, withSpace(node.to)); return }
+            if (bullet && !near(node.from, withSpace(node.to))) out.push(Decoration.replace({ widget: new TextWidget('•', 'cm-lp-bullet') }).range(node.from, node.to))
+            else mark(node.from, node.to, bullet ? 'cm-lp-mark' : 'cm-lp-listmark')
             return
           }
           case 'TaskMarker': {
@@ -181,7 +178,7 @@ function build(view: EditorView, host: LivePreviewHost): DecorationSet {
           }
           case 'HorizontalRule':
             line(node.from, 'cm-lp-hr')
-            if (!onActive(node.from)) hide(node.from, node.to)
+            marker(node.from, node.to, onLine(node.from))
             return
         }
       },
@@ -193,12 +190,18 @@ function build(view: EditorView, host: LivePreviewHost): DecorationSet {
         const start = l.from + m.index!, end = start + m[0].length
         const [, bang, target, heading, alias] = m
         if (bang) {
-          if (!active.has(l.number)) out.push(Decoration.replace({ widget: new ImageWidget(host.imageUrl(target.trim()), alias ?? target) }).range(start, end))
+          if (near(start, end)) mark(start, end, 'cm-lp-mark')
+          else out.push(Decoration.replace({ widget: new ImageWidget(host.imageUrl(target.trim()), alias ?? target) }).range(start, end))
           continue
         }
         const cls = host.exists(target.trim()) ? 'cm-lp-link cm-lp-wikilink' : 'cm-lp-link cm-lp-missing'
-        if (active.has(l.number)) mark(start, end, cls)
-        else out.push(Decoration.replace({ widget: new TextWidget(alias ?? target + (heading ? ` › ${heading.slice(1)}` : ''), cls, target.trim()) }).range(start, end))
+        if (near(start, end)) {
+          // `[[`, `]]` and an alias's `target|` go faint; the shown name keeps its link look.
+          const shownFrom = alias ? end - 2 - alias.length : start + 2
+          mark(start, shownFrom, 'cm-lp-mark')
+          mark(shownFrom, end - 2, cls)
+          mark(end - 2, end, 'cm-lp-mark')
+        } else out.push(Decoration.replace({ widget: new TextWidget(alias ?? target + (heading ? ` › ${heading.slice(1)}` : ''), cls, target.trim()) }).range(start, end))
       }
       pos = l.to + 1
     }
@@ -221,7 +224,7 @@ export function livePreview(host: LivePreviewHost): Extension {
       eventHandlers: {
         mousedown(e) {
           const a = (e.target as HTMLElement).closest('[data-lp-href]') as HTMLElement | null
-          // A plain click opens a rendered link; Ctrl+click puts the cursor in it to edit. Raw lines carry no link.
+          // A plain click opens a rendered link; Ctrl+click puts the cursor in it to edit. A link holding the cursor carries no href.
           if (!a || e.ctrlKey || e.metaKey) return false
           e.preventDefault()
           host.open(a.dataset.lpHref!)
