@@ -660,7 +660,7 @@ function notesStore(): NotesStore {
   const folder = session.dmModel().notesFolder
   if (!folder) throw new Error('Pick a Notes folder first')
   if (!existsSync(folder)) throw new Error(`The Notes folder ${folder} is missing`)
-  if (notes?.folder !== folder) notes = new NotesStore(folder, (path) => shell.trashItem(path))
+  if (notes?.folder !== folder) notes = new NotesStore(folder)
   return notes
 }
 
@@ -713,10 +713,7 @@ function registerNotesIpc() {
     notesStore().move(from, to)
     return null
   })
-  handle(IPC.trashNote, async (path: string) => {
-    await notesStore().trash(path)
-    return null
-  })
+  handle(IPC.trashNote, (path: string) => notesStore().trash(path))
   handle(IPC.isObsidianVault, () => notesStore().isObsidianVault())
   handle(IPC.openInObsidian, async (path: string) => {
     const uri = notesStore().obsidianUri(path)

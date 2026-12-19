@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotesStore } from './notesStore'
 
 let folder: string
-let trashed: string[]
 let store: NotesStore
 
 function put(path: string, text: string) {
@@ -16,17 +15,17 @@ const text = (path: string) => readFileSync(join(folder, path), 'utf8')
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-'))
-  trashed = []
-  store = new NotesStore(folder, async (path) => void trashed.push(path))
+  store = new NotesStore(folder)
 })
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
 describe('the Notes folder', () => {
-  it('lists every file and folder, sorted, leaving out hidden ones like .obsidian', () => {
+  it('lists every file and folder, sorted, leaving out hidden ones like .obsidian and .trash', () => {
     put('Session 1.md', '')
     put('NPCs/Bob.md', '')
     put('maps/cave.png', '')
     put('.obsidian/app.json', '{}')
+    put('.trash/Old.md', '')
 
     expect(store.list()).toEqual([
       { path: 'maps', folder: true },
@@ -79,12 +78,36 @@ describe('the Notes folder', () => {
     expect(text('NPCs/..old/Bob.md')).toBe('')
   })
 
-  it('trashes a Note through the system Trash', async () => {
-    put('Old.md', '')
+  it('deletes a Note or folder into .trash at the Notes folder root, and moving it back undoes that with its links intact', () => {
+    put('NPCs/Bob.md', '# Bob')
+    put('Session 1.md', 'Met [[Bob]].')
 
-    await store.trash('Old.md')
+    expect(store.trash('NPCs/Bob.md')).toBe('.trash/Bob.md')
+    expect(text('.trash/Bob.md')).toBe('# Bob')
+    expect(existsSync(join(folder, 'NPCs/Bob.md'))).toBe(false)
+    expect(text('Session 1.md')).toBe('Met [[Bob]].')
 
-    expect(trashed).toEqual([join(folder, 'Old.md')])
+    store.move('.trash/Bob.md', 'NPCs/Bob.md')
+    expect(text('NPCs/Bob.md')).toBe('# Bob')
+    expect(text('Session 1.md')).toBe('Met [[Bob]].')
+
+    expect(store.trash('NPCs')).toBe('.trash/NPCs')
+    expect(text('.trash/NPCs/Bob.md')).toBe('# Bob')
+  })
+
+  it('gives a deleted item a free name when .trash already holds one by that name', () => {
+    put('Old.md', 'first')
+    put('a/Old.md', 'second')
+    put('b/Old.md', 'third')
+    put('Maps/x.png', '')
+    put('c/Maps/y.png', '')
+
+    expect(store.trash('Old.md')).toBe('.trash/Old.md')
+    expect(store.trash('a/Old.md')).toBe('.trash/Old 1.md')
+    expect(store.trash('b/Old.md')).toBe('.trash/Old 2.md')
+    expect(store.trash('Maps')).toBe('.trash/Maps')
+    expect(store.trash('c/Maps')).toBe('.trash/Maps 1')
+    expect(text('.trash/Old 1.md')).toBe('second')
   })
 })
 

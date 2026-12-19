@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { rewriteLinks } from '../core/noteLinks'
 import type { NoteEntry } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
@@ -9,11 +9,7 @@ import { writeFileAtomic } from './projectStore'
  * it, or to the folder itself, is refused.
  */
 export class NotesStore {
-  constructor(
-    readonly folder: string,
-    /** Moves a file to the system Trash: `shell.trashItem` in the app. */
-    private readonly trashItem: (absolutePath: string) => Promise<void>,
-  ) {}
+  constructor(readonly folder: string) {}
 
   // shortcut: a lexical check, so a symlink inside the folder can still point out of it; check realpath if that matters.
   private inside(path: string): string {
@@ -93,9 +89,20 @@ export class NotesStore {
     }
   }
 
-  /** Moves a Note, file or folder to the system Trash. */
-  trash(path: string): Promise<void> {
-    return this.trashItem(this.inside(path))
+  /**
+   * Deletes a Note, file or folder by moving it into `.trash` at the Notes folder's root (Obsidian's convention), under
+   * a free name; returns its path there, so moving it back undoes the delete. Links to it are left as they were.
+   */
+  trash(path: string): string {
+    const source = this.inside(path)
+    const name = basename(source)
+    const ext = statSync(source).isDirectory() ? '' : extname(name)
+    const stem = name.slice(0, name.length - ext.length)
+    let to = `.trash/${name}`
+    for (let n = 1; existsSync(resolve(this.folder, to)); n++) to = `.trash/${stem} ${n}${ext}`
+    mkdirSync(resolve(this.folder, '.trash'), { recursive: true })
+    renameSync(source, resolve(this.folder, to))
+    return to
   }
 
   isObsidianVault(): boolean {

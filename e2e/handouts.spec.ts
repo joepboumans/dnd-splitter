@@ -67,7 +67,6 @@ test('Handout: the DM shows an image from the Notes drawer; players see it at on
       await expect(box).toHaveCount(0)
 
       // A Note: its text and images, with no raw HTML running on the Player Screen.
-      await drawer.getByRole('button', { name: 'Notes tree' }).click()
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Letter' }).click()
       await drawer.getByRole('button', { name: 'Show to players' }).click()
       await expect(handout.getByRole('heading', { name: 'A letter' })).toBeVisible()
