@@ -148,6 +148,13 @@ export type Command =
   | { type: 'renameMap'; mapId: string; name: string }
   /** Moves a Map to `toIndex` in the Project's order of Maps. */
   | { type: 'reorderMaps'; mapId: string; toIndex: number }
+  /** Pins a Note (a path in the Notes folder) to a Map, or unpins it (null): opening the Map opens the Note (#295). Undoable. */
+  | { type: 'pinNote'; mapId: string; path: string | null }
+  /**
+   * A Note or folder moved in the Notes folder: Notes pinned at or under `from` follow it to `to`. Not undoable, like the
+   * move itself, and applied to the undo history too.
+   */
+  | { type: 'moveNotePins'; from: string; to: string }
   /** Deletes a Map with its Tokens and Areas; the last Map stays. Deleting the shown Map takes effect on the next Send. */
   | { type: 'removeMap'; mapId: string }
   /** Makes a Map the open Map, the one the DM Screen shows and edits. Not an edit: never undone, never an Unsent Change. */
@@ -828,6 +835,8 @@ export interface MapTabView {
   tokenCount: number
   areaCount: number
   inCombatCount: number
+  /** The Note pinned to it (#295), a path in the Notes folder, or null. */
+  notePath: string | null
 }
 
 export interface DmScreenModel {

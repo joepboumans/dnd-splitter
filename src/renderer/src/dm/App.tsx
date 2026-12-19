@@ -290,6 +290,15 @@ export function App() {
   )
   const modelRef = useRef(model)
   modelRef.current = model
+  const openMapTab = model?.maps.find((m) => m.id === model.openMapId)
+  // Switching to a Map with a pinned Note opens it in the Notes drawer (#295); not on the first model, at start.
+  const lastOpenMapId = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (!model) return
+    const previous = lastOpenMapId.current
+    lastOpenMapId.current = model.openMapId
+    if (previous !== undefined && previous !== model.openMapId && openMapTab?.notePath) openNote(openMapTab.notePath)
+  }, [model, openMapTab, openNote])
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -857,6 +866,9 @@ export function App() {
               ask={ask}
               onClose={() => void toggleDrawer('notes')}
               onError={setError}
+              pinned={openMapTab ? { mapName: openMapTab.name, path: openMapTab.notePath } : null}
+              onPin={(path) => openMapTab && void dispatch({ type: 'pinNote', mapId: openMapTab.id, path })}
+              onMoved={(from, to) => void dispatch({ type: 'moveNotePins', from, to })}
               width={panelWidths.notesDrawer}
               searchRequest={noteSearch}
             />

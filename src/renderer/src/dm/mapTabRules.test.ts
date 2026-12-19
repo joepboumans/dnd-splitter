@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { MapTabView } from '../../../core/types'
 import { deleteMapQuestion, moveMapCommand, moveToMapChoices, switchTo } from './mapTabRules'
 
-const tab = (id: string, name: string, tokenCount = 0, areaCount = 0, inCombatCount = 0): MapTabView => ({ id, name, tokenCount, areaCount, inCombatCount })
+const tab = (id: string, name: string, tokenCount = 0, areaCount = 0, inCombatCount = 0): MapTabView => ({ id, name, tokenCount, areaCount, inCombatCount, notePath: null })
 const maps = [tab('tavern', 'Tavern'), tab('road', 'Road'), tab('cave', 'Cave')]
 
 describe('the Map players switch to on Send', () => {
