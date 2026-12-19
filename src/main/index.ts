@@ -35,6 +35,7 @@ import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from '.
 import { identifyDisplays } from './identify'
 import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
+import { writeNotesSample } from './notesSample'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
@@ -219,6 +220,10 @@ function createDmWindow() {
     if (moveTimer) clearTimeout(moveTimer)
     dmWindow = null
     app.quit()
+  })
+  // Windows routes the mouse Back/Forward buttons here rather than to the page (#301); the Notes drawer takes them.
+  dmWindow.on('app-command', (_event, command) => {
+    if (command === 'browser-backward' || command === 'browser-forward') dmWindow?.webContents.send(IPC.appCommand, command)
   })
   loadPage(dmWindow, 'dm')
 }
@@ -932,6 +937,8 @@ app.whenReady().then(() => {
   registerLibraryIpc()
   registerNotesIpc()
   registerOpen5eIpc()
+  // PROTOTYPE (#303): NOTES_SAMPLE=1 opens a fresh sample Notes folder in a temp dir.
+  if (process.env.NOTES_SAMPLE === '1') session.dispatch({ type: 'setNotesFolder', path: writeNotesSample(sampleMapPath) })
   createDmWindow()
   placePlayerScreen()
   updates.start(settings.checkForUpdates)

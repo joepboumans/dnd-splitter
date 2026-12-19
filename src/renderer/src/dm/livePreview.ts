@@ -157,6 +157,10 @@ export function previewDecorations(
           return
         }
         switch (name) {
+          // PROTOTYPE (#303): a table away from the cursor is drawn whole by noteTables.
+          case 'Table':
+            if (!near(doc.lineAt(node.from).from, doc.lineAt(node.to).to)) return false
+            return
           case 'HeaderMark':
             if (node.node.parent?.name.startsWith('ATXHeading')) marker(node.from, node.to, onLine(node.from), true)
             return

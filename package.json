@@ -8,6 +8,7 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "node scripts/run-electron-vite.mjs dev",
+    "proto:notes": "node -e \"process.env.NOTES_SAMPLE='1'; process.argv.splice(1, Infinity, 'run-electron-vite', 'dev'); import('./scripts/run-electron-vite.mjs')\"",
     "build": "electron-vite build",
     "start": "node scripts/run-electron-vite.mjs preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -49,6 +50,7 @@
     "vitest": "^2.1.9"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
     "electron-updater": "^6.8.11",
     "fflate": "^0.8.3"
   },
