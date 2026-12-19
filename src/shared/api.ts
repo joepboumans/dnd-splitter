@@ -171,6 +171,8 @@ export interface DndSplitterApi {
   /** Lets the DM pick an image or `.dd2vtt` and adds it to the Map as a Map Piece (ADR-0017); its id is `createdId`. */
   addMapPiece(): Promise<DispatchResponse>
   openProject(): Promise<DispatchResponse>
+  /** Saves the open Project, then starts an empty one that keeps the Player Display settings. */
+  newProject(): Promise<DispatchResponse>
   saveProjectAs(): Promise<DispatchResponse>
   choosePlayerDisplay(displayId: number | null): Promise<void>
   /** Opens the Player Screen if it is not up yet. */
@@ -253,6 +255,7 @@ export const IPC = {
   importMap: 'dm:import-map',
   addMapPiece: 'dm:add-map-piece',
   openProject: 'dm:open-project',
+  newProject: 'dm:new-project',
   saveProjectAs: 'dm:save-project-as',
   choosePlayerDisplay: 'dm:choose-player-display',
   showPlayerScreen: 'dm:show-player-screen',

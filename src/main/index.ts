@@ -166,6 +166,11 @@ function replaceSession(next: Session, path: string | null) {
   broadcast()
 }
 
+/** Saves the open Project, then starts an empty, unsaved one with this computer's Player Display settings; players see nothing. */
+function startNewProject() {
+  replaceSession(session.emptyProject(), null)
+}
+
 // ---------------------------------------------------------------- windows
 
 function loadPage(win: BrowserWindow, page: 'dm' | 'player') {
@@ -380,13 +385,10 @@ function registerIpc() {
         changed()
         return { ok: true, result }
       }
-      const next = new Session()
+      const next = session.emptyProject()
       next.dispatch(
         extname(source).toLowerCase() === '.dd2vtt' ? { type: 'importDd2vtt', bytes, name } : { type: 'importImageMap', bytes, name },
       )
-      // Carry the Player Display settings over to the new Project.
-      const { diagonalCm, widthPx, heightPx } = session.dmModel().display
-      next.dispatch({ type: 'setDisplay', diagonalCm, widthPx, heightPx })
 
       const target = await dialog.showSaveDialog(dmWindow!, {
         title: 'Save new Project as',
@@ -433,6 +435,14 @@ function registerIpc() {
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
       opened.dispatch({ type: 'blackOutPlayerScreen' })
       replaceSession(opened, path)
+      return { ok: true, result: {} }
+    }),
+  )
+
+  ipcMain.handle(
+    IPC.newProject,
+    respond(async () => {
+      startNewProject()
       return { ok: true, result: {} }
     }),
   )
