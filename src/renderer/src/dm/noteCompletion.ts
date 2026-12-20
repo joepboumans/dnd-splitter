@@ -1,4 +1,4 @@
-import { autocompletion, completionKeymap, startCompletion, type Completion, type CompletionContext, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete'
+import { autocompletion, completionKeymap, startCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
 import { Prec, type Extension } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { isImagePath, resolveLink } from '../../../core/noteLinks'
@@ -118,11 +118,15 @@ export function openNotePicker(view: EditorView, kind: 'link' | 'embed'): void {
   if (!selected) startCompletion(view)
 }
 
-/** The `[[` / `![[` / `#` picker for the Note editor, with `more` sources sharing its list (the `/` menu). */
-export function noteCompletion(host: NoteCompletionHost, more: CompletionSource[] = []): Extension {
+/**
+ * The `[[` / `![[` / `#` picker for the Note editor. `more` (the `/` menu) is asked first, in the same source: a second
+ * source would be asked again on every key while a list is open, greying it out so Enter types a new line.
+ */
+export function noteCompletion(host: NoteCompletionHost, more: ((ctx: CompletionContext) => CompletionResult | null)[] = []): Extension {
+  const links = noteLinkSource(host)
   return [
     autocompletion({
-      override: [noteLinkSource(host), ...more],
+      override: [(ctx) => more.reduce<CompletionResult | null>((found, source) => found ?? source(ctx), null) ?? links(ctx)],
       icons: false,
       // Ctrl+Space stays the Notes search (#294), so the default keymap is left out.
       defaultKeymap: false,
