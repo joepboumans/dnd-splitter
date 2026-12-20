@@ -108,6 +108,7 @@ flowchart TB
     dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
     dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
+    dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[ and / lists)"]
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
@@ -128,6 +129,7 @@ flowchart TB
 
   dmMain --> dmMap
   dmMain --> dmPanels
+  dmPanels --> dmNotes
   dmMain --> rendererApi
   dmMap --> layers
   playerMain --> layers
@@ -165,6 +167,7 @@ flowchart TB
   dmMap --> domain
   dmPanels --> domain
   dmPanels --> layers
+  dmNotes --> domain
   playerMain --> types
   layers --> domain
   playerStrip --> domain
