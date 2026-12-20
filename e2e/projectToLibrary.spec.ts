@@ -13,32 +13,66 @@ test('opening a Project adds its Stat Blocks to the Library, and a clash asks in
   try {
     await withApp(async (app, dm) => {
       await expect(dm.locator('.map-host canvas')).toBeVisible()
-      // A Project whose Tokens hold Zaso Bogheart (not in the sample Library) and a homebrew Goblin (named like the Library's).
+      // A Project whose Tokens hold Zaso Bogheart (not in the sample Library), and a homebrew Goblin with a red Token
+      // Image and a homebrew Orc (named like the Library's); the Library's Goblin gets a blue Token Image.
       await dm.evaluate(async (bytes) => {
         const api = window.dndSplitter
+        const webp = async (colour: string) => {
+          const canvas = new OffscreenCanvas(64, 64)
+          const g = canvas.getContext('2d')!
+          g.fillStyle = colour
+          g.fillRect(0, 0, 64, 64)
+          return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp' })).arrayBuffer())
+        }
+        await api.storeLibraryImage('goblin', await webp('#2050e0'))
         await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Crypt' })
         await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
         const zaso = { id: 'zaso', name: 'Zaso Bogheart', size: 'medium' as const, ac: 13, hp: 40, speed: '30 ft.', traits: [{ name: 'Bog Stink', text: 'Creatures within 10 ft. are poisoned.' }] }
         const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 17, hp: 30, speed: '30 ft.', text: 'A goblin chief.' } as const
+        const orc = { id: 'orc', name: 'Orc', size: 'medium', ac: 16, hp: 50, speed: '30 ft.', text: 'An orc warlord.' } as const
         await api.dispatch({ type: 'addToken', statBlock: zaso, at: { x: 105, y: 105 } })
-        await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 245, y: 105 } })
+        await api.dispatch({ type: 'addToken', statBlock: goblin, tokenImage: await webp('#e02020'), at: { x: 245, y: 105 } })
+        await api.dispatch({ type: 'addToken', statBlock: orc, at: { x: 385, y: 105 } })
       }, [...solidPng(700, 700, [40, 60, 40])])
       await app.evaluate(({ dialog }, path) => {
         dialog.showSaveDialog = (async () => ({ canceled: false, filePath: path })) as typeof dialog.showSaveDialog
         dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
       }, project)
       await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+      // The Library drawer is open while the Project opens: it shows what was added without reopening.
+      await dm.getByRole('button', { name: 'Library', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Library' })
+      await expect(drawer.getByText('Goblin', { exact: true })).toBeVisible()
+      await expect(drawer.getByText('Zaso Bogheart')).toHaveCount(0)
 
       await dm.evaluate(() => window.dndSplitter.openProject())
       const added = dm.getByRole('status').filter({ hasText: 'Added 1 Stat Block from Crypt to the Library' })
       await expect(added).toBeVisible()
       const resolve = dm.getByRole('dialog', { name: 'Resolve duplicates' })
       await expect(resolve).toBeVisible()
-      await expect(resolve.getByText('Crypt has 1 item named like one in the Library but different.')).toBeVisible()
+      await expect(resolve.getByText('Crypt has 2 items named like one in the Library but different.')).toBeVisible()
+      await expect(drawer.getByText('Zaso Bogheart')).toBeVisible()
 
-      // Looks: the two versions side by side, not overlapping, inside the window; Keep both is picked and looks it.
-      const library = resolve.getByRole('region', { name: 'In the Library' })
-      const mine = resolve.getByRole('region', { name: 'In Crypt' })
+      // Looks: the two versions side by side, not overlapping, inside the window, each with its Token Image; Keep both is picked and looks it.
+      const library = resolve.getByRole('region', { name: 'In the Library' }).first()
+      const mine = resolve.getByRole('region', { name: 'In Crypt' }).first()
+      const centreColour = (img: ReturnType<typeof library.locator>) =>
+        img.evaluate((e: HTMLImageElement) => {
+          const c = document.createElement('canvas')
+          c.width = c.height = 1
+          const g = c.getContext('2d')!
+          g.drawImage(e, e.naturalWidth / 2, e.naturalHeight / 2, 1, 1, 0, 0, 1, 1)
+          return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+        })
+      for (const [side, bluish] of [[library, true], [mine, false]] as const) {
+        const img = side.locator('img.token-image')
+        await expect(img).toBeVisible()
+        await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0)
+        const box = await img.boundingBox()
+        expect(box!.width).toBeGreaterThan(20)
+        const [r, , b] = await centreColour(img)
+        expect(bluish ? b > r : r > b).toBe(true)
+      }
       await expect(library.getByRole('heading', { name: 'Goblin' })).toBeVisible()
       await expect(mine.getByText('A goblin chief.')).toBeVisible()
       await expect(mine.getByText('Project · Crypt')).toBeVisible()
@@ -60,20 +94,24 @@ test('opening a Project adds its Stat Blocks to the Library, and a clash asks in
       expect(await background(keepBoth)).not.toBe(await background(skip))
       if (shots) await dm.screenshot({ path: `${shots}/resolve-duplicates.png` })
 
-      await resolve.getByRole('button', { name: 'Apply' }).click()
+      // Esc applies the picks made: Skip for the Orc, Keep both (untouched) for the Goblin.
+      await resolve.getByRole('group', { name: 'What to do with Orc' }).getByRole('button', { name: 'Skip' }).click()
+      await dm.keyboard.press('Escape')
       await expect(resolve).toHaveCount(0)
       await added.click()
       await expect(added).toHaveCount(0)
       await expect
         .poll(() => dm.evaluate(async () => {
           const r = await window.dndSplitter.loadLibrary()
-          return r.ok ? r.library.statBlocks.filter((s) => /Goblin|Zaso/.test(s.name)).map((s) => [s.name, s.source ?? null]) : r.error
+          return r.ok ? r.library.statBlocks.filter((s) => /Goblin|Zaso|Orc/.test(s.name)).map((s) => [s.name, s.source ?? null]) : r.error
         }))
         .toEqual([
           ['Goblin', null],
+          ['Orc', null],
           ['Zaso Bogheart', 'Project · Crypt'],
           ['Goblin (copy)', 'Project · Crypt'],
         ])
+      await expect(drawer.getByText('Goblin (copy)')).toBeVisible()
 
       // Search all finds the monster that was only in the Combat Tracker.
       await dm.keyboard.press('Control+Space')
@@ -82,11 +120,31 @@ test('opening a Project adds its Stat Blocks to the Library, and a clash asks in
       await expect(search.getByRole('option').filter({ hasText: 'Zaso Bogheart' })).toHaveCount(1)
       await dm.keyboard.press('Escape')
 
-      // Opening the same Project again adds nothing and asks nothing.
+      // Opening the same Project again asks only about the skipped Orc. Replace asks first, in the app's own dialog.
+      await dm.evaluate(() => window.dndSplitter.openProject())
+      await expect(resolve.getByText('Crypt has 1 item named like one in the Library but different.')).toBeVisible()
+      await expect(dm.getByRole('status').filter({ hasText: 'to the Library' })).toHaveCount(0)
+      await resolve.getByRole('button', { name: 'Replace the Library’s' }).click()
+      await resolve.getByRole('button', { name: 'Apply' }).click()
+      const confirm = dm.getByRole('alertdialog', { name: 'Replace 1 Library item? This can’t be undone.' })
+      await expect(confirm).toBeVisible()
+      await confirm.getByRole('button', { name: 'Cancel' }).click()
+      await expect(confirm).toHaveCount(0)
+      await expect(resolve).toBeVisible()
+      await resolve.getByRole('button', { name: 'Apply' }).click()
+      await confirm.getByRole('button', { name: 'Replace' }).click()
+      await expect(resolve).toHaveCount(0)
+      await expect
+        .poll(() => dm.evaluate(async () => {
+          const r = await window.dndSplitter.loadLibrary()
+          return r.ok ? r.library.statBlocks.filter((s) => s.name === 'Orc').map((s) => [s.id, s.hp]) : r.error
+        }))
+        .toEqual([['orc', 50]])
+
+      // Then nothing is left to ask about.
       await dm.evaluate(() => window.dndSplitter.openProject())
       await dm.waitForTimeout(500)
       await expect(resolve).toHaveCount(0)
-      await expect(dm.getByRole('status').filter({ hasText: 'to the Library' })).toHaveCount(0)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

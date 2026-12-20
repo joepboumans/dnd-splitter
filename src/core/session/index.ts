@@ -628,7 +628,8 @@ export class Session {
 
   /**
    * What opening this Project offers the Library (ADR-0036): each Token's Stat Block copy once, with the Token Image
-   * of its first Token, and the Project's lair actions grouped by heading, typed ones under the Project's name.
+   * of its first Token, the Project's lair actions grouped by heading, typed ones under the Project's name, and its
+   * Custom Conditions (ADR-0025).
    */
   libraryItems(): ProjectLibraryItems {
     const statBlocks = new Map<string, ProjectLibraryItems['statBlocks'][number]>()
@@ -642,7 +643,7 @@ export class Session {
       lair.actions.push({ name, text })
       lairs.set(heading, lair)
     }
-    return { projectName: this.projectName, statBlocks: [...statBlocks.values()], lairActions: [...lairs.values()] }
+    return { projectName: this.projectName, statBlocks: [...statBlocks.values()], lairActions: [...lairs.values()], customConditions: this.customConditions() }
   }
 
   /**

@@ -9,13 +9,16 @@ complete: opening a Project adds what it holds that the Library lacks.
 
 ## Decisions
 
-- **When**: every time a Project is opened. Its Tokens' Stat Blocks and its Lair Actions are checked against the Library.
+- **When**: every time a Project file is opened, including the one reopened at start; not on New Project, a new Project
+  from a Map, or the sample. Its Tokens' Stat Blocks and its Lair Actions are checked against the Library.
 - **Identical** (ADR-0020's rule: equal once `id`, `source` and `image` are left out, names compared ignoring a trailing
   " (copy)") is skipped. Anything new is added, with its Token's image and the Source "Project · <the Project's name>",
   and a short message says how many were added.
 - **Same name, different content**: a **Resolve duplicates** window lists each clash with both versions side by side:
-  **Keep both** (default, adds it as "Name (copy)"), **Skip**, or **Replace the Library's**. "Keep both for all" and
-  closing the window apply the defaults. Nothing in the Library is replaced unless the DM picks it. "(copy)" rather than
+  **Keep both** (default, adds it as "Name (copy)"), **Skip**, or **Replace the Library's**. "Keep both for all" applies
+  the default to every row; closing the window applies the picks made so far, Keep both where none was. Nothing in the
+  Library is replaced unless the DM picks it and confirms ("Replace N Library items? This can't be undone"); the
+  replaced item's image file stays. "(copy)" rather than
   the Project's name, so the existing rule recognises it when the Project is opened again and the clash does not return.
 - **Fast**: the check runs on every open, so it must stay cheap with 1000+ Library Stat Blocks and 100+ in the Project:
   one pass building lookups (by normalised name, and by a fingerprint of the compared content), not a pairwise compare.

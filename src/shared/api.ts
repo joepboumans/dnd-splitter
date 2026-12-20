@@ -123,8 +123,10 @@ export interface LibraryIntake {
   projectName: string
   statBlocks: number
   lairActions: number
-  clashes: LibraryClash[]
+  clashes: LibraryIntakeClash[]
 }
+/** A clash for Resolve duplicates, with the id its choice is sent back under and both Stat Blocks' images. */
+export type LibraryIntakeClash = LibraryClash & { id: string; libraryImage?: Uint8Array; projectImage?: Uint8Array }
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
 /** A Library change: the Library after it, and the id of the Stat Block or Spell made or changed. */
 export type LibraryEditResponse = { ok: true; library: LibraryView; id: string } | { ok: false; error: string }
@@ -247,8 +249,8 @@ export interface DndSplitterApi {
   library<C extends LibraryCommand>(command: C): Promise<C['type'] extends LibraryEditWithId ? LibraryEditResponse : LibraryResponse>
   /** After a Project opens (ADR-0036): what it added to the Library, and the clashes the DM resolves. */
   onLibraryIntake(listener: (intake: LibraryIntake) => void): () => void
-  /** Resolve duplicates: one choice per clash of the last `onLibraryIntake`, in order; answers with the Library after. */
-  resolveLibraryClashes(choices: ClashChoice[]): Promise<LibraryResponse>
+  /** Resolve duplicates: the choices by clash id; ids of an earlier `onLibraryIntake` are ignored. Answers with the Library after. */
+  resolveLibraryClashes(choices: Record<string, ClashChoice>): Promise<LibraryResponse>
   /** Lets the DM pick a PNG, WebP or JPEG for a Condition Icon (ADR-0032); refuses one over 25 MB. Null when cancelled. */
   pickConditionIcon(): Promise<PickedBytesResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */

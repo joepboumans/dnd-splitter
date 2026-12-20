@@ -164,7 +164,7 @@ function changed() {
 }
 
 function replaceSession(next: Session, path: string | null) {
-  takeInLibrary(next)
+  useLibraryIcons(next)
   autosaver.flush()
   session = next
   filePath = path
@@ -457,6 +457,7 @@ function registerIpc() {
       const opened = Session.load(new Uint8Array(readFileSync(path)))
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
       opened.dispatch({ type: 'blackOutPlayerScreen' })
+      takeInLibrary(opened)
       replaceSession(opened, path)
       return { ok: true, result: {} }
     }),
@@ -631,23 +632,20 @@ function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
 let libraryIntake: LibraryIntake | null = null
 
 /**
- * On opening a Project (ADR-0025, ADR-0032, ADR-0036): its Custom Conditions the Library lacks, with their icons, and
- * its Stat Blocks and lair actions the Library lacks, with their Token Images, are added to the Library without asking;
- * clashes wait for the DM Screen's Resolve duplicates window. Then the Library's Condition Icons win over the Project's
- * on this computer. An unusable Library never stops the Project from opening.
+ * On opening a Project file (ADR-0025, ADR-0032, ADR-0036), not on starting a new one: its Custom Conditions the
+ * Library lacks, with their icons, and its Stat Blocks and lair actions the Library lacks, with their Token Images, are
+ * added to the Library without asking, in one write; clashes wait for the DM Screen's Resolve duplicates window. An
+ * unusable Library never stops the Project from opening. The caller then lets the Library's Condition Icons win.
  */
 function takeInLibrary(opened: Session) {
   try {
-    const store = libraryStore()
-    store.mergeCustomConditions(opened.customConditions(), (icon) => opened.conditionIconBytes(icon))
     const items = opened.libraryItems()
-    const intake = store.takeInProject(items, (imageId) => opened.tokenImageBytes(imageId))
+    const intake = libraryStore().takeInProject(items, { tokenImage: (id) => opened.tokenImageBytes(id), conditionIcon: (icon) => opened.conditionIconBytes(icon) })
     libraryIntake = intake.statBlocks || intake.lairActions || intake.clashes.length ? { projectName: items.projectName, ...intake } : null
     sendLibraryIntake()
   } catch {
     // The Library reports its own error when the DM opens it.
   }
-  useLibraryIcons(opened)
 }
 
 /** Tells the DM Screen what opening a Project added to the Library; at start it waits for the DM Screen's ready. */
@@ -768,7 +766,7 @@ function registerNotesIpc() {
 
 function registerLibraryIpc() {
   ipcMain.handle(IPC.loadLibrary, libraryCall(() => ({ ok: true, library: libraryStore().load() })))
-  ipcMain.handle(IPC.resolveLibraryClashes, (_event, choices: ClashChoice[]) =>
+  ipcMain.handle(IPC.resolveLibraryClashes, (_event, choices: Record<string, ClashChoice>) =>
     libraryCall(() => {
       libraryStore().resolveClashes(choices)
       return { ok: true, library: libraryStore().load() }
@@ -951,6 +949,7 @@ function withExtension(path: string) {
 
 // ---------------------------------------------------------------- startup
 
+/** Reopens the Project the DM last had open, taking it into the Library as opening it does. */
 function openLastProject() {
   const path = settings.lastProjectPath
   const bytes = path ? readFileIfExists(path) : null
@@ -959,6 +958,7 @@ function openLastProject() {
     session = Session.load(bytes)
     if (isRecoveryFile(path)) recoveryFile = path
     else filePath = path
+    takeInLibrary(session)
   } catch (error) {
     lastError = `Could not reopen ${path}: ${(error as Error).message}`
   }
@@ -969,7 +969,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
   openLastProject()
-  takeInLibrary(session)
+  useLibraryIcons(session)
   registerIpc()
   registerLibraryIpc()
   registerNotesIpc()

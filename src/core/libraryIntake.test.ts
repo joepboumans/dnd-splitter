@@ -29,6 +29,29 @@ describe('projectIntake', () => {
   })
 })
 
+describe('untrusted Project data', () => {
+  it('skips a Stat Block or lair action list loading would refuse, and still adds the rest', () => {
+    const zaso: StatBlock = { id: 'zaso', name: 'Zaso Bogheart', size: 'medium', ac: 13, hp: 40, speed: '30 ft.' }
+    const bad = [{ ...zaso, id: 'x', name: 42 }, { ...zaso, id: 'y', hp: 'lots' }] as unknown as StatBlock[]
+    const badLairs = [{ name: 7, actions: [] }, { name: 'Mire', actions: [{ name: 'Sink' }] }] as unknown as { name: string; actions: { name: string; text: string }[] }[]
+    const bog = { name: 'Bog', actions: [{ name: 'Mire', text: 'Difficult terrain.' }] }
+
+    const intake = projectIntake(library([goblin]), 'Crypt', { statBlocks: [...bad, zaso], lairActions: [...badLairs, bog] })
+
+    expect(intake.add.statBlocks.map((s) => s.name)).toEqual(['Zaso Bogheart'])
+    expect(intake.add.lairActions).toEqual([{ ...bog, source: SOURCE }])
+  })
+
+  it('keeps only the Lair Actions fields, so a Project cannot slip an id or other fields into the Library', () => {
+    const json = library([], { lairActions: [{ id: 'crypt', name: 'Crypt', actions: [{ name: 'Wail', text: 'DC 13.' }] }] })
+    const sneaky = { name: 'Crypt', actions: [{ name: 'Wail', text: 'DC 15.', extra: 1 }], id: 'hack', homebrew: true }
+
+    const { clashes } = projectIntake(json, 'Crypt', { statBlocks: [], lairActions: [sneaky] })
+
+    expect(clashes.map((c) => c.project)).toEqual([{ name: 'Crypt', actions: [{ name: 'Wail', text: 'DC 15.' }], source: SOURCE }])
+  })
+})
+
 describe('Resolve duplicates', () => {
   const homebrew: StatBlock = { ...goblin, id: 'goblin', hp: 12 }
   const json = library([goblin])

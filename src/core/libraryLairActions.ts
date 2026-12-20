@@ -16,7 +16,7 @@ export interface LairActions {
 const FIELDS: readonly string[] = ['id', 'name', 'actions']
 
 /** Checks one entry the way loading does: the Lair Actions, or what is wrong with them. */
-function validate(entry: unknown): LairActions | string {
+export function checkLairActions(entry: unknown): LairActions | string {
   if (!isRecord(entry)) return 'Must be an object'
   const { id, name, actions } = entry
   if (typeof id !== 'string' || !id) return 'Needs an "id"'
@@ -37,7 +37,7 @@ export function readLairActions(json: string): { lairActions: LairActions[]; err
   const lairActions: LairActions[] = []
   const errors: LibraryEntryError[] = []
   list.forEach((entry, index) => {
-    const checked = validate(entry)
+    const checked = checkLairActions(entry)
     if (typeof checked === 'string') errors.push({ index, label: labelOf(entry, index), message: checked })
     else if (lairActions.some((l) => l.id === checked.id)) errors.push({ index, label: checked.id, message: `Other Lair Actions already have the id "${checked.id}"` })
     else lairActions.push(checked)
@@ -57,7 +57,7 @@ function editable(json: string): { root: Record<string, unknown>; list: unknown[
 const serialise = (root: Record<string, unknown>) => `${JSON.stringify(root, null, 2)}\n`
 
 function checked(entry: unknown, id: string): LairActions {
-  const result = validate(isRecord(entry) ? { ...entry, id } : entry)
+  const result = checkLairActions(isRecord(entry) ? { ...entry, id } : entry)
   if (typeof result === 'string') throw new Error(result)
   return result
 }

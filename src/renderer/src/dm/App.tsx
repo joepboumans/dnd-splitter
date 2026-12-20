@@ -1137,6 +1137,17 @@ export function App() {
           onClose={() => setStackPicker(null)}
         />
       )}
+      {/* Before the confirm dialog, so its Replace question shows on top. */}
+      {intake && (
+        <ResolveDuplicatesDialog
+          key={intake.clashes[0]!.id}
+          intake={intake}
+          onDone={(choices) => {
+            setIntake(null)
+            void api.resolveLibraryClashes(choices).then((r) => (r.ok ? setLibrary(r.library) : setError(r.error)))
+          }}
+        />
+      )}
       {asking && (
         <ConfirmDialog
           question={asking.question}
@@ -1156,15 +1167,6 @@ export function App() {
             Restart now
           </button>
         </div>
-      )}
-      {intake && (
-        <ResolveDuplicatesDialog
-          intake={intake}
-          onDone={(choices) => {
-            setIntake(null)
-            void api.resolveLibraryClashes(choices).then((r) => (r.ok ? setLibrary(r.library) : setError(r.error)))
-          }}
-        />
       )}
       {notice && !error && (
         <div className="toast" role="status" onClick={() => setNotice(null)}>

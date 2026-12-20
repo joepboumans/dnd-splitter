@@ -409,8 +409,7 @@ sequenceDiagram
   Main->>Store: readFileIfExists(lastProjectPath)
   Store-->>Main: bytes or nothing
   Main->>Session: Session.load(bytes) when present
-  Main->>Library: mergeCustomConditions() (ADR-0025)
-  Main->>Library: takeInProject(session.libraryItems()) (ADR-0036): adds what the Library lacks, holds clashes
+  Main->>Library: takeInProject(session.libraryItems()) when a file was reopened (ADR-0025, ADR-0036): adds the Custom Conditions, Stat Blocks and lair actions the Library lacks in one write, holds clashes
   Main->>Main: register IPC, create DM window, placePlayerScreen()
   Note over Player: The Player Screen starts Hidden.<br/>Nothing is shown until the DM opens it.
   DM->>Main: app:ready after the DM renderer starts
@@ -422,13 +421,12 @@ sequenceDiagram
   DM->>Main: invoke openProject()
   Main->>Main: showOpenDialog(.dndsplit)
   Main->>Session: Session.load(bytes)
-  Main->>Library: mergeCustomConditions()
-  Main->>Library: takeInProject(session.libraryItems()) (ADR-0036)
-  Main-->>DM: library:intake: "Added N Stat Blocks…", and clashes for Resolve duplicates
+  Main->>Library: takeInProject(session.libraryItems()) (ADR-0025, ADR-0036), one write
+  Main-->>DM: library:intake: "Added N Stat Blocks…", and clashes (with ids and images) for Resolve duplicates
   Main->>Session: dispatch(blackOutPlayerScreen)
   Main->>Main: replaceSession(): flush autosave, set filePath, sync display, saveNow, broadcast
   Main-->>DM: model:dm and app:status
-  DM->>Main: invoke library:resolve-clashes(one choice per clash), answered with the Library
+  DM->>Main: invoke library:resolve-clashes(choices by clash id; ids it no longer holds are ignored), answered with the Library
   Main-->>Player: model:player = null (black) until the next Send
 
   Note over Main,Player: New Project (#283)
@@ -615,8 +613,8 @@ sequenceDiagram
   Main->>Session: conditionIconBytes(iconId)
   Main-->>Player: WebP bytes
 
-  Note over Main,Library: Opening a Project or starting a new one (takeInLibrary)
-  Main->>Library: mergeCustomConditions(project's, its icon images)
+  Note over Main,Library: Opening a Project file (takeInLibrary), then any Project switch (useLibraryIcons)
+  Main->>Library: takeInProject(project's Custom Conditions with their icon images, …) on a file open only
   Main->>Library: conditionIcons()
   Main->>Session: useLibraryConditionIcons(): the Library's icons win
 
