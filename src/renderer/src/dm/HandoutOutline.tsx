@@ -35,9 +35,7 @@ export function useHandoutContent(
     if (!paths) return
     const pairs = JSON.parse(key) as [string, string, boolean][]
     let stopped = false
-    // Listed afresh: a Note or image made in the app since `paths` was listed would be left out as missing (#334).
-    const listed = api.listNotes().then((r) => (r.ok ? r.value.filter((e) => !e.folder).map((e) => e.path) : paths))
-    void listed.then((now) => Promise.all(pairs.map(async ([id, path, stats]) => [id, await readHandoutContent(path, now, library, stats)] as const))).then((read) => {
+    void Promise.all(pairs.map(async ([id, path, stats]) => [id, await readHandoutContent(path, paths, library, stats)] as const)).then((read) => {
       if (stopped) return
       files.current = new Set(read.flatMap(([, r]) => r.files))
       onFiles([...files.current])

@@ -41,8 +41,8 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   const [statBlocks, setStatBlocks] = useState<string[]>([])
   const handoutContent = useHandoutContent(pins, paths, dispatch, onWatch, setStatBlocks)
 
-  // A pin's path changes when its Note moves or is deleted here, so the list is read again then, and on coming back to
-  // the window, for Notes deleted in another app.
+  // Read again when a pin's path changes, when a file is added, moved or deleted here (a Handout may embed it, #334),
+  // and on coming back to the window, for files changed in another app.
   const pinPaths = JSON.stringify(pins.map((p) => p.path))
   useEffect(() => {
     const list = () =>
@@ -51,8 +51,9 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
         setPaths((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next))
       })
     list()
+    const stop = api.onNotesListChanged(list)
     window.addEventListener('focus', list)
-    return () => window.removeEventListener('focus', list)
+    return () => (stop(), window.removeEventListener('focus', list))
   }, [folder, pinPaths])
 
   // Follow the DM's pan and zoom, and the host's size.

@@ -120,11 +120,13 @@ test('the DM adds files with Add file… in a Note and Add files here… on a tr
       await stubDialog([join(computer, 'Handout.pdf')])
       await tree.getByRole('button', { name: 'Handouts' }).click({ button: 'right' })
       await dm.getByRole('menuitem', { name: 'Add files here…' }).click()
-      await expect(tree.getByRole('button', { name: 'Handout.pdf' })).toBeVisible()
+      // Places has its own Handout.pdf from Add file… above, so the tree now lists two.
+      await expect(tree.getByRole('button', { name: 'Handout.pdf' })).toHaveCount(2)
       expect(readFileSync(join(folder, 'Handouts', 'Handout.pdf'), 'utf8')).toBe('%PDF-1.4 handout')
       await drawer.getByRole('button', { name: 'Undo' }).click()
       await dm.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
       await expect.poll(() => existsSync(join(folder, 'Handouts', 'Handout.pdf'))).toBe(false)
+      await expect(tree.getByRole('button', { name: 'Handout.pdf' })).toHaveCount(1)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

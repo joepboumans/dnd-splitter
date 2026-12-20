@@ -674,11 +674,16 @@ function watchNotes(paths: string[]) {
   for (const path of paths) stopWatchingNotes.push(notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text })))
 }
 
+/** The calls that add, move or delete files, after which the DM Screen lists the Notes folder again. */
+const LIST_CHANGING: readonly string[] = [IPC.createNote, IPC.addNoteFile, IPC.pickNoteFiles, IPC.moveNote, IPC.trashNote]
+
 function registerNotesIpc() {
   const handle = <A extends unknown[], T>(channel: string, run: (...args: A) => T | Promise<T>) =>
     ipcMain.handle(channel, async (_event, ...args): Promise<NotesResponse<T>> => {
       try {
-        return { ok: true, value: await run(...(args as A)) }
+        const value = await run(...(args as A))
+        if (LIST_CHANGING.includes(channel)) dmWindow?.webContents.send(IPC.notesListChanged)
+        return { ok: true, value }
       } catch (error) {
         return { ok: false, error: (error as Error).message }
       }

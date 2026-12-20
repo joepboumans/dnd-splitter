@@ -38,6 +38,10 @@ describe('rendering a Note: links and images', () => {
     expect(renderNote('![[Night [21x29].png]]', 'Index.md', [...paths, 'maps/Night [21x29].png'])).toBe('<p><img data-file="maps/Night [21x29].png" alt="Night [21x29].png"></p>\n')
   })
 
+  it('links a Note whose name ends in ]', () => {
+    expect(renderNote('[[Handout [1]]]', 'Index.md', [...paths, 'Handout [1].md'])).toBe('<p><a href="#" data-note="Handout [1].md">Handout [1]</a></p>\n')
+  })
+
   it('shows raw HTML as text', () => {
     expect(render('<script>alert(1)</script>')).toBe('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(render('a <b onclick="x">b</b>')).toBe('<p>a &lt;b onclick=&quot;x&quot;&gt;b&lt;/b&gt;</p>\n')

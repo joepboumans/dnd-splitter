@@ -292,6 +292,8 @@ export interface DndSplitterApi {
   watchNotes(paths: string[]): Promise<NotesResponse>
   /** A watched Note's text after it changed on disk, by this app or another (Obsidian). */
   onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void
+  /** A file was added, moved, renamed or deleted in the Notes folder from this app, so a listing of it is stale. */
+  onNotesListChanged(listener: () => void): () => void
   /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
   onAppCommand(listener: (command: 'browser-backward' | 'browser-forward') => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
@@ -365,6 +367,7 @@ export const IPC = {
   isObsidianVault: 'notes:is-obsidian-vault',
   openInObsidian: 'notes:open-in-obsidian',
   noteChanged: 'notes:changed',
+  notesListChanged: 'notes:list-changed',
   appCommand: 'app:command',
   dmModel: 'model:dm',
   playerModel: 'model:player',

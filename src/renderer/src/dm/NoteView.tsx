@@ -164,16 +164,23 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           openLibrary: (entry) => latest.current.libraryRefs.open(entry),
         }),
         EditorView.domEventHandlers({
-          // A click below the last line types on an empty last line, adding one after text (#334).
+          // A plain click below the last line types on an empty last line, adding one after text (#334). CodeMirror
+          // still handles the press, so a drag from there selects; the line is added on release if the pointer stayed.
           mousedown: (e, v) => {
-            const end = v.state.doc.length
-            const bottom = v.coordsAtPos(end)?.bottom
-            if (e.button !== 0 || bottom === undefined || e.clientY <= bottom) return false
-            e.preventDefault()
-            const add = v.state.doc.lineAt(end).length > 0
-            v.dispatch({ changes: add ? { from: end, insert: v.state.lineBreak } : [], selection: { anchor: end + (add ? 1 : 0) }, scrollIntoView: true })
-            v.focus()
-            return true
+            const bottom = v.coordsAtPos(v.state.doc.length)?.bottom
+            if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || bottom === undefined || e.clientY <= bottom) return false
+            // On a line or block widget, such as an image, table or Embed on the last line.
+            if ((e.target as Element).closest('.cm-content > *')) return false
+            const { clientX, clientY } = e
+            const up = (u: MouseEvent) => {
+              if (Math.abs(u.clientX - clientX) > 3 || Math.abs(u.clientY - clientY) > 3) return
+              const end = v.state.doc.length
+              const add = v.state.doc.lineAt(end).length > 0
+              v.dispatch({ changes: add ? { from: end, insert: v.state.lineBreak } : [], selection: { anchor: end + (add ? 1 : 0) }, scrollIntoView: true })
+              v.focus()
+            }
+            window.addEventListener('mouseup', up, { once: true })
+            return false
           },
           dragover: (e) => {
             if (!e.dataTransfer?.types.includes('Files')) return false

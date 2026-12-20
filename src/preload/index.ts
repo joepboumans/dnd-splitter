@@ -63,6 +63,7 @@ const api: DndSplitterApi = {
   isObsidianVault: () => ipcRenderer.invoke(IPC.isObsidianVault),
   openInObsidian: (path) => ipcRenderer.invoke(IPC.openInObsidian, path),
   onNoteChanged: (listener) => subscribe(IPC.noteChanged, listener),
+  onNotesListChanged: (listener) => subscribe(IPC.notesListChanged, listener),
   onAppCommand: (listener) => subscribe(IPC.appCommand, listener),
   onStatus: (listener) => subscribe(IPC.status, listener),
   mapImage: (imageId) => ipcRenderer.invoke(IPC.mapImage, imageId),

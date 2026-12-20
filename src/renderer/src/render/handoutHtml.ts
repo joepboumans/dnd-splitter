@@ -1,6 +1,6 @@
 // A Handout's Note HTML (#273, #319), cut down to plain formatting so nothing in a Note can run script on the Player Screen.
 
-/** Elements kept, with no attributes but an image's `data-image` (and an empty `alt`) and the classes below. Others are unwrapped to their content. */
+/** Elements kept (an empty `<p>` left out), with no attributes but an image's `data-image` (and an empty `alt`) and the classes below. Others are unwrapped to their content. */
 const KEPT = new Set(
   'div p br hr h1 h2 h3 h4 h5 h6 ul ol li blockquote pre code em strong del s b i u sup sub span table thead tbody tr th td img'.split(' '),
 )
@@ -42,6 +42,8 @@ export function sanitizeHandoutHtml(html: string, image?: (file: string) => numb
         kept.setAttribute('alt', '')
       }
       copy(el, kept)
+      // An Embed's `<div>` inside a Markdown paragraph splits it, leaving empty `<p>`s around the frame.
+      if (tag === 'p' && !kept.childNodes.length) continue
       to.appendChild(kept)
     }
   }

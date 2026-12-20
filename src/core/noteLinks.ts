@@ -20,8 +20,13 @@ export interface NoteLink {
 }
 
 // shortcut: links inside code blocks and `<…>` Markdown destinations are not told apart; handle them if a DM hits one.
-// A wikilink may hold `[…]` pairs, as in a file added before #333 made names link-safe, so Rename can fix its links.
-const LINK = /(!?)\[\[((?:[^\]]|\[[^[\]]*\])*?)\]\]|(!?)\[([^\]]*)\]\(([^)\s]*)\)/g
+/**
+ * A wikilink, `[[…]]` or `![[…]]`. It may hold `[…]` pairs, as in a file added before #333 made names link-safe, so
+ * Rename can fix its links, and a name may end in one (`[[Handout [1]]]`). A lone `[` or `]` ends no link; that also
+ * keeps the match linear on a long unclosed `[[`. Shared with the Note reader's tokenizer.
+ */
+export const WIKILINK = /(!?)\[\[((?:[^[\]]|\[[^[\]]*\])*?)\]\]/
+const LINK = new RegExp(`${WIKILINK.source}|(!?)\\[([^\\]]*)\\]\\(([^)\\s]*)\\)`, 'g')
 
 function decode(text: string): string {
   try {
@@ -62,6 +67,9 @@ export function parseLinks(markdown: string): NoteLink[] {
   }
   return links
 }
+
+/** A Markdown link destination: what would end it early (a space or `)`) and `(` encoded; `parseLinks` decodes them. */
+const encodeDestination = (text: string) => text.replace(/ /g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29')
 
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
@@ -139,7 +147,7 @@ export function rewriteLinks(markdown: string, fromPath: string, paths: readonly
       const relative = joinPath(folderOf(fromPath), link.target) === old
       const target = relative ? relativePath(folderOf(newFrom), moved) : moved
       if (target === link.target) continue
-      replacement = `${bang}[${link.alias}](${target.replace(/ /g, '%20')}${heading.replace(/ /g, '%20')})`
+      replacement = `${bang}[${link.alias}](${encodeDestination(target)}${encodeDestination(heading)})`
     }
     out = out.slice(0, link.start) + replacement + out.slice(link.start + link.text.length)
   }

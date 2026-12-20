@@ -35,6 +35,7 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onFixName, onM
       {label}
     </button>
   )
+  const safe = path && linkSafeName(nameOf(path))
   return (
     <div className="token-menu" ref={ref} role="menu" aria-label="Notes tree menu" style={{ left: at.x, top: at.y }}>
       {item('New Note here', () => onNew('note'), false, `In ${where || 'the Notes folder'}`)}
@@ -44,7 +45,7 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onFixName, onM
         <>
           <hr />
           {item('Rename', onRename, false, 'F2. Links to it in other Notes are updated')}
-          {linkSafeName(nameOf(path)) !== nameOf(path) && item('Rename to fix links', onFixName, false, `Renames it to ${linkSafeName(nameOf(path))}: links can't hold [ ] # ^ |. Links to it in other Notes are updated`)}
+          {safe !== nameOf(path) && item('Rename to fix links', onFixName, false, `Renames it to ${safe}: links can't hold [ ] # ^ |. Links to it in other Notes are updated`)}
           {item('Move to…', onMove, false, 'Pick a folder. Links to it in other Notes are updated')}
           <hr />
           {item('Delete', onDelete, true, 'Del. Moves it to .trash in the Notes folder; Ctrl+Z in the tree brings it back')}

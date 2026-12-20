@@ -24,6 +24,15 @@ describe('reading links in a Note', () => {
   })
 })
 
+describe('reading links in a Note: names with [ ]', () => {
+  it('reads a wikilink to a name that ends in ]', () => {
+    expect(parseLinks('See [[Handout [1]]] and ![[Map [a] b.png|map]].')).toMatchObject([
+      { kind: 'wiki', target: 'Handout [1]', text: '[[Handout [1]]]' },
+      { kind: 'wiki', embed: true, target: 'Map [a] b.png', alias: 'map' },
+    ])
+  })
+})
+
 describe('resolving a link to a file in the Notes folder', () => {
   const wiki = (target: string) => ({ kind: 'wiki' as const, target })
 
@@ -97,6 +106,15 @@ describe('rewriting links after a move', () => {
     expect(rewriteLinks('Here ![[Night [21x29].png]] and [x] [y](cave.md)', 'Session 1.md', paths, moves)).toBe('Here ![[Night (21x29).png]] and [x] [y](cave.md)')
     // A lone `]` still ends no link.
     expect(parseLinks('[[a] and [b](Goblin%20cave.md) ]]').map((l) => l.text)).toEqual(['[b](Goblin%20cave.md)'])
+  })
+
+  it('writes ( ) in a Markdown link as %28 %29, so the link still reads back whole', () => {
+    const paths = [...vault, 'maps/Night [21x29].png']
+    const moves = new Map([['maps/Night [21x29].png', 'maps/Night (21x29).png']])
+
+    const out = rewriteLinks('![n](maps/Night%20%5B21x29%5D.png)', 'Session 1.md', paths, moves)
+    expect(out).toBe('![n](maps/Night%20%2821x29%29.png)')
+    expect(parseLinks(out)).toMatchObject([{ kind: 'markdown', target: 'maps/Night (21x29).png', text: out }])
   })
 
   it('leaves missing targets as they are', () => {

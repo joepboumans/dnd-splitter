@@ -1,11 +1,12 @@
 import { Marked, type Tokens } from 'marked'
 import { embedStatus, noteSection, parseFrontMatter, type NoteProperty } from '../../../core/noteEmbeds'
 import { resolveLibraryRef, type LibraryEntry } from '../../../core/libraryRefs'
-import { isImagePath, parseLinks, resolveLink, type NoteLink } from '../../../core/noteLinks'
+import { isImagePath, parseLinks, resolveLink, WIKILINK, type NoteLink } from '../../../core/noteLinks'
 import { libraryCardHtml } from './libraryCard'
 import { shownName } from './noteFiles'
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
+const WIKILINK_AT_START = new RegExp(`^${WIKILINK.source}`)
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -109,7 +110,7 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
           return at < 0 ? undefined : at > 0 && src[at - 1] === '!' ? at - 1 : at
         },
         tokenizer(src: string) {
-          const match = /^!?\[\[(?:[^\]]|\[[^[\]]*\])*?\]\]/.exec(src)
+          const match = WIKILINK_AT_START.exec(src)
           if (!match) return undefined
           return { type: 'wikilink', raw: match[0], link: parseLinks(match[0])[0] }
         },

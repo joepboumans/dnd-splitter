@@ -77,8 +77,8 @@ export class NotesStore {
   }
 
   /**
-   * Saves a dropped or pasted file in `folder` ('' for the top level) under `given` made link-safe (#333), or `name 1`,
-   * `name 2`… when that is taken, never overwriting (#326); returns its path. `name` must be a bare file name.
+   * Saves a dropped or pasted file in `folder` ('' for the top level) under its name `given` made link-safe (#333), or
+   * `name 1`, `name 2`… when that is taken, never overwriting (#326); returns its path. `given` must be a bare file name.
    */
   addFile(folder: string, given: string, bytes: Uint8Array): string {
     const name = linkSafeName(given)

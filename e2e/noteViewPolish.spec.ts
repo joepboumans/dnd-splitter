@@ -123,11 +123,65 @@ test('a click below a Note\'s last line puts the cursor on an empty last line, a
   }
 })
 
+test('below a Note\'s last line a drag still selects and Shift+click extends; a click on an image on the last line adds no line (#334)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-polish-e2e-'))
+  writeFileSync(join(folder, 'Short.md'), '# Short\n\nLast line.')
+  writeFileSync(join(folder, 'cave.png'), solidPng(240, 160, [40, 90, 160]))
+  writeFileSync(join(folder, 'Pic.md'), '# Pic\n\n![[cave.png]]')
+  const read = (name: string) => readFileSync(join(folder, name), 'utf8')
+  try {
+    await withApp(async (_app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const list = drawer.getByRole('list', { name: 'Notes folder' })
+      await list.getByRole('button', { name: 'Short' }).click()
+      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Short')
+
+      // Drag from below the last line up to the start of it: selects that line, adds none.
+      const last = (await drawer.locator('.cm-line').last().boundingBox())!
+      const body = (await drawer.locator('.notes-body').boundingBox())!
+      await dm.mouse.move(last.x + 40, body.y + body.height - 60)
+      await dm.mouse.down()
+      await dm.mouse.move(last.x + 20, last.y + last.height / 2, { steps: 5 })
+      await dm.mouse.move(last.x + 1, last.y + last.height / 2, { steps: 5 })
+      await dm.mouse.up()
+      await dm.keyboard.type('X')
+      await dm.keyboard.press('Control+s')
+      await expect.poll(() => read('Short.md')).toBe('# Short\n\nX')
+
+      // Shift+click below extends the selection from the cursor to the end.
+      await dm.keyboard.press('Control+Home')
+      await dm.keyboard.down('Shift')
+      await clickBelow(dm, drawer, '.notes-body')
+      await dm.keyboard.up('Shift')
+      await dm.keyboard.type('Y')
+      await dm.keyboard.press('Control+s')
+      await expect.poll(() => read('Short.md')).toBe('Y')
+
+      await list.getByRole('button', { name: 'Pic' }).click()
+      const image = editor.locator('img.cm-lp-image')
+      await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(240)
+      const box = (await image.boundingBox())!
+      expect(box.height).toBeGreaterThan(60)
+      await expect(drawer.locator('.cm-line')).toHaveCount(3)
+      await dm.mouse.click(box.x + box.width / 2, box.y + box.height - 10)
+      await expect(drawer.locator('.cm-line')).toHaveCount(3)
+      await dm.keyboard.press('Control+s')
+      await expect.poll(() => read('Pic.md')).toBe('# Pic\n\n![[cave.png]]')
+      if (shots) await drawer.screenshot({ path: join(shots, 'note-click-image-last-line.png') })
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
 test('a Handout shows each embedded Note framed under its name, with its images, as the Note window does, one made since the Map listed the Notes folder too (#334)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-polish-e2e-'))
   writeFileSync(join(folder, 'Campfire.png'), solidPng(300, 200, [220, 120, 40]))
   writeFileSync(join(folder, 'Testing.md'), '# Hello\n\ntext\n')
-  writeFileSync(join(folder, 'Aaa.md'), '![[Testing]]\n![[Images]]\nAAAA\n')
+  writeFileSync(join(folder, 'Aaa.md'), '![[Testing]]\n![[Images]]\nAAAA [site](https://example.com) [[Testing|t]]\n')
   try {
     await withApp(async (app, dm) => {
       const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -165,6 +219,15 @@ test('a Handout shows each embedded Note framed under its name, with its images,
       await expect.poll(() => frames.nth(1).locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(300)
       await expect(frames.nth(1).locator('img')).toBeInViewport()
       await expect(card).toContainText('AAAA')
+      // Cut down to plain formatting: no attribute but an Embed's frame and title class and an image's, no empty paragraph.
+      const left = await card.locator('.note').evaluate((note) =>
+        [...note.querySelectorAll('*')].flatMap((el) => [
+          ...[...el.attributes].filter((a) => !(a.name === 'class' && /^(note-embed|note-embed-title)$/.test(a.value)) && !(el.tagName === 'IMG' && ['data-image', 'alt', 'src'].includes(a.name))).map((a) => `${el.tagName} ${a.name}=${a.value}`),
+          ...(el.tagName === 'P' && !el.childNodes.length ? ['empty P'] : []),
+        ]),
+      )
+      expect(left).toEqual([])
+      await expect(card).toContainText('AAAA site t')
       if (shots) await card.screenshot({ path: join(shots, 'player-handout-nested-image.png') })
     })
   } finally {
