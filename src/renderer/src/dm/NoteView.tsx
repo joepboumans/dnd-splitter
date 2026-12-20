@@ -20,7 +20,7 @@ async function noteFileUrl(path: string): Promise<string | null> {
  * The open Note, live (#298): Markdown renders as the DM types it, the file stays plain Markdown and is never
  * reformatted, line endings included. Links follow on click or Ctrl+Enter, task ticks toggle, Ctrl+S saves. It takes
  * `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309); tables are edited in their cells (#311).
- * `heading` scrolls to that heading whenever a new object is passed.
+ * `heading` scrolls to that heading (or line, from 1) whenever a new object is passed.
  */
 export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote }: {
   /** The Note's path in the Notes folder. */
@@ -28,7 +28,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   text: string
   /** Every file in the Notes folder, to resolve links and images. */
   paths: readonly string[]
-  heading?: { name: string } | null
+  heading?: { name: string } | { line: number } | null
   onChange: (text: string) => void
   onSave: () => void
   /** Opens another Note or file the DM clicked a link to, with the heading the link names. */
@@ -113,7 +113,10 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   }, [])
 
   useEffect(() => {
-    if (heading) scrollTo(heading.name)
+    const v = view.current
+    if (heading && 'line' in heading) {
+      if (v && heading.line <= v.state.doc.lines) v.dispatch({ effects: EditorView.scrollIntoView(v.state.doc.line(heading.line).from, { y: 'center' }) })
+    } else if (heading) scrollTo(heading.name)
   }, [heading])
 
   return (
