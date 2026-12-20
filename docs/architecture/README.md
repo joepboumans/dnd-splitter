@@ -118,7 +118,7 @@ flowchart TB
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring,<br/>Handout HTML sanitizer"]
+    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
@@ -222,13 +222,13 @@ flowchart LR
   files[("Project file / recovery file")]
 
   ui --> dmApi --> invoke --> handlers
-  playerUi -->|mapImage, tokenImage, conditionIcon, handoutImage, ready| invoke
+  playerUi -->|mapImage, tokenImage, conditionIcon, ready| invoke
   handlers -->|"dm:dispatch<br/>(send refused while the Player Screen is Hidden)"| dispatcher
   dispatcher --> prep
   dispatcher -->|send| sent
   dispatcher -->|"every other command"| changed
   dispatcher -->|"showInProgressEffectMarker"| playerOnly["sendPlayerModel() only<br/>no autosave, no DM model"]
-  dispatcher -->|"provideMapPixels, ping,<br/>showHandout, hideHandout, setHandoutLayout<br/>no autosave"| broadcast
+  dispatcher -->|"provideMapPixels, ping<br/>no autosave"| broadcast
   playerOnly --> receive
   changed --> autosaver --> files
   changed --> broadcast
@@ -241,7 +241,7 @@ flowchart LR
   invoke -->|"app:ready"| handlers
   handlers -->|"on ready: broadcast"| broadcast
 
-  handlers -->|"map:image, token:image, condition:icon, handout:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>Session.handoutImageBytes()<br/>BytesResponse"]
+  handlers -->|"map:image, token:image, condition:icon"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>BytesResponse"]
   bytes --> ui
   bytes --> playerUi
 
@@ -265,17 +265,12 @@ Each kind of command takes its own path:
 | Live Effect Marker | `showInProgressEffectMarker` | Player model only, at pointer rate | Neither saved nor undoable while dragging. |
 | Committed Effect Marker | `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` | Immediate, through `broadcast`, for markers on the shown Map only | Autosaved and undoable. |
 | Ping | `ping` | Immediate, through `broadcast`, where players could see a Token there | Neither saved nor undoable; it runs out after 2.5 s. |
-| Handout | `showHandout`, `hideHandout`, `setHandoutLayout` | Immediate, through `broadcast`: one image or rendered Note over the Map, its images fetched by `handout:image` | Neither saved nor undoable; it ends on Hide or when the app closes. |
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
 | Notes folder | `setNotesFolder` | Unchanged | Autosaved in the Project; not undoable. |
 | Revert | `revert` | DM Screen matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
 
-`provideMapPixels`, `ping` and the Handout commands broadcast models without scheduling an autosave, because none is
-Project data. A Handout (#273) is built on the DM Screen: the main process reads the image or Note through
-`notes:read` and `notes:read-file`, the DM Screen renders the Note and cuts it down to plain formatting, and
-`showHandout` carries that HTML and the image bytes, never paths. The Player Screen cuts the HTML down again before
-showing it. With
+`provideMapPixels` and `ping` broadcast models without scheduling an autosave, because neither is Project data. With
 `provideMapPixels` the DM Screen hands the Session a small decoded copy of a Map Piece image so it can sample the
 Backdrop colour.
 
@@ -284,13 +279,13 @@ The three pushes:
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
-| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Handout up and the live display; `null` means black. | Player Screen via `model:player`. |
+| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; `null` means black. | Player Screen via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
 
 ### Send vs live
 
 The central rule: the Player Screen follows the last Send (ADR-0006), except Effect Markers (ADR-0008), Combat
-(ADR-0013), Pings, the Handout and the physical display settings, which are live. Players see one Map, the shown Map: the one last
+(ADR-0013), Pings and the physical display settings, which are live. Players see one Map, the shown Map: the one last
 Sent. The DM edits the open Map, which may be another (ADR-0029); then players see no Pings.
 
 ```mermaid

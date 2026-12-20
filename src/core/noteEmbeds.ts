@@ -1,6 +1,6 @@
 /**
  * Embeds (`![[Note]]`, `![[Note#Heading]]`), Link previews and front matter properties (#312): the pure parts, shared
- * by the live preview and Handouts.
+ * by the live preview.
  */
 
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/

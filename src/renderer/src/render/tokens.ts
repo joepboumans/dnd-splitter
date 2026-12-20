@@ -121,7 +121,7 @@ export class TokenLayer {
    * each Token's baked Wounds by id as `Health Description|size`, and each Token's Condition Icon diameter in Map px
    * (null without icons).
    */
-  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[]; labelTurns: number[]; icons: string[][]; iconDiameters: (number | null)[]; wounds: Record<string, string> } {
+  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[]; icons: string[][]; iconDiameters: (number | null)[]; wounds: Record<string, string> } {
     const labels: string[] = []
     const visit = (c: Container) => {
       if (c.label) labels.push(c.label)
@@ -135,12 +135,6 @@ export class TokenLayer {
         word: (ring.getChildByLabel('words')?.children ?? []).map((t) => (t as Text).text).join(''),
       })),
       labels,
-      // How far each Token Label is turned on the screen, in degrees: its own rotation plus every parent's.
-      labelTurns: this.view.children.flatMap((token) => {
-        let turn = 0
-        for (let c: Container | null = token.getChildByLabel('label'); c; c = c.parent) turn += c.rotation
-        return token.getChildByLabel('label') ? [Math.round((turn * 180) / Math.PI)] : []
-      }),
       icons: this.view.children.map((token) =>
         (token.getChildByLabel('marks')?.getChildByLabel('conditionIcons')?.children ?? []).map((icon) => icon.label.replace(/^conditionIcon:/, '')),
       ),

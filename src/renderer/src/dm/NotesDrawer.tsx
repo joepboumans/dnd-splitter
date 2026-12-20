@@ -1,11 +1,10 @@
-import { ArrowLeft, ArrowRight, ExternalLink, GripHorizontal, PanelRight, PictureInPicture2, Pin, Presentation, Save, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ExternalLink, GripHorizontal, PanelRight, PictureInPicture2, Pin, Save, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { NotesPane } from '../../../shared/notesPane'
 import { isImagePath } from '../../../core/noteLinks'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import type { Ask } from './dialogs'
-import { handoutFrom } from './HandoutBox'
 import { NoteSearch } from './NoteSearch'
 import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
@@ -148,17 +147,6 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   /** Opens a Note, asking first about unsaved edits; false when the DM keeps the open one. */
   const open = (path: string) => navigate((h) => openInHistory(h, path))
 
-  /** Shows the open image or Note, as saved, to players as a Handout (#273). */
-  async function showToPlayers() {
-    if (!current) return
-    try {
-      const r = await api.dispatch({ type: 'showHandout', handout: await handoutFrom(current, paths) })
-      if (!r.ok) onError(r.error)
-    } catch (error) {
-      onError((error as Error).message)
-    }
-  }
-
   /** Writes the open Note's edits; true when there were none or they are saved. */
   async function save(): Promise<boolean> {
     if (!current || draft === null || !dirty) return true
@@ -252,9 +240,6 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
                     <Pin size={16} />
                   </button>
                 )}
-                <button className="icon" aria-label="Show to players" title={`Show to players\nA Handout over the Map, at once, without Send${isImagePath(current) ? '' : '; the Note as last saved'}`} onClick={() => void showToPlayers()}>
-                  <Presentation size={16} />
-                </button>
                 {vault && (
                   <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then(check)}>
                     <ExternalLink size={16} />

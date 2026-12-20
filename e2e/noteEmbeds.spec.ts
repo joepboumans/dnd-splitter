@@ -2,8 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp } from './electronApp'
-import { solidPng } from './pngFixture'
+import { withApp } from './electronApp'
 
 const FLAME_TONGUE = '---\nRarity: Rare\nTags:\n  - weapon\n  - fire\n---\nA sword wreathed in fire.\n\n## Lore\nForged by fire giants.\n'
 
@@ -66,35 +65,6 @@ test('Embeds show an item Note framed and stay live; resting on a link shows a L
       const item = drawer.getByRole('region', { name: 'Note Items/Flame Tongue.md' })
       await expect(item.locator('.note-properties')).toContainText('Rarity')
       await expect(item.locator('.note-properties')).toContainText('Rare')
-    })
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
-})
-
-test('Handout: a Note with an Embed shows the embedded text to players, with no Link preview (#312)', async () => {
-  const folder = itemFolder()
-  try {
-    await withApp(async (app, dm) => {
-      await dm.evaluate(
-        async ({ bytes, path }) => {
-          await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
-          await window.dndSplitter.dispatch({ type: 'setNotesFolder', path })
-        },
-        { bytes: [...solidPng(400, 400, [60, 90, 60])], path: folder },
-      )
-      await showPlayerScreen(dm)
-      const player = await windowFor(app, 'player.html')
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Loot' }).click()
-      await drawer.getByRole('button', { name: 'Show to players' }).click()
-
-      const handout = player.locator('#handout')
-      await expect(handout).toContainText('A sword wreathed in fire.')
-      await expect(handout).toContainText('Forged by fire giants.')
-      await expect(handout).not.toContainText('Rarity')
-      await expect(handout.locator('button')).toHaveCount(0)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

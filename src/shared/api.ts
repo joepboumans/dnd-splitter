@@ -10,7 +10,7 @@ import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
-import type { Command, CommandResult, DmScreenModel, HandoutView, PlayerScreenModel } from '../core/types'
+import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
 
 /** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
 export interface NoteEntry {
@@ -293,12 +293,9 @@ export interface DndSplitterApi {
   tokenImage(imageId: string): Promise<BytesResponse>
   /** An uploaded Condition Icon (128 px WebP), by the id a Token's marks name (ADR-0032). */
   conditionIcon(iconId: string): Promise<BytesResponse>
-  /** An image of the Handout up (#273), by the id and index the Player Screen model names. */
-  handoutImage(handoutId: string, index: number): Promise<BytesResponse>
   // Player Screen
   /** Null means black: nothing has been Sent yet. */
-  /** The Player Screen's model (null while it is black) and the Handout over it, which shows even then. */
-  onPlayerModel(listener: (model: PlayerScreenModel | null, handout: HandoutView | null) => void): () => void
+  onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
   /** Asks the main process to send the current models again. */
   ready(): void
 }
@@ -361,6 +358,5 @@ export const IPC = {
   mapImage: 'map:image',
   tokenImage: 'token:image',
   conditionIcon: 'condition:icon',
-  handoutImage: 'handout:image',
   ready: 'app:ready',
 } as const

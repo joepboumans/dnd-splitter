@@ -118,7 +118,7 @@ function broadcast() {
 
 function sendPlayerModel() {
   if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.webContents.send(IPC.playerModel, session.playerModel(), session.playerHandout())
+    playerWindow.webContents.send(IPC.playerModel, session.playerModel())
   }
 }
 
@@ -764,13 +764,6 @@ function registerLibraryIpc() {
     bytesCall(() => {
       const bytes = session.tokenImageBytes(imageId)
       if (!bytes) throw new Error(`No Token Image ${imageId} in this Project`)
-      return bytes
-    }),
-  )
-  ipcMain.handle(IPC.handoutImage, (_event, handoutId: string, index: number) =>
-    bytesCall(() => {
-      const bytes = session.handoutImageBytes(handoutId, index)
-      if (!bytes) throw new Error('That Handout is no longer up')
       return bytes
     }),
   )

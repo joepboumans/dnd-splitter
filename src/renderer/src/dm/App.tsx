@@ -33,7 +33,6 @@ import { FogEdgeMenu } from './FogEdgeMenu'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
-import { HandoutBox } from './HandoutBox'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { EMPTY_HISTORY, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
@@ -838,7 +837,6 @@ export function App() {
                 </PlaceEffectContext.Provider>
               )}
               <div className="send-box-slot">
-                {model?.handout && <HandoutBox handout={model.handout} dispatch={dispatch} />}
                 {model && (
                   <SendBox
                     model={model}

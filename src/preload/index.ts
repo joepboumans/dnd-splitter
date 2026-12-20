@@ -1,6 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type DndSplitterApi } from '../shared/api'
-import type { HandoutView, PlayerScreenModel } from '../core/types'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const handler = (_event: unknown, value: T) => listener(value)
@@ -66,12 +65,7 @@ const api: DndSplitterApi = {
   mapImage: (imageId) => ipcRenderer.invoke(IPC.mapImage, imageId),
   tokenImage: (imageId) => ipcRenderer.invoke(IPC.tokenImage, imageId),
   conditionIcon: (iconId) => ipcRenderer.invoke(IPC.conditionIcon, iconId),
-  handoutImage: (handoutId, index) => ipcRenderer.invoke(IPC.handoutImage, handoutId, index),
-  onPlayerModel: (listener) => {
-    const handler = (_event: unknown, model: PlayerScreenModel | null, handout: HandoutView | null) => listener(model, handout)
-    ipcRenderer.on(IPC.playerModel, handler)
-    return () => ipcRenderer.removeListener(IPC.playerModel, handler)
-  },
+  onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
   ready: () => ipcRenderer.send(IPC.ready),
 }
 

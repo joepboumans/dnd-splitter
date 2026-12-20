@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderNote, renderNoteWithEmbeds } from './noteRender'
+import { renderNote } from './noteRender'
 
 const paths = ['Index.md', 'NPCs/Bob the Barkeep.md', 'NPCs/Gilda.md', 'maps/cave.png']
 
@@ -47,8 +47,8 @@ describe('rendering a Note: Embeds and properties', () => {
   }
   const read = (path: string) => files[path] ?? null
 
-  it('frames the embedded Note or section under its name, without its properties, and stops a loop', async () => {
-    const html = await renderNoteWithEmbeds(files['Index.md'], 'Index.md', paths, async (p) => read(p))
+  it('frames the embedded Note or section under its name, without its properties, and stops a loop', () => {
+    const html = renderNote(files['Index.md'], 'Index.md', paths, { read })
     expect(html).toContain('<a href="#" data-note="NPCs/Gilda.md" data-heading="Stats">Gilda › Stats</a>')
     expect(html).toContain('<p>Strong.</p>')
     expect(html).not.toContain('Smith.')
@@ -60,13 +60,6 @@ describe('rendering a Note: Embeds and properties', () => {
   it('says Not found, with Create, for a missing Note', () => {
     expect(renderNote('![[Nobody]]', 'Index.md', paths, { read })).toContain('Not found')
     expect(renderNote('![[Nobody]]', 'Index.md', paths, { read })).toContain('data-create="Nobody.md"')
-  })
-
-  it('leaves a missing Embed out of a Handout, where players could not create it', async () => {
-    const html = await renderNoteWithEmbeds('Intro\n\n![[Nobody]]\n\n![[Gilda]]', 'Index.md', paths, async () => '![[Ghost]] Smith.')
-    expect(html).toContain('Intro')
-    expect(html).toContain('Smith.')
-    expect(html).not.toMatch(/Not found|Nobody|Ghost|data-create/)
   })
 
   it('shows the Note’s own properties as a table at the top', () => {
