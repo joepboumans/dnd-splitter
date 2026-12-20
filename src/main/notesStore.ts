@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { linkSafeName } from '../core/linkSafeName'
 import { rewriteLinks } from '../core/noteLinks'
 import type { NoteEntry } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
@@ -76,11 +77,12 @@ export class NotesStore {
   }
 
   /**
-   * Saves a dropped or pasted file in `folder` ('' for the top level) under `name`, or `name 1`, `name 2`… when that is
-   * taken, never overwriting (#326); returns its path. `name` must be a bare file name.
+   * Saves a dropped or pasted file in `folder` ('' for the top level) under `given` made link-safe (#333), or `name 1`,
+   * `name 2`… when that is taken, never overwriting (#326); returns its path. `name` must be a bare file name.
    */
-  addFile(folder: string, name: string, bytes: Uint8Array): string {
-    if (!name || name === '.' || name === '..' || /[\\/]/.test(name)) throw new Error(`${name} is not a file name`)
+  addFile(folder: string, given: string, bytes: Uint8Array): string {
+    const name = linkSafeName(given)
+    if (!name || name === '.' || name === '..' || /[\\/]/.test(name)) throw new Error(`${given} is not a file name`)
     const ext = extname(name)
     const stem = name.slice(0, name.length - ext.length)
     const prefix = folder ? `${folder}/` : ''

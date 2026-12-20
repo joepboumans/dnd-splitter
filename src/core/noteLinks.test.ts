@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseLinks, resolveLink, rewriteLinks } from './noteLinks'
+import { isImagePath, parseLinks, resolveLink, rewriteLinks } from './noteLinks'
 
 const vault = ['Goblin cave.md', 'NPCs/Bob.md', 'NPCs/Sildar Hallwinter.md', 'Towns/Phandalin/Bob.md', 'maps/cave.png', 'Session 1.md']
 
@@ -90,6 +90,15 @@ describe('rewriting links after a move', () => {
     expect(rewriteLinks('[cave](maps/cave.png) [[Goblin cave]]', 'Session 1.md', vault, moves)).toBe('[cave](../maps/cave.png) [[Goblin cave]]')
   })
 
+  it('fixes links to a file whose name has [ ] in it, once it is renamed to a link-safe name (#333)', () => {
+    const paths = [...vault, 'maps/Night [21x29].png']
+    const moves = new Map([['maps/Night [21x29].png', 'maps/Night (21x29).png']])
+
+    expect(rewriteLinks('Here ![[Night [21x29].png]] and [x] [y](cave.md)', 'Session 1.md', paths, moves)).toBe('Here ![[Night (21x29).png]] and [x] [y](cave.md)')
+    // A lone `]` still ends no link.
+    expect(parseLinks('[[a] and [b](Goblin%20cave.md) ]]').map((l) => l.text)).toEqual(['[b](Goblin%20cave.md)'])
+  })
+
   it('leaves missing targets as they are', () => {
     const moves = new Map([['Goblin cave.md', 'Cave.md']])
 
@@ -107,5 +116,14 @@ describe('Library references (#327)', () => {
     ])
     expect(resolveLink(links[0], 'Session 1.md', [...vault, 'Goblin.md'])).toBeNull()
     expect(rewriteLinks('[[@Goblin]]', 'Session 1.md', ['Session 1.md', 'Goblin.md'], new Map([['Goblin.md', 'NPCs/Goblin.md']]))).toBe('[[@Goblin]]')
+  })
+})
+
+describe('isImagePath', () => {
+  it('knows an image by its extension, whatever the name and the case of the extension', () => {
+    expect(isImagePath('Places/Church of Abbathor - Night [21x29].png')).toBe(true)
+    expect(isImagePath('maps/Old Map.JPEG')).toBe(true)
+    expect(isImagePath('Campfire.Webp')).toBe(true)
+    expect(isImagePath('Handout [1].pdf')).toBe(false)
   })
 })
