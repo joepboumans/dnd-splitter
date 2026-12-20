@@ -123,7 +123,7 @@ flowchart TB
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas<br/>handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, noteEmbeds"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, noteEmbeds, noteTables"]
   end
 
   dmMain --> dmMap

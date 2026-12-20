@@ -84,10 +84,29 @@ describe('bold, italic and code', () => {
 })
 
 describe('table', () => {
-  it('inserts a two-column table on its own lines with the first header selected to type over', () => {
-    expect(run(insertTable, '|')).toBe('| «Column 1» | Column 2 |\n| --- | --- |\n|  |  |')
-    expect(run(insertTable, 'Loot|')).toBe('Loot\n\n| «Column 1» | Column 2 |\n| --- | --- |\n|  |  |')
-    expect(run(insertTable, 'Loot\n|')).toBe('Loot\n\n| «Column 1» | Column 2 |\n| --- | --- |\n|  |  |')
+  const T = '| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |'
+  const sel = T.replace('Column 1', '«Column 1»')
+  it('inserts a three-column table with headers on its own lines, the first header selected to type over', () => {
+    expect(run(insertTable, '|')).toBe(sel)
+    expect(run(insertTable, 'Loot|')).toBe(`Loot\n\n${sel}`)
+    expect(run(insertTable, 'Loot\n|')).toBe(`Loot\n\n${sel}`)
+  })
+
+  // The cursor in a cell (#311): `run` cannot mark it, as `|` is part of the table.
+  const inCell = (cmd: Cmd, doc: string, at: number) => {
+    let state = EditorState.create({ doc, selection: EditorSelection.single(at) })
+    cmd({ state, dispatch: (tr) => (state = tr.state) })
+    return state.doc.toString()
+  }
+  const doc = '| a | b |\n| - | - |\n| c | d |\nAfter'
+
+  it('leaves a table’s lines alone for line formats used in a cell, so the table stays a table', () => {
+    expect(inCell(toggleHeading(1), doc, 2)).toBe(doc)
+    expect(inCell(toggleList, doc, doc.indexOf('c'))).toBe(doc)
+  })
+
+  it('puts a new block after the table when the cursor is in a cell, not inside it', () => {
+    expect(inCell(toggleCode, doc, 2)).toBe('| a | b |\n| - | - |\n| c | d |\n```\n\n```\nAfter')
   })
 })
 

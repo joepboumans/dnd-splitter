@@ -8,6 +8,7 @@ import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePre
 import { formatKeymap, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
 import { noteEmbeds } from './noteEmbeds'
+import { noteTables } from './noteTables'
 
 /** A blob URL for a file in the Notes folder (revoke it when done), or null when it cannot be read. */
 async function noteFileUrl(path: string): Promise<string | null> {
@@ -18,7 +19,7 @@ async function noteFileUrl(path: string): Promise<string | null> {
 /**
  * The open Note, live (#298): Markdown renders as the DM types it, the file stays plain Markdown and is never
  * reformatted, line endings included. Links follow on click or Ctrl+Enter, task ticks toggle, Ctrl+S saves. It takes
- * `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309).
+ * `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309); tables are edited in their cells (#311).
  * `heading` scrolls to that heading whenever a new object is passed.
  */
 export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink, onCreateNote }: {
@@ -88,6 +89,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           open: follow,
           create: (to) => latest.current.onCreateNote(to),
         }),
+        noteTables(),
         livePreview({
           resolve: (link) => resolveLink(link, path, latest.current.paths),
           imageUrl,

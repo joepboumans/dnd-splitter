@@ -1,6 +1,7 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { EditorSelection, type EditorState, type Transaction } from '@codemirror/state'
 import type { EditorView, KeyBinding } from '@codemirror/view'
+import { findTables, NEW_TABLE } from '../../../core/noteTables'
 import type { HelpRow } from './help'
 import { openNotePicker } from './noteCompletion'
 
@@ -22,6 +23,8 @@ function selectedLines(state: EditorState) {
  * when they all match `is` already. The `^(\s*)` group in `strip` is indentation, which stays.
  */
 const linePrefix = (prefix: string, is: RegExp, strip = BLOCK): NoteCommand => ({ state, dispatch }) => {
+  // A prefix on a table's line would break the table (#311).
+  if (tableAt(state, state.selection.main.head)) return false
   const lines = selectedLines(state)
   const on = !lines.every((l) => is.test(l.text))
   const changes = state.changes(
@@ -89,7 +92,7 @@ export const toggleItalic = wrap('*')
  * line keeps it apart from text above. Selects `select` (offsets into `text`).
  */
 function insertBlock(state: EditorState, dispatch: (tr: Transaction) => void, text: string, select: [number, number], gap = false) {
-  const line = state.doc.lineAt(state.selection.main.head)
+  const line = state.doc.lineAt(tableAt(state, state.selection.main.head)?.to ?? state.selection.main.head)
   const blank = !line.text.trim()
   const at = blank ? line.from : line.to
   const afterText = line.number > 1 && !!state.doc.line(line.number - 1).text.trim()
@@ -111,8 +114,11 @@ export const toggleCode: NoteCommand = ({ state, dispatch }) => {
   return true
 }
 
-/** A new two-column table under the cursor's line, its first header selected to type over. #311 makes tables editable. */
-export const insertTable: NoteCommand = ({ state, dispatch }) => insertBlock(state, dispatch, '| Column 1 | Column 2 |\n| --- | --- |\n|  |  |', [2, 10], true)
+/** The table holding `pos`, if any. */
+const tableAt = (state: EditorState, pos: number) => findTables(state.sliceDoc()).find((t) => t.from <= pos && pos <= t.to)
+
+/** A new three-column table under the cursor's line, its first header selected to type over in its cell (#311). */
+export const insertTable: NoteCommand = ({ state, dispatch }) => insertBlock(state, dispatch, NEW_TABLE, [2, 10], true)
 
 /** One formatting choice: a bar button or menu item, a `/` menu entry and maybe a shortcut, all running `run`. */
 export interface FormatChoice {

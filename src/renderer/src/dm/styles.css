@@ -665,6 +665,14 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-format-bar > button:hover, .format-menu > button:hover { background: var(--panel-2); }
 .format-menu { position: relative; }
 .format-menu .map-tab-menu { min-width: 220px; }
+/* Tables in a Note (#311): always drawn, each cell a field sized to its text. */
+.cm-note-table { overflow-x: auto; padding: 4px 0; }
+.cm-note-table table { border-collapse: collapse; font-size: .95em; }
+.cm-note-table th, .cm-note-table td { border: 1px solid var(--line); padding: 3px 8px; cursor: text; }
+.cm-note-table th { background: var(--panel-2); }
+.cm-note-table input { field-sizing: content; min-width: 3em; padding: 0; border: 0; background: none; color: inherit; font: inherit; outline: none; }
+.cm-note-table th input { font-weight: 600; }
+.cm-note-table :is(th, td):focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 .format-choice { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
 .format-h1 span:first-child { font-size: 1.4em; font-weight: 700; }
 .format-h2 span:first-child { font-size: 1.2em; font-weight: 700; }

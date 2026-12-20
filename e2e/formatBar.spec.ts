@@ -50,7 +50,7 @@ test('the formatting bar, / menu and shortcuts write Markdown, and ticks keep th
       await expect(menu.getByRole('option', { selected: true })).toContainText('Table')
       await editor.press('Enter')
       await expect(menu).toHaveCount(0)
-      await editor.pressSequentially('Loot')
+      await dm.keyboard.type('Loot')
 
       // Bold from the bar keeps the editor focused and the word selected, so Ctrl+I adds italic to it; then a Task.
       await editor.press('Control+Home')
@@ -68,7 +68,7 @@ test('the formatting bar, / menu and shortcuts write Markdown, and ticks keep th
       await editor.press('Control+s')
       await expect
         .poll(() => readFileSync(join(folder, 'Plans.md'), 'utf8'))
-        .toBe('## Plans\n***Goblins***\n- [ ] Scout the cave\n- [x] Buy rope\n\n| Loot | Column 2 |\n| --- | --- |\n|  |  |')
+        .toBe('## Plans\n***Goblins***\n- [ ] Scout the cave\n- [x] Buy rope\n\n| Loot | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
