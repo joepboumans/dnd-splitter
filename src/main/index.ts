@@ -714,6 +714,12 @@ function registerNotesIpc() {
     notesStore().createFolder(path)
     return null
   })
+  handle(IPC.addNoteFile, (folder: string, name: string, bytes: Uint8Array) => notesStore().addFile(folder, name, bytes))
+  handle(IPC.openNoteFile, async (path: string) => {
+    const error = await shell.openPath(notesStore().pathOf(path))
+    if (error) throw new Error(error)
+    return null
+  })
   handle(IPC.moveNote, (from: string, to: string) => {
     notesStore().move(from, to)
     return null

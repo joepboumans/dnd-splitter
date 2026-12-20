@@ -271,6 +271,10 @@ export interface DndSplitterApi {
   /** Makes a Note (`.md`) with its folders; refuses one that exists. */
   createNote(path: string, text?: string): Promise<NotesResponse>
   createNoteFolder(path: string): Promise<NotesResponse>
+  /** Saves a file dropped or pasted into a folder ('' for the top level) under its name, numbered when taken, never overwriting (#326); its path. */
+  addNoteFile(folder: string, name: string, bytes: Uint8Array): Promise<NotesResponse<string>>
+  /** Opens a file in the Notes folder in the computer's default app, for a link to something neither a Note nor an image (#326). */
+  openNoteFile(path: string): Promise<NotesResponse>
   /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
   moveNote(from: string, to: string): Promise<NotesResponse>
   /** Deletes a Note, file or folder into the Notes folder's `.trash`; its path there, so moveNote back undoes it. Ask the DM first with the app's own dialog. */
@@ -347,6 +351,8 @@ export const IPC = {
   writeNote: 'notes:write',
   createNote: 'notes:create-note',
   createNoteFolder: 'notes:create-folder',
+  addNoteFile: 'notes:add-file',
+  openNoteFile: 'notes:open-file',
   moveNote: 'notes:move',
   trashNote: 'notes:trash',
   watchNotes: 'notes:watch',

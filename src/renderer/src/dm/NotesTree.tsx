@@ -86,7 +86,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
 
 /**
  * The Notes drawer's file tree (#308), like an editor's explorer: folds to a thin bar, a right-click menu, New Note
- * named in place, drag and drop onto folders, Move to…, F2 and Del, and Undo (Ctrl+Z in the tree) for create, rename,
+ * named in place, drag and drop onto folders (files from the computer too, #326), Move to…, F2 and Del, and Undo (Ctrl+Z in the tree) for create, rename,
  * move and delete. Delete moves to `.trash` in the Notes folder, after asking.
  */
 export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, ask, onError, refresh, beforeMove, afterMove }: {
@@ -252,11 +252,21 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   )
 
   const dragOver = (e: DragEvent, folder: string) => {
-    if (!dragged.current) return
+    const files = !dragged.current && e.dataTransfer.types.includes('Files')
+    if (!dragged.current && !files) return
     e.preventDefault()
     e.stopPropagation()
-    e.dataTransfer.dropEffect = 'move'
+    e.dataTransfer.dropEffect = files ? 'copy' : 'move'
     setDropTarget(folder)
+  }
+  /** Copies files dropped from the computer into `folder` (#326); Undo takes each back as a create. */
+  async function copyInto(files: File[], folder: string) {
+    for (const file of files) {
+      const r = await api.addNoteFile(folder, file.name, new Uint8Array(await file.arrayBuffer()))
+      if (!check(r)) continue
+      remember(`Added ${shownName(r.value)}`, () => latest.current.undoCreate(r.value, false))
+    }
+    await refresh()
   }
   const dropOn = (e: DragEvent, folder: string) => {
     e.preventDefault()
@@ -265,6 +275,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     dragged.current = null
     setDropTarget(null)
     if (path) void moveInto(path, folder)
+    else if (e.dataTransfer.files.length) void copyInto([...e.dataTransfer.files], folder)
   }
 
   if (!shown) {

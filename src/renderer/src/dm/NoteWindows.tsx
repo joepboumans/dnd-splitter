@@ -182,6 +182,8 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
                   void navigate((h) => openInHistory(h, path))
                 })
               }
+              onFilesAdded={() => void onCreated()}
+              onError={onError}
             />
           )
         )}

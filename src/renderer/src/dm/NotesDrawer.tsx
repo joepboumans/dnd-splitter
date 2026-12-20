@@ -227,6 +227,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
                       onSave={() => void save()}
                       onFollowLink={(path, name) => void open(path).then((ok) => ok && setHeading(name ? { name } : null))}
                       onCreateNote={(path) => void api.createNote(path).then(async (r) => check(r) && (await refresh(), void open(path)))}
+                      onFilesAdded={() => void refresh()}
+                      onError={onError}
                     />
                   )
                 )}
