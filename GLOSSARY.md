@@ -198,7 +198,7 @@ Two Stat Blocks that describe the same monster: equal once their id, Source and 
 _Avoid_: Duplicate (a duplicate is a copy the DM makes on purpose), same name
 
 **Source**:
-Where a Stat Block or Spell came from, as free text on it, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks, or two Spells, are identical (ADR-0020, ADR-0021, ADR-0028). The Spell search shows it after the name when two Spells share one. The Library filters group it by the part before the first " · " (ADR-0023).
+Where a Stat Block or Spell came from, as free text on it, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks, or two Spells, are identical (ADR-0020, ADR-0021, ADR-0028). The Spell search shows it after the name when two Spells share one. The Library filters group it by the part before the first " · " (ADR-0023). A Stat Block or Lair Actions added to the Library from a Project has "Project · <the Project's name>" (ADR-0036).
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
 **Spell**:
@@ -389,7 +389,9 @@ Notes folder. One Note can be pinned more than once.
 _Avoid_: Marker (which is for Effect Markers), bookmark
 
 **Note window**:
-The floating window a Note Pin opens on the Map, showing that one Note. Several can be open at once.
+The floating window on the Map showing one Note, or one Library item (a Stat Block, Spell, Lair Actions or Condition)
+that can be edited there. A Note Pin, Search all or a Library reference opens it. Several can be open at once, one per
+Note or item.
 _Avoid_: Popup, Notes drawer (which is the side pane)
 
 **Handout**:
