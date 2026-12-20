@@ -49,6 +49,7 @@ describe('the Note windows', () => {
     expect(ws[0].heading).toEqual({ name: 'Exits' })
     expect(openNoteWindow(ws, 'Cave.md', at, 'Loot')[0].heading).toEqual({ name: 'Loot' })
     expect(openNoteWindow([], 'Cave.md', at)[0].heading).toBeUndefined()
+    expect(openNoteWindow(ws, 'Cave.md', at, { line: 12 })[0].heading).toEqual({ line: 12 })
   })
 
 })

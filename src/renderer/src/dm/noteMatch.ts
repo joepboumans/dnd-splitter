@@ -1,3 +1,5 @@
+import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
+
 /** A Note to search: its path in the Notes folder, its headings and, once read, its text. */
 export interface SearchableNote {
   path: string
@@ -54,14 +56,26 @@ export function headingsOf(text: string): string[] {
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 
+/** A Library item found by its name. */
+export interface LibraryHit {
+  entry: LibraryEntry
+}
+export type SearchHit = NoteHit | LibraryHit
+
+/** What a hit is, to label its row: a Note, or the Library item's kind. */
+export const hitKind = (hit: SearchHit): 'Note' | LibraryKind => ('entry' in hit ? hit.entry.kind : 'Note')
+
 /**
- * The Notes and headings that fuzzily match `query`, best first (a Note's name before its headings on a tie); every
- * Note by name for an empty query. With `inText`, the matching lines of each Note's text follow, best first.
+ * The Notes, headings and Library items (by name) that fuzzily match `query`, best first (on a tie: Notes in order, a
+ * Note's name before its headings, then the Library); every Note, then every Library item, for an empty query. With `inText`, the
+ * matching lines of each Note's text follow, best first.
  */
-export function searchNotes(query: string, notes: readonly SearchableNote[], inText = false): NoteHit[] {
+export function searchNotes(query: string, notes: readonly SearchableNote[], inText?: boolean): NoteHit[]
+export function searchNotes(query: string, notes: readonly SearchableNote[], inText: boolean, library: readonly LibraryEntry[]): SearchHit[]
+export function searchNotes(query: string, notes: readonly SearchableNote[], inText = false, library: readonly LibraryEntry[] = []): SearchHit[] {
   const q = query.trim()
-  if (!q) return notes.map(({ path }) => ({ path }))
-  const hits: { hit: NoteHit; score: number; order: number }[] = []
+  if (!q) return [...notes.map(({ path }) => ({ path })), ...library.map((entry) => ({ entry }))]
+  const hits: { hit: SearchHit; score: number; order: number }[] = []
   for (const { path, headings } of notes) {
     const name = fuzzyScore(q, nameOf(path))
     if (name !== null) hits.push({ hit: { path }, score: name, order: hits.length })
@@ -69,6 +83,10 @@ export function searchNotes(query: string, notes: readonly SearchableNote[], inT
       const score = fuzzyScore(q, heading)
       if (score !== null) hits.push({ hit: { path, heading }, score, order: hits.length })
     }
+  }
+  for (const entry of library) {
+    const score = fuzzyScore(q, entry.name)
+    if (score !== null) hits.push({ hit: { entry }, score, order: hits.length })
   }
   const lines: typeof hits = []
   if (inText) {

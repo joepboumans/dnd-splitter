@@ -362,8 +362,8 @@ those links. Players never see a Note unless the DM shows it as a Handout.
 _Avoid_: Page, document, entry
 
 **Notes drawer**:
-The drawer on the DM Screen for the Notes folder: a folder tree, the open Note, and a search over Note names and headings
-that Ctrl+Space opens. It sits docked at the side of the Map, or floats over the Map where the DM drags it. The open Note
+The drawer on the DM Screen for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
+over the whole DM Screen, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. It sits docked at the side of the Map, or floats over the Map where the DM drags it. The open Note
 is one live view: it reads rendered and the DM edits it in place. A Map can pin one Note, which opens in it when the DM switches to that Map.
 _Avoid_: Notes panel, sidebar, journal
 
