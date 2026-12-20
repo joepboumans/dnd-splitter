@@ -283,6 +283,8 @@ export interface DndSplitterApi {
   watchNote(path: string | null): Promise<NotesResponse>
   /** The watched Note's text after it changed on disk, by this app or another (Obsidian). */
   onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void
+  /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
+  onAppCommand(listener: (command: 'browser-backward' | 'browser-forward') => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
   /** A Map Piece image of the open Project, by the id a Map Piece in either screen's model names. */
@@ -352,6 +354,7 @@ export const IPC = {
   isObsidianVault: 'notes:is-obsidian-vault',
   openInObsidian: 'notes:open-in-obsidian',
   noteChanged: 'notes:changed',
+  appCommand: 'app:command',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',

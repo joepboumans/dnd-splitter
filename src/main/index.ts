@@ -220,6 +220,10 @@ function createDmWindow() {
     dmWindow = null
     app.quit()
   })
+  // Windows sends the mouse Back/Forward buttons to the app window, not the page (#313); the Notes drawer takes them.
+  dmWindow.on('app-command', (_event, command) => {
+    if (command === 'browser-backward' || command === 'browser-forward') dmWindow?.webContents.send(IPC.appCommand, command)
+  })
   loadPage(dmWindow, 'dm')
 }
 
