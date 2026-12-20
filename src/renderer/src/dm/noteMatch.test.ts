@@ -37,4 +37,22 @@ describe('searchNotes', () => {
   it('lists every Note by name for an empty query', () => {
     expect(searchNotes('', notes)).toEqual([{ path: 'Session 1.md' }, { path: 'NPCs/Bob the Barkeep.md' }])
   })
+
+  it('with text, finds lines inside Notes with their line numbers, after every name and heading hit', () => {
+    const withText = [
+      { path: 'Session 1.md', headings: ['Session 1'], text: '# Session 1\n\nThe goblins wait under the bridge.\nNothing here.\n' },
+      { path: 'Goblin camp.md', headings: [], text: 'Tents.\n' },
+    ]
+    expect(searchNotes('goblin', withText, true)).toEqual([
+      { path: 'Goblin camp.md' },
+      { path: 'Session 1.md', line: 3, text: 'The goblins wait under the bridge.' },
+    ])
+    // Names only leaves the text alone.
+    expect(searchNotes('goblin', withText)).toEqual([{ path: 'Goblin camp.md' }])
+  })
+
+  it('ranks a line holding the word above one with its letters scattered', () => {
+    const scattered = [{ path: 'a.md', headings: [], text: 'a gnome bought a lion\nbring the goblin' }]
+    expect(searchNotes('goblin', scattered, true).map((h) => h.line)).toEqual([2, 1])
+  })
 })

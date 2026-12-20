@@ -1,13 +1,16 @@
-/** A Note to search: its path in the Notes folder and its headings. */
+/** A Note to search: its path in the Notes folder, its headings and, once read, its text. */
 export interface SearchableNote {
   path: string
   headings: readonly string[]
+  text?: string
 }
 
-/** A search hit: the Note, or one heading in it. */
+/** A search hit: the Note, one heading in it, or one line of its text (`line` counts from 1). */
 export interface NoteHit {
   path: string
   heading?: string
+  line?: number
+  text?: string
 }
 
 const wordChar = /[\p{L}\p{N}]/u
@@ -15,20 +18,26 @@ const wordChar = /[\p{L}\p{N}]/u
 /**
  * How well `query` fuzzily matches `text`, like Telescope: its letters in order, case ignored; null when they are not
  * all there. Letters in a row and at the start of a word count extra.
- * shortcut: takes the leftmost match for each letter, not the best-scoring one; fine for Note names and headings.
+ * shortcut: tries each place the first letter appears, then takes the leftmost match for the rest; upgrade to a full
+ * best-alignment search if text hits rank badly.
  */
 export function fuzzyScore(query: string, text: string): number | null {
   const q = query.toLowerCase()
   const t = text.toLowerCase()
-  let score = 0
-  let at = -1
-  for (const ch of q) {
-    const found = t.indexOf(ch, at + 1)
-    if (found < 0) return null
-    score += 1 + (found === at + 1 ? 2 : 0) + (found === 0 || !wordChar.test(t[found - 1]) ? 2 : 0)
-    at = found
+  if (!q) return 0
+  let best: number | null = null
+  for (let start = t.indexOf(q[0]); start >= 0; start = t.indexOf(q[0], start + 1)) {
+    let score = 0
+    let at = start - 1
+    for (const ch of q) {
+      const found = t.indexOf(ch, at + 1)
+      if (found < 0) return best
+      score += 1 + (found === at + 1 ? 2 : 0) + (found === 0 || !wordChar.test(t[found - 1]) ? 2 : 0)
+      at = found
+    }
+    if (best === null || score > best) best = score
   }
-  return score
+  return best
 }
 
 /** The Markdown headings of a Note (ATX `#` lines outside code blocks), without the hashes. */
@@ -45,8 +54,11 @@ export function headingsOf(text: string): string[] {
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 
-/** The Notes and headings that fuzzily match `query`, best first (a Note's name before its headings on a tie); every Note by name for an empty query. */
-export function searchNotes(query: string, notes: readonly SearchableNote[]): NoteHit[] {
+/**
+ * The Notes and headings that fuzzily match `query`, best first (a Note's name before its headings on a tie); every
+ * Note by name for an empty query. With `inText`, the matching lines of each Note's text follow, best first.
+ */
+export function searchNotes(query: string, notes: readonly SearchableNote[], inText = false): NoteHit[] {
   const q = query.trim()
   if (!q) return notes.map(({ path }) => ({ path }))
   const hits: { hit: NoteHit; score: number; order: number }[] = []
@@ -58,5 +70,17 @@ export function searchNotes(query: string, notes: readonly SearchableNote[]): No
       if (score !== null) hits.push({ hit: { path, heading }, score, order: hits.length })
     }
   }
-  return hits.sort((a, b) => b.score - a.score || a.order - b.order).map((h) => h.hit)
+  const lines: typeof hits = []
+  if (inText) {
+    for (const { path, text } of notes) {
+      text?.split('\n').forEach((raw, i) => {
+        const line = raw.trim()
+        // Heading lines are already heading hits.
+        const score = line && !/^#{1,6}\s/.test(line) ? fuzzyScore(q, line) : null
+        if (score !== null) lines.push({ hit: { path, line: i + 1, text: line }, score, order: lines.length })
+      })
+    }
+  }
+  const best = (list: typeof hits) => list.sort((a, b) => b.score - a.score || a.order - b.order).map((h) => h.hit)
+  return [...best(hits), ...best(lines)]
 }
