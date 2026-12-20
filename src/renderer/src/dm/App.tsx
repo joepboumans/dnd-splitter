@@ -106,6 +106,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Show HP and AC (shown card on the Map)', action: 'Next to Hide on a shown card whose Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
       { keys: 'Drag a Handout outline’s corner (DM Map)', action: 'Resize the card players see, around its middle, after Send. Hide on the outline takes it off on the next Send' },
       { keys: 'Drag a Handout outline (DM Map)', action: 'Move only the card; its pin stays. Players see it there after Send' },
+      { keys: 'Click below the last line (Notes)', action: 'Put the cursor on an empty line at the end of the Note, adding one when the last line has text' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
       { keys: 'Click a table cell (Notes drawer)', action: 'Type in it; only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
       { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },

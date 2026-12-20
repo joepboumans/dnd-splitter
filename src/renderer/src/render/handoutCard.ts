@@ -34,6 +34,8 @@ export const CARD_CSS = `
 .handout-card .note { padding: 18px 22px; color: #222; font: 15px/1.45 Georgia, serif; }
 .handout-card .note h1 { font-size: 22px; margin: 0 0 8px; }
 .handout-card .note img { margin: 8px 0; }
+.handout-card .note-embed { margin: 8px 0; padding: 2px 12px; border: 1px solid #0003; border-left: 3px solid #8a6d3b; border-radius: 6px; background: #0000000a; }
+.handout-card .note-embed-title { margin: 4px 0; font-size: 12px; font-weight: 700; }
 .handout-card .note table { border-collapse: collapse; }
 .handout-card .note th, .handout-card .note td { border: 1px solid #0004; padding: 0.3em 0.6em; }
 `

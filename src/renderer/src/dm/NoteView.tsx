@@ -164,6 +164,17 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           openLibrary: (entry) => latest.current.libraryRefs.open(entry),
         }),
         EditorView.domEventHandlers({
+          // A click below the last line types on an empty last line, adding one after text (#334).
+          mousedown: (e, v) => {
+            const end = v.state.doc.length
+            const bottom = v.coordsAtPos(end)?.bottom
+            if (e.button !== 0 || bottom === undefined || e.clientY <= bottom) return false
+            e.preventDefault()
+            const add = v.state.doc.lineAt(end).length > 0
+            v.dispatch({ changes: add ? { from: end, insert: v.state.lineBreak } : [], selection: { anchor: end + (add ? 1 : 0) }, scrollIntoView: true })
+            v.focus()
+            return true
+          },
           dragover: (e) => {
             if (!e.dataTransfer?.types.includes('Files')) return false
             e.preventDefault()

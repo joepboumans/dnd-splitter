@@ -70,6 +70,12 @@ describe('rendering a Note: Embeds and properties', () => {
     expect(html).not.toMatch(/Not found|Nobody|Ghost|data-create/)
   })
 
+  it('gives a Handout each embedded Note framed under its name, nested ones with their images (#334)', async () => {
+    const notes: Record<string, string> = { 'Outer.md': '# Hello\n\n![[Images]]', 'Images.md': '# Fire\n\n![[Campfire.jpg]]' }
+    const html = await renderNoteWithEmbeds('![[Outer]]\nAAAA', 'Aaa.md', ['Aaa.md', 'Outer.md', 'Images.md', 'Campfire.jpg'], async (p) => notes[p] ?? null)
+    expect(html).toMatch(/<div class="note-embed"><p class="note-embed-title"><a [^>]*>Outer<\/a><\/p><h1>Hello<\/h1>\s*<p><div class="note-embed"><p class="note-embed-title"><a [^>]*>Images<\/a><\/p><h1>Fire<\/h1>\s*<p><img data-file="Campfire.jpg"/)
+  })
+
   it('shows the Note’s own properties as a table at the top', () => {
     expect(renderNote(files['NPCs/Bob the Barkeep.md'], 'NPCs/Bob the Barkeep.md', paths)).toMatch(/^<table class="note-properties"><tbody><tr><th>Role<\/th><td>barkeep<\/td><\/tr>/)
   })

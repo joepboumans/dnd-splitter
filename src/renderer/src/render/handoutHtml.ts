@@ -1,14 +1,16 @@
 // A Handout's Note HTML (#273, #319), cut down to plain formatting so nothing in a Note can run script on the Player Screen.
 
-/** Elements kept, with no attributes but an image's `data-image` (and an empty `alt`). Others are unwrapped to their content. */
+/** Elements kept, with no attributes but an image's `data-image` (and an empty `alt`) and the classes below. Others are unwrapped to their content. */
 const KEPT = new Set(
-  'p br hr h1 h2 h3 h4 h5 h6 ul ol li blockquote pre code em strong del s b i u sup sub span table thead tbody tr th td img'.split(' '),
+  'div p br hr h1 h2 h3 h4 h5 h6 ul ol li blockquote pre code em strong del s b i u sup sub span table thead tbody tr th td img'.split(' '),
 )
+/** Classes kept, so an Embed shows framed under its name as on the DM Screen (#334). */
+const CLASSES = new Set(['note-embed', 'note-embed-title'])
 /** Elements dropped with everything in them. */
 const DROPPED = new Set('script style iframe object embed template svg math link meta base form input button textarea select noscript'.split(' '))
 
 /**
- * Keeps only plain formatting of `html`, with no attributes, links or scripts. An image gets an empty `alt` (an Embed's
+ * Keeps only plain formatting of `html`, with no attributes (but an Embed's frame and title classes), links or scripts. An image gets an empty `alt` (an Embed's
  * alt is its file path, which players never get) and
  * `data-image`: the number `image` gives for its `data-file` (on the DM Screen, which reads the files), or its own
  * whole-number `data-image` when `image` is left out (on the Player Screen); an image with neither, or null from
@@ -29,6 +31,8 @@ export function sanitizeHandoutHtml(html: string, image?: (file: string) => numb
         continue
       }
       const kept = document.createElement(tag)
+      const classes = [...el.classList].filter((c) => CLASSES.has(c))
+      if (classes.length) kept.className = classes.join(' ')
       if (tag === 'img') {
         const file = el.getAttribute('data-file')
         const own = el.getAttribute('data-image') ?? ''

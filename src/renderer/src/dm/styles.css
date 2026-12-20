@@ -587,14 +587,17 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-search .list { max-height: 45vh; overflow-y: auto; }
 .note-search-kind { display: inline-block; width: 7em; }
 .note-search li { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
-.note-view { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.note-view { display: flex; flex-direction: column; gap: 6px; min-height: 100%; }
 .note-image { max-width: 100%; }
 /* The Note view's live preview (#298) */
-.note-live { overflow-wrap: anywhere; }
-.note-live .cm-editor { background: transparent; min-height: 12em; }
+/* The editor fills the space under the Note, so a click below its last line lands in it (#334). */
+.note-window-body:has(> .note-live) { display: flex; flex-direction: column; }
+.note-live { flex: 1 0 auto; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.note-live .cm-editor { flex: 1 0 auto; background: transparent; min-height: 12em; }
+.note-live .cm-scroller { flex: 1 0 auto; }
 .note-live .cm-editor.cm-focused { outline: none; }
 .note-live .cm-scroller { font: 15px/1.6 Georgia, 'Iowan Old Style', 'DejaVu Serif', serif; }
-.note-live .cm-content { padding: 0; caret-color: var(--accent); }
+.note-live .cm-content { align-self: stretch; padding: 0; caret-color: var(--accent); }
 .note-live .cm-line { padding: 0; }
 .note-live .cm-cursor { border-left-color: var(--accent); }
 .note-live .cm-selectionBackground, .note-live .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
@@ -644,11 +647,11 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-properties { border-collapse: collapse; font-size: 13px; margin: 4px 0 8px; }
 .note-properties th { text-align: left; color: var(--muted); font-weight: 400; padding: 1px 16px 1px 0; vertical-align: top; }
 .note-properties td { padding: 1px 0; }
-/* The Link preview card */
-.cm-tooltip.note-preview { max-width: 360px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); color: var(--text); font: 13px/1.45 system-ui, sans-serif; }
+/* The Link preview card: its own tooltip in an Embed, else a section of CodeMirror's hover tooltip, which is styled instead. */
+.cm-tooltip.note-preview, .cm-tooltip-hover:has(> .note-preview) { max-width: 360px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); color: var(--text); font: 13px/1.45 system-ui, sans-serif; }
 .note-preview-title { font-weight: 700; margin-bottom: 4px; }
 .note-preview p { margin: 4px 0 0; }
-.cm-tooltip.note-library-preview { max-height: 60vh; overflow-y: auto; }
+.note-library-preview { max-height: 60vh; overflow-y: auto; }
 .note-embed-library-preview { position: fixed; z-index: 1000; }
 .note-library-embed h4, .note-library-preview h4 { margin: 0 0 4px; }
 /* The [[ / ![[ / # picker in the Note editor (#310); its hint is the list's own header, so nothing covers it. */

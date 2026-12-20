@@ -281,8 +281,8 @@ Each kind of command takes its own path:
 | Notes folder | `setNotesFolder` | Unchanged | Autosaved in the Project; not undoable. |
 | Revert | `revert` | DM Screen matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
 
-A Handout (#319) is read on the DM Screen: `HandoutOutline` reads each shown pin's Note or image through `notes:read`
-and `notes:read-file` when the shown pins change, when `notes:changed` reports a file it read (the Note, its embedded
+A Handout (#319) is read on the DM Screen: `HandoutOutline` lists the Notes folder afresh (`notes:list`, so a Note made
+in the app since counts) and reads each shown pin's Note or image through `notes:read` and `notes:read-file` when the shown pins change, when `notes:changed` reports a file it read (the Note, its embedded
 Notes and images, all watched through `notes:watch`) and when the Notes list changes (it is listed again on coming back
 to the window, for files deleted in another app); it renders the Note with its Embeds, cuts it down to plain formatting and hands the
 Session the HTML and image bytes, never paths (`setHandoutContent`); a change since the last Send is an Unsent Change.
