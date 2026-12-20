@@ -22,7 +22,7 @@ import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
 
-const UNSAVED = 'This Note has edits you have not saved. Leave it without saving?'
+const UNSAVED = 'This Note has edits you have not saved.'
 const unsavedItem = (kind: string) => `This ${kind} has edits you have not saved. Leave it without saving?`
 
 /** The windows with unsaved edits, each with its save; null for a Library item's, whose editor saves only by its own button. */

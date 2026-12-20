@@ -34,7 +34,7 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
   /** The open Note's save, while it has unsaved edits. */
   const unsaved = useRef<(() => Promise<boolean>) | null>(null)
   const leave = useCallback(async () => {
-    if (unsaved.current && !(await leaveUnsaved(ask, 'This Note has edits you have not saved. Leave it without saving?', unsaved.current))) return false
+    if (unsaved.current && !(await leaveUnsaved(ask, 'This Note has edits you have not saved.', unsaved.current))) return false
     unsaved.current = null
     return true
   }, [ask])
