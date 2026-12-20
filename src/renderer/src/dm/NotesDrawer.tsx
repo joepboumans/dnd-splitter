@@ -6,7 +6,6 @@ import { inTrash } from '../../../core/notePins'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import type { Ask } from './dialogs'
-import { NoteSearch } from './NoteSearch'
 import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
 import { NotesTree } from './NotesTree'
@@ -52,7 +51,7 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
  * to a thin bar; the open Note is one live view (#298; links open in the drawer, with back and forward), with Open in
  * Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, filesAdded, onFilesAdded, width, pane, onPane, searchRequest = 0 }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, filesAdded, onFilesAdded, width, pane, onPane, onSearch, scrollTo }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
@@ -72,8 +71,10 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   pane: NotesPane
   /** The DM moved, resized, popped out or docked it; `save` once they let go, to keep it on this computer. */
   onPane: (pane: NotesPane, save?: boolean) => void
-  /** Bumped (Ctrl+Space) to open the search box. */
-  searchRequest?: number
+  /** Opens the search (Ctrl+Space). */
+  onSearch: () => void
+  /** The heading or line a search hit opened the Note at (Shift+Enter): a new object scrolls again. */
+  scrollTo?: { name: string } | { line: number } | null
 }) {
   const { history, navigate, replace, setDirty } = notes
   const current = currentNote(history)
@@ -87,8 +88,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   const onEditorFocus = useLastNoteEditor(save)
   // An outside change reloads the view at its top.
   useEffect(() => setHeading(null), [viewLoads])
-  const [searching, setSearching] = useState(false)
-  useEffect(() => setSearching(searchRequest > 0), [searchRequest])
+  useEffect(() => void (scrollTo && setHeading(scrollTo)), [scrollTo])
 
   const check = useCallback(<T,>(r: NotesResponse<T>): r is { ok: true; value: T } => {
     if (!r.ok) onError(r.error)
@@ -154,7 +154,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
             shown={showTree}
             onShow={setShowTree}
             onOpen={open}
-            onSearch={() => setSearching(true)}
+            onSearch={onSearch}
             onChooseFolder={onChooseFolder}
             ask={ask}
             onError={onError}
@@ -196,18 +196,6 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
               </>
             )}
           </div>
-          {searching && (
-            <NoteSearch
-              key={searchRequest}
-              paths={paths}
-              onClose={() => setSearching(false)}
-              onPick={(path, at) => {
-                setSearching(false)
-                // Scroll only once the Note is open, not when the DM keeps their unsaved edits.
-                void (path === current ? Promise.resolve(true) : open(path)).then((ok) => ok && setHeading(at ?? null))
-              }}
-            />
-          )}
           <div className="notes-body">
             {listError ? (
               <div className="notes-missing">

@@ -36,6 +36,7 @@ import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
+import { NoteSearch } from './NoteSearch'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
@@ -76,8 +77,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
-      { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings (or their text too, with Names + text); ↑/↓ pick, Enter opens, at the line for a text hit, Esc closes. Works while editing a Note too' },
-      { keys: 'Tab (Notes search)', action: 'Switch the search between Names and Names + text; the choice is kept for next time' },
+      { keys: 'Ctrl+Space', action: 'Search: a box in the middle of the screen over Note names and headings (or their text too, with Names + text) and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Esc or a click outside closes. Works while editing a Note too' },
+      { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note in a Note window in the middle of the Map (bringing up the one already showing it) / in the Notes drawer, at the line for a text hit. A Library item opens in the Library drawer' },
+      { keys: 'Tab (search)', action: 'Switch the search between Names and Names + text (text covers Notes only); the choice is kept for next time' },
       { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM Screen except an open dialog' },
       { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
       { keys: 'Type [[@ or ![[@ (Notes drawer)', action: 'Pick a Stat Block, Spell, Lair Actions or Condition from the Library (each row says which); Enter writes [[@Name]], or [[@Name (Kind)]] when two share a name. /library in the / menu does the same. Clicking [[@Goblin]] in Obsidian makes an empty Note named @Goblin, as Obsidian does not know the Library' },
@@ -284,11 +286,10 @@ export function App() {
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   /** The drawer in the right panel's place (ADR-0033), if any: the Library or the Notes. */
   const [drawer, setDrawer] = useState<'library' | 'notes' | null>(null)
-  /** Bumped by Ctrl+Space to open the Notes search; back to 0 once the Notes drawer closes. */
+  /** Bumped by Ctrl+Space to open the search afresh; 0 while it is closed. */
   const [noteSearch, setNoteSearch] = useState(0)
-  useEffect(() => {
-    if (drawer !== 'notes') setNoteSearch(0)
-  }, [drawer])
+  /** Where the search last opened a Note in the Notes drawer: a new object scrolls there. */
+  const [notesScrollTo, setNotesScrollTo] = useState<{ name: string } | { line: number } | null>(null)
   const drawerRef = useRef(drawer)
   drawerRef.current = drawer
   const libraryOpen = drawer === 'library'
@@ -393,6 +394,16 @@ export function App() {
       setNoteWindows((ws) => openNoteWindow(ws, pin.path, at))
     },
     [mapView, setNoteWindows],
+  )
+  /** Opens a Note the search found: in a Note window in the middle of the Map, or in the Notes drawer. */
+  const openSearchedNote = useCallback(
+    (path: string, at: { name: string } | { line: number } | undefined, inDrawer: boolean) => {
+      if (inDrawer) return void navigateNotes((h) => openInHistory(h, path)).then((ok) => ok && (setDrawer('notes'), setNotesScrollTo(at ?? null)))
+      const host = hostRef.current
+      const middle = { x: Math.max(8, ((host?.clientWidth ?? 800) - 460) / 2), y: Math.max(8, ((host?.clientHeight ?? 600) - 380) / 2) }
+      setNoteWindows((ws) => openNoteWindow(ws, path, middle, at && ('line' in at ? at : at.name)))
+    },
+    [navigateNotes, setNoteWindows],
   )
   const statusRef = useRef(status)
   statusRef.current = status
@@ -649,10 +660,9 @@ export function App() {
       // A slider has no use for Ctrl+Z, so undo works right after dragging one.
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
       const closesFogEdge = e.key === 'Escape' && !!target.closest('.fog-edge-menu')
-      // Ctrl+Space (never a bare Space) searches the Notes, from text fields and the Note editor too.
+      // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
         e.preventDefault()
-        setDrawer('notes')
         setNoteSearch((n) => n + 1)
         return
       }
@@ -1018,11 +1028,13 @@ export function App() {
                 setNotesPane(pane)
                 if (save) void api.setNotesPane(pane)
               }}
-              searchRequest={noteSearch}
+              onSearch={() => setNoteSearch((n) => n + 1)}
+              scrollTo={notesScrollTo}
             />
           )}
         </div>
       </main>
+      {noteSearch > 0 && <NoteSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
       </LibraryRefsContext.Provider>
       </LibrarySpellsContext.Provider>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}

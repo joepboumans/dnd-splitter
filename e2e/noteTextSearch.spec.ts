@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
 
-test('Tab switches the Notes search to Names + text; Enter opens the Note at the matching line', async () => {
+test('Tab switches the Notes search to Names + text; Shift+Enter opens the Note in the drawer at the matching line', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-text-search-e2e-'))
   const filler = Array.from({ length: 150 }, (_, i) => `Filler line ${i + 1}.`)
   writeFileSync(join(folder, 'Session 1.md'), ['# Session 1', ...filler, 'The owlbear sleeps in the cellar.', ...filler].join('\n'))
@@ -17,19 +17,20 @@ test('Tab switches the Notes search to Names + text; Enter opens the Note at the
       await expect(dm.getByRole('button', { name: 'Notes', exact: true })).toBeVisible()
 
       await dm.keyboard.press('Control+Space')
-      const search = drawer.getByRole('combobox', { name: 'Search Notes' })
-      const names = drawer.getByRole('button', { name: 'Names', exact: true })
-      const text = drawer.getByRole('button', { name: 'Names + text' })
+      const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
+      const box = dm.getByRole('dialog', { name: 'Search', exact: true })
+      const names = box.getByRole('button', { name: 'Names', exact: true })
+      const text = box.getByRole('button', { name: 'Names + text' })
       await expect(names).toHaveAttribute('aria-pressed', 'true')
       await search.pressSequentially('owlbear')
-      await expect(drawer.getByRole('option')).toHaveCount(0)
+      await expect(dm.getByRole('option')).toHaveCount(0)
 
       // Tab switches the mode and keeps the cursor in the box.
       await search.press('Tab')
       await expect(text).toHaveAttribute('aria-pressed', 'true')
       await expect(search).toBeFocused()
-      await expect(drawer.getByRole('option', { selected: true })).toContainText('The owlbear sleeps in the cellar.')
-      await search.press('Enter')
+      await expect(dm.getByRole('option', { selected: true })).toContainText('The owlbear sleeps in the cellar.')
+      await search.press('Shift+Enter')
       await expect(reader.getByText('The owlbear sleeps in the cellar.')).toBeInViewport()
 
       // The mode is remembered next time; a click switches it back.

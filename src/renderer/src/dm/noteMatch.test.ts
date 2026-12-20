@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzyScore, headingsOf, searchNotes } from './noteMatch'
+import type { LibraryEntry } from '../../../core/libraryRefs'
+import { fuzzyScore, headingsOf, hitKind, searchNotes } from './noteMatch'
 
 describe('fuzzyScore', () => {
   it('matches the query letters in order, ignoring case, and rejects the rest', () => {
@@ -54,5 +55,29 @@ describe('searchNotes', () => {
   it('ranks a line holding the word above one with its letters scattered', () => {
     const scattered = [{ path: 'a.md', headings: [], text: 'a gnome bought a lion\nbring the goblin' }]
     expect(searchNotes('goblin', scattered, true).map((h) => h.line)).toEqual([2, 1])
+  })
+})
+
+describe('searchNotes over Notes and the Library', () => {
+  const notes = [{ path: 'Goblin camp.md', headings: ['Tents'], text: 'The goblin boss sleeps.\n' }]
+  const fireball: LibraryEntry = { kind: 'Condition', id: 'x', name: 'Fireball' }
+  const goblin = { kind: 'Stat Block', id: 'g', name: 'Goblin', statBlock: {} } as LibraryEntry
+  const library = [fireball, goblin]
+
+  it('ranks Library items by name among the Note names and headings (Notes first on a tie), text lines still last', () => {
+    expect(searchNotes('goblin', notes, true, library)).toEqual([
+      { path: 'Goblin camp.md' },
+      { entry: goblin },
+      { path: 'Goblin camp.md', line: 1, text: 'The goblin boss sleeps.' },
+    ])
+    expect(searchNotes('fire', notes, false, library)).toEqual([{ entry: fireball }])
+  })
+
+  it('lists every Note, then every Library item, for an empty query', () => {
+    expect(searchNotes('', notes, false, library)).toEqual([{ path: 'Goblin camp.md' }, { entry: fireball }, { entry: goblin }])
+  })
+
+  it('labels each hit with its kind', () => {
+    expect(searchNotes('', notes, false, library).map(hitKind)).toEqual(['Note', 'Condition', 'Stat Block'])
   })
 })

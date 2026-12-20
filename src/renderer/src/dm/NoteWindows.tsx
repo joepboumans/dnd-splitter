@@ -90,7 +90,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
 }) {
   const current = currentNote(win.history)!
   const { text, setDraft, loaded, dirty, save, viewLoads } = useNoteFile(current, folder, onError)
-  const [heading, setHeading] = useState<{ name: string } | null>(null)
+  const [heading, setHeading] = useState<{ name: string } | { line: number } | null>(null)
   useEffect(() => setHeading(null), [viewLoads])
   useEffect(() => setHeading(win.heading ?? null), [win.heading])
   const dirtyRef = useRef(dirty)

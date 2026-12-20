@@ -557,7 +557,6 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .notes-main { grid-column: 2; min-width: 0; display: flex; flex-direction: column; }
 .notes-toolbar { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .notes-crumb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; text-align: center; }
-.notes-main > .note-search { padding: 8px 12px 0; }
 .notes-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 48px; }
 .notes-body > * { max-width: 720px; margin: 0 auto; }
 .notes-dock-hint { position: fixed; top: 0; right: 0; bottom: 0; z-index: 59; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-weight: 600; pointer-events: none; }
@@ -581,9 +580,12 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-move-picker .list { max-height: 40vh; overflow-y: auto; }
 .note-move-picker li { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .notes-missing { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.note-search { display: flex; flex-direction: column; gap: 4px; flex: none; }
+/* The search (Ctrl+Space, #330): floats in the middle of the DM Screen, under the modals (100). */
+.note-search-backdrop { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-start; justify-content: center; padding-top: 18vh; }
+.note-search { display: flex; flex-direction: column; gap: 4px; width: min(640px, 90vw); padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 40px #0008; }
 .note-search input { width: 100%; }
-.note-search .list { max-height: 30vh; overflow-y: auto; }
+.note-search .list { max-height: 45vh; overflow-y: auto; }
+.note-search-kind { display: inline-block; width: 7em; }
 .note-search li { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .note-view { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .note-image { max-width: 100%; }

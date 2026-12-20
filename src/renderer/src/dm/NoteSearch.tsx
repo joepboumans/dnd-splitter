@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
-import { headingsOf, searchNotes, type NoteHit, type SearchableNote } from './noteMatch'
+import { headingsOf, hitKind, searchNotes, type SearchHit, type SearchableNote } from './noteMatch'
+import { LibraryRefsContext } from './placeEffect'
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 /** Enough hits to pick from; the rest are a few more letters away. */
@@ -9,22 +10,30 @@ const SHOWN = 50
 let inTextMode = false
 
 /**
- * The Notes drawer's search box (Ctrl+Space, #294): fuzzy search over Note names and headings, and with Names + text
- * (Tab, #328) over their lines too; ↑/↓ to move, Enter to open, Esc to close. Notes are read once each time it opens:
- * names are searchable at once, headings and text as they come.
+ * The search (Ctrl+Space, #294, #330): a box floating in the middle of the DM Screen, fuzzy over Note names and
+ * headings and the Library's items by name, and with Names + text (Tab, #328) over the Notes' lines too; ↑/↓ to move,
+ * Enter to open, Esc or a click outside to close. Notes are listed and read once each time it opens: names are
+ * searchable at once, headings and text as they come.
  */
-export function NoteSearch({ paths, onPick, onClose }: {
-  /** Every file in the Notes folder. */
-  paths: readonly string[]
-  /** Opens `path`, at the heading or line (from 1) the hit was. */
-  onPick: (path: string, at?: { name: string } | { line: number }) => void
+export function NoteSearch({ onPickNote, onClose }: {
+  /** Opens `path` (in the Notes drawer when `inDrawer`, Shift+Enter), at the heading or line (from 1) the hit was. */
+  onPickNote: (path: string, at: { name: string } | { line: number } | undefined, inDrawer: boolean) => void
   onClose: () => void
 }) {
+  const library = useContext(LibraryRefsContext)
+  const [paths, setPaths] = useState<readonly string[]>([])
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   const [inText, setInText] = useState(inTextMode)
   const [read, setRead] = useState<ReadonlyMap<string, SearchableNote>>(new Map())
 
+  useEffect(() => {
+    let live = true
+    void api.listNotes().then((r) => live && r.ok && setPaths(r.value.filter((e) => !e.folder).map((e) => e.path)))
+    return () => {
+      live = false
+    }
+  }, [])
   useEffect(() => {
     let live = true
     for (const path of paths.filter((p) => /\.md$/i.test(p))) {
@@ -37,10 +46,14 @@ export function NoteSearch({ paths, onPick, onClose }: {
 
   const hits = useMemo(() => {
     const notes = paths.map((path) => read.get(path) ?? { path, headings: [] })
-    return searchNotes(query, notes, inText).slice(0, SHOWN)
-  }, [paths, read, query, inText])
+    return searchNotes(query, notes, inText, library.entries).slice(0, SHOWN)
+  }, [paths, read, query, inText, library.entries])
   const picked = Math.min(at, hits.length - 1)
-  const pick = (hit: NoteHit) => onPick(hit.path, hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined)
+  const pick = (hit: SearchHit, inDrawer = false) => {
+    onClose()
+    if ('entry' in hit) library.open(hit.entry)
+    else onPickNote(hit.path, hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined, inDrawer)
+  }
   const setMode = (text: boolean) => {
     inTextMode = text
     setInText(text)
@@ -54,7 +67,7 @@ export function NoteSearch({ paths, onPick, onClose }: {
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const hit = hits[picked]
-      if (hit) pick(hit)
+      if (hit) pick(hit, e.shiftKey)
     } else if (e.key === 'Tab') {
       e.preventDefault()
       setMode(!inText)
@@ -62,15 +75,17 @@ export function NoteSearch({ paths, onPick, onClose }: {
   }
 
   return (
-    <div className="note-search">
+    // A click outside the box closes it.
+    <div className="note-search-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="note-search" role="dialog" aria-label="Search">
       <input
         autoFocus
         role="combobox"
-        aria-label="Search Notes"
+        aria-label="Search Notes and the Library"
         aria-expanded
         aria-controls="note-search-hits"
         aria-activedescendant={picked >= 0 ? `note-search-hit-${picked}` : undefined}
-        placeholder={inText ? 'Search Note names, headings and text' : 'Search Note names and headings'}
+        placeholder={inText ? 'Search Notes (names, headings and text) and the Library' : 'Search Notes and the Library by name'}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value)
@@ -92,24 +107,33 @@ export function NoteSearch({ paths, onPick, onClose }: {
           </button>
         ))}
       </div>
-      <ul className="list" role="listbox" id="note-search-hits" aria-label="Notes found">
+      <ul className="list" role="listbox" id="note-search-hits" aria-label="Found">
         {hits.map((hit, i) => (
           <li
-            key={`${hit.path}#${hit.heading ?? ''}:${hit.line ?? ''}`}
+            key={'entry' in hit ? `@${hit.entry.kind}:${hit.entry.id}` : `${hit.path}#${hit.heading ?? ''}:${hit.line ?? ''}`}
             id={`note-search-hit-${i}`}
             role="option"
             aria-selected={i === picked}
             className={i === picked ? 'selected' : undefined}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => pick(hit)}
+            onClick={(e) => pick(hit, e.shiftKey)}
           >
-            {nameOf(hit.path)}
-            {hit.heading !== undefined && <span className="muted"> › {hit.heading}</span>}
-            {hit.line !== undefined && <span className="muted"> :{hit.line} {hit.text}</span>}
+            <span className="note-search-kind muted">{hitKind(hit)}</span>
+            {'entry' in hit ? (
+              hit.entry.name
+            ) : (
+              <>
+                {nameOf(hit.path)}
+                {hit.heading !== undefined && <span className="muted"> › {hit.heading}</span>}
+                {hit.line !== undefined && <span className="muted"> :{hit.line} {hit.text}</span>}
+              </>
+            )}
           </li>
         ))}
       </ul>
-      {hits.length === 0 && <p className="muted small">No Note matches.</p>}
+      {hits.length === 0 && <p className="muted small">Nothing matches.</p>}
+      <p className="muted small">Enter opens a Note in a Note window, Shift+Enter in the Notes drawer.</p>
+    </div>
     </div>
   )
 }

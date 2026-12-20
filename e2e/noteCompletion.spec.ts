@@ -47,11 +47,11 @@ test('typing [[ picks a Note, # picks its heading, ![[ picks an image, and Ctrl+
       await editor.press('Control+s')
       await expect.poll(() => readFileSync(join(folder, 'Plans.md'), 'utf8')).toBe('# Plans\n\n[[Session 1#The ambush at the bridge]] ![[Cave.png]]')
 
-      // The picker leaves Ctrl+Space to the Notes search.
+      // The picker leaves Ctrl+Space to the search.
       await editor.pressSequentially(' [[')
       await expect(picker).toBeVisible()
       await editor.press('Control+Space')
-      await expect(drawer.getByRole('combobox', { name: 'Search Notes' })).toBeFocused()
+      await expect(dm.getByRole('combobox', { name: 'Search Notes and the Library' })).toBeFocused()
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
