@@ -113,7 +113,7 @@ export function LibraryConditionsTab({
 }
 
 /** A Custom Condition's description, saved on Enter or on leaving the field when it changed. */
-function DescriptionField({ condition: s, onSaved }: { condition: CustomCondition; onSaved: (r: LibraryResponse) => void }) {
+export function DescriptionField({ condition: s, onSaved }: { condition: CustomCondition; onSaved: (r: LibraryResponse) => void }) {
   const [draft, setDraft] = useState(s.description ?? '')
   const save = () => draft !== (s.description ?? '') && void api.library({ type: 'updateCustomCondition', name: s.name, description: draft }).then(onSaved)
   return (

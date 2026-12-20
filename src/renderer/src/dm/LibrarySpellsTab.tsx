@@ -191,7 +191,8 @@ function SpellFiltersPanel({ spells, filters, onChange }: { spells: readonly Spe
   )
 }
 
-function SpellDetails({ spell, onEdit, onDelete }: { spell: CatalogueSpell; onEdit: () => void; onDelete: () => void }) {
+/** A Spell's card with Edit (and Delete in the drawer); a Note window (#337) shows it too. */
+export function SpellDetails({ spell, onEdit, onDelete }: { spell: CatalogueSpell; onEdit: () => void; onDelete?: () => void }) {
   const builtIn = spell.kind === 'srd'
   return (
     <div className="library-details" aria-label={`${spell.name} Spell`}>
@@ -199,7 +200,7 @@ function SpellDetails({ spell, onEdit, onDelete }: { spell: CatalogueSpell; onEd
         <button onClick={onEdit} aria-label={`Edit ${spell.name}`} title={builtIn ? 'Edit a Library copy, which then replaces this built-in Spell' : 'Edit this Spell'}>
           <Pencil size={14} /> Edit
         </button>
-        {!builtIn && <ConfirmDeleteButton key={spell.id} name={spell.name} title="Remove it from the Library; Effect Markers already placed keep their own copy" onDelete={onDelete} />}
+        {!builtIn && onDelete && <ConfirmDeleteButton key={spell.id} name={spell.name} title="Remove it from the Library; Effect Markers already placed keep their own copy" onDelete={onDelete} />}
       </div>
       <h3>{spell.name}</h3>
       {spell.source && <p className="muted small">{spell.source}</p>}

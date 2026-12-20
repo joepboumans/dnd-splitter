@@ -29,7 +29,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
 
       // Top to bottom: the title, the instructions, the search box with the switch inside its right end.
       const title = await box.getByRole('heading', { name: 'Search all' }).boundingBox()
-      const hint = await box.getByText('Enter opens in a Note window · Shift+Enter in the Notes drawer · Tab switches Names / Names + text').boundingBox()
+      const hint = await box.getByText('Enter opens in a floating window · Shift+Enter in the panel · Tab switches Headings / All text').boundingBox()
       const field = await box.locator('.note-search-box').boundingBox()
       const input = await search.boundingBox()
       const toggle = await box.getByRole('group', { name: 'Search in' }).boundingBox()
@@ -57,7 +57,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
       const image = options.first()
       await expect(image.locator('span')).toHaveText(['Campfire.png', 'Camp', 'Image'])
 
-      // Fireball, with Names + text, finds the built-in Spell as well as the line, and opens it in the Library.
+      // Fireball, with All text, finds the built-in Spell as well as the line, and opens it in a Note window.
       await search.press('Tab')
       await search.fill('Fireball')
       const spell = options.filter({ hasText: 'Spell' }).first()
@@ -65,8 +65,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
       await expect(options.filter({ hasText: 'The wizard casts Fireball' })).toHaveCount(1)
       if (shots) await box.screenshot({ path: `${shots}/search-query.png` })
       await spell.click()
-      const library = dm.getByRole('complementary', { name: 'Library' })
-      await expect(library.locator('.library-spell-list li.selected')).toContainText('Fireball')
+      await expect(dm.getByRole('dialog', { name: 'Note window Fireball' }).getByLabel('Fireball Spell')).toBeVisible()
 
       // An Image opens like a Note.
       await dm.keyboard.press('Control+Space')

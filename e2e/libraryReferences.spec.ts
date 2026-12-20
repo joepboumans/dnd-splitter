@@ -44,20 +44,23 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       await editor.locator('.cm-lp-embed a[data-library]', { hasText: 'Prone' }).hover()
       await expect(dm.locator('.note-embed-library-preview')).toContainText('Prone')
 
-      // Resting on it shows its card; clicking it opens it in the Library.
+      // Resting on it shows its card; clicking it opens it in a Note window (#337).
       const link = editor.getByRole('link', { name: 'Goblin', exact: true })
       await link.hover()
       const preview = dm.locator('.note-library-preview')
       await expect(preview).toContainText('Armor Class')
       await expect(preview).toContainText('2d6')
       await link.click()
-      const library = dm.getByRole('complementary', { name: 'Library' })
-      await expect(library.getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
+      await expect(dm.getByRole('dialog', { name: 'Note window Goblin' }).getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
 
-      // A reference inside an Embed opens its item too, a Condition selected on its tab.
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      // A reference inside an Embed opens its item too, a Condition; Open in drawer selects it on the Library's tab.
       await editor.locator('.cm-lp-embed a[data-library]', { hasText: 'Prone' }).click()
-      await expect(library.locator('tr[aria-current="true"]')).toContainText('Prone')
+      const prone = dm.getByRole('dialog', { name: 'Note window Prone' })
+      await expect(prone.getByLabel('Prone Condition')).toContainText('A 5e condition.')
+      await prone.getByRole('button', { name: 'Open in drawer' }).click()
+      await expect(dm.getByRole('complementary', { name: 'Library' }).locator('tr[aria-current="true"]')).toContainText('Prone')
+      await prone.getByRole('button', { name: 'Close' }).click()
+      await dm.getByRole('dialog', { name: 'Note window Goblin' }).getByRole('button', { name: 'Close' }).click()
 
       // An Embed shows the whole card, read-only; one no longer in the Library says so.
       const png = [...solidPng(700, 700, [60, 90, 60])]

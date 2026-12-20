@@ -6,13 +6,13 @@ import type { NoteTarget } from './noteWindowList'
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
-/** Names or Names + text, kept between openings. */
+/** Headings or All text, kept between openings. */
 let inTextMode = false
 
 /**
  * Search all (Ctrl+Space, #294, #330, #332): a box floating in the middle of the DM Screen, fuzzy over Note names and
- * headings and the Library's items by name, and with Names + text (Tab, #328) over the Notes' lines too; ↑/↓ to move,
- * Enter to open, Esc or a click outside to close. Lists nothing until something is typed, and at most 50 hits. Notes are listed and read once each time it opens: names are
+ * headings and the Library's items by name, and with All text (Tab, #328) over the Notes' lines too; ↑/↓ to move,
+ * Enter to open in a Note window (Shift+Enter in the Notes or Library drawer), Esc or a click outside to close. Lists nothing until something is typed, and at most 50 hits. Notes are listed and read once each time it opens: names are
  * searchable at once, headings and text as they come.
  */
 export function QuickSearch({ onPickNote, onClose }: {
@@ -51,7 +51,7 @@ export function QuickSearch({ onPickNote, onClose }: {
   const picked = Math.min(at, hits.length - 1)
   const pick = (hit: SearchHit, inDrawer = false) => {
     onClose()
-    if ('entry' in hit) library.open(hit.entry)
+    if ('entry' in hit) library.open(hit.entry, inDrawer)
     else onPickNote(hit.path, hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined, inDrawer)
   }
   const setMode = (text: boolean) => {
@@ -79,7 +79,7 @@ export function QuickSearch({ onPickNote, onClose }: {
     <div className="note-search-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
     <div className="note-search" role="dialog" aria-labelledby="note-search-title">
       <h2 id="note-search-title">Search all</h2>
-      <p className="muted small">Enter opens in a Note window · Shift+Enter in the Notes drawer · Tab switches Names / Names + text</p>
+      <p className="muted small">Enter opens in a floating window · Shift+Enter in the panel · Tab switches Headings / All text</p>
       <div className="note-search-box">
         <input
           autoFocus
@@ -96,7 +96,7 @@ export function QuickSearch({ onPickNote, onClose }: {
           }}
           onKeyDown={onKeyDown}
         />
-        <div className="segmented" role="group" aria-label="Search in" title="Tab switches">
+        <div className="segmented switch" role="group" aria-label="Search in" title="Tab switches">
           {([false, true] as const).map((text) => (
             <button
               key={String(text)}
@@ -106,7 +106,7 @@ export function QuickSearch({ onPickNote, onClose }: {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setMode(text)}
             >
-              {text ? 'Names + text' : 'Names'}
+              {text ? 'All text' : 'Headings'}
             </button>
           ))}
         </div>

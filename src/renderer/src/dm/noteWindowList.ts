@@ -1,3 +1,4 @@
+import type { LibraryKind } from '../../../core/libraryRefs'
 import { inTrash } from '../../../core/notePins'
 import type { Point } from '../../../core/types'
 import { EMPTY_HISTORY, currentNote, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
@@ -8,10 +9,20 @@ export type NoteTarget = { name: string } | { line: number }
 /** The room a new Note window takes in the Map host: its default size (`.note-window`, 440×360) and a margin. */
 export const NOTE_WINDOW_ROOM = { width: 460, height: 380 }
 
-/** A Note window (#318): one Note floating over the DM Map, with its own back/forward through the links followed in it. */
+/** A Library item a Note window shows (#337). */
+export interface LibraryItem {
+  kind: LibraryKind
+  id: string
+}
+
+/**
+ * A Note window (#318): one Note floating over the DM Map, with its own back/forward through the links followed in it;
+ * or one Library item (#337), when `item` is set (its history is then empty).
+ */
 export interface NoteWindow {
   id: number
   history: NoteHistory
+  item?: LibraryItem
   /** Its top left corner in the Map host, in pixels. */
   at: Point
   /** Stacking order: the highest is on top. Kept apart from the list's order so a window's DOM never moves (that would drop the editor's focus). */
@@ -39,6 +50,14 @@ export function openNoteWindow(ws: NoteWindow[], path: string, at: Point, headin
   return [...ws, { id, history: openInHistory(EMPTY_HISTORY, path), at, z: topZ(ws) + 1, ...scroll }]
 }
 
+/** Opens a Library item in a new window at `at`, or brings the window already showing it to the top: one window per item. */
+export function openLibraryWindow(ws: NoteWindow[], item: LibraryItem, at: Point): NoteWindow[] {
+  const open = ws.find((w) => w.item?.kind === item.kind && w.item.id === item.id)
+  if (open) return focusNoteWindow(ws, open.id)
+  const id = Math.max(0, ...ws.map((w) => w.id)) + 1
+  return [...ws, { id, history: EMPTY_HISTORY, item, at, z: topZ(ws) + 1 }]
+}
+
 export const closeNoteWindow = (ws: NoteWindow[], id: number): NoteWindow[] => ws.filter((w) => w.id !== id)
 
 /** Moves one window through its history (a link followed, Back, Forward). */
@@ -49,4 +68,4 @@ export const stepNoteWindow = (ws: NoteWindow[], id: number, step: (h: NoteHisto
 export const moveInNoteWindows = (ws: NoteWindow[], from: string, to: string): NoteWindow[] =>
   ws
     .map((w) => ({ ...w, history: inTrash(to) ? removeFromHistory(w.history, from) : moveInHistory(w.history, from, to) }))
-    .filter((w) => currentNote(w.history) !== null)
+    .filter((w) => w.item || currentNote(w.history) !== null)
