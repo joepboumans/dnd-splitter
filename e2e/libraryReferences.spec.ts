@@ -7,7 +7,8 @@ import { solidPng } from './pngFixture'
 
 test('Library references: [[@ picks from the Library, hover shows the card, click opens it, ![[@…]] embeds it; a Handout shows a Stat Block by name until Show HP and AC (#327)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-library-refs-e2e-'))
-  writeFileSync(join(folder, 'Plans.md'), '# Plans\n')
+  writeFileSync(join(folder, 'Plans.md'), '# Plans\n\nBeware [[@Owlbear]].\n\n![[Camp]]\n')
+  writeFileSync(join(folder, 'Camp.md'), 'The guard is [[@Prone]].\n')
   writeFileSync(join(folder, 'Ambush.md'), '# Ambush\n\nGoblins wait in the reeds.\n\n![[@Goblin]]\n\n![[@Prone]]\n\n![[@Owlbear]]\n')
   try {
     await withApp(async (app, dm) => {
@@ -37,6 +38,12 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       await editor.press('Control+s')
       await expect.poll(() => readFileSync(join(folder, 'Plans.md'), 'utf8')).toContain('[[@Goblin]]')
 
+      // One not in the Library says so on hover; one inside an Embed shows its card.
+      await editor.locator('.cm-lp-missing', { hasText: 'Owlbear' }).hover()
+      await expect(dm.locator('.note-preview')).toContainText('Not in Library: @Owlbear')
+      await editor.locator('.cm-lp-embed a[data-library]', { hasText: 'Prone' }).hover()
+      await expect(dm.locator('.note-embed-library-preview')).toContainText('Prone')
+
       // Resting on it shows its card; clicking it opens it in the Library.
       const link = editor.getByRole('link', { name: 'Goblin', exact: true })
       await link.hover()
@@ -46,6 +53,11 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       await link.click()
       const library = dm.getByRole('complementary', { name: 'Library' })
       await expect(library.getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
+
+      // A reference inside an Embed opens its item too, a Condition selected on its tab.
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      await editor.locator('.cm-lp-embed a[data-library]', { hasText: 'Prone' }).click()
+      await expect(library.locator('tr[aria-current="true"]')).toContainText('Prone')
 
       // An Embed shows the whole card, read-only; one no longer in the Library says so.
       const png = [...solidPng(700, 700, [60, 90, 60])]

@@ -27,6 +27,8 @@ export interface NoteEmbedsHost {
   create: (path: string) => void
   /** What Library references (#327) name: their Embeds show the item's card, a hover its card too. */
   library: () => readonly LibraryEntry[]
+  /** Opens a Library reference's item in the Library drawer, from a link inside an Embed. */
+  openLibrary: (entry: LibraryEntry) => void
 }
 
 const setFocus = StateEffect.define<boolean>()
@@ -37,6 +39,7 @@ const focusField = StateField.define<boolean>({
   update: (focused, tr) => tr.effects.reduce((f, e) => (e.is(setFocus) ? e.value : f), focused),
 })
 
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const unescapeAttr = (s: string) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 
 class HtmlWidget extends WidgetType {
@@ -54,20 +57,64 @@ class HtmlWidget extends WidgetType {
     div.className = this.cls
     div.innerHTML = this.html
     div.querySelectorAll('img[data-file]').forEach((img, i) => this.urls[i] && ((img as HTMLImageElement).src = this.urls[i]))
+    const entryOf = (a: Element) => this.host.library().find((e) => `${e.kind}:${e.id}` === a.getAttribute('data-library'))
     div.onmousedown = (e) => {
       const target = e.target as HTMLElement
       const note = target.closest('a[data-note]')
       const create = target.closest('button[data-create]')
-      if (!note && !create) return
+      const library = target.closest('a[data-library]')
+      if (!note && !create && !library) return
       e.preventDefault()
       if (note) this.host.open(note.getAttribute('data-note')!, note.getAttribute('data-heading') ?? undefined)
-      else this.host.create(create!.getAttribute('data-create')!)
+      else if (create) this.host.create(create.getAttribute('data-create')!)
+      else {
+        const entry = entryOf(library!)
+        if (entry) this.host.openLibrary(entry)
+      }
+    }
+    // A Library reference in an Embed shows its card on hover, as one in the open Note does (hoverTooltip can't see inside a widget).
+    let timer = 0
+    div.onmouseover = (e) => {
+      const a = (e.target as HTMLElement).closest('a[data-library]')
+      if (!a || a.contains(e.relatedTarget as Node)) return
+      clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        const entry = entryOf(a)
+        if (entry && a.isConnected) showLibraryCard(a, entry)
+      }, 500)
+    }
+    div.onmouseout = (e) => {
+      const a = (e.target as HTMLElement).closest('a[data-library]')
+      if (!a || a.contains(e.relatedTarget as Node)) return
+      clearTimeout(timer)
+      hideLibraryCard()
     }
     return div
   }
-  ignoreEvent(e: Event) {
-    return !!(e.target as HTMLElement).closest?.('a[data-note], button[data-create]')
+  destroy() {
+    hideLibraryCard()
   }
+  ignoreEvent(e: Event) {
+    return !!(e.target as HTMLElement).closest?.('a[data-note], a[data-library], button[data-create]')
+  }
+}
+
+let libraryCard: HTMLElement | null = null
+/** The card of a Library reference inside an Embed, under the link; one at a time. */
+function showLibraryCard(link: Element, entry: LibraryEntry) {
+  hideLibraryCard()
+  const r = link.getBoundingClientRect()
+  libraryCard = document.createElement('div')
+  libraryCard.className = 'cm-tooltip note-preview note-library-preview note-embed-library-preview'
+  libraryCard.setAttribute('role', 'tooltip')
+  libraryCard.innerHTML = libraryCardHtml(entry, 'full')
+  libraryCard.style.left = `${r.left}px`
+  libraryCard.style.top = `${r.bottom + 4}px`
+  document.body.append(libraryCard)
+}
+function hideLibraryCard() {
+  libraryCard?.remove()
+  libraryCard = null
 }
 
 /** The Link preview card's HTML for a Note's text: its properties and its first paragraph, or a section's. */
@@ -170,7 +217,8 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
         })
         if (link.kind === 'library') {
           const entry = resolveLibraryRef(link.target, host.library())
-          return entry && tooltip(libraryCardHtml(entry, 'full'), 'note-preview note-library-preview')
+          if (!entry) return tooltip(`<p>Not in Library: @${escapeHtml(link.target)}</p>`, 'note-preview')
+          return tooltip(libraryCardHtml(entry, 'full'), 'note-preview note-library-preview')
         }
         const path = resolveLink(link, host.path, host.paths())
         if (!path || !/\.md$/i.test(path)) return null

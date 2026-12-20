@@ -36,8 +36,6 @@ import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
-/** The Library drawer's tab for each kind a Library reference names. */
-const LIBRARY_TAB: Record<LibraryKind, LibraryTab> = { 'Stat Block': 'statBlocks', Spell: 'spells', 'Lair Actions': 'lairActions', Condition: 'conditions' }
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
@@ -60,6 +58,9 @@ import { SendBox } from './SendBox'
 import { mapBoxDocks } from './mapBoxRules'
 import { sendBoxState } from './sendBoxRules'
 
+/** The Library drawer's tab for each kind a Library reference names. */
+const LIBRARY_TAB: Record<LibraryKind, LibraryTab> = { 'Stat Block': 'statBlocks', Spell: 'spells', 'Lair Actions': 'lairActions', Condition: 'conditions' }
+
 /**
  * The help overlay's list. Tool keys come from the rail; everything else is written here, next to the keyboard
  * handler below. Change it whenever a shortcut or mouse control changes.
@@ -77,7 +78,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings (or their text too, with Names + text); ↑/↓ pick, Enter opens, at the line for a text hit, Esc closes. Works while editing a Note too' },
       { keys: 'Tab (Notes search)', action: 'Switch the search between Names and Names + text; the choice is kept for next time' },
-      { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM Screen' },
+      { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM Screen except an open dialog' },
       { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
       { keys: 'Type [[@ or ![[@ (Notes drawer)', action: 'Pick a Stat Block, Spell, Lair Actions or Condition from the Library (each row says which); Enter writes [[@Name]], or [[@Name (Kind)]] when two share a name. /library in the / menu does the same. Clicking [[@Goblin]] in Obsidian makes an empty Note named @Goblin, as Obsidian does not know the Library' },
       { keys: 'Type / (Notes drawer)', action: 'At the start of a line or after a space: a menu of the formatting bar’s choices; type to narrow it, Enter applies one (/table inserts a table)' },
@@ -307,6 +308,8 @@ export function App() {
   /** The side panels' widths: the app's remembered ones, or the one being dragged. */
   const [panelWidths, setPanelWidths] = useState<PanelWidths>(DEFAULT_PANEL_WIDTHS)
   const [notesPane, setNotesPane] = useState<NotesPane>(DEFAULT_NOTES_PANE)
+  /** The files last dropped or pasted into a Note, for the Notes tree's Undo (#326). */
+  const [notesFilesAdded, setNotesFilesAdded] = useState<{ paths: string[] } | null>(null)
   /** The Stat Block the Place Token tool places. */
   const [placing, setPlacing] = useState<Placing | null>(null)
   /** The area the Place Area tool places, picked from a Token's Stat Block. */
@@ -653,10 +656,10 @@ export function App() {
         setNoteSearch((n) => n + 1)
         return
       }
-      // Ctrl+S saves the Note last worked in (#325), from anywhere; in a Note editor its own Ctrl+S already did.
+      // Ctrl+S saves the Note last worked in (#325), from anywhere but an open dialog; in a Note editor its own Ctrl+S already did.
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault()
-        if (!target.closest('.cm-editor')) noteEditors.save()
+        if (!target.closest('.cm-editor') && !openDialogRef.current) noteEditors.save()
         return
       }
       // A contenteditable is the Notes editor (CodeMirror), which keeps its keys.
@@ -907,7 +910,7 @@ export function App() {
           )}
           <div className="map-host" ref={hostRef}>
             {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openNote(pin.path)} onWatch={setHandoutFiles} onStatBlocks={setStatBlockNotes} />}
-            {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openNote} onError={setError} headerActions={handoutActions} />}
+            {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openNote} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
               {model?.combat && (
@@ -1007,6 +1010,8 @@ export function App() {
                 setNoteWindows((ws) => moveInNoteWindows(ws, from, to))
               }}
               onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
+              filesAdded={notesFilesAdded}
+              onFilesAdded={(paths) => setNotesFilesAdded({ paths })}
               width={shownWidths.notesDrawer}
               pane={notesPane}
               onPane={(pane, save) => {

@@ -146,19 +146,19 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
   return top + marked.parse(fm ? markdown.slice(fm.bodyStart) : markdown, { async: false })
 }
 
-/** `renderNote` with every Note its Embeds show read first through `readNote`, for a Handout. */
+/** `renderNote` with every Note its Embeds show read first through `readNote`, for a Handout; `references` resolves its Library references. */
 export async function renderNoteWithEmbeds(
   markdown: string,
   fromPath: string,
   paths: readonly string[],
   readNote: (path: string) => Promise<string | null>,
-  library: Pick<EmbedSource, 'library' | 'stats'> = {},
+  references: Pick<EmbedSource, 'library' | 'stats'> = {},
 ): Promise<string> {
   const texts = new Map<string, string | null>()
   // Each round reads the Notes the last one found missing; the depth limit ends it.
   for (;;) {
     const missing = new Set<string>()
-    const html = renderNote(markdown, fromPath, paths, { read: (p) => (texts.has(p) ? texts.get(p) : void missing.add(p)), handout: true, ...library })
+    const html = renderNote(markdown, fromPath, paths, { read: (p) => (texts.has(p) ? texts.get(p) : void missing.add(p)), handout: true, ...references })
     if (!missing.size) return html
     await Promise.all([...missing].map(async (p) => texts.set(p, await readNote(p))))
   }

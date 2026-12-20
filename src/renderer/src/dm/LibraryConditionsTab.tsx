@@ -7,6 +7,7 @@ import { api } from '../api'
 import { IconPreview } from './ConditionIconPreview'
 import { useAsk } from './dialogs'
 import { prepareConditionIcon } from './tokenImage'
+import { scrollToSelected } from './LibraryLairActionsTab'
 
 /**
  * The Library drawer's Conditions tab (ADR-0032): each 5e condition with Icon… to upload a replacement for its built-in
@@ -16,10 +17,13 @@ import { prepareConditionIcon } from './tokenImage'
 export function LibraryConditionsTab({
   library,
   fiveEIcons,
+  reveal,
   onChanged,
   onError,
 }: {
   library: LibraryView
+  /** The Condition a Library reference opened (#327), selected and scrolled to; a new object each time. */
+  reveal?: { id: string } | null
   /** The 5e conditions' replaced icons, by the Library or the open Project. */
   fiveEIcons: DmScreenModel['fiveEIcons']
   onChanged: (library: LibraryView) => void
@@ -34,6 +38,7 @@ export function LibraryConditionsTab({
   useEffect(() => {
     void api.loadLibrary().then((r) => r.ok && onChanged(r.library))
   }, [])
+  const selectedRow = (id: string) => (reveal?.id === id ? { className: 'selected', 'aria-current': true, ref: scrollToSelected } : {})
   const remove = async (name: string) => {
     if (await ask(`Delete the Custom Condition "${name}" from the Library? Chips already on Combatants stay.`, 'Delete')) show(await api.library({ type: 'deleteCustomCondition', name }))
   }
@@ -47,7 +52,7 @@ export function LibraryConditionsTab({
           {FIVE_E_CONDITIONS.map((id) => {
             const target: ConditionIconTarget = { kind: '5e', condition: id }
             return (
-              <tr key={id}>
+              <tr key={id} {...selectedRow(id)}>
                 <td>
                   <IconPreview target={target} icon={fiveEIcons[id]} />
                 </td>
@@ -75,7 +80,7 @@ export function LibraryConditionsTab({
           {library.customConditions.map((s) => {
             const target: ConditionIconTarget = { kind: 'custom', name: s.name }
             return (
-              <tr key={s.name}>
+              <tr key={s.name} {...selectedRow(s.name)}>
                 <td>
                   <IconPreview target={target} icon={s.icon} />
                 </td>

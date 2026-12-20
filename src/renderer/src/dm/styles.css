@@ -458,6 +458,7 @@ img.condition-icon-preview { padding: 0; }
 .library-conditions td { padding: 3px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .library-conditions td.name { white-space: normal; }
 .library-conditions td.grow { width: 100%; }
+.library-conditions tr.selected td { background: var(--selected-bg); }
 .library-conditions td.reset { width: 28px; text-align: center; }
 .library-conditions .condition-icon-preview { width: 22px; height: 22px; }
 .library-conditions input { width: 100%; min-width: 4em; box-sizing: border-box; }
@@ -646,6 +647,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-preview-title { font-weight: 700; margin-bottom: 4px; }
 .note-preview p { margin: 4px 0 0; }
 .cm-tooltip.note-library-preview { max-height: 60vh; overflow-y: auto; }
+.note-embed-library-preview { position: fixed; z-index: 1000; }
 .note-library-embed h4, .note-library-preview h4 { margin: 0 0 4px; }
 /* The [[ / ![[ / # picker in the Note editor (#310); its hint is the list's own header, so nothing covers it. */
 .cm-tooltip.cm-tooltip-autocomplete { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); color: var(--text); font: 13px system-ui, sans-serif; }

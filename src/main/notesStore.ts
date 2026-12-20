@@ -1,8 +1,13 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { rewriteLinks } from '../core/noteLinks'
 import type { NoteEntry } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
+
+/** What a Note link may open in the computer's default app: documents and media only, so a link can never run a program. */
+const OPENABLE = new Set(
+  'pdf txt md rtf doc docx odt xls xlsx ods ppt pptx odp csv epub zip mp3 wav ogg oga flac m4a aac opus mp4 m4v webm mkv mov avi png jpg jpeg gif webp bmp avif tif tiff'.split(' '),
+)
 
 /**
  * The files of one Notes folder (#272). Every path is relative to the folder, with `/`; a path that resolves outside
@@ -11,12 +16,21 @@ import { writeFileAtomic } from './projectStore'
 export class NotesStore {
   constructor(readonly folder: string) {}
 
-  // shortcut: a lexical check, so a symlink inside the folder can still point out of it; check realpath if that matters.
+  // A lexical check; `real` also follows symlinks, for paths that leave the app (adding a file, opening one).
   private inside(path: string): string {
     const absolute = resolve(this.folder, path)
-    const rel = relative(this.folder, absolute)
-    if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error(`${path || 'That'} is outside the Notes folder`)
+    if (!within(this.folder, absolute)) throw new Error(`${path || 'That'} is outside the Notes folder`)
     return absolute
+  }
+
+  /** `inside`, but resolving symlinks in the deepest part of the path that exists, so a link can't reach out of the folder. */
+  private real(path: string): string {
+    const absolute = this.inside(path)
+    let existing = absolute
+    while (!existsSync(existing)) existing = dirname(existing)
+    const real = resolve(realpathSync(existing), relative(existing, absolute))
+    if (!within(realpathSync(this.folder), real)) throw new Error(`${path} is outside the Notes folder`)
+    return real
   }
 
   /** Every file and folder, depth first, each folder's entries sorted by name; hidden ones (`.obsidian`, `.trash`) are left out. */
@@ -71,7 +85,7 @@ export class NotesStore {
     const prefix = folder ? `${folder}/` : ''
     for (let n = 0; ; n++) {
       const path = `${prefix}${n ? `${stem} ${n}${ext}` : name}`
-      const absolute = this.inside(path)
+      const absolute = this.real(path)
       mkdirSync(dirname(absolute), { recursive: true })
       try {
         writeFileSync(absolute, bytes, { flag: 'wx' })
@@ -82,9 +96,14 @@ export class NotesStore {
     }
   }
 
-  /** The full path of a file in the folder, to open it in the computer's default app; refuses one outside it. */
-  pathOf(path: string): string {
-    return this.inside(path)
+  /**
+   * The real path of a file in the folder, to open it in the computer's default app; refuses one outside it, and any
+   * type not in OPENABLE (programs, scripts, shortcuts).
+   */
+  openablePath(path: string): string {
+    const real = this.real(path)
+    if (!OPENABLE.has(extname(real).slice(1).toLowerCase())) throw new Error("This kind of file can't be opened from a Note")
+    return real
   }
 
   createFolder(path: string) {
@@ -162,4 +181,9 @@ export class NotesStore {
     timer.unref()
     return () => clearInterval(timer)
   }
+}
+
+function within(folder: string, absolute: string): boolean {
+  const rel = relative(folder, absolute)
+  return !!rel && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
 }

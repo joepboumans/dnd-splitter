@@ -236,7 +236,7 @@ describe('Handouts', () => {
     session.dispatch({ type: 'send' })
     const pin = () => session.dmModel().notePins.find((p) => p.id === pinId)!
 
-    session.dispatch({ type: 'setHandoutStats', pinId, on: true })
+    session.dispatch({ type: 'setHandoutStats', pinIds: [pinId], on: true })
     expect(pin().handout).toEqual({ width: 600, x: 300, y: 400, stats: true })
     expect(unsent(session)).toMatchObject({ count: 1, handouts: true })
     session.dispatch({ type: 'showHandout', pinId, width: 300 })
@@ -246,14 +246,27 @@ describe('Handouts', () => {
     expect(pin().handout).toEqual({ width: 600, x: 300, y: 400 })
     expect(unsent(session)).toMatchObject({ count: 0, handouts: false })
 
-    session.dispatch({ type: 'setHandoutStats', pinId, on: true })
+    session.dispatch({ type: 'setHandoutStats', pinIds: [pinId], on: true })
     session.dispatch({ type: 'send' })
     expect(unsent(session).count).toBe(0)
     expect(Object.keys(session.playerModel()!.handouts[0])).not.toContain('stats')
     expect(Session.load(session.save()).dmModel().notePins[0].handout).toEqual({ width: 600, x: 300, y: 400, stats: true })
-    session.dispatch({ type: 'setHandoutStats', pinId, on: false })
+    session.dispatch({ type: 'setHandoutStats', pinIds: [pinId], on: false })
     expect(pin().handout).toEqual({ width: 600, x: 300, y: 400 })
     session.dispatch({ type: 'revert' })
     expect(pin().handout).toEqual({ width: 600, x: 300, y: 400, stats: true })
+  })
+
+  it('Show HP and AC sets it on every shown pin of a Note in one undo step', () => {
+    const { session, pinId } = arenaWithPin()
+    const other = session.dispatch({ type: 'addNotePin', path: 'Bob.md', x: 700, y: 700 }).createdId!
+    session.dispatch({ type: 'showHandout', pinId })
+    session.dispatch({ type: 'showHandout', pinId: other })
+    const stats = () => session.dmModel().notePins.map((p) => p.handout?.stats ?? false)
+
+    session.dispatch({ type: 'setHandoutStats', pinIds: [pinId, other], on: true })
+    expect(stats()).toEqual([true, true])
+    session.dispatch({ type: 'undo' })
+    expect(stats()).toEqual([false, false])
   })
 })

@@ -166,12 +166,12 @@ export function HandoutToggle({ path, pins, dispatch }: { path: string; pins: No
 export function HandoutStatsToggle({ path, pins, statBlock, dispatch }: { path: string; pins: NotePin[]; statBlock: boolean; dispatch: (command: Command) => unknown }) {
   const shown = pins.filter((p) => p.path === path && p.handout)
   if (!shown.length || !statBlock) return null
-  const on = shown.some((p) => p.handout!.stats)
+  const on = shown.every((p) => p.handout!.stats)
   return (
     <button
       className="small toggle"
       aria-pressed={on}
-      onClick={() => shown.forEach((p) => void dispatch({ type: 'setHandoutStats', pinId: p.id, on: !on }))}
+      onClick={() => void dispatch({ type: 'setHandoutStats', pinIds: shown.map((p) => p.id), on: !on })}
       title={'Show HP and AC\nPlayers see the Armor Class and Hit Points of the Stat Blocks in this Note, after Send'}
     >
       <Shield size={14} /> Show HP and AC

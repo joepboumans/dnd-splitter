@@ -42,10 +42,13 @@ export function applyHandouts(ctx: SessionContext, handouts: Handouts, command: 
       delete pinById(ctx.openMap(), command.pinId).handout
       return {}
     case 'setHandoutStats': {
-      const pin = pinById(ctx.openMap(), command.pinId)
-      if (!pin.handout) throw new Error('Show HP and AC needs a shown Handout')
-      if (command.on) pin.handout.stats = true
-      else delete pin.handout.stats
+      // Checked first so a missing Handout changes none of them.
+      const pins = command.pinIds.map((id) => pinById(ctx.openMap(), id))
+      if (pins.some((p) => !p.handout)) throw new Error('Show HP and AC needs a shown Handout')
+      for (const { handout } of pins) {
+        if (command.on) handout!.stats = true
+        else delete handout!.stats
+      }
       return {}
     }
     case 'setHandoutContent':

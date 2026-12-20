@@ -11,8 +11,15 @@ export function fileLink(path: string, from: string, paths: readonly string[]): 
   return `${isImagePath(path) ? '!' : ''}[[${target}]]`
 }
 
-/** Obsidian's name for a pasted image: `Pasted image YYYYMMDDHHmmss.png`, in local time. */
-export function pastedImageName(at: Date): string {
+/** The text that inserts `links` after `before` (the text up to where they go): a space between them, and one before when the text there isn't. */
+export function linksText(links: readonly string[], before: string): string {
+  return (before && !/\s$/.test(before) ? ' ' : '') + links.join(' ')
+}
+
+const IMAGE_EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
+
+/** Obsidian's name for a pasted image: `Pasted image YYYYMMDDHHmmss.png`, in local time, with the extension of its MIME `type`. */
+export function pastedImageName(at: Date, type: string): string {
   const two = (n: number) => String(n).padStart(2, '0')
-  return `Pasted image ${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}.png`
+  return `Pasted image ${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}.${IMAGE_EXTENSIONS[type] ?? 'png'}`
 }

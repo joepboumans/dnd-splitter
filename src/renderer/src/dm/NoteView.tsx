@@ -8,7 +8,7 @@ import { FormatBar } from './FormatBar'
 import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
 import { formatKeymap, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
-import { fileLink, pastedImageName } from './noteDrop'
+import { fileLink, linksText, pastedImageName } from './noteDrop'
 import { noteEmbeds } from './noteEmbeds'
 import { dirOf } from './noteFiles'
 import { noteTables } from './noteTables'
@@ -43,8 +43,8 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   onFollowLinkInNew?: (path: string, heading?: string) => void
   /** Makes the missing Note an Embed names, and opens it. */
   onCreateNote: (path: string) => void
-  /** Files were dropped or pasted into the Notes folder, so list it again. */
-  onFilesAdded: () => void
+  /** Files were dropped or pasted into the Notes folder (their paths), so list it again and let the tree's Undo take them back. */
+  onFilesAdded: (paths: string[]) => void
   onError: (message: string) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -57,22 +57,33 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   const added = useRef<string[]>([])
   const known = () => [...latest.current.paths, ...added.current]
 
-  /** Copies files next to this Note and links them at `at`, one link per line. */
+  /** Copies files next to this Note and links them at `at`, a space between links; a folder is skipped with a message. */
   const addFiles = async (files: { name: string; bytes: Promise<ArrayBuffer> }[], at: number) => {
-    const links: string[] = []
+    const saved: string[] = []
     for (const file of files) {
-      const r = await api.addNoteFile(dirOf(path), file.name, new Uint8Array(await file.bytes))
+      let bytes: ArrayBuffer
+      try {
+        bytes = await file.bytes
+      } catch {
+        // A dropped folder comes as a File whose bytes can't be read.
+        latest.current.onError(`${file.name} is a folder: drop the files in it instead`)
+        continue
+      }
+      const r = await api.addNoteFile(dirOf(path), file.name, new Uint8Array(bytes))
       if (!r.ok) {
         latest.current.onError(r.error)
         continue
       }
       added.current.push(r.value)
-      links.push(fileLink(r.value, path, known()))
+      saved.push(r.value)
     }
-    if (!links.length) return
-    latest.current.onFilesAdded()
+    if (!saved.length) return
+    latest.current.onFilesAdded(saved)
     const v = view.current
-    if (v) v.dispatch({ changes: { from: Math.min(at, v.state.doc.length), insert: links.join('\n') } })
+    if (!v) return
+    const from = Math.min(at, v.state.doc.length)
+    const links = saved.map((p) => fileLink(p, path, known()))
+    v.dispatch({ changes: { from, insert: linksText(links, v.state.sliceDoc(from - 1, from)) } })
   }
   /** Files dropped or pasted, with their bytes read now, while the event still holds them. */
   const filesOf = (list: FileList) => [...list].map((f) => ({ name: f.name, bytes: f.arrayBuffer() }))
@@ -136,6 +147,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           open: follow,
           create: (to) => latest.current.onCreateNote(to),
           library: () => latest.current.libraryRefs.entries,
+          openLibrary: (entry) => latest.current.libraryRefs.open(entry),
         }),
         noteTables(),
         livePreview({
@@ -162,7 +174,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
             const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'))
             if (!images.length) return false
             e.preventDefault()
-            void addFiles(images.map((f) => ({ name: pastedImageName(new Date()), bytes: f.arrayBuffer() })), v.state.selection.main.head)
+            void addFiles(images.map((f) => ({ name: pastedImageName(new Date(), f.type), bytes: f.arrayBuffer() })), v.state.selection.main.head)
             return true
           },
         }),

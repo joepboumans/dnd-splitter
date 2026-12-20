@@ -51,7 +51,7 @@ export function parseLinks(markdown: string): NoteLink[] {
         continue
       }
       const { target, heading } = splitHeading(written)
-      links.push({ kind: 'wiki', embed: m[1] === '!', target, ...(heading !== undefined ? { heading } : {}), ...(bar < 0 ? {} : { alias: m[2].slice(bar + 1) }), ...base })
+      links.push({ kind: 'wiki', embed: m[1] === '!', target, ...(heading !== undefined ? { heading } : {}), ...alias, ...base })
     } else {
       // A web or other scheme link (https:, obsidian:, mailto:) is not a file in the folder.
       if (/^[a-z][a-z0-9+.-]*:/i.test(m[5])) continue

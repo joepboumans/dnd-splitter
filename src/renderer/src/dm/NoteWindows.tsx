@@ -31,13 +31,15 @@ export function useNoteWindows(ask: Ask) {
  * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in a new one.
  * DM-only and never saved with the Project.
  */
-export function NoteWindows({ state, folder, ask, onOpenInDrawer, onError, headerActions }: {
+export function NoteWindows({ state, folder, ask, onOpenInDrawer, onError, onFilesAdded, headerActions }: {
   state: ReturnType<typeof useNoteWindows>
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
   ask: Ask
   onOpenInDrawer: (path: string) => void
   onError: (message: string) => void
+  /** Files were dropped or pasted into a Note (their paths), for the tree's Undo. */
+  onFilesAdded: (paths: string[]) => void
   /** More buttons for a window's header, for the Note it shows (Show to players, #319). */
   headerActions?: (path: string) => ReactNode
 }) {
@@ -64,6 +66,7 @@ export function NoteWindows({ state, folder, ask, onOpenInDrawer, onError, heade
           onOpenInDrawer={onOpenInDrawer}
           onError={onError}
           onCreated={refresh}
+          onFilesAdded={onFilesAdded}
           headerActions={headerActions}
         />
       ))}
@@ -71,7 +74,7 @@ export function NoteWindows({ state, folder, ask, onOpenInDrawer, onError, heade
   )
 }
 
-function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInDrawer, onError, onCreated, headerActions }: {
+function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInDrawer, onError, onCreated, onFilesAdded, headerActions }: {
   win: NoteWindow
   folder: string | null
   paths: string[] | null
@@ -82,6 +85,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   onOpenInDrawer: (path: string) => void
   onError: (message: string) => void
   onCreated: () => Promise<void>
+  onFilesAdded: (paths: string[]) => void
   headerActions?: (path: string) => ReactNode
 }) {
   const current = currentNote(win.history)!
@@ -184,7 +188,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
                   void navigate((h) => openInHistory(h, path))
                 })
               }
-              onFilesAdded={() => void onCreated()}
+              onFilesAdded={(added) => (void onCreated(), onFilesAdded(added))}
               onError={onError}
             />
           )

@@ -8,6 +8,9 @@ import { EditorField } from './StatBlockEditor'
 
 type Action = LairActions['actions'][number]
 
+/** A ref for the item a Library reference selected, bringing it into view. */
+export const scrollToSelected = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
+
 /**
  * The Library drawer's Lair Actions tab (ADR-0031): the Library's own Lair Actions, and the lair actions on its Stat
  * Blocks (read-only), searchable. Add to Lair copies one entry's actions into this Project's lair actions.
@@ -20,15 +23,18 @@ export function LibraryLairActionsTab({
   onError,
 }: {
   library: LibraryView
-  /** Lair Actions a Library reference opened (#327), searched for; a new object each time. */
-  reveal?: { name: string } | null
+  /** Lair Actions a Library reference opened (#327), selected and scrolled to; a new object each time. */
+  reveal?: { id: string } | null
   dispatch: Dispatch
   onChanged: (library: LibraryView) => void
   onError: (error: string) => void
 }) {
   const [query, setQuery] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   useEffect(() => {
-    if (reveal) setQuery(reveal.name)
+    if (!reveal) return
+    setQuery('')
+    setSelectedId(reveal.id)
   }, [reveal])
   /** The Lair Actions being edited, 'new' while making some, or null. */
   const [editing, setEditing] = useState<string | null>(null)
@@ -61,7 +67,7 @@ export function LibraryLairActionsTab({
   }
 
   const entryItem = (entry: Pick<LairActions, 'id' | 'name' | 'actions'>, editable: boolean) => (
-    <li key={entry.id} className="library-lair-entry">
+    <li key={entry.id} className={`library-lair-entry ${entry.id === selectedId ? 'selected' : ''}`} aria-current={entry.id === selectedId || undefined} ref={entry.id === selectedId ? scrollToSelected : undefined}>
       <div className="row">
         <button className="small" aria-label={`Add ${entry.name} to the Lair`} onClick={() => addToLair(entry)} title="Copy these lair actions into this Project's Lair">
           <Plus size={14} /> Add to Lair

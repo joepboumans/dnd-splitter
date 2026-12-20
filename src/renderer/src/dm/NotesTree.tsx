@@ -89,7 +89,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
  * named in place, drag and drop onto folders (files from the computer too, #326), Move to…, F2 and Del, and Undo (Ctrl+Z in the tree) for create, rename,
  * move and delete. Delete moves to `.trash` in the Notes folder, after asking.
  */
-export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, ask, onError, refresh, beforeMove, afterMove }: {
+export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, ask, onError, refresh, filesAdded, beforeMove, afterMove }: {
   /** The Project's Notes folder, for its name. */
   folder: string | null
   entries: NoteEntry[] | null
@@ -106,6 +106,8 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   onError: (message: string) => void
   /** Lists the Notes folder again. */
   refresh: () => Promise<void>
+  /** Files dropped or pasted into a Note; each new object adds them to Undo, as files dropped on the tree are. */
+  filesAdded?: { paths: string[] } | null
   /** Saves the open Note before a move reloads it; false when that failed. */
   beforeMove: () => Promise<boolean>
   /** `from` moved to `to`, or was deleted (`to` in `.trash`), so the drawer's history and Note Pins follow it. */
@@ -214,6 +216,14 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
       await move(n.path, to, `Renamed ${shownName(n.path)} to ${shownName(to)}`)
     }
   }
+
+  // Only files added while the tree is shown: those from before it was would act on an Undo list it never had.
+  const seenAdded = useRef(filesAdded)
+  useEffect(() => {
+    if (!filesAdded || filesAdded === seenAdded.current) return
+    seenAdded.current = filesAdded
+    for (const path of filesAdded.paths) remember(`Added ${shownName(path)}`, () => latest.current.undoCreate(path, false))
+  }, [filesAdded])
 
   // Undo runs later, so it uses this render's props (the open Note's edits for beforeMove), not those of the step's render.
   const latest = useRef({ move, undoCreate })

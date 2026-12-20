@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -196,7 +196,31 @@ describe('adding a dropped or pasted file (#326)', () => {
 
   it('opens only files inside the Notes folder', () => {
     put('handout.pdf', 'pdf')
-    expect(store.pathOf('handout.pdf')).toBe(join(folder, 'handout.pdf'))
-    expect(() => store.pathOf('../elsewhere.pdf')).toThrow(/outside/)
+    expect(store.openablePath('handout.pdf')).toBe(realpathSync(join(folder, 'handout.pdf')))
+    expect(() => store.openablePath('../elsewhere.pdf')).toThrow(/outside/)
+  })
+
+  it('opens documents and media, never a program, script or shortcut', () => {
+    for (const name of ['Map.PDF', 'notes.txt', 'song.mp3', 'clip.mp4', 'loot.xlsx', 'pack.zip', 'cave.webp']) {
+      put(name, 'x')
+      expect(() => store.openablePath(name)).not.toThrow()
+    }
+    for (const name of ['payload.exe', 'run.bat', 'x.cmd', 'x.ps1', 'x.vbs', 'x.js', 'x.msi', 'x.scr', 'x.lnk', 'x.url', 'x.hta', 'x.jar', 'x.reg', 'x.sh', 'noext']) {
+      put(name, 'x')
+      expect(() => store.openablePath(name)).toThrow("This kind of file can't be opened from a Note")
+    }
+  })
+
+  it('refuses a symlink in the folder that points outside it, for opening and adding', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'dnd-splitter-outside-'))
+    try {
+      writeFileSync(join(outside, 'secret.pdf'), 'x')
+      symlinkSync(outside, join(folder, 'link'), 'dir')
+      expect(() => store.openablePath('link/secret.pdf')).toThrow(/outside/)
+      expect(() => store.addFile('link', 'x.pdf', bytes('x'))).toThrow(/outside/)
+      expect(existsSync(join(outside, 'x.pdf'))).toBe(false)
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
   })
 })

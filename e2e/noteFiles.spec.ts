@@ -48,6 +48,8 @@ test('the DM drops an image and a PDF onto a Note, pastes a screenshot, drops a 
         { name: 'Handout.pdf', type: 'application/pdf', bytes: pdf },
       ])
       await expect.poll(() => existsSync(join(folder, 'Places', 'Handout.pdf'))).toBe(true)
+      // The tree's Undo can take them back, as files dropped on the tree.
+      await expect(drawer.getByText('Added Handout.pdf')).toBeVisible()
       expect(readFileSync(join(folder, 'Places', 'map.png'), 'utf8')).toBe('taken')
       expect([...readFileSync(join(folder, 'Places', 'map 1.png'))]).toEqual(png)
       await expect(editor.locator('img.cm-lp-image')).toHaveCount(1)
@@ -63,7 +65,7 @@ test('the DM drops an image and a PDF onto a Note, pastes a screenshot, drops a 
       await editor.press('Control+Home')
       await expect(editor.locator('img.cm-lp-image')).toHaveCount(2)
       await editor.press('Control+s')
-      await expect.poll(() => readFileSync(join(folder, 'Places', 'Cave.md'), 'utf8')).toMatch(/^# Cave\n\nDrop here\.!\[\[map 1\.png\]\]\n\[\[Handout\.pdf\]\]!\[\[Pasted image \d{14}\.png\]\]$/)
+      await expect.poll(() => readFileSync(join(folder, 'Places', 'Cave.md'), 'utf8')).toMatch(/^# Cave\n\nDrop here\. !\[\[map 1\.png\]\] \[\[Handout\.pdf\]\] !\[\[Pasted image \d{14}\.png\]\]$/)
 
       // A link to a file that is neither a Note nor an image opens in the computer's default app.
       await editor.getByRole('link', { name: 'Handout.pdf' }).click()

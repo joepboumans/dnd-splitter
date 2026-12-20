@@ -189,7 +189,7 @@ export type Command =
   /** Takes a Note Pin's Handout off the Player Screen on the next Send. Undoable. */
   | { type: 'hideHandout'; pinId: string }
   /** Show HP and AC (#327): a shown Handout's embedded Stat Blocks add their AC and HP for players. Undoable; players get it on Send. */
-  | { type: 'setHandoutStats'; pinId: string; on: boolean }
+  | { type: 'setHandoutStats'; pinIds: string[]; on: boolean }
   /** Moves a Note Pin's shown Handout to a point of the open Map (#324); the pin stays. Undoable; players get it on Send. */
   | { type: 'moveHandout'; pinId: string; x: number; y: number }
   /**

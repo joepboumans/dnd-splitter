@@ -52,7 +52,7 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
  * to a thin bar; the open Note is one live view (#298; links open in the drawer, with back and forward), with Open in
  * Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, width, pane, onPane, searchRequest = 0 }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, filesAdded, onFilesAdded, width, pane, onPane, searchRequest = 0 }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
@@ -63,6 +63,9 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   onMoved: (from: string, to: string) => void
   /** Picks another Notes folder, asking first about unsaved edits. */
   onChooseFolder: () => void
+  /** The files last dropped or pasted into a Note, here or in a Note window, for the tree's Undo. */
+  filesAdded: { paths: string[] } | null
+  onFilesAdded: (paths: string[]) => void
   /** The docked width. */
   width: number
   /** Docked or floating, and where it floats. */
@@ -156,6 +159,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
             ask={ask}
             onError={onError}
             refresh={refresh}
+            filesAdded={filesAdded}
             // A move reloads the open Note (it may move, or have its links rewritten), so save its edits first rather than drop them.
             beforeMove={save}
             afterMove={(from, to) => {
@@ -229,7 +233,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
                       onSave={() => void save()}
                       onFollowLink={(path, name) => void open(path).then((ok) => ok && setHeading(name ? { name } : null))}
                       onCreateNote={(path) => void api.createNote(path).then(async (r) => check(r) && (await refresh(), void open(path)))}
-                      onFilesAdded={() => void refresh()}
+                      onFilesAdded={(added) => (void refresh(), onFilesAdded(added))}
                       onError={onError}
                     />
                   )
