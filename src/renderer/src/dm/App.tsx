@@ -76,6 +76,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
+      { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
       { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings (or their text too, with Names + text); ↑/↓ pick, Enter opens, at the line for a text hit, Esc closes. Works while editing a Note too' },
       { keys: 'Tab (Notes search)', action: 'Switch the search between Names and Names + text; the choice is kept for next time' },
       { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM Screen except an open dialog' },
@@ -96,8 +97,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
       { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in a Note window beside the pin (or bring its window to the front) / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
-      { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (a Note window over the Map), the eye (Show to players / Hide, after Send, like the Note window\'s) and Open in drawer (the Notes drawer)' },
-      { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
+      { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (a Note window over the Map), the eye (Show to players / Hide, after Send, like the Note window\'s) and Open in drawer (the Notes drawer). Show and Open in drawer close the Note\'s window, so it is not open twice' },
+      { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Open in drawer and Show to players close the window, asking first when it has unsaved edits. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
       { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image on the Player Screen as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Show HP and AC (Note window header)', action: 'Next to Hide when the shown Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
@@ -334,7 +335,7 @@ export function App() {
   const noteNavigation = useNoteNavigation(ask)
   const { leave: leaveNote, navigate: navigateNotes, replace: replaceNotes } = noteNavigation
   const noteWindows = useNoteWindows(ask)
-  const { leave: leaveNoteWindows, setWindows: setNoteWindows } = noteWindows
+  const { leave: leaveNoteWindows, setWindows: setNoteWindows, closeNote: closeNoteWindows } = noteWindows
   /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
@@ -369,6 +370,10 @@ export function App() {
     (path: string) => void navigateNotes((h) => openInHistory(h, path)).then((ok) => ok && setDrawer('notes')),
     [navigateNotes],
   )
+  /** Open in drawer from a Note window or pin: the Note's window closes, so it is not shown twice (#329). */
+  const openInDrawer = useCallback((path: string) => void closeNoteWindows(path).then((ok) => ok && openNote(path)), [closeNoteWindows, openNote])
+  /** Show to players closes the Note's window, leaving only its Handout outline (#329). */
+  const closeShownNote = useCallback((path: string) => void closeNoteWindows(path), [closeNoteWindows])
   const modelRef = useRef(model)
   modelRef.current = model
   // A switch of Project starts the Note history afresh. The new Project's model comes before its switch is counted.
@@ -432,11 +437,11 @@ export function App() {
   const handoutActions = useCallback(
     (path: string) => (
       <>
-        <HandoutToggle path={path} pins={pinsHere ?? []} dispatch={dispatch} />
+        <HandoutToggle path={path} pins={pinsHere ?? []} dispatch={dispatch} onShow={closeShownNote} />
         <HandoutStatsToggle path={path} pins={pinsHere ?? []} statBlock={statBlockNotes.includes(path)} dispatch={dispatch} />
       </>
     ),
-    [pinsHere, dispatch, statBlockNotes],
+    [pinsHere, dispatch, statBlockNotes, closeShownNote],
   )
 
   // Map view lifecycle.
@@ -737,6 +742,8 @@ export function App() {
         toggleHelp()
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
         void toggleDrawer('library')
+      } else if (e.key.toLowerCase() === 'j' && !ctrl && !e.altKey) {
+        void toggleDrawer('notes')
       } else if (e.key.toLowerCase() === 't' && !ctrl && !e.altKey) {
         setTracker(toggleTracker)
       } else if (e.key.toLowerCase() === 'g' && !ctrl && !e.altKey) {
@@ -861,7 +868,7 @@ export function App() {
             aria-label="Notes"
             aria-pressed={drawer === 'notes'}
             onClick={() => void toggleDrawer('notes')}
-            title={`Notes\nYour Notes folder (an Obsidian vault works): read, edit and link Notes`}
+            title={`Notes (J)\nYour Notes folder (an Obsidian vault works): read, edit and link Notes`}
           >
             <NotebookText size={20} />
           </button>
@@ -911,8 +918,8 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openNote(pin.path)} onWatch={setHandoutFiles} onStatBlocks={setStatBlockNotes} />}
-            {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openNote} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
+            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} onStatBlocks={setStatBlockNotes} />}
+            {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
               {model?.combat && (
