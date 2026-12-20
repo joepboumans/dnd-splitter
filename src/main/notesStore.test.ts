@@ -181,6 +181,15 @@ describe('adding a dropped or pasted file (#326)', () => {
     expect(text('handout.pdf')).toBe('pdf')
   })
 
+  it('saves it under a name its link works with, numbered after the fix when that is taken (#333)', () => {
+    put('maps/Map (21x29).png', 'old')
+
+    expect(store.addFile('maps', 'Map [21x29].png', bytes('new'))).toBe('maps/Map (21x29) 1.png')
+    expect(store.addFile('', 'Note #2 ^a|b.pdf', bytes('pdf'))).toBe('Note 2 ab.pdf')
+    expect(text('maps/Map (21x29).png')).toBe('old')
+    expect(text('maps/Map (21x29) 1.png')).toBe('new')
+  })
+
   it('copies files picked on the computer into a folder under free names, never overwriting (#331)', async () => {
     const outside = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-'))
     try {

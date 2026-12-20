@@ -112,6 +112,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter or Ctrl+Enter (Notes drawer table)', action: 'Add a row under the cell and go to it' },
       { keys: 'Right-click a table cell (Notes drawer)', action: 'Insert a row above or below, a column left or right, or delete the row or column' },
       { keys: 'Right-click (Notes tree)', action: 'New Note here, New folder here, Rename, Move to… (a folder picker you can type in) or Delete; on the empty part of the tree, a Note or folder at the top level' },
+      { keys: 'Right-click › Rename to fix links (Notes tree)', action: 'For a file or folder with [ ] # ^ | in its name, which links cannot hold: renames it ([ ] become ( ), the rest go) and updates links to it in other Notes' },
       { keys: 'F2 (Notes tree)', action: 'Rename the focused Note or folder in place; links to it in other Notes are updated' },
       { keys: 'Del (Notes tree)', action: 'Delete the focused Note or folder, after asking: it goes to .trash in the Notes folder' },
       { keys: 'Ctrl+Z (Notes tree)', action: 'Undo the last create, rename, move or delete in the tree (apart from the Map’s Undo)' },

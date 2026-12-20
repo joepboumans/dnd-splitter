@@ -34,6 +34,10 @@ describe('rendering a Note: links and images', () => {
     expect(render('![The cave](maps/cave.png)')).toBe('<p><img data-file="maps/cave.png" alt="The cave"></p>\n')
   })
 
+  it('shows an image whose name has [ ] in it, added before names were made link-safe (#333)', () => {
+    expect(renderNote('![[Night [21x29].png]]', 'Index.md', [...paths, 'maps/Night [21x29].png'])).toBe('<p><img data-file="maps/Night [21x29].png" alt="Night [21x29].png"></p>\n')
+  })
+
   it('shows raw HTML as text', () => {
     expect(render('<script>alert(1)</script>')).toBe('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(render('a <b onclick="x">b</b>')).toBe('<p>a &lt;b onclick=&quot;x&quot;&gt;b&lt;/b&gt;</p>\n')

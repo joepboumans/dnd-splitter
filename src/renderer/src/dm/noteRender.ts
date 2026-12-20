@@ -109,7 +109,7 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
           return at < 0 ? undefined : at > 0 && src[at - 1] === '!' ? at - 1 : at
         },
         tokenizer(src: string) {
-          const match = /^!?\[\[[^\]]*?\]\]/.exec(src)
+          const match = /^!?\[\[(?:[^\]]|\[[^[\]]*\])*?\]\]/.exec(src)
           if (!match) return undefined
           return { type: 'wikilink', raw: match[0], link: parseLinks(match[0])[0] }
         },

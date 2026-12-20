@@ -20,7 +20,8 @@ export interface NoteLink {
 }
 
 // shortcut: links inside code blocks and `<…>` Markdown destinations are not told apart; handle them if a DM hits one.
-const LINK = /(!?)\[\[([^\]]*?)\]\]|(!?)\[([^\]]*)\]\(([^)\s]*)\)/g
+// A wikilink may hold `[…]` pairs, as in a file added before #333 made names link-safe, so Rename can fix its links.
+const LINK = /(!?)\[\[((?:[^\]]|\[[^[\]]*\])*?)\]\]|(!?)\[([^\]]*)\]\(([^)\s]*)\)/g
 
 function decode(text: string): string {
   try {

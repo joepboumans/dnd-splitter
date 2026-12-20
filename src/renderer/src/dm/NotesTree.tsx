@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderOpen, FolderPlus, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, Search, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
+import { linkSafeName } from '../../../core/linkSafeName'
 import { isImagePath } from '../../../core/noteLinks'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
@@ -13,7 +14,7 @@ const depthOf = (path: string) => path.split('/').length - 1
 type Naming = { kind: 'note' | 'folder'; parent: string } | { kind: 'rename'; path: string } | null
 
 /** The tree's right-click menu, at the pointer. `path` null: the empty part of the tree, the Notes folder itself. */
-function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onMove, onDelete, onClose }: {
+function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onFixName, onMove, onDelete, onClose }: {
   at: { x: number; y: number }
   path: string | null
   /** The folder New Note here makes the Note in, for the hint. */
@@ -21,6 +22,8 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onMove, onDele
   onNew: (kind: 'note' | 'folder') => void
   onAddFiles: () => void
   onRename: () => void
+  /** Rename to fix links (#333), for a name with `[ ] # ^ |` in it. */
+  onFixName: () => void
   onMove: () => void
   onDelete: () => void
   onClose: () => void
@@ -41,6 +44,7 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onMove, onDele
         <>
           <hr />
           {item('Rename', onRename, false, 'F2. Links to it in other Notes are updated')}
+          {linkSafeName(nameOf(path)) !== nameOf(path) && item('Rename to fix links', onFixName, false, `Renames it to ${linkSafeName(nameOf(path))}: links can't hold [ ] # ^ |. Links to it in other Notes are updated`)}
           {item('Move to…', onMove, false, 'Pick a folder. Links to it in other Notes are updated')}
           <hr />
           {item('Delete', onDelete, true, 'Del. Moves it to .trash in the Notes folder; Ctrl+Z in the tree brings it back')}
@@ -442,6 +446,11 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           onNew={(kind) => startNew(kind, folderFor(menu.path))}
           onAddFiles={() => void pickInto(folderFor(menu.path))}
           onRename={() => menu.path && setNaming({ kind: 'rename', path: menu.path })}
+          onFixName={() => {
+            if (!menu.path) return
+            const to = joinPath(dirOf(menu.path), linkSafeName(nameOf(menu.path)))
+            void move(menu.path, to, `Renamed ${shownName(menu.path)} to ${shownName(to)}`)
+          }}
           onMove={() => setMoving(menu.path)}
           onDelete={() => menu.path && void remove(menu.path, `Deleted ${shownName(menu.path)}`)}
         />
