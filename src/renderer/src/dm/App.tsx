@@ -71,6 +71,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note or image in the drawer, at the heading the link names; Back and Forward go through the Notes opened' },
       { keys: 'Ctrl+Enter (Notes drawer)', action: 'Open the link the cursor is in, the keyboard way to follow a link; move the cursor onto a link with the arrow keys' },
       { keys: 'Ctrl+click a link (Notes drawer)', action: 'Put the cursor in the link to edit it instead of opening it' },
+      { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
+      { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
       { keys: 'Right-click (Notes tree)', action: 'New Note here, New folder here, Rename, Move to… (a folder picker you can type in) or Delete; on the empty part of the tree, a Note or folder at the top level' },
       { keys: 'F2 (Notes tree)', action: 'Rename the focused Note or folder in place; links to it in other Notes are updated' },
