@@ -1,7 +1,8 @@
-import { ArrowLeft, ArrowRight, ExternalLink, GripHorizontal, PanelRight, PictureInPicture2, Pin, Save, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ExternalLink, GripHorizontal, PanelRight, PictureInPicture2, Save, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { NotesPane } from '../../../shared/notesPane'
 import { isImagePath } from '../../../core/noteLinks'
+import { inTrash } from '../../../core/notePins'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import type { Ask } from './dialogs'
@@ -49,19 +50,15 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
  * to a thin bar; the open Note is one live view (#298; links open in the drawer, with back and forward), with Open in
  * Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPin, onMoved, onChooseFolder, width, pane, onPane, searchRequest = 0 }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, width, pane, onPane, searchRequest = 0 }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
   ask: Ask
   onClose: () => void
   onError: (message: string) => void
-  /** The open Map's name and the Note pinned to it (#295); null without a Map. */
-  pinned: { mapName: string; path: string | null } | null
-  /** Pins a Note to the open Map, or unpins (null). */
-  onPin: (path: string | null) => void
-  /** A Note or folder moved, or was deleted (null), so pins follow it. */
-  onMoved: (from: string, to: string | null) => void
+  /** A Note or folder moved, or was deleted (`to` in `.trash`), so Note Pins follow it. */
+  onMoved: (from: string, to: string) => void
   /** Picks another Notes folder, asking first about unsaved edits. */
   onChooseFolder: () => void
   /** The docked width. */
@@ -210,8 +207,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
             beforeMove={save}
             afterMove={(from, to) => {
               onMoved(from, to)
-              replace((h) => (to === null ? removeFromHistory(h, from) : moveInHistory(h, from, to)))
-              if (to !== null) setReloads((n) => n + 1)
+              replace((h) => (inTrash(to) ? removeFromHistory(h, from) : moveInHistory(h, from, to)))
+              if (!inTrash(to)) setReloads((n) => n + 1)
             }}
           />
         )}
@@ -229,17 +226,6 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
             </span>
             {current && (
               <>
-                {pinned && (
-                  <button
-                    className="toggle icon"
-                    aria-pressed={pinned.path === current}
-                    aria-label={`Pin to ${pinned.mapName}`}
-                    title={pinned.path === current ? `Pinned to ${pinned.mapName}: opens with the Map. Click to unpin` : `Pin to ${pinned.mapName}\nOpening the Map opens this Note`}
-                    onClick={() => onPin(pinned.path === current ? null : current)}
-                  >
-                    <Pin size={16} />
-                  </button>
-                )}
                 {vault && (
                   <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then(check)}>
                     <ExternalLink size={16} />

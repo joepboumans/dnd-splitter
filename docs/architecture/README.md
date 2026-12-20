@@ -107,6 +107,7 @@ flowchart TB
   subgraph dm["DM renderer (src/renderer/src/dm)"]
     dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
+    dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
     dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[ and / lists)"]
   end
@@ -124,10 +125,12 @@ flowchart TB
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas<br/>handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, noteEmbeds, noteTables"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, noteEmbeds, noteTables, notePins"]
   end
 
   dmMain --> dmMap
+  dmMain --> dmPins
+  dmPins --> dmMap
   dmMain --> dmPanels
   dmPanels --> dmNotes
   dmMain --> rendererApi
@@ -680,6 +683,7 @@ Library drawer, its Conditions tab (`LibraryConditionsTab.tsx`: Condition Icon u
 Condition), the Conditions box (saving a new Custom Condition) and choosing a Library folder.
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
+  `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`).
 - **Imports:** core, shared (types), renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 

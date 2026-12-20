@@ -154,13 +154,17 @@ export type Command =
   | { type: 'renameMap'; mapId: string; name: string }
   /** Moves a Map to `toIndex` in the Project's order of Maps. */
   | { type: 'reorderMaps'; mapId: string; toIndex: number }
-  /** Pins a Note (a path in the Notes folder) to a Map, or unpins it (null): opening the Map opens the Note (#295). Undoable. */
-  | { type: 'pinNote'; mapId: string; path: string | null }
+  /** Pins a Note or image (a path in the Notes folder) at a point of the open Map, DM-only (#317). Undoable. Returns its id. */
+  | { type: 'addNotePin'; path: string; x: number; y: number }
+  /** Moves a Note Pin of the open Map. Undoable. */
+  | { type: 'moveNotePin'; pinId: string; x: number; y: number }
+  /** Unpins a Note Pin of the open Map. Undoable. */
+  | { type: 'removeNotePin'; pinId: string }
   /**
-   * A Note or folder moved in the Notes folder: Notes pinned at or under `from` follow it to `to`, or are unpinned when it
-   * went to the Trash (null). Not undoable, like the move itself, and applied to the undo history too.
+   * A Note or folder moved in the Notes folder, deleting included (`to` in `.trash`): Note Pins at or under `from`, on
+   * every Map, follow it to `to`. Not undoable, like the move itself, and applied to the undo history too.
    */
-  | { type: 'moveNotePins'; from: string; to: string | null }
+  | { type: 'moveNotePins'; from: string; to: string }
   /** Deletes a Map with its Tokens and Areas; the last Map stays. Deleting the shown Map takes effect on the next Send. */
   | { type: 'removeMap'; mapId: string }
   /** Makes a Map the open Map, the one the DM Screen shows and edits. Not an edit: never undone, never an Unsent Change. */
@@ -841,8 +845,15 @@ export interface MapTabView {
   tokenCount: number
   areaCount: number
   inCombatCount: number
-  /** The Note pinned to it (#295), a path in the Notes folder, or null. */
-  notePath: string | null
+}
+
+/** A Note or image pinned at a point of a Map (#317), in Map coordinates; only the DM sees it. */
+export interface NotePin {
+  id: string
+  /** The Note's path in the Notes folder; in `.trash` once deleted. */
+  path: string
+  x: number
+  y: number
 }
 
 export interface DmScreenModel {
@@ -863,6 +874,8 @@ export interface DmScreenModel {
   clearings: ClearingStroke[]
   fogEdge: FogEdge
   tokens: TokenView[]
+  /** The open Map's Note Pins (#317). */
+  notePins: NotePin[]
   effectMarkers: EffectMarkerView[]
   /** The running Pings on the open Map, each with whether players see it too (else it is drawn grey). */
   pings: (PingView & { seenByPlayers: boolean })[]

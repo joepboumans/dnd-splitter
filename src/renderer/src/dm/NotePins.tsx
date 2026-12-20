@@ -1,0 +1,148 @@
+import { FileText, Image as ImageIcon } from 'lucide-react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { isImagePath } from '../../../core/noteLinks'
+import { pinLabel } from '../../../core/notePins'
+import type { Command, NotePin, Point } from '../../../core/types'
+import { api } from '../api'
+import type { MapView } from './MapView'
+
+/**
+ * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Player Screen. Dropping a Note or image
+ * from the Notes tree on the Map pins it there; dragging a pin moves it, right-clicking unpins it. A click without a
+ * drag calls `onOpen`: the hook for what a pin opens (Note windows, #318; Handouts, #319).
+ */
+export function NotePinsLayer({ view, folder, pins, dispatch, onOpen }: {
+  view: MapView | null
+  /** The Notes folder, to list its Notes again when the DM picks another. */
+  folder: string | null
+  pins: NotePin[]
+  dispatch: (command: Command) => unknown
+  onOpen: (pin: NotePin) => void
+}) {
+  const layer = useRef<HTMLDivElement>(null)
+  const [paths, setPaths] = useState<string[] | null>(null)
+  const [ghost, setGhost] = useState<Point | null>(null)
+  /** The pin being dragged and where it is now, sent as one moveNotePin on release. */
+  const [dragging, setDragging] = useState<{ id: string; at: Point } | null>(null)
+  const [, setFrame] = useState(0)
+
+  // A pin's path changes when its Note moves or is deleted, so the list is read again then.
+  const pinPaths = pins.map((p) => p.path).join('\n')
+  useEffect(() => {
+    void api.listNotes().then((r) => setPaths(r.ok ? r.value.filter((e) => !e.folder).map((e) => e.path) : null))
+  }, [folder, pinPaths])
+
+  // Follow the DM's pan and zoom, and the host's size.
+  useEffect(() => {
+    let key = ''
+    let raf = 0
+    const loop = () => {
+      const o = view?.toScreen({ x: 0, y: 0 })
+      const k = o ? `${o.x},${o.y},${view!.zoom}` : ''
+      if (k !== key) {
+        key = k
+        setFrame((n) => n + 1)
+      }
+      raf = requestAnimationFrame(loop)
+    }
+    loop()
+    return () => cancelAnimationFrame(raf)
+  }, [view])
+
+  // Dropping a Note or image from the Notes tree (its path as text/plain) on the Map pins it there.
+  useEffect(() => {
+    const host = layer.current?.parentElement
+    if (!host || !view) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const local = (e: DragEvent): Point => {
+      const r = host.getBoundingClientRect()
+      return { x: e.clientX - r.left, y: e.clientY - r.top }
+    }
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('text/plain')) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'move'
+      setGhost(local(e))
+      clearTimeout(timer)
+      timer = setTimeout(() => setGhost(null), 200)
+    }
+    const drop = (e: DragEvent) => {
+      const path = e.dataTransfer?.getData('text/plain')
+      setGhost(null)
+      if (!path || !paths?.includes(path)) return
+      e.preventDefault()
+      const at = view.toMap(local(e))
+      dispatch({ type: 'addNotePin', path, x: at.x, y: at.y })
+    }
+    host.addEventListener('dragover', over)
+    host.addEventListener('drop', drop)
+    return () => {
+      clearTimeout(timer)
+      host.removeEventListener('dragover', over)
+      host.removeEventListener('drop', drop)
+    }
+  }, [view, paths, dispatch])
+
+  const pinDrag = (pin: NotePin) => (e: ReactPointerEvent) => {
+    if (e.button !== 0 || !view) return
+    const el = e.currentTarget as HTMLElement
+    el.setPointerCapture(e.pointerId)
+    const start = { x: e.clientX, y: e.clientY }
+    let at: Point | null = null
+    const move = (ev: PointerEvent) => {
+      if (!at && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 4) return
+      const r = layer.current!.getBoundingClientRect()
+      at = view.toMap({ x: ev.clientX - r.left, y: ev.clientY - r.top })
+      setDragging({ id: pin.id, at })
+    }
+    const up = () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      setDragging(null)
+      if (at) dispatch({ type: 'moveNotePin', pinId: pin.id, x: at.x, y: at.y })
+      else onOpen(pin)
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+  }
+
+  return (
+    <div className="note-pins-layer" ref={layer}>
+      {view &&
+        pins.map((pin) => {
+          const s = view.toScreen(dragging?.id === pin.id ? dragging.at : pin)
+          const label = pinLabel(pin.path, paths)
+          const missing = label === 'Not found'
+          const Icon = isImagePath(pin.path) ? ImageIcon : FileText
+          return (
+            <div
+              key={pin.id}
+              className={`note-pin${missing ? ' missing' : ''}`}
+              style={{ left: s.x, top: s.y }}
+              role="button"
+              aria-label={`Note Pin ${label}`}
+              title={`${missing ? 'Not found: the Note was deleted' : pin.path}\nClick to open · Drag to move · Right-click to unpin`}
+              onPointerDown={pinDrag(pin)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                dispatch({ type: 'removeNotePin', pinId: pin.id })
+              }}
+            >
+              <span className="pin-dot">
+                <Icon size={15} />
+              </span>
+              <span className="pin-label">{label}</span>
+            </div>
+          )
+        })}
+      {ghost && (
+        <div className="note-pin ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden>
+          <span className="pin-dot">
+            <FileText size={15} />
+          </span>
+          <span className="pin-label">Drop to pin here</span>
+        </div>
+      )}
+    </div>
+  )
+}

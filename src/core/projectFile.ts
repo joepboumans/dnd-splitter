@@ -3,7 +3,7 @@ import { CONDITION_ICONS_DIR } from './conditions'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 21
+export const FORMAT_VERSION = 22
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -195,6 +195,9 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   },
   // Format 21 keeps the Project's Notes folder (#272). Earlier Projects had none.
   20: (state) => ({ ...state, notesFolder: null }),
+  // Format 22 keeps Note Pins (#317). A Map's one pinned Note (#295) stays as `notePath` here, since its centre needs the
+  // Map images' sizes: Session.load makes it a Note Pin there. The bump stops older versions from dropping pins.
+  21: (state) => state,
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {

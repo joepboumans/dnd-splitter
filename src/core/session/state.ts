@@ -1,5 +1,5 @@
 // The Project state Session keeps, shared by its area files (ADR-0034).
-import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, Point, Rotation, ShapeInput } from '../types'
+import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, NotePin, Point, Rotation, ShapeInput } from '../types'
 import type { Combat, Hp } from '../combat'
 import type { CreatureSize, StatBlock } from '../library'
 import type { CustomCondition, FiveECondition } from '../conditions'
@@ -151,7 +151,9 @@ export interface MapState {
   tokenHp: Record<string, Hp>
   /** Effect Markers whose duration ran out in this Combat, kept so Previous turn can bring them back (ADR-0013). Unset: none. */
   endedMarkers?: EffectMarker[]
-  /** The Note pinned to it (#295), a path in the Notes folder; unset: none, as in Projects saved before pins. */
+  /** Its Note Pins (#317); unset: none. */
+  pins?: NotePin[]
+  /** Format 21's one Note pinned to the Map (#295): Session.load turns it into a Note Pin at the Map's centre. */
   notePath?: string
 }
 

@@ -360,6 +360,19 @@ export class MapView {
     this.drawOverlays()
   }
 
+  /** Map points to points on the Map's host element and back, and the zoom, for the Note Pins drawn in HTML over the Map (#317). */
+  toScreen(p: Point): Point {
+    const { x, y } = this.world.toGlobal(p)
+    return { x, y }
+  }
+  toMap(p: Point): Point {
+    const { x, y } = this.world.toLocal(p)
+    return { x, y }
+  }
+  get zoom(): number {
+    return this.world.scale.x
+  }
+
   /** The arrow keys with nothing selected: moves the DM's view `by` Squares (Calibration's Squares at the current zoom). */
   panBySquares(by: SquarePosition) {
     if (!this.model?.map || !this.ready) return

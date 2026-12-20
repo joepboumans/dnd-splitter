@@ -108,8 +108,8 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   refresh: () => Promise<void>
   /** Saves the open Note before a move reloads it; false when that failed. */
   beforeMove: () => Promise<boolean>
-  /** `from` moved to `to`, or was deleted (null), so the drawer's history and pins follow it. */
-  afterMove: (from: string, to: string | null) => void
+  /** `from` moved to `to`, or was deleted (`to` in `.trash`), so the drawer's history and Note Pins follow it. */
+  afterMove: (from: string, to: string) => void
 }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   /** The tree entry last clicked; the open Note when none was clicked since. */
@@ -169,7 +169,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     if (label && !(await ask(`Delete ${isFolder(path) ? 'the folder ' : ''}${path}? It goes to .trash in the Notes folder; Ctrl+Z in the tree brings it back.`, 'Delete'))) return
     const r = await api.trashNote(path)
     if (!check(r)) return
-    afterMove(path, null)
+    afterMove(path, r.value)
     setPicked(null)
     await refresh()
     if (label) remember(label, () => latest.current.move(r.value, path))

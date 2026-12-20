@@ -675,3 +675,15 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .format-h3 span:first-child { font-size: 1.05em; font-weight: 700; }
 .format-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
 .format-hint { margin-left: auto; }
+
+/* Note Pins on the DM Map (#317). */
+.note-pins-layer { position: absolute; inset: 0; pointer-events: none; }
+.note-pins-layer > * { pointer-events: auto; }
+.note-pin { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -14px); cursor: grab; touch-action: none; user-select: none; }
+.note-pin .pin-dot { width: 28px; height: 28px; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; background: #2a2440; border: 2px solid #ffd27a; color: #ffd27a; box-shadow: 0 2px 8px #000a; }
+.note-pin .pin-dot svg { transform: rotate(45deg); }
+.note-pin .pin-label { margin-top: 4px; max-width: 160px; padding: 1px 6px; border-radius: 4px; background: #000b; color: #fff; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note-pin.missing .pin-dot { border-color: #999; color: #999; border-style: dashed; }
+.note-pin.missing .pin-label { color: #ccc; font-style: italic; }
+.note-pin.ghost { opacity: 0.7; pointer-events: none; }
+.note-pin.ghost .pin-dot { border-style: dashed; }

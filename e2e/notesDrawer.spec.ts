@@ -55,44 +55,6 @@ test('the DM opens a Note as one live view, follows a wikilink, types a heading,
   }
 })
 
-test('a Note pinned to a Map opens in the Notes drawer when the DM switches to that Map (#295)', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
-  writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
-  writeFileSync(join(folder, 'Inn.md'), '# The Inn\n')
-  const tavern = [...solidPng(300, 300, [60, 90, 60])]
-  const cave = [...solidPng(200, 200, [90, 60, 60])]
-  try {
-    await withApp(async (_app, dm) => {
-      await dm.evaluate(
-        async ({ path, tavern, cave }) => {
-          const api = window.dndSplitter
-          await api.dispatch({ type: 'setNotesFolder', path })
-          await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(tavern), name: 'Tavern' })
-          await api.dispatch({ type: 'addMap', bytes: new Uint8Array(cave), name: 'Cave' })
-        },
-        { path: folder, tavern, cave },
-      )
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Cave' }).click()
-      const pin = drawer.getByRole('button', { name: 'Pin to Cave' })
-      await expect(pin).toHaveAttribute('aria-pressed', 'false')
-      await pin.click()
-      await expect(pin).toHaveAttribute('aria-pressed', 'true')
-
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Inn' }).click()
-      await drawer.getByRole('button', { name: 'Close Notes' }).click()
-      const tabs = dm.getByRole('tablist', { name: 'Maps' })
-      await tabs.getByRole('tab', { name: 'Tavern', exact: true }).click()
-      await expect(drawer).toHaveCount(0)
-      await tabs.getByRole('tab', { name: 'Cave', exact: true }).click()
-      await expect(drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('The Cave')
-    })
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
-})
-
 test('the Notes drawer pops out over the Map, moves, docks again when dropped on the right edge, and keeps its place (#299)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
   writeFileSync(join(folder, 'Session 1.md'), '# Session 1\n')

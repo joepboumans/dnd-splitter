@@ -34,6 +34,7 @@ import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
+import { NotePinsLayer } from './NotePins'
 import { EMPTY_HISTORY, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
@@ -75,6 +76,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+click a link (Notes drawer)', action: 'Put the cursor in the link to edit it instead of opening it' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
       { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
+      { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
+      { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in the Notes drawer / move the pin / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
       { keys: 'Click a table cell (Notes drawer)', action: 'Type in it; only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
       { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },
@@ -234,6 +237,8 @@ const HELP_SECTIONS: HelpSection[] = [
 export function App() {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<MapView | null>(null)
+  /** The Map view once ready, for the Note Pins drawn over it. */
+  const [mapView, setMapView] = useState<MapView | null>(null)
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const appearance = appearanceOf(status)
@@ -334,20 +339,13 @@ export function App() {
   )
   const modelRef = useRef(model)
   modelRef.current = model
-  const openMapTab = model?.maps.find((m) => m.id === model.openMapId)
-  // Switching to a Map, or to a Project, with a pinned Note opens it in the Notes drawer (#295); not on the first model,
-  // at start. The new Project's model comes before its switch is counted, so both are in by then.
-  const lastOpenMapId = useRef<string | null | undefined>(undefined)
+  // A switch of Project starts the Note history afresh. The new Project's model comes before its switch is counted.
   const seenProjectSwitches = useRef(0)
   useEffect(() => {
-    if (!model) return
-    const previous = lastOpenMapId.current
-    lastOpenMapId.current = model.openMapId
-    const switched = seenProjectSwitches.current !== projectSwitches
+    if (!model || seenProjectSwitches.current === projectSwitches) return
     seenProjectSwitches.current = projectSwitches
-    if (switched) replaceNotes(() => EMPTY_HISTORY)
-    if ((switched || (previous !== undefined && previous !== model.openMapId)) && openMapTab?.notePath) openNote(openMapTab.notePath)
-  }, [model, openMapTab, openNote, projectSwitches, replaceNotes])
+    replaceNotes(() => EMPTY_HISTORY)
+  }, [model, projectSwitches, replaceNotes])
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -443,7 +441,7 @@ export function App() {
       }),
       api.onStatus(setStatus),
     ]
-    view.init().then(() => api.ready())
+    view.init().then(() => (api.ready(), setMapView(view)))
     return () => {
       unsubscribers.forEach((u) => u())
       view.destroy()
@@ -829,6 +827,7 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
+            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} dispatch={dispatch} onOpen={(pin) => openNote(pin.path)} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
               {model?.combat && (
@@ -922,8 +921,6 @@ export function App() {
               ask={ask}
               onClose={() => void toggleDrawer('notes')}
               onError={setError}
-              pinned={openMapTab ? { mapName: openMapTab.name, path: openMapTab.notePath } : null}
-              onPin={(path) => openMapTab && void dispatch({ type: 'pinNote', mapId: openMapTab.id, path })}
               onMoved={(from, to) => void dispatch({ type: 'moveNotePins', from, to })}
               onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
               width={shownWidths.notesDrawer}

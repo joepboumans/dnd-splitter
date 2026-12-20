@@ -15,6 +15,7 @@ import type {
   MapPieceView,
   MapPixels,
   MapTabView,
+  NotePin,
   PingTarget,
   PingView,
   PlayerScreenModel,
@@ -115,7 +116,9 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   addMap: { undo: 'itsMap', endsMarkerDrag: true },
   renameMap: { undo: 'project' },
   reorderMaps: { undo: 'project' },
-  pinNote: { undo: 'project' },
+  addNotePin: { undo: 'openMap' },
+  moveNotePin: { undo: 'openMap' },
+  removeNotePin: { undo: 'openMap' },
   moveNotePins: { undo: 'none' },
   removeMap: { undo: 'itsMap', endsMarkerDrag: true },
   openMap: { undo: 'none', endsMarkerDrag: true },
@@ -347,7 +350,7 @@ export class Session {
   private mapTab(map: MapState): MapTabView {
     const inCombat = new Set(this.prep.combat?.combatants.flatMap((c) => (c.kind === 'monster' ? [c.tokenId] : [])))
     const inCombatCount = map.tokens.filter((t) => inCombat.has(t.id)).length
-    return { id: map.id, name: map.name, tokenCount: map.tokens.length, areaCount: map.areas.length, inCombatCount, notePath: map.notePath ?? null }
+    return { id: map.id, name: map.name, tokenCount: map.tokens.length, areaCount: map.areas.length, inCombatCount }
   }
 
   /** The shown Map, unless the Player Screen is black or the shown Map was deleted since. */
@@ -454,6 +457,8 @@ export class Session {
       markers: map.markers,
       ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
       tokens: revertedTokens(map.tokens, sent.tokens),
+      // Note Pins are DM-only, like Area names: never an Unsent Change, so Revert keeps them.
+      ...(map.pins ? { pins: map.pins } : {}),
       // The tracker is live (ADR-0013), so Revert leaves a Combatant's HP, and the Combat less any Combatant whose Token
       // is gone again. Other Tokens get their HP as Sent (#269).
       tokenHp: revertedHp(map.tokenHp, sent.tokenHp ?? {}, (id) => !!combatantOfToken(this.ctx, id)),
@@ -575,6 +580,13 @@ export class Session {
       if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
       // A Token whose image is missing from the file is drawn as a plain circle.
       if (t.imageId && !session.tokenImages.has(t.imageId)) delete t.imageId
+    }
+    // Format 21's one Note pinned to a Map (#295) becomes a Note Pin at the Map's centre, which needs its images' sizes.
+    for (const map of session.prep.maps) {
+      if (map.notePath === undefined) continue
+      const edge = session.mapEdge(map.pieces, map.calibration)
+      ;(map.pins ??= []).push({ id: session.newId('note-pin'), path: map.notePath, x: edge ? edge.x + edge.width / 2 : 0, y: edge ? edge.y + edge.height / 2 : 0 })
+      delete map.notePath
     }
     session.markShownCards()
     session.followLiveHealth()
@@ -753,19 +765,29 @@ export class Session {
         this.mapById(command.mapId).name = name
         return {}
       }
-      case 'pinNote': {
-        const map = this.mapById(command.mapId)
-        if (command.path) map.notePath = command.path
-        else delete map.notePath
+      case 'addNotePin': {
+        if (!command.path || !Number.isFinite(command.x) || !Number.isFinite(command.y)) throw new Error('A Note Pin pins a Note at a point of the Map')
+        const id = this.newId('note-pin')
+        ;(this.openMapState.pins ??= []).push({ id, path: command.path, x: command.x, y: command.y })
+        return { createdId: id }
+      }
+      case 'moveNotePin': {
+        const pin = this.notePin(command.pinId)
+        if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) throw new Error('A Note Pin goes at a point of the Map')
+        pin.x = command.x
+        pin.y = command.y
+        return {}
+      }
+      case 'removeNotePin': {
+        const pin = this.notePin(command.pinId)
+        this.openMapState.pins = this.openMapState.pins!.filter((p) => p !== pin)
         return {}
       }
       case 'moveNotePins': {
         const { from, to } = command
         // A Set, in case history steps share Map objects: each moves once.
         for (const map of new Set([this.prep, ...this.undoStack.map((s) => s.prep), ...this.redoStack.map((s) => s.prep)].flatMap((p) => p.maps))) {
-          if (map.notePath !== from && !map.notePath?.startsWith(`${from}/`)) continue
-          if (to === null) delete map.notePath
-          else map.notePath = to + map.notePath.slice(from.length)
+          for (const pin of map.pins ?? []) if (pin.path === from || pin.path.startsWith(`${from}/`)) pin.path = to + pin.path.slice(from.length)
         }
         return {}
       }
@@ -1171,6 +1193,7 @@ export class Session {
       clearings: structuredClone(this.openMapState.clearings ?? []),
       fogEdge: { ...this.openFogEdge },
       tokens: this.openMapState.tokens.map((t) => this.tokenView(t)),
+      notePins: structuredClone(this.openMapState.pins ?? []),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
       viewport: this.liveViewportView(),
@@ -1347,6 +1370,12 @@ export class Session {
     this.openMapState.pieces.push(piece)
     this.resampleBackdrop()
     return piece.id
+  }
+
+  private notePin(id: string): NotePin {
+    const pin = this.openMapState.pins?.find((p) => p.id === id)
+    if (!pin) throw new Error(`No Note Pin with id ${id}`)
+    return pin
   }
 
   private mapPiece(id: string): MapPiece {
