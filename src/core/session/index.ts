@@ -123,6 +123,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   showHandout: { undo: 'openMap' },
   hideHandout: { undo: 'openMap' },
   setHandoutStats: { undo: 'openMap' },
+  moveHandout: { undo: 'openMap' },
   setHandoutContent: { undo: 'none' },
   removeMap: { undo: 'itsMap', endsMarkerDrag: true },
   openMap: { undo: 'none', endsMarkerDrag: true },
@@ -811,6 +812,7 @@ export class Session {
       case 'showHandout':
       case 'hideHandout':
       case 'setHandoutStats':
+      case 'moveHandout':
       case 'setHandoutContent': {
         const result = applyHandouts(this.ctx, this.handouts, command)
         this.pruneHandoutImages()

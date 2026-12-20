@@ -13,6 +13,7 @@ import { NotesTree } from './NotesTree'
 import { useFloatingDrawer } from './useFloatingDrawer'
 import { useHistoryInput } from './useHistoryInput'
 import { useNoteFile } from './useNoteFile'
+import { useLastNoteEditor } from './lastNoteEditor'
 
 export interface NoteNavigation {
   history: NoteHistory
@@ -76,10 +77,11 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   const [entries, setEntries] = useState<NoteEntry[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
   const [vault, setVault] = useState(false)
-  /** The heading a link or the search asked for; a new object scrolls again. */
-  const [heading, setHeading] = useState<{ name: string } | null>(null)
+  /** The heading (or line, from the search) a link or the search asked for; a new object scrolls again. */
+  const [heading, setHeading] = useState<{ name: string } | { line: number } | null>(null)
   const { text, setDraft, loaded, dirty, save, viewLoads, reload } = useNoteFile(current, folder, onError)
   useEffect(() => setDirty(dirty), [dirty, setDirty])
+  const onEditorFocus = useLastNoteEditor(save)
   // An outside change reloads the view at its top.
   useEffect(() => setHeading(null), [viewLoads])
   const [searching, setSearching] = useState(false)
@@ -195,10 +197,10 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
               key={searchRequest}
               paths={paths}
               onClose={() => setSearching(false)}
-              onPick={(path, heading) => {
+              onPick={(path, at) => {
                 setSearching(false)
                 // Scroll only once the Note is open, not when the DM keeps their unsaved edits.
-                void (path === current ? Promise.resolve(true) : open(path)).then((ok) => ok && setHeading(heading ? { name: heading } : null))
+                void (path === current ? Promise.resolve(true) : open(path)).then((ok) => ok && setHeading(at ?? null))
               }}
             />
           )}
@@ -211,7 +213,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
                 </button>
               </div>
             ) : current ? (
-              <section className="note-view" aria-label={`Note ${current}`}>
+              <section className="note-view" aria-label={`Note ${current}`} onFocus={onEditorFocus}>
                 {isImagePath(current) ? (
                   <NoteImage path={current} />
                 ) : (
@@ -227,6 +229,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
                       onSave={() => void save()}
                       onFollowLink={(path, name) => void open(path).then((ok) => ok && setHeading(name ? { name } : null))}
                       onCreateNote={(path) => void api.createNote(path).then(async (r) => check(r) && (await refresh(), void open(path)))}
+                      onFilesAdded={() => void refresh()}
+                      onError={onError}
                     />
                   )
                 )}

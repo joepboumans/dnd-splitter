@@ -39,6 +39,7 @@ import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 /** The Library drawer's tab for each kind a Library reference names. */
 const LIBRARY_TAB: Record<LibraryKind, LibraryTab> = { 'Stat Block': 'statBlocks', Spell: 'spells', 'Lair Actions': 'lairActions', Condition: 'conditions' }
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
+import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
 import { HandoutStatsToggle, HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
@@ -74,8 +75,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
-      { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings; ↑/↓ pick, Enter opens, Esc closes. Works while editing a Note too' },
-      { keys: 'Ctrl+S (Notes drawer)', action: 'Save the Note you are editing' },
+      { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings (or their text too, with Names + text); ↑/↓ pick, Enter opens, at the line for a text hit, Esc closes. Works while editing a Note too' },
+      { keys: 'Tab (Notes search)', action: 'Switch the search between Names and Names + text; the choice is kept for next time' },
+      { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM Screen' },
       { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
       { keys: 'Type [[@ or ![[@ (Notes drawer)', action: 'Pick a Stat Block, Spell, Lair Actions or Condition from the Library (each row says which); Enter writes [[@Name]], or [[@Name (Kind)]] when two share a name. /library in the / menu does the same. Clicking [[@Goblin]] in Obsidian makes an empty Note named @Goblin, as Obsidian does not know the Library' },
       { keys: 'Type / (Notes drawer)', action: 'At the start of a line or after a space: a menu of the formatting bar’s choices; type to narrow it, Enter applies one (/table inserts a table)' },
@@ -83,18 +85,21 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note or image in the drawer, at the heading the link names; Back and Forward go through the Notes opened' },
       { keys: 'Ctrl+Enter (Notes drawer)', action: 'Open the link the cursor is in, the keyboard way to follow a link; move the cursor onto a link with the arrow keys' },
       { keys: 'Ctrl+click a link (Notes drawer)', action: 'Put the cursor in the link to edit it instead of opening it' },
+      { keys: 'Click a link to a file (Notes)', action: 'Open a file that is neither a Note nor an image, such as a PDF, in its default app' },
+      { keys: 'Drop files on a Note / Ctrl+V an image', action: 'Copy them next to the Note and link them where they land: ![[image.png]] or [[file.pdf]]; a taken name gets a number' },
+      { keys: 'Drop files on the Notes tree', action: 'Copy them into the folder dropped on; Ctrl+Z in the tree takes them back' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
       { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in the Library. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
       { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
-      { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in a Note window beside the pin (or bring its window to the front) / move the pin / unpin it. A pin whose Note was deleted reads Not found' },
-      { keys: 'Rest the pointer on a Note Pin', action: 'A split button: Open here (a Note window over the Map) or Open in drawer (the Notes drawer)' },
+      { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in a Note window beside the pin (or bring its window to the front) / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
+      { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (a Note window over the Map), the eye (Show to players / Hide, after Send, like the Note window\'s) and Open in drawer (the Notes drawer)' },
       { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
-      { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image at its pin on the Player Screen as a Handout, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
+      { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image on the Player Screen as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Show HP and AC (Note window header)', action: 'Next to Hide when the shown Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
-      { keys: 'Drag a Handout outline’s corner (DM Map)', action: 'Resize the card players see, around its pin, after Send. Hide on the outline takes it off on the next Send' },
-      { keys: 'Drag a Handout outline (DM Map)', action: 'Move the card and its pin; players see it there after Send' },
+      { keys: 'Drag a Handout outline’s corner (DM Map)', action: 'Resize the card players see, around its middle, after Send. Hide on the outline takes it off on the next Send' },
+      { keys: 'Drag a Handout outline (DM Map)', action: 'Move only the card; its pin stays. Players see it there after Send' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
       { keys: 'Click a table cell (Notes drawer)', action: 'Type in it; only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
       { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },
@@ -646,6 +651,12 @@ export function App() {
         e.preventDefault()
         setDrawer('notes')
         setNoteSearch((n) => n + 1)
+        return
+      }
+      // Ctrl+S saves the Note last worked in (#325), from anywhere; in a Note editor its own Ctrl+S already did.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!target.closest('.cm-editor')) noteEditors.save()
         return
       }
       // A contenteditable is the Notes editor (CodeMirror), which keeps its keys.

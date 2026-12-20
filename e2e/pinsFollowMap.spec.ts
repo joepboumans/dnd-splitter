@@ -97,17 +97,19 @@ for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and 
       })
       await expect.poll(() => underPin(dm), { message: 'window resized' }).toEqual(onMark)
 
-      // Dragging the Handout outline, off its middle, moves its pin by as much; the card stays centred on the pin.
+      // Dragging the Handout outline, off its middle, moves the card by as much; its pin stays (#324).
       const before = await pinTip(dm)
-      const box = (await dm.getByRole('group', { name: 'Handout Cave' }).boundingBox())!
+      const outline = dm.getByRole('group', { name: 'Handout Cave' })
+      const box = (await outline.boundingBox())!
       await dm.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6)
       await dm.mouse.down()
       await dm.mouse.move(box.x + box.width * 0.3 + 50, box.y + box.height * 0.6 + 30, { steps: 6 })
       await dm.mouse.up()
       await expect.poll(async () => {
-        const now = await pinTip(dm)
-        return [Math.round(now.x - before.x), Math.round(now.y - before.y)]
+        const now = (await outline.boundingBox())!
+        return [Math.round(now.x - box.x), Math.round(now.y - box.y)]
       }).toEqual([50, 30])
+      expect(await pinTip(dm)).toEqual(before)
       await expect(dm.getByRole('dialog', { name: /^Note window/ })).toHaveCount(0)
     }, undefined, { scale })
   } finally {

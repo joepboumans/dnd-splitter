@@ -56,17 +56,17 @@ export function useHandoutContent(
   return content
 }
 
-/** The card's outline, turned against the Player Viewport's rotation as players will read it, with a resize corner and Hide; dragging it moves its pin. */
+/** The card's outline, turned against the Player Viewport's rotation as players will read it, with a resize corner and Hide; dragging it moves the card, not its pin. */
 export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dispatch, onDrag }: {
   view: MapView
-  pin: NotePin & { handout: { width: number } }
-  /** Where the pin is drawn now, in Map pixels (it may be mid-drag). */
+  pin: NotePin & { handout: NonNullable<NotePin['handout']> }
+  /** Where the card's middle is drawn now, in Map pixels (it may be mid-drag). */
   at: { x: number; y: number }
   content: HandoutContent | null | undefined
   rotation: number
   squarePx: number
   dispatch: (command: Command) => unknown
-  /** A press on the card: dragging it moves its pin. */
+  /** A press on the card: dragging it moves the card. */
   onDrag: (e: ReactPointerEvent) => void
 }) {
   const [width, setWidth] = useState<number | null>(null)
@@ -84,7 +84,7 @@ export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dis
     return () => urls.forEach((u) => URL.revokeObjectURL(u))
   }, [content, inner])
 
-  /** The corner: the card keeps its middle on the pin and grows or shrinks to the pointer, sent as one step on release. */
+  /** The corner: the card keeps its middle where it is and grows or shrinks to the pointer, sent as one step on release. */
   const resize = (e: ReactPointerEvent) => {
     e.stopPropagation()
     const el = e.currentTarget as HTMLElement
@@ -119,7 +119,7 @@ export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dis
   const place = { position: 'absolute', left: 0, top: 0, width: CARD_BASE, transformOrigin: '0 0', transform: cardTransform(view.toScreen(at), -rotation, scale) } as const
   return (
     <>
-      <div className="handout-card handout-outline" ref={card} style={place} role="group" aria-label={`Handout ${name}`} title="Drag to move the card and its pin" onPointerDown={onDrag} onDragStart={(e) => e.preventDefault()}>
+      <div className="handout-card handout-outline" ref={card} style={place} role="group" aria-label={`Handout ${name}`} title="Drag to move the card; its pin stays" onPointerDown={onDrag} onDragStart={(e) => e.preventDefault()}>
         <style>{CARD_CSS}</style>
         <div className="handout-outline-content" ref={body} dangerouslySetInnerHTML={{ __html: inner }} />
       </div>
@@ -153,7 +153,7 @@ export function HandoutToggle({ path, pins, dispatch }: { path: string; pins: No
       <EyeOff size={14} /> Hide
     </button>
   ) : (
-    <button className="small" onClick={toggle} title={'Show to players\nA card of this at its pin on the Player Screen, after Send'}>
+    <button className="small" onClick={toggle} title={'Show to players\nA card of this on the Player Screen, after Send'}>
       <Eye size={14} /> Show to players
     </button>
   )

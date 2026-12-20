@@ -190,6 +190,8 @@ export type Command =
   | { type: 'hideHandout'; pinId: string }
   /** Show HP and AC (#327): a shown Handout's embedded Stat Blocks add their AC and HP for players. Undoable; players get it on Send. */
   | { type: 'setHandoutStats'; pinId: string; on: boolean }
+  /** Moves a Note Pin's shown Handout to a point of the open Map (#324); the pin stays. Undoable; players get it on Send. */
+  | { type: 'moveHandout'; pinId: string; x: number; y: number }
   /**
    * What a Note Pin's Handout shows now, as the DM Screen read it from the Notes folder; null once its Note is gone.
    * The next Send takes it to players; a change since the last Send is an Unsent Change. Not saved, not undoable.
@@ -886,8 +888,8 @@ export interface NotePin {
   path: string
   x: number
   y: number
-  /** Set while the DM shows it to players (#319): its Handout's width in Map pixels. */
-  handout?: { width: number; /** Show HP and AC (#327). */ stats?: true }
+  /** Set while the DM shows it to players (#319): its Handout's width and middle in Map pixels, starting at the pin (#324); `stats`: Show HP and AC (#327). */
+  handout?: { width: number; x: number; y: number; stats?: true }
 }
 
 export interface DmScreenModel {

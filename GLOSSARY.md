@@ -393,8 +393,8 @@ The floating window a Note Pin opens on the Map, showing that one Note. Several 
 _Avoid_: Popup, Notes drawer (which is the side pane)
 
 **Handout**:
-What the players see of a Note Pin the DM shows: a card with the Note or image at the pin's spot on the Player Screen,
-turned like the Token Labels. It changes through Send and is saved with the Project.
+What the players see of a Note Pin the DM shows: a card with the Note or image on the Player Screen, at its own spot
+on the Map, starting at its pin, turned like the Token Labels. It changes through Send and is saved with the Project.
 _Avoid_: Reveal (which is for Areas), share, popup
 
 **Notion import**:
