@@ -1,50 +1,53 @@
 // A shown Note Pin's Handout on the DM Map (#319): its card's outline, where and how big players will see it after Send.
 import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { noteName } from '../../../core/notePins'
 import type { Command, HandoutContent, NotePin } from '../../../core/types'
 import { api } from '../api'
 import { CARD_BASE, CARD_CSS, cardElement, cardTransform } from '../render/handoutCard'
 import { readHandoutContent, sameContent } from './handoutContent'
 import type { MapView } from './MapView'
 
-/** How often the shown Notes are read again, so an edit (here or in another app) becomes an Unsent Change. */
-const REREAD_MS = 1500
-
 /**
- * Reads each shown pin's Note or image now and every `REREAD_MS`, and hands the Session what changed: players get it on
- * the next Send. Returns the content read, by pin id, for the outlines.
+ * Reads each shown pin's Note or image whenever the pins, the Notes folder's `paths` or a file it read changes on disk,
+ * and hands the Session what changed: players get it on the next Send. Tells `onFiles` every file it read, for the DM
+ * Screen to watch (`api.watchNotes`). Returns the content read, by pin id, for the outlines.
  */
-export function useHandoutContent(pins: NotePin[], dispatch: (command: Command) => unknown): Map<string, HandoutContent | null> {
+export function useHandoutContent(
+  pins: NotePin[],
+  paths: readonly string[] | null,
+  dispatch: (command: Command) => unknown,
+  onFiles: (files: string[]) => void,
+): Map<string, HandoutContent | null> {
   const [content, setContent] = useState(new Map<string, HandoutContent | null>())
-  const last = useRef(content)
-  const shown = pins
-    .filter((p) => p.handout)
-    .map((p) => `${p.id}\t${p.path}`)
-    .join('\n')
+  /** What was last handed to the Session, and for which shown pins. */
+  const last = useRef({ key: '', content })
+  const files = useRef(new Set<string>())
+  const [changes, setChanges] = useState(0)
+  useEffect(() => api.onNoteChanged((change) => files.current.has(change.path) && setChanges((n) => n + 1)), [])
+  const shown = pins.filter((p) => p.handout).map((p) => [p.id, p.path] as const)
+  const key = JSON.stringify(shown)
   useEffect(() => {
-    if (!shown) return
+    if (!paths) return
+    const pairs = JSON.parse(key) as [string, string][]
     let stopped = false
-    // Handed over afresh: the Session may be another Project's since, which has read none of it.
-    last.current = new Map()
-    const read = async () => {
-      const listed = await api.listNotes()
-      const paths = listed.ok ? listed.value.filter((e) => !e.folder).map((e) => e.path) : []
-      const pairs = shown.split('\n').map((line) => line.split('\t') as [string, string])
-      const read = await Promise.all(pairs.map(async ([id, path]) => [id, await readHandoutContent(path, paths)] as const))
+    void Promise.all(pairs.map(async ([id, path]) => [id, await readHandoutContent(path, paths)] as const)).then((read) => {
       if (stopped) return
-      const before = last.current
-      if (read.every(([pinId, next]) => before.has(pinId) && sameContent(before.get(pinId)!, next))) return
-      for (const [pinId, next] of read) if (!before.has(pinId) || !sameContent(before.get(pinId)!, next)) void dispatch({ type: 'setHandoutContent', pinId, content: next })
-      last.current = new Map(read)
-      setContent(last.current)
-    }
-    void read()
-    const timer = setInterval(() => void read(), REREAD_MS)
+      files.current = new Set(read.flatMap(([, r]) => r.files))
+      onFiles([...files.current])
+      // Handed over afresh when the shown pins change: the Session may be another Project's since, which has read none of it.
+      const before = last.current.key === key ? last.current.content : new Map<string, HandoutContent | null>()
+      const changed = read.filter(([pinId, r]) => !before.has(pinId) || !sameContent(before.get(pinId)!, r.content))
+      for (const [pinId, r] of changed) void dispatch({ type: 'setHandoutContent', pinId, content: r.content })
+      if (!changed.length && before.size === read.length) return
+      last.current = { key, content: new Map(read.map(([pinId, r]) => [pinId, r.content])) }
+      setContent(last.current.content)
+    })
     return () => {
       stopped = true
-      clearInterval(timer)
     }
-  }, [shown, dispatch])
+  }, [key, paths, changes, dispatch, onFiles])
+  useEffect(() => () => onFiles([]), [onFiles])
   return content
 }
 
@@ -86,17 +89,22 @@ export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dis
       setWidth(next)
     }
     const up = () => {
+      if (next !== null) void dispatch({ type: 'showHandout', pinId: pin.id, width: next })
+    }
+    // Fired after pointerup and pointercancel alike, since the corner holds the pointer.
+    const end = () => {
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
-      if (next !== null) void dispatch({ type: 'showHandout', pinId: pin.id, width: next })
+      el.removeEventListener('lostpointercapture', end)
       setWidth(null)
     }
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
+    el.addEventListener('lostpointercapture', end)
   }
 
   const scale = (shownWidth / CARD_BASE) * view.zoom
-  const name = pin.path.slice(pin.path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
+  const name = noteName(pin.path)
   return (
     <div
       className="handout-card handout-outline"

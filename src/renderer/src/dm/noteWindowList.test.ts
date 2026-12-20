@@ -44,4 +44,11 @@ describe('the Note windows', () => {
     expect(shown(moveInNoteWindows(ws, 'NPCs', 'People'))).toEqual(['People/Bob.md', 'Cave.md'])
     expect(shown(moveInNoteWindows(ws, 'Cave.md', '.trash/Cave.md'))).toEqual(['NPCs/Bob.md'])
   })
+  it('opens at the heading a link names, also in the window already showing its Note', () => {
+    const ws = openNoteWindow([], 'Cave.md', at, 'Exits')
+    expect(ws[0].heading).toEqual({ name: 'Exits' })
+    expect(openNoteWindow(ws, 'Cave.md', at, 'Loot')[0].heading).toEqual({ name: 'Loot' })
+    expect(openNoteWindow([], 'Cave.md', at)[0].heading).toBeUndefined()
+  })
+
 })

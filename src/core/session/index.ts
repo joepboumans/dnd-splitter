@@ -15,7 +15,6 @@ import type {
   MapPieceView,
   MapPixels,
   MapTabView,
-  NotePin,
   PingTarget,
   PingView,
   PlayerScreenModel,
@@ -59,7 +58,7 @@ import { withRecentSpell } from '../spells'
 import { applyCombat, combatantOfToken, dropCombatantsWithoutTokens } from './combat'
 import { applyAreas, areaById } from './areas'
 import { applyMarkers } from './markers'
-import { applyHandouts, type Handouts, liveHandouts, revertedPins } from './handouts'
+import { applyHandouts, type Handouts, liveHandouts, pinById, pruneHandoutImages, revertedPins } from './handouts'
 import { applyTokens, playerTokenView, tokenById } from './tokens'
 import {
   anyToken,
@@ -77,7 +76,6 @@ import {
   type ProjectStatBlock,
   type SavedMapLive,
   type SavedState,
-  type SentHandout,
   type SentState,
   type SessionContext,
   statBlockOf,
@@ -465,7 +463,7 @@ export class Session {
       ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
       tokens: revertedTokens(map.tokens, sent.tokens),
       // Note Pins are DM-only, like Area names: never an Unsent Change, so Revert keeps them, but their Handouts go back to the last Send.
-      ...(map.pins ? { pins: revertedPins(map.pins, sent.handouts ?? []) } : {}),
+      ...(map.pins || sent.handouts ? { pins: revertedPins(map.pins ?? [], sent.handouts ?? []) } : {}),
       // The tracker is live (ADR-0013), so Revert leaves a Combatant's HP, and the Combat less any Combatant whose Token
       // is gone again. Other Tokens get their HP as Sent (#269).
       tokenHp: revertedHp(map.tokenHp, sent.tokenHp ?? {}, (id) => !!combatantOfToken(this.ctx, id)),
@@ -579,6 +577,12 @@ export class Session {
     session.idCounter = state.idCounter
     for (const [id, bytes] of Object.entries(tokenImages)) session.tokenImages.set(id, bytes)
     for (const [id, bytes] of Object.entries(handoutImages)) session.handouts.images.set(id, bytes)
+    // A Sent Handout image missing from the file is left out; an image Handout left with none is gone.
+    for (const sent of sents) {
+      if (!sent.handouts) continue
+      for (const h of sent.handouts) h.images = h.images.filter((id) => session.handouts.images.has(id))
+      sent.handouts = sent.handouts.filter((h) => h.html !== null || h.images.length)
+    }
     for (const [id, statBlock] of Object.entries(state.statBlocks)) session.statBlocks.set(id, statBlock)
     session.recentSpells = [...state.recentSpells]
     // An icon whose image is missing from the file falls back to the built-in icon or the two letters.
@@ -782,29 +786,34 @@ export class Session {
         return { createdId: id }
       }
       case 'moveNotePin': {
-        const pin = this.notePin(command.pinId)
+        const pin = pinById(this.openMapState, command.pinId)
         if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) throw new Error('A Note Pin goes at a point of the Map')
         pin.x = command.x
         pin.y = command.y
         return {}
       }
       case 'removeNotePin': {
-        const pin = this.notePin(command.pinId)
+        const pin = pinById(this.openMapState, command.pinId)
         this.openMapState.pins = this.openMapState.pins!.filter((p) => p !== pin)
         return {}
       }
       case 'moveNotePins': {
         const { from, to } = command
         // A Set, in case history steps share Map objects: each moves once.
-        for (const map of new Set([this.prep, ...this.undoStack.map((s) => s.prep), ...this.redoStack.map((s) => s.prep)].flatMap((p) => p.maps))) {
-          for (const pin of map.pins ?? []) if (pin.path === from || pin.path.startsWith(`${from}/`)) pin.path = to + pin.path.slice(from.length)
+        const maps = new Set([this.prep, ...this.undoStack.map((s) => s.prep), ...this.redoStack.map((s) => s.prep)].flatMap((p) => p.maps))
+        const sents = [...this.mapLive.values()].flatMap((l) => l.sent?.handouts ?? [])
+        for (const pin of [...[...maps].flatMap((m) => m.pins ?? []), ...sents]) {
+          if (pin.path === from || pin.path.startsWith(`${from}/`)) pin.path = to + pin.path.slice(from.length)
         }
         return {}
       }
       case 'showHandout':
       case 'hideHandout':
-      case 'setHandoutContent':
-        return applyHandouts(this.ctx, this.handouts, command)
+      case 'setHandoutContent': {
+        const result = applyHandouts(this.ctx, this.handouts, command)
+        this.pruneHandoutImages()
+        return result
+      }
       case 'reorderMaps': {
         const map = this.mapById(command.mapId)
         if (!Number.isFinite(command.toIndex)) throw new Error('A Map moves to a place in the order')
@@ -1029,6 +1038,7 @@ export class Session {
       case 'send':
         // Players switch to the open Map, if they saw another (ADR-0029).
         this.view.sent = this.snapshotForSend()
+        this.pruneHandoutImages()
         this.shownMapId = this.openMapId
         // Players see each Path once, on this Send (ADR-0026).
         for (const t of this.openMapState.tokens) delete t.path
@@ -1094,6 +1104,7 @@ export class Session {
 
   /** The DM Screen's state as players would see it if Sent now. */
   private snapshotForSend(): SentState {
+    const handouts = liveHandouts(this.openMapState, this.handouts, this.view.sent?.handouts ?? [])
     return structuredClone({
       calibration: this.openMapState.calibration,
       pieces: this.openMapState.pieces,
@@ -1106,12 +1117,12 @@ export class Session {
       ...(this.openMapState.backdrop ? { backdrop: this.openMapState.backdrop } : {}),
       tokens: this.openMapState.tokens,
       tokenHp: this.openMapState.tokenHp,
-      ...this.handoutsIfAny(liveHandouts(this.openMapState, this.handouts, this.view.sent?.handouts ?? [])),
+      ...(handouts.length ? { handouts } : {}),
     })
   }
 
-  private handoutsIfAny(handouts: SentHandout[]): { handouts?: SentHandout[] } {
-    return handouts.length ? { handouts } : {}
+  private pruneHandoutImages(): void {
+    pruneHandoutImages(this.handouts, [...this.mapLive.values()].map((l) => l.sent?.handouts))
   }
 
   /** A Sent Handout's image, by id, while players see it (#319). */
@@ -1140,7 +1151,7 @@ export class Session {
     return {
       map: this.mapInfo(this.shownMapId!, sent.pieces, sent.calibration),
       // Shown over Fog: the DM placed it for players to read (#319).
-      handouts: (sent.handouts ?? []).map(({ pinId, ...h }) => ({ id: pinId, ...h, images: [...h.images] })),
+      handouts: (sent.handouts ?? []).map(({ pinId, path: _path, ...h }) => ({ id: pinId, ...h, images: [...h.images] })),
       calibration: { ...sent.calibration },
       viewport: viewportView(sent.calibration, sent.viewport, this.display),
       display: { ...this.display, squarePx, scale: squarePx / sent.calibration.pixelsPerSquare },
@@ -1399,12 +1410,6 @@ export class Session {
     this.openMapState.pieces.push(piece)
     this.resampleBackdrop()
     return piece.id
-  }
-
-  private notePin(id: string): NotePin {
-    const pin = this.openMapState.pins?.find((p) => p.id === id)
-    if (!pin) throw new Error(`No Note Pin with id ${id}`)
-    return pin
   }
 
   private mapPiece(id: string): MapPiece {

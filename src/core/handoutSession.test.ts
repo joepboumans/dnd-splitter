@@ -1,4 +1,5 @@
 // Handouts (#319): a shown Note Pin's card on the Player Screen, through Send, saved with the Project.
+import { unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
 import { fakePng } from './testing'
@@ -134,4 +135,41 @@ describe('Handouts', () => {
     // Bob's content is read again once the DM Screen opens it; until then it is not counted as changed.
     expect(loaded.dmModel().unsent).toMatchObject({ count: 0, handouts: false })
   })
+  it('Revert after removing a shown, Sent pin brings the pin back with its Handout as last Sent', () => {
+    const { session, pinId } = arenaWithPin()
+    session.dispatch({ type: 'showHandout', pinId })
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'removeNotePin', pinId })
+    expect(unsent(session).handouts).toBe(true)
+    session.dispatch({ type: 'revert' })
+
+    expect(session.dmModel().notePins).toEqual([{ id: pinId, path: 'Bob.md', x: 300, y: 400, handout: { width: 600 } }])
+    expect(unsent(session)).toMatchObject({ count: 0, handouts: false })
+  })
+
+  it('a renamed Note is no Unsent Change for its shown Handout', () => {
+    const { session, pinId } = arenaWithPin()
+    session.dispatch({ type: 'showHandout', pinId })
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'moveNotePins', from: 'Bob.md', to: 'NPCs/Bob.md' })
+
+    expect(unsent(session)).toMatchObject({ count: 0, handouts: false })
+  })
+
+  it('a Project whose file lacks a Sent Handout’s image loads, drops that image, and saves again', () => {
+    const { session } = arenaWithPin()
+    const imageId = session.dispatch({ type: 'addNotePin', path: 'Portrait.png', x: 700, y: 700 }).createdId!
+    session.dispatch({ type: 'setHandoutContent', pinId: imageId, content: { html: null, images: [fakePng(30, 40)] } })
+    session.dispatch({ type: 'showHandout', pinId: imageId })
+    session.dispatch({ type: 'send' })
+    const files = Object.fromEntries(Object.entries(unzipSync(session.save())).filter(([name]) => !name.startsWith('handout-images/')))
+
+    const loaded = Session.load(zipSync(files))
+
+    expect(loaded.playerModel()!.handouts).toEqual([])
+    expect(() => Session.load(loaded.save())).not.toThrow()
+  })
+
 })

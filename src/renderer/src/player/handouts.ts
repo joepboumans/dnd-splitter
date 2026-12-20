@@ -11,10 +11,14 @@ export function handoutLayer() {
   document.body.append(root)
   let shown: HandoutView[] = []
   let drawnKey = ''
-  /** Object URLs of the images by id, fetched as bytes once each (never paths). */
+  /** Object URLs of the images by id, fetched as bytes once each (never paths); a failed fetch is tried again on the next draw. */
   const urls = new Map<string, Promise<string | null>>()
   const url = (id: string) => {
-    if (!urls.has(id)) urls.set(id, api.handoutImage(id).then((r) => (r.ok ? URL.createObjectURL(new Blob([r.bytes as Uint8Array<ArrayBuffer>])) : null)))
+    if (!urls.has(id)) {
+      const pending = api.handoutImage(id).then((r) => (r.ok ? URL.createObjectURL(new Blob([r.bytes as Uint8Array<ArrayBuffer>])) : null))
+      urls.set(id, pending)
+      void pending.then((u) => u || (urls.get(id) === pending && urls.delete(id)))
+    }
     return urls.get(id)!
   }
   return {

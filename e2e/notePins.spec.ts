@@ -19,8 +19,6 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
         },
         { path: folder, png },
       )
-      await showPlayerScreen(dm)
-      const player = await windowFor(app, 'player.html')
       await dm.getByRole('button', { name: 'Notes', exact: true }).click()
       const tree = dm.getByRole('complementary', { name: 'Notes' }).getByRole('list', { name: 'Notes folder' })
       const fit = await mapFit(dm, 600, 400)
@@ -57,6 +55,10 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
       await dm.getByRole('button', { name: 'Note Pin Cave' }).nth(1).click({ button: 'right' })
       await expect(labels).toHaveText(['Cave', 'Bob'])
 
+      // The Player Screen opens only now: its window could cover the Map, and a drag from the Notes tree goes to the
+      // window under the pointer on screen.
+      await showPlayerScreen(dm)
+      const player = await windowFor(app, 'player.html')
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect.poll(() => player.evaluate(() => !!window.__playerModel)).toBe(true)
       expect(await player.evaluate(() => JSON.stringify(window.__playerModel))).not.toMatch(/Cave\.md|Bob\.md/)
@@ -75,6 +77,11 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
       await dm.evaluate(() => window.dndSplitter.openProject())
       await expect(labels).toHaveText(['Cave', 'Bob'])
       expect(Math.round((await centre('Bob')).x - bob.x)).toBe(-60)
+
+      // A Note deleted in another app reads Not found once the DM comes back to the window.
+      rmSync(join(folder, 'Bob.md'))
+      await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(labels).toHaveText(['Cave', 'Not found'])
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

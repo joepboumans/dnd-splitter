@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, GripHorizontal, PanelRight, Save, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
 import { isImagePath } from '../../../core/noteLinks'
-import { pinLabel } from '../../../core/notePins'
+import { noteName } from '../../../core/notePins'
 import { api } from '../api'
 import type { Ask } from './dialogs'
 import { back, currentNote, forward, openInHistory, type NoteHistory } from './noteHistory'
@@ -41,7 +41,8 @@ export function NoteWindows({ state, folder, ask, onOpenInDrawer, onError, heade
   headerActions?: (path: string) => ReactNode
 }) {
   const { windows, setWindows, dirty } = state
-  const [paths, setPaths] = useState<string[]>([])
+  /** Null until listed: a Note view draws its links against the list it starts with. */
+  const [paths, setPaths] = useState<string[] | null>(null)
   const refresh = useCallback(async () => {
     const r = await api.listNotes()
     setPaths(r.ok ? r.value.filter((e) => !e.folder).map((e) => e.path) : [])
@@ -72,7 +73,7 @@ export function NoteWindows({ state, folder, ask, onOpenInDrawer, onError, heade
 function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInDrawer, onError, onCreated, headerActions }: {
   win: NoteWindow
   folder: string | null
-  paths: string[]
+  paths: string[] | null
   ask: Ask
   setWindows: Dispatch<SetStateAction<NoteWindow[]>>
   /** The windows with unsaved edits, which this one joins and leaves. */
@@ -86,6 +87,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   const { text, setDraft, loaded, dirty, save, viewLoads } = useNoteFile(current, folder, onError)
   const [heading, setHeading] = useState<{ name: string } | null>(null)
   useEffect(() => setHeading(null), [viewLoads])
+  useEffect(() => setHeading(win.heading ?? null), [win.heading])
   const dirtyRef = useRef(dirty)
   dirtyRef.current = dirty
   useEffect(() => {
@@ -102,7 +104,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   const close = async () => (await leave()) && setWindows((ws) => closeNoteWindow(ws, win.id))
   const box = useRef<HTMLElement>(null)
   const historyInput = useHistoryInput(box, navigate)
-  const name = pinLabel(current, null)
+  const name = noteName(current)
 
   const drag = (e: ReactPointerEvent) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
@@ -111,12 +113,13 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
     const dx = e.clientX - win.at.x
     const dy = e.clientY - win.at.y
     const move = (ev: PointerEvent) => setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, at: { x: ev.clientX - dx, y: ev.clientY - dy } } : w)))
-    const up = () => {
+    // Fired after pointerup and pointercancel alike, since the header holds the pointer.
+    const end = () => {
       el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', up)
+      el.removeEventListener('lostpointercapture', end)
     }
     el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up)
+    el.addEventListener('lostpointercapture', end)
   }
 
   return (
@@ -160,6 +163,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
           <NoteImage path={current} />
         ) : (
           text !== null &&
+          paths &&
           loaded === current && (
             <NoteView
               key={`${current} ${viewLoads}`}
@@ -170,7 +174,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
               onChange={setDraft}
               onSave={() => void save()}
               onFollowLink={(path, name) => void navigate((h) => openInHistory(h, path)).then((ok) => ok && setHeading(name ? { name } : null))}
-              onFollowLinkInNew={(path) => setWindows((ws) => openNoteWindow(ws, path, { x: win.at.x + 30, y: win.at.y + 30 }))}
+              onFollowLinkInNew={(path, name) => setWindows((ws) => openNoteWindow(ws, path, { x: win.at.x + 30, y: win.at.y + 30 }, name))}
               onCreateNote={(path) =>
                 void api.createNote(path).then(async (r) => {
                   if (!r.ok) return onError(r.error)

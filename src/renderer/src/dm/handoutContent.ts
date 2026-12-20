@@ -5,20 +5,27 @@ import { api } from '../api'
 import { sanitizeHandoutHtml } from '../render/handoutHtml'
 import { renderNoteWithEmbeds } from './noteRender'
 
-/** The image, or the Note rendered with its Embeds and cut down to plain formatting; null when it is not there. */
-export async function readHandoutContent(path: string, paths: readonly string[]): Promise<HandoutContent | null> {
-  if (!paths.includes(path)) return null
+/**
+ * The image, or the Note rendered with its Embeds and cut down to plain formatting (an image that cannot be read left
+ * out); null when it is not there. `files` is every path it read, to watch for changes.
+ */
+export async function readHandoutContent(path: string, paths: readonly string[]): Promise<{ content: HandoutContent | null; files: string[] }> {
+  if (!paths.includes(path)) return { content: null, files: [] }
   if (isImagePath(path)) {
     const r = await api.readNoteFile(path)
-    return r.ok ? { html: null, images: [r.value] } : null
+    return { content: r.ok ? { html: null, images: [r.value] } : null, files: [path] }
   }
   const note = await api.readNote(path)
-  if (!note.ok) return null
-  const rendered = await renderNoteWithEmbeds(note.value, path, paths, (p) => api.readNote(p).then((r) => (r.ok ? r.value : null)))
-  const files: string[] = []
-  const html = sanitizeHandoutHtml(rendered, (file) => (files.includes(file) ? files.indexOf(file) : files.push(file) - 1))
-  const images = await Promise.all(files.map((file) => api.readNoteFile(file).then((r) => (r.ok ? r.value : new Uint8Array()))))
-  return { html, images }
+  if (!note.ok) return { content: null, files: [path] }
+  const notes = [path]
+  const rendered = await renderNoteWithEmbeds(note.value, path, paths, (p) => (notes.push(p), api.readNote(p).then((r) => (r.ok ? r.value : null))))
+  const embedded: string[] = []
+  sanitizeHandoutHtml(rendered, (file) => embedded.push(file))
+  const files = [...new Set(embedded)]
+  const bytes = await Promise.all(files.map((file) => api.readNoteFile(file).then((r) => (r.ok ? r.value : null))))
+  const read = files.filter((_, i) => bytes[i])
+  const html = sanitizeHandoutHtml(rendered, (file) => (read.includes(file) ? read.indexOf(file) : null))
+  return { content: { html, images: bytes.filter((b): b is Uint8Array => !!b) }, files: [...new Set(notes), ...files] }
 }
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i])

@@ -238,9 +238,13 @@ export interface SentState {
   handouts?: SentHandout[]
 }
 
-/** A Handout as Sent: its Note Pin's id, where and how wide, and its content, the images by id (`Session.handoutImages`). */
+/**
+ * A Handout as Sent: its Note Pin's id and Note (so Revert can bring back a removed pin; never sent to players), where
+ * and how wide, and its content, the images by id (`Session.handoutImages`).
+ */
 export interface SentHandout {
   pinId: string
+  path: string
   x: number
   y: number
   width: number

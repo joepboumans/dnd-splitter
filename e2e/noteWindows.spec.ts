@@ -9,7 +9,8 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-windows-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n\nBob waits at [[Inn]].\n')
   writeFileSync(join(folder, 'Bob.md'), '# Bob\n')
-  writeFileSync(join(folder, 'Inn.md'), '# The Inn\n')
+  writeFileSync(join(folder, 'Inn.md'), '# The Inn\n\nSee [[Long#Exits]].\n')
+  writeFileSync(join(folder, 'Long.md'), `# Long\n\n${'Filler line.\n\n'.repeat(80)}## Exits\n\nNorth.\n`)
   const png = [...solidPng(600, 400, [60, 90, 60])]
   try {
     await withApp(async (_app, dm) => {
@@ -63,6 +64,32 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       const drawer = dm.getByRole('complementary', { name: 'Notes' })
       await expect(drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('Bob')
       await expect(windows).toHaveCount(2)
+
+      // Bob open in the drawer and a window: a save over the other copy's saved edits asks first, so neither is lost.
+      const drawerEditor = drawer.getByRole('textbox', { name: 'Note text' })
+      await drawerEditor.click()
+      await drawerEditor.press('Control+End')
+      await drawerEditor.pressSequentially(' Drawer.')
+      await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
+      const bobEditor = dm.getByRole('dialog', { name: 'Note window Bob' }).getByRole('textbox', { name: 'Note text' })
+      await bobEditor.click()
+      await bobEditor.press('Control+End')
+      await bobEditor.pressSequentially(' Window.')
+      await bobEditor.press('Control+s')
+      await expect.poll(() => readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nOwes 5 gp. Window.')
+      await drawerEditor.press('Control+s')
+      const conflict = dm.getByRole('alertdialog')
+      await expect(conflict).toContainText('changed')
+      await conflict.getByRole('button', { name: 'Cancel' }).click()
+      expect(readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nOwes 5 gp. Window.')
+      await expect(drawerEditor).toContainText('Drawer.')
+
+      // Ctrl+click a link with a heading: the new window opens at that heading.
+      const inn = dm.getByRole('dialog', { name: 'Note window Inn' })
+      await expect(inn.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Long › Exits' })).toBeVisible()
+      await inn.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Long › Exits' }).click({ modifiers: ['Control'] })
+      const long = dm.getByRole('dialog', { name: 'Note window Long' })
+      await expect(long.getByText('North.')).toBeInViewport()
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

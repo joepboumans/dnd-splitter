@@ -359,11 +359,12 @@ export function App() {
     setNoteWindows([])
   }, [model, projectSwitches, replaceNotes, setNoteWindows])
   // Every open Note, in the drawer and the Note windows, is watched for changes on disk.
-  const watchedNotes = [...new Set([drawer === 'notes' ? currentNote(noteNavigation.history) : null, ...noteWindows.windows.map((w) => currentNote(w.history))])]
-    .filter((p): p is string => !!p && !isImagePath(p))
-    .join('\n')
+  // So are the files shown Handouts read, images too: an edit there is an Unsent Change.
+  const [handoutFiles, setHandoutFiles] = useState<string[]>([])
+  const openNotes = [drawer === 'notes' ? currentNote(noteNavigation.history) : null, ...noteWindows.windows.map((w) => currentNote(w.history))]
+  const watchedNotes = JSON.stringify([...new Set([...openNotes.filter((p): p is string => !!p && !isImagePath(p)), ...handoutFiles])].sort())
   const notesFolder = model?.notesFolder
-  useEffect(() => void api.watchNotes(watchedNotes ? watchedNotes.split('\n') : []), [watchedNotes, notesFolder])
+  useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
   /** Opens a pin's Note in a Note window beside the pin, kept inside the Map. */
   const openNoteWindowAt = useCallback(
     (pin: NotePin) => {
@@ -857,7 +858,7 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openNote(pin.path)} />}
+            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openNote(pin.path)} onWatch={setHandoutFiles} />}
             {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openNote} onError={setError} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}

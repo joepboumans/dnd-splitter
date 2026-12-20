@@ -103,6 +103,13 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect.poll(async () => (await centreOf(letter)).width / a.width).toBeLessThan(0.6)
 
+      // An image edited in another app is an Unsent Change too, for the image Handout and the Note embedding it.
+      writeFileSync(join(folder, 'Portrait.png'), solidPng(100, 150, [40, 40, 200]))
+      await expect(unsent(dm)).toHaveText(/1 Unsent Change/)
+      await dm.getByRole('button', { name: /^Send/ }).click()
+      await expect.poll(() => portrait.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(100)
+      await expect.poll(() => letter.locator('img').first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(100)
+
       // A Note edit after Send is an Unsent Change; players keep the Note as at the last Send until the next.
       writeFileSync(join(folder, 'Letter.md'), '# A letter\n\nMeet me at noon.\n')
       await expect(unsent(dm)).toHaveText(/1 Unsent Change/)

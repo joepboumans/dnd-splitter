@@ -49,7 +49,7 @@ function storeContent(handouts: Handouts, content: HandoutContent): NonNullable<
   return { html: content.html, images }
 }
 
-function pinById(map: MapState, id: string): NotePin {
+export function pinById(map: MapState, id: string): NotePin {
   const pin = map.pins?.find((p) => p.id === id)
   if (!pin) throw new Error(`No Note Pin with id ${id}`)
   return pin
@@ -64,14 +64,24 @@ export function liveHandouts(map: MapState, handouts: Handouts, sent: readonly S
     if (!pin.handout || inTrash(pin.path)) return []
     const was = sent.find((h) => h.pinId === pin.id)
     const content = handouts.content.has(pin.id) ? handouts.content.get(pin.id) : was && { html: was.html, images: was.images }
-    return content ? [{ pinId: pin.id, x: pin.x, y: pin.y, width: pin.handout.width, html: content.html, images: [...content.images] }] : []
+    return content ? [{ pinId: pin.id, path: pin.path, x: pin.x, y: pin.y, width: pin.handout.width, html: content.html, images: [...content.images] }] : []
   })
 }
 
-/** Revert: each Note Pin back where, and shown as wide as, at the last Send; pins never Sent as Handouts are hidden. */
+/**
+ * Revert: each Note Pin back where, and shown as wide as, at the last Send, a removed one brought back; pins never Sent
+ * as Handouts are hidden.
+ */
 export function revertedPins(pins: readonly NotePin[], sent: readonly SentHandout[]): NotePin[] {
-  return pins.map(({ handout: _handout, ...pin }) => {
+  const removed = sent.filter((h) => !pins.some((p) => p.id === h.pinId)).map((h): NotePin => ({ id: h.pinId, path: h.path, x: h.x, y: h.y }))
+  return [...pins, ...removed].map(({ handout: _handout, ...pin }) => {
     const was = sent.find((h) => h.pinId === pin.id)
     return was ? { ...pin, x: was.x, y: was.y, handout: { width: was.width } } : pin
   })
+}
+
+/** Drops image bytes that neither a Note Pin's current content nor any Map's last Send uses. */
+export function pruneHandoutImages(handouts: Handouts, sents: readonly (SentHandout[] | undefined)[]): void {
+  const used = new Set([...[...handouts.content.values()].flatMap((c) => c?.images ?? []), ...sents.flatMap((s) => s ?? []).flatMap((h) => h.images)])
+  for (const id of handouts.images.keys()) if (!used.has(id)) handouts.images.delete(id)
 }

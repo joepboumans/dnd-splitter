@@ -1,7 +1,7 @@
 import { Eye, FileText, Image as ImageIcon, PanelRight, PictureInPicture2 } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { isImagePath } from '../../../core/noteLinks'
-import { pinLabel } from '../../../core/notePins'
+import { pinLabel, pinMissing } from '../../../core/notePins'
 import type { Command, NotePin, Point } from '../../../core/types'
 import { api } from '../api'
 import { HandoutOutline, useHandoutContent } from './HandoutOutline'
@@ -13,7 +13,7 @@ import type { MapView } from './MapView'
  * drag calls `onOpen` (a Note window, #318); hovering shows a split button: Open here (`onOpen`) and Open in drawer. A
  * shown pin's Handout (#319) is drawn as its card's outline.
  */
-export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer }: {
+export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer, onWatch }: {
   view: MapView | null
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
@@ -25,6 +25,8 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   dispatch: (command: Command) => unknown
   onOpen: (pin: NotePin) => void
   onOpenInDrawer: (pin: NotePin) => void
+  /** Every file the shown Handouts read, for the DM Screen to watch for changes on disk. */
+  onWatch: (files: string[]) => void
 }) {
   const layer = useRef<HTMLDivElement>(null)
   const [paths, setPaths] = useState<string[] | null>(null)
@@ -32,30 +34,24 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   /** The pin being dragged and where it is now, sent as one moveNotePin on release. */
   const [dragging, setDragging] = useState<{ id: string; at: Point } | null>(null)
   const [, setFrame] = useState(0)
-  const handoutContent = useHandoutContent(pins, dispatch)
+  const handoutContent = useHandoutContent(pins, paths, dispatch, onWatch)
 
-  // A pin's path changes when its Note moves or is deleted, so the list is read again then.
-  const pinPaths = pins.map((p) => p.path).join('\n')
+  // A pin's path changes when its Note moves or is deleted here, so the list is read again then, and on coming back to
+  // the window, for Notes deleted in another app.
+  const pinPaths = JSON.stringify(pins.map((p) => p.path))
   useEffect(() => {
-    void api.listNotes().then((r) => setPaths(r.ok ? r.value.filter((e) => !e.folder).map((e) => e.path) : null))
+    const list = () =>
+      void api.listNotes().then((r) => {
+        const next = r.ok ? r.value.filter((e) => !e.folder).map((e) => e.path) : null
+        setPaths((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next))
+      })
+    list()
+    window.addEventListener('focus', list)
+    return () => window.removeEventListener('focus', list)
   }, [folder, pinPaths])
 
   // Follow the DM's pan and zoom, and the host's size.
-  useEffect(() => {
-    let key = ''
-    let raf = 0
-    const loop = () => {
-      const o = view?.toScreen({ x: 0, y: 0 })
-      const k = o ? `${o.x},${o.y},${view!.zoom}` : ''
-      if (k !== key) {
-        key = k
-        setFrame((n) => n + 1)
-      }
-      raf = requestAnimationFrame(loop)
-    }
-    loop()
-    return () => cancelAnimationFrame(raf)
-  }, [view])
+  useEffect(() => view?.onViewChange(() => setFrame((n) => n + 1)), [view])
 
   // Dropping a Note or image from the Notes tree (its path as text/plain) on the Map pins it there.
   useEffect(() => {
@@ -104,21 +100,26 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
       setDragging({ id: pin.id, at })
     }
     const up = () => {
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', up)
-      setDragging(null)
       if (at) dispatch({ type: 'moveNotePin', pinId: pin.id, x: at.x, y: at.y })
       else onOpen(pin)
     }
+    // Fired after pointerup and pointercancel alike, since the pin holds the pointer.
+    const end = () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('lostpointercapture', end)
+      setDragging(null)
+    }
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
+    el.addEventListener('lostpointercapture', end)
   }
 
   return (
     <div className="note-pins-layer" ref={layer}>
       {view &&
         pins.map((pin) =>
-          pin.handout && !missingPin(pin, paths) ? (
+          pin.handout && !pinMissing(pin.path, paths) ? (
             <HandoutOutline
               key={`handout ${pin.id}`}
               view={view}
@@ -135,7 +136,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
         pins.map((pin) => {
           const s = view.toScreen(dragging?.id === pin.id ? dragging.at : pin)
           const label = pinLabel(pin.path, paths)
-          const missing = label === 'Not found'
+          const missing = pinMissing(pin.path, paths)
           const Icon = isImagePath(pin.path) ? ImageIcon : FileText
           return (
             <div
@@ -183,5 +184,3 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
     </div>
   )
 }
-
-const missingPin = (pin: NotePin, paths: readonly string[] | null) => pinLabel(pin.path, paths) === 'Not found'

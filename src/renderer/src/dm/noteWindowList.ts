@@ -10,6 +10,8 @@ export interface NoteWindow {
   at: Point
   /** Stacking order: the highest is on top. Kept apart from the list's order so a window's DOM never moves (that would drop the editor's focus). */
   z: number
+  /** The heading the link that opened it names, to scroll to: a new object each time. */
+  heading?: { name: string }
 }
 
 const topZ = (ws: NoteWindow[]) => Math.max(0, ...ws.map((w) => w.z))
@@ -19,12 +21,16 @@ export const topNoteWindow = (ws: NoteWindow[]): NoteWindow | undefined => ws.fi
 export const focusNoteWindow = (ws: NoteWindow[], id: number): NoteWindow[] =>
   ws.find((w) => w.id === id)?.z === topZ(ws) ? ws : ws.map((w) => (w.id === id ? { ...w, z: topZ(ws) + 1 } : w))
 
-/** Opens `path` in a new window at `at`, or brings the window already showing it to the top: one window per Note. */
-export function openNoteWindow(ws: NoteWindow[], path: string, at: Point): NoteWindow[] {
+/**
+ * Opens `path` in a new window at `at`, or brings the window already showing it to the top: one window per Note. Either
+ * scrolls to `heading`, when given.
+ */
+export function openNoteWindow(ws: NoteWindow[], path: string, at: Point, heading?: string): NoteWindow[] {
+  const scroll = heading ? { heading: { name: heading } } : {}
   const open = ws.find((w) => currentNote(w.history) === path)
-  if (open) return focusNoteWindow(ws, open.id)
+  if (open) return focusNoteWindow(ws, open.id).map((w) => (w.id === open.id ? { ...w, ...scroll } : w))
   const id = Math.max(0, ...ws.map((w) => w.id)) + 1
-  return [...ws, { id, history: openInHistory(EMPTY_HISTORY, path), at, z: topZ(ws) + 1 }]
+  return [...ws, { id, history: openInHistory(EMPTY_HISTORY, path), at, z: topZ(ws) + 1, ...scroll }]
 }
 
 export const closeNoteWindow = (ws: NoteWindow[], id: number): NoteWindow[] => ws.filter((w) => w.id !== id)
