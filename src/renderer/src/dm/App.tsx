@@ -36,6 +36,7 @@ import { closeTracker, detailView, detailWindowFloats, groupableCombatants, init
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { NotePinsLayer } from './NotePins'
+import { HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
 import { moveInNoteWindows, openNoteWindow } from './noteWindowList'
 import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
@@ -84,6 +85,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button: Open here (a Note window over the Map) or Open in drawer (the Notes drawer)' },
       { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
+      { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image at its pin on the Player Screen as a Handout, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
+      { keys: 'Drag a Handout outline’s corner (DM Map)', action: 'Resize the card players see, around its pin, after Send. Hide on the outline takes it off on the next Send' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
       { keys: 'Click a table cell (Notes drawer)', action: 'Type in it; only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
       { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },
@@ -401,6 +404,8 @@ export function App() {
   }
   const previewFogEdge = useCallback((edge: FogEdge | null) => viewRef.current?.setFogEdgePreview(edge), [])
   const dispatch = useCallback((command: Command) => api.dispatch(command).then(report), [report])
+  const pinsHere = model?.notePins
+  const handoutActions = useCallback((path: string) => <HandoutToggle path={path} pins={pinsHere ?? []} dispatch={dispatch} />, [pinsHere, dispatch])
 
   // Map view lifecycle.
   useEffect(() => {
@@ -852,8 +857,8 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openNote(pin.path)} />}
-            {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openNote} onError={setError} />}
+            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openNote(pin.path)} />}
+            {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openNote} onError={setError} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
               {model?.combat && (

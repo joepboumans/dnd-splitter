@@ -3,7 +3,7 @@ import { CONDITION_ICONS_DIR } from './conditions'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 22
+export const FORMAT_VERSION = 23
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -198,6 +198,9 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 22 keeps Note Pins (#317). A Map's one pinned Note (#295) stays as `notePath` here, since its centre needs the
   // Map images' sizes: Session.load makes it a Note Pin there. The bump stops older versions from dropping pins.
   21: (state) => state,
+  // Format 23 keeps Handouts (#319) on Note Pins and in each Send, their images under handout-images/. The bump stops older
+  // versions from dropping them.
+  22: (state) => state,
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {
@@ -213,6 +216,8 @@ const TOKEN_IMAGES_DIR = 'token-images/'
 const MAP_IMAGES_DIR = 'map-images/'
 /** Uploaded Condition Icons live in this folder, one 128 px `<id>.webp` each (ADR-0032). */
 const CONDITION_ICONS_PREFIX = `${CONDITION_ICONS_DIR}/`
+/** Sent Handouts' images (#319) live in this folder, one file per id, as read from the Notes folder. */
+const HANDOUT_IMAGES_DIR = 'handout-images/'
 const EXTENSION_BY_MIME: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 export interface ProjectFile<State> {
@@ -224,6 +229,8 @@ export interface ProjectFile<State> {
   tokenImages: Record<string, Uint8Array>
   /** Uploaded Condition Icons by id. */
   conditionIcons: Record<string, Uint8Array>
+  /** Sent Handouts' images by id. */
+  handoutImages: Record<string, Uint8Array>
 }
 
 /**
@@ -235,8 +242,10 @@ export function writeProjectFile<State>(
   mapImages: Record<string, { bytes: Uint8Array; mime: string }> = {},
   tokenImages: Record<string, Uint8Array> = {},
   conditionIcons: Record<string, Uint8Array> = {},
+  handoutImages: Record<string, Uint8Array> = {},
 ): Uint8Array {
   const files: Record<string, Uint8Array> = {}
+  for (const [id, bytes] of Object.entries(handoutImages)) files[`${HANDOUT_IMAGES_DIR}${id}`] = bytes
   for (const [id, bytes] of Object.entries(tokenImages)) files[`${TOKEN_IMAGES_DIR}${id}.webp`] = bytes
   for (const [id, bytes] of Object.entries(conditionIcons)) files[`${CONDITION_ICONS_PREFIX}${id}.webp`] = bytes
   // Images are already compressed; storing them avoids slow, pointless deflate on every autosave.
@@ -266,13 +275,15 @@ export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   const oldMap = oldMapImage ? { imageId: mapImageId(oldMapImage) } : null
   const tokenImages: Record<string, Uint8Array> = {}
   const conditionIcons: Record<string, Uint8Array> = {}
+  const handoutImages: Record<string, Uint8Array> = {}
   const mapImages: Record<string, Uint8Array> = oldMap ? { [oldMap.imageId]: oldMapImage! } : {}
   for (const [name, data] of Object.entries(files)) {
     if (name.startsWith(TOKEN_IMAGES_DIR) && name.endsWith('.webp')) tokenImages[name.slice(TOKEN_IMAGES_DIR.length, -'.webp'.length)] = data
     if (name.startsWith(CONDITION_ICONS_PREFIX) && name.endsWith('.webp')) conditionIcons[name.slice(CONDITION_ICONS_PREFIX.length, -'.webp'.length)] = data
+    if (name.startsWith(HANDOUT_IMAGES_DIR) && name.length > HANDOUT_IMAGES_DIR.length) handoutImages[name.slice(HANDOUT_IMAGES_DIR.length)] = data
     if (name.startsWith(MAP_IMAGES_DIR) && name.includes('.', MAP_IMAGES_DIR.length)) {
       mapImages[name.slice(MAP_IMAGES_DIR.length, name.lastIndexOf('.'))] = data
     }
   }
-  return { state: migrate(json.state, json.formatVersion, oldMap) as State, mapImages, tokenImages, conditionIcons }
+  return { state: migrate(json.state, json.formatVersion, oldMap) as State, mapImages, tokenImages, conditionIcons, handoutImages }
 }

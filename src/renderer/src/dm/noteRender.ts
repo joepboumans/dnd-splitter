@@ -31,6 +31,8 @@ export interface EmbedSource {
   read: (path: string) => string | null | undefined
   /** The Note being rendered and the Embeds it sits in; left out for the Note itself. */
   shown?: readonly string[]
+  /** For a Handout: a missing Embed is left out, as players cannot create it. */
+  handout?: boolean
 }
 
 /** Whether an embed `![[…]]` shows a Note (rather than an image or other file). */
@@ -48,6 +50,7 @@ export const propertiesHtml = (properties: readonly NoteProperty[]) =>
 /** The framed block of an Embed of a Note (or its section) at `resolved`, null when missing, as HTML. */
 export function embedHtml(link: NoteLink, resolved: string | null, fromPath: string, paths: readonly string[], source: EmbedSource): string {
   if (resolved === null) {
+    if (source.handout) return ''
     return `<div class="note-embed note-embed-missing"><p>Not found: ${escape(link.target)} <button data-create="${escape(newNotePath(link.target, fromPath))}">Create</button></p></div>`
   }
   const shown = source.shown ?? [fromPath]
@@ -121,4 +124,16 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
     },
   })
   return top + marked.parse(fm ? markdown.slice(fm.bodyStart) : markdown, { async: false })
+}
+
+/** `renderNote` with every Note its Embeds show read first through `readNote`, for a Handout. */
+export async function renderNoteWithEmbeds(markdown: string, fromPath: string, paths: readonly string[], readNote: (path: string) => Promise<string | null>): Promise<string> {
+  const texts = new Map<string, string | null>()
+  // Each round reads the Notes the last one found missing; the depth limit ends it.
+  for (;;) {
+    const missing = new Set<string>()
+    const html = renderNote(markdown, fromPath, paths, { read: (p) => (texts.has(p) ? texts.get(p) : void missing.add(p)), handout: true })
+    if (!missing.size) return html
+    await Promise.all([...missing].map(async (p) => texts.set(p, await readNote(p))))
+  }
 }

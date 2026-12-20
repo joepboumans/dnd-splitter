@@ -140,7 +140,26 @@ export interface MapPixels {
  * Commands that change no Project: the Map pixels (a Backdrop colour sampled from them is saved with the next change), a
  * Ping, which is never saved. Both screens update, with nothing to autosave.
  */
-export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping'])
+export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'setHandoutContent'])
+
+/**
+ * What a Handout shows (#319), read from the Notes folder by the DM Screen: one image (`html` null), or a Note rendered
+ * and cut down to plain formatting, whose images are `<img data-image="i">`, `i` indexing `images`. Never file paths.
+ */
+export interface HandoutContent {
+  html: string | null
+  images: Uint8Array[]
+}
+
+/** A Handout on the Player Screen: centred on (`x`, `y`), `width` Map pixels wide; its images come by id (`handoutImage`). */
+export interface HandoutView {
+  id: string
+  x: number
+  y: number
+  width: number
+  html: string | null
+  images: string[]
+}
 
 export type Command =
   | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
@@ -165,6 +184,15 @@ export type Command =
    * every Map, follow it to `to`. Not undoable, like the move itself, and applied to the undo history too.
    */
   | { type: 'moveNotePins'; from: string; to: string }
+  /** Shows a Note Pin of the open Map to players as a Handout (#319), `width` Map px wide (6 Squares unless given), or resizes it. Undoable; players get it on Send. */
+  | { type: 'showHandout'; pinId: string; width?: number }
+  /** Takes a Note Pin's Handout off the Player Screen on the next Send. Undoable. */
+  | { type: 'hideHandout'; pinId: string }
+  /**
+   * What a Note Pin's Handout shows now, as the DM Screen read it from the Notes folder; null once its Note is gone.
+   * The next Send takes it to players; a change since the last Send is an Unsent Change. Not saved, not undoable.
+   */
+  | { type: 'setHandoutContent'; pinId: string; content: HandoutContent | null }
   /** Deletes a Map with its Tokens and Areas; the last Map stays. Deleting the shown Map takes effect on the next Send. */
   | { type: 'removeMap'; mapId: string }
   /** Makes a Map the open Map, the one the DM Screen shows and edits. Not an edit: never undone, never an Unsent Change. */
@@ -791,6 +819,8 @@ export interface PingView {
 
 export interface PlayerScreenModel {
   map: MapInfo | null
+  /** The Handouts as last Sent (#319), drawn over everything, Fog too. */
+  handouts: HandoutView[]
   calibration: Calibration
   viewport: PlayerViewportView
   display: DisplaySettings & {
@@ -854,6 +884,8 @@ export interface NotePin {
   path: string
   x: number
   y: number
+  /** Set while the DM shows it to players (#319): its Handout's width in Map pixels. */
+  handout?: { width: number }
 }
 
 export interface DmScreenModel {
@@ -935,4 +967,6 @@ export interface UnsentChanges {
   playerViewport: boolean
   gridOverlay: boolean
   backdrop: boolean
+  /** Handouts shown, hidden, resized, moved or their Note changed (#319): one change. */
+  handouts: boolean
 }

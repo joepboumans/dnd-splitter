@@ -768,6 +768,13 @@ function registerLibraryIpc() {
       return bytes
     }),
   )
+  ipcMain.handle(IPC.handoutImage, (_event, imageId: string) =>
+    bytesCall(() => {
+      const bytes = session.handoutImageBytes(imageId)
+      if (!bytes) throw new Error('Players no longer see that Handout')
+      return bytes
+    }),
+  )
   ipcMain.handle(IPC.conditionIcon, (_event, iconId: string) =>
     bytesCall(() => {
       const bytes = session.conditionIconBytes(iconId)

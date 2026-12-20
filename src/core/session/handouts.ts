@@ -1,0 +1,77 @@
+// Handouts (#319, ADR-0034 area file): a shown Note Pin's card, which players get through Send.
+import { contentId } from '../contentId'
+import { inTrash } from '../notePins'
+import type { Command, CommandResult, HandoutContent, NotePin } from '../types'
+import type { MapState, SentHandout, SessionContext } from './state'
+
+/** A Handout's width unless the DM resizes it, in Squares. */
+export const HANDOUT_SQUARES = 6
+
+/** What a Note Pin's Handout shows now, its images by id; null once its Note is gone. */
+export type StoredHandoutContent = { html: string | null; images: string[] } | null
+
+/**
+ * Handout state outside PrepState: the content the DM Screen last read for each Note Pin, and the image bytes of that
+ * content and of every Sent Handout, by content id.
+ */
+export interface Handouts {
+  content: Map<string, StoredHandoutContent>
+  images: Map<string, Uint8Array>
+}
+
+export type HandoutCommand = Extract<Command, { type: 'showHandout' | 'hideHandout' | 'setHandoutContent' }>
+
+export function applyHandouts(ctx: SessionContext, handouts: Handouts, command: HandoutCommand): CommandResult {
+  switch (command.type) {
+    case 'showHandout': {
+      const pin = pinById(ctx.openMap(), command.pinId)
+      const width = command.width ?? HANDOUT_SQUARES * ctx.openMap().calibration.pixelsPerSquare
+      if (!Number.isFinite(width) || width <= 0) throw new Error('A Handout needs a width')
+      pin.handout = { width }
+      return {}
+    }
+    case 'hideHandout':
+      delete pinById(ctx.openMap(), command.pinId).handout
+      return {}
+    case 'setHandoutContent':
+      handouts.content.set(command.pinId, command.content && storeContent(handouts, command.content))
+      return {}
+  }
+}
+
+function storeContent(handouts: Handouts, content: HandoutContent): NonNullable<StoredHandoutContent> {
+  if (content.html === null && content.images.length !== 1) throw new Error('An image Handout shows one image')
+  const images = content.images.map((bytes) => {
+    const id = contentId('handout', bytes)
+    handouts.images.set(id, bytes)
+    return id
+  })
+  return { html: content.html, images }
+}
+
+function pinById(map: MapState, id: string): NotePin {
+  const pin = map.pins?.find((p) => p.id === id)
+  if (!pin) throw new Error(`No Note Pin with id ${id}`)
+  return pin
+}
+
+/**
+ * The Handouts players would get if Sent now: each shown Note Pin whose Note is still there. A pin whose content the DM
+ * Screen has not read yet (just after opening the Project) keeps what it was last Sent with.
+ */
+export function liveHandouts(map: MapState, handouts: Handouts, sent: readonly SentHandout[]): SentHandout[] {
+  return (map.pins ?? []).flatMap((pin) => {
+    if (!pin.handout || inTrash(pin.path)) return []
+    const was = sent.find((h) => h.pinId === pin.id)
+    const content = handouts.content.has(pin.id) ? handouts.content.get(pin.id) : was && { html: was.html, images: was.images }
+    return content ? [{ pinId: pin.id, x: pin.x, y: pin.y, width: pin.handout.width, html: content.html, images: [...content.images] }] : []
+  })
+}
+
+/** Revert: each Note Pin back where, and shown as wide as, at the last Send; pins never Sent as Handouts are hidden. */
+export function revertedPins(pins: readonly NotePin[], sent: readonly SentHandout[]): NotePin[] {
+  return pins.map(({ handout: _handout, ...pin }) => {
+    const was = sent.find((h) => h.pinId === pin.id)
+    return was ? { ...pin, x: was.x, y: was.y, handout: { width: was.width } } : pin
+  })
+}

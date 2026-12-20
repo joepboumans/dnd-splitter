@@ -108,6 +108,7 @@ flowchart TB
     dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
+    dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
     dmWindows["NoteWindows<br/>Note windows over the DM Map"]
     dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
     dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[ and / lists)"]
@@ -117,14 +118,15 @@ flowchart TB
     playerMain["main.ts<br/>receives model, renders scene"]
     playerStrip["strip.ts, stripLook.ts, cardFlashes.ts<br/>Turn Order Strip"]
     playerMotion["transition.ts<br/>viewport easing, marker fades, Token glides"]
+    playerHandouts["handouts.ts<br/>Handout cards in HTML over the Map"]
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring"]
+    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring,<br/>Handout card and HTML sanitizer"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
-    session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas<br/>handle their own Commands;<br/>combatViews builds the Combat views"]
+    session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas,<br/>handouts handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
     domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, noteEmbeds, noteTables, notePins"]
   end
@@ -132,6 +134,7 @@ flowchart TB
   dmMain --> dmMap
   dmMain --> dmPins
   dmPins --> dmMap
+  dmPins --> dmHandouts
   dmMain --> dmWindows
   dmWindows --> dmNotes
   dmMain --> dmPanels
@@ -228,7 +231,7 @@ flowchart LR
   files[("Project file / recovery file")]
 
   ui --> dmApi --> invoke --> handlers
-  playerUi -->|mapImage, tokenImage, conditionIcon, ready| invoke
+  playerUi -->|mapImage, tokenImage, conditionIcon, handoutImage, ready| invoke
   handlers -->|"dm:dispatch<br/>(send refused while the Player Screen is Hidden)"| dispatcher
   dispatcher --> prep
   dispatcher -->|send| sent
@@ -247,7 +250,7 @@ flowchart LR
   invoke -->|"app:ready"| handlers
   handlers -->|"on ready: broadcast"| broadcast
 
-  handlers -->|"map:image, token:image, condition:icon"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>BytesResponse"]
+  handlers -->|"map:image, token:image, condition:icon, handout:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>Session.handoutImageBytes()<br/>BytesResponse"]
   bytes --> ui
   bytes --> playerUi
 
@@ -273,10 +276,16 @@ Each kind of command takes its own path:
 | Ping | `ping` | Immediate, through `broadcast`, where players could see a Token there | Neither saved nor undoable; it runs out after 2.5 s. |
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
+| Handout | `showHandout`, `hideHandout` (a Note Pin's card, its width); `setHandoutContent` (what it shows now) | Unchanged until `send`, like prep; its images fetched by `handout:image` | Show and Hide autosaved and undoable; `setHandoutContent` neither. |
 | Notes folder | `setNotesFolder` | Unchanged | Autosaved in the Project; not undoable. |
 | Revert | `revert` | DM Screen matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
 
-`provideMapPixels` and `ping` broadcast models without scheduling an autosave, because neither is Project data. With
+A Handout (#319) is read on the DM Screen: `HandoutOutline` reads each shown pin's Note or image through `notes:read`
+and `notes:read-file` every 1.5 s, renders the Note with its Embeds, cuts it down to plain formatting and hands the
+Session the HTML and image bytes, never paths (`setHandoutContent`); a change since the last Send is an Unsent Change.
+Send copies it into the Map's last Send, saved with the Project; the Player Screen cuts the HTML down again.
+
+`provideMapPixels`, `ping` and `setHandoutContent` broadcast models without scheduling an autosave, because none is Project data. With
 `provideMapPixels` the DM Screen hands the Session a small decoded copy of a Map Piece image so it can sample the
 Backdrop colour.
 
@@ -285,7 +294,7 @@ The three pushes:
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
-| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; `null` means black. | Player Screen via `model:player`. |
+| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; the Handouts come with the last Send; `null` means black. | Player Screen via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
 
 ### Send vs live
@@ -688,6 +697,7 @@ Condition), the Conditions box (saving a new Custom Condition) and choosing a Li
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
   `NoteWindows.tsx` (Note windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`),
+  `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`).
 - **Imports:** core, shared (types), renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 
@@ -697,7 +707,7 @@ The display-only Player Screen: it receives `PlayerScreenModel`, draws it with t
 Effect Markers and Token glides, and draws the Turn Order Strip as HTML. It dispatches no commands.
 
 - **Entrypoints:** `main.ts` (`start()`), with `strip.ts` (`TurnOrderStrip`) and `transition.ts` (`ViewportTransition`,
-  `MarkerFades`, `TokenGlides`, `snapsOnReceive`).
+  `MarkerFades`, `TokenGlides`, `snapsOnReceive`) and `handouts.ts` (the Handout cards, images by `handout:image`).
 - **Imports:** core, renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 
 ### renderer-render (`src/renderer/src/render`)

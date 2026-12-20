@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderNote } from './noteRender'
+import { renderNote, renderNoteWithEmbeds } from './noteRender'
 
 const paths = ['Index.md', 'NPCs/Bob the Barkeep.md', 'NPCs/Gilda.md', 'maps/cave.png']
 
@@ -60,6 +60,13 @@ describe('rendering a Note: Embeds and properties', () => {
   it('says Not found, with Create, for a missing Note', () => {
     expect(renderNote('![[Nobody]]', 'Index.md', paths, { read })).toContain('Not found')
     expect(renderNote('![[Nobody]]', 'Index.md', paths, { read })).toContain('data-create="Nobody.md"')
+  })
+
+  it('leaves a missing Embed out of a Handout, where players could not create it', async () => {
+    const html = await renderNoteWithEmbeds('Intro\n\n![[Nobody]]\n\n![[Gilda]]', 'Index.md', paths, async () => '![[Ghost]] Smith.')
+    expect(html).toContain('Intro')
+    expect(html).toContain('Smith.')
+    expect(html).not.toMatch(/Not found|Nobody|Ghost|data-create/)
   })
 
   it('shows the Note’s own properties as a table at the top', () => {

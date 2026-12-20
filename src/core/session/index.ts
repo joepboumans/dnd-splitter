@@ -59,6 +59,7 @@ import { withRecentSpell } from '../spells'
 import { applyCombat, combatantOfToken, dropCombatantsWithoutTokens } from './combat'
 import { applyAreas, areaById } from './areas'
 import { applyMarkers } from './markers'
+import { applyHandouts, type Handouts, liveHandouts, revertedPins } from './handouts'
 import { applyTokens, playerTokenView, tokenById } from './tokens'
 import {
   anyToken,
@@ -76,6 +77,7 @@ import {
   type ProjectStatBlock,
   type SavedMapLive,
   type SavedState,
+  type SentHandout,
   type SentState,
   type SessionContext,
   statBlockOf,
@@ -120,6 +122,9 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   moveNotePin: { undo: 'openMap' },
   removeNotePin: { undo: 'openMap' },
   moveNotePins: { undo: 'none' },
+  showHandout: { undo: 'openMap' },
+  hideHandout: { undo: 'openMap' },
+  setHandoutContent: { undo: 'none' },
   removeMap: { undo: 'itsMap', endsMarkerDrag: true },
   openMap: { undo: 'none', endsMarkerDrag: true },
   addMapPiece: { undo: 'openMap' },
@@ -293,6 +298,8 @@ export class Session {
   private recentSpells: string[] = []
   /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
   private readonly pings: PingList
+  /** What each shown Note Pin's Handout shows now, and the Handouts' image bytes (#319). */
+  private readonly handouts: Handouts = { content: new Map(), images: new Map() }
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -457,8 +464,8 @@ export class Session {
       markers: map.markers,
       ...(sent.backdrop ? { backdrop: sent.backdrop } : {}),
       tokens: revertedTokens(map.tokens, sent.tokens),
-      // Note Pins are DM-only, like Area names: never an Unsent Change, so Revert keeps them.
-      ...(map.pins ? { pins: map.pins } : {}),
+      // Note Pins are DM-only, like Area names: never an Unsent Change, so Revert keeps them, but their Handouts go back to the last Send.
+      ...(map.pins ? { pins: revertedPins(map.pins, sent.handouts ?? []) } : {}),
       // The tracker is live (ADR-0013), so Revert leaves a Combatant's HP, and the Combat less any Combatant whose Token
       // is gone again. Other Tokens get their HP as Sent (#269).
       tokenHp: revertedHp(map.tokenHp, sent.tokenHp ?? {}, (id) => !!combatantOfToken(this.ctx, id)),
@@ -528,7 +535,9 @@ export class Session {
       conditionIcons[icon] = this.conditionIcons.get(icon)!
       if (target.kind === '5e') state.fiveEIcons[target.condition] = icon
     }
-    return writeProjectFile(state, mapImages, tokenImages, conditionIcons)
+    const handoutImages: Record<string, Uint8Array> = {}
+    for (const id of sents.flatMap((s) => s.handouts ?? []).flatMap((h) => h.images)) handoutImages[id] = this.handouts.images.get(id)!
+    return writeProjectFile(state, mapImages, tokenImages, conditionIcons, handoutImages)
   }
 
   /** Forgets the Undo and Redo history. */
@@ -546,7 +555,7 @@ export class Session {
   }
 
   static load(bytes: Uint8Array, options: SessionOptions = {}): Session {
-    const { state, mapImages, tokenImages, conditionIcons } = readProjectFile<SavedState>(bytes)
+    const { state, mapImages, tokenImages, conditionIcons, handoutImages } = readProjectFile<SavedState>(bytes)
     const session = new Session(options)
     for (const [id, image] of Object.entries(mapImages)) session.mapImages.set(id, { ...readImageInfo(image), bytes: image })
     const sents = Object.values(state.mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
@@ -569,6 +578,7 @@ export class Session {
     session.dmGridOverlay = state.dmGridOverlay
     session.idCounter = state.idCounter
     for (const [id, bytes] of Object.entries(tokenImages)) session.tokenImages.set(id, bytes)
+    for (const [id, bytes] of Object.entries(handoutImages)) session.handouts.images.set(id, bytes)
     for (const [id, statBlock] of Object.entries(state.statBlocks)) session.statBlocks.set(id, statBlock)
     session.recentSpells = [...state.recentSpells]
     // An icon whose image is missing from the file falls back to the built-in icon or the two letters.
@@ -791,6 +801,10 @@ export class Session {
         }
         return {}
       }
+      case 'showHandout':
+      case 'hideHandout':
+      case 'setHandoutContent':
+        return applyHandouts(this.ctx, this.handouts, command)
       case 'reorderMaps': {
         const map = this.mapById(command.mapId)
         if (!Number.isFinite(command.toIndex)) throw new Error('A Map moves to a place in the order')
@@ -1092,7 +1106,17 @@ export class Session {
       ...(this.openMapState.backdrop ? { backdrop: this.openMapState.backdrop } : {}),
       tokens: this.openMapState.tokens,
       tokenHp: this.openMapState.tokenHp,
+      ...this.handoutsIfAny(liveHandouts(this.openMapState, this.handouts, this.view.sent?.handouts ?? [])),
     })
+  }
+
+  private handoutsIfAny(handouts: SentHandout[]): { handouts?: SentHandout[] } {
+    return handouts.length ? { handouts } : {}
+  }
+
+  /** A Sent Handout's image, by id, while players see it (#319). */
+  handoutImageBytes(id: string): Uint8Array | undefined {
+    return this.shownSent()?.handouts?.some((h) => h.images.includes(id)) ? this.handouts.images.get(id) : undefined
   }
 
   /** Where the DM Screen's Player Viewport is, in the shape a Send and the Project file store it. */
@@ -1115,6 +1139,8 @@ export class Session {
     const tokenViews = tokens.map((t) => playerTokenWithMarks(this.ctx, (target) => this.iconOf(target), t, sent.calibration, sent.tokenHp ?? {}))
     return {
       map: this.mapInfo(this.shownMapId!, sent.pieces, sent.calibration),
+      // Shown over Fog: the DM placed it for players to read (#319).
+      handouts: (sent.handouts ?? []).map(({ pinId, ...h }) => ({ id: pinId, ...h, images: [...h.images] })),
       calibration: { ...sent.calibration },
       viewport: viewportView(sent.calibration, sent.viewport, this.display),
       display: { ...this.display, squarePx, scale: squarePx / sent.calibration.pixelsPerSquare },
@@ -1233,6 +1259,7 @@ export class Session {
       playerViewport: false,
       gridOverlay: false,
       backdrop: false,
+      handouts: false,
     }
     if (!this.hasMaps()) return none
     const sent = this.view.sent
@@ -1286,7 +1313,8 @@ export class Session {
     const clearings = !sameJson(sent.clearings ?? [], this.openMapState.clearings ?? [])
     const fogEdge = !sameJson(sent.fogEdge ?? DEFAULT_FOG_EDGE, this.openFogEdge)
     const otherMapShown = this.shownMapId !== this.openMapId
-    const flags = [otherMapShown, clearings, fogEdge, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
+    const handouts = !sameJson(sent.handouts ?? [], liveHandouts(this.openMapState, this.handouts, sent.handouts ?? []))
+    const flags = [handouts, otherMapShown, clearings, fogEdge, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {
       count: areaIds.length + removed + tokenIds.length + removedTokens + flags,
       nothingSent: false,
@@ -1302,6 +1330,7 @@ export class Session {
       playerViewport,
       gridOverlay,
       backdrop,
+      handouts,
     }
   }
 

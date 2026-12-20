@@ -293,6 +293,8 @@ export interface DndSplitterApi {
   tokenImage(imageId: string): Promise<BytesResponse>
   /** An uploaded Condition Icon (128 px WebP), by the id a Token's marks name (ADR-0032). */
   conditionIcon(iconId: string): Promise<BytesResponse>
+  /** An image of a Handout players see (#319), by the id the Player Screen model names. */
+  handoutImage(imageId: string): Promise<BytesResponse>
   // Player Screen
   /** Null means black: nothing has been Sent yet. */
   onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
@@ -358,5 +360,6 @@ export const IPC = {
   mapImage: 'map:image',
   tokenImage: 'token:image',
   conditionIcon: 'condition:icon',
+  handoutImage: 'handout:image',
   ready: 'app:ready',
 } as const

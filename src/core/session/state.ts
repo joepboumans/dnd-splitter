@@ -234,6 +234,18 @@ export interface SentState {
    * (ADR-0013). Unset only before format 20 loads.
    */
   tokenHp?: Record<string, Hp>
+  /** The Handouts players got at that Send (#319); unset: none. */
+  handouts?: SentHandout[]
+}
+
+/** A Handout as Sent: its Note Pin's id, where and how wide, and its content, the images by id (`Session.handoutImages`). */
+export interface SentHandout {
+  pinId: string
+  x: number
+  y: number
+  width: number
+  html: string | null
+  images: string[]
 }
 
 /** A Map's `MapLive` as the Project file stores it. */

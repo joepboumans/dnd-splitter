@@ -17,6 +17,7 @@ const none: UnsentChanges = {
   playerViewport: false,
   gridOverlay: false,
   backdrop: false,
+  handouts: false,
 }
 
 describe('the Send button’s description of Unsent Changes', () => {

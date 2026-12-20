@@ -832,7 +832,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(22)
+    expect(json.formatVersion).toBe(23)
     expect(Object.keys(files)).toContain(`map-images/${session.dmModel().map!.pieces[0].imageId}.png`)
   })
 
@@ -1380,6 +1380,7 @@ describe('Unsent Changes', () => {
       playerViewport: false,
       gridOverlay: false,
       backdrop: false,
+      handouts: false,
     })
   })
 

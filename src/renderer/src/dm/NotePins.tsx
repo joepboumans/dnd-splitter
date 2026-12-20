@@ -1,21 +1,27 @@
-import { FileText, Image as ImageIcon, PanelRight, PictureInPicture2 } from 'lucide-react'
+import { Eye, FileText, Image as ImageIcon, PanelRight, PictureInPicture2 } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { isImagePath } from '../../../core/noteLinks'
 import { pinLabel } from '../../../core/notePins'
 import type { Command, NotePin, Point } from '../../../core/types'
 import { api } from '../api'
+import { HandoutOutline, useHandoutContent } from './HandoutOutline'
 import type { MapView } from './MapView'
 
 /**
  * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Player Screen. Dropping a Note or image
  * from the Notes tree on the Map pins it there; dragging a pin moves it, right-clicking unpins it. A click without a
- * drag calls `onOpen` (a Note window, #318); hovering shows a split button: Open here (`onOpen`) and Open in drawer.
+ * drag calls `onOpen` (a Note window, #318); hovering shows a split button: Open here (`onOpen`) and Open in drawer. A
+ * shown pin's Handout (#319) is drawn as its card's outline.
  */
-export function NotePinsLayer({ view, folder, pins, dispatch, onOpen, onOpenInDrawer }: {
+export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer }: {
   view: MapView | null
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
   pins: NotePin[]
+  /** The Player Viewport's rotation: a Handout reads upright on the Player Display, so its outline here is turned back. */
+  rotation: number
+  /** Map pixels per Square: a Handout is at least 2 Squares wide. */
+  squarePx: number
   dispatch: (command: Command) => unknown
   onOpen: (pin: NotePin) => void
   onOpenInDrawer: (pin: NotePin) => void
@@ -26,6 +32,7 @@ export function NotePinsLayer({ view, folder, pins, dispatch, onOpen, onOpenInDr
   /** The pin being dragged and where it is now, sent as one moveNotePin on release. */
   const [dragging, setDragging] = useState<{ id: string; at: Point } | null>(null)
   const [, setFrame] = useState(0)
+  const handoutContent = useHandoutContent(pins, dispatch)
 
   // A pin's path changes when its Note moves or is deleted, so the list is read again then.
   const pinPaths = pins.map((p) => p.path).join('\n')
@@ -110,6 +117,21 @@ export function NotePinsLayer({ view, folder, pins, dispatch, onOpen, onOpenInDr
   return (
     <div className="note-pins-layer" ref={layer}>
       {view &&
+        pins.map((pin) =>
+          pin.handout && !missingPin(pin, paths) ? (
+            <HandoutOutline
+              key={`handout ${pin.id}`}
+              view={view}
+              pin={pin as NotePin & { handout: { width: number } }}
+              at={dragging?.id === pin.id ? dragging.at : pin}
+              content={handoutContent.get(pin.id)}
+              rotation={rotation}
+              squarePx={squarePx}
+              dispatch={dispatch}
+            />
+          ) : null,
+        )}
+      {view &&
         pins.map((pin) => {
           const s = view.toScreen(dragging?.id === pin.id ? dragging.at : pin)
           const label = pinLabel(pin.path, paths)
@@ -118,10 +140,11 @@ export function NotePinsLayer({ view, folder, pins, dispatch, onOpen, onOpenInDr
           return (
             <div
               key={pin.id}
-              className={`note-pin${missing ? ' missing' : ''}`}
+              className={`note-pin${missing ? ' missing' : ''}${pin.handout ? ' shown' : ''}`}
               style={{ left: s.x, top: s.y }}
               role="button"
               aria-label={`Note Pin ${label}`}
+              aria-description={pin.handout ? 'Shown to players' : undefined}
               title={`${missing ? 'Not found: the Note was deleted' : pin.path}\nClick to open here · Drag to move · Right-click to unpin`}
               onPointerDown={pinDrag(pin)}
               onContextMenu={(e) => {
@@ -132,7 +155,10 @@ export function NotePinsLayer({ view, folder, pins, dispatch, onOpen, onOpenInDr
               <span className="pin-dot">
                 <Icon size={15} />
               </span>
-              <span className="pin-label">{label}</span>
+              <span className="pin-label">
+                {pin.handout && <Eye size={11} aria-hidden />}
+                {label}
+              </span>
               {!missing && (
                 <span className="pin-split" role="group" aria-label="Open">
                   <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in a Note window over the Map" onClick={() => onOpen(pin)}>
@@ -157,3 +183,5 @@ export function NotePinsLayer({ view, folder, pins, dispatch, onOpen, onOpenInDr
     </div>
   )
 }
+
+const missingPin = (pin: NotePin, paths: readonly string[] | null) => pinLabel(pin.path, paths) === 'Not found'
