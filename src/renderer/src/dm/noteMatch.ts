@@ -1,4 +1,5 @@
 import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
+import { isImagePath } from '../../../core/noteLinks'
 
 /** A Note to search: its path in the Notes folder, its headings and, once read, its text. */
 export interface SearchableNote {
@@ -19,7 +20,7 @@ const wordChar = /[\p{L}\p{N}]/u
 
 /**
  * How well `query` fuzzily matches `text`, like Telescope: its letters in order, case ignored; null when they are not
- * all there. Letters in a row and at the start of a word count extra.
+ * all there. Letters in a row and at the start of a word count extra, at the start of the text most.
  * shortcut: tries each place the first letter appears, then takes the leftmost match for the rest; upgrade to a full
  * best-alignment search if text hits rank badly.
  */
@@ -34,7 +35,7 @@ export function fuzzyScore(query: string, text: string): number | null {
     for (const ch of q) {
       const found = t.indexOf(ch, at + 1)
       if (found < 0) return best
-      score += 1 + (found === at + 1 ? 2 : 0) + (found === 0 || !wordChar.test(t[found - 1]) ? 2 : 0)
+      score += 1 + (found === at + 1 ? 2 : 0) + (found === 0 ? 3 : !wordChar.test(t[found - 1]) ? 2 : 0)
       at = found
     }
     if (best === null || score > best) best = score
@@ -62,19 +63,24 @@ export interface LibraryHit {
 }
 export type SearchHit = NoteHit | LibraryHit
 
-/** What a hit is, to label its row: a Note, or the Library item's kind. */
-export const hitKind = (hit: SearchHit): 'Note' | LibraryKind => ('entry' in hit ? hit.entry.kind : 'Note')
+/** What a hit is, to label its row: a Note, an Image in the Notes folder, or the Library item's kind. */
+export const hitKind = (hit: SearchHit): 'Note' | 'Image' | LibraryKind => ('entry' in hit ? hit.entry.kind : isImagePath(hit.path) ? 'Image' : 'Note')
+
+/** Enough hits to pick from; the rest are a few more letters away. */
+const SHOWN = 50
+/** The first 50 hits to list, and how many more there are. */
+export const firstHits = <T>(hits: readonly T[]): { shown: T[]; more: number } => ({ shown: hits.slice(0, SHOWN), more: Math.max(0, hits.length - SHOWN) })
 
 /**
  * The Notes, headings and Library items (by name) that fuzzily match `query`, best first (on a tie: Notes in order, a
- * Note's name before its headings, then the Library); every Note, then every Library item, for an empty query. With `inText`, the
+ * Note's name before its headings, then the Library); nothing for an empty query. With `inText`, the
  * matching lines of each Note's text follow, best first.
  */
 export function searchNotes(query: string, notes: readonly SearchableNote[], inText?: boolean): NoteHit[]
 export function searchNotes(query: string, notes: readonly SearchableNote[], inText: boolean, library: readonly LibraryEntry[]): SearchHit[]
 export function searchNotes(query: string, notes: readonly SearchableNote[], inText = false, library: readonly LibraryEntry[] = []): SearchHit[] {
   const q = query.trim()
-  if (!q) return [...notes.map(({ path }) => ({ path })), ...library.map((entry) => ({ entry }))]
+  if (!q) return []
   const hits: { hit: SearchHit; score: number; order: number }[] = []
   for (const { path, headings } of notes) {
     const name = fuzzyScore(q, nameOf(path))

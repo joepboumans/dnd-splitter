@@ -583,10 +583,19 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 /* The search (Ctrl+Space, #330): floats in the middle of the DM Screen, under the modals (100). */
 .note-search-backdrop { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-start; justify-content: center; padding-top: 18vh; }
 .note-search { display: flex; flex-direction: column; gap: 4px; width: min(640px, 90vw); padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 40px #0008; }
-.note-search input { width: 100%; }
+.note-search h2 { margin: 0; font-size: 16px; }
+.note-search p { margin: 0; }
+/* The Names | Names + text switch sits inside the search box's right end. */
+.note-search-box { display: flex; align-items: center; gap: 4px; background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; padding-right: 3px; }
+.note-search-box:focus-within { border-color: var(--accent); }
+.note-search-box input { flex: 1; border: none; background: transparent; outline: none; }
+.note-search-box .segmented button { padding: 1px 8px; font-size: 12px; }
 .note-search .list { max-height: 45vh; overflow-y: auto; }
-.note-search-kind { display: inline-block; width: 7em; }
-.note-search li { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+/* flex-shrink: 0 keeps rows full height in the scrolling list. */
+.note-search li { cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.note-search-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.note-search-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.note-search-kind { flex: none; font-size: 12px; }
 .note-view { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .note-image { max-width: 100%; }
 /* The Note view's live preview (#298) */

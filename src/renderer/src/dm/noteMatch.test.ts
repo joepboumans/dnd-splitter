@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryEntry } from '../../../core/libraryRefs'
-import { fuzzyScore, headingsOf, hitKind, searchNotes } from './noteMatch'
+import { firstHits, fuzzyScore, headingsOf, hitKind, searchNotes } from './noteMatch'
 
 describe('fuzzyScore', () => {
   it('matches the query letters in order, ignoring case, and rejects the rest', () => {
@@ -12,6 +12,10 @@ describe('fuzzyScore', () => {
   it('ranks letters in a row and at word starts above scattered ones', () => {
     expect(fuzzyScore('bar', 'Barkeep')!).toBeGreaterThan(fuzzyScore('bar', 'bandit lair')!)
     expect(fuzzyScore('tb', 'The Barkeep')!).toBeGreaterThan(fuzzyScore('tb', 'outbreak')!)
+  })
+
+  it('ranks a name starting with the query above one holding it later (#332)', () => {
+    expect(fuzzyScore('Fireball', 'Fireball')!).toBeGreaterThan(fuzzyScore('Fireball', 'Delayed Blast Fireball')!)
   })
 })
 
@@ -35,8 +39,9 @@ describe('searchNotes', () => {
     expect(searchNotes('ambu', notes)).toEqual([{ path: 'Session 1.md', heading: 'The ambush' }])
   })
 
-  it('lists every Note by name for an empty query', () => {
-    expect(searchNotes('', notes)).toEqual([{ path: 'Session 1.md' }, { path: 'NPCs/Bob the Barkeep.md' }])
+  it('finds nothing for an empty query (#332)', () => {
+    expect(searchNotes('', notes)).toEqual([])
+    expect(searchNotes('  ', notes, true)).toEqual([])
   })
 
   it('with text, finds lines inside Notes with their line numbers, after every name and heading hit', () => {
@@ -73,11 +78,26 @@ describe('searchNotes over Notes and the Library', () => {
     expect(searchNotes('fire', notes, false, library)).toEqual([{ entry: fireball }])
   })
 
-  it('lists every Note, then every Library item, for an empty query', () => {
-    expect(searchNotes('', notes, false, library)).toEqual([{ path: 'Goblin camp.md' }, { entry: fireball }, { entry: goblin }])
+  it('finds every Library kind by name (#332)', () => {
+    const every = [
+      { kind: 'Spell', id: 'srd:fireball', name: 'Fireball', spell: {} },
+      { kind: 'Lair Actions', id: 'l', name: 'Fire Lair', lairActions: {} },
+      { kind: 'Condition', id: 'c', name: 'On Fire' },
+      { kind: 'Stat Block', id: 's', name: 'Fire Giant', statBlock: {} },
+    ] as LibraryEntry[]
+    expect(searchNotes('fire', [], false, every).map(hitKind).sort()).toEqual(['Condition', 'Lair Actions', 'Spell', 'Stat Block'])
   })
 
-  it('labels each hit with its kind', () => {
-    expect(searchNotes('', notes, false, library).map(hitKind)).toEqual(['Note', 'Condition', 'Stat Block'])
+  it('labels each hit with its kind, an image in the Notes folder as an Image (#332)', () => {
+    const withImage = [...notes, { path: 'Maps/Goblin camp.jpg', headings: [] }]
+    expect(searchNotes('goblin', withImage, false, library).map(hitKind)).toEqual(['Note', 'Image', 'Stat Block'])
+  })
+})
+
+describe('firstHits', () => {
+  it('keeps the first 50 hits and counts the rest (#332)', () => {
+    const hits = Array.from({ length: 53 }, (_, i) => ({ path: `${i}.md` }))
+    expect(firstHits(hits)).toEqual({ shown: hits.slice(0, 50), more: 3 })
+    expect(firstHits(hits.slice(0, 2))).toEqual({ shown: hits.slice(0, 2), more: 0 })
   })
 })

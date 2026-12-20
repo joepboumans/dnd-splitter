@@ -1,19 +1,18 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
-import { headingsOf, hitKind, searchNotes, type SearchHit, type SearchableNote } from './noteMatch'
+import { firstHits, headingsOf, hitKind, searchNotes, type SearchHit, type SearchableNote } from './noteMatch'
 import { LibraryRefsContext } from './placeEffect'
 import type { NoteTarget } from './noteWindowList'
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
-/** Enough hits to pick from; the rest are a few more letters away. */
-const SHOWN = 50
+const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 /** Names or Names + text, kept between openings. */
 let inTextMode = false
 
 /**
- * The search (Ctrl+Space, #294, #330): a box floating in the middle of the DM Screen, fuzzy over Note names and
+ * Search all (Ctrl+Space, #294, #330, #332): a box floating in the middle of the DM Screen, fuzzy over Note names and
  * headings and the Library's items by name, and with Names + text (Tab, #328) over the Notes' lines too; ↑/↓ to move,
- * Enter to open, Esc or a click outside to close. Notes are listed and read once each time it opens: names are
+ * Enter to open, Esc or a click outside to close. Lists nothing until something is typed, and at most 50 hits. Notes are listed and read once each time it opens: names are
  * searchable at once, headings and text as they come.
  */
 export function QuickSearch({ onPickNote, onClose }: {
@@ -45,9 +44,9 @@ export function QuickSearch({ onPickNote, onClose }: {
     }
   }, [paths])
 
-  const hits = useMemo(() => {
+  const { shown: hits, more } = useMemo(() => {
     const notes = paths.map((path) => read.get(path) ?? { path, headings: [] })
-    return searchNotes(query, notes, inText, library.entries).slice(0, SHOWN)
+    return firstHits(searchNotes(query, notes, inText, library.entries))
   }, [paths, read, query, inText, library.entries])
   const picked = Math.min(at, hits.length - 1)
   const pick = (hit: SearchHit, inDrawer = false) => {
@@ -78,35 +77,39 @@ export function QuickSearch({ onPickNote, onClose }: {
   return (
     // A click outside the box closes it.
     <div className="note-search-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-    <div className="note-search" role="dialog" aria-label="Search">
-      <input
-        autoFocus
-        role="combobox"
-        aria-label="Search Notes and the Library"
-        aria-expanded
-        aria-controls="note-search-hits"
-        aria-activedescendant={picked >= 0 ? `note-search-hit-${picked}` : undefined}
-        placeholder={inText ? 'Search Notes (names, headings and text) and the Library' : 'Search Notes and the Library by name'}
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value)
-          setAt(0)
-        }}
-        onKeyDown={onKeyDown}
-      />
-      <div className="segmented" role="group" aria-label="Search in" title="Tab switches">
-        {([false, true] as const).map((text) => (
-          <button
-            key={String(text)}
-            className={inText === text ? 'active' : ''}
-            aria-pressed={inText === text}
-            // Keeps the cursor in the search box.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setMode(text)}
-          >
-            {text ? 'Names + text' : 'Names'}
-          </button>
-        ))}
+    <div className="note-search" role="dialog" aria-labelledby="note-search-title">
+      <h2 id="note-search-title">Search all</h2>
+      <p className="muted small">Enter opens in a Note window · Shift+Enter in the Notes drawer · Tab switches Names / Names + text</p>
+      <div className="note-search-box">
+        <input
+          autoFocus
+          role="combobox"
+          aria-label="Search Notes and the Library"
+          aria-expanded
+          aria-controls="note-search-hits"
+          aria-activedescendant={picked >= 0 ? `note-search-hit-${picked}` : undefined}
+          placeholder={inText ? 'Note names, headings and text, and the Library' : 'Note names and headings, and the Library'}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setAt(0)
+          }}
+          onKeyDown={onKeyDown}
+        />
+        <div className="segmented" role="group" aria-label="Search in" title="Tab switches">
+          {([false, true] as const).map((text) => (
+            <button
+              key={String(text)}
+              className={inText === text ? 'active' : ''}
+              aria-pressed={inText === text}
+              // Keeps the cursor in the search box.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setMode(text)}
+            >
+              {text ? 'Names + text' : 'Names'}
+            </button>
+          ))}
+        </div>
       </div>
       <ul className="list" role="listbox" id="note-search-hits" aria-label="Found">
         {hits.map((hit, i) => (
@@ -119,21 +122,19 @@ export function QuickSearch({ onPickNote, onClose }: {
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => pick(hit, e.shiftKey)}
           >
+            <span className="note-search-name">{'entry' in hit ? hit.entry.name : nameOf(hit.path)}</span>
+            <span className="note-search-where muted">{'entry' in hit ? '' : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>
             <span className="note-search-kind muted">{hitKind(hit)}</span>
-            {'entry' in hit ? (
-              hit.entry.name
-            ) : (
-              <>
-                {nameOf(hit.path)}
-                {hit.heading !== undefined && <span className="muted"> › {hit.heading}</span>}
-                {hit.line !== undefined && <span className="muted"> :{hit.line} {hit.text}</span>}
-              </>
-            )}
           </li>
         ))}
       </ul>
-      {hits.length === 0 && <p className="muted small">Nothing matches.</p>}
-      <p className="muted small">Enter opens a Note in a Note window, Shift+Enter in the Notes drawer.</p>
+      {!query.trim() ? (
+        <p className="muted small">Type to search Notes, Stat Blocks, Spells, Lair Actions and Conditions</p>
+      ) : hits.length === 0 ? (
+        <p className="muted small">Nothing matches.</p>
+      ) : (
+        more > 0 && <p className="muted small">and {more} more, keep typing</p>
+      )}
     </div>
     </div>
   )

@@ -78,7 +78,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
-      { keys: 'Ctrl+Space', action: 'Search: a box in the middle of the screen over Note names and headings (or their text too, with Names + text) and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Esc or a click outside closes. Works while editing a Note too' },
+      { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with Names + text; Tab switches), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in a Note window, Shift+Enter in the Notes drawer, Esc or a click outside closes. Works while editing a Note too' },
       { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note in a Note window in the middle of the Map (bringing up the one already showing it) / in the Notes drawer, at the line for a text hit. A Library item opens in the Library drawer' },
       { keys: 'Tab (search)', action: 'Switch the search between Names and Names + text (text covers Notes only); the choice is kept for next time' },
       { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM Screen except an open dialog' },

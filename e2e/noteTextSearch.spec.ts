@@ -18,7 +18,7 @@ test('Tab switches the Notes search to Names + text; Shift+Enter opens the Note 
 
       await dm.keyboard.press('Control+Space')
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
-      const box = dm.getByRole('dialog', { name: 'Search', exact: true })
+      const box = dm.getByRole('dialog', { name: 'Search all', exact: true })
       const names = box.getByRole('button', { name: 'Names', exact: true })
       const text = box.getByRole('button', { name: 'Names + text' })
       await expect(names).toHaveAttribute('aria-pressed', 'true')
