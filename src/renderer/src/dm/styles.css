@@ -591,6 +591,10 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-search-box:focus-within { border-color: var(--accent); }
 .note-search-box input { flex: 1; border: none; background: transparent; outline: none; }
 .note-search-box .segmented button { padding: 1px 8px; font-size: 12px; }
+/* A two-way switch (#337): one pill, its halves touching, the active half filled. */
+.segmented.switch { gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: none; }
+.segmented.switch button { border: none; border-radius: 0; background: transparent; }
+.segmented.switch button.active { background: var(--accent); color: var(--accent-ink); }
 .note-search .list { max-height: 45vh; overflow-y: auto; }
 /* flex-shrink: 0 keeps rows full height in the scrolling list. */
 .note-search li { cursor: pointer; white-space: nowrap; flex-shrink: 0; }
@@ -627,7 +631,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .cm-lp-link { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .cm-lp-missing { color: var(--muted); text-decoration: underline dotted; cursor: text; }
 .cm-lp-external { text-decoration: underline dotted; }
-.cm-lp-image { display: block; max-width: 100%; border-radius: 6px; margin: 6px 0; }
+.cm-lp-image, .cm-lp-embed-image img { display: block; max-width: 100%; border-radius: 6px; margin: 6px 0; }
 .cm-lp-quote { border-left: 3px solid var(--line); padding-left: 14px !important; color: var(--muted); font-style: italic; }
 .cm-lp-callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 0 12px !important; }
 .cm-lp-callout-title { font-weight: 700; color: var(--accent); padding-top: 6px !important; }

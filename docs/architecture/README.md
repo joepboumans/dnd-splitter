@@ -109,7 +109,7 @@ flowchart TB
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
-    dmWindows["NoteWindows<br/>Note windows over the DM Map"]
+    dmWindows["NoteWindows<br/>Note windows over the DM Map:<br/>a Note, or a Library item (#337)"]
     dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
     dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
@@ -137,6 +137,7 @@ flowchart TB
   dmPins --> dmHandouts
   dmMain --> dmWindows
   dmWindows --> dmNotes
+  dmWindows -- "Library item cards and editors" --> dmPanels
   dmMain --> dmPanels
   dmPanels --> dmNotes
   dmMain --> rendererApi
@@ -703,7 +704,8 @@ Condition), the Conditions box (saving a new Custom Condition) and choosing a Li
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
-  `NoteWindows.tsx` (Note windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`),
+  `NoteWindows.tsx` (Note windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`; or
+  one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`),
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`).
 - **Imports:** core, shared (types), renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.

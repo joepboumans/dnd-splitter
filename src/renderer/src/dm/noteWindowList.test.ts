@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { back, currentNote, forward, openInHistory } from './noteHistory'
-import { closeNoteWindow, focusNoteWindow, moveInNoteWindows, openNoteWindow, stepNoteWindow, topNoteWindow, type NoteWindow } from './noteWindowList'
+import { closeNoteWindow, focusNoteWindow, moveInNoteWindows, openLibraryWindow, openNoteWindow, stepNoteWindow, topNoteWindow, type NoteWindow } from './noteWindowList'
 
 const at = { x: 10, y: 20 }
 const open = (...paths: string[]) => paths.reduce<NoteWindow[]>((ws, p) => openNoteWindow(ws, p, at), [])
@@ -52,4 +52,16 @@ describe('the Note windows', () => {
     expect(openNoteWindow(ws, 'Cave.md', at, { line: 12 })[0].heading).toEqual({ line: 12 })
   })
 
+  it('opens one window per Library item beside the Note windows, and keeps it when Notes move', () => {
+    const goblin = { kind: 'Stat Block', id: 'g1' } as const
+    let ws = openLibraryWindow(open('Cave.md'), goblin, at)
+    ws = openLibraryWindow(ws, { kind: 'Spell', id: 'g1' }, at)
+    expect(ws.map((w) => w.item ?? currentNote(w.history))).toEqual(['Cave.md', goblin, { kind: 'Spell', id: 'g1' }])
+    ws = openLibraryWindow(ws, goblin, { x: 500, y: 500 })
+    expect(ws).toHaveLength(3)
+    expect(ws[1].at).toEqual(at)
+    expect(topNoteWindow(ws)!.item).toEqual(goblin)
+    expect(openNoteWindow(ws, 'Cave.md', at)).toHaveLength(3)
+    expect(moveInNoteWindows(ws, 'Cave.md', '.trash/Cave.md').map((w) => w.item?.kind)).toEqual(['Stat Block', 'Spell'])
+  })
 })

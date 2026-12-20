@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
 
-test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note in a Note window, Shift+Enter in the drawer, a Spell in the Library (#330)', async () => {
+test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note in a Note window, Shift+Enter in the drawer, a Spell in the Library with Shift+Enter (#330, #337)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-search-e2e-'))
   mkdirSync(join(folder, 'NPCs'))
   writeFileSync(join(folder, 'Session 1.md'), '# Session 1\n\n## The ambush at the bridge\n\nGoblins.\n')
@@ -42,13 +42,13 @@ test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note
       await search.press('Shift+Enter')
       await expect(drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('Session 1')
 
-      // A Library item, labelled with its kind, opens in the Library drawer.
+      // A Library item, labelled with its kind, opens in the Library drawer with Shift+Enter.
       await dm.keyboard.press('Control+Space')
       await search.pressSequentially('searing')
       const spell = dm.getByRole('option', { selected: true })
       await expect(spell).toContainText('Spell')
       await expect(spell).toContainText('Searing Fan')
-      await search.press('Enter')
+      await search.press('Shift+Enter')
       const library = dm.getByRole('complementary', { name: 'Library' })
       await expect(library.locator('.library-spell-list li.selected')).toContainText('Searing Fan')
 

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
 
-test('Tab switches the Notes search to Names + text; Shift+Enter opens the Note in the drawer at the matching line', async () => {
+test('Tab switches the Notes search to All text; Shift+Enter opens the Note in the drawer at the matching line', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-text-search-e2e-'))
   const filler = Array.from({ length: 150 }, (_, i) => `Filler line ${i + 1}.`)
   writeFileSync(join(folder, 'Session 1.md'), ['# Session 1', ...filler, 'The owlbear sleeps in the cellar.', ...filler].join('\n'))
@@ -19,8 +19,8 @@ test('Tab switches the Notes search to Names + text; Shift+Enter opens the Note 
       await dm.keyboard.press('Control+Space')
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
       const box = dm.getByRole('dialog', { name: 'Search all', exact: true })
-      const names = box.getByRole('button', { name: 'Names', exact: true })
-      const text = box.getByRole('button', { name: 'Names + text' })
+      const names = box.getByRole('button', { name: 'Headings', exact: true })
+      const text = box.getByRole('button', { name: 'All text', exact: true })
       await expect(names).toHaveAttribute('aria-pressed', 'true')
       await search.pressSequentially('owlbear')
       await expect(dm.getByRole('option')).toHaveCount(0)

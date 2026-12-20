@@ -1,12 +1,22 @@
-import { ArrowLeft, ArrowRight, GripHorizontal, PanelRight, Save, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
+import { ArrowLeft, ArrowRight, GripHorizontal, PanelRight, Pencil, Save, X } from 'lucide-react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
+import { spellCatalogue } from '../../../core/areaEffects'
+import { libraryEntries } from '../../../core/libraryRefs'
 import { isImagePath } from '../../../core/noteLinks'
 import { noteName } from '../../../core/notePins'
+import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { DescriptionField } from './LibraryConditionsTab'
+import { StatBlockDetails } from './LibraryDrawer'
+import { LairActionList, LairActionsEditor } from './LibraryLairActionsTab'
+import { SpellDetails } from './LibrarySpellsTab'
+import { LibraryRefsContext } from './placeEffect'
+import { SpellEditor } from './SpellEditor'
+import { StatBlockEditor } from './StatBlockEditor'
 import type { Ask } from './dialogs'
 import { back, currentNote, forward, openInHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
-import { closeNoteWindow, focusNoteWindow, openNoteWindow, stepNoteWindow, type NoteWindow, type NoteTarget } from './noteWindowList'
+import { closeNoteWindow, focusNoteWindow, openNoteWindow, stepNoteWindow, type LibraryItem, type NoteWindow, type NoteTarget } from './noteWindowList'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
@@ -38,13 +48,34 @@ export function useNoteWindows(ask: Ask) {
   return { windows, setWindows, dirty, leave, closeNote }
 }
 
+/** Moves a Note window by its header, from a pointer down there. */
+function dragWindow(e: ReactPointerEvent, win: NoteWindow, setWindows: Dispatch<SetStateAction<NoteWindow[]>>) {
+  if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
+  const el = e.currentTarget as HTMLElement
+  el.setPointerCapture(e.pointerId)
+  const dx = e.clientX - win.at.x
+  const dy = e.clientY - win.at.y
+  const move = (ev: PointerEvent) => setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, at: { x: ev.clientX - dx, y: ev.clientY - dy } } : w)))
+  // Fired after pointerup and pointercancel alike, since the header holds the pointer.
+  const end = () => {
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('lostpointercapture', end)
+  }
+  el.addEventListener('pointermove', move)
+  el.addEventListener('lostpointercapture', end)
+}
+
 /**
  * The Note windows floating over the DM Map: each shows one Note with the drawer's live view, moves by its header,
  * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in a new one.
- * DM-only and never saved with the Project.
+ * Or one Library item (#337), its card and the Library drawer's editor. DM-only and never saved with the Project.
  */
-export function NoteWindows({ state, folder, ask, onOpenInDrawer, onError, onFilesAdded, headerActions }: {
+export function NoteWindows({ state, folder, library, onLibraryChange, ask, onOpenInDrawer, onError, onFilesAdded, headerActions }: {
   state: ReturnType<typeof useNoteWindows>
+  /** The Library, for the windows showing its items. */
+  library: LibraryView | null
+  /** The Library after an item was changed in a window. */
+  onLibraryChange: (library: LibraryView) => void
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
   ask: Ask
@@ -62,11 +93,14 @@ export function NoteWindows({ state, folder, ask, onOpenInDrawer, onError, onFil
     const r = await api.listNotes()
     setPaths(r.ok ? r.value.filter((e) => !e.folder).map((e) => e.path) : [])
   }, [])
-  const open = windows.length > 0
+  const open = windows.some((w) => !w.item)
   useEffect(() => void (open && refresh()), [open, folder, refresh])
   return (
     <div className="note-windows">
-      {windows.map((w) => (
+      {windows.map((w) =>
+        w.item ? (
+          <LibraryWindowBox key={w.id} win={w} item={w.item} library={library} ask={ask} setWindows={setWindows} unsaved={dirty.current} onLibraryChange={onLibraryChange} />
+        ) : (
         <NoteWindowBox
           key={w.id}
           win={w}
@@ -81,7 +115,8 @@ export function NoteWindows({ state, folder, ask, onOpenInDrawer, onError, onFil
           onFilesAdded={onFilesAdded}
           headerActions={headerActions}
         />
-      ))}
+        ),
+      )}
     </div>
   )
 }
@@ -124,22 +159,6 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   const name = noteName(current)
   const onEditorFocus = useLastNoteEditor(save)
 
-  const drag = (e: ReactPointerEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
-    const el = e.currentTarget as HTMLElement
-    el.setPointerCapture(e.pointerId)
-    const dx = e.clientX - win.at.x
-    const dy = e.clientY - win.at.y
-    const move = (ev: PointerEvent) => setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, at: { x: ev.clientX - dx, y: ev.clientY - dy } } : w)))
-    // Fired after pointerup and pointercancel alike, since the header holds the pointer.
-    const end = () => {
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('lostpointercapture', end)
-    }
-    el.addEventListener('pointermove', move)
-    el.addEventListener('lostpointercapture', end)
-  }
-
   return (
     <section
       ref={box}
@@ -150,7 +169,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
       onPointerDownCapture={() => setWindows((ws) => focusNoteWindow(ws, win.id))}
       {...historyInput}
     >
-      <div className="notes-header" title="Drag to move" onPointerDown={drag}>
+      <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>
         <GripHorizontal size={16} className="muted" />
         <button className="icon" aria-label="Back" disabled={win.history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
           <ArrowLeft size={16} />
@@ -205,6 +224,124 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
             />
           )
         )}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * A Note window showing one Library item (#337): its card as the Library drawer shows it, and Edit for the drawer's
+ * own editor; Save writes to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card.
+ */
+function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibraryChange }: {
+  win: NoteWindow
+  item: LibraryItem
+  library: LibraryView | null
+  ask: Ask
+  setWindows: Dispatch<SetStateAction<NoteWindow[]>>
+  unsaved: Set<number>
+  onLibraryChange: (library: LibraryView) => void
+}) {
+  const refs = useContext(LibraryRefsContext)
+  const entry = useMemo(() => library && libraryEntries(library).find((e) => e.kind === item.kind && e.id === item.id), [library, item])
+  const [editing, setEditing] = useState(false)
+  // shortcut: an edit counts once a field was typed in; buttons alone (add or move an action) do not, upgrade if the editors report their own dirty state.
+  const [touched, setTouched] = useState(false)
+  const dirty = editing && touched
+  useEffect(() => {
+    if (!dirty) return
+    unsaved.add(win.id)
+    return () => void unsaved.delete(win.id)
+  }, [dirty, unsaved, win.id])
+  const leave = async () => !dirty || !!(await ask(`This ${item.kind} has edits you have not saved. Leave it without saving?`, 'Leave without saving'))
+  const back = () => (setEditing(false), setTouched(false))
+  const close = async () => (await leave()) && setWindows((ws) => closeNoteWindow(ws, win.id))
+  /** After a Save: the Library changed, and the item may have a new id (a built-in Spell saved as a Library copy). */
+  const saved = (changed: LibraryView, id: string) => {
+    onLibraryChange(changed)
+    setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, item: { kind: item.kind, id } } : w)))
+    back()
+  }
+  const name = entry?.name ?? item.id
+  const edit = () => setEditing(true)
+
+  let body: ReactNode = <p className="muted small">Not in the Library any more.</p>
+  if (library && entry?.kind === 'Stat Block') {
+    const statBlock = library.statBlocks.find((s) => s.id === item.id)!
+    body = editing ? <StatBlockEditor statBlock={statBlock} library={library} onLibraryChange={onLibraryChange} onSaved={saved} onCancel={back} /> : <StatBlockDetails statBlock={statBlock} warning={null} onEdit={edit} />
+  } else if (library && entry?.kind === 'Spell') {
+    const spell = spellCatalogue(library.spells).find((s) => s.id === item.id)!
+    body = editing ? <SpellEditor spell={spell} builtIn={spell.kind === 'srd'} onSaved={saved} onCancel={back} /> : <SpellDetails spell={spell} onEdit={edit} />
+  } else if (entry?.kind === 'Lair Actions') {
+    body = editing ? (
+      <LairActionsEditor entry={entry.lairActions} onSaved={(changed) => saved(changed, item.id)} onCancel={back} />
+    ) : (
+      <div className="library-details">
+        <div className="row">
+          <button onClick={edit} aria-label={`Edit ${name}`} title="Edit these Lair Actions">
+            <Pencil size={14} /> Edit
+          </button>
+        </div>
+        <h3>{name}</h3>
+        <LairActionList actions={entry.lairActions.actions} />
+      </div>
+    )
+  } else if (library && entry?.kind === 'Condition') {
+    const custom = library.customConditions.find((c) => c.name === item.id)
+    body = (
+      <div className="library-details" aria-label={`${name} Condition`}>
+        {custom && (
+          <div className="row">
+            {editing ? (
+              <>
+                <DescriptionField condition={custom} onSaved={(r) => r.ok && onLibraryChange(r.library)} />
+                <button onClick={back}>Done</button>
+              </>
+            ) : (
+              <button onClick={edit} aria-label={`Edit ${name}`} title="Edit its description">
+                <Pencil size={14} /> Edit
+              </button>
+            )}
+          </div>
+        )}
+        <h3>{name}</h3>
+        <p className="small">{custom ? custom.description || 'A Custom Condition.' : 'A 5e condition.'}</p>
+      </div>
+    )
+  }
+
+  return (
+    <section
+      className="note-window"
+      role="dialog"
+      aria-label={`Note window ${name}`}
+      style={{ left: win.at.x, top: win.at.y, zIndex: win.z }}
+      onPointerDownCapture={() => setWindows((ws) => focusNoteWindow(ws, win.id))}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !editing) return
+        e.stopPropagation()
+        void leave().then((ok) => ok && back())
+      }}
+    >
+      <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>
+        <GripHorizontal size={16} className="muted" />
+        <strong className="note-window-title" title={`${name} (${item.kind})`}>
+          {name}
+          {dirty && ' •'}
+        </strong>
+        <span className="muted small">{item.kind}</span>
+        <span className="notes-header-fill" />
+        {entry && (
+          <button className="icon" aria-label="Open in drawer" title="Open in the Library drawer" onClick={() => refs.open(entry, true)}>
+            <PanelRight size={16} />
+          </button>
+        )}
+        <button className="icon" aria-label="Close" title="Close" onClick={() => void close()}>
+          <X size={16} />
+        </button>
+      </div>
+      <div className="note-window-body" onInput={() => item.kind !== 'Condition' && setTouched(true)}>
+        {body}
       </div>
     </section>
   )

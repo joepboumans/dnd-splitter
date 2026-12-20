@@ -52,6 +52,7 @@ export function LibraryDrawer({
   placingId,
   width,
   reveal,
+  shared,
 }: {
   onClose: () => void
   tab: LibraryTab
@@ -76,8 +77,11 @@ export function LibraryDrawer({
   width: number
   /** An item a Library reference opened (#327), shown on its tab; a new object each time. */
   reveal?: { kind: string; id: string; name: string } | null
+  /** The Library as last changed anywhere, such as in a Note window (#337), shown at once. */
+  shared?: LibraryView | null
 }) {
   const [library, setLibrary] = useState<LibraryView | null>(null)
+  useEffect(() => void (shared && setLibrary(shared)), [shared])
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -332,7 +336,8 @@ function imageWarning(statBlock: LibraryStatBlockView, failure: string | undefin
   return null
 }
 
-function StatBlockDetails({
+/** A Stat Block's card with Edit (and Duplicate and Delete in the drawer); a Note window (#337) shows it too. */
+export function StatBlockDetails({
   statBlock,
   warning,
   onEdit,
@@ -342,8 +347,8 @@ function StatBlockDetails({
   statBlock: LibraryStatBlockView
   warning: string | null
   onEdit: () => void
-  onDuplicate: () => void
-  onDelete: () => void
+  onDuplicate?: () => void
+  onDelete?: () => void
 }) {
   const imageUrl = useTokenImageUrl(statBlock)
   return (
@@ -352,10 +357,12 @@ function StatBlockDetails({
         <button onClick={onEdit} aria-label={`Edit ${statBlock.name}`} title="Edit this Stat Block">
           <Pencil size={14} /> Edit
         </button>
-        <button onClick={onDuplicate} aria-label={`Duplicate ${statBlock.name}`} title="Add a copy to make a variant">
-          <Copy size={14} /> Duplicate
-        </button>
-        <ConfirmDeleteButton key={statBlock.id} name={statBlock.name} title="Remove it from the Library; Tokens already placed keep their own copy" onDelete={onDelete} />
+        {onDuplicate && (
+          <button onClick={onDuplicate} aria-label={`Duplicate ${statBlock.name}`} title="Add a copy to make a variant">
+            <Copy size={14} /> Duplicate
+          </button>
+        )}
+        {onDelete && <ConfirmDeleteButton key={statBlock.id} name={statBlock.name} title="Remove it from the Library; Tokens already placed keep their own copy" onDelete={onDelete} />}
       </div>
       <StatBlockView statBlock={statBlock} imageUrl={imageUrl} />
       {warning && <p className="small error">{warning}</p>}

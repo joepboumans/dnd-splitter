@@ -75,13 +75,7 @@ export function LibraryLairActionsTab({
         <strong className="name">{entry.name}</strong>
         {editable && <LairActionsEntryButtons name={entry.name} onEdit={() => setEditing(entry.id)} onDelete={() => void api.library({ type: 'deleteLairActions', id: entry.id }).then((r) => (r.ok ? onChanged(r.library) : onError(r.error)))} />}
       </div>
-      <ul className="list compact">
-        {entry.actions.map((a, i) => (
-          <li key={i} className="small">
-            <strong>{a.name}.</strong> {a.text}
-          </li>
-        ))}
-      </ul>
+      <LairActionList actions={entry.actions} />
     </li>
   )
 
@@ -137,8 +131,21 @@ function LairActionsEntryButtons({ name, onEdit, onDelete }: { name: string; onE
   )
 }
 
+/** The actions of a Lair Actions entry, as its card shows them (here and in a Note window, #337). */
+export function LairActionList({ actions }: { actions: readonly Action[] }) {
+  return (
+    <ul className="list compact">
+      {actions.map((a, i) => (
+        <li key={i} className="small">
+          <strong>{a.name}.</strong> {a.text}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Makes or edits Lair Actions: the name, and actions added, edited, removed and reordered. */
-function LairActionsEditor({ entry, onSaved, onCancel }: { entry: LairActions | null; onSaved: (library: LibraryView) => void; onCancel: () => void }) {
+export function LairActionsEditor({ entry, onSaved, onCancel }: { entry: LairActions | null; onSaved: (library: LibraryView) => void; onCancel: () => void }) {
   const [name, setName] = useState(entry?.name ?? '')
   const [actions, setActions] = useState<Action[]>(entry?.actions ?? [{ name: '', text: '' }])
   const [saveError, setSaveError] = useState<string | null>(null)

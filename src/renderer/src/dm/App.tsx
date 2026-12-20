@@ -42,7 +42,7 @@ import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
-import { NOTE_WINDOW_ROOM, moveInNoteWindows, openNoteWindow, type NoteTarget } from './noteWindowList'
+import { NOTE_WINDOW_ROOM, moveInNoteWindows, openLibraryWindow, openNoteWindow, type NoteTarget } from './noteWindowList'
 import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
@@ -79,9 +79,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
-      { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with Names + text; Tab switches), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in a Note window, Shift+Enter in the Notes drawer, Esc or a click outside closes. Works while editing a Note too' },
-      { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note in a Note window in the middle of the Map (bringing up the one already showing it) / in the Notes drawer, at the line for a text hit. A Library item opens in the Library drawer' },
-      { keys: 'Tab (search)', action: 'Switch the search between Names and Names + text (text covers Notes only); the choice is kept for next time' },
+      { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in a floating window (a Note window), Shift+Enter in the panel (the Notes or Library drawer), Esc or a click outside closes. Works while editing a Note too' },
+      { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note or Library item in a Note window in the middle of the Map (bringing up the one already showing it) / in the Notes drawer, at the line for a text hit, or the Library drawer for a Library item' },
+      { keys: 'Tab (search)', action: 'Switch the search between Headings and All text (text covers Notes only); the choice is kept for next time' },
       { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM Screen except an open dialog' },
       { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
       { keys: 'Type [[@ or ![[@ (Notes drawer)', action: 'Pick a Stat Block, Spell, Lair Actions or Condition from the Library (each row says which); Enter writes [[@Name]], or [[@Name (Kind)]] when two share a name. /library in the / menu does the same. Clicking [[@Goblin]] in Obsidian makes an empty Note named @Goblin, as Obsidian does not know the Library' },
@@ -96,12 +96,13 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Image ▾ › Add file… or /file (Notes drawer)', action: 'Pick files on the computer, for when dropping or pasting can\'t reach the app (WSL): copied next to the Note and linked at the cursor, like a drop' },
       { keys: 'Right-click › Add files here… (Notes tree)', action: 'Pick files on the computer and copy them into that folder; Ctrl+Z in the tree takes them back' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
-      { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in the Library. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
+      { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in a Note window in the middle of the Map. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
       { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
       { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in a Note window beside the pin (or bring its window to the front) / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (a Note window over the Map), the eye (Show to players / Hide, after Send, like the Note window\'s) and Open in drawer (the Notes drawer). Show and Open in drawer close the Note\'s window, so it is not open twice' },
       { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Open in drawer and Show to players close the window, asking first when it has unsaved edits. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
+      { keys: 'Edit / Save / Cancel or Esc (Note window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits asks first; Open in drawer shows it in the Library drawer' },
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
       { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image on the Player Screen as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Show HP and AC (shown card on the Map)', action: 'Next to Hide on a shown card whose Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
@@ -432,15 +433,18 @@ export function App() {
     },
     [mapView, setNoteWindows],
   )
+  /** Where a Note window opens in the middle of the Map. */
+  const middleOfMap = useCallback(() => {
+    const host = hostRef.current
+    return { x: Math.max(8, ((host?.clientWidth ?? 800) - NOTE_WINDOW_ROOM.width) / 2), y: Math.max(8, ((host?.clientHeight ?? 600) - NOTE_WINDOW_ROOM.height) / 2) }
+  }, [])
   /** Opens a Note the search found: in a Note window in the middle of the Map, or in the Notes drawer. */
   const openSearchedNote = useCallback(
     (path: string, at: NoteTarget | undefined, inDrawer: boolean) => {
       if (inDrawer) return void openNote(path).then((ok) => ok && setNotesScrollTo(at ?? null))
-      const host = hostRef.current
-      const middle = { x: Math.max(8, ((host?.clientWidth ?? 800) - NOTE_WINDOW_ROOM.width) / 2), y: Math.max(8, ((host?.clientHeight ?? 600) - NOTE_WINDOW_ROOM.height) / 2) }
-      setNoteWindows((ws) => openNoteWindow(ws, path, middle, at && ('line' in at ? at : at.name)))
+      setNoteWindows((ws) => openNoteWindow(ws, path, middleOfMap(), at && ('line' in at ? at : at.name)))
     },
-    [openNote, setNoteWindows],
+    [openNote, setNoteWindows, middleOfMap],
   )
   const statusRef = useRef(status)
   statusRef.current = status
@@ -614,13 +618,14 @@ export function App() {
   const libraryRefs = useMemo<LibraryRefs>(
     () => ({
       entries: library ? libraryEntries(library) : [],
-      open: (entry) => {
+      open: (entry, inDrawer) => {
+        if (!inDrawer) return setNoteWindows((ws) => openLibraryWindow(ws, { kind: entry.kind, id: entry.id }, middleOfMap()))
         setLibraryTab(LIBRARY_TAB[entry.kind])
         setRevealed({ ...entry })
         if (drawerRef.current !== 'library') void toggleDrawer('library')
       },
     }),
-    [library, toggleDrawer],
+    [library, toggleDrawer, setNoteWindows, middleOfMap],
   )
   // Leaving the Place Token tool drops the picked Stat Block.
   useEffect(() => {
@@ -971,7 +976,7 @@ export function App() {
           )}
           <div className="map-host" ref={hostRef}>
             {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
-            {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
+            {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
               {model?.combat && (
@@ -1056,6 +1061,7 @@ export function App() {
                 onPlace={(s) => void placeFromLibrary(s)}
                 placingId={placing?.statBlock.id ?? null}
                 reveal={revealed}
+                shared={library}
                 width={panelWidths.libraryDrawer}
               />
           )}
