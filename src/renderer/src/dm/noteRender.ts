@@ -27,7 +27,7 @@ function linkHtml(resolved: string | null, heading: string | undefined, html: st
   return `<a href="#" data-note="${escape(resolved)}"${heading ? ` data-heading="${escape(heading)}"` : ''}>${html}</a>`
 }
 
-const imageHtml = (path: string, alt: string) => `<img data-file="${escape(path)}" alt="${escape(alt)}">`
+export const imageHtml = (path: string, alt: string) => `<img data-file="${escape(path)}" alt="${escape(alt)}">`
 
 /** Reads Notes for Embeds: the text, null when it cannot be read, undefined while it loads. */
 export interface EmbedSource {

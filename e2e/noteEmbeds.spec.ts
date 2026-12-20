@@ -48,10 +48,10 @@ test('Embeds show an item Note framed and stay live; resting on a link shows a L
       await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
       await expect(embeds.nth(0)).toContainText('A sword of living flame.')
 
-      // Clicking the frame shows the ![[…]] written there, to change it.
+      // Clicking the frame shows the ![[…]] written there, to change it, with the frame still under it (#336).
       await embeds.nth(1).getByText('Forged by fire giants.').click()
       await expect(editor).toContainText('![[Flame Tongue#Lore]]')
-      await expect(embeds).toHaveCount(2)
+      await expect(embeds).toHaveCount(3)
       await editor.blur()
 
       // Create makes the missing Note next to this one and opens it.
