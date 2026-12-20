@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowRight, ExternalLink, PanelRight, PictureInPicture2, Pin, Presentation, Save, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { clampFloat, docksOnDrop, firstFloat, type FloatRect, type NotesPane } from '../../../shared/notesPane'
+import { ArrowLeft, ArrowRight, ExternalLink, GripHorizontal, PanelRight, PictureInPicture2, Pin, Presentation, Save, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { NotesPane } from '../../../shared/notesPane'
 import { isImagePath } from '../../../core/noteLinks'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
@@ -10,6 +10,8 @@ import { NoteSearch } from './NoteSearch'
 import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
 import { NotesTree } from './NotesTree'
+import { useFloatingDrawer } from './useFloatingDrawer'
+import { useHistoryInput } from './useHistoryInput'
 
 export interface NoteNavigation {
   history: NoteHistory
@@ -41,8 +43,6 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
   const setDirty = useCallback((d: boolean) => void (dirty.current = d), [])
   return { history, navigate, replace: setHistory, setDirty, leave }
 }
-
-const windowSize = () => ({ width: window.innerWidth, height: window.innerHeight })
 
 /**
  * The Notes drawer (#272) over the Project's Notes folder: docked as a wide pane in place of the right panel, or
@@ -168,54 +168,9 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
   }
 
   const [showTree, setShowTree] = useState(true)
-  const [dockHint, setDockHint] = useState(false)
   const box = useRef<HTMLElement>(null)
-  const floating = pane.floating && pane.float !== null
-  // shortcut: clamped when drawn, not on every window resize; a resize redraws soon enough through other state.
-  const float = pane.float && clampFloat(pane.float, windowSize())
-  const latest = useRef({ pane, onPane })
-  latest.current = { pane, onPane }
-  // CSS resize does the corner: follow the size it lands on, and keep it once the DM stops dragging.
-  useEffect(() => {
-    const el = box.current
-    if (!floating || !el) return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const observer = new ResizeObserver(() => {
-      const { pane, onPane } = latest.current
-      if (!pane.float || (el.offsetWidth === pane.float.w && el.offsetHeight === pane.float.h)) return
-      const next = { ...pane, float: { ...pane.float, w: el.offsetWidth, h: el.offsetHeight } }
-      onPane(next)
-      clearTimeout(timer)
-      timer = setTimeout(() => onPane(next, true), 300)
-    })
-    observer.observe(el)
-    return () => {
-      observer.disconnect()
-      clearTimeout(timer)
-    }
-  }, [floating])
-  /** Dragging the floating window by its toolbar: where the pointer grabbed it, and where it is now. */
-  const drag = useRef<{ dx: number; dy: number; at: FloatRect } | null>(null)
-  const grab = (e: PointerEvent) => {
-    if (!floating || !float || e.button !== 0 || (e.target as HTMLElement).closest('button, input, a')) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { dx: e.clientX - float.x, dy: e.clientY - float.y, at: float }
-  }
-  const moveTo = (e: PointerEvent) => {
-    const d = drag.current
-    if (!d) return
-    d.at = clampFloat({ ...d.at, x: e.clientX - d.dx, y: e.clientY - d.dy }, windowSize())
-    setDockHint(docksOnDrop(e.clientX, window.innerWidth))
-    onPane({ floating: true, float: d.at })
-  }
-  const drop = (e: PointerEvent) => {
-    const d = drag.current
-    if (!d) return
-    drag.current = null
-    setDockHint(false)
-    onPane({ floating: !docksOnDrop(e.clientX, window.innerWidth), float: d.at }, true)
-  }
-  const popOut = () => onPane({ floating: true, float: clampFloat(pane.float ?? firstFloat(windowSize()), windowSize()) }, true)
+  const { floating, float, dockHint, header, popOut, dock } = useFloatingDrawer(box, pane, onPane)
+  const historyInput = useHistoryInput(box, navigate)
 
   return (
     <>
@@ -229,7 +184,25 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
         className={`notes-drawer ${floating ? 'floating' : 'docked'}`}
         aria-label="Notes"
         style={floating && float ? { left: float.x, top: float.y, width: float.w, height: float.h } : { width }}
+        {...historyInput}
       >
+        <div className="notes-header" title={floating ? 'Drag to move. Drop on the right edge to dock' : 'Drag out over the Map to pop out'} {...header}>
+          <GripHorizontal size={16} className="muted" />
+          <strong>Notes</strong>
+          <span className="notes-header-fill" />
+          {floating ? (
+            <button className="small" title={'Dock to the right side\nOr drag this bar to the right edge'} onClick={dock}>
+              <PanelRight size={14} /> Dock
+            </button>
+          ) : (
+            <button className="small" title={'Pop out over the Map\nOr drag this bar out over the Map'} onClick={popOut}>
+              <PictureInPicture2 size={14} /> Pop out
+            </button>
+          )}
+          <button className="icon" onClick={onClose} title="Close the Notes" aria-label="Close Notes">
+            <X size={16} />
+          </button>
+        </div>
         {!listError && (
           <NotesTree
             folder={folder}
@@ -253,11 +226,11 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
           />
         )}
         <div className="notes-main">
-          <div className="notes-toolbar" onPointerDown={grab} onPointerMove={moveTo} onPointerUp={drop} onLostPointerCapture={drop}>
-            <button className="icon" aria-label="Back" disabled={history.at <= 0} title="Back" onClick={() => void navigate(back)}>
+          <div className="notes-toolbar">
+            <button className="icon" aria-label="Back" disabled={history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
               <ArrowLeft size={16} />
             </button>
-            <button className="icon" aria-label="Forward" disabled={history.at >= history.paths.length - 1} title="Forward" onClick={() => void navigate(forward)}>
+            <button className="icon" aria-label="Forward" disabled={history.at >= history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
               <ArrowRight size={16} />
             </button>
             <span className="notes-crumb" title={current ?? undefined}>
@@ -292,18 +265,6 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
                 )}
               </>
             )}
-            {floating ? (
-              <button className="icon" aria-label="Dock" title={'Dock to the side\nOr drag the window to the right edge'} onClick={() => onPane({ ...pane, floating: false }, true)}>
-                <PanelRight size={16} />
-              </button>
-            ) : (
-              <button className="icon" aria-label="Pop out" title="Pop out over the Map" onClick={popOut}>
-                <PictureInPicture2 size={16} />
-              </button>
-            )}
-            <button className="icon" onClick={onClose} title="Close the Notes" aria-label="Close Notes">
-              <X size={16} />
-            </button>
           </div>
           {searching && (
             <NoteSearch

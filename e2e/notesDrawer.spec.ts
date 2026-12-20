@@ -118,10 +118,10 @@ test('the Notes drawer pops out over the Map, moves, docks again when dropped on
       await expect(drawer).toHaveClass(/floating/)
       const before = (await drawer.boundingBox())!
 
-      // Drag it by its toolbar.
-      const crumb = drawer.locator('.notes-crumb')
+      // Drag it by its header bar.
+      const bar = drawer.locator('.notes-header strong')
       const grip = async () => {
-        const b = (await crumb.boundingBox())!
+        const b = (await bar.boundingBox())!
         return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
       }
       let at = await grip()
@@ -154,6 +154,86 @@ test('the Notes drawer pops out over the Map, moves, docks again when dropped on
       await drawer.getByRole('button', { name: 'Close Notes' }).click()
       await notesButton.click()
       await expect(drawer).toHaveClass(/docked/)
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('the DM drags the docked header out to pop the drawer out and back to the edge to dock it; mouse Back/Forward and Alt+arrows go through the Notes; the Send box never covers the drawer (#313)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  writeFileSync(join(folder, 'A.md'), '# Alpha\n\nSee [[B]].\n')
+  writeFileSync(join(folder, 'B.md'), '# Bravo\n')
+  const map = [...solidPng(300, 300, [60, 90, 60])]
+  try {
+    await withApp(async (_app, dm) => {
+      await dm.evaluate(
+        async ({ path, map }) => {
+          await window.dndSplitter.dispatch({ type: 'setNotesFolder', path })
+          await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(map), name: 'Tavern' })
+        },
+        { path: folder, map },
+      )
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      await expect(drawer).toHaveClass(/docked/)
+
+      // Dragged a little, the docked drawer stays docked; pulled out over the Map, it pops out mid-drag.
+      const bar = drawer.locator('.notes-header strong')
+      const start = (await bar.boundingBox())!
+      const left = (await drawer.boundingBox())!.x
+      await dm.mouse.move(start.x + 5, start.y + 5)
+      await dm.mouse.down()
+      await dm.mouse.move(left - 20, start.y + 5, { steps: 3 })
+      await expect(drawer).toHaveClass(/docked/)
+      await dm.mouse.move(left - 300, start.y + 100, { steps: 5 })
+      await expect(drawer).toHaveClass(/floating/)
+      await dm.mouse.up()
+      await expect(drawer).toHaveClass(/floating/)
+      await expect(drawer.getByRole('button', { name: 'Dock' })).toBeVisible()
+
+      // Dragged to the right edge by the header bar, it docks.
+      const width = await dm.evaluate(() => window.innerWidth)
+      const at = (await bar.boundingBox())!
+      await dm.mouse.move(at.x + 5, at.y + 5)
+      await dm.mouse.down()
+      await dm.mouse.move(width - 4, at.y + 5, { steps: 5 })
+      await dm.mouse.up()
+      await expect(drawer).toHaveClass(/docked/)
+      await expect(drawer.getByRole('button', { name: 'Pop out' })).toBeVisible()
+
+      // Mouse Back/Forward over the drawer, and Alt+arrows, go through the Notes opened.
+      const reader = drawer.getByRole('textbox', { name: 'Note text' })
+      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'A' }).click()
+      await reader.getByRole('link', { name: 'B' }).click()
+      await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Bravo')
+      const mouseButton = (button: number) =>
+        drawer.locator('.notes-body').evaluate((el, button) => {
+          el.dispatchEvent(new MouseEvent('mousedown', { button, bubbles: true }))
+          el.dispatchEvent(new MouseEvent('mouseup', { button, bubbles: true }))
+        }, button)
+      await mouseButton(3)
+      await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Alpha')
+      await mouseButton(4)
+      await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Bravo')
+      await reader.click()
+      await dm.keyboard.press('Alt+ArrowLeft')
+      await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Alpha')
+      await dm.keyboard.press('Alt+ArrowRight')
+      await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Bravo')
+
+      // A picker or hint reaching out of the docked drawer over the Map paints above the Send box.
+      const sendBox = dm.locator('.send-box')
+      await expect(sendBox).toBeVisible()
+      const onTop = await drawer.evaluate((el, b) => {
+        const hint = document.createElement('div')
+        Object.assign(hint.style, { position: 'fixed', left: `${b.x}px`, top: `${b.y}px`, width: `${b.width}px`, height: `${b.height}px` })
+        el.querySelector('.notes-body')!.append(hint)
+        const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)
+        hint.remove()
+        return top === hint
+      }, (await sendBox.boundingBox())!)
+      expect(onTop).toBe(true)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

@@ -19,6 +19,14 @@ export const DOCK_EDGE = 32
 const MIN_W = 360
 const MIN_H = 240
 
+/** How far left of the docked drawer the pointer pulls its header bar before the drawer pops out (#313). */
+export const POP_OUT_PULL = 40
+
+/** Whether dragging the docked drawer's header bar to `pointerX` pops it out over the Map. */
+export function popsOut(pointerX: number, drawerLeft: number): boolean {
+  return pointerX <= drawerLeft - POP_OUT_PULL
+}
+
 /** Whether letting go of the dragged floating window at `pointerX` docks it. */
 export function docksOnDrop(pointerX: number, windowWidth: number): boolean {
   return pointerX >= windowWidth - DOCK_EDGE
