@@ -43,8 +43,21 @@ export function Dialog({ title, onClose, children, className }: { title: string;
   )
 }
 
-/** Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms, 'other' for the optional third choice. */
-export type Ask = (question: string, confirmLabel: string, otherLabel?: string) => Promise<boolean | 'other'>
+/**
+ * Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms, 'other' for the optional third
+ * choice. The confirm button is styled as a danger, or as the primary choice when `primary` (a safe one, like Save).
+ */
+export type Ask = (question: string, confirmLabel: string, otherLabel?: string, primary?: boolean) => Promise<boolean | 'other'>
+
+/**
+ * Asks before leaving unsaved edits: Save (then go on), Leave without saving, or Cancel; true to go on. Without `save`
+ * only Leave without saving and Cancel. A save that fails (it shows its own error) or is kept back stays put.
+ */
+export async function leaveUnsaved(ask: Ask, question: string, save?: () => Promise<boolean>): Promise<boolean> {
+  if (!save) return !!(await ask(question, 'Leave without saving'))
+  const answer = await ask(question, 'Save', 'Leave without saving', true)
+  return answer === 'other' || (answer === true && save())
+}
 
 /** The DM Screen's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
 export const AskContext = createContext<Ask>(() => Promise.resolve(false))
@@ -55,7 +68,7 @@ export const useAsk = () => useContext(AskContext)
  * (#139). Enter picks the focused button; Esc or a click outside cancels; Tab stays on its buttons. It keeps the keyboard to itself while open, so the DM Screen's shortcuts are off, and gives focus back to
  * whatever had it.
  */
-export function ConfirmDialog({ question, confirmLabel, otherLabel, onAnswer }: { question: string; confirmLabel: string; otherLabel?: string; onAnswer: (ok: boolean | 'other') => void }) {
+export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onAnswer }: { question: string; confirmLabel: string; otherLabel?: string; primary?: boolean; onAnswer: (ok: boolean | 'other') => void }) {
   const confirmButton = useRef<HTMLButtonElement>(null)
   const otherButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
@@ -92,7 +105,7 @@ export function ConfirmDialog({ question, confirmLabel, otherLabel, onAnswer }: 
         <div className="modal-body">
           <p>{question}</p>
           <div className="row">
-            <button ref={confirmButton} className="danger" onClick={() => onAnswer(true)}>
+            <button ref={confirmButton} className={primary ? 'primary' : 'danger'} onClick={() => onAnswer(true)}>
               {confirmLabel}
             </button>
             {otherLabel && (

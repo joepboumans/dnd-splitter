@@ -101,7 +101,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
       { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in a Note window beside the pin (or bring its window to the front) / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (a Note window over the Map), the eye (Show to players / Hide, after Send, like the Note window\'s) and Open in drawer (the Notes drawer). Show and Open in drawer close the Note\'s window, so it is not open twice' },
-      { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Open in drawer and Show to players close the window, asking first when it has unsaved edits. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
+      { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Open in drawer and Show to players close the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over it' },
+      { keys: 'Esc (Note window)', action: 'Close the Note window that has focus (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card' },
       { keys: 'Edit / Save / Cancel or Esc (Note window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first; Open in drawer, and Shift+Enter on it in Search all, show it in the Library drawer and close the window, asking first likewise. A new window opens down and to the right of one already in its place' },
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
       { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image on the Player Screen as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
@@ -333,16 +334,16 @@ export function App() {
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
   /** The question in the in-app confirm dialog (#139), with how to answer it. */
-  const [asking, setAsking] = useState<{ question: string; confirmLabel: string; otherLabel?: string; answer: (ok: boolean | 'other') => void } | null>(null)
+  const [asking, setAsking] = useState<{ question: string; confirmLabel: string; otherLabel?: string; primary?: boolean; answer: (ok: boolean | 'other') => void } | null>(null)
   const focusInitiativeOf = useRef<string | null>(null)
   /** A question is waiting: the shortcuts are off, and another ask is answered Cancel rather than replacing it. */
   const askingRef = useRef(false)
   const ask = useCallback<Ask>(
-    (question, confirmLabel, otherLabel) =>
+    (question, confirmLabel, otherLabel, primary) =>
       new Promise((resolve) => {
         if (askingRef.current) return resolve(false)
         askingRef.current = true
-        setAsking({ question, confirmLabel, otherLabel, answer: (ok) => ((askingRef.current = false), resolve(ok)) })
+        setAsking({ question, confirmLabel, otherLabel, primary, answer: (ok) => ((askingRef.current = false), resolve(ok)) })
       }),
     [],
   )
@@ -1157,6 +1158,7 @@ export function App() {
           question={asking.question}
           confirmLabel={asking.confirmLabel}
           otherLabel={asking.otherLabel}
+          primary={asking.primary}
           onAnswer={(ok) => {
             setAsking(null)
             asking.answer(ok)

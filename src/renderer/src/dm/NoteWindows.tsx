@@ -1,3 +1,4 @@
+import { EditorView, closeHoverTooltips, hasHoverTooltips } from '@codemirror/view'
 import { ArrowLeft, ArrowRight, GripHorizontal, PanelRight, Pencil, Save, X } from 'lucide-react'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
 import { spellCatalogue } from '../../../core/areaEffects'
@@ -13,7 +14,7 @@ import { SpellDetails } from './LibrarySpellsTab'
 import { LibraryRefsContext } from './placeEffect'
 import { SpellEditor } from './SpellEditor'
 import { StatBlockEditor } from './StatBlockEditor'
-import type { Ask } from './dialogs'
+import { leaveUnsaved, type Ask } from './dialogs'
 import { back, currentNote, forward, openInHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
 import { closeNoteWindow, focusNoteWindow, openNoteWindow, stepNoteWindow, type LibraryItem, type NoteWindow, type NoteTarget } from './noteWindowList'
@@ -24,13 +25,24 @@ import { useNoteFile } from './useNoteFile'
 const UNSAVED = 'This Note has edits you have not saved. Leave it without saving?'
 const unsavedItem = (kind: string) => `This ${kind} has edits you have not saved. Leave it without saving?`
 
+/** The windows with unsaved edits, each with its save; null for a Library item's, whose editor saves only by its own button. */
+type Unsaved = Map<number, (() => Promise<boolean>) | null>
+
+/** Saves each in turn, stopping at one that fails or is kept back; undefined when one cannot be saved from here. */
+function saveAll(saves: ((() => Promise<boolean>) | null)[]) {
+  if (saves.some((save) => !save)) return undefined
+  return async () => {
+    for (const save of saves) if (!(await save!())) return false
+    return true
+  }
+}
+
 /** The DM Screen's Note windows (#318), and a check before a switch of Project or Notes folder drops their unsaved edits. */
 export function useNoteWindows(ask: Ask) {
   const [windows, setWindows] = useState<NoteWindow[]>([])
-  /** The windows with unsaved edits. */
-  const dirty = useRef(new Set<number>())
+  const dirty = useRef<Unsaved>(new Map())
   const leave = useCallback(async () => {
-    if (dirty.current.size && !(await ask(UNSAVED, 'Leave without saving'))) return false
+    if (dirty.current.size && !(await leaveUnsaved(ask, UNSAVED, saveAll([...dirty.current.values()])))) return false
     dirty.current.clear()
     return true
   }, [ask])
@@ -40,7 +52,8 @@ export function useNoteWindows(ask: Ask) {
   const closeWhere = useCallback(
     async (shows: (w: NoteWindow) => boolean, question: string) => {
       const ids = windowsRef.current.filter(shows).map((w) => w.id)
-      if (ids.some((id) => dirty.current.has(id)) && !(await ask(question, 'Leave without saving'))) return false
+      const saves = ids.filter((id) => dirty.current.has(id)).map((id) => dirty.current.get(id)!)
+      if (saves.length && !(await leaveUnsaved(ask, question, saveAll(saves)))) return false
       setWindows((ws) => ws.filter((w) => !ids.includes(w.id)))
       return true
     },
@@ -135,8 +148,8 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   paths: string[] | null
   ask: Ask
   setWindows: Dispatch<SetStateAction<NoteWindow[]>>
-  /** The windows with unsaved edits, which this one joins and leaves. */
-  unsaved: Set<number>
+  /** The windows with unsaved edits, which this one joins (with its save) and leaves. */
+  unsaved: Unsaved
   onOpenInDrawer: (path: string) => void
   onError: (message: string) => void
   onCreated: () => Promise<void>
@@ -152,10 +165,10 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   dirtyRef.current = dirty
   useEffect(() => {
     if (!dirty) return
-    unsaved.add(win.id)
+    unsaved.set(win.id, save)
     return () => void unsaved.delete(win.id)
-  }, [dirty, unsaved, win.id])
-  const leave = async () => !dirtyRef.current || !!(await ask(UNSAVED, 'Leave without saving'))
+  }, [dirty, save, unsaved, win.id])
+  const leave = async () => !dirtyRef.current || leaveUnsaved(ask, UNSAVED, save)
   const navigate = async (step: (h: NoteHistory) => NoteHistory) => {
     if (!(await leave())) return false
     setWindows((ws) => stepNoteWindow(ws, win.id, step))
@@ -175,6 +188,15 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
       aria-label={`Note window ${name}`}
       style={{ left: win.at.x, top: win.at.y, zIndex: win.z }}
       onPointerDownCapture={() => setWindows((ws) => focusNoteWindow(ws, win.id))}
+      onKeyDown={(e) => {
+        // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
+        if (e.key !== 'Escape' || e.defaultPrevented) return
+        e.stopPropagation()
+        const editor = box.current?.querySelector<HTMLElement>('.cm-editor')
+        const view = editor && EditorView.findFromDOM(editor)
+        if (view && hasHoverTooltips(view.state)) view.dispatch({ effects: closeHoverTooltips })
+        else void close()
+      }}
       {...historyInput}
     >
       <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>
@@ -247,7 +269,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
   library: LibraryView | null
   ask: Ask
   setWindows: Dispatch<SetStateAction<NoteWindow[]>>
-  unsaved: Set<number>
+  unsaved: Unsaved
   onLibraryChange: (library: LibraryView) => void
 }) {
   const refs = useContext(LibraryRefsContext)
@@ -258,10 +280,10 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
   const dirty = editing && changed
   useEffect(() => {
     if (!dirty) return
-    unsaved.add(win.id)
+    unsaved.set(win.id, null)
     return () => void unsaved.delete(win.id)
   }, [dirty, unsaved, win.id])
-  const leave = async () => !dirty || !!(await ask(unsavedItem(item.kind), 'Leave without saving'))
+  const leave = async () => !dirty || leaveUnsaved(ask, unsavedItem(item.kind))
   const back = () => (setEditing(false), setChanged(false))
   const close = async () => (await leave()) && setWindows((ws) => closeNoteWindow(ws, win.id))
   /** After a Save: the Library changed, and the item may have a new id (a built-in Spell saved as a Library copy). */
@@ -326,9 +348,11 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
       style={{ left: win.at.x, top: win.at.y, zIndex: win.z }}
       onPointerDownCapture={() => setWindows((ws) => focusNoteWindow(ws, win.id))}
       onKeyDown={(e) => {
-        if (e.key !== 'Escape' || !editing) return
+        // Esc: in Edit, back to the card; on the card, close as the X does.
+        if (e.key !== 'Escape' || e.defaultPrevented) return
         e.stopPropagation()
-        void leave().then((ok) => ok && back())
+        if (editing) void leave().then((ok) => ok && back())
+        else void close()
       }}
     >
       <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>

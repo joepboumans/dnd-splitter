@@ -5,7 +5,7 @@ import { isImagePath } from '../../../core/noteLinks'
 import { inTrash } from '../../../core/notePins'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
-import type { Ask } from './dialogs'
+import { leaveUnsaved, type Ask } from './dialogs'
 import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
 import { NotesTree } from './NotesTree'
@@ -21,8 +21,8 @@ export interface NoteNavigation {
   navigate: (step: (h: NoteHistory) => NoteHistory) => Promise<boolean>
   /** Changes the history without asking, after a rename, move or delete. */
   replace: (step: (h: NoteHistory) => NoteHistory) => void
-  /** The drawer tells whether the open Note has unsaved edits. */
-  setDirty: (dirty: boolean) => void
+  /** The drawer gives the open Note's save while it has unsaved edits, null when it has none. */
+  setUnsaved: (save: (() => Promise<boolean>) | null) => void
 }
 
 /**
@@ -31,10 +31,11 @@ export interface NoteNavigation {
  */
 export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Promise<boolean> } {
   const [history, setHistory] = useState(EMPTY_HISTORY)
-  const dirty = useRef(false)
+  /** The open Note's save, while it has unsaved edits. */
+  const unsaved = useRef<(() => Promise<boolean>) | null>(null)
   const leave = useCallback(async () => {
-    if (dirty.current && !(await ask('This Note has edits you have not saved. Leave it without saving?', 'Leave without saving'))) return false
-    dirty.current = false
+    if (unsaved.current && !(await leaveUnsaved(ask, 'This Note has edits you have not saved. Leave it without saving?', unsaved.current))) return false
+    unsaved.current = null
     return true
   }, [ask])
   const navigate = useCallback(async (step: (h: NoteHistory) => NoteHistory) => {
@@ -42,8 +43,8 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
     setHistory(step)
     return true
   }, [leave])
-  const setDirty = useCallback((d: boolean) => void (dirty.current = d), [])
-  return { history, navigate, replace: setHistory, setDirty, leave }
+  const setUnsaved = useCallback((save: (() => Promise<boolean>) | null) => void (unsaved.current = save), [])
+  return { history, navigate, replace: setHistory, setUnsaved, leave }
 }
 
 /**
@@ -77,7 +78,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   /** The heading or line a search hit opened the Note at (Shift+Enter): a new object scrolls again. */
   scrollTo?: NoteTarget | null
 }) {
-  const { history, navigate, replace, setDirty } = notes
+  const { history, navigate, replace, setUnsaved } = notes
   const current = currentNote(history)
   const [entries, setEntries] = useState<NoteEntry[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
@@ -85,7 +86,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   /** The heading (or line, from the search) a link or the search asked for; a new object scrolls again. */
   const [heading, setHeading] = useState<NoteTarget | null>(null)
   const { text, setDraft, loaded, dirty, save, viewLoads, reload } = useNoteFile(current, folder, onError)
-  useEffect(() => setDirty(dirty), [dirty, setDirty])
+  useEffect(() => setUnsaved(dirty ? save : null), [dirty, save, setUnsaved])
   const onEditorFocus = useLastNoteEditor(save)
   // An outside change reloads the view at its top.
   useEffect(() => setHeading(null), [viewLoads])
