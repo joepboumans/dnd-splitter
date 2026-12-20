@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderNote } from './noteRender'
+import { renderNote, renderNoteWithEmbeds } from './noteRender'
 
 const paths = ['Index.md', 'NPCs/Bob the Barkeep.md', 'NPCs/Gilda.md', 'maps/cave.png']
 
@@ -36,5 +36,33 @@ describe('rendering a Note: links and images', () => {
   it('shows raw HTML as text', () => {
     expect(render('<script>alert(1)</script>')).toBe('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(render('a <b onclick="x">b</b>')).toBe('<p>a &lt;b onclick=&quot;x&quot;&gt;b&lt;/b&gt;</p>\n')
+  })
+})
+
+describe('rendering a Note: Embeds and properties', () => {
+  const files: Record<string, string> = {
+    'Index.md': 'Loot: ![[Gilda#Stats]]\n\n![[Bob the Barkeep]]',
+    'NPCs/Gilda.md': '# Gilda\nSmith.\n## Stats\nStrong.',
+    'NPCs/Bob the Barkeep.md': '---\nRole: barkeep\n---\nPours ale. ![[Bob the Barkeep]]',
+  }
+  const read = (path: string) => files[path] ?? null
+
+  it('frames the embedded Note or section under its name, without its properties, and stops a loop', async () => {
+    const html = await renderNoteWithEmbeds(files['Index.md'], 'Index.md', paths, async (p) => read(p))
+    expect(html).toContain('<a href="#" data-note="NPCs/Gilda.md" data-heading="Stats">Gilda › Stats</a>')
+    expect(html).toContain('<p>Strong.</p>')
+    expect(html).not.toContain('Smith.')
+    expect(html).toContain('Pours ale.')
+    expect(html).not.toContain('barkeep</td>')
+    expect(html).toContain('already shown above')
+  })
+
+  it('says Not found, with Create, for a missing Note', () => {
+    expect(renderNote('![[Nobody]]', 'Index.md', paths, { read })).toContain('Not found')
+    expect(renderNote('![[Nobody]]', 'Index.md', paths, { read })).toContain('data-create="Nobody.md"')
+  })
+
+  it('shows the Note’s own properties as a table at the top', () => {
+    expect(renderNote(files['NPCs/Bob the Barkeep.md'], 'NPCs/Bob the Barkeep.md', paths)).toMatch(/^<table class="note-properties"><tbody><tr><th>Role<\/th><td>barkeep<\/td><\/tr>/)
   })
 })

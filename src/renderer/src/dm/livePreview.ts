@@ -3,6 +3,7 @@ import { syntaxTree } from '@codemirror/language'
 import { EditorState, type ChangeSpec, type Extension, type Range, type SelectionRange } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { isImagePath, parseLinks, type NoteLink } from '../../../core/noteLinks'
+import { embedsNote } from './noteRender'
 
 /**
  * The Note view's live preview (#298) for CodeMirror 6, Typora-like: Markdown renders in place from the Lezer tree,
@@ -265,6 +266,8 @@ export function previewDecorations(
         const start = l.from + link.start
         const end = start + link.text.length
         if (link.embed) {
+          // An Embed of a Note is drawn by noteEmbeds (#312).
+          if (embedsNote(link, host.resolve(link))) continue
           if (near(start, end)) mark(start, end, 'cm-lp-mark')
           else image(link, link.alias ?? link.target, start, end)
           continue

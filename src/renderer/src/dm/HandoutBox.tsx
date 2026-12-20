@@ -3,7 +3,7 @@ import type { Command, DmScreenModel, HandoutContent, HandoutLayout } from '../.
 import { isImagePath } from '../../../core/noteLinks'
 import { api } from '../api'
 import { sanitizeHandoutHtml } from '../render/handoutHtml'
-import { renderNote } from './noteRender'
+import { renderNoteWithEmbeds } from './noteRender'
 
 async function fileBytes(path: string): Promise<Uint8Array> {
   const r = await api.readNoteFile(path)
@@ -13,7 +13,8 @@ async function fileBytes(path: string): Promise<Uint8Array> {
 
 /**
  * A Handout (#273) of an image or a whole Note in the Notes folder (`paths` is every file in it): the main process
- * reads the files, and what goes to players is the rendered Note, cut down to plain formatting, and image bytes.
+ * reads the files, and what goes to players is the rendered Note with its Embeds (#312), never Link previews, cut
+ * down to plain formatting, and image bytes.
  */
 export async function handoutFrom(path: string, paths: readonly string[]): Promise<HandoutContent> {
   const name = path.slice(path.lastIndexOf('/') + 1)
@@ -21,7 +22,8 @@ export async function handoutFrom(path: string, paths: readonly string[]): Promi
   const note = await api.readNote(path)
   if (!note.ok) throw new Error(note.error)
   const files: string[] = []
-  const html = sanitizeHandoutHtml(renderNote(note.value, path, paths), (file) => (files.includes(file) ? files.indexOf(file) : files.push(file) - 1))
+  const rendered = await renderNoteWithEmbeds(note.value, path, paths, (file) => api.readNote(file).then((r) => (r.ok ? r.value : null)))
+  const html = sanitizeHandoutHtml(rendered, (file) => (files.includes(file) ? files.indexOf(file) : files.push(file) - 1))
   return { name, html, images: await Promise.all(files.map(fileBytes)) }
 }
 

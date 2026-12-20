@@ -1,0 +1,173 @@
+import { StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
+import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip } from '@codemirror/view'
+import { noteSection, parseFrontMatter } from '../../../core/noteEmbeds'
+import { parseLinks, resolveLink } from '../../../core/noteLinks'
+import { linkAt } from './livePreview'
+import { embedHtml, embedsNote, propertiesHtml, renderNote } from './noteRender'
+
+/**
+ * Embeds (`![[Note]]`, `![[Note#Heading]]`), the properties table and Link previews (#312) in the Note view's live
+ * preview. An Embed is a framed, read-only block; its Note's text is read once and again whenever the app window gets
+ * focus, so an Embed follows edits made in Obsidian. Edits in the app reach it too: they are saved from the drawer,
+ * which mounts the Note view anew on coming back. The open Note itself is read from the editor, live.
+ */
+export interface NoteEmbedsHost {
+  /** The open Note's path. */
+  path: string
+  /** Every file in the Notes folder. */
+  paths: () => readonly string[]
+  readNote: (path: string) => Promise<string | null>
+  /** The URL of an image file in the Notes folder: '' while it loads. */
+  imageUrl: (path: string) => string
+  open: (path: string, heading?: string) => void
+  /** Makes a Note an Embed names but that is not there, and opens it. */
+  create: (path: string) => void
+}
+
+const setFocus = StateEffect.define<boolean>()
+const redraw = StateEffect.define<null>()
+
+const focusField = StateField.define<boolean>({
+  create: () => false,
+  update: (focused, tr) => tr.effects.reduce((f, e) => (e.is(setFocus) ? e.value : f), focused),
+})
+
+const unescapeAttr = (s: string) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+
+class HtmlWidget extends WidgetType {
+  readonly urls: string[]
+  constructor(readonly html: string, readonly cls: string, readonly host: NoteEmbedsHost) {
+    super()
+    // Images load as blob URLs: part of the widget, so it is drawn again once they are in.
+    this.urls = [...html.matchAll(/<img data-file="([^"]*)"/g)].map((m) => host.imageUrl(unescapeAttr(m[1])))
+  }
+  eq(o: HtmlWidget) {
+    return o.html === this.html && o.cls === this.cls && o.urls.join('\n') === this.urls.join('\n')
+  }
+  toDOM() {
+    const div = document.createElement('div')
+    div.className = this.cls
+    div.innerHTML = this.html
+    div.querySelectorAll('img[data-file]').forEach((img, i) => this.urls[i] && ((img as HTMLImageElement).src = this.urls[i]))
+    div.onmousedown = (e) => {
+      const target = e.target as HTMLElement
+      const note = target.closest('a[data-note]')
+      const create = target.closest('button[data-create]')
+      if (!note && !create) return
+      e.preventDefault()
+      if (note) this.host.open(note.getAttribute('data-note')!, note.getAttribute('data-heading') ?? undefined)
+      else this.host.create(create!.getAttribute('data-create')!)
+    }
+    return div
+  }
+  ignoreEvent(e: Event) {
+    return !!(e.target as HTMLElement).closest?.('a[data-note], button[data-create]')
+  }
+}
+
+/** The Link preview card's HTML for a Note's text: its properties and its first paragraph, or a section's. */
+export function linkPreviewHtml(text: string, path: string, heading: string | undefined, paths: readonly string[]): string {
+  const fm = parseFrontMatter(text)
+  const body = fm ? text.slice(fm.bodyStart) : text
+  const section = heading ? noteSection(body, heading) : body
+  const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '') + (heading ? ` › ${heading}` : '')
+  // The first block that is text: not a heading, an Embed or a rule.
+  const paragraph = section
+    ?.split(/\r?\n\s*\r?\n/)
+    .map((b) => b.trim())
+    .find((b) => b && !/^(#|!\[\[|---)/.test(b))
+  const title = document.createElement('div')
+  title.className = 'note-preview-title'
+  title.textContent = name
+  return title.outerHTML + (fm && !heading ? propertiesHtml(fm.properties) : '') + (paragraph ? renderNote(paragraph, path, paths, { read: () => undefined, shown: [path] }) : '')
+}
+
+export function noteEmbeds(host: NoteEmbedsHost): Extension {
+  const texts = new Map<string, string | null>()
+  const loading = new Set<string>()
+  let view: EditorView | null = null
+  const load = (path: string) => {
+    if (loading.has(path)) return
+    loading.add(path)
+    void host.readNote(path).then((text) => {
+      loading.delete(path)
+      if (texts.has(path) && texts.get(path) === text) return
+      texts.set(path, text)
+      view?.dispatch({ effects: redraw.of(null) })
+    })
+  }
+
+  const build = (state: EditorState) => {
+    const doc = state.doc
+    const paths = host.paths()
+    const focused = state.field(focusField)
+    const near = (from: number, to: number) => focused && state.selection.ranges.some((r) => r.from <= to && r.to >= from)
+    const read = (path: string) => {
+      if (path === host.path) return state.sliceDoc()
+      if (!texts.has(path)) load(path)
+      return texts.get(path)
+    }
+    const out: Range<Decoration>[] = []
+    const fm = parseFrontMatter(state.sliceDoc())
+    if (fm && fm.properties.length && !near(0, fm.end)) {
+      out.push(Decoration.replace({ widget: new HtmlWidget(propertiesHtml(fm.properties), 'cm-lp-properties', host), block: true }).range(0, fm.end))
+    }
+    for (let n = doc.lineAt(fm?.end ?? 0).number + (fm ? 1 : 0); n <= doc.lines; n++) {
+      const line = doc.line(n)
+      for (const link of parseLinks(line.text)) {
+        if (link.kind !== 'wiki' || !link.embed) continue
+        const resolved = resolveLink(link, host.path, paths)
+        if (!embedsNote(link, resolved)) continue
+        const whole = line.text.trim() === link.text
+        const from = whole ? line.from : line.from + link.start
+        const to = whole ? line.to : from + link.text.length
+        if (near(from, to)) continue
+        const widget = new HtmlWidget(embedHtml(link, resolved, host.path, paths, { read }), 'cm-lp-embed', host)
+        out.push(Decoration.replace({ widget, block: whole }).range(from, to))
+      }
+    }
+    return Decoration.set(out, true)
+  }
+
+  return [
+    focusField,
+    EditorView.focusChangeEffect.of((_, focusing) => setFocus.of(focusing)),
+    StateField.define({ create: build, update: (_, tr) => build(tr.state), provide: (f) => EditorView.decorations.from(f) }),
+    ViewPlugin.define((v) => {
+      view = v
+      // Outside edits to embedded Notes show once the DM comes back to the app.
+      const reread = () => [...texts.keys()].forEach(load)
+      window.addEventListener('focus', reread)
+      return {
+        destroy() {
+          view = null
+          window.removeEventListener('focus', reread)
+        },
+      }
+    }),
+    hoverTooltip(
+      async (v, pos) => {
+        const link = linkAt(v.state, pos)
+        if (!link || link.embed) return null
+        const path = resolveLink(link, host.path, host.paths())
+        if (!path || !/\.md$/i.test(path)) return null
+        const text = path === host.path ? v.state.sliceDoc() : await host.readNote(path)
+        if (text === null) return null
+        const start = v.state.doc.lineAt(pos).from + link.start
+        const html = linkPreviewHtml(text, path, link.heading, host.paths())
+        return {
+          pos: start,
+          end: start + link.text.length,
+          create: () => {
+            const dom = document.createElement('div')
+            dom.className = 'note-preview'
+            dom.setAttribute('role', 'tooltip')
+            dom.innerHTML = html
+            return { dom }
+          },
+        }
+      },
+      { hoverTime: 500 },
+    ),
+  ]
+}
