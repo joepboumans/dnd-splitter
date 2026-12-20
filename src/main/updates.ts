@@ -21,6 +21,8 @@ export class Updates {
     onChange: () => void,
     private readonly log: (message: string, error: unknown) => void = console.error,
     private readonly currentVersion = '',
+    /** False in `npm run dev`: there is nothing to update, and electron-updater only logs errors (#329). */
+    private readonly packaged = true,
   ) {
     // Never restarts by itself: the update waits for the DM to quit or pick Restart now.
     updater.autoDownload = true
@@ -41,6 +43,7 @@ export class Updates {
 
   /** What Check now shows; the check at start ignores it. A found version downloads in the background. */
   async check(): Promise<UpdateCheck> {
+    if (!this.packaged) return { found: 'none', version: this.currentVersion }
     try {
       const result = await this.updater.checkForUpdates()
       // null: not a packaged build, so there is nothing to update.

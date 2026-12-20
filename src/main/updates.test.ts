@@ -16,6 +16,16 @@ function fakeUpdater() {
 }
 
 describe('updates', () => {
+  it('does nothing in a development run, which is not packaged', async () => {
+    const { updater } = fakeUpdater()
+    const updates = new Updates(updater, () => {}, console.error, '1.2.0', false)
+
+    updates.start(true)
+
+    expect(await updates.check()).toEqual({ found: 'none', version: '1.2.0' })
+    expect(updater.checkForUpdates).not.toHaveBeenCalled()
+  })
+
   it('does not check when the DM turned Check for updates off', () => {
     const { updater } = fakeUpdater()
 

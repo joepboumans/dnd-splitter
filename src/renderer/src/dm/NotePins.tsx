@@ -14,7 +14,7 @@ import type { MapView } from './MapView'
  * players / Hide, and Open in drawer. A shown pin's Handout (#319) is drawn as its card's outline, at its own spot
  * (#324): dragging the card moves only the card, dragging the pin only the pin.
  */
-export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer, onWatch, onStatBlocks }: {
+export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer, onShow, onWatch, onStatBlocks }: {
   view: MapView | null
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
@@ -26,6 +26,8 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   dispatch: (command: Command) => unknown
   onOpen: (pin: NotePin) => void
   onOpenInDrawer: (pin: NotePin) => void
+  /** The eye showed the pin's Note to players. */
+  onShow: (pin: NotePin) => void
   /** Every file the shown Handouts read, for the DM Screen to watch for changes on disk. */
   onWatch: (files: string[]) => void
   /** The Notes whose Handouts embed a Stat Block, for Show HP and AC (#327). */
@@ -181,7 +183,10 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
                       <EyeOff size={14} />
                     </button>
                   ) : (
-                    <button className="pin-split-eye" aria-label={`Show ${label} to players`} title="Show to players: a card of this on the Player Screen, after Send" onClick={() => dispatch({ type: 'showHandout', pinId: pin.id })}>
+                    <button className="pin-split-eye" aria-label={`Show ${label} to players`} title="Show to players: a card of this on the Player Screen, after Send" onClick={() => {
+                        void dispatch({ type: 'showHandout', pinId: pin.id })
+                        onShow(pin)
+                      }}>
                       <Eye size={14} />
                     </button>
                   )}
