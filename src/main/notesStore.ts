@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { rewriteLinks } from '../core/noteLinks'
 import type { NoteEntry } from '../shared/api'
@@ -97,11 +98,21 @@ export class NotesStore {
   }
 
   /**
-   * Copies files the DM picked in the computer's file dialog into `folder` with `addFile` (#331); returns their paths.
-   * `sources` must come from main's own dialog, never from the renderer.
+   * Copies files the DM picked in the computer's file dialog into `folder` with `addFile` (#331): the paths it added,
+   * and a message for each file it could not, the rest still copied. `sources` must come from main's own dialog, never
+   * from the renderer.
    */
-  copyFiles(folder: string, sources: string[]): string[] {
-    return sources.map((source) => this.addFile(folder, basename(source), new Uint8Array(readFileSync(source))))
+  async copyFiles(folder: string, sources: string[]): Promise<{ added: string[]; failed: string[] }> {
+    const added: string[] = []
+    const failed: string[] = []
+    for (const source of sources) {
+      try {
+        added.push(this.addFile(folder, basename(source), new Uint8Array(await readFile(source))))
+      } catch (error) {
+        failed.push(`${basename(source)}: ${(error as Error).message}`)
+      }
+    }
+    return { added, failed }
   }
 
   /**

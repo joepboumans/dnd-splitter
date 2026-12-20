@@ -2,6 +2,12 @@ import { inTrash } from '../../../core/notePins'
 import type { Point } from '../../../core/types'
 import { EMPTY_HISTORY, currentNote, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 
+/** Where to scroll an opened Note: a heading by name, or a line (from 1) the search found. */
+export type NoteTarget = { name: string } | { line: number }
+
+/** The room a new Note window takes in the Map host: its default size (`.note-window`, 440×360) and a margin. */
+export const NOTE_WINDOW_ROOM = { width: 460, height: 380 }
+
 /** A Note window (#318): one Note floating over the DM Map, with its own back/forward through the links followed in it. */
 export interface NoteWindow {
   id: number
@@ -11,7 +17,7 @@ export interface NoteWindow {
   /** Stacking order: the highest is on top. Kept apart from the list's order so a window's DOM never moves (that would drop the editor's focus). */
   z: number
   /** The heading the link that opened it names, or the line (from 1) the search found, to scroll to: a new object each time. */
-  heading?: { name: string } | { line: number }
+  heading?: NoteTarget
 }
 
 const topZ = (ws: NoteWindow[]) => Math.max(0, ...ws.map((w) => w.z))

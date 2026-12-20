@@ -22,7 +22,7 @@ describe('updates', () => {
 
     updates.start(true)
 
-    expect(await updates.check()).toEqual({ found: 'none', version: '1.2.0' })
+    expect(await updates.check()).toEqual({ found: 'unavailable' })
     expect(updater.checkForUpdates).not.toHaveBeenCalled()
   })
 

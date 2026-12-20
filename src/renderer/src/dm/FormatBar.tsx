@@ -2,7 +2,7 @@ import type { EditorView } from '@codemirror/view'
 import { Bold, ChevronDown, Code, Heading, Image, Italic, Link2, List, ListTodo, Quote, Table } from 'lucide-react'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useCloseOutside } from './MoveToMap'
-import { HEADINGS, IMAGES, INLINE, INSERTS, QUOTES, type FormatChoice } from './noteCommands'
+import { BLOCKS, HEADINGS, IMAGES, INLINE, LINK, QUOTES, type FormatChoice } from './noteCommands'
 
 const tip = (f: FormatChoice) => (f.shortcut ? `${f.label} (${f.shortcut})` : f.label)
 const ICONS: Record<string, ReactNode> = {
@@ -39,7 +39,9 @@ export function FormatBar({ view }: { view: () => EditorView | null }) {
       {INLINE.map(button)}
       <FormatMenu label="Quote or callout" icon={<Quote size={16} />} choices={QUOTES} run={run} />
       <span className="format-sep" />
-      {INSERTS.map((f) => (f.id === 'image' ? <FormatMenu key="image" label="Image" icon={<Image size={16} />} choices={IMAGES} run={run} /> : f.id === 'file' ? null : button(f)))}
+      {button(LINK)}
+      <FormatMenu label="Image" icon={<Image size={16} />} choices={IMAGES} run={run} />
+      {BLOCKS.map(button)}
       <span className="muted small format-hint">Type / for more</span>
     </div>
   )

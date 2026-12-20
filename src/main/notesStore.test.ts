@@ -181,18 +181,33 @@ describe('adding a dropped or pasted file (#326)', () => {
     expect(text('handout.pdf')).toBe('pdf')
   })
 
-  it('copies files picked on the computer into a folder under free names, never overwriting (#331)', () => {
+  it('copies files picked on the computer into a folder under free names, never overwriting (#331)', async () => {
     const outside = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-'))
     try {
       writeFileSync(join(outside, 'map.png'), 'picked map')
       writeFileSync(join(outside, 'Letter.pdf'), 'picked letter')
       put('maps/map.png', 'old')
 
-      expect(store.copyFiles('maps', [join(outside, 'map.png'), join(outside, 'Letter.pdf')])).toEqual(['maps/map 1.png', 'maps/Letter.pdf'])
+      expect(await store.copyFiles('maps', [join(outside, 'map.png'), join(outside, 'Letter.pdf')])).toEqual({ added: ['maps/map 1.png', 'maps/Letter.pdf'], failed: [] })
       expect(text('maps/map.png')).toBe('old')
       expect(text('maps/map 1.png')).toBe('picked map')
       expect(text('maps/Letter.pdf')).toBe('picked letter')
-      expect(() => store.copyFiles('..', [join(outside, 'map.png')])).toThrow(/outside/)
+      expect((await store.copyFiles('..', [join(outside, 'map.png')])).failed).toEqual([expect.stringMatching(/^map\.png: .*outside/)])
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps and reports the files it copied when a later one fails (#331)', async () => {
+    const outside = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-'))
+    try {
+      writeFileSync(join(outside, 'map.png'), 'picked map')
+      writeFileSync(join(outside, 'Letter.pdf'), 'picked letter')
+
+      const r = await store.copyFiles('', [join(outside, 'map.png'), join(outside, 'gone.pdf'), join(outside, 'Letter.pdf')])
+      expect(r.added).toEqual(['map.png', 'Letter.pdf'])
+      expect(r.failed).toEqual([expect.stringMatching(/^gone\.pdf: /)])
+      expect(text('map.png')).toBe('picked map')
     } finally {
       rmSync(outside, { recursive: true, force: true })
     }

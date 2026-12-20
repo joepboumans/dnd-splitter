@@ -36,13 +36,13 @@ import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
-import { NoteSearch } from './NoteSearch'
+import { QuickSearch } from './QuickSearch'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
-import { HandoutStatsToggle, HandoutToggle } from './HandoutOutline'
+import { HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
-import { moveInNoteWindows, openNoteWindow } from './noteWindowList'
+import { NOTE_WINDOW_ROOM, moveInNoteWindows, openNoteWindow, type NoteTarget } from './noteWindowList'
 import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
@@ -103,7 +103,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Open in drawer and Show to players close the window, asking first when it has unsaved edits. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
       { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image on the Player Screen as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
-      { keys: 'Show HP and AC (Note window header)', action: 'Next to Hide when the shown Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
+      { keys: 'Show HP and AC (shown card on the Map)', action: 'Next to Hide on a shown card whose Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
       { keys: 'Drag a Handout outline’s corner (DM Map)', action: 'Resize the card players see, around its middle, after Send. Hide on the outline takes it off on the next Send' },
       { keys: 'Drag a Handout outline (DM Map)', action: 'Move only the card; its pin stays. Players see it there after Send' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
@@ -292,7 +292,7 @@ export function App() {
   /** Bumped by Ctrl+Space to open the search afresh; 0 while it is closed. */
   const [noteSearch, setNoteSearch] = useState(0)
   /** Where the search last opened a Note in the Notes drawer: a new object scrolls there. */
-  const [notesScrollTo, setNotesScrollTo] = useState<{ name: string } | { line: number } | null>(null)
+  const [notesScrollTo, setNotesScrollTo] = useState<NoteTarget | null>(null)
   const drawerRef = useRef(drawer)
   drawerRef.current = drawer
   const libraryOpen = drawer === 'library'
@@ -331,7 +331,17 @@ export function App() {
   /** The question in the in-app confirm dialog (#139), with how to answer it. */
   const [asking, setAsking] = useState<{ question: string; confirmLabel: string; otherLabel?: string; answer: (ok: boolean | 'other') => void } | null>(null)
   const focusInitiativeOf = useRef<string | null>(null)
-  const ask = useCallback<Ask>((question, confirmLabel, otherLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, otherLabel, answer: resolve })), [])
+  /** A question is waiting: the shortcuts are off, and another ask is answered Cancel rather than replacing it. */
+  const askingRef = useRef(false)
+  const ask = useCallback<Ask>(
+    (question, confirmLabel, otherLabel) =>
+      new Promise((resolve) => {
+        if (askingRef.current) return resolve(false)
+        askingRef.current = true
+        setAsking({ question, confirmLabel, otherLabel, answer: (ok) => ((askingRef.current = false), resolve(ok)) })
+      }),
+    [],
+  )
   openDialogRef.current = openDialog
   const noteNavigation = useNoteNavigation(ask)
   const { leave: leaveNote, navigate: navigateNotes, replace: replaceNotes } = noteNavigation
@@ -367,12 +377,29 @@ export function App() {
     },
     [leaveNote],
   )
+  const noteHistoryRef = useRef(noteNavigation.history)
+  noteHistoryRef.current = noteNavigation.history
+  /** Opens `path` in the Notes drawer; the Note already there is kept as it is, unsaved edits and all. */
   const openNote = useCallback(
-    (path: string) => void navigateNotes((h) => openInHistory(h, path)).then((ok) => ok && setDrawer('notes')),
+    async (path: string) => {
+      const ok = currentNote(noteHistoryRef.current) === path || (await navigateNotes((h) => openInHistory(h, path)))
+      if (ok) setDrawer('notes')
+      return ok
+    },
     [navigateNotes],
   )
-  /** Open in drawer from a Note window or pin: the Note's window closes, so it is not shown twice (#329). */
-  const openInDrawer = useCallback((path: string) => void closeNoteWindows(path).then((ok) => ok && openNote(path)), [closeNoteWindows, openNote])
+  /**
+   * Open in drawer from a Note window or pin: asks about the drawer's unsaved edits first, then the Note's window
+   * closes, so it is not shown twice (#329).
+   */
+  const openInDrawer = useCallback(
+    (path: string) =>
+      void (async () => {
+        if (currentNote(noteHistoryRef.current) !== path && !(await leaveNote())) return
+        if (await closeNoteWindows(path)) await openNote(path)
+      })(),
+    [leaveNote, closeNoteWindows, openNote],
+  )
   /** Show to players closes the Note's window, leaving only its Handout outline (#329). */
   const closeShownNote = useCallback((path: string) => void closeNoteWindows(path), [closeNoteWindows])
   const modelRef = useRef(model)
@@ -397,20 +424,20 @@ export function App() {
     (pin: NotePin) => {
       const s = mapView?.toScreen(pin) ?? { x: 0, y: 0 }
       const host = hostRef.current
-      const at = { x: Math.max(8, Math.min((host?.clientWidth ?? 800) - 460, s.x + 30)), y: Math.max(8, Math.min((host?.clientHeight ?? 600) - 380, s.y - 60)) }
+      const at = { x: Math.max(8, Math.min((host?.clientWidth ?? 800) - NOTE_WINDOW_ROOM.width, s.x + 30)), y: Math.max(8, Math.min((host?.clientHeight ?? 600) - NOTE_WINDOW_ROOM.height, s.y - 60)) }
       setNoteWindows((ws) => openNoteWindow(ws, pin.path, at))
     },
     [mapView, setNoteWindows],
   )
   /** Opens a Note the search found: in a Note window in the middle of the Map, or in the Notes drawer. */
   const openSearchedNote = useCallback(
-    (path: string, at: { name: string } | { line: number } | undefined, inDrawer: boolean) => {
-      if (inDrawer) return void navigateNotes((h) => openInHistory(h, path)).then((ok) => ok && (setDrawer('notes'), setNotesScrollTo(at ?? null)))
+    (path: string, at: NoteTarget | undefined, inDrawer: boolean) => {
+      if (inDrawer) return void openNote(path).then((ok) => ok && setNotesScrollTo(at ?? null))
       const host = hostRef.current
-      const middle = { x: Math.max(8, ((host?.clientWidth ?? 800) - 460) / 2), y: Math.max(8, ((host?.clientHeight ?? 600) - 380) / 2) }
+      const middle = { x: Math.max(8, ((host?.clientWidth ?? 800) - NOTE_WINDOW_ROOM.width) / 2), y: Math.max(8, ((host?.clientHeight ?? 600) - NOTE_WINDOW_ROOM.height) / 2) }
       setNoteWindows((ws) => openNoteWindow(ws, path, middle, at && ('line' in at ? at : at.name)))
     },
-    [navigateNotes, setNoteWindows],
+    [openNote, setNoteWindows],
   )
   const statusRef = useRef(status)
   statusRef.current = status
@@ -443,16 +470,9 @@ export function App() {
   const previewFogEdge = useCallback((edge: FogEdge | null) => viewRef.current?.setFogEdgePreview(edge), [])
   const dispatch = useCallback((command: Command) => api.dispatch(command).then(report), [report])
   const pinsHere = model?.notePins
-  /** The Notes whose shown Handouts embed a Stat Block, for Show HP and AC (#327). */
-  const [statBlockNotes, setStatBlockNotes] = useState<string[]>([])
   const handoutActions = useCallback(
-    (path: string) => (
-      <>
-        <HandoutToggle path={path} pins={pinsHere ?? []} dispatch={dispatch} onShow={closeShownNote} />
-        <HandoutStatsToggle path={path} pins={pinsHere ?? []} statBlock={statBlockNotes.includes(path)} dispatch={dispatch} />
-      </>
-    ),
-    [pinsHere, dispatch, statBlockNotes, closeShownNote],
+    (path: string) => <HandoutToggle path={path} pins={pinsHere ?? []} dispatch={dispatch} onShow={closeShownNote} />,
+    [pinsHere, dispatch, closeShownNote],
   )
 
   // Map view lifecycle.
@@ -667,6 +687,8 @@ export function App() {
       // A slider has no use for Ctrl+Z, so undo works right after dragging one.
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
       const closesFogEdge = e.key === 'Escape' && !!target.closest('.fog-edge-menu')
+      // The confirm dialog keeps every key: Ctrl+Space, J or L must not open something over a question.
+      if (askingRef.current) return
       // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
         e.preventDefault()
@@ -928,7 +950,7 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} onStatBlocks={setStatBlockNotes} />}
+            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
             {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
@@ -1043,7 +1065,7 @@ export function App() {
           )}
         </div>
       </main>
-      {noteSearch > 0 && <NoteSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
+      {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
       </LibraryRefsContext.Provider>
       </LibrarySpellsContext.Provider>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}

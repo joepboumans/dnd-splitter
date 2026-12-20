@@ -718,7 +718,7 @@ function registerNotesIpc() {
   // The paths come from this dialog, never from the renderer (#331).
   handle(IPC.pickNoteFiles, async (folder: string) => {
     const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Add files to the Notes folder', properties: ['openFile', 'multiSelections'] })
-    return picked.canceled ? [] : notesStore().copyFiles(folder, picked.filePaths)
+    return picked.canceled ? { added: [], failed: [] } : notesStore().copyFiles(folder, picked.filePaths)
   })
   handle(IPC.openNoteFile, async (path: string) => {
     const error = await shell.openPath(notesStore().openablePath(path))

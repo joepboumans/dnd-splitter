@@ -80,8 +80,9 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       // As a Handout: the Stat Block by name only, its AC and HP only after Show HP and AC and Send.
       await showPlayerScreen(dm)
       const player = await windowFor(app, 'player.html')
-      await expect(win.getByRole('button', { name: 'Show HP and AC' })).toHaveCount(0)
+      await expect(dm.getByRole('button', { name: 'Show HP and AC' })).toHaveCount(0)
       await win.getByRole('button', { name: 'Show to players' }).click()
+      await expect(win).toHaveCount(0)
       await dm.getByRole('button', { name: /^Send/ }).click()
       const card = player.locator('#handouts .handout-card')
       await expect(card).toContainText('Goblins wait in the reeds.')
@@ -90,7 +91,8 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       await expect(card).not.toContainText('Armor Class')
       await expect(card).not.toContainText('Owlbear')
 
-      const stats = win.getByRole('button', { name: 'Show HP and AC' })
+      // On the shown card's outline, next to Hide.
+      const stats = dm.getByRole('group', { name: 'Resize or hide Ambush' }).getByRole('button', { name: 'Show HP and AC' })
       await expect(stats).toHaveAttribute('aria-pressed', 'false')
       await stats.click()
       await expect(stats).toHaveAttribute('aria-pressed', 'true')

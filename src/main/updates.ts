@@ -43,7 +43,7 @@ export class Updates {
 
   /** What Check now shows; the check at start ignores it. A found version downloads in the background. */
   async check(): Promise<UpdateCheck> {
-    if (!this.packaged) return { found: 'none', version: this.currentVersion }
+    if (!this.packaged) return { found: 'unavailable' }
     try {
       const result = await this.updater.checkForUpdates()
       // null: not a packaged build, so there is nothing to update.

@@ -13,6 +13,7 @@ import { noteEmbeds } from './noteEmbeds'
 import { dirOf } from './noteFiles'
 import { noteTables } from './noteTables'
 import { LibraryRefsContext } from './placeEffect'
+import type { NoteTarget } from './noteWindowList'
 
 /** A blob URL for a file in the Notes folder (revoke it when done), or null when it cannot be read. */
 async function noteFileUrl(path: string): Promise<string | null> {
@@ -34,7 +35,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   text: string
   /** Every file in the Notes folder, to resolve links and images. */
   paths: readonly string[]
-  heading?: { name: string } | { line: number } | null
+  heading?: NoteTarget | null
   onChange: (text: string) => void
   onSave: () => void
   /** Opens another Note or file the DM clicked a link to, with the heading the link names. */
@@ -192,7 +193,8 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
     const pick = async () => {
       const r = await api.pickNoteFiles(dirOf(path))
       if (!r.ok) return latest.current.onError(r.error)
-      linkFiles(r.value, v.state.selection.main.head)
+      linkFiles(r.value.added, v.state.selection.main.head)
+      if (r.value.failed.length) latest.current.onError(`Couldn't add ${r.value.failed.join('; ')}`)
     }
     const onPick = () => void pick()
     v.dom.addEventListener(ADD_FILE_EVENT, onPick)

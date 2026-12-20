@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { headingsOf, hitKind, searchNotes, type SearchHit, type SearchableNote } from './noteMatch'
 import { LibraryRefsContext } from './placeEffect'
+import type { NoteTarget } from './noteWindowList'
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 /** Enough hits to pick from; the rest are a few more letters away. */
@@ -15,9 +16,9 @@ let inTextMode = false
  * Enter to open, Esc or a click outside to close. Notes are listed and read once each time it opens: names are
  * searchable at once, headings and text as they come.
  */
-export function NoteSearch({ onPickNote, onClose }: {
+export function QuickSearch({ onPickNote, onClose }: {
   /** Opens `path` (in the Notes drawer when `inDrawer`, Shift+Enter), at the heading or line (from 1) the hit was. */
-  onPickNote: (path: string, at: { name: string } | { line: number } | undefined, inDrawer: boolean) => void
+  onPickNote: (path: string, at: NoteTarget | undefined, inDrawer: boolean) => void
   onClose: () => void
 }) {
   const library = useContext(LibraryRefsContext)

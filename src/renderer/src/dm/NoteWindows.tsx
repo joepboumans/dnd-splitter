@@ -6,7 +6,7 @@ import { api } from '../api'
 import type { Ask } from './dialogs'
 import { back, currentNote, forward, openInHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
-import { closeNoteWindow, focusNoteWindow, openNoteWindow, stepNoteWindow, type NoteWindow } from './noteWindowList'
+import { closeNoteWindow, focusNoteWindow, openNoteWindow, stepNoteWindow, type NoteWindow, type NoteTarget } from './noteWindowList'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
@@ -102,7 +102,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
 }) {
   const current = currentNote(win.history)!
   const { text, setDraft, loaded, dirty, save, viewLoads } = useNoteFile(current, folder, onError)
-  const [heading, setHeading] = useState<{ name: string } | { line: number } | null>(null)
+  const [heading, setHeading] = useState<NoteTarget | null>(null)
   useEffect(() => setHeading(null), [viewLoads])
   useEffect(() => setHeading(win.heading ?? null), [win.heading])
   const dirtyRef = useRef(dirty)

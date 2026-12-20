@@ -167,13 +167,11 @@ export const IMAGES: FormatChoice[] = [
   choice('image', 'Image from Notes', (v: EditorView) => openNotePicker(v, 'embed'), undefined, 'picture embed'),
   choice('file', 'Add file…', (v: EditorView) => v.dom.dispatchEvent(new CustomEvent(ADD_FILE_EVENT)), undefined, 'image picture attach upload pdf computer'),
 ]
+export const LINK = choice('link', 'Link to Note', (v: EditorView) => openNotePicker(v, 'link'), 'Mod-k', 'wikilink')
+/** Table and Code: the bar's buttons after Image ▾. */
+export const BLOCKS: FormatChoice[] = [choice('table', 'Table', insertTable), choice('code', 'Code', toggleCode, 'Mod-e')]
 /** Link to Note, then Image ▾, then Table and Code: the bar's buttons after Quote ▾. */
-export const INSERTS: FormatChoice[] = [
-  choice('link', 'Link to Note', (v: EditorView) => openNotePicker(v, 'link'), 'Mod-k', 'wikilink'),
-  ...IMAGES,
-  choice('table', 'Table', insertTable),
-  choice('code', 'Code', toggleCode, 'Mod-e'),
-]
+const INSERTS: FormatChoice[] = [LINK, ...IMAGES, ...BLOCKS]
 /** `/library` (#327): types `[[@` and lists the Library; in the `/` menu only. */
 const LIBRARY = choice('library', 'Link to Library', (v: EditorView) => openNotePicker(v, 'library'), undefined, 'stat block spell monster condition lair')
 const ALL = [...HEADINGS, ...INLINE, ...QUOTES, ...INSERTS, LIBRARY]

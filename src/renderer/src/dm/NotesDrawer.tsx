@@ -13,6 +13,7 @@ import { useFloatingDrawer } from './useFloatingDrawer'
 import { useHistoryInput } from './useHistoryInput'
 import { useNoteFile } from './useNoteFile'
 import { useLastNoteEditor } from './lastNoteEditor'
+import type { NoteTarget } from './noteWindowList'
 
 export interface NoteNavigation {
   history: NoteHistory
@@ -74,7 +75,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   /** Opens the search (Ctrl+Space). */
   onSearch: () => void
   /** The heading or line a search hit opened the Note at (Shift+Enter): a new object scrolls again. */
-  scrollTo?: { name: string } | { line: number } | null
+  scrollTo?: NoteTarget | null
 }) {
   const { history, navigate, replace, setDirty } = notes
   const current = currentNote(history)
@@ -82,7 +83,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   const [listError, setListError] = useState<string | null>(null)
   const [vault, setVault] = useState(false)
   /** The heading (or line, from the search) a link or the search asked for; a new object scrolls again. */
-  const [heading, setHeading] = useState<{ name: string } | { line: number } | null>(null)
+  const [heading, setHeading] = useState<NoteTarget | null>(null)
   const { text, setDraft, loaded, dirty, save, viewLoads, reload } = useNoteFile(current, folder, onError)
   useEffect(() => setDirty(dirty), [dirty, setDirty])
   const onEditorFocus = useLastNoteEditor(save)

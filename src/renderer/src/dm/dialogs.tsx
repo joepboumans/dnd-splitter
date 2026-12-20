@@ -222,9 +222,11 @@ function CheckNow() {
     setFound(
       result.found === 'failed'
         ? 'Couldn’t check. Are you online?'
-        : result.found === 'downloading'
-          ? `Downloading v${result.version}…`
-          : `Up to date${result.version ? ` (v${result.version})` : ''}`,
+        : result.found === 'unavailable'
+          ? 'Updates aren’t available in a development run'
+          : result.found === 'downloading'
+            ? `Downloading v${result.version}…`
+            : `Up to date${result.version ? ` (v${result.version})` : ''}`,
     )
   }
   return (

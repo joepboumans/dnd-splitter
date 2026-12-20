@@ -14,7 +14,7 @@ import type { MapView } from './MapView'
  * players / Hide, and Open in drawer. A shown pin's Handout (#319) is drawn as its card's outline, at its own spot
  * (#324): dragging the card moves only the card, dragging the pin only the pin.
  */
-export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer, onShow, onWatch, onStatBlocks }: {
+export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer, onShow, onWatch }: {
   view: MapView | null
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
@@ -30,8 +30,6 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   onShow: (pin: NotePin) => void
   /** Every file the shown Handouts read, for the DM Screen to watch for changes on disk. */
   onWatch: (files: string[]) => void
-  /** The Notes whose Handouts embed a Stat Block, for Show HP and AC (#327). */
-  onStatBlocks: (paths: string[]) => void
 }) {
   const layer = useRef<HTMLDivElement>(null)
   const [paths, setPaths] = useState<string[] | null>(null)
@@ -39,7 +37,9 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   /** The pin or Handout being dragged and where it is now, sent as one moveNotePin or moveHandout on release. */
   const [dragging, setDragging] = useState<{ id: string; card: boolean; at: Point } | null>(null)
   const [, setFrame] = useState(0)
-  const handoutContent = useHandoutContent(pins, paths, dispatch, onWatch, onStatBlocks)
+  /** The Notes whose Handouts embed a Stat Block, for Show HP and AC (#327). */
+  const [statBlocks, setStatBlocks] = useState<string[]>([])
+  const handoutContent = useHandoutContent(pins, paths, dispatch, onWatch, setStatBlocks)
 
   // A pin's path changes when its Note moves or is deleted here, so the list is read again then, and on coming back to
   // the window, for Notes deleted in another app.
@@ -138,6 +138,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
               pin={pin as NotePin & { handout: NonNullable<NotePin['handout']> }}
               at={dragging?.id === pin.id && dragging.card ? dragging.at : pin.handout}
               content={handoutContent.get(pin.id)}
+              statBlock={statBlocks.includes(pin.path)}
               rotation={rotation}
               squarePx={squarePx}
               dispatch={dispatch}

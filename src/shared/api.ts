@@ -41,8 +41,8 @@ export interface DisplayChoice {
   dmScreen: boolean
 }
 
-/** What Check now found (#281): up to date at `version`, downloading `version`, or the check failed. */
-export type UpdateCheck = { found: 'none' | 'downloading'; version: string } | { found: 'failed' }
+/** What Check now found (#281): up to date at `version`, downloading `version`, the check failed, or a development run has no updates. */
+export type UpdateCheck = { found: 'none' | 'downloading'; version: string } | { found: 'failed' } | { found: 'unavailable' }
 
 export interface AppStatus {
   /** Where the Project autosaves to, or null if it lives only in the app's recovery file. */
@@ -273,8 +273,11 @@ export interface DndSplitterApi {
   createNoteFolder(path: string): Promise<NotesResponse>
   /** Saves a file dropped or pasted into a folder ('' for the top level) under its name, numbered when taken, never overwriting (#326); its path. */
   addNoteFile(folder: string, name: string, bytes: Uint8Array): Promise<NotesResponse<string>>
-  /** Add file… (#331): main asks for files in the computer's dialog and copies them into `folder` like `addNoteFile`; [] when cancelled. */
-  pickNoteFiles(folder: string): Promise<NotesResponse<string[]>>
+  /**
+   * Add file… (#331): main asks for files in the computer's dialog and copies them into `folder` like `addNoteFile`:
+   * the paths added (none when cancelled) and a message for each file it could not copy.
+   */
+  pickNoteFiles(folder: string): Promise<NotesResponse<{ added: string[]; failed: string[] }>>
   /** Opens a file in the Notes folder in the computer's default app, for a link to something neither a Note nor an image (#326). */
   openNoteFile(path: string): Promise<NotesResponse>
   /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */

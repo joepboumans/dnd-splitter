@@ -56,13 +56,18 @@ export function useHandoutContent(
   return content
 }
 
-/** The card's outline, turned against the Player Viewport's rotation as players will read it, with a resize corner and Hide; dragging it moves the card, not its pin. */
-export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dispatch, onDrag }: {
+/**
+ * The card's outline, turned against the Player Viewport's rotation as players will read it, with a resize corner, Hide
+ * and, when its Note embeds a Stat Block, Show HP and AC (#327); dragging it moves the card, not its pin.
+ */
+export function HandoutOutline({ view, pin, at, content, statBlock, rotation, squarePx, dispatch, onDrag }: {
   view: MapView
   pin: NotePin & { handout: NonNullable<NotePin['handout']> }
   /** Where the card's middle is drawn now, in Map pixels (it may be mid-drag). */
   at: { x: number; y: number }
   content: HandoutContent | null | undefined
+  /** Its Note embeds a Stat Block: offers Show HP and AC. */
+  statBlock: boolean
   rotation: number
   squarePx: number
   dispatch: (command: Command) => unknown
@@ -125,9 +130,21 @@ export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dis
       </div>
       {/* Over every card, not only its own: another card dragged over this one must not hide its corner or Hide. */}
       <div className="handout-outline-controls" style={{ ...place, height: cardHeight }} role="group" aria-label={`Resize or hide ${name}`}>
-        <button className="handout-outline-hide small" style={{ transform: `scale(${1 / scale})` }} onClick={() => void dispatch({ type: 'hideHandout', pinId: pin.id })} title="Take the card off the Player Screen on the next Send">
-          <EyeOff size={12} /> Hide
-        </button>
+        <div className="handout-outline-actions" style={{ transform: `scale(${1 / scale})` }}>
+          {statBlock && (
+            <button
+              className="small toggle"
+              aria-pressed={!!pin.handout.stats}
+              onClick={() => void dispatch({ type: 'setHandoutStats', pinIds: [pin.id], on: !pin.handout.stats })}
+              title={'Show HP and AC\nPlayers see the Armor Class and Hit Points of the Stat Blocks in this Note, after Send'}
+            >
+              <Shield size={12} /> Show HP and AC
+            </button>
+          )}
+          <button className="small" onClick={() => void dispatch({ type: 'hideHandout', pinId: pin.id })} title="Take the card off the Player Screen on the next Send">
+            <EyeOff size={12} /> Hide
+          </button>
+        </div>
         <span className="handout-outline-resize" style={{ transform: `scale(${1 / scale})` }} onPointerDown={resize} role="separator" aria-label="Resize the Handout" title="Drag to resize the card players see" />
       </div>
     </>
@@ -156,26 +173,6 @@ export function HandoutToggle({ path, pins, dispatch, onShow }: { path: string; 
   ) : (
     <button className="small" onClick={toggle} title={'Show to players\nA card of this on the Player Screen, after Send'}>
       <Eye size={14} /> Show to players
-    </button>
-  )
-}
-
-/**
- * Show HP and AC (#327), next to Hide in a Note window's header: players get the AC and HP of the Stat Blocks the Note
- * embeds, after Send. Only while its Note is shown here and embeds a Stat Block (`statBlock`).
- */
-export function HandoutStatsToggle({ path, pins, statBlock, dispatch }: { path: string; pins: NotePin[]; statBlock: boolean; dispatch: (command: Command) => unknown }) {
-  const shown = pins.filter((p) => p.path === path && p.handout)
-  if (!shown.length || !statBlock) return null
-  const on = shown.every((p) => p.handout!.stats)
-  return (
-    <button
-      className="small toggle"
-      aria-pressed={on}
-      onClick={() => void dispatch({ type: 'setHandoutStats', pinIds: shown.map((p) => p.id), on: !on })}
-      title={'Show HP and AC\nPlayers see the Armor Class and Hit Points of the Stat Blocks in this Note, after Send'}
-    >
-      <Shield size={14} /> Show HP and AC
     </button>
   )
 }

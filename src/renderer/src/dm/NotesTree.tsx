@@ -284,7 +284,8 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   async function pickInto(folder: string) {
     const r = await api.pickNoteFiles(folder)
     if (!check(r)) return
-    r.value.forEach(rememberAdded)
+    r.value.added.forEach(rememberAdded)
+    if (r.value.failed.length) onError(`Couldn't add ${r.value.failed.join('; ')}`)
     await refresh()
   }
   const dropOn = (e: DragEvent, folder: string) => {
