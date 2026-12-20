@@ -70,6 +70,8 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
       // An Image opens like a Note.
       await dm.keyboard.press('Control+Space')
       await search.pressSequentially('campfire')
+      // Search all lists the Notes folder afresh each time it opens: Enter before that list arrives has nothing to open.
+      await expect(options.first()).toContainText('Campfire.png')
       await search.press('Enter')
       await expect(dm.locator('.note-window img')).toBeVisible()
     })

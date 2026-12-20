@@ -10,8 +10,15 @@ describe('the Note windows', () => {
   it('opens one window per Note, where asked, the newest on top', () => {
     const ws = open('Cave.md', 'Bob.md')
     expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
-    expect(ws[1].at).toEqual(at)
+    expect(ws[0].at).toEqual(at)
     expect(currentNote(topNoteWindow(ws)!.history)).toBe('Bob.md')
+  })
+
+  it('opens a new window down and to the right of one already where it was asked for, Notes and Library items alike', () => {
+    let ws = open('Cave.md', 'Bob.md')
+    ws = openLibraryWindow(ws, { kind: 'Spell', id: 'fireball' }, at)
+    ws = openNoteWindow(ws, 'Inn.md', { x: 300, y: 300 })
+    expect(ws.map((w) => w.at)).toEqual([at, { x: 40, y: 50 }, { x: 70, y: 80 }, { x: 300, y: 300 }])
   })
 
   it('brings the open window to the top instead of opening a Note twice', () => {
@@ -59,7 +66,7 @@ describe('the Note windows', () => {
     expect(ws.map((w) => w.item ?? currentNote(w.history))).toEqual(['Cave.md', goblin, { kind: 'Spell', id: 'g1' }])
     ws = openLibraryWindow(ws, goblin, { x: 500, y: 500 })
     expect(ws).toHaveLength(3)
-    expect(ws[1].at).toEqual(at)
+    expect(ws[1].at).toEqual({ x: 40, y: 50 })
     expect(topNoteWindow(ws)!.item).toEqual(goblin)
     expect(openNoteWindow(ws, 'Cave.md', at)).toHaveLength(3)
     expect(moveInNoteWindows(ws, 'Cave.md', '.trash/Cave.md').map((w) => w.item?.kind)).toEqual(['Stat Block', 'Spell'])

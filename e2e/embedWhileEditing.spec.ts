@@ -57,6 +57,24 @@ test('an Embed being edited shows its raw text with the image, Note or Library c
       await expect(raw('![[Campfire.png]]')).toHaveCount(0)
       await expect(card).toHaveCount(1)
 
+      // ArrowDown lands on the embedded Note's line (not past it): its text shows; ArrowUp from below lands there too.
+      await dm.keyboard.press('ArrowDown')
+      await dm.keyboard.press('ArrowDown')
+      await expect(raw('![[Lore]]')).toBeVisible()
+      await dm.keyboard.press('ArrowDown')
+      await dm.keyboard.press('ArrowDown')
+      await expect(raw('![[@Goblin]]')).toBeVisible()
+      await expect(raw('![[Lore]]')).toHaveCount(0)
+      await dm.keyboard.press('ArrowUp')
+      await dm.keyboard.press('ArrowUp')
+      await expect(raw('![[Lore]]')).toBeVisible()
+      await dm.keyboard.press('ArrowUp')
+      await dm.keyboard.press('ArrowUp')
+      await dm.keyboard.press('End')
+      await dm.keyboard.press('ArrowLeft')
+      await expect(raw('[[@Goblin]].')).toBeVisible()
+      await expect(raw('![[Lore]]')).toHaveCount(0)
+
       // An embedded Note, by a click on its frame.
       await note.getByText('Old stories').click()
       await expect(raw('![[Lore]]')).toBeVisible()

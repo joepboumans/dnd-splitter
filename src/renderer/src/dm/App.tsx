@@ -97,12 +97,12 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Right-click › Add files here… (Notes tree)', action: 'Pick files on the computer and copy them into that folder; Ctrl+Z in the tree takes them back' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
       { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in a Note window in the middle of the Map. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
-      { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
+      { keys: 'Click an Embed / ↑ ↓ onto its line (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame, or the arrow keys reaching its line, show the ![[…]] you wrote, to change it, with the Embed still drawn under it' },
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
       { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in a Note window beside the pin (or bring its window to the front) / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (a Note window over the Map), the eye (Show to players / Hide, after Send, like the Note window\'s) and Open in drawer (the Notes drawer). Show and Open in drawer close the Note\'s window, so it is not open twice' },
       { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Open in drawer and Show to players close the window, asking first when it has unsaved edits. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
-      { keys: 'Edit / Save / Cancel or Esc (Note window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits asks first; Open in drawer shows it in the Library drawer' },
+      { keys: 'Edit / Save / Cancel or Esc (Note window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first; Open in drawer, and Shift+Enter on it in Search all, show it in the Library drawer and close the window, asking first likewise. A new window opens down and to the right of one already in its place' },
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
       { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image on the Player Screen as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Show HP and AC (shown card on the Map)', action: 'Next to Hide on a shown card whose Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
@@ -350,7 +350,7 @@ export function App() {
   const noteNavigation = useNoteNavigation(ask)
   const { leave: leaveNote, navigate: navigateNotes, replace: replaceNotes } = noteNavigation
   const noteWindows = useNoteWindows(ask)
-  const { leave: leaveNoteWindows, setWindows: setNoteWindows, closeNote: closeNoteWindows } = noteWindows
+  const { leave: leaveNoteWindows, setWindows: setNoteWindows, closeNote: closeNoteWindows, closeItem: closeLibraryWindow } = noteWindows
   /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
@@ -620,12 +620,16 @@ export function App() {
       entries: library ? libraryEntries(library) : [],
       open: (entry, inDrawer) => {
         if (!inDrawer) return setNoteWindows((ws) => openLibraryWindow(ws, { kind: entry.kind, id: entry.id }, middleOfMap()))
-        setLibraryTab(LIBRARY_TAB[entry.kind])
-        setRevealed({ ...entry })
-        if (drawerRef.current !== 'library') void toggleDrawer('library')
+        // In the drawer, its Note window closes (asking first about unsaved edits), so the item never has two editors.
+        void closeLibraryWindow(entry).then((closed) => {
+          if (!closed) return
+          setLibraryTab(LIBRARY_TAB[entry.kind])
+          setRevealed({ ...entry })
+          if (drawerRef.current !== 'library') void toggleDrawer('library')
+        })
       },
     }),
-    [library, toggleDrawer, setNoteWindows, middleOfMap],
+    [library, toggleDrawer, setNoteWindows, closeLibraryWindow, middleOfMap],
   )
   // Leaving the Place Token tool drops the picked Stat Block.
   useEffect(() => {

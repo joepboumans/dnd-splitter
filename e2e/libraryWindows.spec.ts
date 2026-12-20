@@ -69,13 +69,14 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('1 minute')
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('Homebrew')
 
-      // Shift+Enter opens it in the Library drawer, which shows the saved change.
+      // Shift+Enter opens it in the Library drawer, which shows the saved change; its Note window closes.
       await dm.keyboard.press('Control+Space')
       await search.pressSequentially('searing')
       await search.press('Shift+Enter')
       const library = dm.getByRole('complementary', { name: 'Library' })
       await expect(library.locator('.library-spell-list li.selected')).toContainText('Searing Fan')
       await expect(library.getByLabel('Searing Fan Spell')).toContainText('1 minute')
+      await expect(spellWin).toHaveCount(0)
       await dm.keyboard.press('l')
 
       // A Library reference in a Note opens its item in a Note window; one window per item.
@@ -87,9 +88,20 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       const goblin = dm.getByRole('dialog', { name: 'Note window Goblin' })
       await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toContainText('Armor Class')
       await link.click()
-      await expect(dm.getByRole('dialog', { name: /^Note window / })).toHaveCount(2)
+      await expect(dm.getByRole('dialog', { name: /^Note window / })).toHaveCount(1)
       await expect(dm.getByRole('complementary', { name: 'Library' })).toHaveCount(0)
       if (shots) await goblin.screenshot({ path: `${shots}/stat-block-window.png` })
+
+      // Another window opened in the middle of the Map comes down and to the right of the Goblin's, not on top of it.
+      await dm.keyboard.press('Control+Space')
+      await search.pressSequentially('searing')
+      await expect(dm.getByRole('option', { selected: true })).toContainText('Searing Fan')
+      await search.press('Enter')
+      await expect(spellWin.getByLabel('Searing Fan Spell')).toBeVisible()
+      const [g, f] = [(await goblin.boundingBox())!, (await spellWin.boundingBox())!]
+      expect(Math.round(f.x - g.x)).toBe(30)
+      expect(Math.round(f.y - g.y)).toBe(30)
+      await spellWin.getByRole('button', { name: 'Close' }).click()
 
       // A Stat Block edits in the Library's Stat Block editor; Cancel goes back to the card.
       await goblin.getByRole('button', { name: 'Edit Goblin' }).click()
@@ -97,6 +109,19 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       if (shots) await goblin.screenshot({ path: `${shots}/stat-block-window-edit.png` })
       await goblin.getByRole('button', { name: 'Cancel' }).click()
       await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
+
+      // An edit made only with a button (Add a Feature) is unsaved too: Close asks. Open in drawer asks, then closes the window.
+      await goblin.getByRole('button', { name: 'Edit Goblin' }).click()
+      await goblin.getByRole('form', { name: 'Edit Goblin' }).getByRole('button', { name: 'Add', exact: true }).first().click()
+      await expect(goblin.locator('.note-window-title')).toContainText('•')
+      await goblin.getByRole('button', { name: 'Close' }).click()
+      await expect(question).toContainText('Stat Block has edits you have not saved')
+      await question.getByRole('button', { name: 'Cancel' }).click()
+      await goblin.getByRole('button', { name: 'Open in drawer' }).click()
+      await expect(question).toContainText('not saved')
+      await question.getByRole('button', { name: 'Leave without saving' }).click()
+      await expect(goblin).toHaveCount(0)
+      await expect(library.getByLabel('Goblin Stat Block')).toBeVisible()
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

@@ -42,12 +42,19 @@ export const focusNoteWindow = (ws: NoteWindow[], id: number): NoteWindow[] =>
  * Opens `path` in a new window at `at`, or brings the window already showing it to the top: one window per Note. Either
  * scrolls to `heading` (or a line), when given.
  */
+/** `at`, or moved down and to the right past every open window's corner, so a new window never hides one exactly. */
+function cascade(ws: NoteWindow[], at: Point): Point {
+  let next = at
+  while (ws.some((w) => Math.abs(w.at.x - next.x) < 10 && Math.abs(w.at.y - next.y) < 10)) next = { x: next.x + 30, y: next.y + 30 }
+  return next
+}
+
 export function openNoteWindow(ws: NoteWindow[], path: string, at: Point, heading?: string | { line: number }): NoteWindow[] {
   const scroll = typeof heading === 'string' ? (heading ? { heading: { name: heading } } : {}) : heading ? { heading } : {}
   const open = ws.find((w) => currentNote(w.history) === path)
   if (open) return focusNoteWindow(ws, open.id).map((w) => (w.id === open.id ? { ...w, ...scroll } : w))
   const id = Math.max(0, ...ws.map((w) => w.id)) + 1
-  return [...ws, { id, history: openInHistory(EMPTY_HISTORY, path), at, z: topZ(ws) + 1, ...scroll }]
+  return [...ws, { id, history: openInHistory(EMPTY_HISTORY, path), at: cascade(ws, at), z: topZ(ws) + 1, ...scroll }]
 }
 
 /** Opens a Library item in a new window at `at`, or brings the window already showing it to the top: one window per item. */
@@ -55,7 +62,7 @@ export function openLibraryWindow(ws: NoteWindow[], item: LibraryItem, at: Point
   const open = ws.find((w) => w.item?.kind === item.kind && w.item.id === item.id)
   if (open) return focusNoteWindow(ws, open.id)
   const id = Math.max(0, ...ws.map((w) => w.id)) + 1
-  return [...ws, { id, history: EMPTY_HISTORY, item, at, z: topZ(ws) + 1 }]
+  return [...ws, { id, history: EMPTY_HISTORY, item, at: cascade(ws, at), z: topZ(ws) + 1 }]
 }
 
 export const closeNoteWindow = (ws: NoteWindow[], id: number): NoteWindow[] => ws.filter((w) => w.id !== id)

@@ -145,9 +145,18 @@ export function LairActionList({ actions }: { actions: readonly Action[] }) {
 }
 
 /** Makes or edits Lair Actions: the name, and actions added, edited, removed and reordered. */
-export function LairActionsEditor({ entry, onSaved, onCancel }: { entry: LairActions | null; onSaved: (library: LibraryView) => void; onCancel: () => void }) {
+export function LairActionsEditor({ entry, onSaved, onCancel, onDirtyChange }: {
+  entry: LairActions | null
+  onSaved: (library: LibraryView) => void
+  onCancel: () => void
+  /** Whether the name or actions differ from those it started with, typed or changed with a button. */
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const [name, setName] = useState(entry?.name ?? '')
   const [actions, setActions] = useState<Action[]>(entry?.actions ?? [{ name: '', text: '' }])
+  const [started] = useState(() => JSON.stringify({ name, actions }))
+  const dirty = JSON.stringify({ name, actions }) !== started
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
   const [saveError, setSaveError] = useState<string | null>(null)
   const problem = !name.trim() ? 'Needs a name' : actions.some((a) => !a.name.trim()) ? 'Each action needs a name' : null
   const setAction = (i: number, patch: Partial<Action>) => setActions((list) => list.map((a, j) => (j === i ? { ...a, ...patch } : a)))

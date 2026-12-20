@@ -53,13 +53,13 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       await link.click()
       await expect(dm.getByRole('dialog', { name: 'Note window Goblin' }).getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
 
-      // A reference inside an Embed opens its item too, a Condition; Open in drawer selects it on the Library's tab.
+      // A reference inside an Embed opens its item too, a Condition; Open in drawer selects it on the Library's tab and closes the window.
       await editor.locator('.cm-lp-embed a[data-library]', { hasText: 'Prone' }).click()
       const prone = dm.getByRole('dialog', { name: 'Note window Prone' })
       await expect(prone.getByLabel('Prone Condition')).toContainText('A 5e condition.')
       await prone.getByRole('button', { name: 'Open in drawer' }).click()
       await expect(dm.getByRole('complementary', { name: 'Library' }).locator('tr[aria-current="true"]')).toContainText('Prone')
-      await prone.getByRole('button', { name: 'Close' }).click()
+      await expect(prone).toHaveCount(0)
       await dm.getByRole('dialog', { name: 'Note window Goblin' }).getByRole('button', { name: 'Close' }).click()
 
       // An Embed shows the whole card, read-only; one no longer in the Library says so.

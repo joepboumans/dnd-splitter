@@ -22,6 +22,7 @@ import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
 
 const UNSAVED = 'This Note has edits you have not saved. Leave it without saving?'
+const unsavedItem = (kind: string) => `This ${kind} has edits you have not saved. Leave it without saving?`
 
 /** The DM Screen's Note windows (#318), and a check before a switch of Project or Notes folder drops their unsaved edits. */
 export function useNoteWindows(ask: Ask) {
@@ -35,17 +36,24 @@ export function useNoteWindows(ask: Ask) {
   }, [ask])
   const windowsRef = useRef(windows)
   windowsRef.current = windows
-  /** Closes the windows showing `path` (#329); one with unsaved edits asks first. False when the DM keeps it. */
-  const closeNote = useCallback(
-    async (path: string) => {
-      const ids = windowsRef.current.filter((w) => currentNote(w.history) === path).map((w) => w.id)
-      if (ids.some((id) => dirty.current.has(id)) && !(await ask(UNSAVED, 'Leave without saving'))) return false
+  /** Closes the windows `shows` picks; one with unsaved edits asks first. False when the DM keeps it. */
+  const closeWhere = useCallback(
+    async (shows: (w: NoteWindow) => boolean, question: string) => {
+      const ids = windowsRef.current.filter(shows).map((w) => w.id)
+      if (ids.some((id) => dirty.current.has(id)) && !(await ask(question, 'Leave without saving'))) return false
       setWindows((ws) => ws.filter((w) => !ids.includes(w.id)))
       return true
     },
     [ask],
   )
-  return { windows, setWindows, dirty, leave, closeNote }
+  /** Closes the windows showing `path` (#329), so a Note opened in the drawer is not shown twice. */
+  const closeNote = useCallback((path: string) => closeWhere((w) => !w.item && currentNote(w.history) === path, UNSAVED), [closeWhere])
+  /** Closes the window showing a Library item (#337), so it never has two editors. */
+  const closeItem = useCallback(
+    (item: LibraryItem) => closeWhere((w) => w.item?.kind === item.kind && w.item.id === item.id, unsavedItem(item.kind)),
+    [closeWhere],
+  )
+  return { windows, setWindows, dirty, leave, closeNote, closeItem }
 }
 
 /** Moves a Note window by its header, from a pointer down there. */
@@ -245,16 +253,16 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
   const refs = useContext(LibraryRefsContext)
   const entry = useMemo(() => library && libraryEntries(library).find((e) => e.kind === item.kind && e.id === item.id), [library, item])
   const [editing, setEditing] = useState(false)
-  // shortcut: an edit counts once a field was typed in; buttons alone (add or move an action) do not, upgrade if the editors report their own dirty state.
-  const [touched, setTouched] = useState(false)
-  const dirty = editing && touched
+  /** The editor's draft differs from the saved item, whether typed or changed with a button. */
+  const [changed, setChanged] = useState(false)
+  const dirty = editing && changed
   useEffect(() => {
     if (!dirty) return
     unsaved.add(win.id)
     return () => void unsaved.delete(win.id)
   }, [dirty, unsaved, win.id])
-  const leave = async () => !dirty || !!(await ask(`This ${item.kind} has edits you have not saved. Leave it without saving?`, 'Leave without saving'))
-  const back = () => (setEditing(false), setTouched(false))
+  const leave = async () => !dirty || !!(await ask(unsavedItem(item.kind), 'Leave without saving'))
+  const back = () => (setEditing(false), setChanged(false))
   const close = async () => (await leave()) && setWindows((ws) => closeNoteWindow(ws, win.id))
   /** After a Save: the Library changed, and the item may have a new id (a built-in Spell saved as a Library copy). */
   const saved = (changed: LibraryView, id: string) => {
@@ -268,13 +276,13 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
   let body: ReactNode = <p className="muted small">Not in the Library any more.</p>
   if (library && entry?.kind === 'Stat Block') {
     const statBlock = library.statBlocks.find((s) => s.id === item.id)!
-    body = editing ? <StatBlockEditor statBlock={statBlock} library={library} onLibraryChange={onLibraryChange} onSaved={saved} onCancel={back} /> : <StatBlockDetails statBlock={statBlock} warning={null} onEdit={edit} />
+    body = editing ? <StatBlockEditor statBlock={statBlock} library={library} onLibraryChange={onLibraryChange} onSaved={saved} onCancel={back} onDirtyChange={setChanged} /> : <StatBlockDetails statBlock={statBlock} warning={null} onEdit={edit} />
   } else if (library && entry?.kind === 'Spell') {
     const spell = spellCatalogue(library.spells).find((s) => s.id === item.id)!
-    body = editing ? <SpellEditor spell={spell} builtIn={spell.kind === 'srd'} onSaved={saved} onCancel={back} /> : <SpellDetails spell={spell} onEdit={edit} />
+    body = editing ? <SpellEditor spell={spell} builtIn={spell.kind === 'srd'} onSaved={saved} onCancel={back} onDirtyChange={setChanged} /> : <SpellDetails spell={spell} onEdit={edit} />
   } else if (entry?.kind === 'Lair Actions') {
     body = editing ? (
-      <LairActionsEditor entry={entry.lairActions} onSaved={(changed) => saved(changed, item.id)} onCancel={back} />
+      <LairActionsEditor entry={entry.lairActions} onSaved={(after) => saved(after, item.id)} onCancel={back} onDirtyChange={setChanged} />
     ) : (
       <div className="library-details">
         <div className="row">
@@ -332,7 +340,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
         <span className="muted small">{item.kind}</span>
         <span className="notes-header-fill" />
         {entry && (
-          <button className="icon" aria-label="Open in drawer" title="Open in the Library drawer" onClick={() => refs.open(entry, true)}>
+          <button className="icon" aria-label="Open in drawer" title="Open in the Library drawer (closes this window)" onClick={() => refs.open(entry, true)}>
             <PanelRight size={16} />
           </button>
         )}
@@ -340,9 +348,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
           <X size={16} />
         </button>
       </div>
-      <div className="note-window-body" onInput={() => item.kind !== 'Condition' && setTouched(true)}>
-        {body}
-      </div>
+      <div className="note-window-body">{body}</div>
     </section>
   )
 }

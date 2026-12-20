@@ -1,5 +1,5 @@
-import { StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
-import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip } from '@codemirror/view'
+import { Prec, StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
+import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip, keymap, type DecorationSet } from '@codemirror/view'
 import { noteSection, parseFrontMatter } from '../../../core/noteEmbeds'
 import { resolveLibraryRef, type LibraryEntry } from '../../../core/libraryRefs'
 import { isImagePath, parseLinks, resolveLink } from '../../../core/noteLinks'
@@ -193,10 +193,29 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
     return Decoration.set(out, true)
   }
 
+  const embeds = StateField.define<DecorationSet>({ create: build, update: (_, tr) => build(tr.state), provide: (f) => EditorView.decorations.from(f) })
+  /** ↑/↓ onto a line an Embed block stands in for put the cursor on it, showing its text, instead of jumping past it. */
+  const ontoEmbed = (by: 1 | -1) => (v: EditorView) => {
+    const { state } = v
+    const at = state.selection.main
+    if (!at.empty) return false
+    const n = state.doc.lineAt(at.head).number + by
+    if (n < 1 || n > state.doc.lines) return false
+    const line = state.doc.line(n)
+    let covered = false
+    state.field(embeds).between(line.from, line.to, (from, to, deco) => {
+      if (deco.spec.block && from <= line.from && to >= line.to) covered = true
+    })
+    if (!covered) return false
+    v.dispatch({ selection: { anchor: line.from }, scrollIntoView: true })
+    return true
+  }
+
   return [
     focusField,
     EditorView.focusChangeEffect.of((_, focusing) => setFocus.of(focusing)),
-    StateField.define({ create: build, update: (_, tr) => build(tr.state), provide: (f) => EditorView.decorations.from(f) }),
+    embeds,
+    Prec.high(keymap.of([{ key: 'ArrowDown', run: ontoEmbed(1) }, { key: 'ArrowUp', run: ontoEmbed(-1) }])),
     ViewPlugin.define((v) => {
       view = v
       // Outside edits to embedded Notes show once the DM comes back to the app.
