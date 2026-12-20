@@ -35,6 +35,7 @@ import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
+import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
@@ -70,14 +71,18 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
-      { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings; ↑/↓ pick, Enter opens, Esc closes. Works while editing a Note too' },
-      { keys: 'Ctrl+S (Notes drawer)', action: 'Save the Note you are editing' },
+      { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings (or their text too, with Names + text); ↑/↓ pick, Enter opens, at the line for a text hit, Esc closes. Works while editing a Note too' },
+      { keys: 'Tab (Notes search)', action: 'Switch the search between Names and Names + text; the choice is kept for next time' },
+      { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM Screen' },
       { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
       { keys: 'Type / (Notes drawer)', action: 'At the start of a line or after a space: a menu of the formatting bar’s choices; type to narrow it, Enter applies one (/table inserts a table)' },
       ...formatHelp(),
       { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note or image in the drawer, at the heading the link names; Back and Forward go through the Notes opened' },
       { keys: 'Ctrl+Enter (Notes drawer)', action: 'Open the link the cursor is in, the keyboard way to follow a link; move the cursor onto a link with the arrow keys' },
       { keys: 'Ctrl+click a link (Notes drawer)', action: 'Put the cursor in the link to edit it instead of opening it' },
+      { keys: 'Click a link to a file (Notes)', action: 'Open a file that is neither a Note nor an image, such as a PDF, in its default app' },
+      { keys: 'Drop files on a Note / Ctrl+V an image', action: 'Copy them next to the Note and link them where they land: ![[image.png]] or [[file.pdf]]; a taken name gets a number' },
+      { keys: 'Drop files on the Notes tree', action: 'Copy them into the folder dropped on; Ctrl+Z in the tree takes them back' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
       { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
@@ -615,6 +620,12 @@ export function App() {
         e.preventDefault()
         setDrawer('notes')
         setNoteSearch((n) => n + 1)
+        return
+      }
+      // Ctrl+S saves the Note last worked in (#325), from anywhere; in a Note editor its own Ctrl+S already did.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!target.closest('.cm-editor')) noteEditors.save()
         return
       }
       // A contenteditable is the Notes editor (CodeMirror), which keeps its keys.
