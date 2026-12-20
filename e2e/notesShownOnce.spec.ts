@@ -1,0 +1,74 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { withApp } from './electronApp'
+import { solidPng } from './pngFixture'
+
+test('Open in drawer and Show to players close the Note window; J opens and closes the Notes drawer, not while typing (#329)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-shown-once-e2e-'))
+  writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
+  writeFileSync(join(folder, 'Bob.md'), '# Bob\n')
+  const png = [...solidPng(600, 400, [60, 90, 60])]
+  try {
+    await withApp(async (_app, dm) => {
+      await dm.evaluate(
+        async ({ path, png }) => {
+          await window.dndSplitter.dispatch({ type: 'setNotesFolder', path })
+          await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' })
+          await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Cave.md', x: 150, y: 100 })
+          await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Bob.md', x: 450, y: 300 })
+        },
+        { path: folder, png },
+      )
+      const windows = dm.getByRole('dialog', { name: /^Note window / })
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawerHeading = drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })
+
+      // Open in drawer in the window's header.
+      await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
+      await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
+      await expect(windows).toHaveCount(2)
+      await dm.getByRole('dialog', { name: 'Note window Cave' }).getByRole('button', { name: 'Open in drawer' }).click()
+      await expect(drawerHeading).toHaveText('The Cave')
+      await expect(windows).toHaveCount(1)
+      await expect(dm.getByRole('dialog', { name: 'Note window Bob' })).toBeVisible()
+
+      // J closes the drawer and opens it again.
+      await dm.locator('body').press('j')
+      await expect(drawer).toHaveCount(0)
+      await dm.locator('body').press('j')
+      await expect(drawerHeading).toHaveText('The Cave')
+
+      // Not while typing in a Note editor: the j goes into the Note.
+      const bobEditor = dm.getByRole('dialog', { name: 'Note window Bob' }).getByRole('textbox', { name: 'Note text' })
+      await bobEditor.click()
+      await bobEditor.press('Control+End')
+      await bobEditor.press('j')
+      await expect(drawer).toBeVisible()
+      await expect(bobEditor).toContainText('Bobj')
+      await bobEditor.press('Backspace')
+      await bobEditor.press('Control+s')
+
+      // Show to players in the window's header closes the window; the Handout outline stays.
+      await dm.getByRole('dialog', { name: 'Note window Bob' }).getByRole('button', { name: 'Show to players' }).click()
+      await expect(windows).toHaveCount(0)
+      await expect(dm.getByRole('group', { name: 'Handout Bob' })).toBeVisible()
+
+      // The pin's eye and its Open in drawer do the same while the window is open.
+      await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
+      await expect(windows).toHaveCount(1)
+      await dm.getByRole('button', { name: 'Note Pin Cave' }).hover()
+      await dm.getByRole('button', { name: 'Show Cave to players' }).click()
+      await expect(windows).toHaveCount(0)
+      await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
+      await expect(windows).toHaveCount(1)
+      await dm.getByRole('button', { name: 'Note Pin Bob' }).hover()
+      await dm.getByRole('button', { name: 'Open Bob in the Notes drawer' }).click()
+      await expect(drawerHeading).toHaveText('Bob')
+      await expect(windows).toHaveCount(0)
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})

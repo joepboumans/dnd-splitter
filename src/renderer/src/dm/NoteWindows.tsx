@@ -23,7 +23,19 @@ export function useNoteWindows(ask: Ask) {
     dirty.current.clear()
     return true
   }, [ask])
-  return { windows, setWindows, dirty, leave }
+  const windowsRef = useRef(windows)
+  windowsRef.current = windows
+  /** Closes the windows showing `path` (#329); one with unsaved edits asks first. False when the DM keeps it. */
+  const closeNote = useCallback(
+    async (path: string) => {
+      const ids = windowsRef.current.filter((w) => currentNote(w.history) === path).map((w) => w.id)
+      if (ids.some((id) => dirty.current.has(id)) && !(await ask(UNSAVED, 'Leave without saving'))) return false
+      setWindows((ws) => ws.filter((w) => !ids.includes(w.id)))
+      return true
+    },
+    [ask],
+  )
+  return { windows, setWindows, dirty, leave, closeNote }
 }
 
 /**

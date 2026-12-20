@@ -58,8 +58,9 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
         await dm.getByRole('button', { name: `Note Pin ${name}` }).click()
         const win = dm.getByRole('dialog', { name: `Note window ${name}` })
         await win.getByRole('button', { name: 'Show to players' }).click()
-        await expect(win.getByRole('button', { name: 'Hide' })).toBeVisible()
-        await win.getByRole('button', { name: 'Close' }).click()
+        // Showing closes the window, leaving only the outline (#329).
+        await expect(win).toHaveCount(0)
+        await expect(dm.getByRole('group', { name: `Handout ${name}` })).toBeVisible()
       }
       const letterOutline = dm.getByRole('group', { name: 'Handout Letter' })
       await expect(letterOutline).toBeVisible()

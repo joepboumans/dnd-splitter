@@ -138,7 +138,7 @@ export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dis
  * A Note window's Show to players / Hide, for its Note's pins on the open Map: on shows each of them as a Handout,
  * off hides them all. Players get it on the next Send. Nothing when the Note is not pinned here.
  */
-export function HandoutToggle({ path, pins, dispatch }: { path: string; pins: NotePin[]; dispatch: (command: Command) => unknown }) {
+export function HandoutToggle({ path, pins, dispatch, onShow }: { path: string; pins: NotePin[]; dispatch: (command: Command) => unknown; onShow: (path: string) => void }) {
   const own = pins.filter((p) => p.path === path)
   if (!own.length) return null
   const shown = own.some((p) => p.handout)
@@ -147,6 +147,7 @@ export function HandoutToggle({ path, pins, dispatch }: { path: string; pins: No
       if (!shown) void dispatch({ type: 'showHandout', pinId: p.id })
       else if (p.handout) void dispatch({ type: 'hideHandout', pinId: p.id })
     }
+    if (!shown) onShow(path)
   }
   return shown ? (
     <button className="small" onClick={toggle} title="Take its card off the Player Screen on the next Send">
