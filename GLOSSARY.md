@@ -377,9 +377,18 @@ The card that shows a linked Note, or its section, when the DM rests the pointer
 properties (such as an item in a folder of item Notes) it shows them and the first paragraph. Never shown to players.
 _Avoid_: Tooltip, hover card
 
+**Note Pin**:
+A Note or image from the Notes folder placed at a spot on a Map. Only the DM sees it; the Note itself stays in the
+Notes folder. One Note can be pinned more than once.
+_Avoid_: Marker (which is for Effect Markers), bookmark
+
+**Note window**:
+The floating window a Note Pin opens on the Map, showing that one Note. Several can be open at once.
+_Avoid_: Popup, Notes drawer (which is the side pane)
+
 **Handout**:
-An image from the Notes folder, or a whole Note, that the DM shows over the Map on the Player Screen. It shows at once,
-without Send, turned like the Token Labels, as a card or filling the screen, until the DM hides it. It is never saved.
+What the players see of a Note Pin the DM shows: a card with the Note or image at the pin's spot on the Player Screen,
+turned like the Token Labels. It changes through Send and is saved with the Project.
 _Avoid_: Reveal (which is for Areas), share, popup
 
 **Notion import**:
