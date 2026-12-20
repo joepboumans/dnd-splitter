@@ -167,7 +167,7 @@ function replaceSession(next: Session, path: string | null) {
   autosaver.flush()
   session = next
   filePath = path
-  watchNote(null)
+  watchNotes([])
   recoveryFile = null
   if (path) rememberProject(path)
   syncDisplayResolution()
@@ -657,7 +657,7 @@ async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<B
 }
 
 let notes: NotesStore | null = null
-let stopWatchingNote: (() => void) | null = null
+let stopWatchingNotes: (() => void)[] = []
 
 /** The store for the open Project's Notes folder (#272); refuses when none is picked or it is gone. */
 function notesStore(): NotesStore {
@@ -668,9 +668,10 @@ function notesStore(): NotesStore {
   return notes
 }
 
-function watchNote(path: string | null) {
-  stopWatchingNote?.()
-  stopWatchingNote = path === null ? null : notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text }))
+function watchNotes(paths: string[]) {
+  for (const stop of stopWatchingNotes) stop()
+  stopWatchingNotes = []
+  for (const path of paths) stopWatchingNotes.push(notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text })))
 }
 
 function registerNotesIpc() {
@@ -690,7 +691,7 @@ function registerNotesIpc() {
     })
     const folder = picked.canceled ? null : (picked.filePaths[0] ?? null)
     if (folder) {
-      watchNote(null)
+      watchNotes([])
       session.dispatch({ type: 'setNotesFolder', path: folder })
       settings.lastNotesFolder = folder
       writeSettings(settingsPath(), settings)
@@ -725,8 +726,8 @@ function registerNotesIpc() {
     await shell.openExternal(uri)
     return null
   })
-  handle(IPC.watchNote, (path: string | null) => {
-    watchNote(path)
+  handle(IPC.watchNotes, (paths: string[]) => {
+    watchNotes(paths)
     return null
   })
 }

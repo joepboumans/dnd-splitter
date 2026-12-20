@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
 import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
-import type { Command, DmScreenModel, FogEdge, Point, ShapeInput } from '../../../core/types'
+import type { Command, DmScreenModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
+import { isImagePath } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { BookOpen, Folder, ListOrdered, Monitor, NotebookText } from 'lucide-react'
@@ -35,7 +36,9 @@ import { closeTracker, detailView, detailWindowFloats, groupableCombatants, init
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { NotePinsLayer } from './NotePins'
-import { EMPTY_HISTORY, openInHistory } from './noteHistory'
+import { NoteWindows, useNoteWindows } from './NoteWindows'
+import { moveInNoteWindows, openNoteWindow } from './noteWindowList'
+import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
@@ -77,7 +80,10 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
       { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
-      { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in the Notes drawer / move the pin / unpin it. A pin whose Note was deleted reads Not found' },
+      { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in a Note window beside the pin (or bring its window to the front) / move the pin / unpin it. A pin whose Note was deleted reads Not found' },
+      { keys: 'Rest the pointer on a Note Pin', action: 'A split button: Open here (a Note window over the Map) or Open in drawer (the Notes drawer)' },
+      { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
+      { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
       { keys: 'Click a table cell (Notes drawer)', action: 'Type in it; only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
       { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },
@@ -303,6 +309,8 @@ export function App() {
   openDialogRef.current = openDialog
   const noteNavigation = useNoteNavigation(ask)
   const { leave: leaveNote, navigate: navigateNotes, replace: replaceNotes } = noteNavigation
+  const noteWindows = useNoteWindows(ask)
+  const { leave: leaveNoteWindows, setWindows: setNoteWindows } = noteWindows
   /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
@@ -311,12 +319,12 @@ export function App() {
    */
   const switchProject = useCallback(
     async (action: () => Promise<DispatchResponse>): Promise<DispatchResponse> => {
-      if (!(await leaveNote())) return { ok: true, result: { canceled: true } }
+      if (!(await leaveNote()) || !(await leaveNoteWindows())) return { ok: true, result: { canceled: true } }
       const r = await action()
       if (r.ok && !r.result.canceled) setProjectSwitches((n) => n + 1)
       return r
     },
-    [leaveNote],
+    [leaveNote, leaveNoteWindows],
   )
   const chooseNotesFolder = useCallback(
     () =>
@@ -345,7 +353,24 @@ export function App() {
     if (!model || seenProjectSwitches.current === projectSwitches) return
     seenProjectSwitches.current = projectSwitches
     replaceNotes(() => EMPTY_HISTORY)
-  }, [model, projectSwitches, replaceNotes])
+    setNoteWindows([])
+  }, [model, projectSwitches, replaceNotes, setNoteWindows])
+  // Every open Note, in the drawer and the Note windows, is watched for changes on disk.
+  const watchedNotes = [...new Set([drawer === 'notes' ? currentNote(noteNavigation.history) : null, ...noteWindows.windows.map((w) => currentNote(w.history))])]
+    .filter((p): p is string => !!p && !isImagePath(p))
+    .join('\n')
+  const notesFolder = model?.notesFolder
+  useEffect(() => void api.watchNotes(watchedNotes ? watchedNotes.split('\n') : []), [watchedNotes, notesFolder])
+  /** Opens a pin's Note in a Note window beside the pin, kept inside the Map. */
+  const openNoteWindowAt = useCallback(
+    (pin: NotePin) => {
+      const s = mapView?.toScreen(pin) ?? { x: 0, y: 0 }
+      const host = hostRef.current
+      const at = { x: Math.max(8, Math.min((host?.clientWidth ?? 800) - 460, s.x + 30)), y: Math.max(8, Math.min((host?.clientHeight ?? 600) - 380, s.y - 60)) }
+      setNoteWindows((ws) => openNoteWindow(ws, pin.path, at))
+    },
+    [mapView, setNoteWindows],
+  )
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -827,7 +852,8 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} dispatch={dispatch} onOpen={(pin) => openNote(pin.path)} />}
+            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openNote(pin.path)} />}
+            {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openNote} onError={setError} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
               {model?.combat && (
@@ -921,7 +947,10 @@ export function App() {
               ask={ask}
               onClose={() => void toggleDrawer('notes')}
               onError={setError}
-              onMoved={(from, to) => void dispatch({ type: 'moveNotePins', from, to })}
+              onMoved={(from, to) => {
+                void dispatch({ type: 'moveNotePins', from, to })
+                setNoteWindows((ws) => moveInNoteWindows(ws, from, to))
+              }}
               onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
               width={shownWidths.notesDrawer}
               pane={notesPane}

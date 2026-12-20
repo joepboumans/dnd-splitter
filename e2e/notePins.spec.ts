@@ -33,6 +33,8 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
         await dm.mouse.up()
       }
       const pins = (page: Page) => page.getByRole('button', { name: /^Note Pin / })
+      // A pin's text is its label; its hover split button adds Open.
+      const labels = pins(dm).locator('.pin-label')
       const centre = async (name: string) => {
         const box = (await dm.getByRole('button', { name: `Note Pin ${name}` }).boundingBox())!
         return { x: box.x + box.width / 2, y: box.y + 14 }
@@ -41,7 +43,7 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
       await dragToMap('Cave', { x: 150, y: 100 })
       await dragToMap('Bob', { x: 450, y: 300 })
       await dragToMap('Cave', { x: 450, y: 100 })
-      await expect(pins(dm)).toHaveText(['Cave', 'Bob', 'Cave'])
+      await expect(labels).toHaveText(['Cave', 'Bob', 'Cave'])
 
       // Drag Bob by 60 pixels to the left.
       const bob = await centre('Bob')
@@ -53,7 +55,7 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
 
       // Right-click the second Cave pin to unpin it.
       await dm.getByRole('button', { name: 'Note Pin Cave' }).nth(1).click({ button: 'right' })
-      await expect(pins(dm)).toHaveText(['Cave', 'Bob'])
+      await expect(labels).toHaveText(['Cave', 'Bob'])
 
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect.poll(() => player.evaluate(() => !!window.__playerModel)).toBe(true)
@@ -71,7 +73,7 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
       for (let n = await pins(dm).count(); n > 0; n--) await pins(dm).first().click({ button: 'right' })
       await expect(pins(dm)).toHaveCount(0)
       await dm.evaluate(() => window.dndSplitter.openProject())
-      await expect(pins(dm)).toHaveText(['Cave', 'Bob'])
+      await expect(labels).toHaveText(['Cave', 'Bob'])
       expect(Math.round((await centre('Bob')).x - bob.x)).toBe(-60)
     })
   } finally {

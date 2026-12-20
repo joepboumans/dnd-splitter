@@ -1,0 +1,40 @@
+import { inTrash } from '../../../core/notePins'
+import type { Point } from '../../../core/types'
+import { EMPTY_HISTORY, currentNote, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
+
+/** A Note window (#318): one Note floating over the DM Map, with its own back/forward through the links followed in it. */
+export interface NoteWindow {
+  id: number
+  history: NoteHistory
+  /** Its top left corner in the Map host, in pixels. */
+  at: Point
+  /** Stacking order: the highest is on top. Kept apart from the list's order so a window's DOM never moves (that would drop the editor's focus). */
+  z: number
+}
+
+const topZ = (ws: NoteWindow[]) => Math.max(0, ...ws.map((w) => w.z))
+
+export const topNoteWindow = (ws: NoteWindow[]): NoteWindow | undefined => ws.find((w) => w.z === topZ(ws))
+
+export const focusNoteWindow = (ws: NoteWindow[], id: number): NoteWindow[] =>
+  ws.find((w) => w.id === id)?.z === topZ(ws) ? ws : ws.map((w) => (w.id === id ? { ...w, z: topZ(ws) + 1 } : w))
+
+/** Opens `path` in a new window at `at`, or brings the window already showing it to the top: one window per Note. */
+export function openNoteWindow(ws: NoteWindow[], path: string, at: Point): NoteWindow[] {
+  const open = ws.find((w) => currentNote(w.history) === path)
+  if (open) return focusNoteWindow(ws, open.id)
+  const id = Math.max(0, ...ws.map((w) => w.id)) + 1
+  return [...ws, { id, history: openInHistory(EMPTY_HISTORY, path), at, z: topZ(ws) + 1 }]
+}
+
+export const closeNoteWindow = (ws: NoteWindow[], id: number): NoteWindow[] => ws.filter((w) => w.id !== id)
+
+/** Moves one window through its history (a link followed, Back, Forward). */
+export const stepNoteWindow = (ws: NoteWindow[], id: number, step: (h: NoteHistory) => NoteHistory): NoteWindow[] =>
+  ws.map((w) => (w.id === id ? { ...w, history: step(w.history) } : w))
+
+/** After a Note or folder moved from `from` to `to` (into `.trash` when deleted); a window left with no Note closes. */
+export const moveInNoteWindows = (ws: NoteWindow[], from: string, to: string): NoteWindow[] =>
+  ws
+    .map((w) => ({ ...w, history: inTrash(to) ? removeFromHistory(w.history, from) : moveInHistory(w.history, from, to) }))
+    .filter((w) => currentNote(w.history) !== null)

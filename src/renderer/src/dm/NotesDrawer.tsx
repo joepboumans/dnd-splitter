@@ -12,6 +12,7 @@ import { NoteImage, NoteView } from './NoteView'
 import { NotesTree } from './NotesTree'
 import { useFloatingDrawer } from './useFloatingDrawer'
 import { useHistoryInput } from './useHistoryInput'
+import { useNoteFile } from './useNoteFile'
 
 export interface NoteNavigation {
   history: NoteHistory
@@ -75,21 +76,12 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   const [entries, setEntries] = useState<NoteEntry[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
   const [vault, setVault] = useState(false)
-  /** The open Note's text as saved, and with the DM's edits. */
-  const [text, setText] = useState<string | null>(null)
-  const [draft, setDraft] = useState<string | null>(null)
-  /** The Note `text` was read from: for one render after a switch it is still the last Note's. */
-  const [loaded, setLoaded] = useState<string | null>(null)
-  /** Bumped to load the open Note again, after a move rewrote its links. */
-  const [reloads, setReloads] = useState(0)
-  /** Bumped to load outside changes into the Note view. */
-  const [viewLoads, setViewLoads] = useState(0)
   /** The heading a link or the search asked for; a new object scrolls again. */
   const [heading, setHeading] = useState<{ name: string } | null>(null)
-  const dirty = draft !== null && draft !== text
-  const live = useRef({ dirty, text })
-  live.current = { dirty, text }
+  const { text, setDraft, loaded, dirty, save, viewLoads, reload } = useNoteFile(current, folder, onError)
   useEffect(() => setDirty(dirty), [dirty, setDirty])
+  // An outside change reloads the view at its top.
+  useEffect(() => setHeading(null), [viewLoads])
   const [searching, setSearching] = useState(false)
   useEffect(() => setSearching(searchRequest > 0), [searchRequest])
 
@@ -107,50 +99,9 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   }, [])
   useEffect(() => void refresh(), [refresh, folder])
 
-  // Load and watch the open Note.
-  useEffect(() => {
-    setText(null)
-    setDraft(null)
-    if (!current || isImagePath(current)) return
-    let live = true
-    void api.readNote(current).then((r) => {
-      if (!live) return
-      if (!r.ok) return onError(r.error)
-      setText(r.value)
-      setDraft(r.value)
-      setLoaded(current)
-    })
-    void api.watchNote(current)
-    return () => {
-      live = false
-    }
-  }, [current, reloads, onError, folder])
-  useEffect(() => () => void api.watchNote(null), [])
-  useEffect(
-    () =>
-      api.onNoteChanged((change) => {
-        // Last save wins: outside changes reload the Note only while it has no unsaved edits.
-        const { dirty, text } = live.current
-        if (change.path !== current || dirty || change.text === text) return
-        setText(change.text)
-        setDraft(change.text)
-        setHeading(null)
-        setViewLoads((n) => n + 1)
-      }),
-    [current],
-  )
-
   const paths = useMemo(() => (entries ?? []).filter((e) => !e.folder).map((e) => e.path), [entries])
   /** Opens a Note, asking first about unsaved edits; false when the DM keeps the open one. */
   const open = (path: string) => navigate((h) => openInHistory(h, path))
-
-  /** Writes the open Note's edits; true when there were none or they are saved. */
-  async function save(): Promise<boolean> {
-    if (!current || draft === null || !dirty) return true
-    if (!check(await api.writeNote(current, draft))) return false
-    setText(draft)
-    return true
-  }
 
   const [showTree, setShowTree] = useState(true)
   const box = useRef<HTMLElement>(null)
@@ -208,7 +159,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
             afterMove={(from, to) => {
               onMoved(from, to)
               replace((h) => (inTrash(to) ? removeFromHistory(h, from) : moveInHistory(h, from, to)))
-              if (!inTrash(to)) setReloads((n) => n + 1)
+              if (!inTrash(to)) reload()
             }}
           />
         )}

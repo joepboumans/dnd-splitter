@@ -17,6 +17,8 @@ export interface LivePreviewHost {
   imageUrl: (path: string) => string
   /** Follows a link the DM clicked; only called for links that resolve. */
   open: (link: NoteLink, path: string) => void
+  /** Follows a link the DM Ctrl+clicked (a new Note window, #318); without it Ctrl+click puts the cursor in the link. */
+  openNew?: (link: NoteLink, path: string) => void
 }
 
 /** Markdown with GFM tasks and strikethrough. */
@@ -311,13 +313,14 @@ export function livePreview(host: LivePreviewHost): Extension {
         eventHandlers: {
           mousedown(e) {
             const a = (e.target as HTMLElement).closest('[data-lp-href]') as HTMLElement | null
-            // A plain click follows a rendered link; Ctrl+click puts the cursor in it to edit. A link holding the cursor carries no href.
-            if (!a || e.ctrlKey || e.metaKey) return false
+            // A plain click follows a rendered link; Ctrl+click opens it anew, or puts the cursor in it to edit. A link holding the cursor carries no href.
+            const mod = e.ctrlKey || e.metaKey
+            if (!a || (mod && !host.openNew)) return false
             const link = parseLinks(a.dataset.lpHref!)[0]
             const path = link && host.resolve(link)
             if (!path) return false
             e.preventDefault()
-            host.open(link, path)
+            ;(mod ? host.openNew! : host.open)(link, path)
             return true
           },
         },

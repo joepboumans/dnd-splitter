@@ -279,9 +279,9 @@ export interface DndSplitterApi {
   isObsidianVault(): Promise<NotesResponse<boolean>>
   /** Opens a Note in Obsidian (`obsidian://open`); refused when the folder is not a vault. */
   openInObsidian(path: string): Promise<NotesResponse>
-  /** Watches one Note (the open one) for changes on disk, replacing the last watched one; null stops watching. */
-  watchNote(path: string | null): Promise<NotesResponse>
-  /** The watched Note's text after it changed on disk, by this app or another (Obsidian). */
+  /** Watches the open Notes (the drawer's and the Note windows') for changes on disk, replacing the last watched ones; [] stops watching. */
+  watchNotes(paths: string[]): Promise<NotesResponse>
+  /** A watched Note's text after it changed on disk, by this app or another (Obsidian). */
   onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void
   /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
   onAppCommand(listener: (command: 'browser-backward' | 'browser-forward') => void): () => void
@@ -347,7 +347,7 @@ export const IPC = {
   createNoteFolder: 'notes:create-folder',
   moveNote: 'notes:move',
   trashNote: 'notes:trash',
-  watchNote: 'notes:watch',
+  watchNotes: 'notes:watch',
   isObsidianVault: 'notes:is-obsidian-vault',
   openInObsidian: 'notes:open-in-obsidian',
   noteChanged: 'notes:changed',

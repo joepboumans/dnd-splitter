@@ -22,7 +22,7 @@ async function noteFileUrl(path: string): Promise<string | null> {
  * `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309); tables are edited in their cells (#311).
  * `heading` scrolls to that heading whenever a new object is passed.
  */
-export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink, onCreateNote }: {
+export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote }: {
   /** The Note's path in the Notes folder. */
   path: string
   text: string
@@ -33,13 +33,15 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   onSave: () => void
   /** Opens another Note or file the DM clicked a link to, with the heading the link names. */
   onFollowLink: (path: string, heading?: string) => void
+  /** Opens a Note the DM Ctrl+clicked a link to (in a new Note window, #318); without it Ctrl+click edits the link. */
+  onFollowLinkInNew?: (path: string, heading?: string) => void
   /** Makes the missing Note an Embed names, and opens it. */
   onCreateNote: (path: string) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
-  const latest = useRef({ onChange, onSave, onFollowLink, onCreateNote, paths })
-  latest.current = { onChange, onSave, onFollowLink, onCreateNote, paths }
+  const latest = useRef({ onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, paths })
+  latest.current = { onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, paths }
 
   const scrollTo = (name: string) => {
     const v = view.current
@@ -94,6 +96,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           resolve: (link) => resolveLink(link, path, latest.current.paths),
           imageUrl,
           open: (link, to) => follow(to, link.heading),
+          openNew: onFollowLinkInNew && ((link, to) => latest.current.onFollowLinkInNew?.(to, link.heading)),
         }),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),

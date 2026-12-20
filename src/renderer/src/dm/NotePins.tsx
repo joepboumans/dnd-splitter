@@ -1,4 +1,4 @@
-import { FileText, Image as ImageIcon } from 'lucide-react'
+import { FileText, Image as ImageIcon, PanelRight, PictureInPicture2 } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { isImagePath } from '../../../core/noteLinks'
 import { pinLabel } from '../../../core/notePins'
@@ -9,15 +9,16 @@ import type { MapView } from './MapView'
 /**
  * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Player Screen. Dropping a Note or image
  * from the Notes tree on the Map pins it there; dragging a pin moves it, right-clicking unpins it. A click without a
- * drag calls `onOpen`: the hook for what a pin opens (Note windows, #318; Handouts, #319).
+ * drag calls `onOpen` (a Note window, #318); hovering shows a split button: Open here (`onOpen`) and Open in drawer.
  */
-export function NotePinsLayer({ view, folder, pins, dispatch, onOpen }: {
+export function NotePinsLayer({ view, folder, pins, dispatch, onOpen, onOpenInDrawer }: {
   view: MapView | null
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
   pins: NotePin[]
   dispatch: (command: Command) => unknown
   onOpen: (pin: NotePin) => void
+  onOpenInDrawer: (pin: NotePin) => void
 }) {
   const layer = useRef<HTMLDivElement>(null)
   const [paths, setPaths] = useState<string[] | null>(null)
@@ -84,7 +85,7 @@ export function NotePinsLayer({ view, folder, pins, dispatch, onOpen }: {
   }, [view, paths, dispatch])
 
   const pinDrag = (pin: NotePin) => (e: ReactPointerEvent) => {
-    if (e.button !== 0 || !view) return
+    if (e.button !== 0 || !view || (e.target as HTMLElement).closest('.pin-split')) return
     const el = e.currentTarget as HTMLElement
     el.setPointerCapture(e.pointerId)
     const start = { x: e.clientX, y: e.clientY }
@@ -121,7 +122,7 @@ export function NotePinsLayer({ view, folder, pins, dispatch, onOpen }: {
               style={{ left: s.x, top: s.y }}
               role="button"
               aria-label={`Note Pin ${label}`}
-              title={`${missing ? 'Not found: the Note was deleted' : pin.path}\nClick to open · Drag to move · Right-click to unpin`}
+              title={`${missing ? 'Not found: the Note was deleted' : pin.path}\nClick to open here · Drag to move · Right-click to unpin`}
               onPointerDown={pinDrag(pin)}
               onContextMenu={(e) => {
                 e.preventDefault()
@@ -132,6 +133,16 @@ export function NotePinsLayer({ view, folder, pins, dispatch, onOpen }: {
                 <Icon size={15} />
               </span>
               <span className="pin-label">{label}</span>
+              {!missing && (
+                <span className="pin-split" role="group" aria-label="Open">
+                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in a Note window over the Map" onClick={() => onOpen(pin)}>
+                    <PictureInPicture2 size={14} /> Open
+                  </button>
+                  <button className="pin-split-side" aria-label={`Open ${label} in the Notes drawer`} title="Open in drawer" onClick={() => onOpenInDrawer(pin)}>
+                    <PanelRight size={14} />
+                  </button>
+                </span>
+              )}
             </div>
           )
         })}

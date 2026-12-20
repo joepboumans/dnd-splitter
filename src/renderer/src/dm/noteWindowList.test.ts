@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { back, currentNote, forward, openInHistory } from './noteHistory'
+import { closeNoteWindow, focusNoteWindow, moveInNoteWindows, openNoteWindow, stepNoteWindow, topNoteWindow, type NoteWindow } from './noteWindowList'
+
+const at = { x: 10, y: 20 }
+const open = (...paths: string[]) => paths.reduce<NoteWindow[]>((ws, p) => openNoteWindow(ws, p, at), [])
+const shown = (ws: NoteWindow[]) => ws.map((w) => currentNote(w.history))
+
+describe('the Note windows', () => {
+  it('opens one window per Note, where asked, the newest on top', () => {
+    const ws = open('Cave.md', 'Bob.md')
+    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
+    expect(ws[1].at).toEqual(at)
+    expect(currentNote(topNoteWindow(ws)!.history)).toBe('Bob.md')
+  })
+
+  it('brings the open window to the top instead of opening a Note twice', () => {
+    const ws = openNoteWindow(open('Cave.md', 'Bob.md'), 'Cave.md', { x: 500, y: 500 })
+    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
+    expect(ws[0].at).toEqual(at)
+    expect(currentNote(topNoteWindow(ws)!.history)).toBe('Cave.md')
+    expect(currentNote(topNoteWindow(focusNoteWindow(ws, ws[1].id))!.history)).toBe('Bob.md')
+  })
+
+  it('closes one window and keeps the others', () => {
+    const ws = open('Cave.md', 'Bob.md', 'Inn.md')
+    expect(shown(closeNoteWindow(ws, ws[1].id))).toEqual(['Cave.md', 'Inn.md'])
+    expect(closeNoteWindow(ws, ws[0].id).map((w) => w.id)).not.toContain(ws[0].id)
+  })
+
+  it('gives each window its own back and forward through the links followed in it', () => {
+    let ws = open('Cave.md', 'Bob.md')
+    const [cave, bob] = ws.map((w) => w.id)
+    ws = stepNoteWindow(ws, cave, (h) => openInHistory(h, 'Inn.md'))
+    expect(shown(ws)).toEqual(['Inn.md', 'Bob.md'])
+    ws = stepNoteWindow(ws, cave, back)
+    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
+    expect(shown(stepNoteWindow(ws, cave, forward))).toEqual(['Inn.md', 'Bob.md'])
+    expect(stepNoteWindow(ws, bob, back)[1].history).toEqual(ws[1].history)
+  })
+
+  it('follows a renamed Note and closes the window of a deleted one', () => {
+    const ws = open('NPCs/Bob.md', 'Cave.md')
+    expect(shown(moveInNoteWindows(ws, 'NPCs', 'People'))).toEqual(['People/Bob.md', 'Cave.md'])
+    expect(shown(moveInNoteWindows(ws, 'Cave.md', '.trash/Cave.md'))).toEqual(['NPCs/Bob.md'])
+  })
+})
