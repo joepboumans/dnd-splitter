@@ -1,6 +1,8 @@
 import type { NoteEntry } from '../../../shared/api'
 
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+/** A Note's name as shown: its file name without `.md`. */
+export const shownName = (path: string) => nameOf(path).replace(/\.md$/i, '')
 /** The folder a path is in, '' for the top level of the Notes folder. */
 export const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 export const joinPath = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)

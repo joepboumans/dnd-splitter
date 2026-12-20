@@ -205,6 +205,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, pinned, onPi
         </div>
         {!listError && (
           <NotesTree
+            // A new folder starts a new Undo list: the old one's steps would act on the new folder's files.
+            key={folder ?? ''}
             folder={folder}
             entries={entries}
             current={current}

@@ -1,6 +1,7 @@
 import { Marked, type Tokens } from 'marked'
 import { embedStatus, noteSection, parseFrontMatter, type NoteProperty } from '../../../core/noteEmbeds'
 import { isImagePath, parseLinks, resolveLink, type NoteLink } from '../../../core/noteLinks'
+import { shownName } from './noteFiles'
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 
@@ -30,12 +31,12 @@ export interface EmbedSource {
   read: (path: string) => string | null | undefined
   /** The Note being rendered and the Embeds it sits in; left out for the Note itself. */
   shown?: readonly string[]
+  /** For a Handout: a missing Embed is left out, as players cannot create it. */
+  handout?: boolean
 }
 
 /** Whether an embed `![[…]]` shows a Note (rather than an image or other file). */
 export const embedsNote = (link: Pick<NoteLink, 'target'>, resolved: string | null): boolean => (resolved ? /\.md$/i.test(resolved) : !isImagePath(link.target))
-
-const noteName = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 
 /** Where Create puts a missing Note a link in `fromPath` names: next to it, or the path the link gives. */
 export const newNotePath = (target: string, fromPath: string) => `${target.includes('/') ? '' : fromPath.slice(0, fromPath.lastIndexOf('/') + 1)}${target.replace(/^\/+/, '')}.md`
@@ -49,11 +50,12 @@ export const propertiesHtml = (properties: readonly NoteProperty[]) =>
 /** The framed block of an Embed of a Note (or its section) at `resolved`, null when missing, as HTML. */
 export function embedHtml(link: NoteLink, resolved: string | null, fromPath: string, paths: readonly string[], source: EmbedSource): string {
   if (resolved === null) {
+    if (source.handout) return ''
     return `<div class="note-embed note-embed-missing"><p>Not found: ${escape(link.target)} <button data-create="${escape(newNotePath(link.target, fromPath))}">Create</button></p></div>`
   }
   const shown = source.shown ?? [fromPath]
   const key = resolved + (link.heading ? `#${link.heading}` : '')
-  const name = escape(link.alias ?? noteName(resolved) + (link.heading ? ` › ${link.heading}` : ''))
+  const name = escape(link.alias ?? shownName(resolved) + (link.heading ? ` › ${link.heading}` : ''))
   const status = embedStatus(key, shown)
   const title = `<a href="#" data-note="${escape(resolved)}"${link.heading ? ` data-heading="${escape(link.heading)}"` : ''}>${name}</a>`
   if (status === 'too deep') return title
@@ -66,7 +68,7 @@ export function embedHtml(link: NoteLink, resolved: string | null, fromPath: str
   const body = fm ? text.slice(fm.bodyStart) : text
   const section = link.heading ? noteSection(body, link.heading) : body
   if (section === null) return frame(`<p class="note-embed-note">No heading ${escape(link.heading!)} in it</p>`)
-  return frame(renderNote(section, resolved, paths, { read: source.read, shown: [...shown, key] }))
+  return frame(renderNote(section, resolved, paths, { ...source, shown: [...shown, key] }))
 }
 
 /**
@@ -130,7 +132,7 @@ export async function renderNoteWithEmbeds(markdown: string, fromPath: string, p
   // Each round reads the Notes the last one found missing; the depth limit ends it.
   for (;;) {
     const missing = new Set<string>()
-    const html = renderNote(markdown, fromPath, paths, { read: (p) => (texts.has(p) ? texts.get(p) : void missing.add(p)) })
+    const html = renderNote(markdown, fromPath, paths, { read: (p) => (texts.has(p) ? texts.get(p) : void missing.add(p)), handout: true })
     if (!missing.size) return html
     await Promise.all([...missing].map(async (p) => texts.set(p, await readNote(p))))
   }

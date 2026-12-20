@@ -62,6 +62,13 @@ describe('rendering a Note: Embeds and properties', () => {
     expect(renderNote('![[Nobody]]', 'Index.md', paths, { read })).toContain('data-create="Nobody.md"')
   })
 
+  it('leaves a missing Embed out of a Handout, where players could not create it', async () => {
+    const html = await renderNoteWithEmbeds('Intro\n\n![[Nobody]]\n\n![[Gilda]]', 'Index.md', paths, async () => '![[Ghost]] Smith.')
+    expect(html).toContain('Intro')
+    expect(html).toContain('Smith.')
+    expect(html).not.toMatch(/Not found|Nobody|Ghost|data-create/)
+  })
+
   it('shows the Note’s own properties as a table at the top', () => {
     expect(renderNote(files['NPCs/Bob the Barkeep.md'], 'NPCs/Bob the Barkeep.md', paths)).toMatch(/^<table class="note-properties"><tbody><tr><th>Role<\/th><td>barkeep<\/td><\/tr>/)
   })

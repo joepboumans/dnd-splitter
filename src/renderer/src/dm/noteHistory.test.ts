@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, historyStep, removeFromHistory } from './noteHistory'
+import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, historyStep, oneStepPerClick, removeFromHistory } from './noteHistory'
 
 const visit = (...paths: string[]) => paths.reduce(openInHistory, EMPTY_HISTORY)
 
@@ -50,5 +50,40 @@ describe('going back and forward through the Notes from the mouse and keyboard',
     expect(historyStep({ command: 'browser-backward', overDrawer: true })).toBe(back)
     expect(historyStep({ command: 'browser-forward', overDrawer: true })).toBe(forward)
     expect(historyStep({ command: 'browser-backward', overDrawer: false })).toBeNull()
+  })
+})
+
+describe('one step per mouse Back/Forward click (#313)', () => {
+  const gate = () => {
+    let t = 0
+    const pass = oneStepPerClick(() => t)
+    return { pass, wait: (ms: number) => void (t += ms) }
+  }
+
+  it('takes the page mouseup and drops the app-command that follows it', () => {
+    const { pass, wait } = gate()
+    expect(pass('mouse')).toBe(true)
+    wait(100)
+    expect(pass('command')).toBe(false)
+  })
+
+  it('takes the app-command and drops the page mouseup that follows it', () => {
+    const { pass, wait } = gate()
+    expect(pass('command')).toBe(true)
+    wait(100)
+    expect(pass('mouse')).toBe(false)
+  })
+
+  it('takes every click: a second click of the same kind, and one after 500 ms', () => {
+    const { pass, wait } = gate()
+    expect(pass('mouse')).toBe(true)
+    wait(100)
+    expect(pass('mouse')).toBe(true)
+    wait(600)
+    expect(pass('command')).toBe(true)
+    wait(50)
+    expect(pass('mouse')).toBe(false)
+    wait(50)
+    expect(pass('mouse')).toBe(true)
   })
 })

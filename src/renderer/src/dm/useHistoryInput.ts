@@ -1,6 +1,6 @@
-import { useEffect, useRef, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { api } from '../api'
-import { historyStep, type NoteHistory } from './noteHistory'
+import { historyStep, oneStepPerClick, type NoteHistory } from './noteHistory'
 
 /**
  * The mouse Back/Forward buttons and Alt+←/→ over the Notes drawer `box` (#313): spread the returned handlers on it.
@@ -11,13 +11,13 @@ export function useHistoryInput(box: RefObject<HTMLElement | null>, navigate: (s
   const over = useRef(false)
   const latest = useRef(navigate)
   latest.current = navigate
-  /** When the page last took a mouse button, so an app-command for the same click does not step twice. */
-  const mouseAt = useRef(0)
+  /** So a click that comes as both a mouseup and an app-command steps once. */
+  const [counts] = useState(oneStepPerClick)
   useEffect(
     () =>
       api.onAppCommand((command) => {
         const step = historyStep({ command, overDrawer: over.current })
-        if (step && Date.now() - mouseAt.current > 500) void latest.current(step)
+        if (step && counts('command')) void latest.current(step)
       }),
     [],
   )
@@ -42,8 +42,7 @@ export function useHistoryInput(box: RefObject<HTMLElement | null>, navigate: (s
       const step = historyStep(e)
       if (!step) return
       e.preventDefault()
-      mouseAt.current = Date.now()
-      void navigate(step)
+      if (counts('mouse')) void navigate(step)
     },
   }
 }

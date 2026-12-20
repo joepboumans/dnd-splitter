@@ -32,6 +32,23 @@ export function historyStep(
   return input.command === 'browser-backward' ? back : input.command === 'browser-forward' ? forward : null
 }
 
+/**
+ * Windows may report one mouse Back/Forward click both as the page's mouseup and as an `app-command`, in either order:
+ * the first within 500 ms counts and the other is dropped (#313). The returned check says whether an input counts.
+ */
+export function oneStepPerClick(now: () => number = Date.now) {
+  let last: { source: 'mouse' | 'command'; at: number } | null = null
+  return (source: 'mouse' | 'command') => {
+    const at = now()
+    if (last && last.source !== source && at - last.at <= 500) {
+      last = null
+      return false
+    }
+    last = { source, at }
+    return true
+  }
+}
+
 const under = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
 
 /** After `from` (a Note or folder) was renamed or moved to `to`. */

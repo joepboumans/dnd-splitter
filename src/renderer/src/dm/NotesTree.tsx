@@ -5,10 +5,9 @@ import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
 import { useCloseOutside } from './MoveToMap'
-import { dirOf, dropFolder, joinPath, movedInto, nameOf, pushUndo, type UndoStep } from './noteFiles'
+import { dirOf, dropFolder, joinPath, movedInto, nameOf, pushUndo, shownName, type UndoStep } from './noteFiles'
 
 const depthOf = (path: string) => path.split('/').length - 1
-const shownName = (path: string) => nameOf(path).replace(/\.md$/i, '')
 
 /** The inline name field in the tree: a new Note or folder in `parent`, or a new name for `path`. */
 type Naming = { kind: 'note' | 'folder'; parent: string } | { kind: 'rename'; path: string } | null
@@ -161,11 +160,11 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     afterMove(from, to)
     setPicked(to)
     await refresh()
-    if (label) remember(label, () => move(to, from))
+    if (label) remember(label, () => latest.current.move(to, from))
     return true
   }
 
-  /** Deletes into `.trash`; asking first unless it takes back a create. With a `label`, Undo moves it back. */
+  /** Deletes into `.trash`. With a `label` it asks first, and Undo moves it back; without, it takes back an empty create. */
   async function remove(path: string, label?: string) {
     if (label && !(await ask(`Delete ${isFolder(path) ? 'the folder ' : ''}${path}? It goes to .trash in the Notes folder; Ctrl+Z in the tree brings it back.`, 'Delete'))) return
     const r = await api.trashNote(path)
@@ -173,7 +172,22 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     afterMove(path, null)
     setPicked(null)
     await refresh()
-    if (label) remember(label, () => move(r.value, path))
+    if (label) remember(label, () => latest.current.move(r.value, path))
+  }
+
+  /** Takes back a create: silently while it is still empty, else as a Delete that asks and can be undone, so no text is lost. */
+  async function undoCreate(path: string, folder: boolean) {
+    let empty: boolean
+    if (folder) {
+      const r = await api.listNotes()
+      empty = r.ok && !r.value.some((e) => e.path.startsWith(`${path}/`))
+    } else {
+      // Unsaved edits in the new Note count as text.
+      if (!(await beforeMove())) return
+      const r = await api.readNote(path)
+      empty = r.ok && !r.value.trim()
+    }
+    await remove(path, empty ? undefined : `Deleted ${folder ? nameOf(path) : shownName(path)}`)
   }
 
   async function commitNaming(value: string) {
@@ -188,18 +202,22 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
       await refresh()
       setPicked(path)
       void onOpen(path)
-      remember(`Created ${shownName(path)}`, () => remove(path))
+      remember(`Created ${shownName(path)}`, () => latest.current.undoCreate(path, false))
     } else if (n.kind === 'folder') {
       const path = joinPath(n.parent, name)
       if (!check(await api.createNoteFolder(path))) return
       await refresh()
-      remember(`Created folder ${name}`, () => remove(path))
+      remember(`Created folder ${name}`, () => latest.current.undoCreate(path, true))
     } else if (n.kind === 'rename') {
       const keepMd = !isFolder(n.path) && /\.md$/i.test(n.path) && !/\.md$/i.test(name)
       const to = joinPath(dirOf(n.path), keepMd ? `${name}.md` : name)
       await move(n.path, to, `Renamed ${shownName(n.path)} to ${shownName(to)}`)
     }
   }
+
+  // Undo runs later, so it uses this render's props (the open Note's edits for beforeMove), not those of the step's render.
+  const latest = useRef({ move, undoCreate })
+  latest.current = { move, undoCreate }
 
   async function moveInto(path: string, folder: string) {
     const to = movedInto(path, folder)

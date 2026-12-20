@@ -129,8 +129,13 @@ function restructure(view: EditorView, dom: HTMLElement, at: number, change: Tab
   if (field) syncSelection(view, field)
 }
 
+/** The open table menu, the table it is for, and its close, which also drops its outside-press listener. */
+let menuOpen: { dom: HTMLElement; close: () => void } | null = null
+/** Closes the table menu; with `dom`, only when it is that table's. */
+const closeMenu = (dom?: HTMLElement) => (!dom || menuOpen?.dom === dom) && menuOpen?.close()
+
 function openMenu(view: EditorView, field: HTMLInputElement, x: number, y: number) {
-  document.querySelector('.note-table-menu')?.remove()
+  closeMenu()
   const { dom, at, row, col } = cellOf(view, field)
   const menu = document.createElement('div')
   menu.className = 'map-tab-menu note-table-menu'
@@ -140,6 +145,7 @@ function openMenu(view: EditorView, field: HTMLInputElement, x: number, y: numbe
   const close = () => {
     menu.remove()
     document.removeEventListener('mousedown', outside, true)
+    menuOpen = null
   }
   const outside = (e: MouseEvent) => !menu.contains(e.target as Node) && close()
   for (const [edit, label] of MENU) {
@@ -157,6 +163,7 @@ function openMenu(view: EditorView, field: HTMLInputElement, x: number, y: numbe
   menu.onkeydown = (e) => e.key === 'Escape' && (close(), field.focus())
   document.body.appendChild(menu)
   document.addEventListener('mousedown', outside, true)
+  menuOpen = { dom, close }
   ;(menu.querySelector('button:not(:disabled)') as HTMLButtonElement | null)?.focus()
 }
 
@@ -265,6 +272,9 @@ class TableWidget extends WidgetType {
     draw(dom, this.text)
     return true
   }
+  destroy(dom: HTMLElement) {
+    closeMenu(dom)
+  }
   ignoreEvent() {
     return true
   }
@@ -283,6 +293,7 @@ export function noteTables(): Extension {
         // After the update: moving the focus sets off focus handlers that may dispatch.
         if (u.docChanged || u.selectionSet) queueMicrotask(() => follow(view))
       },
+      destroy: () => closeMenu(),
     })),
   ]
 }

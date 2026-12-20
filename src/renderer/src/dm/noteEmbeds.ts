@@ -3,6 +3,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip } from '@c
 import { noteSection, parseFrontMatter } from '../../../core/noteEmbeds'
 import { parseLinks, resolveLink } from '../../../core/noteLinks'
 import { linkAt } from './livePreview'
+import { shownName } from './noteFiles'
 import { embedHtml, embedsNote, propertiesHtml, renderNote } from './noteRender'
 
 /**
@@ -70,7 +71,7 @@ export function linkPreviewHtml(text: string, path: string, heading: string | un
   const fm = parseFrontMatter(text)
   const body = fm ? text.slice(fm.bodyStart) : text
   const section = heading ? noteSection(body, heading) : body
-  const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '') + (heading ? ` › ${heading}` : '')
+  const name = shownName(path) + (heading ? ` › ${heading}` : '')
   // The first block that is text: not a heading, an Embed or a rule.
   const paragraph = section
     ?.split(/\r?\n\s*\r?\n/)

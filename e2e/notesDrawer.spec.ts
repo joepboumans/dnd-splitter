@@ -381,3 +381,57 @@ test('the DM manages Notes in the tree: New Note here named in place, drag into 
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('Undo of a New Note never loses text, and the tree forgets its Undo when the Notes folder changes', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  const other = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  writeFileSync(join(folder, 'Inbox.md'), '# Inbox\n')
+  writeFileSync(join(other, 'Gone.md'), '')
+  try {
+    await withApp(async (_app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+      const newNote = async (name: string) => {
+        await tree.getByRole('button', { name: 'Inbox' }).click({ button: 'right' })
+        await dm.getByRole('menuitem', { name: 'New Note here' }).click()
+        await drawer.getByRole('textbox', { name: 'New Note name' }).fill(name)
+        await drawer.getByRole('textbox', { name: 'New Note name' }).press('Enter')
+        await expect(drawer.getByRole('region', { name: `Note ${name}.md` })).toBeVisible()
+      }
+      const undoInTree = async () => {
+        await tree.getByRole('button', { name: 'Inbox' }).focus()
+        await dm.keyboard.press('Control+z')
+      }
+
+      // Still empty: Undo takes the new Note back without asking.
+      await newNote('Empty')
+      await undoInTree()
+      await expect.poll(() => existsSync(join(folder, '.trash', 'Empty.md'))).toBe(true)
+      expect(existsSync(join(folder, 'Empty.md'))).toBe(false)
+
+      // Written in, even unsaved: Undo asks as Delete does, and Cancel keeps the text.
+      await newNote('Lila')
+      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      await editor.click()
+      await editor.pressSequentially('Owes 5 gp.')
+      await undoInTree()
+      await dm.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+      await expect.poll(() => readFileSync(join(folder, 'Lila.md'), 'utf8')).toBe('Owes 5 gp.')
+
+      // A Note made before the folder changed: Undo in the new folder touches nothing there.
+      await newNote('Gone')
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), other)
+      await expect(tree.getByRole('button', { name: 'Inbox' })).toHaveCount(0)
+      await tree.getByRole('button', { name: 'Gone' }).focus()
+      await dm.keyboard.press('Control+z')
+      await dm.waitForTimeout(500)
+      expect(existsSync(join(other, 'Gone.md'))).toBe(true)
+      expect(existsSync(join(other, '.trash'))).toBe(false)
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+    rmSync(other, { recursive: true, force: true })
+  }
+})
