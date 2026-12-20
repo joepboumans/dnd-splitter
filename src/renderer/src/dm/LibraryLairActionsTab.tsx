@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { searchLairActions, type LairActions } from '../../../core/libraryLairActions'
 import type { Dispatch, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -14,16 +14,22 @@ type Action = LairActions['actions'][number]
  */
 export function LibraryLairActionsTab({
   library,
+  reveal,
   dispatch,
   onChanged,
   onError,
 }: {
   library: LibraryView
+  /** Lair Actions a Library reference opened (#327), searched for; a new object each time. */
+  reveal?: { name: string } | null
   dispatch: Dispatch
   onChanged: (library: LibraryView) => void
   onError: (error: string) => void
 }) {
   const [query, setQuery] = useState('')
+  useEffect(() => {
+    if (reveal) setQuery(reveal.name)
+  }, [reveal])
   /** The Lair Actions being edited, 'new' while making some, or null. */
   const [editing, setEditing] = useState<string | null>(null)
   const [added, setAdded] = useState<string | null>(null)

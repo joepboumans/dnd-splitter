@@ -96,3 +96,16 @@ describe('rewriting links after a move', () => {
     expect(rewriteLinks('[[Strahd]] [x](nowhere.md)', 'Session 1.md', vault, moves)).toBe('[[Strahd]] [x](nowhere.md)')
   })
 })
+
+describe('Library references (#327)', () => {
+  it('reads `[[@Name]]` and `![[@Name]]` as Library references, not Notes, and never rewrites them', () => {
+    const links = parseLinks('Beware [[@Goblin]] and ![[@Fireball (Spell)|the blast]].')
+
+    expect(links).toEqual([
+      { kind: 'library', embed: false, target: 'Goblin', text: '[[@Goblin]]', start: 7 },
+      { kind: 'library', embed: true, target: 'Fireball (Spell)', alias: 'the blast', text: '![[@Fireball (Spell)|the blast]]', start: 23 },
+    ])
+    expect(resolveLink(links[0], 'Session 1.md', [...vault, 'Goblin.md'])).toBeNull()
+    expect(rewriteLinks('[[@Goblin]]', 'Session 1.md', ['Session 1.md', 'Goblin.md'], new Map([['Goblin.md', 'NPCs/Goblin.md']]))).toBe('[[@Goblin]]')
+  })
+})

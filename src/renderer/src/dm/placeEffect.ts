@@ -3,6 +3,7 @@
 import { createContext } from 'react'
 import type { AreaEffect } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
+import type { LibraryEntry } from '../../../core/libraryRefs'
 import type { Tool } from './tools/rail'
 
 /**
@@ -15,6 +16,13 @@ export const PlaceEffectContext = createContext<PlaceEffect | null>(null)
 
 /** The Library's own Spells (ADR-0022), so a Spellcasting feature naming one gets a "place" button for it. */
 export const LibrarySpellsContext = createContext<readonly Spell[]>([])
+
+/** What Library references in Notes (#327) name, and opening one in the Library drawer. */
+export interface LibraryRefs {
+  entries: readonly LibraryEntry[]
+  open: (entry: LibraryEntry) => void
+}
+export const LibraryRefsContext = createContext<LibraryRefs>({ entries: [], open: () => {} })
 
 /** What the Place Area tool places, and from which Token. */
 export interface PlacingEffect {

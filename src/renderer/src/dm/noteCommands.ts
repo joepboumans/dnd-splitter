@@ -167,7 +167,9 @@ export const INSERTS: FormatChoice[] = [
   choice('table', 'Table', insertTable),
   choice('code', 'Code', toggleCode, 'Mod-e'),
 ]
-const ALL = [...HEADINGS, ...INLINE, ...QUOTES, ...INSERTS]
+/** `/library` (#327): types `[[@` and lists the Library; in the `/` menu only. */
+const LIBRARY = choice('library', 'Link to Library', (v: EditorView) => openNotePicker(v, 'library'), undefined, 'stat block spell monster condition lair')
+const ALL = [...HEADINGS, ...INLINE, ...QUOTES, ...INSERTS, LIBRARY]
 
 /** The formatting shortcuts, ahead of CodeMirror's own (its Ctrl+I selects the parent syntax). */
 export const formatKeymap: KeyBinding[] = ALL.filter((f) => f.key).map((f) => ({ key: f.key, preventDefault: true, run: (v) => (f.run(v), true) }))

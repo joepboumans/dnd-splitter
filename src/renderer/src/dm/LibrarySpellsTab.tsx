@@ -1,5 +1,5 @@
 import { MapPin, Pencil, Plus, SlidersHorizontal } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { damageColour, spellCatalogue, type CatalogueSpell } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellFilterOptions, spellKey, spellTitle, type SpellFilters } from '../../../core/spells'
@@ -23,8 +23,11 @@ export function LibrarySpellsTab({
   onPlace,
   onChanged,
   onError,
+  reveal,
 }: {
   library: LibraryView
+  /** A Spell a Library reference opened (#327), selected; a new object each time. */
+  reveal?: { id: string } | null
   /** Held by the DM Screen so they last until the app restarts. */
   filters: SpellFilters
   onFiltersChange: (filters: SpellFilters) => void
@@ -39,6 +42,11 @@ export function LibrarySpellsTab({
 }) {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!reveal) return
+    setQuery('')
+    setSelectedId(reveal.id)
+  }, [reveal])
   /** The Spell being edited (a built-in one is edited into a Library copy), 'new' while creating one, or null. */
   const [editing, setEditing] = useState<string | null>(null)
   const catalogue = useMemo(() => spellCatalogue(library.spells), [library.spells])

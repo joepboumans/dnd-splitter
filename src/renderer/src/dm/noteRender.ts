@@ -1,6 +1,8 @@
 import { Marked, type Tokens } from 'marked'
 import { embedStatus, noteSection, parseFrontMatter, type NoteProperty } from '../../../core/noteEmbeds'
+import { resolveLibraryRef, type LibraryEntry } from '../../../core/libraryRefs'
 import { isImagePath, parseLinks, resolveLink, type NoteLink } from '../../../core/noteLinks'
+import { libraryCardHtml } from './libraryCard'
 import { shownName } from './noteFiles'
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
@@ -33,6 +35,23 @@ export interface EmbedSource {
   shown?: readonly string[]
   /** For a Handout: a missing Embed is left out, as players cannot create it. */
   handout?: boolean
+  /** What Library references (#327) resolve against; without it each shows as not in the Library. */
+  library?: readonly LibraryEntry[]
+  /** For a Handout with Show HP and AC (#327): an embedded Stat Block adds its AC and HP. */
+  stats?: boolean
+}
+
+/** A Library reference (#327): a link to its item, its card for an Embed, or "Not in Library" (left out of a Handout). */
+export function libraryHtml(link: NoteLink, source: EmbedSource | undefined): string {
+  const entry = resolveLibraryRef(link.target, source?.library ?? [])
+  const shown = escape(link.alias ?? entry?.name ?? link.target)
+  const handout = !!source?.handout
+  if (!link.embed) {
+    if (handout) return shown
+    return entry ? `<a href="#" data-library="${escape(`${entry.kind}:${entry.id}`)}">${shown}</a>` : `<span class="note-missing" title="Not in Library">${shown}</span>`
+  }
+  if (!entry) return handout ? '' : `<div class="note-embed note-embed-missing"><p>Not in Library: @${escape(link.target)}</p></div>`
+  return `<div class="note-embed note-library-embed">${libraryCardHtml(entry, handout ? (source?.stats ? 'players+stats' : 'players') : 'full')}</div>`
 }
 
 /** Whether an embed `![[…]]` shows a Note (rather than an image or other file). */
@@ -96,6 +115,7 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
         },
         renderer(token) {
           const link = (token as unknown as { link: NoteLink }).link
+          if (link.kind === 'library') return libraryHtml(link, embeds)
           const resolved = resolveLink(link, fromPath, paths)
           const shown = link.alias ?? (link.target ? link.target + (link.heading ? ` > ${link.heading}` : '') : (link.heading ?? ''))
           if (link.embed && resolved && isImagePath(resolved)) return imageHtml(resolved, link.alias ?? link.target)
@@ -127,12 +147,18 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
 }
 
 /** `renderNote` with every Note its Embeds show read first through `readNote`, for a Handout. */
-export async function renderNoteWithEmbeds(markdown: string, fromPath: string, paths: readonly string[], readNote: (path: string) => Promise<string | null>): Promise<string> {
+export async function renderNoteWithEmbeds(
+  markdown: string,
+  fromPath: string,
+  paths: readonly string[],
+  readNote: (path: string) => Promise<string | null>,
+  library: Pick<EmbedSource, 'library' | 'stats'> = {},
+): Promise<string> {
   const texts = new Map<string, string | null>()
   // Each round reads the Notes the last one found missing; the depth limit ends it.
   for (;;) {
     const missing = new Set<string>()
-    const html = renderNote(markdown, fromPath, paths, { read: (p) => (texts.has(p) ? texts.get(p) : void missing.add(p)), handout: true })
+    const html = renderNote(markdown, fromPath, paths, { read: (p) => (texts.has(p) ? texts.get(p) : void missing.add(p)), handout: true, ...library })
     if (!missing.size) return html
     await Promise.all([...missing].map(async (p) => texts.set(p, await readNote(p))))
   }

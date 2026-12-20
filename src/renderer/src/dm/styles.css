@@ -645,6 +645,8 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .cm-tooltip.note-preview { max-width: 360px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); color: var(--text); font: 13px/1.45 system-ui, sans-serif; }
 .note-preview-title { font-weight: 700; margin-bottom: 4px; }
 .note-preview p { margin: 4px 0 0; }
+.cm-tooltip.note-library-preview { max-height: 60vh; overflow-y: auto; }
+.note-library-embed h4, .note-library-preview h4 { margin: 0 0 4px; }
 /* The [[ / ![[ / # picker in the Note editor (#310); its hint is the list's own header, so nothing covers it. */
 .cm-tooltip.cm-tooltip-autocomplete { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px var(--shadow); color: var(--text); font: 13px system-ui, sans-serif; }
 .cm-tooltip.cm-tooltip-autocomplete > ul { max-height: 18em; min-width: 320px; font-family: system-ui, sans-serif !important; }

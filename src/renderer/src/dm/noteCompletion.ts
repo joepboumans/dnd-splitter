@@ -1,6 +1,7 @@
 import { autocompletion, completionKeymap, startCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
 import { Prec, type Extension } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
+import { libraryRefName, type LibraryEntry } from '../../../core/libraryRefs'
 import { isImagePath, resolveLink } from '../../../core/noteLinks'
 import { fuzzyScore, headingsOf } from './noteMatch'
 
@@ -12,6 +13,8 @@ export interface NoteCompletionHost {
   paths: () => readonly string[]
   /** Another Note's text, for its headings; null when it cannot be read. */
   readNote: (path: string) => Promise<string | null>
+  /** What `[[@` lists (#327): the Library's Stat Blocks, Spells, Lair Actions and Conditions. */
+  library?: () => readonly LibraryEntry[]
 }
 
 type Option = Completion & { inserted?: string }
@@ -35,9 +38,9 @@ function linkTextFor(path: string, paths: readonly string[]): string {
   return linkName(path)
 }
 
-const HINT = { link: 'Enter inserts the link · type # after a name for its headings', embed: 'Enter inserts the embed', heading: 'Enter inserts the heading' }
+const HINT = { library: 'Enter inserts the Library reference', link: 'Enter inserts the link · type # after a name for its headings · @ first for the Library', embed: 'Enter inserts the embed', heading: 'Enter inserts the heading' }
 
-/** The `[[` picker: Notes (images and Notes after `![[`), then a Note's headings after `#`. */
+/** The `[[` picker: Notes (images and Notes after `![[`), then a Note's headings after `#`; the Library after `[[@` (#327). */
 export function noteLinkSource(host: NoteCompletionHost) {
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     const m = ctx.matchBefore(/!?\[\[[^[\]|]*$/)
@@ -50,6 +53,14 @@ export function noteLinkSource(host: NoteCompletionHost) {
       view.dispatch({ changes: { from, to: view.state.sliceDoc(to, to + 2) === ']]' ? to + 2 : to, insert: `${text}]]` }, selection: { anchor: from + text.length + 2 } })
     const paths = host.paths().filter((p) => !inTrash(p))
     const bang = embed ? '!' : ''
+
+    if (inner.startsWith('@')) {
+      const entries = host.library?.() ?? []
+      return fuzzyResult(start + 1, inner.slice(1), entries, (e) => e.name, (e) => {
+        const text = libraryRefName(e, entries)
+        return { label: e.name, detail: e.kind, inserted: `${bang}[[@${text}]]`, section: HINT.library, apply: insert(text) }
+      })
+    }
 
     const hash = inner.indexOf('#')
     if (hash >= 0) {
@@ -88,8 +99,8 @@ function fuzzyResult<T>(from: number, query: string, items: readonly T[], key: (
     options: hits.map(option),
     update: (_current, at, to, ctx) => {
       const typed = ctx.state.sliceDoc(at, to)
-      // A `#`, `|` or bracket ends this step; the source answers what comes next.
-      return at === from && /^[^[\]|#]*$/.test(typed) ? fuzzyResult(from, typed, items, key, option) : null
+      // A `#`, `|` or bracket ends this step, and so does `@` right after `[[`; the source answers what comes next.
+      return at === from && /^[^[\]|#]*$/.test(typed) && !typed.startsWith('@') ? fuzzyResult(from, typed, items, key, option) : null
     },
   }
 }
@@ -108,8 +119,8 @@ const hashIntoLink = EditorView.inputHandler.of((view, from, to, text) => {
  * Opens the picker from outside the editor (the formatting bar's Link to Note and Image): types `[[` (or `![[` for an
  * embed) at the cursor and lists the files. With text selected, it links that text as written instead.
  */
-export function openNotePicker(view: EditorView, kind: 'link' | 'embed'): void {
-  const open = kind === 'embed' ? '![[' : '[['
+export function openNotePicker(view: EditorView, kind: 'link' | 'embed' | 'library'): void {
+  const open = kind === 'embed' ? '![[' : kind === 'library' ? '[[@' : '[['
   const { from, to } = view.state.selection.main
   const selected = view.state.sliceDoc(from, to)
   const insert = selected ? `${open}${selected}]]` : open

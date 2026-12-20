@@ -122,6 +122,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   moveNotePins: { undo: 'none' },
   showHandout: { undo: 'openMap' },
   hideHandout: { undo: 'openMap' },
+  setHandoutStats: { undo: 'openMap' },
   setHandoutContent: { undo: 'none' },
   removeMap: { undo: 'itsMap', endsMarkerDrag: true },
   openMap: { undo: 'none', endsMarkerDrag: true },
@@ -809,6 +810,7 @@ export class Session {
       }
       case 'showHandout':
       case 'hideHandout':
+      case 'setHandoutStats':
       case 'setHandoutContent': {
         const result = applyHandouts(this.ctx, this.handouts, command)
         this.pruneHandoutImages()
@@ -1151,7 +1153,7 @@ export class Session {
     return {
       map: this.mapInfo(this.shownMapId!, sent.pieces, sent.calibration),
       // Shown over Fog: the DM placed it for players to read (#319).
-      handouts: (sent.handouts ?? []).map(({ pinId, path: _path, ...h }) => ({ id: pinId, ...h, images: [...h.images] })),
+      handouts: (sent.handouts ?? []).map(({ pinId, path: _path, stats: _stats, ...h }) => ({ id: pinId, ...h, images: [...h.images] })),
       calibration: { ...sent.calibration },
       viewport: viewportView(sent.calibration, sent.viewport, this.display),
       display: { ...this.display, squarePx, scale: squarePx / sent.calibration.pixelsPerSquare },

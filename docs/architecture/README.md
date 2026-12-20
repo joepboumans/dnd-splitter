@@ -111,7 +111,7 @@ flowchart TB
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
     dmWindows["NoteWindows<br/>Note windows over the DM Map"]
     dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
-    dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[ and / lists)"]
+    dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
@@ -128,7 +128,7 @@ flowchart TB
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas,<br/>handouts handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, noteEmbeds, noteTables, notePins"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, noteEmbeds, noteTables, notePins, libraryRefs"]
   end
 
   dmMain --> dmMap
@@ -177,6 +177,7 @@ flowchart TB
   dmPanels --> domain
   dmPanels --> layers
   dmNotes --> domain
+  dmNotes --> dmPanels
   playerMain --> types
   layers --> domain
   playerStrip --> domain

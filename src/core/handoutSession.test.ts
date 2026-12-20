@@ -172,4 +172,31 @@ describe('Handouts', () => {
     expect(() => Session.load(loaded.save())).not.toThrow()
   })
 
+
+  it('Show HP and AC (#327) is per Handout, kept on resize, an undoable Unsent Change, put back by Revert and saved', () => {
+    const { session, pinId } = arenaWithPin()
+    session.dispatch({ type: 'showHandout', pinId })
+    session.dispatch({ type: 'send' })
+    const pin = () => session.dmModel().notePins.find((p) => p.id === pinId)!
+
+    session.dispatch({ type: 'setHandoutStats', pinId, on: true })
+    expect(pin().handout).toEqual({ width: 600, stats: true })
+    expect(unsent(session)).toMatchObject({ count: 1, handouts: true })
+    session.dispatch({ type: 'showHandout', pinId, width: 300 })
+    expect(pin().handout).toEqual({ width: 300, stats: true })
+    session.dispatch({ type: 'undo' })
+    session.dispatch({ type: 'undo' })
+    expect(pin().handout).toEqual({ width: 600 })
+    expect(unsent(session)).toMatchObject({ count: 0, handouts: false })
+
+    session.dispatch({ type: 'setHandoutStats', pinId, on: true })
+    session.dispatch({ type: 'send' })
+    expect(unsent(session).count).toBe(0)
+    expect(Object.keys(session.playerModel()!.handouts[0])).not.toContain('stats')
+    expect(Session.load(session.save()).dmModel().notePins[0].handout).toEqual({ width: 600, stats: true })
+    session.dispatch({ type: 'setHandoutStats', pinId, on: false })
+    expect(pin().handout).toEqual({ width: 600 })
+    session.dispatch({ type: 'revert' })
+    expect(pin().handout).toEqual({ width: 600, stats: true })
+  })
 })

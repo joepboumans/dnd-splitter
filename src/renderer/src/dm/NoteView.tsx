@@ -1,7 +1,8 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { EditorView, keymap } from '@codemirror/view'
-import { useEffect, useRef } from 'react'
-import { resolveLink } from '../../../core/noteLinks'
+import { useContext, useEffect, useRef } from 'react'
+import { resolveLibraryRef } from '../../../core/libraryRefs'
+import { resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
 import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
@@ -9,6 +10,7 @@ import { formatKeymap, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
 import { noteEmbeds } from './noteEmbeds'
 import { noteTables } from './noteTables'
+import { LibraryRefsContext } from './placeEffect'
 
 /** A blob URL for a file in the Notes folder (revoke it when done), or null when it cannot be read. */
 async function noteFileUrl(path: string): Promise<string | null> {
@@ -40,8 +42,10 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
 }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
-  const latest = useRef({ onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, paths })
-  latest.current = { onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, paths }
+  const libraryRefs = useContext(LibraryRefsContext)
+  const latest = useRef({ onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, paths, libraryRefs })
+  latest.current = { onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, paths, libraryRefs }
+  const libraryItem = (link: NoteLink) => resolveLibraryRef(link.target, latest.current.libraryRefs.entries)
 
   const scrollTo = (name: string) => {
     const v = view.current
@@ -53,6 +57,8 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   /** Ctrl+Enter follows the link holding the cursor, the keyboard's way to a link; elsewhere it does what it did. */
   const followAtCursor = (v: EditorView) => {
     const link = linkAt(v.state, v.state.selection.main.head)
+    const entry = link?.kind === 'library' && libraryItem(link)
+    if (entry) return (latest.current.libraryRefs.open(entry), true)
     const to = link && resolveLink(link, path, latest.current.paths)
     if (!link || !to) return false
     follow(to, link.heading)
@@ -82,7 +88,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
         keepLineEndings(text),
         history(),
         keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (latest.current.onSave(), true) }, { key: 'Mod-Enter', run: followAtCursor }, ...formatKeymap, ...defaultKeymap, ...historyKeymap]),
-        noteCompletion({ path, paths: () => latest.current.paths, readNote }, [slashMenu]),
+        noteCompletion({ path, paths: () => latest.current.paths, readNote, library: () => latest.current.libraryRefs.entries }, [slashMenu]),
         noteEmbeds({
           path,
           paths: () => latest.current.paths,
@@ -90,6 +96,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           imageUrl,
           open: follow,
           create: (to) => latest.current.onCreateNote(to),
+          library: () => latest.current.libraryRefs.entries,
         }),
         noteTables(),
         livePreview({
@@ -97,6 +104,8 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           imageUrl,
           open: (link, to) => follow(to, link.heading),
           openNew: onFollowLinkInNew && ((link, to) => latest.current.onFollowLinkInNew?.(to, link.heading)),
+          library: libraryItem,
+          openLibrary: (entry) => latest.current.libraryRefs.open(entry),
         }),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),

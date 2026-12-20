@@ -1,10 +1,12 @@
 import { StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip } from '@codemirror/view'
 import { noteSection, parseFrontMatter } from '../../../core/noteEmbeds'
+import { resolveLibraryRef, type LibraryEntry } from '../../../core/libraryRefs'
 import { parseLinks, resolveLink } from '../../../core/noteLinks'
+import { libraryCardHtml } from './libraryCard'
 import { linkAt } from './livePreview'
 import { shownName } from './noteFiles'
-import { embedHtml, embedsNote, propertiesHtml, renderNote } from './noteRender'
+import { embedHtml, embedsNote, libraryHtml, propertiesHtml, renderNote } from './noteRender'
 
 /**
  * Embeds (`![[Note]]`, `![[Note#Heading]]`), the properties table and Link previews (#312) in the Note view's live
@@ -23,6 +25,8 @@ export interface NoteEmbedsHost {
   open: (path: string, heading?: string) => void
   /** Makes a Note an Embed names but that is not there, and opens it. */
   create: (path: string) => void
+  /** What Library references (#327) name: their Embeds show the item's card, a hover its card too. */
+  library: () => readonly LibraryEntry[]
 }
 
 const setFocus = StateEffect.define<boolean>()
@@ -116,14 +120,16 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
     for (let n = doc.lineAt(fm?.end ?? 0).number + (fm ? 1 : 0); n <= doc.lines; n++) {
       const line = doc.line(n)
       for (const link of parseLinks(line.text)) {
-        if (link.kind !== 'wiki' || !link.embed) continue
+        if (link.kind === 'markdown' || !link.embed) continue
         const resolved = resolveLink(link, host.path, paths)
-        if (!embedsNote(link, resolved)) continue
+        if (link.kind === 'wiki' && !embedsNote(link, resolved)) continue
         const whole = line.text.trim() === link.text
         const from = whole ? line.from : line.from + link.start
         const to = whole ? line.to : from + link.text.length
         if (near(from, to)) continue
-        const widget = new HtmlWidget(embedHtml(link, resolved, host.path, paths, { read }), 'cm-lp-embed', host)
+        const source = { read, library: host.library() }
+        const html = link.kind === 'library' ? libraryHtml(link, source) : embedHtml(link, resolved, host.path, paths, source)
+        const widget = new HtmlWidget(html, 'cm-lp-embed', host)
         out.push(Decoration.replace({ widget, block: whole }).range(from, to))
       }
     }
@@ -150,23 +156,27 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
       async (v, pos) => {
         const link = linkAt(v.state, pos)
         if (!link || link.embed) return null
-        const path = resolveLink(link, host.path, host.paths())
-        if (!path || !/\.md$/i.test(path)) return null
-        const text = path === host.path ? v.state.sliceDoc() : await host.readNote(path)
-        if (text === null) return null
         const start = v.state.doc.lineAt(pos).from + link.start
-        const html = linkPreviewHtml(text, path, link.heading, host.paths())
-        return {
+        const tooltip = (html: string, cls: string) => ({
           pos: start,
           end: start + link.text.length,
           create: () => {
             const dom = document.createElement('div')
-            dom.className = 'note-preview'
+            dom.className = cls
             dom.setAttribute('role', 'tooltip')
             dom.innerHTML = html
             return { dom }
           },
+        })
+        if (link.kind === 'library') {
+          const entry = resolveLibraryRef(link.target, host.library())
+          return entry && tooltip(libraryCardHtml(entry, 'full'), 'note-preview note-library-preview')
         }
+        const path = resolveLink(link, host.path, host.paths())
+        if (!path || !/\.md$/i.test(path)) return null
+        const text = path === host.path ? v.state.sliceDoc() : await host.readNote(path)
+        if (text === null) return null
+        return tooltip(linkPreviewHtml(text, path, link.heading, host.paths()), 'note-preview')
       },
       { hoverTime: 500 },
     ),

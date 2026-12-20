@@ -5,7 +5,8 @@
  */
 
 export interface NoteLink {
-  kind: 'wiki' | 'markdown'
+  /** `library`: a Library reference (#327), `[[@Name]]`, whose `target` is the name after the `@`. */
+  kind: 'wiki' | 'markdown' | 'library'
   /** `![[…]]` or `![…](…)`: shows the target in place. */
   embed: boolean
   /** The file part as written (Markdown links URL-decoded); empty for a heading in the same Note. */
@@ -43,7 +44,13 @@ export function parseLinks(markdown: string): NoteLink[] {
     const base = { text: m[0], start: m.index }
     if (m[2] !== undefined) {
       const bar = m[2].indexOf('|')
-      const { target, heading } = splitHeading(bar < 0 ? m[2] : m[2].slice(0, bar))
+      const alias = bar < 0 ? {} : { alias: m[2].slice(bar + 1) }
+      const written = bar < 0 ? m[2] : m[2].slice(0, bar)
+      if (written.startsWith('@')) {
+        links.push({ kind: 'library', embed: m[1] === '!', target: written.slice(1), ...alias, ...base })
+        continue
+      }
+      const { target, heading } = splitHeading(written)
       links.push({ kind: 'wiki', embed: m[1] === '!', target, ...(heading !== undefined ? { heading } : {}), ...(bar < 0 ? {} : { alias: m[2].slice(bar + 1) }), ...base })
     } else {
       // A web or other scheme link (https:, obsidian:, mailto:) is not a file in the folder.
@@ -81,6 +88,7 @@ function relativePath(fromFolder: string, to: string): string {
 
 /** The file a link points at, from the Note at `fromPath`, among `paths` (every file in the folder); null if missing. */
 export function resolveLink(link: Pick<NoteLink, 'kind' | 'target'>, fromPath: string, paths: readonly string[]): string | null {
+  if (link.kind === 'library') return null
   if (!link.target) return fromPath
   const lower = paths.map((p) => p.toLowerCase())
   if (link.kind === 'markdown') {

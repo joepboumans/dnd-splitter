@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
+import { libraryEntries, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
 import { isImagePath } from '../../../core/noteLinks'
@@ -24,7 +25,7 @@ import { formatHelp } from './noteCommands'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
-import { LibrarySpellsContext, PlaceEffectContext, type PlaceEffect, type PlacingEffect } from './placeEffect'
+import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, type LibraryRefs, type PlaceEffect, type PlacingEffect } from './placeEffect'
 import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
 import { ContextPanel } from './panels/ContextPanel'
 import { CombatTracker } from './CombatTracker'
@@ -34,9 +35,12 @@ import { FogEdgeMenu } from './FogEdgeMenu'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
+
+/** The Library drawer's tab for each kind a Library reference names. */
+const LIBRARY_TAB: Record<LibraryKind, LibraryTab> = { 'Stat Block': 'statBlocks', Spell: 'spells', 'Lair Actions': 'lairActions', Condition: 'conditions' }
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { NotePinsLayer } from './NotePins'
-import { HandoutToggle } from './HandoutOutline'
+import { HandoutStatsToggle, HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
 import { moveInNoteWindows, openNoteWindow } from './noteWindowList'
 import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
@@ -73,12 +77,14 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+Space', action: 'Search the Notes: opens the Notes drawer with a search box over Note names and headings; ↑/↓ pick, Enter opens, Esc closes. Works while editing a Note too' },
       { keys: 'Ctrl+S (Notes drawer)', action: 'Save the Note you are editing' },
       { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
+      { keys: 'Type [[@ or ![[@ (Notes drawer)', action: 'Pick a Stat Block, Spell, Lair Actions or Condition from the Library (each row says which); Enter writes [[@Name]], or [[@Name (Kind)]] when two share a name. /library in the / menu does the same. Clicking [[@Goblin]] in Obsidian makes an empty Note named @Goblin, as Obsidian does not know the Library' },
       { keys: 'Type / (Notes drawer)', action: 'At the start of a line or after a space: a menu of the formatting bar’s choices; type to narrow it, Enter applies one (/table inserts a table)' },
       ...formatHelp(),
       { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note or image in the drawer, at the heading the link names; Back and Forward go through the Notes opened' },
       { keys: 'Ctrl+Enter (Notes drawer)', action: 'Open the link the cursor is in, the keyboard way to follow a link; move the cursor onto a link with the arrow keys' },
       { keys: 'Ctrl+click a link (Notes drawer)', action: 'Put the cursor in the link to edit it instead of opening it' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
+      { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in the Library. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
       { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
       { keys: 'Click / drag / right-click a Note Pin', action: 'Open its Note in a Note window beside the pin (or bring its window to the front) / move the pin / unpin it. A pin whose Note was deleted reads Not found' },
@@ -86,6 +92,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Note window', action: 'One Note floating over the Map, edited like in the Notes drawer; several can be open, one per Note. Drag its header to move it, its corner to resize it; the buttons go Back and Forward, Save, Open in drawer and Close. Mouse Back / Forward and Alt+← / Alt+→ work over it' },
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
       { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image at its pin on the Player Screen as a Handout, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
+      { keys: 'Show HP and AC (Note window header)', action: 'Next to Hide when the shown Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
       { keys: 'Drag a Handout outline’s corner (DM Map)', action: 'Resize the card players see, around its pin, after Send. Hide on the outline takes it off on the next Send' },
       { keys: 'Drag a Handout outline (DM Map)', action: 'Move the card and its pin; players see it there after Send' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
@@ -301,8 +308,11 @@ export function App() {
   const [placingEffect, setPlacingEffect] = useState<PlacingEffect | null>(null)
   const placingEffectRef = useRef(placingEffect)
   placingEffectRef.current = placingEffect
-  /** The Library's own Spells, for the Spell search and Stat Blocks' "place" buttons (ADR-0022). */
-  const [librarySpells, setLibrarySpells] = useState<Spell[]>([])
+  /** The Library as last read: its Spells for the Spell search and Stat Blocks' "place" buttons (ADR-0022), all of it for Library references (#327). */
+  const [library, setLibrary] = useState<LibraryView | null>(null)
+  const librarySpells = useMemo(() => library?.spells ?? [], [library])
+  /** The item a Library reference opened (#327), for the Library drawer to show; a new object each time. */
+  const [revealed, setRevealed] = useState<LibraryEntry | null>(null)
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
   const openDialogRef = useRef(openDialog)
@@ -407,7 +417,17 @@ export function App() {
   const previewFogEdge = useCallback((edge: FogEdge | null) => viewRef.current?.setFogEdgePreview(edge), [])
   const dispatch = useCallback((command: Command) => api.dispatch(command).then(report), [report])
   const pinsHere = model?.notePins
-  const handoutActions = useCallback((path: string) => <HandoutToggle path={path} pins={pinsHere ?? []} dispatch={dispatch} />, [pinsHere, dispatch])
+  /** The Notes whose shown Handouts embed a Stat Block, for Show HP and AC (#327). */
+  const [statBlockNotes, setStatBlockNotes] = useState<string[]>([])
+  const handoutActions = useCallback(
+    (path: string) => (
+      <>
+        <HandoutToggle path={path} pins={pinsHere ?? []} dispatch={dispatch} />
+        <HandoutStatsToggle path={path} pins={pinsHere ?? []} statBlock={statBlockNotes.includes(path)} dispatch={dispatch} />
+      </>
+    ),
+    [pinsHere, dispatch, statBlockNotes],
+  )
 
   // Map view lifecycle.
   useEffect(() => {
@@ -514,17 +534,28 @@ export function App() {
   }, [])
   // The Library's Spells: read on start and again when the Library drawer closes; while the drawer is open it passes
   // up each Library it loads or changes, so Spells edited there are found at once.
-  const libraryChanged = useCallback((library: LibraryView) => setLibrarySpells(library.spells), [])
+  const libraryChanged = useCallback((changed: LibraryView) => setLibrary(changed), [])
   useEffect(() => {
     if (libraryOpen) return
     let current = true
     void api.loadLibrary().then((r) => {
-      if (current && r.ok) setLibrarySpells(r.library.spells)
+      if (current && r.ok) setLibrary(r.library)
     })
     return () => {
       current = false
     }
   }, [libraryOpen])
+  const libraryRefs = useMemo<LibraryRefs>(
+    () => ({
+      entries: library ? libraryEntries(library) : [],
+      open: (entry) => {
+        setLibraryTab(LIBRARY_TAB[entry.kind])
+        setRevealed({ ...entry })
+        if (drawerRef.current !== 'library') void toggleDrawer('library')
+      },
+    }),
+    [library, toggleDrawer],
+  )
   // Leaving the Place Token tool drops the picked Stat Block.
   useEffect(() => {
     if (tool !== 'token') setPlacing(null)
@@ -787,6 +818,7 @@ export function App() {
     <FocusInitiativeContext.Provider value={focusInitiativeOf}>
     <div className="app">
       <LibrarySpellsContext.Provider value={librarySpells}>
+      <LibraryRefsContext.Provider value={libraryRefs}>
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
           <button
@@ -863,7 +895,7 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openNote(pin.path)} onWatch={setHandoutFiles} />}
+            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openNote(pin.path)} onWatch={setHandoutFiles} onStatBlocks={setStatBlockNotes} />}
             {model?.notesFolder && <NoteWindows state={noteWindows} folder={model.notesFolder} ask={ask} onOpenInDrawer={openNote} onError={setError} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
@@ -948,6 +980,7 @@ export function App() {
                 onLibraryChange={libraryChanged}
                 onPlace={(s) => void placeFromLibrary(s)}
                 placingId={placing?.statBlock.id ?? null}
+                reveal={revealed}
                 width={panelWidths.libraryDrawer}
               />
           )}
@@ -974,6 +1007,7 @@ export function App() {
           )}
         </div>
       </main>
+      </LibraryRefsContext.Provider>
       </LibrarySpellsContext.Provider>
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (

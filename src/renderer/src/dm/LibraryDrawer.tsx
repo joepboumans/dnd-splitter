@@ -51,6 +51,7 @@ export function LibraryDrawer({
   onLibraryChange,
   placingId,
   width,
+  reveal,
 }: {
   onClose: () => void
   tab: LibraryTab
@@ -73,11 +74,18 @@ export function LibraryDrawer({
   placingId: string | null
   /** How wide the DM dragged the drawer (ADR-0014). */
   width: number
+  /** An item a Library reference opened (#327), shown on its tab; a new object each time. */
+  reveal?: { kind: string; id: string; name: string } | null
 }) {
   const [library, setLibrary] = useState<LibraryView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  useEffect(() => {
+    if (reveal?.kind !== 'Stat Block') return
+    setQuery('')
+    setSelectedId(reveal.id)
+  }, [reveal])
   /** The Stat Blocks ticked for export, or null when the DM is not choosing. */
   const [chosen, setChosen] = useState<Set<string> | null>(null)
   /** Token Images that could not be prepared since the last Reload, and why. */
@@ -223,10 +231,11 @@ export function LibraryDrawer({
             onPlace={onPlaceSpell}
             onChanged={(changed) => show({ ok: true, library: changed })}
             onError={setError}
+            reveal={reveal?.kind === 'Spell' ? reveal : null}
           />
         )}
         {library && !library.error && tab === 'lairActions' && (
-          <LibraryLairActionsTab library={library} dispatch={dispatch} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
+          <LibraryLairActionsTab library={library} reveal={reveal?.kind === 'Lair Actions' ? reveal : null} dispatch={dispatch} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
         )}
         {library && !library.error && tab === 'conditions' && (
           <LibraryConditionsTab library={library} fiveEIcons={fiveEIcons} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />

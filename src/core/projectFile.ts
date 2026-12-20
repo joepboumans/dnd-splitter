@@ -3,7 +3,7 @@ import { CONDITION_ICONS_DIR } from './conditions'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 23
+export const FORMAT_VERSION = 24
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -201,6 +201,9 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 23 keeps Handouts (#319) on Note Pins and in each Send, their images under handout-images/. The bump stops older
   // versions from dropping them.
   22: (state) => state,
+  // Format 24 keeps Show HP and AC (#327) on a Note Pin's Handout and in each Send. The bump stops older versions from
+  // dropping it.
+  23: (state) => state,
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {

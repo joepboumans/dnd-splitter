@@ -1,40 +1,45 @@
 // A shown Note Pin's Handout on the DM Map (#319): its card's outline, where and how big players will see it after Send.
-import { Eye, EyeOff } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Eye, EyeOff, Shield } from 'lucide-react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { noteName } from '../../../core/notePins'
 import type { Command, HandoutContent, NotePin } from '../../../core/types'
 import { api } from '../api'
 import { CARD_BASE, CARD_CSS, cardElement, cardTransform } from '../render/handoutCard'
 import { readHandoutContent, sameContent } from './handoutContent'
 import type { MapView } from './MapView'
+import { LibraryRefsContext } from './placeEffect'
 
 /**
  * Reads each shown pin's Note or image whenever the pins, the Notes folder's `paths` or a file it read changes on disk,
  * and hands the Session what changed: players get it on the next Send. Tells `onFiles` every file it read, for the DM
- * Screen to watch (`api.watchNotes`). Returns the content read, by pin id, for the outlines.
+ * Screen to watch (`api.watchNotes`), and `onStatBlocks` the Notes that embed a Stat Block (for Show HP and AC, #327).
+ * Returns the content read, by pin id, for the outlines.
  */
 export function useHandoutContent(
   pins: NotePin[],
   paths: readonly string[] | null,
   dispatch: (command: Command) => unknown,
   onFiles: (files: string[]) => void,
+  onStatBlocks: (paths: string[]) => void,
 ): Map<string, HandoutContent | null> {
+  const library = useContext(LibraryRefsContext).entries
   const [content, setContent] = useState(new Map<string, HandoutContent | null>())
   /** What was last handed to the Session, and for which shown pins. */
   const last = useRef({ key: '', content })
   const files = useRef(new Set<string>())
   const [changes, setChanges] = useState(0)
   useEffect(() => api.onNoteChanged((change) => files.current.has(change.path) && setChanges((n) => n + 1)), [])
-  const shown = pins.filter((p) => p.handout).map((p) => [p.id, p.path] as const)
+  const shown = pins.filter((p) => p.handout).map((p) => [p.id, p.path, !!p.handout?.stats] as const)
   const key = JSON.stringify(shown)
   useEffect(() => {
     if (!paths) return
-    const pairs = JSON.parse(key) as [string, string][]
+    const pairs = JSON.parse(key) as [string, string, boolean][]
     let stopped = false
-    void Promise.all(pairs.map(async ([id, path]) => [id, await readHandoutContent(path, paths)] as const)).then((read) => {
+    void Promise.all(pairs.map(async ([id, path, stats]) => [id, await readHandoutContent(path, paths, library, stats)] as const)).then((read) => {
       if (stopped) return
       files.current = new Set(read.flatMap(([, r]) => r.files))
       onFiles([...files.current])
+      onStatBlocks([...new Set(read.flatMap(([id, r]) => (r.statBlock ? [pairs.find((p) => p[0] === id)![1]] : [])))])
       // Handed over afresh when the shown pins change: the Session may be another Project's since, which has read none of it.
       const before = last.current.key === key ? last.current.content : new Map<string, HandoutContent | null>()
       const changed = read.filter(([pinId, r]) => !before.has(pinId) || !sameContent(before.get(pinId)!, r.content))
@@ -46,8 +51,8 @@ export function useHandoutContent(
     return () => {
       stopped = true
     }
-  }, [key, paths, changes, dispatch, onFiles])
-  useEffect(() => () => onFiles([]), [onFiles])
+  }, [key, paths, changes, library, dispatch, onFiles, onStatBlocks])
+  useEffect(() => () => (onFiles([]), onStatBlocks([])), [onFiles, onStatBlocks])
   return content
 }
 
@@ -150,6 +155,26 @@ export function HandoutToggle({ path, pins, dispatch }: { path: string; pins: No
   ) : (
     <button className="small" onClick={toggle} title={'Show to players\nA card of this at its pin on the Player Screen, after Send'}>
       <Eye size={14} /> Show to players
+    </button>
+  )
+}
+
+/**
+ * Show HP and AC (#327), next to Hide in a Note window's header: players get the AC and HP of the Stat Blocks the Note
+ * embeds, after Send. Only while its Note is shown here and embeds a Stat Block (`statBlock`).
+ */
+export function HandoutStatsToggle({ path, pins, statBlock, dispatch }: { path: string; pins: NotePin[]; statBlock: boolean; dispatch: (command: Command) => unknown }) {
+  const shown = pins.filter((p) => p.path === path && p.handout)
+  if (!shown.length || !statBlock) return null
+  const on = shown.some((p) => p.handout!.stats)
+  return (
+    <button
+      className="small toggle"
+      aria-pressed={on}
+      onClick={() => shown.forEach((p) => void dispatch({ type: 'setHandoutStats', pinId: p.id, on: !on }))}
+      title={'Show HP and AC\nPlayers see the Armor Class and Hit Points of the Stat Blocks in this Note, after Send'}
+    >
+      <Shield size={14} /> Show HP and AC
     </button>
   )
 }

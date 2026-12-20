@@ -2,6 +2,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { syntaxTree } from '@codemirror/language'
 import { EditorState, type ChangeSpec, type Extension, type Range, type SelectionRange } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import type { LibraryEntry } from '../../../core/libraryRefs'
 import { isImagePath, parseLinks, type NoteLink } from '../../../core/noteLinks'
 import { embedsNote } from './noteRender'
 
@@ -19,6 +20,10 @@ export interface LivePreviewHost {
   open: (link: NoteLink, path: string) => void
   /** Follows a link the DM Ctrl+clicked (a new Note window, #318); without it Ctrl+click puts the cursor in the link. */
   openNew?: (link: NoteLink, path: string) => void
+  /** The Library item a Library reference (#327) names; null when it is not in the Library. */
+  library?: (link: NoteLink) => LibraryEntry | null
+  /** Opens a Library item the DM clicked a reference to in the Library drawer. */
+  openLibrary?: (entry: LibraryEntry) => void
 }
 
 /** Markdown with GFM tasks and strikethrough. */
@@ -125,7 +130,7 @@ class ImageWidget extends WidgetType {
 export function previewDecorations(
   state: EditorState,
   cursor: readonly SelectionRange[],
-  host: Pick<LivePreviewHost, 'resolve' | 'imageUrl'>,
+  host: Pick<LivePreviewHost, 'resolve' | 'imageUrl' | 'library'>,
   visible: readonly { from: number; to: number }[] = [{ from: 0, to: state.doc.length }],
 ): Range<Decoration>[] {
   const doc = state.doc
@@ -264,7 +269,8 @@ export function previewDecorations(
     for (let pos = from; pos <= to; ) {
       const l = doc.lineAt(pos)
       for (const link of parseLinks(l.text)) {
-        if (link.kind !== 'wiki') continue
+        if (link.kind === 'markdown') continue
+        const entry = link.kind === 'library' ? (host.library?.(link) ?? null) : null
         const start = l.from + link.start
         const end = start + link.text.length
         if (link.embed) {
@@ -274,7 +280,7 @@ export function previewDecorations(
           else image(link, link.alias ?? link.target, start, end)
           continue
         }
-        const cls = host.resolve(link) !== null ? 'cm-lp-link cm-lp-wikilink' : 'cm-lp-link cm-lp-missing'
+        const cls = (link.kind === 'library' ? entry : host.resolve(link)) !== null ? 'cm-lp-link cm-lp-wikilink' : 'cm-lp-link cm-lp-missing'
         if (near(start, end)) {
           // `[[`, `]]` and an alias's `target|` go faint; the shown name keeps its link look.
           const shownFrom = link.alias !== undefined ? end - 2 - link.alias.length : start + 2
@@ -282,7 +288,7 @@ export function previewDecorations(
           mark(shownFrom, end - 2, cls)
           mark(end - 2, end, 'cm-lp-mark')
         } else {
-          const shown = link.alias ?? (link.target ? link.target + (link.heading ? ` › ${link.heading}` : '') : (link.heading ?? ''))
+          const shown = link.alias ?? entry?.name ?? (link.target ? link.target + (link.heading ? ` › ${link.heading}` : '') : (link.heading ?? ''))
           widget(start, end, new TextWidget(shown, cls, cls.includes('missing') ? undefined : link.text))
         }
       }
@@ -317,6 +323,12 @@ export function livePreview(host: LivePreviewHost): Extension {
             const mod = e.ctrlKey || e.metaKey
             if (!a || (mod && !host.openNew)) return false
             const link = parseLinks(a.dataset.lpHref!)[0]
+            const entry = link?.kind === 'library' && host.library?.(link)
+            if (entry && host.openLibrary) {
+              e.preventDefault()
+              host.openLibrary(entry)
+              return true
+            }
             const path = link && host.resolve(link)
             if (!path) return false
             e.preventDefault()

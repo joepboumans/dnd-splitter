@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderNote, renderNoteWithEmbeds } from './noteRender'
+import { libraryEntries } from '../../../core/libraryRefs'
 
 const paths = ['Index.md', 'NPCs/Bob the Barkeep.md', 'NPCs/Gilda.md', 'maps/cave.png']
 
@@ -71,5 +72,43 @@ describe('rendering a Note: Embeds and properties', () => {
 
   it('shows the Note’s own properties as a table at the top', () => {
     expect(renderNote(files['NPCs/Bob the Barkeep.md'], 'NPCs/Bob the Barkeep.md', paths)).toMatch(/^<table class="note-properties"><tbody><tr><th>Role<\/th><td>barkeep<\/td><\/tr>/)
+  })
+})
+
+describe('Library references in a Note (#327)', () => {
+  const library = libraryEntries({
+    statBlocks: [{ id: 'goblin', name: 'Goblin', size: 'small', type: 'humanoid', ac: 15, acNote: 'leather armor', hp: 7, hpFormula: '2d6', speed: '30 ft.', actions: [{ name: 'Scimitar', text: 'Melee Weapon Attack: +4 to hit.' }] }],
+    spells: [{ id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, text: 'A bright streak flashes.' }],
+    lairActions: [{ id: 'crypt', name: 'Haunted Crypt', actions: [{ name: 'Wail', text: 'Each creature must save.' }] }],
+    customConditions: [{ name: 'Marked', description: 'Hunted by the cult.' }],
+  })
+  const note = 'Watch [[@Goblin]] and [[@Owlbear]].\n\n![[@Goblin]]\n\n![[@Fireball]]\n\n![[@Haunted Crypt]]\n\n![[@Marked]]\n\n![[@Owlbear]]'
+
+  it('on the DM Screen: a reference links its item, an Embed shows its full card, a missing one says "Not in Library"', () => {
+    const html = renderNote(note, 'Index.md', paths, { read: () => undefined, library })
+    expect(html).toContain('<a href="#" data-library="Stat Block:goblin">Goblin</a>')
+    expect(html).toMatch(/<span class="note-missing" title="Not in Library">Owlbear<\/span>/)
+    expect(html).toMatch(/Armor Class.*15 \(leather armor\)/s)
+    expect(html).toContain('Scimitar')
+    expect(html).toContain('A bright streak flashes.')
+    expect(html).toContain('Each creature must save.')
+    expect(html).toContain('Hunted by the cult.')
+    expect(html).toMatch(/Not in Library: @Owlbear/)
+  })
+
+  it('in a Handout: Spells and Conditions in full, Stat Blocks and Lair Actions by name only', async () => {
+    const html = await renderNoteWithEmbeds(note, 'Index.md', paths, async () => null, { library })
+    expect(html).toContain('Goblin')
+    expect(html).toContain('Haunted Crypt')
+    expect(html).toContain('A bright streak flashes.')
+    expect(html).toContain('Hunted by the cult.')
+    expect(html).not.toMatch(/Armor Class|Hit Points|15|leather|2d6|Scimitar|Wail|Each creature|Not in Library|Owlbear \(|data-library/)
+  })
+
+  it('in a Handout with Show HP and AC: a Stat Block adds its AC and HP, nothing more', async () => {
+    const html = await renderNoteWithEmbeds(note, 'Index.md', paths, async () => null, { library, stats: true })
+    expect(html).toContain('Armor Class 15')
+    expect(html).toContain('Hit Points 7')
+    expect(html).not.toMatch(/leather|2d6|Scimitar|30 ft|Wail|Each creature/)
   })
 })

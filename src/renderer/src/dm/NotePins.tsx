@@ -13,7 +13,7 @@ import type { MapView } from './MapView'
  * drag calls `onOpen` (a Note window, #318); hovering shows a split button: Open here (`onOpen`) and Open in drawer. A
  * shown pin's Handout (#319) is drawn as its card's outline.
  */
-export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer, onWatch }: {
+export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer, onWatch, onStatBlocks }: {
   view: MapView | null
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
@@ -27,6 +27,8 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   onOpenInDrawer: (pin: NotePin) => void
   /** Every file the shown Handouts read, for the DM Screen to watch for changes on disk. */
   onWatch: (files: string[]) => void
+  /** The Notes whose Handouts embed a Stat Block, for Show HP and AC (#327). */
+  onStatBlocks: (paths: string[]) => void
 }) {
   const layer = useRef<HTMLDivElement>(null)
   const [paths, setPaths] = useState<string[] | null>(null)
@@ -34,7 +36,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   /** The pin being dragged and where it is now, sent as one moveNotePin on release. */
   const [dragging, setDragging] = useState<{ id: string; at: Point } | null>(null)
   const [, setFrame] = useState(0)
-  const handoutContent = useHandoutContent(pins, paths, dispatch, onWatch)
+  const handoutContent = useHandoutContent(pins, paths, dispatch, onWatch, onStatBlocks)
 
   // A pin's path changes when its Note moves or is deleted here, so the list is read again then, and on coming back to
   // the window, for Notes deleted in another app.

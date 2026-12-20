@@ -248,6 +248,8 @@ export interface SentHandout {
   x: number
   y: number
   width: number
+  /** Show HP and AC (#327); never sent to players. */
+  stats?: true
   html: string | null
   images: string[]
 }

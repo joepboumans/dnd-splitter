@@ -19,7 +19,7 @@ export interface Handouts {
   images: Map<string, Uint8Array>
 }
 
-export type HandoutCommand = Extract<Command, { type: 'showHandout' | 'hideHandout' | 'setHandoutContent' }>
+export type HandoutCommand = Extract<Command, { type: 'showHandout' | 'hideHandout' | 'setHandoutStats' | 'setHandoutContent' }>
 
 export function applyHandouts(ctx: SessionContext, handouts: Handouts, command: HandoutCommand): CommandResult {
   switch (command.type) {
@@ -27,12 +27,19 @@ export function applyHandouts(ctx: SessionContext, handouts: Handouts, command: 
       const pin = pinById(ctx.openMap(), command.pinId)
       const width = command.width ?? HANDOUT_SQUARES * ctx.openMap().calibration.pixelsPerSquare
       if (!Number.isFinite(width) || width <= 0) throw new Error('A Handout needs a width')
-      pin.handout = { width }
+      pin.handout = { ...pin.handout, width }
       return {}
     }
     case 'hideHandout':
       delete pinById(ctx.openMap(), command.pinId).handout
       return {}
+    case 'setHandoutStats': {
+      const pin = pinById(ctx.openMap(), command.pinId)
+      if (!pin.handout) throw new Error('Show HP and AC needs a shown Handout')
+      if (command.on) pin.handout.stats = true
+      else delete pin.handout.stats
+      return {}
+    }
     case 'setHandoutContent':
       handouts.content.set(command.pinId, command.content && storeContent(handouts, command.content))
       return {}
@@ -64,7 +71,7 @@ export function liveHandouts(map: MapState, handouts: Handouts, sent: readonly S
     if (!pin.handout || inTrash(pin.path)) return []
     const was = sent.find((h) => h.pinId === pin.id)
     const content = handouts.content.has(pin.id) ? handouts.content.get(pin.id) : was && { html: was.html, images: was.images }
-    return content ? [{ pinId: pin.id, path: pin.path, x: pin.x, y: pin.y, width: pin.handout.width, html: content.html, images: [...content.images] }] : []
+    return content ? [{ pinId: pin.id, path: pin.path, x: pin.x, y: pin.y, width: pin.handout.width, ...(pin.handout.stats ? { stats: true as const } : {}), html: content.html, images: [...content.images] }] : []
   })
 }
 
@@ -76,7 +83,7 @@ export function revertedPins(pins: readonly NotePin[], sent: readonly SentHandou
   const removed = sent.filter((h) => !pins.some((p) => p.id === h.pinId)).map((h): NotePin => ({ id: h.pinId, path: h.path, x: h.x, y: h.y }))
   return [...pins, ...removed].map(({ handout: _handout, ...pin }) => {
     const was = sent.find((h) => h.pinId === pin.id)
-    return was ? { ...pin, x: was.x, y: was.y, handout: { width: was.width } } : pin
+    return was ? { ...pin, x: was.x, y: was.y, handout: { width: was.width, ...(was.stats ? { stats: true as const } : {}) } } : pin
   })
 }
 
