@@ -2,11 +2,11 @@ import { StateEffect, StateField, type EditorState, type Extension, type Range }
 import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip } from '@codemirror/view'
 import { noteSection, parseFrontMatter } from '../../../core/noteEmbeds'
 import { resolveLibraryRef, type LibraryEntry } from '../../../core/libraryRefs'
-import { parseLinks, resolveLink } from '../../../core/noteLinks'
+import { isImagePath, parseLinks, resolveLink } from '../../../core/noteLinks'
 import { libraryCardHtml } from './libraryCard'
 import { linkAt } from './livePreview'
 import { shownName } from './noteFiles'
-import { embedHtml, embedsNote, libraryHtml, propertiesHtml, renderNote } from './noteRender'
+import { embedHtml, embedsNote, imageHtml, libraryHtml, propertiesHtml, renderNote } from './noteRender'
 
 /**
  * Embeds (`![[Note]]`, `![[Note#Heading]]`), the properties table and Link previews (#312) in the Note view's live
@@ -169,15 +169,25 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
       for (const link of parseLinks(line.text)) {
         if (link.kind === 'markdown' || !link.embed) continue
         const resolved = resolveLink(link, host.path, paths)
-        if (link.kind === 'wiki' && !embedsNote(link, resolved)) continue
+        const image = link.kind === 'wiki' && !embedsNote(link, resolved)
         const whole = line.text.trim() === link.text
         const from = whole ? line.from : line.from + link.start
         const to = whole ? line.to : from + link.text.length
-        if (near(from, to)) continue
+        const editing = near(from, to)
+        // An image Embed is drawn in place by the live preview; only while its text is edited is it drawn here, under the line.
+        if (image && !editing) continue
         const source = { read, library: host.library() }
-        const html = link.kind === 'library' ? libraryHtml(link, source) : embedHtml(link, resolved, host.path, paths, source)
-        const widget = new HtmlWidget(html, 'cm-lp-embed', host)
-        out.push(Decoration.replace({ widget, block: whole }).range(from, to))
+        const alt = link.alias ?? link.target
+        const html = image
+          ? resolved && isImagePath(resolved)
+            ? imageHtml(resolved, alt)
+            : `<span class="cm-lp-missing">Missing image: ${escapeHtml(alt)}</span>`
+          : link.kind === 'library'
+            ? libraryHtml(link, source)
+            : embedHtml(link, resolved, host.path, paths, source)
+        const widget = new HtmlWidget(html, image ? 'cm-lp-embed cm-lp-embed-image' : 'cm-lp-embed', host)
+        // While its text is edited (#336) the Embed stays in sight, under the line.
+        out.push(editing ? Decoration.widget({ widget, block: true, side: 1 }).range(line.to) : Decoration.replace({ widget, block: whole }).range(from, to))
       }
     }
     return Decoration.set(out, true)

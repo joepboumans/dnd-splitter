@@ -631,7 +631,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .cm-lp-link { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .cm-lp-missing { color: var(--muted); text-decoration: underline dotted; cursor: text; }
 .cm-lp-external { text-decoration: underline dotted; }
-.cm-lp-image { display: block; max-width: 100%; border-radius: 6px; margin: 6px 0; }
+.cm-lp-image, .cm-lp-embed-image img { display: block; max-width: 100%; border-radius: 6px; margin: 6px 0; }
 .cm-lp-quote { border-left: 3px solid var(--line); padding-left: 14px !important; color: var(--muted); font-style: italic; }
 .cm-lp-callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 0 12px !important; }
 .cm-lp-callout-title { font-weight: 700; color: var(--accent); padding-top: 6px !important; }
