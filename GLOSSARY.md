@@ -377,6 +377,12 @@ The card that shows a linked Note, or its section, when the DM rests the pointer
 properties (such as an item in a folder of item Notes) it shows them and the first paragraph. Never shown to players.
 _Avoid_: Tooltip, hover card
 
+**Library reference**:
+A link in a Note to a Stat Block, Spell, Lair Actions or Condition in the Library, written `[[@Name]]` (with the kind
+added when two items share a name, as in `[[@Fireball (Spell)]]`). Written `![[@Name]]` it shows the item's card in the
+Note.
+_Avoid_: Library link, mention
+
 **Note Pin**:
 A Note or image from the Notes folder placed at a spot on a Map. Only the DM sees it; the Note itself stays in the
 Notes folder. One Note can be pinned more than once.
