@@ -72,7 +72,8 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       await drawerEditor.pressSequentially(' Drawer.')
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
       const bobEditor = dm.getByRole('dialog', { name: 'Note window Bob' }).getByRole('textbox', { name: 'Note text' })
-      await bobEditor.click()
+      // On its text: a click below the last line would start a new line (#334).
+      await bobEditor.locator('.cm-line').last().click()
       await bobEditor.press('Control+End')
       await bobEditor.pressSequentially(' Window.')
       await bobEditor.press('Control+s')
