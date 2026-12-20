@@ -60,6 +60,33 @@ export class NotesStore {
     }
   }
 
+  /**
+   * Saves a dropped or pasted file in `folder` ('' for the top level) under `name`, or `name 1`, `name 2`… when that is
+   * taken, never overwriting (#326); returns its path. `name` must be a bare file name.
+   */
+  addFile(folder: string, name: string, bytes: Uint8Array): string {
+    if (!name || name === '.' || name === '..' || /[\\/]/.test(name)) throw new Error(`${name} is not a file name`)
+    const ext = extname(name)
+    const stem = name.slice(0, name.length - ext.length)
+    const prefix = folder ? `${folder}/` : ''
+    for (let n = 0; ; n++) {
+      const path = `${prefix}${n ? `${stem} ${n}${ext}` : name}`
+      const absolute = this.inside(path)
+      mkdirSync(dirname(absolute), { recursive: true })
+      try {
+        writeFileSync(absolute, bytes, { flag: 'wx' })
+        return path
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      }
+    }
+  }
+
+  /** The full path of a file in the folder, to open it in the computer's default app; refuses one outside it. */
+  pathOf(path: string): string {
+    return this.inside(path)
+  }
+
   createFolder(path: string) {
     const absolute = this.inside(path)
     if (existsSync(absolute)) throw new Error(`${path} already exists`)

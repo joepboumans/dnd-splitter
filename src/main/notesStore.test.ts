@@ -165,3 +165,38 @@ describe('Open in Obsidian', () => {
     expect(() => store.obsidianUri('../elsewhere.md')).toThrow(/outside/)
   })
 })
+
+describe('adding a dropped or pasted file (#326)', () => {
+  const bytes = (s: string) => new TextEncoder().encode(s)
+
+  it('saves it in the folder under its own name, or with a number when the name is taken, never overwriting', () => {
+    put('maps/map.png', 'old')
+    put('maps/map 1.png', 'older')
+
+    expect(store.addFile('maps', 'map.png', bytes('new'))).toBe('maps/map 2.png')
+    expect(store.addFile('', 'handout.pdf', bytes('pdf'))).toBe('handout.pdf')
+    expect(text('maps/map.png')).toBe('old')
+    expect(text('maps/map 1.png')).toBe('older')
+    expect(text('maps/map 2.png')).toBe('new')
+    expect(text('handout.pdf')).toBe('pdf')
+  })
+
+  it('refuses a folder outside the Notes folder, or a name that is a path', () => {
+    for (const call of [
+      () => store.addFile('..', 'x.png', bytes('x')),
+      () => store.addFile(dirname(folder), 'x.png', bytes('x')),
+      () => store.addFile('', '../x.png', bytes('x')),
+      () => store.addFile('', '..', bytes('x')),
+      () => store.addFile('maps', 'sub/x.png', bytes('x')),
+    ]) {
+      expect(call).toThrow()
+    }
+    expect(existsSync(join(dirname(folder), 'x.png'))).toBe(false)
+  })
+
+  it('opens only files inside the Notes folder', () => {
+    put('handout.pdf', 'pdf')
+    expect(store.pathOf('handout.pdf')).toBe(join(folder, 'handout.pdf'))
+    expect(() => store.pathOf('../elsewhere.pdf')).toThrow(/outside/)
+  })
+})

@@ -1,13 +1,15 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { EditorView, keymap } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
-import { resolveLink } from '../../../core/noteLinks'
+import { isImagePath, resolveLink } from '../../../core/noteLinks'
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
 import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
 import { formatKeymap, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
+import { fileLink, pastedImageName } from './noteDrop'
 import { noteEmbeds } from './noteEmbeds'
+import { dirOf } from './noteFiles'
 import { noteTables } from './noteTables'
 
 /** A blob URL for a file in the Notes folder (revoke it when done), or null when it cannot be read. */
@@ -20,9 +22,11 @@ async function noteFileUrl(path: string): Promise<string | null> {
  * The open Note, live (#298): Markdown renders as the DM types it, the file stays plain Markdown and is never
  * reformatted, line endings included. Links follow on click or Ctrl+Enter, task ticks toggle, Ctrl+S saves. It takes
  * `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309); tables are edited in their cells (#311).
+ * Files dropped on it, and pasted images, are copied next to it and linked where they land (#326); a link to a file that
+ * is neither a Note nor an image opens in the computer's default app.
  * `heading` scrolls to that heading (or line, from 1) whenever a new object is passed.
  */
-export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote }: {
+export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, onFilesAdded, onError }: {
   /** The Note's path in the Notes folder. */
   path: string
   text: string
@@ -37,11 +41,37 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   onFollowLinkInNew?: (path: string, heading?: string) => void
   /** Makes the missing Note an Embed names, and opens it. */
   onCreateNote: (path: string) => void
+  /** Files were dropped or pasted into the Notes folder, so list it again. */
+  onFilesAdded: () => void
+  onError: (message: string) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
-  const latest = useRef({ onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, paths })
-  latest.current = { onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, paths }
+  const latest = useRef({ onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, onFilesAdded, onError, paths })
+  latest.current = { onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, onFilesAdded, onError, paths }
+  /** Files added here, so their links resolve before the Notes folder is listed again. */
+  const added = useRef<string[]>([])
+  const known = () => [...latest.current.paths, ...added.current]
+
+  /** Copies files next to this Note and links them at `at`, one link per line. */
+  const addFiles = async (files: { name: string; bytes: Promise<ArrayBuffer> }[], at: number) => {
+    const links: string[] = []
+    for (const file of files) {
+      const r = await api.addNoteFile(dirOf(path), file.name, new Uint8Array(await file.bytes))
+      if (!r.ok) {
+        latest.current.onError(r.error)
+        continue
+      }
+      added.current.push(r.value)
+      links.push(fileLink(r.value, path, known()))
+    }
+    if (!links.length) return
+    latest.current.onFilesAdded()
+    const v = view.current
+    if (v) v.dispatch({ changes: { from: Math.min(at, v.state.doc.length), insert: links.join('\n') } })
+  }
+  /** Files dropped or pasted, with their bytes read now, while the event still holds them. */
+  const filesOf = (list: FileList) => [...list].map((f) => ({ name: f.name, bytes: f.arrayBuffer() }))
 
   const scrollTo = (name: string) => {
     const v = view.current
@@ -49,11 +79,20 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
     if (v && at !== null) v.dispatch({ effects: EditorView.scrollIntoView(at, { y: 'start' }) })
   }
 
-  const follow = (to: string, heading?: string) => (to === path ? heading && scrollTo(heading) : latest.current.onFollowLink(to, heading))
+  /** A file that is neither a Note nor an image opens in the computer's default app; the result is false when it did. */
+  const openElsewhere = (to: string) => {
+    if (/\.md$/i.test(to) || isImagePath(to)) return false
+    void api.openNoteFile(to).then((r) => r.ok || latest.current.onError(r.error))
+    return true
+  }
+  const follow = (to: string, heading?: string) => {
+    if (to === path) return heading && scrollTo(heading)
+    if (!openElsewhere(to)) latest.current.onFollowLink(to, heading)
+  }
   /** Ctrl+Enter follows the link holding the cursor, the keyboard's way to a link; elsewhere it does what it did. */
   const followAtCursor = (v: EditorView) => {
     const link = linkAt(v.state, v.state.selection.main.head)
-    const to = link && resolveLink(link, path, latest.current.paths)
+    const to = link && resolveLink(link, path, known())
     if (!link || !to) return false
     follow(to, link.heading)
     return true
@@ -82,10 +121,10 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
         keepLineEndings(text),
         history(),
         keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (latest.current.onSave(), true) }, { key: 'Mod-Enter', run: followAtCursor }, ...formatKeymap, ...defaultKeymap, ...historyKeymap]),
-        noteCompletion({ path, paths: () => latest.current.paths, readNote }, [slashMenu]),
+        noteCompletion({ path, paths: known, readNote }, [slashMenu]),
         noteEmbeds({
           path,
-          paths: () => latest.current.paths,
+          paths: known,
           readNote,
           imageUrl,
           open: follow,
@@ -93,10 +132,30 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
         }),
         noteTables(),
         livePreview({
-          resolve: (link) => resolveLink(link, path, latest.current.paths),
+          resolve: (link) => resolveLink(link, path, known()),
           imageUrl,
           open: (link, to) => follow(to, link.heading),
-          openNew: onFollowLinkInNew && ((link, to) => latest.current.onFollowLinkInNew?.(to, link.heading)),
+          openNew: onFollowLinkInNew && ((link, to) => openElsewhere(to) || latest.current.onFollowLinkInNew?.(to, link.heading)),
+        }),
+        EditorView.domEventHandlers({
+          dragover: (e) => {
+            if (!e.dataTransfer?.types.includes('Files')) return false
+            e.preventDefault()
+            return true
+          },
+          drop: (e, v) => {
+            if (!e.dataTransfer?.files.length) return false
+            e.preventDefault()
+            void addFiles(filesOf(e.dataTransfer.files), v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head)
+            return true
+          },
+          paste: (e, v) => {
+            const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'))
+            if (!images.length) return false
+            e.preventDefault()
+            void addFiles(images.map((f) => ({ name: pastedImageName(new Date()), bytes: f.arrayBuffer() })), v.state.selection.main.head)
+            return true
+          },
         }),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
