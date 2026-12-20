@@ -13,6 +13,7 @@ import { NotesTree } from './NotesTree'
 import { useFloatingDrawer } from './useFloatingDrawer'
 import { useHistoryInput } from './useHistoryInput'
 import { useNoteFile } from './useNoteFile'
+import { useLastNoteEditor } from './lastNoteEditor'
 
 export interface NoteNavigation {
   history: NoteHistory
@@ -80,6 +81,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   const [heading, setHeading] = useState<{ name: string } | null>(null)
   const { text, setDraft, loaded, dirty, save, viewLoads, reload } = useNoteFile(current, folder, onError)
   useEffect(() => setDirty(dirty), [dirty, setDirty])
+  const onEditorFocus = useLastNoteEditor(save)
   // An outside change reloads the view at its top.
   useEffect(() => setHeading(null), [viewLoads])
   const [searching, setSearching] = useState(false)
@@ -211,7 +213,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
                 </button>
               </div>
             ) : current ? (
-              <section className="note-view" aria-label={`Note ${current}`}>
+              <section className="note-view" aria-label={`Note ${current}`} onFocus={onEditorFocus}>
                 {isImagePath(current) ? (
                   <NoteImage path={current} />
                 ) : (

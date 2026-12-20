@@ -8,6 +8,7 @@ import { back, currentNote, forward, openInHistory, type NoteHistory } from './n
 import { NoteImage, NoteView } from './NoteView'
 import { closeNoteWindow, focusNoteWindow, openNoteWindow, stepNoteWindow, type NoteWindow } from './noteWindowList'
 import { useHistoryInput } from './useHistoryInput'
+import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
 
 const UNSAVED = 'This Note has edits you have not saved. Leave it without saving?'
@@ -105,6 +106,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   const box = useRef<HTMLElement>(null)
   const historyInput = useHistoryInput(box, navigate)
   const name = noteName(current)
+  const onEditorFocus = useLastNoteEditor(save)
 
   const drag = (e: ReactPointerEvent) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
@@ -158,7 +160,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
           <X size={16} />
         </button>
       </div>
-      <div className="note-window-body">
+      <div className="note-window-body" onFocus={onEditorFocus}>
         {isImagePath(current) ? (
           <NoteImage path={current} />
         ) : (
