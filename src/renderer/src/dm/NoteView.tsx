@@ -6,7 +6,7 @@ import { isImagePath, resolveLink, type NoteLink } from '../../../core/noteLinks
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
 import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
-import { formatKeymap, slashMenu } from './noteCommands'
+import { ADD_FILE_EVENT, formatKeymap, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
 import { fileLink, linksText, pastedImageName } from './noteDrop'
 import { noteEmbeds } from './noteEmbeds'
@@ -74,10 +74,14 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
         latest.current.onError(r.error)
         continue
       }
-      added.current.push(r.value)
       saved.push(r.value)
     }
+    linkFiles(saved, at)
+  }
+  /** Links files just added next to this Note at `at`, and tells the tree so its Undo can take them back. */
+  const linkFiles = (saved: string[], at: number) => {
     if (!saved.length) return
+    added.current.push(...saved)
     latest.current.onFilesAdded(saved)
     const v = view.current
     if (!v) return
@@ -184,7 +188,16 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       ],
     })
     view.current = v
+    // Add file… (#331), from the formatting bar or the `/` menu: main asks for the files and copies them next to this Note.
+    const pick = async () => {
+      const r = await api.pickNoteFiles(dirOf(path))
+      if (!r.ok) return latest.current.onError(r.error)
+      linkFiles(r.value, v.state.selection.main.head)
+    }
+    const onPick = () => void pick()
+    v.dom.addEventListener(ADD_FILE_EVENT, onPick)
     return () => {
+      v.dom.removeEventListener(ADD_FILE_EVENT, onPick)
       view.current = null
       v.destroy()
       urls.forEach((url) => url && URL.revokeObjectURL(url))

@@ -2,7 +2,7 @@ import type { EditorView } from '@codemirror/view'
 import { Bold, ChevronDown, Code, Heading, Image, Italic, Link2, List, ListTodo, Quote, Table } from 'lucide-react'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useCloseOutside } from './MoveToMap'
-import { HEADINGS, INLINE, INSERTS, QUOTES, type FormatChoice } from './noteCommands'
+import { HEADINGS, IMAGES, INLINE, INSERTS, QUOTES, type FormatChoice } from './noteCommands'
 
 const tip = (f: FormatChoice) => (f.shortcut ? `${f.label} (${f.shortcut})` : f.label)
 const ICONS: Record<string, ReactNode> = {
@@ -11,7 +11,6 @@ const ICONS: Record<string, ReactNode> = {
   list: <List size={16} />,
   task: <ListTodo size={16} />,
   link: <Link2 size={16} />,
-  image: <Image size={16} />,
   table: <Table size={16} />,
   code: <Code size={16} />,
 }
@@ -20,7 +19,7 @@ const keepFocus = (e: React.MouseEvent) => e.preventDefault()
 
 /**
  * The formatting bar on top of the open Note (#309): Heading ▾, Bold, Italic, List, Task, Quote/Callout ▾, Link to Note,
- * Image, Table, Code, each with a tooltip naming its shortcut. The same choices are in the `/` menu.
+ * Image ▾ (Image from Notes, Add file…), Table, Code, each with a tooltip naming its shortcut. The same choices are in the `/` menu.
  */
 export function FormatBar({ view }: { view: () => EditorView | null }) {
   const run = (f: FormatChoice) => {
@@ -40,13 +39,13 @@ export function FormatBar({ view }: { view: () => EditorView | null }) {
       {INLINE.map(button)}
       <FormatMenu label="Quote or callout" icon={<Quote size={16} />} choices={QUOTES} run={run} />
       <span className="format-sep" />
-      {INSERTS.map(button)}
+      {INSERTS.map((f) => (f.id === 'image' ? <FormatMenu key="image" label="Image" icon={<Image size={16} />} choices={IMAGES} run={run} /> : f.id === 'file' ? null : button(f)))}
       <span className="muted small format-hint">Type / for more</span>
     </div>
   )
 }
 
-/** A bar button with a menu under it (Heading ▾, Quote ▾). */
+/** A bar button with a menu under it (Heading ▾, Quote ▾, Image ▾). */
 function FormatMenu({ label, icon, choices, run }: { label: string; icon: ReactNode; choices: FormatChoice[]; run: (f: FormatChoice) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)

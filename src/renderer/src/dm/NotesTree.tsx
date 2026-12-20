@@ -13,12 +13,13 @@ const depthOf = (path: string) => path.split('/').length - 1
 type Naming = { kind: 'note' | 'folder'; parent: string } | { kind: 'rename'; path: string } | null
 
 /** The tree's right-click menu, at the pointer. `path` null: the empty part of the tree, the Notes folder itself. */
-function TreeMenu({ at, path, where, onNew, onRename, onMove, onDelete, onClose }: {
+function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onMove, onDelete, onClose }: {
   at: { x: number; y: number }
   path: string | null
   /** The folder New Note here makes the Note in, for the hint. */
   where: string
   onNew: (kind: 'note' | 'folder') => void
+  onAddFiles: () => void
   onRename: () => void
   onMove: () => void
   onDelete: () => void
@@ -35,6 +36,7 @@ function TreeMenu({ at, path, where, onNew, onRename, onMove, onDelete, onClose 
     <div className="token-menu" ref={ref} role="menu" aria-label="Notes tree menu" style={{ left: at.x, top: at.y }}>
       {item('New Note here', () => onNew('note'), false, `In ${where || 'the Notes folder'}`)}
       {item('New folder here', () => onNew('folder'), false, `In ${where || 'the Notes folder'}`)}
+      {item('Add files here…', onAddFiles, false, `Pick files on the computer to copy into ${where || 'the Notes folder'}`)}
       {path && (
         <>
           <hr />
@@ -273,9 +275,16 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   async function copyInto(files: File[], folder: string) {
     for (const file of files) {
       const r = await api.addNoteFile(folder, file.name, new Uint8Array(await file.arrayBuffer()))
-      if (!check(r)) continue
-      remember(`Added ${shownName(r.value)}`, () => latest.current.undoCreate(r.value, false))
+      if (check(r)) rememberAdded(r.value)
     }
+    await refresh()
+  }
+  const rememberAdded = (path: string) => remember(`Added ${shownName(path)}`, () => latest.current.undoCreate(path, false))
+  /** Add files here… (#331): main asks for the files and copies them into `folder`; Undo takes each back, as for a drop. */
+  async function pickInto(folder: string) {
+    const r = await api.pickNoteFiles(folder)
+    if (!check(r)) return
+    r.value.forEach(rememberAdded)
     await refresh()
   }
   const dropOn = (e: DragEvent, folder: string) => {
@@ -430,6 +439,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           where={folderFor(menu.path)}
           onClose={() => setMenu(null)}
           onNew={(kind) => startNew(kind, folderFor(menu.path))}
+          onAddFiles={() => void pickInto(folderFor(menu.path))}
           onRename={() => menu.path && setNaming({ kind: 'rename', path: menu.path })}
           onMove={() => setMoving(menu.path)}
           onDelete={() => menu.path && void remove(menu.path, `Deleted ${shownName(menu.path)}`)}

@@ -97,6 +97,14 @@ export class NotesStore {
   }
 
   /**
+   * Copies files the DM picked in the computer's file dialog into `folder` with `addFile` (#331); returns their paths.
+   * `sources` must come from main's own dialog, never from the renderer.
+   */
+  copyFiles(folder: string, sources: string[]): string[] {
+    return sources.map((source) => this.addFile(folder, basename(source), new Uint8Array(readFileSync(source))))
+  }
+
+  /**
    * The real path of a file in the folder, to open it in the computer's default app; refuses one outside it, and any
    * type not in OPENABLE (programs, scripts, shortcuts).
    */

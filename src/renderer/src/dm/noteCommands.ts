@@ -160,10 +160,17 @@ export const INLINE: FormatChoice[] = [
   choice('list', 'Bullet list', toggleList, 'Mod-Shift-8', 'unordered'),
   choice('task', 'Task', toggleTask, 'Mod-l', 'todo checkbox tick'),
 ]
-/** Link to Note to Code, the bar's buttons after Quote ▾. */
+/** The event Add file… sends to the editor; NoteView answers it, as only it knows the Note's folder (#331). */
+export const ADD_FILE_EVENT = 'note-add-file'
+/** The bar's Image ▾ menu. */
+export const IMAGES: FormatChoice[] = [
+  choice('image', 'Image from Notes', (v: EditorView) => openNotePicker(v, 'embed'), undefined, 'picture embed'),
+  choice('file', 'Add file…', (v: EditorView) => v.dom.dispatchEvent(new CustomEvent(ADD_FILE_EVENT)), undefined, 'image picture attach upload pdf computer'),
+]
+/** Link to Note, then Image ▾, then Table and Code: the bar's buttons after Quote ▾. */
 export const INSERTS: FormatChoice[] = [
   choice('link', 'Link to Note', (v: EditorView) => openNotePicker(v, 'link'), 'Mod-k', 'wikilink'),
-  choice('image', 'Image', (v: EditorView) => openNotePicker(v, 'embed'), undefined, 'picture embed'),
+  ...IMAGES,
   choice('table', 'Table', insertTable),
   choice('code', 'Code', toggleCode, 'Mod-e'),
 ]

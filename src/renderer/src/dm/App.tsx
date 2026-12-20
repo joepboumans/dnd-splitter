@@ -89,6 +89,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click a link to a file (Notes)', action: 'Open a file that is neither a Note nor an image, such as a PDF, in its default app' },
       { keys: 'Drop files on a Note / Ctrl+V an image', action: 'Copy them next to the Note and link them where they land: ![[image.png]] or [[file.pdf]]; a taken name gets a number' },
       { keys: 'Drop files on the Notes tree', action: 'Copy them into the folder dropped on; Ctrl+Z in the tree takes them back' },
+      { keys: 'Image ▾ › Add file… or /file (Notes drawer)', action: 'Pick files on the computer, for when dropping or pasting can\'t reach the app (WSL): copied next to the Note and linked at the cursor, like a drop' },
+      { keys: 'Right-click › Add files here… (Notes tree)', action: 'Pick files on the computer and copy them into that folder; Ctrl+Z in the tree takes them back' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
       { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in the Library. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
       { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },

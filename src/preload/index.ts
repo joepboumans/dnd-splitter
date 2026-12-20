@@ -55,6 +55,7 @@ const api: DndSplitterApi = {
   createNote: (path, text) => ipcRenderer.invoke(IPC.createNote, path, text),
   createNoteFolder: (path) => ipcRenderer.invoke(IPC.createNoteFolder, path),
   addNoteFile: (folder, name, bytes) => ipcRenderer.invoke(IPC.addNoteFile, folder, name, bytes),
+  pickNoteFiles: (folder) => ipcRenderer.invoke(IPC.pickNoteFiles, folder),
   openNoteFile: (path) => ipcRenderer.invoke(IPC.openNoteFile, path),
   moveNote: (from, to) => ipcRenderer.invoke(IPC.moveNote, from, to),
   trashNote: (path) => ipcRenderer.invoke(IPC.trashNote, path),

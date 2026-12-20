@@ -181,6 +181,23 @@ describe('adding a dropped or pasted file (#326)', () => {
     expect(text('handout.pdf')).toBe('pdf')
   })
 
+  it('copies files picked on the computer into a folder under free names, never overwriting (#331)', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-'))
+    try {
+      writeFileSync(join(outside, 'map.png'), 'picked map')
+      writeFileSync(join(outside, 'Letter.pdf'), 'picked letter')
+      put('maps/map.png', 'old')
+
+      expect(store.copyFiles('maps', [join(outside, 'map.png'), join(outside, 'Letter.pdf')])).toEqual(['maps/map 1.png', 'maps/Letter.pdf'])
+      expect(text('maps/map.png')).toBe('old')
+      expect(text('maps/map 1.png')).toBe('picked map')
+      expect(text('maps/Letter.pdf')).toBe('picked letter')
+      expect(() => store.copyFiles('..', [join(outside, 'map.png')])).toThrow(/outside/)
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
   it('refuses a folder outside the Notes folder, or a name that is a path', () => {
     for (const call of [
       () => store.addFile('..', 'x.png', bytes('x')),

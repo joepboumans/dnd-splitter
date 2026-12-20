@@ -81,3 +81,53 @@ test('the DM drops an image and a PDF onto a Note, pastes a screenshot, drops a 
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('the DM adds files with Add file… in a Note and Add files here… on a tree folder, picked in a stubbed file dialog (#331)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  const computer = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-e2e-'))
+  mkdirSync(join(folder, 'Places'))
+  mkdirSync(join(folder, 'Handouts'))
+  writeFileSync(join(folder, 'Places', 'Cave.md'), '# Cave\n\nPick here.')
+  writeFileSync(join(folder, 'Places', 'map.png'), 'taken')
+  writeFileSync(join(computer, 'map.png'), solidPng(4, 4, [30, 200, 30]))
+  writeFileSync(join(computer, 'Handout.pdf'), '%PDF-1.4 handout')
+  try {
+    await withApp(async (app, dm) => {
+      const stubDialog = (filePaths: string[]) =>
+        app.evaluate(({ dialog }, filePaths) => {
+          dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog
+        }, filePaths)
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+      await tree.getByRole('button', { name: 'Cave' }).click()
+      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      await expect(editor).toContainText('Pick here.')
+
+      // Image ▾ › Add file…: copied next to the Note, a taken name numbered, linked at the cursor.
+      await stubDialog([join(computer, 'map.png'), join(computer, 'Handout.pdf')])
+      await editor.press('Control+End')
+      await drawer.getByRole('button', { name: 'Image', exact: true }).click()
+      await drawer.getByRole('menuitem', { name: 'Add file…' }).click()
+      await expect(drawer.getByText('Added Handout.pdf')).toBeVisible()
+      expect(readFileSync(join(folder, 'Places', 'map.png'), 'utf8')).toBe('taken')
+      expect(readFileSync(join(folder, 'Places', 'map 1.png'))).toEqual(readFileSync(join(computer, 'map.png')))
+      await editor.press('Control+s')
+      await expect.poll(() => readFileSync(join(folder, 'Places', 'Cave.md'), 'utf8')).toBe('# Cave\n\nPick here. ![[map 1.png]] [[Handout.pdf]]')
+
+      // Right-click a tree folder › Add files here…: copied into it, and Undo in the tree takes it back (asking first, as for a drop).
+      await stubDialog([join(computer, 'Handout.pdf')])
+      await tree.getByRole('button', { name: 'Handouts' }).click({ button: 'right' })
+      await dm.getByRole('menuitem', { name: 'Add files here…' }).click()
+      await expect(tree.getByRole('button', { name: 'Handout.pdf' })).toBeVisible()
+      expect(readFileSync(join(folder, 'Handouts', 'Handout.pdf'), 'utf8')).toBe('%PDF-1.4 handout')
+      await drawer.getByRole('button', { name: 'Undo' }).click()
+      await dm.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+      await expect.poll(() => existsSync(join(folder, 'Handouts', 'Handout.pdf'))).toBe(false)
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+    rmSync(computer, { recursive: true, force: true })
+  }
+})
