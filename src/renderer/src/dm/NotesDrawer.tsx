@@ -76,8 +76,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   const [entries, setEntries] = useState<NoteEntry[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
   const [vault, setVault] = useState(false)
-  /** The heading a link or the search asked for; a new object scrolls again. */
-  const [heading, setHeading] = useState<{ name: string } | null>(null)
+  /** The heading (or line, from the search) a link or the search asked for; a new object scrolls again. */
+  const [heading, setHeading] = useState<{ name: string } | { line: number } | null>(null)
   const { text, setDraft, loaded, dirty, save, viewLoads, reload } = useNoteFile(current, folder, onError)
   useEffect(() => setDirty(dirty), [dirty, setDirty])
   // An outside change reloads the view at its top.
@@ -195,10 +195,10 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
               key={searchRequest}
               paths={paths}
               onClose={() => setSearching(false)}
-              onPick={(path, heading) => {
+              onPick={(path, at) => {
                 setSearching(false)
                 // Scroll only once the Note is open, not when the DM keeps their unsaved edits.
-                void (path === current ? Promise.resolve(true) : open(path)).then((ok) => ok && setHeading(heading ? { name: heading } : null))
+                void (path === current ? Promise.resolve(true) : open(path)).then((ok) => ok && setHeading(at ?? null))
               }}
             />
           )}
