@@ -2,6 +2,11 @@ import type { LibraryCommand } from '../shared/api'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import {
+  addFromProject,
+  type ClashChoice,
+  type LibraryClash,
+  type ProjectLibraryItems,
+  projectIntake,
   addSpell,
   addStatBlocks,
   type AddedStatBlocks,
@@ -356,6 +361,65 @@ export class LibraryStore {
     const had = conditionIconsInUse(before)
     for (const icon of conditionIconsInUse(json)) if (!had.has(icon)) this.writeConditionIcon(imageOf(icon)!)
     this.writeJson(json)
+  }
+
+  /** The clashes the last opened Project left for the Resolve duplicates window, with their Token Images. */
+  private clashes: { clash: LibraryClash; image: Uint8Array | null }[] = []
+
+  /**
+   * On opening a Project (ADR-0036): adds its Stat Blocks and lair actions the Library lacks, Token Images copied into
+   * `images/`, writing `library.json` once; returns how many of each went in and the clashes, held here until
+   * `resolveClashes`. `imageOf` gives the Project's Token Images.
+   */
+  takeInProject(project: ProjectLibraryItems, imageOf: (imageId: string) => Uint8Array | null): { statBlocks: number; lairActions: number; clashes: LibraryClash[] } {
+    const json = this.readJson()
+    const images = new Map<string, Uint8Array>()
+    const statBlocks = project.statBlocks.map(({ statBlock, imageId }): StatBlock => {
+      const bytes = imageId ? imageOf(imageId) : null
+      if (!bytes || !isWebp(bytes)) return statBlock
+      const image = preparedImagePath(imageId!)
+      images.set(image, bytes)
+      return { ...statBlock, image }
+    })
+    const { add, clashes } = projectIntake(json, project.projectName, { statBlocks, lairActions: project.lairActions })
+    this.clashes = clashes.map((clash) => ({ clash, image: (clash.kind === 'statBlock' && clash.project.image && images.get(clash.project.image)) || null }))
+    if (!add.statBlocks.length && !add.lairActions.length) return { statBlocks: 0, lairActions: 0, clashes }
+    for (const s of add.statBlocks) if (s.image) this.writeTokenImage(s.image, images.get(s.image)!)
+    const { json: after, added } = addFromProject(json, add)
+    this.writeJson(after)
+    return { statBlocks: added - add.lairActions.length, lairActions: add.lairActions.length, clashes }
+  }
+
+  /**
+   * Applies the DM's choice for each held clash, in their order (Keep both, Skip or Replace the Library's), writing
+   * `library.json` once; returns how many went in. Throws when the choices do not match the held clashes.
+   */
+  resolveClashes(choices: ClashChoice[]): number {
+    const held = this.clashes
+    if (!Array.isArray(choices) || choices.length !== held.length || !held.length) throw new Error('No duplicates to resolve')
+    if (!choices.every((c) => c === 'keepBoth' || c === 'skip' || c === 'replace')) throw new Error('Unknown choice for a duplicate')
+    this.clashes = []
+    const replacedImages: (string | undefined)[] = []
+    held.forEach(({ clash, image }, i) => {
+      if (choices[i] === 'skip' || clash.kind !== 'statBlock') return
+      if (image && clash.project.image) this.writeTokenImage(clash.project.image, image)
+      if (choices[i] === 'replace') replacedImages.push(clash.library.image)
+    })
+    const { json, added } = addFromProject(
+      this.readJson(),
+      { statBlocks: [], lairActions: [] },
+      held.map(({ clash }, i) => ({ clash, choice: choices[i]! })),
+    )
+    this.writeJson(json)
+    for (const image of replacedImages) this.dropIfUnused(image)
+    return added
+  }
+
+  /** Copies a Project's Token Image into `images/` under its content id, unless it is there already. */
+  private writeTokenImage(path: string, webp: Uint8Array) {
+    mkdirSync(join(this.folder, LIBRARY_IMAGES_DIR), { recursive: true })
+    const full = this.inside(path)
+    if (!existsSync(full)) writeFileAtomic(full, webp)
   }
 
   /**

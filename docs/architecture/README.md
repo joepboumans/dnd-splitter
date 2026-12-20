@@ -64,7 +64,7 @@ flowchart LR
 
   app <-->|read and write| projectFiles
   app <-->|read and write| settings
-  app <-->|"read Library, store images,<br/>take in a Project's Custom Conditions"| libraryFolder
+  app <-->|"read Library, store images,<br/>take in a Project's Custom Conditions,<br/>Stat Blocks and Lair Actions"| libraryFolder
   app <-->|"list, read, write, move, delete (to .trash) Notes;<br/>watch the open Notes;<br/>Open in Obsidian (obsidian://)"| notesFolder
   importFiles -->|"import Maps, Map Pieces<br/>or Library entries"| app
   app <-->|"HTTPS when downloading an Open5e<br/>document's creatures or spells"| open5e
@@ -87,7 +87,7 @@ flowchart TB
   subgraph main["Main process (Node, src/main)"]
     mainIndex["index.ts<br/>app lifecycle, windows, IPC handlers,<br/>broadcast, autosave wiring"]
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
-    libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions"]
+    libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions,<br/>a Project's Stat Blocks on open"]
     notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>delete to .trash, watch the open Notes"]
     displayParts["displays.ts, identify.ts<br/>Player Display choice, physical resolution"]
     updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
@@ -255,7 +255,7 @@ flowchart LR
   bytes --> ui
   bytes --> playerUi
 
-  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that LibraryStore.apply() makes.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts.<br/>library:choose-folder and library:edit deleteCustomCondition also update the Session's icons.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
+  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that LibraryStore.apply() makes.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts.<br/>library:choose-folder and library:edit deleteCustomCondition also update the Session's icons.<br/>Open5e progress, import-files-picked and library:intake<br/>(what opening a Project added, ADR-0036) are main-to-renderer events.<br/>library:resolve-clashes sends only choices; LibraryStore holds the clashes."]
   note -.-> handlers
   themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
   themeNote -.-> handlers
@@ -409,10 +409,12 @@ sequenceDiagram
   Store-->>Main: bytes or nothing
   Main->>Session: Session.load(bytes) when present
   Main->>Library: mergeCustomConditions() (ADR-0025)
+  Main->>Library: takeInProject(session.libraryItems()) (ADR-0036): adds what the Library lacks, holds clashes
   Main->>Main: register IPC, create DM window, placePlayerScreen()
   Note over Player: The Player Screen starts Hidden.<br/>Nothing is shown until the DM opens it.
   DM->>Main: app:ready after the DM renderer starts
   Main-->>DM: broadcast(): model:dm and app:status
+  Main-->>DM: library:intake when the open added items or found clashes
   Main-->>Player: model:player only when the window exists
 
   Note over Main,Player: Open another Project (ADR-0006)
@@ -420,9 +422,12 @@ sequenceDiagram
   Main->>Main: showOpenDialog(.dndsplit)
   Main->>Session: Session.load(bytes)
   Main->>Library: mergeCustomConditions()
+  Main->>Library: takeInProject(session.libraryItems()) (ADR-0036)
+  Main-->>DM: library:intake: "Added N Stat Blocks…", and clashes for Resolve duplicates
   Main->>Session: dispatch(blackOutPlayerScreen)
   Main->>Main: replaceSession(): flush autosave, set filePath, sync display, saveNow, broadcast
   Main-->>DM: model:dm and app:status
+  DM->>Main: invoke library:resolve-clashes(one choice per clash), answered with the Library
   Main-->>Player: model:player = null (black) until the next Send
 
   Note over Main,Player: New Project (#283)

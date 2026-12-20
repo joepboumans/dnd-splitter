@@ -55,6 +55,7 @@ import { readProjectFile, writeProjectFile } from '../projectFile'
 import { STRIP_EDGES } from '../turnOrderStrip'
 import { STRIP_SIZES } from '../stripSize'
 import { withRecentSpell } from '../spells'
+import type { ProjectLibraryItems } from '../library'
 import { applyCombat, combatantOfToken, dropCombatantsWithoutTokens } from './combat'
 import { applyAreas, areaById } from './areas'
 import { applyMarkers } from './markers'
@@ -623,6 +624,25 @@ export class Session {
       byKey.set(key, { name, ...(c.description ? { description: c.description } : {}), ...(icon ? { icon } : {}) })
     }
     return [...byKey.values()]
+  }
+
+  /**
+   * What opening this Project offers the Library (ADR-0036): each Token's Stat Block copy once, with the Token Image
+   * of its first Token, and the Project's lair actions grouped by heading, typed ones under the Project's name.
+   */
+  libraryItems(): ProjectLibraryItems {
+    const statBlocks = new Map<string, ProjectLibraryItems['statBlocks'][number]>()
+    for (const t of this.prep.maps.flatMap((m) => m.tokens)) {
+      const statBlock = this.statBlocks.get(t.statBlockCopyId)
+      if (statBlock && !statBlocks.has(t.statBlockCopyId)) statBlocks.set(t.statBlockCopyId, { statBlock, ...(t.imageId ? { imageId: t.imageId } : {}) })
+    }
+    const lairs = new Map<string, ProjectLibraryItems['lairActions'][number]>()
+    for (const { name, text, heading = this.projectName } of this.prep.lairActions) {
+      const lair = lairs.get(heading) ?? { name: heading, actions: [] }
+      lair.actions.push({ name, text })
+      lairs.set(heading, lair)
+    }
+    return { projectName: this.projectName, statBlocks: [...statBlocks.values()], lairActions: [...lairs.values()] }
   }
 
   /**

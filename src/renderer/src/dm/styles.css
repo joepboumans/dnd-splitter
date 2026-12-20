@@ -730,3 +730,13 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .handout-outline-actions { position: absolute; top: 4px; right: 4px; transform-origin: top right; pointer-events: auto; display: flex; gap: 4px; }
 .handout-outline-actions button { display: inline-flex; align-items: center; gap: 4px; }
 .handout-outline-resize { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; transform-origin: center; pointer-events: auto; background: #ffd27a; border: 2px solid #2a2440; border-radius: 3px; cursor: nwse-resize; touch-action: none; }
+/* Resolve duplicates (ADR-0036): each clash's Library and Project versions side by side, each scrolling on its own. */
+.modal.resolve-duplicates { width: 860px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; }
+.modal.resolve-duplicates .modal-body { min-height: 0; align-items: stretch; }
+.modal.resolve-duplicates p { margin: 0; }
+.clash-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.clash { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.clash-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.clash-sides section { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+.clash-sides h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.resolve-buttons { justify-content: flex-end; }

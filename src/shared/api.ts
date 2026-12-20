@@ -2,7 +2,7 @@ import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { NotesPane } from './notesPane'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { Appearance, Theme } from './theme'
-import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
+import type { ClashChoice, LibraryClash, LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { ConditionIconTarget, CustomCondition, FiveECondition } from '../core/conditions'
 import type { LairActions } from '../core/libraryLairActions'
@@ -118,6 +118,13 @@ export interface LibraryView {
   lairActionErrors: LibraryEntryError[]
 }
 
+/** What opening a Project did to the Library (ADR-0036): how many items it added, and the clashes for Resolve duplicates. */
+export interface LibraryIntake {
+  projectName: string
+  statBlocks: number
+  lairActions: number
+  clashes: LibraryClash[]
+}
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
 /** A Library change: the Library after it, and the id of the Stat Block or Spell made or changed. */
 export type LibraryEditResponse = { ok: true; library: LibraryView; id: string } | { ok: false; error: string }
@@ -238,6 +245,10 @@ export interface DndSplitterApi {
    * Stat Block, Spell or Lair Actions also answer with its id.
    */
   library<C extends LibraryCommand>(command: C): Promise<C['type'] extends LibraryEditWithId ? LibraryEditResponse : LibraryResponse>
+  /** After a Project opens (ADR-0036): what it added to the Library, and the clashes the DM resolves. */
+  onLibraryIntake(listener: (intake: LibraryIntake) => void): () => void
+  /** Resolve duplicates: one choice per clash of the last `onLibraryIntake`, in order; answers with the Library after. */
+  resolveLibraryClashes(choices: ClashChoice[]): Promise<LibraryResponse>
   /** Lets the DM pick a PNG, WebP or JPEG for a Condition Icon (ADR-0032); refuses one over 25 MB. Null when cancelled. */
   pickConditionIcon(): Promise<PickedBytesResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
@@ -343,6 +354,8 @@ export const IPC = {
   storeLibraryImage: 'library:store-image',
   libraryImage: 'library:image',
   library: 'library:edit',
+  libraryIntake: 'library:intake',
+  resolveLibraryClashes: 'library:resolve-clashes',
   pickConditionIcon: 'library:pick-condition-icon',
   importLibrary: 'library:import',
   importFilesPicked: 'library:import-files-picked',

@@ -270,6 +270,43 @@ describe('LibraryStore', () => {
     })
   })
 
+  describe('opening a Project (ADR-0036)', () => {
+    const zaso = { id: 'zaso', name: 'Zaso Bogheart', size: 'medium' as const, ac: 13, hp: 40, speed: '30 ft.' }
+    const small = { ...goblin, size: 'small' as const }
+    const images = new Map([['token-image-zaso', WEBP]])
+    const imageOf = (id: string) => images.get(id) ?? null
+
+    it('adds what the Library lacks with its Token Image in one write, and holds the clashes until resolved', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+
+      const intake = store.takeInProject(
+        { projectName: 'Crypt', statBlocks: [{ statBlock: zaso, imageId: 'token-image-zaso' }, { statBlock: small }, { statBlock: { ...small, hp: 12 } }], lairActions: [] },
+        imageOf,
+      )
+
+      expect([intake.statBlocks, intake.lairActions]).toEqual([1, 0])
+      expect(intake.clashes.map((c) => c.project.name)).toEqual(['Goblin'])
+      expect(store.load().statBlocks.map((s) => [s.name, s.source, s.image, s.imageState])).toEqual([
+        ['Goblin', undefined, undefined, 'none'],
+        ['Zaso Bogheart', 'Project · Crypt', 'images/token-image-zaso.webp', 'ready'],
+      ])
+
+      expect(store.resolveClashes(['keepBoth'])).toBe(1)
+      expect(store.load().statBlocks.map((s) => s.name)).toEqual(['Goblin', 'Zaso Bogheart', 'Goblin (copy)'])
+      expect(() => store.resolveClashes(['keepBoth'])).toThrow()
+    })
+
+    it('writes nothing when the Project adds nothing', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+
+      expect(store.takeInProject({ projectName: 'Crypt', statBlocks: [{ statBlock: small }], lairActions: [] }, imageOf)).toEqual({ statBlocks: 0, lairActions: 0, clashes: [] })
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+    })
+  })
+
   describe('Condition Icons (ADR-0032)', () => {
     const HEX = fakeWebp(128, 128, 1)
     const OTHER = fakeWebp(128, 128, 2)

@@ -14,6 +14,7 @@ import {
   type LibraryExportResponse,
   type LibraryFilesImportResponse,
   type LibraryImportResponse,
+  type LibraryIntake,
   type LibraryResponse,
   type NotesResponse,
   type Open5eDocumentsResponse,
@@ -23,7 +24,7 @@ import {
   type ThemeImportResponse,
 } from '../shared/api'
 import { converterById } from '../core/converters'
-import { parseLibrary } from '../core/library'
+import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
@@ -593,8 +594,9 @@ function registerIpc() {
 
   ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
-  ipcMain.on(IPC.ready, () => {
+  ipcMain.on(IPC.ready, (event) => {
     broadcast()
+    if (event.sender === dmWindow?.webContents) sendLibraryIntake()
   })
 }
 
@@ -625,18 +627,34 @@ function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
   }
 }
 
+/** What the last opened Project added to the Library, until the DM Screen is told (ADR-0036). */
+let libraryIntake: LibraryIntake | null = null
+
 /**
- * On opening a Project (ADR-0025, ADR-0032): its Custom Conditions the Library lacks, with their icons, are added to
- * the Library without asking; then the Library's Condition Icons win over the Project's on this computer. An unusable
- * Library never stops the Project from opening.
+ * On opening a Project (ADR-0025, ADR-0032, ADR-0036): its Custom Conditions the Library lacks, with their icons, and
+ * its Stat Blocks and lair actions the Library lacks, with their Token Images, are added to the Library without asking;
+ * clashes wait for the DM Screen's Resolve duplicates window. Then the Library's Condition Icons win over the Project's
+ * on this computer. An unusable Library never stops the Project from opening.
  */
 function takeInLibrary(opened: Session) {
   try {
-    libraryStore().mergeCustomConditions(opened.customConditions(), (icon) => opened.conditionIconBytes(icon))
+    const store = libraryStore()
+    store.mergeCustomConditions(opened.customConditions(), (icon) => opened.conditionIconBytes(icon))
+    const items = opened.libraryItems()
+    const intake = store.takeInProject(items, (imageId) => opened.tokenImageBytes(imageId))
+    libraryIntake = intake.statBlocks || intake.lairActions || intake.clashes.length ? { projectName: items.projectName, ...intake } : null
+    sendLibraryIntake()
   } catch {
     // The Library reports its own error when the DM opens it.
   }
   useLibraryIcons(opened)
+}
+
+/** Tells the DM Screen what opening a Project added to the Library; at start it waits for the DM Screen's ready. */
+function sendLibraryIntake() {
+  if (!libraryIntake || !dmWindow || dmWindow.isDestroyed()) return
+  dmWindow.webContents.send(IPC.libraryIntake, libraryIntake)
+  libraryIntake = null
 }
 
 /** The Library's Condition Icons win over the Project's; an unusable Library has none. */
@@ -750,6 +768,12 @@ function registerNotesIpc() {
 
 function registerLibraryIpc() {
   ipcMain.handle(IPC.loadLibrary, libraryCall(() => ({ ok: true, library: libraryStore().load() })))
+  ipcMain.handle(IPC.resolveLibraryClashes, (_event, choices: ClashChoice[]) =>
+    libraryCall(() => {
+      libraryStore().resolveClashes(choices)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
 
   ipcMain.handle(
     IPC.chooseLibraryFolder,

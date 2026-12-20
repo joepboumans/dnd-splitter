@@ -4,7 +4,7 @@ import { libraryEntries, type LibraryEntry, type LibraryKind } from '../../../co
 import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmScreenModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
 import { isImagePath } from '../../../core/noteLinks'
-import type { AppStatus, DispatchResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
+import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { BookOpen, Folder, ListOrdered, Monitor, NotebookText } from 'lucide-react'
 import { MapView } from './MapView'
@@ -56,6 +56,7 @@ import { arrowMove } from './arrowKeys'
 import { TurnBox } from './TurnBox'
 import { MapTabs } from './MapTabs'
 import { SendBox } from './SendBox'
+import { intakeMessage, ResolveDuplicatesDialog } from './ResolveDuplicates'
 import { mapBoxDocks } from './mapBoxRules'
 import { sendBoxState } from './sendBoxRules'
 
@@ -583,6 +584,23 @@ export function App() {
   // The Library's Spells: read on start and again when the Library drawer closes; while the drawer is open it passes
   // up each Library it loads or changes, so Spells edited there are found at once.
   const libraryChanged = useCallback((changed: LibraryView) => setLibrary(changed), [])
+  // Opening a Project adds what it holds to the Library (ADR-0036): say how many, reload, and ask about clashes.
+  const [intake, setIntake] = useState<LibraryIntake | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  useEffect(
+    () =>
+      api.onLibraryIntake((next) => {
+        setNotice(intakeMessage(next))
+        setIntake(next.clashes.length ? next : null)
+        void api.loadLibrary().then((r) => r.ok && setLibrary(r.library))
+      }),
+    [],
+  )
+  useEffect(() => {
+    if (!notice) return
+    const t = setTimeout(() => setNotice(null), 6000)
+    return () => clearTimeout(t)
+  }, [notice])
   useEffect(() => {
     if (libraryOpen) return
     let current = true
@@ -1131,6 +1149,20 @@ export function App() {
           <button onClick={() => void api.restartToInstall()} title={`Quit, install version ${status.updateReady} and open the app again`}>
             Restart now
           </button>
+        </div>
+      )}
+      {intake && (
+        <ResolveDuplicatesDialog
+          intake={intake}
+          onDone={(choices) => {
+            setIntake(null)
+            void api.resolveLibraryClashes(choices).then((r) => (r.ok ? setLibrary(r.library) : setError(r.error)))
+          }}
+        />
+      )}
+      {notice && !error && (
+        <div className="toast" role="status" onClick={() => setNotice(null)}>
+          {notice}
         </div>
       )}
       {error && (
