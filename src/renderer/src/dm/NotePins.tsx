@@ -87,16 +87,22 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
     }
   }, [view, paths, dispatch])
 
+  /** Dragging a pin, or its Handout outline, moves the pin by as much as the pointer moved on the Map. */
   const pinDrag = (pin: NotePin) => (e: ReactPointerEvent) => {
-    if (e.button !== 0 || !view || (e.target as HTMLElement).closest('.pin-split')) return
+    if (e.button !== 0 || !view || (e.target as HTMLElement).closest('.pin-split, button')) return
     const el = e.currentTarget as HTMLElement
     el.setPointerCapture(e.pointerId)
     const start = { x: e.clientX, y: e.clientY }
+    const onMap = (ev: { clientX: number; clientY: number }) => {
+      const r = layer.current!.getBoundingClientRect()
+      return view.toMap({ x: ev.clientX - r.left, y: ev.clientY - r.top })
+    }
+    const grab = onMap(e)
     let at: Point | null = null
     const move = (ev: PointerEvent) => {
       if (!at && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 4) return
-      const r = layer.current!.getBoundingClientRect()
-      at = view.toMap({ x: ev.clientX - r.left, y: ev.clientY - r.top })
+      const now = onMap(ev)
+      at = { x: pin.x + now.x - grab.x, y: pin.y + now.y - grab.y }
       setDragging({ id: pin.id, at })
     }
     const up = () => {
@@ -129,6 +135,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
               rotation={rotation}
               squarePx={squarePx}
               dispatch={dispatch}
+              onDrag={pinDrag(pin)}
             />
           ) : null,
         )}

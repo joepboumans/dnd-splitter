@@ -1,6 +1,6 @@
 // A shown Note Pin's Handout on the DM Map (#319): its card's outline, where and how big players will see it after Send.
 import { Eye, EyeOff } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { noteName } from '../../../core/notePins'
 import type { Command, HandoutContent, NotePin } from '../../../core/types'
 import { api } from '../api'
@@ -51,8 +51,8 @@ export function useHandoutContent(
   return content
 }
 
-/** The card's outline, turned against the Player Viewport's rotation as players will read it, with a resize corner and Hide. */
-export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dispatch }: {
+/** The card's outline, turned against the Player Viewport's rotation as players will read it, with a resize corner and Hide; dragging it moves its pin. */
+export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dispatch, onDrag }: {
   view: MapView
   pin: NotePin & { handout: { width: number } }
   /** Where the pin is drawn now, in Map pixels (it may be mid-drag). */
@@ -61,10 +61,16 @@ export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dis
   rotation: number
   squarePx: number
   dispatch: (command: Command) => unknown
+  /** A press on the card: dragging it moves its pin. */
+  onDrag: (e: ReactPointerEvent) => void
 }) {
   const [width, setWidth] = useState<number | null>(null)
   const shownWidth = width ?? pin.handout.width
   const body = useRef<HTMLDivElement>(null)
+  const card = useRef<HTMLDivElement>(null)
+  /** The card's laid-out height, for its controls drawn apart from it. */
+  const [cardHeight, setCardHeight] = useState(0)
+  useLayoutEffect(() => setCardHeight(card.current!.offsetHeight))
   const inner = useMemo(() => (content ? cardElement(content.html).innerHTML : ''), [content])
   useEffect(() => {
     if (!content || !body.current) return
@@ -105,20 +111,21 @@ export function HandoutOutline({ view, pin, at, content, rotation, squarePx, dis
 
   const scale = (shownWidth / CARD_BASE) * view.zoom
   const name = noteName(pin.path)
+  const place = { position: 'absolute', left: 0, top: 0, width: CARD_BASE, transformOrigin: '0 0', transform: cardTransform(view.toScreen(at), -rotation, scale) } as const
   return (
-    <div
-      className="handout-card handout-outline"
-      style={{ position: 'absolute', left: 0, top: 0, width: CARD_BASE, transformOrigin: '0 0', transform: cardTransform(view.toScreen(at), -rotation, scale) }}
-      role="group"
-      aria-label={`Handout ${name}`}
-    >
-      <style>{CARD_CSS}</style>
-      <div className="handout-outline-content" ref={body} dangerouslySetInnerHTML={{ __html: inner }} />
-      <button className="handout-outline-hide small" style={{ transform: `scale(${1 / scale})` }} onClick={() => void dispatch({ type: 'hideHandout', pinId: pin.id })} title="Take the card off the Player Screen on the next Send">
-        <EyeOff size={12} /> Hide
-      </button>
-      <span className="handout-outline-resize" style={{ transform: `scale(${1 / scale})` }} onPointerDown={resize} role="separator" aria-label="Resize the Handout" title="Drag to resize the card players see" />
-    </div>
+    <>
+      <div className="handout-card handout-outline" ref={card} style={place} role="group" aria-label={`Handout ${name}`} title="Drag to move the card and its pin" onPointerDown={onDrag} onDragStart={(e) => e.preventDefault()}>
+        <style>{CARD_CSS}</style>
+        <div className="handout-outline-content" ref={body} dangerouslySetInnerHTML={{ __html: inner }} />
+      </div>
+      {/* Over every card, not only its own: another card dragged over this one must not hide its corner or Hide. */}
+      <div className="handout-outline-controls" style={{ ...place, height: cardHeight }} role="group" aria-label={`Resize or hide ${name}`}>
+        <button className="handout-outline-hide small" style={{ transform: `scale(${1 / scale})` }} onClick={() => void dispatch({ type: 'hideHandout', pinId: pin.id })} title="Take the card off the Player Screen on the next Send">
+          <EyeOff size={12} /> Hide
+        </button>
+        <span className="handout-outline-resize" style={{ transform: `scale(${1 / scale})` }} onPointerDown={resize} role="separator" aria-label="Resize the Handout" title="Drag to resize the card players see" />
+      </div>
+    </>
   )
 }
 

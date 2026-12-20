@@ -87,6 +87,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
       { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image at its pin on the Player Screen as a Handout, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Drag a Handout outline’s corner (DM Map)', action: 'Resize the card players see, around its pin, after Send. Hide on the outline takes it off on the next Send' },
+      { keys: 'Drag a Handout outline (DM Map)', action: 'Move the card and its pin; players see it there after Send' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
       { keys: 'Click a table cell (Notes drawer)', action: 'Type in it; only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
       { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },
@@ -472,8 +473,12 @@ export function App() {
       }),
       api.onStatus(setStatus),
     ]
-    view.init().then(() => (api.ready(), setMapView(view)))
+    // React's StrictMode mounts this twice in development: the first view is destroyed before its init ends, and must
+    // not become mapView, or the Note Pins follow a dead view that never pans or zooms.
+    let live = true
+    view.init().then(() => live && (api.ready(), setMapView(view)))
     return () => {
+      live = false
       unsubscribers.forEach((u) => u())
       view.destroy()
     }

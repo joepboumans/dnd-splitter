@@ -91,7 +91,7 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       expect(b.y).toBeGreaterThan(a.y)
 
       // Resize the Letter's card from its outline's corner to about half: players see it after Send.
-      const corner = letterOutline.getByRole('separator', { name: 'Resize the Handout' })
+      const corner = dm.getByRole('group', { name: 'Resize or hide Letter' }).getByRole('separator', { name: 'Resize the Handout' })
       const box = (await corner.boundingBox())!
       const outline = await centreOf(letterOutline)
       await dm.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -134,7 +134,7 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       expect(await player.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined()
 
       // Hide on the outline takes the card off on the next Send.
-      await letterOutline.getByRole('button', { name: 'Hide' }).click()
+      await dm.getByRole('group', { name: 'Resize or hide Letter' }).getByRole('button', { name: 'Hide' }).click()
       await expect(letterOutline).toHaveCount(0)
       await expect(cards).toHaveCount(2)
       await dm.getByRole('button', { name: /^Send/ }).click()
