@@ -35,6 +35,7 @@ import { closeTracker, detailView, detailWindowFloats, groupableCombatants, init
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { HandoutBox } from './HandoutBox'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
+import { NotePinsLayer, pinsAfterMove, type NotePin } from './NotePinsPrototype'
 import { EMPTY_HISTORY, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
@@ -76,6 +77,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+click a link (Notes drawer)', action: 'Put the cursor in the link to edit it instead of opening it' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
       { keys: 'Click an Embed (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame shows the ![[…]] you wrote, to change it' },
+      { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'PROTOTYPE: a Note Pin there. Drag a pin to move it, right-click it to unpin; hover it to open its Note over the Map or in the side drawer' },
+      { keys: 'Drag a shown card’s corner (DM Map)', action: 'PROTOTYPE: resize the card players see, around its pin' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
       { keys: 'Click a table cell (Notes drawer)', action: 'Type in it; only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
       { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },
@@ -298,6 +301,9 @@ export function App() {
   const ask = useCallback<Ask>((question, confirmLabel, otherLabel) => new Promise((resolve) => setAsking({ question, confirmLabel, otherLabel, answer: resolve })), [])
   openDialogRef.current = openDialog
   const noteNavigation = useNoteNavigation(ask)
+  /** PROTOTYPE (#315): Note Pins by Map, in memory only. */
+  const [notePins, setNotePins] = useState<Record<string, NotePin[]>>({})
+  const [mapView, setMapView] = useState<MapView | null>(null)
   const { leave: leaveNote, navigate: navigateNotes, replace: replaceNotes } = noteNavigation
   /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
   const [projectSwitches, setProjectSwitches] = useState(0)
@@ -444,7 +450,7 @@ export function App() {
       }),
       api.onStatus(setStatus),
     ]
-    view.init().then(() => api.ready())
+    view.init().then(() => (api.ready(), setMapView(view)))
     return () => {
       unsubscribers.forEach((u) => u())
       view.destroy()
@@ -854,6 +860,18 @@ export function App() {
                 )}
               </div>
             </div>
+            {model?.map && openMapTab && (
+              <NotePinsLayer
+                view={mapView}
+                folder={model.notesFolder}
+                pins={notePins[openMapTab.id] ?? []}
+                setPins={(step) => setNotePins((all) => ({ ...all, [openMapTab.id]: step(all[openMapTab.id] ?? []) }))}
+                squarePx={model.calibration.pixelsPerSquare}
+                rotation={model.viewport.rotation}
+                onOpenInDrawer={openNote}
+                onError={setError}
+              />
+            )}
             {!model?.map && (
               <div className="empty">
                 <p>No Map yet.</p>
@@ -926,7 +944,10 @@ export function App() {
               onError={setError}
               pinned={openMapTab ? { mapName: openMapTab.name, path: openMapTab.notePath } : null}
               onPin={(path) => openMapTab && void dispatch({ type: 'pinNote', mapId: openMapTab.id, path })}
-              onMoved={(from, to) => void dispatch({ type: 'moveNotePins', from, to })}
+              onMoved={(from, to) => {
+                void dispatch({ type: 'moveNotePins', from, to })
+                setNotePins((all) => Object.fromEntries(Object.entries(all).map(([id, pins]) => [id, pinsAfterMove(pins, from, to)])))
+              }}
               onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
               width={shownWidths.notesDrawer}
               pane={notesPane}

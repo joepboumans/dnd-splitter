@@ -927,7 +927,11 @@ app.whenReady().then(() => {
   if (relaunching) return
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
-  openLastProject()
+  // PROTOTYPE (#315, npm run proto:note-pins): the sample Project with the sample Notes folder, nothing reopened or saved over.
+  if (process.env.DND_SPLITTER_PROTO_NOTES) {
+    session = sampleProject()
+    session.dispatch({ type: 'setNotesFolder', path: process.env.DND_SPLITTER_PROTO_NOTES })
+  } else openLastProject()
   takeInLibrary(session)
   registerIpc()
   registerLibraryIpc()

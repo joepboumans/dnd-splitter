@@ -18,6 +18,7 @@ import type {
   PingTarget,
   PingView,
   HandoutContent,
+  NoteCard,
   HandoutLayout,
   HandoutView,
   PlayerScreenModel,
@@ -148,6 +149,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   showInProgressEffectMarker: { undo: 'none' },
   ping: { undo: 'none' },
   showHandout: { undo: 'none' },
+  setNoteCards: { undo: 'none' },
   hideHandout: { undo: 'none' },
   setHandoutLayout: { undo: 'none' },
   addToken: { undo: 'openMap' },
@@ -300,6 +302,9 @@ export class Session {
   private handout: (HandoutContent & { id: string }) | null = null
   private handoutLayout: HandoutLayout = 'card'
   private handoutCounter = 0
+  /** PROTOTYPE (#315): shown Note Pin cards by Map, on the DM Screen and as last Sent. Never saved. */
+  private noteCards = new Map<string, NoteCard[]>()
+  private sentNoteCards = new Map<string, NoteCard[]>()
 
   private undoStack: HistoryStep[] = []
   private redoStack: HistoryStep[] = []
@@ -1013,15 +1018,20 @@ export class Session {
         this.resampleBackdrop()
         this.fillMissingBackdrops()
         return {}
+      case 'setNoteCards':
+        this.noteCards.set(this.openMapId, structuredClone(command.cards))
+        return {}
       case 'send':
         // Players switch to the open Map, if they saw another (ADR-0029).
         this.view.sent = this.snapshotForSend()
+        this.sentNoteCards.set(this.openMapId, structuredClone(this.noteCards.get(this.openMapId) ?? []))
         this.shownMapId = this.openMapId
         // Players see each Path once, on this Send (ADR-0026).
         for (const t of this.openMapState.tokens) delete t.path
         return {}
       case 'blackOutPlayerScreen':
         for (const live of this.mapLive.values()) live.sent = null
+        this.sentNoteCards.clear()
         this.shownMapId = null
         return {}
       case 'setRevealed':
@@ -1116,6 +1126,7 @@ export class Session {
     const tokenViews = tokens.map((t) => playerTokenWithMarks(this.ctx, (target) => this.iconOf(target), t, sent.calibration, sent.tokenHp ?? {}))
     return {
       map: this.mapInfo(this.shownMapId!, sent.pieces, sent.calibration),
+      noteCards: this.sentNoteCards.get(this.shownMapId!) ?? [],
       calibration: { ...sent.calibration },
       viewport: viewportView(sent.calibration, sent.viewport, this.display),
       display: { ...this.display, squarePx, scale: squarePx / sent.calibration.pixelsPerSquare },
@@ -1297,9 +1308,12 @@ export class Session {
     const clearings = !sameJson(sent.clearings ?? [], this.openMapState.clearings ?? [])
     const fogEdge = !sameJson(sent.fogEdge ?? DEFAULT_FOG_EDGE, this.openFogEdge)
     const otherMapShown = this.shownMapId !== this.openMapId
-    const flags = [otherMapShown, clearings, fogEdge, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
+    // PROTOTYPE (#315): shown Note Pin cards count as one change.
+    const noteCards = !sameJson(this.sentNoteCards.get(this.openMapId) ?? [], this.noteCards.get(this.openMapId) ?? [])
+    const flags = [noteCards, otherMapShown, clearings, fogEdge, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
     return {
       count: areaIds.length + removed + tokenIds.length + removedTokens + flags,
+      ...(noteCards ? { noteCards } : {}),
       nothingSent: false,
       otherMapShown,
       areaIds,

@@ -14,6 +14,7 @@ import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { TokenLayer } from '../render/tokens'
+import { CARD_BASE, CARD_CSS, cardElement, placeCard } from '../render/noteCard'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
 import { MarkerFades, snapsOnReceive, TokenGlides, ViewportTransition } from './transition'
@@ -65,6 +66,37 @@ function handoutDrawer() {
   }
 }
 const drawHandout = handoutDrawer()
+
+/** PROTOTYPE (#315): the shown Note Pin cards as last Sent, in HTML over everything (so over Fog too), upright like the Token Labels. */
+function noteCardsDrawer() {
+  const root = Object.assign(document.createElement('div'), { id: 'note-cards' })
+  root.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;'
+  document.head.append(Object.assign(document.createElement('style'), { textContent: CARD_CSS }))
+  document.body.append(root)
+  let shown = ''
+  return {
+    draw(model: PlayerScreenModel | null) {
+      const cards = model?.map ? (model.noteCards ?? []) : []
+      const key = JSON.stringify(cards)
+      if (key === shown) return
+      shown = key
+      root.replaceChildren(
+        ...cards.map((card) => {
+          const el = cardElement(card)
+          Object.assign(el.dataset, { width: card.width, x: card.at.x, y: card.at.y })
+          return el
+        }),
+      )
+    },
+    layout(world: Container) {
+      for (const el of root.children as HTMLCollectionOf<HTMLElement>) {
+        const at = world.toGlobal({ x: Number(el.dataset.x), y: Number(el.dataset.y) })
+        placeCard(el, at, 0, (Number(el.dataset.width) / CARD_BASE) * world.scale.x)
+      }
+    },
+  }
+}
+const noteCards = noteCardsDrawer()
 
 async function start() {
   const stage = document.getElementById('stage')!
@@ -137,6 +169,7 @@ async function start() {
     const w = display.widthPx * fit
     const h = display.heightPx * fit
     clip.rect((app.screen.width - w) / 2, (app.screen.height - h) / 2, w, h).fill(0xffffff)
+    noteCards.layout(world)
   }
 
   /** Rebuilds the Effect Markers, one child per marker so each can fade on its own. */
@@ -190,7 +223,7 @@ async function start() {
     // Nothing Sent yet: the Player Screen stays black.
     world.visible = !!model
     drawStrip()
-    if (!model) return
+    if (!model) return noteCards.draw(null)
     const map = model.map
     // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
     pieces.draw(map, model.backdropColour)
@@ -216,6 +249,7 @@ async function start() {
     })
     drawFadingMarkers()
     drawPings(centres)
+    noteCards.draw(model)
     layout()
   }
 

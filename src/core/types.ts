@@ -140,9 +140,21 @@ export interface MapPixels {
  * Commands that change no Project: the Map pixels (a Backdrop colour sampled from them is saved with the next change), a
  * Ping and a Handout, which are never saved. Both screens update, with nothing to autosave.
  */
-export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'showHandout', 'hideHandout', 'setHandoutLayout'])
+export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'showHandout', 'hideHandout', 'setHandoutLayout', 'setNoteCards'])
+
+/** PROTOTYPE (#315): a shown Note Pin's card. Centred on `at`, `width` Map pixels wide; images as data URLs. */
+export interface NoteCard {
+  id: string
+  at: Point
+  width: number
+  /** The rendered Note cut down to plain formatting, or null for an image. */
+  html: string | null
+  images: string[]
+}
 
 export type Command =
+  /** PROTOTYPE (#315): the open Map's shown Note Pin cards; players get them on the next Send. Never saved. */
+  | { type: 'setNoteCards'; cards: NoteCard[] }
   | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
   | { type: 'importDd2vtt'; bytes: Uint8Array; name?: string }
   /**
@@ -813,6 +825,8 @@ export interface HandoutView {
 
 export interface PlayerScreenModel {
   map: MapInfo | null
+  /** PROTOTYPE (#315): shown Note Pin cards as last Sent. */
+  noteCards?: NoteCard[]
   calibration: Calibration
   viewport: PlayerViewportView
   display: DisplaySettings & {
@@ -950,4 +964,6 @@ export interface UnsentChanges {
   playerViewport: boolean
   gridOverlay: boolean
   backdrop: boolean
+  /** PROTOTYPE (#315): shown Note Pin cards changed. */
+  noteCards?: boolean
 }

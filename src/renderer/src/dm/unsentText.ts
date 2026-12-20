@@ -21,6 +21,7 @@ export function describeUnsent(u: UnsentChanges, switchTo: string | null = null)
     u.calibration && 'Calibration',
     u.mapPieces && 'Map Pieces',
     u.backdrop && 'Backdrop colour',
+    u.noteCards && 'Handouts',
   ].filter(Boolean)
   return `Unsent: ${parts.join(', ')}.`
 }
