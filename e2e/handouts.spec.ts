@@ -20,7 +20,7 @@ const centreOf = async (el: Locator) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2, width: b.width }
 }
 
-test('Handouts: the DM shows a Note and an image; after Send players see both cards at their pins, upright like the Token Labels and over Fog; resize and Hide go through Send (#319)', async () => {
+test('Handouts: the DM shows a Note and an image; after Send players see both cards at their pins, upright like the Token Labels and over Fog; resize, moving the card, Hide and the pin\'s eye go through Send (#319, #324)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-handouts-e2e-'))
   writeFileSync(join(folder, 'Portrait.png'), solidPng(200, 300, [200, 40, 40]))
   writeFileSync(
@@ -103,6 +103,27 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect.poll(async () => (await centreOf(letter)).width / a.width).toBeLessThan(0.6)
 
+      // Dragging the Letter's outline moves only the card, its pin stays; players see it there after Send (#324).
+      const letterPinButton = dm.getByRole('button', { name: 'Note Pin Letter' })
+      const pinBefore = await letterPinButton.boundingBox()
+      const grab = (await letterOutline.boundingBox())!
+      const from = { x: grab.x + grab.width * 0.5, y: grab.y + grab.height * 0.85 }
+      await dm.mouse.move(from.x, from.y)
+      await dm.mouse.down()
+      await dm.mouse.move(from.x + 60, from.y + 40, { steps: 6 })
+      await dm.mouse.up()
+      await expect.poll(async () => (await letterOutline.boundingBox())!.x - grab.x).toBeCloseTo(60, 0)
+      expect(await letterPinButton.boundingBox()).toEqual(pinBefore)
+      await expect(dm.getByRole('dialog', { name: /^Note window/ })).toHaveCount(0)
+      await expect(unsent(dm)).toHaveText(/1 Unsent Change/)
+      const letterBefore = await centreOf(letter)
+      await dm.getByRole('button', { name: /^Send/ }).click()
+      // The Player Screen is turned 90°: right on the Map is down there, down is left.
+      await expect.poll(async () => {
+        const now = await centreOf(letter)
+        return [Math.sign(Math.round(now.x - letterBefore.x)), Math.sign(Math.round(now.y - letterBefore.y))]
+      }).toEqual([-1, 1])
+
       // An image edited in another app is an Unsent Change too, for the image Handout and the Note embedding it.
       writeFileSync(join(folder, 'Portrait.png'), solidPng(100, 150, [40, 40, 200]))
       await expect(unsent(dm)).toHaveText(/1 Unsent Change/)
@@ -140,6 +161,20 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect(cards).toHaveCount(1)
       await expect(cards.locator('img')).toHaveCount(1)
+
+      // The pin's eye shows and hides its card through Send, like the Note window's Show to players (#324).
+      const portraitPin = dm.getByRole('button', { name: 'Note Pin Portrait.png' })
+      await portraitPin.hover()
+      await portraitPin.getByRole('button', { name: 'Hide Portrait.png' }).click()
+      await expect(dm.getByRole('group', { name: 'Handout Portrait.png' })).toHaveCount(0)
+      await expect(cards).toHaveCount(1)
+      await dm.getByRole('button', { name: /^Send/ }).click()
+      await expect(cards).toHaveCount(0)
+      await portraitPin.hover()
+      await portraitPin.getByRole('button', { name: 'Show Portrait.png to players' }).click()
+      await expect(unsent(dm)).toHaveText(/1 Unsent Change/)
+      await dm.getByRole('button', { name: /^Send/ }).click()
+      await expect(cards).toHaveCount(1)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

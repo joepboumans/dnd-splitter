@@ -188,6 +188,8 @@ export type Command =
   | { type: 'showHandout'; pinId: string; width?: number }
   /** Takes a Note Pin's Handout off the Player Screen on the next Send. Undoable. */
   | { type: 'hideHandout'; pinId: string }
+  /** Moves a Note Pin's shown Handout to a point of the open Map (#324); the pin stays. Undoable; players get it on Send. */
+  | { type: 'moveHandout'; pinId: string; x: number; y: number }
   /**
    * What a Note Pin's Handout shows now, as the DM Screen read it from the Notes folder; null once its Note is gone.
    * The next Send takes it to players; a change since the last Send is an Unsent Change. Not saved, not undoable.
@@ -884,8 +886,8 @@ export interface NotePin {
   path: string
   x: number
   y: number
-  /** Set while the DM shows it to players (#319): its Handout's width in Map pixels. */
-  handout?: { width: number }
+  /** Set while the DM shows it to players (#319): its Handout's width and middle in Map pixels, starting at the pin (#324). */
+  handout?: { width: number; x: number; y: number }
 }
 
 export interface DmScreenModel {

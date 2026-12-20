@@ -19,7 +19,7 @@ export interface Handouts {
   images: Map<string, Uint8Array>
 }
 
-export type HandoutCommand = Extract<Command, { type: 'showHandout' | 'hideHandout' | 'setHandoutContent' }>
+export type HandoutCommand = Extract<Command, { type: 'showHandout' | 'hideHandout' | 'moveHandout' | 'setHandoutContent' }>
 
 export function applyHandouts(ctx: SessionContext, handouts: Handouts, command: HandoutCommand): CommandResult {
   switch (command.type) {
@@ -27,7 +27,15 @@ export function applyHandouts(ctx: SessionContext, handouts: Handouts, command: 
       const pin = pinById(ctx.openMap(), command.pinId)
       const width = command.width ?? HANDOUT_SQUARES * ctx.openMap().calibration.pixelsPerSquare
       if (!Number.isFinite(width) || width <= 0) throw new Error('A Handout needs a width')
-      pin.handout = { width }
+      pin.handout = { x: pin.x, y: pin.y, ...pin.handout, width }
+      return {}
+    }
+    case 'moveHandout': {
+      const { handout } = pinById(ctx.openMap(), command.pinId)
+      if (!handout) throw new Error('Only a shown Note Pin has a Handout to move')
+      if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) throw new Error('A Handout goes at a point of the Map')
+      handout.x = command.x
+      handout.y = command.y
       return {}
     }
     case 'hideHandout':
@@ -64,19 +72,19 @@ export function liveHandouts(map: MapState, handouts: Handouts, sent: readonly S
     if (!pin.handout || inTrash(pin.path)) return []
     const was = sent.find((h) => h.pinId === pin.id)
     const content = handouts.content.has(pin.id) ? handouts.content.get(pin.id) : was && { html: was.html, images: was.images }
-    return content ? [{ pinId: pin.id, path: pin.path, x: pin.x, y: pin.y, width: pin.handout.width, html: content.html, images: [...content.images] }] : []
+    return content ? [{ pinId: pin.id, path: pin.path, x: pin.handout.x, y: pin.handout.y, width: pin.handout.width, html: content.html, images: [...content.images] }] : []
   })
 }
 
 /**
- * Revert: each Note Pin back where, and shown as wide as, at the last Send, a removed one brought back; pins never Sent
- * as Handouts are hidden.
+ * Revert: each Note Pin's Handout back where and as wide as at the last Send, a removed pin brought back at its card;
+ * pins never Sent as Handouts are hidden. The pins themselves stay: they are DM-only.
  */
 export function revertedPins(pins: readonly NotePin[], sent: readonly SentHandout[]): NotePin[] {
   const removed = sent.filter((h) => !pins.some((p) => p.id === h.pinId)).map((h): NotePin => ({ id: h.pinId, path: h.path, x: h.x, y: h.y }))
   return [...pins, ...removed].map(({ handout: _handout, ...pin }) => {
     const was = sent.find((h) => h.pinId === pin.id)
-    return was ? { ...pin, x: was.x, y: was.y, handout: { width: was.width } } : pin
+    return was ? { ...pin, handout: { width: was.width, x: was.x, y: was.y } } : pin
   })
 }
 

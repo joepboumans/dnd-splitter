@@ -1,5 +1,5 @@
 // Handouts (#319): a shown Note Pin's card on the Player Screen, through Send, saved with the Project.
-import { unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
 import { fakePng } from './testing'
@@ -30,13 +30,13 @@ describe('Handouts', () => {
     expect(unsent(session)).toMatchObject({ count: 0, handouts: false })
   })
 
-  it('resizing, moving the pin and Hide are each an Unsent Change until Send', () => {
+  it('resizing, moving the card and Hide are each an Unsent Change until Send', () => {
     const { session, pinId } = arenaWithPin()
     session.dispatch({ type: 'showHandout', pinId })
     session.dispatch({ type: 'send' })
 
     session.dispatch({ type: 'showHandout', pinId, width: 250 })
-    session.dispatch({ type: 'moveNotePin', pinId, x: 500, y: 500 })
+    session.dispatch({ type: 'moveHandout', pinId, x: 500, y: 500 })
     expect(unsent(session)).toMatchObject({ count: 1, handouts: true })
     expect(cards(session)).toEqual([{ x: 300, y: 400, width: 600, html: '<p>Bob</p>' }])
     session.dispatch({ type: 'send' })
@@ -47,6 +47,47 @@ describe('Handouts', () => {
     expect(cards(session)).toHaveLength(1)
     session.dispatch({ type: 'send' })
     expect(cards(session)).toEqual([])
+  })
+
+  it('moving the card leaves its pin where it is', () => {
+    const { session, pinId } = arenaWithPin()
+    session.dispatch({ type: 'showHandout', pinId })
+
+    session.dispatch({ type: 'moveHandout', pinId, x: 500, y: 600 })
+
+    expect(session.dmModel().notePins[0]).toMatchObject({ x: 300, y: 400, handout: { width: 600, x: 500, y: 600 } })
+  })
+
+  it('moving a shown pin leaves its card where it is, and is no Unsent Change', () => {
+    const { session, pinId } = arenaWithPin()
+    session.dispatch({ type: 'showHandout', pinId })
+    session.dispatch({ type: 'send' })
+
+    session.dispatch({ type: 'moveNotePin', pinId, x: 500, y: 600 })
+
+    expect(session.dmModel().notePins[0]).toMatchObject({ x: 500, y: 600, handout: { width: 600, x: 300, y: 400 } })
+    expect(unsent(session)).toMatchObject({ count: 0, handouts: false })
+  })
+
+  it('a card shown again after Hide starts at its pin; resizing keeps it where it is', () => {
+    const { session, pinId } = arenaWithPin()
+    session.dispatch({ type: 'showHandout', pinId })
+    session.dispatch({ type: 'moveHandout', pinId, x: 500, y: 600 })
+    session.dispatch({ type: 'showHandout', pinId, width: 250 })
+    expect(session.dmModel().notePins[0].handout).toEqual({ width: 250, x: 500, y: 600 })
+
+    session.dispatch({ type: 'hideHandout', pinId })
+    session.dispatch({ type: 'showHandout', pinId })
+
+    expect(session.dmModel().notePins[0].handout).toEqual({ width: 600, x: 300, y: 400 })
+  })
+
+  it('moving the card is undoable', () => {
+    const { session, pinId } = arenaWithPin()
+    session.dispatch({ type: 'showHandout', pinId })
+    session.dispatch({ type: 'moveHandout', pinId, x: 500, y: 600 })
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().notePins[0].handout).toEqual({ width: 600, x: 300, y: 400 })
   })
 
   it('moving a pin that is not shown is no Unsent Change', () => {
@@ -111,10 +152,12 @@ describe('Handouts', () => {
     session.dispatch({ type: 'send' })
 
     session.dispatch({ type: 'showHandout', pinId, width: 250 })
-    session.dispatch({ type: 'moveNotePin', pinId, x: 500, y: 500 })
+    session.dispatch({ type: 'moveHandout', pinId, x: 500, y: 500 })
+    session.dispatch({ type: 'moveNotePin', pinId, x: 700, y: 800 })
     session.dispatch({ type: 'revert' })
 
-    expect(session.dmModel().notePins[0]).toMatchObject({ x: 300, y: 400, handout: { width: 600 } })
+    // The pin is DM-only, so Revert leaves it.
+    expect(session.dmModel().notePins[0]).toMatchObject({ x: 700, y: 800, handout: { width: 600, x: 300, y: 400 } })
     expect(unsent(session)).toMatchObject({ count: 0, handouts: false })
   })
 
@@ -126,12 +169,13 @@ describe('Handouts', () => {
     session.dispatch({ type: 'showHandout', pinId: imageId })
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'showHandout', pinId, width: 300 })
+    session.dispatch({ type: 'moveHandout', pinId, x: 100, y: 200 })
 
     const loaded = Session.load(session.save())
 
     expect(loaded.playerModel()).toEqual(session.playerModel())
     expect(loaded.handoutImageBytes(loaded.playerModel()!.handouts[0].images[0])).toEqual(portrait)
-    expect(loaded.dmModel().notePins.map((p) => p.handout)).toEqual([{ width: 300 }, { width: 600 }])
+    expect(loaded.dmModel().notePins.map((p) => p.handout)).toEqual([{ width: 300, x: 100, y: 200 }, { width: 600, x: 700, y: 700 }])
     // Bob's content is read again once the DM Screen opens it; until then it is not counted as changed.
     expect(loaded.dmModel().unsent).toMatchObject({ count: 0, handouts: false })
   })
@@ -144,7 +188,7 @@ describe('Handouts', () => {
     expect(unsent(session).handouts).toBe(true)
     session.dispatch({ type: 'revert' })
 
-    expect(session.dmModel().notePins).toEqual([{ id: pinId, path: 'Bob.md', x: 300, y: 400, handout: { width: 600 } }])
+    expect(session.dmModel().notePins).toEqual([{ id: pinId, path: 'Bob.md', x: 300, y: 400, handout: { width: 600, x: 300, y: 400 } }])
     expect(unsent(session)).toMatchObject({ count: 0, handouts: false })
   })
 
@@ -172,4 +216,17 @@ describe('Handouts', () => {
     expect(() => Session.load(loaded.save())).not.toThrow()
   })
 
+  it('a format 23 Project’s shown Handouts start at their pins', () => {
+    const { session, pinId } = arenaWithPin()
+    session.dispatch({ type: 'showHandout', pinId })
+    session.dispatch({ type: 'moveHandout', pinId, x: 500, y: 600 })
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    for (const pin of json.state.prep.maps[0].pins) pin.handout = { width: pin.handout.width }
+    files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 23 }))
+
+    const loaded = Session.load(zipSync(files))
+
+    expect(loaded.dmModel().notePins[0]).toMatchObject({ x: 300, y: 400, handout: { width: 600, x: 300, y: 400 } })
+  })
 })
