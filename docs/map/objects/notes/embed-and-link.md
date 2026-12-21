@@ -2,10 +2,53 @@
 type: object
 cluster: notes
 universe: live
-status: stub
+status: verified: 2026-12-21 2ef0fcd
 title: Embed and Link
-entity: src/core/noteEmbeds.ts
-description: "Embeds, links and Library references inside a Note."
+entity: src/core/noteLinks.ts
+description: "Wikilinks, Markdown links, embeds, Link previews and Library references in a Note."
 ---
 
 # Embed and Link
+
+How a Note points elsewhere: Obsidian wikilinks and Markdown links (`src/core/noteLinks.ts`), Embeds and front
+matter (`src/core/noteEmbeds.ts`, #312), and Library references (`src/core/libraryRefs.ts`).
+
+## Why this shape
+
+Obsidian's syntax, so the same folder works in both apps. Links resolve against every path in the Notes folder;
+moving a file rewrites links to it (`rewriteLinks`). Embeds nest at most `EMBED_DEPTH` (3) deep and stop on a loop.
+A link to a Library name (Stat Block, Spell, Lair Actions, Condition) opens that entry.
+
+## Shape
+
+- `NoteLink`, `WIKILINK`, `parseLinks`, `resolveLink`, `rewriteLinks`, `isImagePath`.
+- `noteSection`, `EMBED_DEPTH`, `embedStatus` (`show` / `loop` / `too deep`), `parseFrontMatter`.
+- `LIBRARY_KINDS`, `libraryEntries`, `resolveLibraryRef`, `libraryRefName`.
+- Safe names for links: `src/core/linkSafeName.ts`.
+
+Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:99`, `:128`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
+`src/core/libraryRefs.ts:10`, `:21`, `:34`.
+
+## Connected to
+
+- **owns:** nothing.
+- **owned-by:** [Note](note.md) text.
+- **joins:** [Library](../library/library.md) entries, other Notes, [Note and Notes folder](note.md) moves.
+- **looks-like-but-is-not:** [Notion import](notion-import.md), which is done outside the app.
+
+## If you change this
+
+- **Hits:** `src/renderer/src/dm/noteRender.ts`, `noteEmbeds.ts`, `noteCompletion.ts`, `NotesStore.move`,
+  `src/core/noteLinks.test.ts`, `e2e/noteEmbeds.spec.ts`, `e2e/linkSafeNames.spec.ts`.
+- **Does not hit:** Handouts already Sent.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | Note view, Link previews, completion |
+| Obsidian | the same syntax |
+
+## See
+
+- Source: `src/core/noteLinks.ts`
