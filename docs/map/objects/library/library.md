@@ -55,6 +55,7 @@ Citations: `src/core/library.ts:12`, `:13`, `:105`, `:126`, `:477`, `:523`, `:78
 |---|---|
 | DM Screen | Library drawer, imports, exports |
 | the Library folder | read and written by main; the DM may edit it by hand |
+| outside: hand edits | unknown fields are kept; a newer `schemaVersion` refuses the file |
 
 ## See
 

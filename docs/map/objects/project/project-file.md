@@ -44,6 +44,7 @@ Citations: `src/core/projectFile.ts:6`, `:18`, `:215`, `:221`, `:249`, `:268`, `
 |---|---|
 | DM | opens and saves `.dndsplit` files |
 | main process | writes atomically, autosaves |
+| outside: files from other machines and versions | migrated on read; newer formats refused |
 
 ## See
 
