@@ -8,4 +8,4 @@ if [ ! -d node_modules ]; then
 fi
 npm run -s lint
 npm run -s typecheck
-npm test --silent
+npx vitest run --reporter=dot --silent
