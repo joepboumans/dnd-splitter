@@ -48,7 +48,7 @@ file, so nothing is lost. Opening another Project blacks out the Player Screen (
 |---|---|
 | DM | Open, New, sample, Save as |
 | disk | the `.dndsplit` file, `userData/unsaved/`, `settings.json` |
-| outside: `settings.json` | holds `lastProjectPath`, `libraryFolder`, `lastNotesFolder`, `playerDisplayId`, `appearance`, `checkForUpdates` |
+| outside: `settings.json` | holds `lastProjectPath`, `libraryFolder`, `lastNotesFolder`, `playerDisplayId`, `appearance`, `checkForUpdates`, `animations` |
 | outside: `userData/unsaved/` | recovery files; reopened at start |
 
 ## See

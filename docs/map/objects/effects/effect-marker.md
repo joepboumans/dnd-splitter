@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-21 e4382f1
+status: verified: 2026-12-22 603bc7b
 title: Effect Marker
 entity: src/core/session/markers.ts
 description: "A spell or effect shape on the Map, live on the Player Screen (ADR-0008)."
@@ -22,22 +22,23 @@ outside `PrepState` and the saved file; it reserves the id the placed marker the
 ## Shape
 
 - `EffectMarker`: `kind` (`sphere`, `cone`, `line`, `cube`), `origin`, `sizeFt`, `widthFt`, `rotation`, `colour`, `label`,
-  `hiddenFromPlayers`, `expiry` (ends at a turn in Combat, ADR-0013), `casterTokenId` (for Concentration).
+  `hiddenFromPlayers`, `expiry` (ends at a turn in Combat, ADR-0013), `casterTokenId` (for Concentration),
+  `spellId` and `damageType` (for its [Marker Texture](marker-texture.md)).
 - Commands in `applyMarkers`: `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` (on any Map),
   `showInProgressEffectMarker` (`undo: 'none'`; main sends only the player model for it).
 - Origins snap to half Squares (`snapToHalfSquare`); outline from `effectOutline`.
 - Players: `markersPlayersSee`, less hidden ones; a deleted Shown Map's markers stay until the next Send.
 - Expired markers move to `MapState.endedMarkers` so Previous turn can bring them back.
 
-Citations: `src/core/session/state.ts:23`, `:152`, `:324`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
-`src/core/effectMarkers.ts:9`, `:37`; `src/core/types.ts:67`, `:104`; `src/core/session/index.ts:151`, `:372`, `:1208`;
-`src/main/index.ts:379`.
+Citations: `src/core/session/state.ts:24`, `:157`, `:328`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
+`src/core/effectMarkers.ts:9`, `:68`; `src/core/types.ts:70`, `:108`; `src/core/session/index.ts:151`, `:374`, `:1214`;
+`src/main/index.ts:380`.
 
 ## Connected to
 
 - **owns:** nothing.
 - **owned-by:** [Map](../project/map.md) (`markers`).
-- **joins:** [Spell area](spell-area.md) (placed from a Stat Block or Spell), [Concentration](../combat/concentration.md),
+- **joins:** [Marker Texture](marker-texture.md) (its outline), [Spell area](spell-area.md) (placed from a Stat Block or Spell), [Concentration](../combat/concentration.md),
   [Combat](../combat/combat-and-combatant.md) turns (`turnBoundary`).
 - **looks-like-but-is-not:** an [Area](../visibility/area.md); a [Ping](../tokens/ping.md).
 
