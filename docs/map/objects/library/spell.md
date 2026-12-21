@@ -2,10 +2,53 @@
 type: object
 cluster: library
 universe: live
-status: stub
+status: verified: 2026-12-21 fe485e2
 title: Spell
 entity: src/core/spells.ts
-description: "A Spell in the Library: search, custom, import/export (ADR-0022, 0028)."
+description: "A Spell in the Library: search, custom, import and export (ADR-0022, 0028)."
 ---
 
 # Spell
+
+A named area with optional text (`Spell`): the built-in SRD spells plus the Library's own, placed as an Effect Marker.
+
+## Why this shape
+
+A Spell is a [Spell area](../effects/spell-area.md) with a name: same fields as a Feature's `effect` (ADR-0022). A
+Library Spell with an SRD spell's name replaces it, so the DM can fix one. Spells travel with Stat Blocks through
+converters (ADR-0028); one whose fields and text give no area is skipped (`NO_AREA`).
+
+## Shape
+
+- `Spell` (extends `FeatureEffect`): `id`, `name`, `text`, `source`, `concentration`.
+- Library: `validateSpell`, `addSpell`, `updateSpell`, `importSpells`, `sameSpell`, `deleteSpell`.
+- Search: `searchSpells` (fuzzy, Recent Spells first), `SpellFilters`, `spellTitle`; `spellKey`; Recent Spells
+  (`withRecentSpell`, `MAX_RECENT_SPELLS`).
+- Built-ins: `SRD_SPELLS` and `spellCatalogue` in `src/core/areaEffects.ts`.
+
+Citations: `src/core/library.ts:87`, `:952`, `:988`, `:1046`, `:1056`; `src/core/spells.ts:8`, `:13`, `:19`, `:74`, `:93`;
+`src/core/areaEffects.ts:182`, `:199`; `src/core/converters/converter.ts:33`.
+
+## Connected to
+
+- **owns:** nothing.
+- **owned-by:** [Library](library.md) (`spells`) or built in.
+- **joins:** [Spell area](../effects/spell-area.md), [Converter](converter.md), [Concentration](../combat/concentration.md).
+- **looks-like-but-is-not:** a Stat Block's spellcasting text.
+
+## If you change this
+
+- **Hits:** `src/renderer/src/dm/LibrarySpellsTab.tsx`, `SpellEditor.tsx`, every converter's spell import and export,
+  `src/core/spells.test.ts`, `src/core/librarySpells.test.ts`.
+- **Does not hit:** Effect Markers already placed.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | Spell search, Spells tab, Spell editor |
+
+## See
+
+- Source: `src/core/spells.ts`
+- As built: [ADR-0022](../../../adr/0022-spell-search-and-custom-spells.md), [ADR-0028](../../../adr/0028-importing-and-exporting-spells.md)

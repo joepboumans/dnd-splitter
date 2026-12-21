@@ -2,10 +2,56 @@
 type: object
 cluster: library
 universe: live
-status: stub
+status: verified: 2026-12-21 fe485e2
 title: Condition Icon
 entity: src/main/libraryStore.ts
-description: "The picture shown for a Condition; kept with the Library (ADR-0032)."
+description: "The picture drawn for a Condition; uploads kept with the Library (ADR-0032)."
 ---
 
 # Condition Icon
+
+The picture drawn for a [Condition](../combat/condition.md) on the Strip and Token marks: a built-in icon for each 5e
+condition, or an uploaded 128 px WebP for a 5e or [Custom Condition](../combat/custom-condition.md).
+
+## Why this shape
+
+Uploads belong to the DM, not one Project, so they live in the Library's `condition-icons/` folder named by content
+hash (ADR-0032). A Project also saves the icons its Combatants use, so it opens elsewhere with them. Where both have
+one, this computer's Library wins (`iconOf`). Unused images are deleted from the folder after each change.
+
+## Shape
+
+- Built-ins: `src/renderer/src/assets/*.svg`, one per 5e condition.
+- `ConditionIconTarget` (a 5e condition or a Custom Condition name), `conditionIconKey`, `conditionIconId`,
+  `CONDITION_ICONS_DIR`, `CONDITION_ICON_SIZE` (least diameter on a Token, as a share of a Square, #206).
+- Library: `setConditionIcon`, `conditionIcons`, `dropUnusedConditionIcons`; `fiveEIcons` and `icon` fields in `library.json`.
+- Session: `libraryIcons`, `projectIcons`, `iconOf`, `setConditionIcon`, `useLibraryConditionIcons`; saved as
+  `fiveEIcons` plus files in the Project.
+
+Citations: `src/core/conditions.ts:31`, `:96`, `:99`, `:104`, `:109`; `src/main/libraryStore.ts:65`, `:438`, `:448`;
+`src/core/session/index.ts:288`, `:655`, `:666`, `:708`; `src/core/session/state.ts:293`.
+
+## Connected to
+
+- **owns:** its image file.
+- **owned-by:** [Library](library.md); copied into the [Project file](../project/project-file.md).
+- **joins:** [Condition](../combat/condition.md), [Custom Condition](../combat/custom-condition.md).
+- **looks-like-but-is-not:** a Token Image.
+
+## If you change this
+
+- **Hits:** `src/renderer/src/render/conditionIcons.ts` and `conditionIconLayout.ts`, `ConditionIconPreview.tsx`,
+  `LibraryConditionsTab.tsx`, `src/core/conditionIconsSession.test.ts`, `e2e/conditionIcons.spec.ts`.
+- **Does not hit:** a Condition's name or duration.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | uploads, crops, previews |
+| Player Screen | draws them |
+
+## See
+
+- Source: `src/main/libraryStore.ts`
+- As built: [ADR-0032](../../../adr/0032-condition-icons.md)

@@ -2,10 +2,61 @@
 type: object
 cluster: library
 universe: live
-status: stub
+status: verified: 2026-12-21 fe485e2
 title: Library
-entity: src/core/library.ts
-description: "The DM's store of Stat Blocks, Spells and more (ADR-0011)."
+entity: src/main/libraryStore.ts
+description: "The DM's app-wide store of Stat Blocks, Spells, Lair Actions and more (ADR-0011)."
 ---
 
 # Library
+
+The DM's app-wide store, outside any Project: a folder holding `library.json`, `images/` and `condition-icons/`.
+Read and written by `LibraryStore` in main; the file's rules live in `src/core/library.ts` and its siblings.
+
+## Why this shape
+
+Its own versioned JSON format (ADR-0011), so outside formats come and go through converters without touching it.
+Parsing is lenient per entry: one bad Stat Block is reported and skipped, never hiding the others; a newer
+`schemaVersion` refuses the whole file. Every edit takes the file text and returns new text, keeping unknown fields,
+so a hand-edited file survives. Opening a Project adds what the Library lacks (ADR-0036).
+
+## Shape
+
+- `library.json`: `schemaVersion` (1), `statBlocks`, `spells`, `lairActions`, `featureTemplates`, `customConditions`,
+  `fiveEIcons` (full format: [`docs/library-schema.md`](../../../library-schema.md)).
+- `parseLibrary` → statBlocks, spells and per-entry errors, or one whole-file error.
+- `LibraryStore`: `load`, `apply(command)`, add / update / delete per kind, `importFiles`, `exportFile`,
+  `takeInProject` and `resolveClashes` (Project intake), images and Condition Icons.
+- Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`.
+- Import cycle: `library.ts` ↔ `libraryLairActions.ts`.
+- Filters and search: `searchStatBlocks`, `filterStatBlocks`, `LibraryFilters` (ADR-0023).
+
+Citations: `src/core/library.ts:12`, `:13`, `:105`, `:126`, `:477`, `:523`, `:781`; `src/main/libraryStore.ts:71`, `:78`,
+`:92`, `:202`, `:365`, `:403`, `:482`; `src/main/index.ts:611`, `:616`, `:643`, `:832`.
+
+## Connected to
+
+- **owns:** [Stat Block](stat-block.md)s, [Spell](spell.md)s, [Feature Template](feature-template.md)s, Lair Actions lists,
+  [Custom Condition](../combat/custom-condition.md)s, [Condition Icon](condition-icon.md)s.
+- **owned-by:** the DM's computer (settings), not a Project.
+- **joins:** [Converter](converter.md) (imports, exports), [Project](../project/project.md) (intake on open, copies on place).
+- **looks-like-but-is-not:** a [Project file](../project/project-file.md).
+
+## If you change this
+
+- **Hits:** `docs/library-schema.md` and `LIBRARY_SCHEMA_VERSION` for a shape change, `src/main/libraryStore.ts`, the
+  `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, `src/core/library.test.ts`,
+  `src/main/libraryStore.test.ts`.
+- **Does not hit:** open Projects: Tokens keep their own Stat Block copies.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | Library drawer, imports, exports |
+| the Library folder | read and written by main; the DM may edit it by hand |
+
+## See
+
+- Source: `src/core/library.ts`
+- As built: [`docs/library-schema.md`](../../../library-schema.md), [ADR-0011](../../../adr/0011-own-library-schema.md)
