@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-21 e4382f1
+status: verified: 2026-12-22 ee17e24
 title: Spell area
 entity: src/core/areaEffects.ts
 description: "The area a Spell or Stat Block feature covers, read from its text, ready to place."
@@ -23,15 +23,16 @@ marks its caster Concentrating.
 ## Shape
 
 - `AREA_SHAPES` (adds `cylinder`), `DAMAGE_TYPES`, `damageColour` (orange without a damage type).
-- `AreaEffect`: `label`, `kind`, `sizeFt`, `widthFt`, `colour`, `damageType`, `durationRounds` (null: instantaneous;
-  unset: until deleted), `durationAt`, `concentration`.
-- `areaFromText`, `durationRounds`, `areaEffectOfSpell`, `areaEffectsOf`, `placeAreaEffect`, `markerFromAreaEffect`.
+- `AreaEffect`: `label`, `kind`, `sizeFt`, `widthFt`, `colour`, `damageType`, `spellId` (only for a Spell's),
+  `durationRounds` (null: instantaneous; unset: until deleted), `durationAt`, `concentration`.
+- `areaFromText`, `durationRounds`, `areaEffectOfSpell`, `areaEffectsOf`, `placeAreaEffect`, `markerFromAreaEffect`,
+  which copies `spellId` and `damageType` onto the marker for its [Marker Texture](marker-texture.md).
 - Built-in SRD 5.1 spells: `SRD_SPELLS` from `src/core/srdSpellAreas.json`, made by `scripts/update-srd-spells.mjs`;
   `spellCatalogue` merges them with the Library's.
 - Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
 
-Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:90`, `:117`, `:132`, `:182`, `:199`, `:208`, `:225`, `:263`, `:309`;
-`src/core/session/index.ts:299`, `:514`, `:1045`; `src/core/spells.ts:13`.
+Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:92`, `:119`, `:134`, `:184`, `:201`, `:210`, `:227`, `:265`,
+`:311`; `src/core/session/index.ts:304`, `:522`, `:1086`; `src/core/spells.ts:13`.
 
 ## Connected to
 
@@ -46,7 +47,8 @@ Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:90`, `:117`, `:132`, `:
 - **Hits:** `src/renderer/src/dm/StatBlockView.tsx` (place buttons), `LibrarySpellsTab.tsx`, `NoteWindows.tsx`,
   `src/renderer/src/dm/tools/area.ts`, `src/core/spells.ts`, `src/core/libraryRefs.ts`, `src/core/areaEffects.test.ts`,
   `e2e/areaEffects.spec.ts` (known flaky under load).
-- **Does not hit:** saved Effect Markers, which keep the numbers they were placed with.
+- **Does not hit:** saved Effect Markers, which keep the numbers, `spellId` and `damageType` they were placed with. Their
+  [Marker Texture](marker-texture.md) does follow the Library.
 
 ## Surfaces
 

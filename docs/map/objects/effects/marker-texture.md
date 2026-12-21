@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-22 2394e88
+status: verified: 2026-12-22 ee17e24
 title: Marker Texture
 entity: src/renderer/src/render/markerTextures.ts
 description: "The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded."
@@ -27,6 +27,8 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
   is the one check, in main and in Session: a PNG, not too large, dividing evenly (`frameRects`).
 - Library: `setMarkerTexture`, `markerTextures()`, a Spell's `texture`; files in `marker-textures/`. Session:
   `SessionMarkerTextures`; both screens' models carry `markerTextures`, the Project file those its markers use.
+- The open Project follows a Library edit through `editLibrary`. Its own copy of a texture goes only when the DM switches
+  a Spell from Own to From damage type, or presses Back to default.
 - Drawn: a texture is its frames, `Texture[]`, each tiling along the outline, one per `FRAME_MS`. Stand-ins
   (`STAND_INS`): fire, cold, lightning, acid, necrotic, radiant, 8 frames. An upload is a plain line until it is read.
 - `markerBand`: the strip's geometry, `BAND_SQUARES` wide, a whole number of tiles around.
@@ -35,9 +37,9 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
 - The Animations switch: `animations` in `settings.json`, `dm:set-animations`; to the DM Screen in `app:status`, to the
   Player Screen as the second value of `model:player`. Off makes no meshes.
 
-Citations: `src/core/markerTexture.ts:12`, `:41`, `:62`, `:94`; `src/core/session/markerTextures.ts:24`;
-`src/core/session/index.ts:301`, `:305`, `:734`; `src/main/libraryStore.ts:74`, `:495`, `:503`;
-`src/main/index.ts:537`, `:692`; `src/renderer/src/render/markerBand.ts:19`;
+Citations: `src/core/markerTexture.ts:14`, `:46`, `:67`, `:99`; `src/core/session/markerTextures.ts:24`;
+`src/core/session/index.ts:302`, `:306`, `:739`; `src/main/libraryStore.ts:76`, `:488`, `:496`, `:641`;
+`src/main/index.ts:535`, `:668`; `src/renderer/src/render/markerBand.ts:19`;
 `src/renderer/src/render/markerTextures.ts:10`, `:12`, `:23`, `:104`, `:135`; `src/renderer/src/render/markers.ts:11`;
 `src/core/effectMarkers.ts:33`, `:43`.
 
