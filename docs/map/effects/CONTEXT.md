@@ -27,7 +27,7 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | a DM Screen shortcut or control | [DM Screen](../objects/screens/dm-screen.md) (and `docs/agents/conventions.md`) |
 | colours of the DM Screen | [Theme](../objects/screens/theme.md) |
 | updates or releases | [App update](../processes/app-update.md) |
-| how an Effect Marker's outline looks or moves | [Marker Texture](../objects/effects/marker-texture.md) |
+| how an Effect Marker's outline looks or moves, or its uploads | [Marker Texture](../objects/effects/marker-texture.md) |
 | a ghost (Character Sheet, Notion import) | its card, then its spec issue; never the card alone |
 
 ## What points in from outside
@@ -38,7 +38,7 @@ Nothing in the tree names these, so a change can break them silently. Each is al
 |---|---|---|
 | GitHub Releases and `.github/workflows/release.yml` | the update feed in `package.json` `build.publish` | [App update](../processes/app-update.md) |
 | `settings.json` in user data | Library folder, Notes folder, Player Display, Theme, last Project, update setting, Animations | [Save and Load](../processes/save-and-load.md) |
-| the Library folder (may be edited by hand) | `library.json`, `images/`, `condition-icons/` | [Library](../objects/library/library.md) |
+| the Library folder (may be edited by hand) | `library.json`, `images/`, `condition-icons/`, `marker-textures/` | [Library](../objects/library/library.md) |
 | `userData/unsaved/` | recovery files of unsaved Projects | [Save and Load](../processes/save-and-load.md) |
 | Obsidian and other editors | the Notes folder's files and link syntax | [Note and Notes folder](../objects/notes/note.md) |
 | `.dndsplit` files on any machine | `FORMAT_VERSION` and `MIGRATIONS` | [Project file](../objects/project/project-file.md) |
