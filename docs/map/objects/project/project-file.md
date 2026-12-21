@@ -48,5 +48,5 @@ Citations: `src/core/projectFile.ts:6`, `:18`, `:215`, `:221`, `:249`, `:268`, `
 
 ## See
 
-- Source: `src/core/projectFile.ts`
+- Source: [`src/core/projectFile.ts`](../../../../src/core/projectFile.ts)
 - As built: [ADR-0005](../../../adr/0005-self-contained-project-file.md)

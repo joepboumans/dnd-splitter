@@ -57,5 +57,5 @@ Citations: `src/core/session/index.ts:93`, `:114`, `:235`, `:376`, `:391`, `:451
 
 ## See
 
-- Source: `src/core/session/index.ts`
+- Source: [`src/core/session/index.ts`](../../../../src/core/session/index.ts)
 - As built: [ADR-0034](../../../adr/0034-session-is-one-seam-split-by-area-inside.md)

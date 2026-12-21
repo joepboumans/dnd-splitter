@@ -48,4 +48,4 @@ refuses to overwrite assets of an already published release, and publishes a dra
 
 ## See
 
-- Source: `src/main/updates.ts`
+- Source: [`src/main/updates.ts`](../../../src/main/updates.ts)

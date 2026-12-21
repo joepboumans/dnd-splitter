@@ -50,4 +50,4 @@ Citations: `src/core/conditions.ts:7`, `:67`, `:73`, `:86`; `src/core/combat.ts:
 
 ## See
 
-- Source: `src/core/conditions.ts`
+- Source: [`src/core/conditions.ts`](../../../../src/core/conditions.ts)

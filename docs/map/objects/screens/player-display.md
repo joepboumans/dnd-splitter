@@ -49,5 +49,5 @@ Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `
 
 ## See
 
-- Source: `src/main/displays.ts`
+- Source: [`src/main/displays.ts`](../../../../src/main/displays.ts)
 - As built: [ADR-0007](../../../adr/0007-native-linux-runs-on-xwayland.md) (Linux displays)

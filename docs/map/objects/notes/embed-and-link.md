@@ -51,4 +51,4 @@ Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:99`, `:128`; `src/core/not
 
 ## See
 
-- Source: `src/core/noteLinks.ts`
+- Source: [`src/core/noteLinks.ts`](../../../../src/core/noteLinks.ts)

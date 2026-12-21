@@ -54,4 +54,4 @@ Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`;
 
 ## See
 
-- Source: `src/core/session/handouts.ts`
+- Source: [`src/core/session/handouts.ts`](../../../../src/core/session/handouts.ts)

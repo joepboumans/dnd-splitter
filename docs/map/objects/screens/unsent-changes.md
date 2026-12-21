@@ -22,11 +22,7 @@ Effect Markers and combat are live and never unsent.
 
 - `UnsentChanges`: `count`, `nothingSent`, `otherMapShown`, `areaIds`, `removed`, `tokenIds`, `removedTokens`, and
   flags for Clearings, Fog Edge, Calibration, Map Pieces, Player Viewport, grid overlay, Backdrop and Handouts.
-- **Send** (`case 'send'`): snapshots `SentState`, makes the Open Map the Shown Map, and clears each Token's Path
-  after players see it once (ADR-0026).
-- **Revert**: brings the Open Map back to its last Send as one undo step, keeping Effect Markers, Area names and
-  combat.
-- main refuses a Send while the Player Screen is not shown.
+- What Send and Revert do step by step: [Send and Revert](../../processes/send-and-revert.md).
 
 Citations: `src/core/types.ts:948`; `src/core/session/index.ts:451`, `:1063`, `:1131`, `:1282`;
 `src/core/session/state.ts:205`, `:218`; `src/main/index.ts:375`.
@@ -53,5 +49,5 @@ Citations: `src/core/types.ts:948`; `src/core/session/index.ts:451`, `:1063`, `:
 
 ## See
 
-- Source: `src/core/session/index.ts`
+- Source: [`src/core/session/index.ts`](../../../../src/core/session/index.ts)
 - As built: [ADR-0006](../../../adr/0006-player-screen-changes-only-on-send.md), [ADR-0026](../../../adr/0026-tokens-travel-their-path-on-send.md)

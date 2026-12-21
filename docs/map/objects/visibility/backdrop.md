@@ -52,4 +52,4 @@ Citations: `src/core/session/state.ts:84`, `:145`; `src/core/backdrop.ts:4`, `:1
 
 ## See
 
-- Source: `src/core/backdrop.ts`
+- Source: [`src/core/backdrop.ts`](../../../../src/core/backdrop.ts)

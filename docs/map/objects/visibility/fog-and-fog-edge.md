@@ -51,5 +51,5 @@ Citations: `src/core/types.ts:52`, `:55`; `src/core/fogEdge.ts:5`, `:8`, `:35`, 
 
 ## See
 
-- Source: `src/core/fogEdge.ts`
+- Source: [`src/core/fogEdge.ts`](../../../../src/core/fogEdge.ts)
 - As built: [ADR-0035](../../../adr/0035-the-fog-edge-only-reaches-inward.md)

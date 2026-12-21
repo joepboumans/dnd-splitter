@@ -47,5 +47,5 @@ outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so s
 ## See
 
 - Objects: [Unsent Changes](../objects/screens/unsent-changes.md), [Token](../objects/tokens/token.md), [Handout](../objects/notes/handout.md)
-- Source: `src/core/session/index.ts`
+- Source: [`src/core/session/index.ts`](../../../src/core/session/index.ts)
 - As built: [ADR-0006](../../adr/0006-player-screen-changes-only-on-send.md)

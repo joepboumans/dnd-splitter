@@ -52,5 +52,5 @@ Citations: `src/core/session/state.ts:161`, `:205`, `:266`; `src/core/session/in
 
 ## See
 
-- Source: `src/core/session/state.ts`
+- Source: [`src/core/session/state.ts`](../../../../src/core/session/state.ts)
 - As built: [ADR-0005](../../../adr/0005-self-contained-project-file.md), [ADR-0029](../../../adr/0029-a-project-holds-one-or-more-maps.md)

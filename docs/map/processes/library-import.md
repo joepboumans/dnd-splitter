@@ -49,5 +49,5 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 ## See
 
 - Objects: [Converter](../objects/library/converter.md), [Library](../objects/library/library.md), [Custom Condition](../objects/combat/custom-condition.md)
-- Source: `src/main/libraryStore.ts`
+- Source: [`src/main/libraryStore.ts`](../../../src/main/libraryStore.ts)
 - As built: [ADR-0036](../../adr/0036-opening-a-project-adds-its-stat-blocks-to-the-library.md)

@@ -54,5 +54,5 @@ Citations: `src/core/combat.ts:78`, `:86`; `src/core/session/state.ts:118`, `:17
 
 ## See
 
-- Source: `src/core/session/combat.ts`
+- Source: [`src/core/session/combat.ts`](../../../../src/core/session/combat.ts)
 - As built: [ADR-0031](../../../adr/0031-spells-and-lair-actions-in-the-library-drawer.md)

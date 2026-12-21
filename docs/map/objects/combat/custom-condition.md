@@ -55,5 +55,5 @@ Citations: `src/core/conditions.ts:48`, `:59`; `src/core/libraryCustomConditions
 
 ## See
 
-- Source: `src/core/libraryCustomConditions.ts`
+- Source: [`src/core/libraryCustomConditions.ts`](../../../../src/core/libraryCustomConditions.ts)
 - As built: [ADR-0025](../../../adr/0025-players-see-custom-conditions.md)

@@ -48,4 +48,4 @@ to a path that no longer exists.
 ## See
 
 - Objects: [Note and Notes folder](../objects/notes/note.md), [Note Pin](../objects/notes/note-pin.md)
-- Source: `src/main/notesStore.ts`
+- Source: [`src/main/notesStore.ts`](../../../src/main/notesStore.ts)

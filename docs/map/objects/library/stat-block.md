@@ -56,5 +56,5 @@ Citations: `src/core/library.ts:24`, `:34`, `:50`, `:377`, `:554`, `:606`, `:681
 
 ## See
 
-- Source: `src/core/library.ts`
+- Source: [`src/core/library.ts`](../../../../src/core/library.ts)
 - As built: [ADR-0020](../../../adr/0020-import-several-files-and-skip-identical.md)

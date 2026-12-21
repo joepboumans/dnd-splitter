@@ -48,5 +48,5 @@ Citations: `src/core/combat.ts:180`; `src/core/groups.ts:9`, `:17`, `:65`, `:105
 
 ## See
 
-- Source: `src/core/groups.ts`
+- Source: [`src/core/groups.ts`](../../../../src/core/groups.ts)
 - As built: [ADR-0015](../../../adr/0015-combat-tracker-on-the-left.md)

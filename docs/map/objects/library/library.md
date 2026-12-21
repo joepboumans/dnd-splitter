@@ -60,5 +60,5 @@ Citations: `src/core/library.ts:12`, `:13`, `:105`, `:126`, `:477`, `:523`, `:78
 
 ## See
 
-- Source: `src/core/library.ts`
+- Source: [`src/core/library.ts`](../../../../src/core/library.ts)
 - As built: [`docs/library-schema.md`](../../../library-schema.md), [ADR-0011](../../../adr/0011-own-library-schema.md)

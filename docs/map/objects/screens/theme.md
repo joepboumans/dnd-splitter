@@ -49,4 +49,4 @@ Citations: `src/shared/theme.ts:1`, `:7`, `:24`, `:31`, `:48`, `:93`, `:113`, `:
 
 ## See
 
-- Source: `src/shared/theme.ts`
+- Source: [`src/shared/theme.ts`](../../../../src/shared/theme.ts)

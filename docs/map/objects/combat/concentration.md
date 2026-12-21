@@ -53,4 +53,4 @@ Citations: `src/core/concentration.ts:8`, `:20`, `:25`; `src/core/session/combat
 
 ## See
 
-- Source: `src/core/concentration.ts`
+- Source: [`src/core/concentration.ts`](../../../../src/core/concentration.ts)

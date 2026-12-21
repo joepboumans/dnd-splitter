@@ -34,8 +34,7 @@ Citations: `src/core/types.ts:25`; `src/core/grid.ts:8`, `:11`, `:19`, `:26`, `:
 
 - **owns:** nothing.
 - **owned-by:** [Map](map.md) (the Grid) and each [Map Piece](map-piece.md) (its own fit).
-- **joins:** [Player Viewport](../screens/player-viewport-and-zoom.md) (Table Scale: one Square is one inch on the Player Display's glass,
-  `src/core/tableScale.ts:30`; the DM types the display's diagonal in inches or cm, stored as cm, `:24`).
+- **joins:** [Player Viewport](../screens/player-viewport-and-zoom.md) (Table Scale lives there).
 - **looks-like-but-is-not:** the grid overlay, which is only whether the lines are drawn.
 
 ## If you change this
@@ -53,4 +52,4 @@ Citations: `src/core/types.ts:25`; `src/core/grid.ts:8`, `:11`, `:19`, `:26`, `:
 
 ## See
 
-- Source: `src/core/grid.ts`
+- Source: [`src/core/grid.ts`](../../../../src/core/grid.ts)

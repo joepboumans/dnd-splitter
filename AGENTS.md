@@ -1,8 +1,14 @@
 # DnD Splitter: agent entry
 
 An Electron app that splits a D&D battle map into a DM Screen and a Player Screen. This file only routes; the
-content lives in the files it points at. When a workflow skill finishes, say which step of `CONTEXT.md`
-that was, whether its check passed, and the next step with its skill. Claude Code reads this file directly, so there is no `CLAUDE.md` pointer.
+content lives in the files it points at, with two deliberate exceptions below.
+
+- When a workflow skill finishes, say which step of `CONTEXT.md` that was, whether its check passed, and the next
+  step with its skill. This rule lives here, not in `CONTEXT.md`, because only this file is loaded every session.
+- The root `CONTEXT.md` is the issue-to-PR workflow, not a legacy glossary: never rename it to `GLOSSARY.md`
+  (`/setup-matt-pocock-skills` offers to). Domain words live in `GLOSSARY.md`.
+
+Claude Code reads this file directly, so there is no `CLAUDE.md` pointer.
 
 | For | Read |
 |---|---|

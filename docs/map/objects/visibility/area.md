@@ -54,5 +54,5 @@ Citations: `src/core/session/state.ts:8`, `:15`, `:205`; `src/core/session/areas
 
 ## See
 
-- Source: `src/core/session/areas.ts`
+- Source: [`src/core/session/areas.ts`](../../../../src/core/session/areas.ts)
 - As built: [ADR-0002](../../../adr/0002-predefined-areas-not-painted-fog.md)

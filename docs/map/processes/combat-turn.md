@@ -50,5 +50,5 @@ Concentrating mark brought back takes back the removal offer its ending raised.
 
 - Objects: [Combat and Combatant](../objects/combat/combat-and-combatant.md), [Concentration](../objects/combat/concentration.md),
   [Effect Marker](../objects/effects/effect-marker.md)
-- Source: `src/core/session/combat.ts`
+- Source: [`src/core/session/combat.ts`](../../../src/core/session/combat.ts)
 - As built: [ADR-0013](../../adr/0013-combat-tracker-is-live.md)

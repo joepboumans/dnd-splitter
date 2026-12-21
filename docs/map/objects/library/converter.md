@@ -53,5 +53,5 @@ Citations: `src/core/converters/converter.ts:1`, `:9`, `:33`, `:42`, `:59`; `src
 
 ## See
 
-- Source: `src/core/converters/converter.ts`
+- Source: [`src/core/converters/converter.ts`](../../../../src/core/converters/converter.ts)
 - As built: [ADR-0020](../../../adr/0020-import-several-files-and-skip-identical.md), [ADR-0021](../../../adr/0021-import-from-open5e-on-the-web.md)

@@ -54,5 +54,5 @@ Citations: `src/core/session/state.ts:130`, `:297`; `src/core/session/index.ts:2
 
 ## See
 
-- Source: `src/core/session/state.ts`
+- Source: [`src/core/session/state.ts`](../../../../src/core/session/state.ts)
 - As built: [ADR-0029](../../../adr/0029-a-project-holds-one-or-more-maps.md)

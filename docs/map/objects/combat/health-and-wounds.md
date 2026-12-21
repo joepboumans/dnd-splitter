@@ -53,4 +53,4 @@ Citations: `src/core/combat.ts:284`, `:290`, `:297`, `:308`, `:319`; `src/core/s
 
 ## See
 
-- Source: `src/core/combat.ts`
+- Source: [`src/core/combat.ts`](../../../../src/core/combat.ts)

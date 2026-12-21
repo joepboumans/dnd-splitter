@@ -57,5 +57,5 @@ Citations: `src/core/session/state.ts:23`, `:152`, `:324`; `src/core/session/mar
 
 ## See
 
-- Source: `src/core/session/markers.ts`
+- Source: [`src/core/session/markers.ts`](../../../../src/core/session/markers.ts)
 - As built: [ADR-0008](../../../adr/0008-effect-markers-are-live.md)

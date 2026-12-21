@@ -10,7 +10,7 @@ produces: [../objects/screens/player-screen.md, ../objects/screens/player-viewpo
 # Player Display placement
 
 Main decides which display the Player Screen goes on, opens or moves it, and keeps Session's display resolution in
-step so Table Scale stays one inch a Square.
+step so [Table Scale](../objects/screens/player-viewport-and-zoom.md) stays true.
 
 ## Input → Movement → Output
 
@@ -45,4 +45,4 @@ display, or the choice is asked again. The DM is asked to pick only once they wa
 ## See
 
 - Objects: [Player Display](../objects/screens/player-display.md), [Player Viewport and Zoom](../objects/screens/player-viewport-and-zoom.md)
-- Source: `src/main/index.ts`
+- Source: [`src/main/index.ts`](../../../src/main/index.ts)

@@ -52,5 +52,5 @@ Citations: `src/core/types.ts:46`; `src/core/clearings.ts:6`, `:45`, `:59`; `src
 
 ## See
 
-- Source: `src/core/clearings.ts`
+- Source: [`src/core/clearings.ts`](../../../../src/core/clearings.ts)
 - As built: [ADR-0030](../../../adr/0030-clearings-alongside-areas.md)

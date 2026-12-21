@@ -51,5 +51,5 @@ Citations: `src/renderer/src/player/main.ts:153`; `src/core/types.ts:824`; `src/
 
 ## See
 
-- Source: `src/renderer/src/player/main.ts`
+- Source: [`src/renderer/src/player/main.ts`](../../../../src/renderer/src/player/main.ts)
 - As built: [ADR-0006](../../../adr/0006-player-screen-changes-only-on-send.md)

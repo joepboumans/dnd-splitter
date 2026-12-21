@@ -56,5 +56,5 @@ Citations: `src/core/combat.ts:38`, `:64`, `:86`, `:95`, `:187`, `:245`, `:259`;
 
 ## See
 
-- Source: `src/core/combat.ts`
+- Source: [`src/core/combat.ts`](../../../../src/core/combat.ts)
 - As built: [ADR-0004](../../../adr/0004-native-combat-tracker.md), [ADR-0013](../../../adr/0013-combat-tracker-is-live.md)

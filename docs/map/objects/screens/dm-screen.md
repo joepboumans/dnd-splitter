@@ -51,5 +51,5 @@ Citations: `src/renderer/src/dm/App.tsx:275`, `:278`, `:546`, `:825`; `src/rende
 
 ## See
 
-- Source: `src/renderer/src/dm/App.tsx`
+- Source: [`src/renderer/src/dm/App.tsx`](../../../../src/renderer/src/dm/App.tsx)
 - As built: [ADR-0033](../../../adr/0033-a-dm-screen-without-a-top-bar.md)

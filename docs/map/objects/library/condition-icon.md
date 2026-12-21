@@ -53,5 +53,5 @@ Citations: `src/core/conditions.ts:31`, `:96`, `:99`, `:104`, `:109`; `src/main/
 
 ## See
 
-- Source: `src/main/libraryStore.ts`
+- Source: [`src/main/libraryStore.ts`](../../../../src/main/libraryStore.ts)
 - As built: [ADR-0032](../../../adr/0032-condition-icons.md)

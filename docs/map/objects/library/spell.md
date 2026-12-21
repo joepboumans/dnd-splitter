@@ -50,5 +50,5 @@ Citations: `src/core/library.ts:87`, `:952`, `:988`, `:1046`, `:1056`; `src/core
 
 ## See
 
-- Source: `src/core/spells.ts`
+- Source: [`src/core/spells.ts`](../../../../src/core/spells.ts)
 - As built: [ADR-0022](../../../adr/0022-spell-search-and-custom-spells.md), [ADR-0028](../../../adr/0028-importing-and-exporting-spells.md)

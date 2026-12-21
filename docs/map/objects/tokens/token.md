@@ -59,5 +59,5 @@ Citations: `src/core/session/state.ts:40`, `:314`; `src/core/session/tokens.ts:2
 
 ## See
 
-- Source: `src/core/session/tokens.ts`
+- Source: [`src/core/session/tokens.ts`](../../../../src/core/session/tokens.ts)
 - As built: [ADR-0010](../../../adr/0010-tokens-change-only-on-send.md), [ADR-0026](../../../adr/0026-tokens-travel-their-path-on-send.md)

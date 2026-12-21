@@ -54,5 +54,5 @@ Commands (a marker drag) skip the DM model and the save.
 ## See
 
 - Objects: [Session](../objects/project/session.md), [Unsent Changes](../objects/screens/unsent-changes.md)
-- Source: `src/main/index.ts`
+- Source: [`src/main/index.ts`](../../../src/main/index.ts)
 - As built: [`docs/architecture/README.md`](../../architecture/README.md), IPC and model flow

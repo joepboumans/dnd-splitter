@@ -50,5 +50,5 @@ Citations: `src/core/featureTemplates.ts:11`, `:27`, `:35`, `:163`, `:214`, `:22
 
 ## See
 
-- Source: `src/core/featureTemplates.ts`
+- Source: [`src/core/featureTemplates.ts`](../../../../src/core/featureTemplates.ts)
 - As built: [ADR-0019](../../../adr/0019-feature-templates-scale-to-the-stat-block.md)

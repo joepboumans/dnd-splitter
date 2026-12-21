@@ -6,6 +6,8 @@ check; nothing moves on until its check passes.
 **Status lives in GitHub, not on disk** (a deliberate break of ICM's status-on-disk rule): the issue's triage label
 says where it is, and its linked PR says the rest. To see the state of work, run
 `gh issue list --state open --json number,title,labels` and `gh pr list`. Label names: `docs/agents/triage-labels.md`.
+For the same reason no check writes a `check.md`: a person's check is a comment or approval on the issue or PR, and
+the script checks (pre-commit, `npm run test:e2e:parallel`) report in the terminal and CI.
 
 Every step reads `docs/agents/domain.md` first and uses the glossary's words. Do NOT load the whole `docs/adr/`
 folder, only the ADRs for the area in play.

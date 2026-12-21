@@ -51,4 +51,4 @@ Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:143`; `src/cor
 
 ## See
 
-- Source: `src/core/ping.ts`
+- Source: [`src/core/ping.ts`](../../../../src/core/ping.ts)

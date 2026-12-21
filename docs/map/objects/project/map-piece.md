@@ -49,5 +49,5 @@ Citations: `src/core/session/state.ts:93`; `src/core/mapPieces.ts:22`, `:46`, `:
 
 ## See
 
-- Source: `src/core/mapPieces.ts`
+- Source: [`src/core/mapPieces.ts`](../../../../src/core/mapPieces.ts)
 - As built: [ADR-0017](../../../adr/0017-map-built-from-map-pieces.md)

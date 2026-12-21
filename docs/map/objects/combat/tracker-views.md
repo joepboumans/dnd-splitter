@@ -50,5 +50,5 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 
 ## See
 
-- Source: `src/core/session/combatViews.ts`
+- Source: [`src/core/session/combatViews.ts`](../../../../src/core/session/combatViews.ts)
 - As built: [ADR-0014](../../../adr/0014-tracker-bar-and-hand-of-cards.md), [ADR-0027](../../../adr/0027-turn-order-strip-shows-sides-and-health-in-colour.md)

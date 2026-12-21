@@ -56,4 +56,4 @@ Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:90`, `:117`, `:132`, `:
 
 ## See
 
-- Source: `src/core/areaEffects.ts`
+- Source: [`src/core/areaEffects.ts`](../../../../src/core/areaEffects.ts)

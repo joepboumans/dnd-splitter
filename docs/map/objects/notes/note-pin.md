@@ -50,4 +50,4 @@ Citations: `src/core/types.ts:885`; `src/core/session/state.ts:155`, `:157`; `sr
 
 ## See
 
-- Source: `src/core/session/index.ts`
+- Source: [`src/core/session/index.ts`](../../../../src/core/session/index.ts)

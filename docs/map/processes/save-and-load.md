@@ -54,5 +54,5 @@ file, so nothing is lost. Opening another Project blacks out the Player Screen (
 ## See
 
 - Objects: [Project file](../objects/project/project-file.md), [Project](../objects/project/project.md)
-- Source: `src/main/index.ts`
+- Source: [`src/main/index.ts`](../../../src/main/index.ts)
 - As built: [ADR-0005](../../adr/0005-self-contained-project-file.md)

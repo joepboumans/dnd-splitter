@@ -55,4 +55,4 @@ Citations: `src/main/notesStore.ts:2`, `:18`, `:22`, `:29`, `:137`, `:163`, `:18
 
 ## See
 
-- Source: `src/main/notesStore.ts`
+- Source: [`src/main/notesStore.ts`](../../../../src/main/notesStore.ts)

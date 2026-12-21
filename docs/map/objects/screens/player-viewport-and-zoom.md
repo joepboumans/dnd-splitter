@@ -51,5 +51,5 @@ Citations: `src/core/session/state.ts:73`, `:205`; `src/core/types.ts:291`–`:3
 
 ## See
 
-- Source: `src/core/playerZoom.ts`
+- Source: [`src/core/playerZoom.ts`](../../../../src/core/playerZoom.ts)
 - As built: [ADR-0003](../../../adr/0003-player-display-at-table-scale.md), [ADR-0009](../../../adr/0009-player-zoom-overrides-table-scale.md)
