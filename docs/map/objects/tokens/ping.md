@@ -38,7 +38,7 @@ Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:143`; `src/cor
 
 ## If you change this
 
-- **Hits:** `render/ping.ts` and `render/pingRings.ts`, both screens' draw loops, `src/core/pingSession.test.ts`,
+- **Hits:** `src/renderer/src/render/ping.ts` and `src/renderer/src/render/pingRings.ts`, both screens' draw loops, `src/core/pingSession.test.ts`,
   `e2e/ping.spec.ts`.
 - **Does not hit:** the saved file, undo, Unsent Changes.
 

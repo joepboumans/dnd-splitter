@@ -32,13 +32,13 @@ Citations: `src/core/conditions.ts:7`, `:67`, `:73`, `:86`; `src/core/combat.ts:
 - **owns:** nothing.
 - **owned-by:** [Combat](combat-and-combatant.md) (`conditions`).
 - **joins:** [Custom Condition](custom-condition.md), [Condition Icon](../library/condition-icon.md), Token marks
-  (`tokenConditions` in `session/combatViews.ts`).
+  (`tokenConditions` in `src/core/session/combatViews.ts`).
 - **looks-like-but-is-not:** [Concentration](concentration.md), a separate mark with its own rules.
 
 ## If you change this
 
-- **Hits:** `session/combatViews.ts` (tracker, Strip, Token marks), `src/renderer/src/dm/ConditionsBox.tsx`,
-  `render/conditionIcons.ts`, `src/core/conditionsSession.test.ts`, `e2e/conditionsBox.spec.ts`.
+- **Hits:** `src/core/session/combatViews.ts` (tracker, Strip, Token marks), `src/renderer/src/dm/ConditionsBox.tsx`,
+  `src/renderer/src/render/conditionIcons.ts`, `src/core/conditionsSession.test.ts`, `e2e/conditionsBox.spec.ts`.
 - **Does not hit:** the Library, unless the kind is `custom`.
 
 ## Surfaces

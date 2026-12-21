@@ -17,7 +17,7 @@ change to a Project is a `Command` dispatched to it.
 
 One seam: the renderers only send Commands and receive two models, so the DM Screen and Player Screen can never
 disagree about state. Inside, Session splits by area (combat, markers, tokens, areas, handouts) into files under
-`session/` that nothing else imports (ADR-0034). Undo snapshots `PrepState` with `structuredClone`, so anything
+`src/core/session/` that nothing else imports (ADR-0034). Undo snapshots `PrepState` with `structuredClone`, so anything
 kept out of `PrepState` (image bytes, Reveal State, the last Send) is never undone or copied.
 
 ## Shape

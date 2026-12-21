@@ -44,7 +44,7 @@ Citations: `src/core/session/state.ts:23`, `:152`, `:324`; `src/core/session/mar
 ## If you change this
 
 - **Hits:** `markerView` in both models, `src/renderer/src/render/markers.ts`, the marker tools and
-  `src/renderer/src/dm/EffectMarkerBox.tsx`, Combat expiry in `session/combat.ts`, `e2e/effectMarkers.spec.ts`,
+  `src/renderer/src/dm/EffectMarkerBox.tsx`, Combat expiry in `src/core/session/combat.ts`, `e2e/effectMarkers.spec.ts`,
   `e2e/liveMarkerDrag.spec.ts`.
 - **Does not hit:** [Unsent Changes](../screens/unsent-changes.md) or `SentState`.
 

@@ -40,9 +40,10 @@ Citations: `src/core/session/state.ts:130`, `:297`; `src/core/session/index.ts:2
 
 ## If you change this
 
-- **Hits:** every area file in `src/core/session/`, `SentState` if players see it, Revert (`session/index.ts:451`),
+- **Hits:** every area file in `src/core/session/`, `SentState` if players see it, Revert (`src/core/session/index.ts:451`),
   [Project file](project-file.md), the Map tabs (`src/renderer/src/dm/MapTabs.tsx`).
-- **Does not hit:** Combat state, which is Project-wide.
+- **Does not hit:** Combat's own rules, which are Project-wide. Removing a Map does drop the Combatants of its Tokens
+  (`dropCombatantsWithoutTokens`, `src/core/session/index.ts:857`).
 
 ## Surfaces
 

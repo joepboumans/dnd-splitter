@@ -38,7 +38,7 @@ Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:99`, `:128`; `src/core/not
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/noteRender.ts`, `noteEmbeds.ts`, `noteCompletion.ts`, `NotesStore.move`,
+- **Hits:** `src/renderer/src/dm/noteRender.ts`, `src/renderer/src/dm/noteEmbeds.ts`, `noteCompletion.ts`, `NotesStore.move`,
   `src/core/noteLinks.test.ts`, `e2e/noteEmbeds.spec.ts`, `e2e/linkSafeNames.spec.ts`.
 - **Does not hit:** Handouts already Sent.
 

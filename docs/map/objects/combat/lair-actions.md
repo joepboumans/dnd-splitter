@@ -43,7 +43,8 @@ Citations: `src/core/combat.ts:78`, `:86`; `src/core/session/state.ts:118`, `:17
 
 - **Hits:** `src/renderer/src/dm/LibraryLairActionsTab.tsx`, the Lair in the tracker, `src/main/libraryStore.ts`,
   `src/core/combatLair.test.ts`, `src/core/libraryLairActions.test.ts`; the import cycle when touching either file.
-- **Does not hit:** players: lair actions are DM-only.
+- **Does not hit:** what players read: they see the Lair's card on the Turn Order Strip, never its actions
+  (`src/core/session/combatViews.ts:208`).
 
 ## Surfaces
 

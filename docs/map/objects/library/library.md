@@ -47,7 +47,8 @@ Citations: `src/core/library.ts:12`, `:13`, `:105`, `:126`, `:477`, `:523`, `:78
 - **Hits:** `docs/library-schema.md` and `LIBRARY_SCHEMA_VERSION` for a shape change, `src/main/libraryStore.ts`, the
   `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, `src/core/library.test.ts`,
   `src/main/libraryStore.test.ts`.
-- **Does not hit:** open Projects: Tokens keep their own Stat Block copies.
+- **Does not hit:** placed Tokens, which keep their own Stat Block copies. It does reach open Projects through
+  Condition Icons: the Library's win over the Project's (`useLibraryIcons`, `src/main/index.ts:659`).
 
 ## Surfaces
 

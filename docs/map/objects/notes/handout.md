@@ -26,7 +26,7 @@ changes; the Note's path and Show HP and AC never reach players.
 - `Handouts`: `content` by pin id, `images` by content id. `SentHandout` (`pinId`, `path`, place, `html`, `images`).
 - Commands: `showHandout`, `hideHandout`, `moveHandout`, `setHandoutStats`, `setHandoutContent`.
 - `liveHandouts`, `revertedPins`, `pruneHandoutImages`; saved as `handout-images/` in the Project file.
-- Drawn: `src/renderer/src/player/handouts.ts`, `render/handoutCard.ts`, `render/handoutHtml.ts`; content made in
+- Drawn: `src/renderer/src/player/handouts.ts`, `src/renderer/src/render/handoutCard.ts`, `src/renderer/src/render/handoutHtml.ts`; content made in
   `src/renderer/src/dm/HandoutOutline.tsx` and `handoutContent.ts`.
 
 Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`; `src/core/session/state.ts:238`, `:245`;

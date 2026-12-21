@@ -40,7 +40,7 @@ Citations: `src/core/concentration.ts:8`, `:20`, `:25`; `src/core/session/combat
 
 ## If you change this
 
-- **Hits:** `session/combat.ts`, the tracker's notices, `render/concentrationRing.ts`, `src/core/concentrationSession.test.ts`,
+- **Hits:** `src/core/session/combat.ts`, the tracker's notices, `src/renderer/src/render/concentrationRing.ts`, `src/core/concentrationSession.test.ts`,
   `e2e/concentrationRing.spec.ts`.
 - **Does not hit:** Effect Markers' own lifetime.
 

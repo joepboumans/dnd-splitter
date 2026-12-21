@@ -40,7 +40,7 @@ Citations: `src/core/types.ts:25`; `src/core/grid.ts:8`, `:11`, `:19`, `:26`, `:
 
 ## If you change this
 
-- **Hits:** about 20 files import `grid.ts`: Area snapping, Token placement, Effect Marker sizes, Map Pieces, the DM
+- **Hits:** about 20 files import `src/core/grid.ts`: Area snapping, Token placement, Effect Marker sizes, Map Pieces, the DM
   tools and both renderers. Run the full unit suite.
 - **Does not hit:** saved files, unless `Calibration`'s fields change.
 

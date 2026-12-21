@@ -39,7 +39,7 @@ Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:90`, `:117`, `:132`, `:
 - **owned-by:** nobody; computed from text.
 - **joins:** [Stat Block](../library/stat-block.md), [Spell](../library/spell.md), [Feature Template](../library/feature-template.md);
   produces [Effect Marker](effect-marker.md) input.
-- **looks-like-but-is-not:** an [Area](../visibility/area.md) (`session/areas.ts`).
+- **looks-like-but-is-not:** an [Area](../visibility/area.md) (`src/core/session/areas.ts`).
 
 ## If you change this
 

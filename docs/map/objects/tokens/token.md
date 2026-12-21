@@ -45,7 +45,7 @@ Citations: `src/core/session/state.ts:40`, `:314`; `src/core/session/tokens.ts:2
 ## If you change this
 
 - **Hits:** `playerTokenView` / `sentTokenView`, `SentState.tokens` and `tokenIds` in
-  [Unsent Changes](../screens/unsent-changes.md), Revert's `revertedTokens`, Combat (`session/combat.ts`),
+  [Unsent Changes](../screens/unsent-changes.md), Revert's `revertedTokens`, Combat (`src/core/session/combat.ts`),
   `src/renderer/src/render/tokens.ts`, [Project file](../project/project-file.md) (`token-images/`, `statBlocks`),
   `e2e/tokens.spec.ts`, `e2e/tokenPaths.spec.ts`.
 - **Does not hit:** the Library: placing copies from it, nothing writes back.

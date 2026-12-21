@@ -37,7 +37,8 @@ Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `
 ## If you change this
 
 - **Hits:** `src/main/displays.test.ts`, the display picker in the DM Screen, `e2e/playerScreen.spec.ts`.
-- **Does not hit:** core or the saved Project.
+- **Does not hit:** core rules. It does reach the saved Project: a new resolution dispatches `setDisplay`, and
+  `SavedState.display` is saved (`src/main/index.ts:310`).
 
 ## Surfaces
 

@@ -38,9 +38,11 @@ Citations: `src/core/combat.ts:284`, `:290`, `:297`, `:308`, `:319`; `src/core/s
 
 ## If you change this
 
-- **Hits:** `combatView`, `stripView`, Token marks, `render/wounds.ts`, `src/core/healthOutsideCombat.test.ts`,
+- **Hits:** `combatView`, `stripView`, Token marks, `src/renderer/src/render/wounds.ts`, `src/core/healthOutsideCombat.test.ts`,
   `src/renderer/src/render/wounds.test.ts`.
-- **Does not hit:** [Unsent Changes](../screens/unsent-changes.md).
+- **Hits also:** [Unsent Changes](../screens/unsent-changes.md) outside Combat: a Token whose Wounds changed is unsent
+  (#269, `src/core/session/index.ts:1327`); in Combat the last Send follows live HP instead.
+- **Does not hit:** a Token's place or Label.
 
 ## Surfaces
 

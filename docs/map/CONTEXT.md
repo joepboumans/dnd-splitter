@@ -17,7 +17,7 @@ Every card says which one it is in (`universe:` in its frontmatter).
 
 - **Map** is a battle map in a Project ([card](objects/project/map.md)). This folder, `docs/map/`, is the system map.
 - **Area** is a region of the Map the DM reveals ([card](objects/visibility/area.md)). A Spell's area lives in
-  `src/core/areaEffects.ts` ([Spell area](objects/effects/spell-area.md)), not in `session/areas.ts`.
+  `src/core/areaEffects.ts` ([Spell area](objects/effects/spell-area.md)), not in `src/core/session/areas.ts`.
 - **Custom Condition** is used in combat but stored in the Library: `src/core/libraryCustomConditions.ts`.
 - **Condition Icon** belongs to the Library; its images are read by `src/main/libraryStore.ts`.
 - **Session** is the core state object (`src/core/session/`), not a night of play.

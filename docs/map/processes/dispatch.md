@@ -30,7 +30,7 @@ Commands (a marker drag) skip the DM model and the save.
 2. Main refuses a Send while the Player Screen is hidden (`src/main/index.ts:375`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
    of `prep` before, restored on a throw (`src/core/session/index.ts:376`, `:391`, `:114`).
-4. `apply` switches on the type, handing area Commands to `session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,
+4. `apply` switches on the type, handing area Commands to `src/core/session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,
    `handouts.ts` (`src/core/session/index.ts:787`).
 5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:384`–`:386`).
 6. Main: `showInProgressEffectMarker` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =

@@ -43,7 +43,8 @@ Citations: `src/core/conditions.ts:48`, `:59`; `src/core/libraryCustomConditions
 - **Hits:** `library.json` readers and `src/main/libraryStore.ts`, the Project file (`customConditions`),
   `src/renderer/src/dm/LibraryConditionsTab.tsx` and `ConditionsEditor.tsx`, `src/core/libraryCustomConditions.test.ts`,
   `e2e/customConditions.spec.ts`.
-- **Does not hit:** 5e conditions.
+- **Does not hit:** 5e condition rules; but their uploaded icons (`fiveEIcons`) are edited in the same file,
+  `src/core/libraryCustomConditions.ts`.
 
 ## Surfaces
 

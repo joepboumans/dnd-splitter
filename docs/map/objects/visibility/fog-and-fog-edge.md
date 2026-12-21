@@ -24,7 +24,7 @@ Each style keeps every number, so switching style and back restores the DM's set
 - `FogEdge`: `style` (`plain`, `ragged`, `curling`, `tendrils`), `softness` and `reach` (Squares), `speed`, `density`.
 - `DEFAULT_FOG_EDGE` (plain) when a Map has none; `changedFogEdge`, `storedFogEdge`.
 - `setFogEdge` makes no undo step when nothing changes, so Redo is kept.
-- Drawn by `src/renderer/src/render/fog.ts` and the shader in `render/fogEdge.ts`, from a distance field.
+- Drawn by `src/renderer/src/render/fog.ts` and the shader in `src/renderer/src/render/fogEdge.ts`, from a distance field.
 
 Citations: `src/core/types.ts:52`, `:55`; `src/core/fogEdge.ts:5`, `:8`, `:35`, `:55`; `src/core/session/areas.ts:82`;
 `src/core/session/index.ts:402`, `:566`; `src/renderer/src/render/fog.ts:1`.
@@ -38,7 +38,7 @@ Citations: `src/core/types.ts:52`, `:55`; `src/core/fogEdge.ts:5`, `:8`, `:35`, 
 
 ## If you change this
 
-- **Hits:** `render/fog.ts`, `render/fogEdge.ts`, `render/mistFilter.ts`, `SentState.fogEdge` and the `fogEdge` flag in
+- **Hits:** `src/renderer/src/render/fog.ts`, `src/renderer/src/render/fogEdge.ts`, `src/renderer/src/render/mistFilter.ts`, `SentState.fogEdge` and the `fogEdge` flag in
   [Unsent Changes](../screens/unsent-changes.md), `src/core/fogEdgeSession.test.ts`, `e2e/fogEdge.spec.ts` (known flaky).
 - **Does not hit:** Area Reveal State or Token visibility (decided by Areas and Clearings, not by the edge).
 

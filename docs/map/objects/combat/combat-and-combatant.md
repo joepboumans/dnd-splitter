@@ -17,7 +17,7 @@ monster (with a Token), a PC (a name only) or the one Lair.
 
 Combat is live (ADR-0013): it never waits for Send and Revert leaves it, because a turn must move at the table at once.
 It is still in `PrepState`, so undo covers it. It belongs to the Project, not a Map, since its monsters' Tokens may be
-on any Map (ADR-0029). Rules are pure functions in `combat.ts`; Session holds the state and `session/combat.ts`
+on any Map (ADR-0029). Rules are pure functions in `combat.ts`; Session holds the state and `src/core/session/combat.ts`
 applies the Commands. PCs carry no HP: players track their own.
 
 ## Shape
@@ -43,7 +43,7 @@ Citations: `src/core/combat.ts:38`, `:64`, `:86`, `:95`, `:187`, `:245`, `:259`;
 
 ## If you change this
 
-- **Hits:** `session/combat.ts`, `session/combatViews.ts`, `src/renderer/src/dm/CombatTracker.tsx` and `TurnBox.tsx`,
+- **Hits:** `src/core/session/combat.ts`, `src/core/session/combatViews.ts`, `src/renderer/src/dm/CombatTracker.tsx` and `TurnBox.tsx`,
   `src/renderer/src/player/strip.ts`, `src/core/combat.test.ts`, `src/core/combatSession.test.ts`, `e2e/combat.spec.ts`.
 - **Does not hit:** [Unsent Changes](../screens/unsent-changes.md); a Token's place on the Map.
 
