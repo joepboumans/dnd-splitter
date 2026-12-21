@@ -3,7 +3,7 @@ import { strFromU8, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng, format11Files } from './testing'
+import { fakePng, fakeWebp, format11Files } from './testing'
 import type { CombatantView } from './types'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
@@ -376,5 +376,31 @@ describe('saving, Revert and older Projects', () => {
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 8, state: { ...json.state, prep: v8Prep } }))
 
     expect(Session.load(zipSync(files)).dmModel().lairActions).toEqual([])
+  })
+})
+
+describe('what an opened Project gives the Library (ADR-0036)', () => {
+  it('lists each Token Stat Block once with its Token Image, and the lair actions by heading', () => {
+    const session = arena()
+    const art = fakeWebp(64, 64)
+    session.dispatch({ type: 'addToken', statBlock: { ...goblin, image: 'images/goblin.webp' }, tokenImage: art, at: { x: 150, y: 150 } })
+    session.dispatch({ type: 'addToken', statBlock: goblin, tokenImage: art, at: { x: 350, y: 150 } })
+    session.dispatch({ type: 'addToken', statBlock: dragon, at: { x: 550, y: 550 } })
+    session.dispatch({ type: 'addLairAction', name: 'Fog', text: 'Fog fills the cave.' })
+    session.dispatch({ type: 'addLairActions', heading: 'Haunted Crypt', actions: [{ name: 'Wail', text: 'A wail.' }] })
+
+    const items = session.libraryItems()
+
+    expect(items.projectName).toBe('Arena')
+    expect(items.statBlocks.map((s) => [s.statBlock.name, s.imageId ?? null])).toEqual([
+      ['Goblin', expect.stringMatching(/^token-image/)],
+      ['Adult Red Dragon', null],
+    ])
+    expect(items.statBlocks[0]!.statBlock).not.toHaveProperty('image')
+    expect(session.tokenImageBytes(items.statBlocks[0]!.imageId!)).toEqual(art)
+    expect(items.lairActions).toEqual([
+      { name: 'Arena', actions: [{ name: 'Fog', text: 'Fog fills the cave.' }] },
+      { name: 'Haunted Crypt', actions: [{ name: 'Wail', text: 'A wail.' }] },
+    ])
   })
 })

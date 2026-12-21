@@ -144,6 +144,8 @@ export function undoKey(e: KeyboardEvent): UndoStep | null {
 const TEXT_INPUT_TYPES = new Set(['text', 'search', 'number', 'url', 'email', 'tel', 'password'])
 
 function textField(target: EventTarget | null): HTMLInputElement | HTMLTextAreaElement | null {
+  // A Note's table cells (#311) are part of the Note, whose own history undoes them.
+  if (target instanceof Element && target.closest('.cm-editor')) return null
   if (target instanceof HTMLTextAreaElement) return target
   return target instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(target.type) ? target : null
 }

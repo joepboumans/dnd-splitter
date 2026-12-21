@@ -13,6 +13,7 @@ import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { TokenLayer } from '../render/tokens'
+import { handoutLayer } from './handouts'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
 import { MarkerFades, snapsOnReceive, TokenGlides, ViewportTransition } from './transition'
@@ -68,6 +69,7 @@ async function start() {
   // Tokens whose Send carries a Path travel along it (ADR-0026).
   const glides = new TokenGlides()
   const strip = new TurnOrderStrip()
+  const handouts = handoutLayer()
 
   /** The Turn Order Strip on its edge of the Player Display, which is letterboxed when Windowed. */
   function drawStrip() {
@@ -99,6 +101,7 @@ async function start() {
     const w = display.widthPx * fit
     const h = display.heightPx * fit
     clip.rect((app.screen.width - w) / 2, (app.screen.height - h) / 2, w, h).fill(0xffffff)
+    handouts.layout(world, { left: (app.screen.width - w) / 2, top: (app.screen.height - h) / 2, width: w, height: h })
   }
 
   /** Rebuilds the Effect Markers, one child per marker so each can fade on its own. */
@@ -152,6 +155,7 @@ async function start() {
     // Nothing Sent yet: the Player Screen stays black.
     world.visible = !!model
     drawStrip()
+    handouts.draw(model?.map ? model.handouts : [])
     if (!model) return
     const map = model.map
     // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).

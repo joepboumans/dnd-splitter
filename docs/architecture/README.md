@@ -45,8 +45,9 @@ flowchart LR
 
   subgraph local["Local storage (userData and chosen folders)"]
     projectFiles["Project files<br/>.dndsplit: one or more Maps (Areas, Tokens,<br/>each Map's last Send), Combat, PCs,<br/>no Undo history"]
-    settings["settings.json<br/>last Project, Player Display,<br/>panel widths, Library folder"]
+    settings["settings.json<br/>last Project, Player Display,<br/>panel widths, Library folder,<br/>last Notes folder"]
     libraryFolder["Library folder<br/>library.json + images/"]
+    notesFolder["Notes folder<br/>Markdown Notes, images<br/>(an Obsidian vault works)"]
     importFiles["Files the DM imports<br/>map images, .dd2vtt,<br/>5etools, Open5e, Improved Initiative"]
   end
 
@@ -63,7 +64,8 @@ flowchart LR
 
   app <-->|read and write| projectFiles
   app <-->|read and write| settings
-  app <-->|"read Library, store images,<br/>take in a Project's Custom Conditions"| libraryFolder
+  app <-->|"read Library, store images,<br/>take in a Project's Custom Conditions,<br/>Stat Blocks and Lair Actions"| libraryFolder
+  app <-->|"list, read, write, move, delete (to .trash) Notes;<br/>watch the open Notes;<br/>Open in Obsidian (obsidian://)"| notesFolder
   importFiles -->|"import Maps, Map Pieces<br/>or Library entries"| app
   app <-->|"HTTPS when downloading an Open5e<br/>document's creatures or spells"| open5e
 ```
@@ -85,7 +87,8 @@ flowchart TB
   subgraph main["Main process (Node, src/main)"]
     mainIndex["index.ts<br/>app lifecycle, windows, IPC handlers,<br/>broadcast, autosave wiring"]
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
-    libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions"]
+    libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions,<br/>a Project's Stat Blocks on open"]
+    notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>delete to .trash, watch the open Notes"]
     displayParts["displays.ts, identify.ts<br/>Player Display choice, physical resolution"]
     updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
   end
@@ -96,7 +99,7 @@ flowchart TB
 
   subgraph shared["Shared contract (src/shared)"]
     api["api.ts<br/>DndSplitterApi, IPC channels,<br/>request/response DTOs"]
-    sharedParts["panelWidths, theme, displayNames,<br/>electronDisplay"]
+    sharedParts["panelWidths, notesPane, theme, displayNames,<br/>electronDisplay"]
   end
 
   rendererApi["renderer/src/api.ts<br/>window.dndSplitter"]
@@ -104,27 +107,39 @@ flowchart TB
   subgraph dm["DM renderer (src/renderer/src/dm)"]
     dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
-    dmPanels["panels, Library drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
+    dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
+    dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
+    dmWindows["NoteWindows<br/>Note windows over the DM Map:<br/>a Note, or a Library item (#337)"]
+    dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
+    dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
     playerMain["main.ts<br/>receives model, renders scene"]
     playerStrip["strip.ts, stripLook.ts, cardFlashes.ts<br/>Turn Order Strip"]
     playerMotion["transition.ts<br/>viewport easing, marker fades, Token glides"]
+    playerHandouts["handouts.ts<br/>Handout cards in HTML over the Map"]
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring"]
+    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring,<br/>Handout card and HTML sanitizer"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
-    session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas<br/>handle their own Commands;<br/>combatViews builds the Combat views"]
+    session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas,<br/>handouts handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs"]
   end
 
   dmMain --> dmMap
+  dmMain --> dmPins
+  dmPins --> dmMap
+  dmPins --> dmHandouts
+  dmMain --> dmWindows
+  dmWindows --> dmNotes
+  dmWindows -- "Library item cards and editors" --> dmPanels
   dmMain --> dmPanels
+  dmPanels --> dmNotes
   dmMain --> rendererApi
   dmMap --> layers
   playerMain --> layers
@@ -142,6 +157,7 @@ flowchart TB
   mainIndex --> session
   mainIndex --> projectStore
   mainIndex --> libraryStore
+  mainIndex --> notesStore
   mainIndex --> displayParts
   mainIndex --> updatesPart
   mainIndex --> api
@@ -151,6 +167,9 @@ flowchart TB
   projectStore --> sharedParts
   libraryStore --> domain
   libraryStore --> api
+  notesStore --> domain
+  notesStore --> api
+  notesStore --> projectStore
   displayParts --> domain
 
   dmMain --> types
@@ -158,6 +177,8 @@ flowchart TB
   dmMap --> domain
   dmPanels --> domain
   dmPanels --> layers
+  dmNotes --> domain
+  dmNotes --> dmPanels
   playerMain --> types
   layers --> domain
   playerStrip --> domain
@@ -212,7 +233,7 @@ flowchart LR
   files[("Project file / recovery file")]
 
   ui --> dmApi --> invoke --> handlers
-  playerUi -->|mapImage, tokenImage, conditionIcon, ready| invoke
+  playerUi -->|mapImage, tokenImage, conditionIcon, handoutImage, ready| invoke
   handlers -->|"dm:dispatch<br/>(send refused while the Player Screen is Hidden)"| dispatcher
   dispatcher --> prep
   dispatcher -->|send| sent
@@ -231,16 +252,18 @@ flowchart LR
   invoke -->|"app:ready"| handlers
   handlers -->|"on ready: broadcast"| broadcast
 
-  handlers -->|"map:image, token:image, condition:icon"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>BytesResponse"]
+  handlers -->|"map:image, token:image, condition:icon, handout:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>Session.handoutImageBytes()<br/>BytesResponse"]
   bytes --> ui
   bytes --> playerUi
 
-  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that LibraryStore.apply() makes.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts.<br/>library:choose-folder and library:edit deleteCustomCondition also update the Session's icons.<br/>Open5e progress and import-files-picked are main-to-renderer events."]
+  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that LibraryStore.apply() makes.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts.<br/>library:choose-folder and library:edit deleteCustomCondition also update the Session's icons.<br/>Open5e progress, import-files-picked and library:intake<br/>(what opening a Project added, ADR-0036) are main-to-renderer events.<br/>library:resolve-clashes sends only choices; LibraryStore holds the clashes."]
   note -.-> handlers
   themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
   themeNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
+  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:open-file, notes:move, notes:trash, notes:watch (every open Note: the drawer's and the Note windows', and every file a shown Handout read),<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched Note's new text.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Notes drawer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:open-file hands a file inside the Notes folder to shell.openPath.<br/>dm:set-notes-pane (#299) keeps the Notes drawer docked or floating, and where it floats,<br/>as a device setting in settings.json; it comes back in app:status."]
+  notesNote -.-> handlers
 ```
 
 Each kind of command takes its own path:
@@ -255,9 +278,17 @@ Each kind of command takes its own path:
 | Ping | `ping` | Immediate, through `broadcast`, where players could see a Token there | Neither saved nor undoable; it runs out after 2.5 s. |
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
+| Handout | `showHandout`, `hideHandout` (a Note Pin's card, its width); `setHandoutContent` (what it shows now) | Unchanged until `send`, like prep; its images fetched by `handout:image` | Show and Hide autosaved and undoable; `setHandoutContent` neither. |
+| Notes folder | `setNotesFolder` | Unchanged | Autosaved in the Project; not undoable. |
 | Revert | `revert` | DM Screen matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
 
-`provideMapPixels` and `ping` broadcast models without scheduling an autosave, because neither is Project data. With
+A Handout (#319) is read on the DM Screen: `HandoutOutline` reads each shown pin's Note or image through `notes:read` and `notes:read-file` when the shown pins change, when `notes:changed` reports a file it read (the Note, its embedded
+Notes and images, all watched through `notes:watch`) and when the Notes list changes (`NotePins` lists it again on `notes:list-changed`, so a Note made in the app since counts,
+and on coming back to the window, for files deleted in another app); it renders the Note with its Embeds, cuts it down to plain formatting and hands the
+Session the HTML and image bytes, never paths (`setHandoutContent`); a change since the last Send is an Unsent Change.
+Send copies it into the Map's last Send, saved with the Project; the Player Screen cuts the HTML down again.
+
+`provideMapPixels`, `ping` and `setHandoutContent` broadcast models without scheduling an autosave, because none is Project data. With
 `provideMapPixels` the DM Screen hands the Session a small decoded copy of a Map Piece image so it can sample the
 Backdrop colour.
 
@@ -266,7 +297,7 @@ The three pushes:
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
-| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; `null` means black. | Player Screen via `model:player`. |
+| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; the Handouts come with the last Send; `null` means black. | Player Screen via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
 
 ### Send vs live
@@ -378,21 +409,24 @@ sequenceDiagram
   Main->>Store: readFileIfExists(lastProjectPath)
   Store-->>Main: bytes or nothing
   Main->>Session: Session.load(bytes) when present
-  Main->>Library: mergeCustomConditions() (ADR-0025)
+  Main->>Library: takeInProject(session.libraryItems()) when a file was reopened (ADR-0025, ADR-0036): adds the Custom Conditions, Stat Blocks and lair actions the Library lacks in one write, holds clashes
   Main->>Main: register IPC, create DM window, placePlayerScreen()
   Note over Player: The Player Screen starts Hidden.<br/>Nothing is shown until the DM opens it.
   DM->>Main: app:ready after the DM renderer starts
   Main-->>DM: broadcast(): model:dm and app:status
+  Main-->>DM: library:intake when the open added items or found clashes
   Main-->>Player: model:player only when the window exists
 
   Note over Main,Player: Open another Project (ADR-0006)
   DM->>Main: invoke openProject()
   Main->>Main: showOpenDialog(.dndsplit)
   Main->>Session: Session.load(bytes)
-  Main->>Library: mergeCustomConditions()
+  Main->>Library: takeInProject(session.libraryItems()) (ADR-0025, ADR-0036), one write
+  Main-->>DM: library:intake: "Added N Stat Blocks…", and clashes (with ids and images) for Resolve duplicates
   Main->>Session: dispatch(blackOutPlayerScreen)
   Main->>Main: replaceSession(): flush autosave, set filePath, sync display, saveNow, broadcast
   Main-->>DM: model:dm and app:status
+  DM->>Main: invoke library:resolve-clashes(choices by clash id; ids it no longer holds are ignored), answered with the Library
   Main-->>Player: model:player = null (black) until the next Send
 
   Note over Main,Player: New Project (#283)
@@ -579,8 +613,8 @@ sequenceDiagram
   Main->>Session: conditionIconBytes(iconId)
   Main-->>Player: WebP bytes
 
-  Note over Main,Library: Opening a Project or starting a new one (takeInLibrary)
-  Main->>Library: mergeCustomConditions(project's, its icon images)
+  Note over Main,Library: Opening a Project file (takeInLibrary), then any Project switch (useLibraryIcons)
+  Main->>Library: takeInProject(project's Custom Conditions with their icon images, …) on a file open only
   Main->>Library: conditionIcons()
   Main->>Session: useLibraryConditionIcons(): the Library's icons win
 
@@ -625,7 +659,7 @@ only stateful object.
   `session/combatViews.ts`; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
-  `libraryLairActions`, `open5eWeb` and `tableScale` directly; renderers
+  `libraryLairActions`, `linkSafeName`, `noteLinks`, `open5eWeb` and `tableScale` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -636,6 +670,7 @@ place that constructs a `Session`. It marshals between core and the renderers th
 
 - **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions),
+  `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts`, delete into the folder's `.trash`, watching a Note),
   `displays.ts`, `identify.ts` and `updates.ts` (electron-updater behind a small seam).
 - **Imports:** core, shared. **Imported by:** nothing.
 
@@ -654,7 +689,7 @@ The contract between processes: types, IPC channel names and small pure helpers,
 modules.
 
 - **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`,
-  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `theme.ts` (Themes: colour roles, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
+  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `notesPane.ts` (where the Notes drawer sits: docked or floating, and the floating window kept inside the app window), `theme.ts` (Themes: colour roles, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
   Node launcher can load it too).
 - **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-render, `renderer/src/api.ts`.
 
@@ -666,6 +701,10 @@ Library drawer, its Conditions tab (`LibraryConditionsTab.tsx`: Condition Icon u
 Condition), the Conditions box (saving a new Custom Condition) and choosing a Library folder.
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
+  `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
+  `NoteWindows.tsx` (Note windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`; or
+  one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`),
+  `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`).
 - **Imports:** core, shared (types), renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 
@@ -675,7 +714,7 @@ The display-only Player Screen: it receives `PlayerScreenModel`, draws it with t
 Effect Markers and Token glides, and draws the Turn Order Strip as HTML. It dispatches no commands.
 
 - **Entrypoints:** `main.ts` (`start()`), with `strip.ts` (`TurnOrderStrip`) and `transition.ts` (`ViewportTransition`,
-  `MarkerFades`, `TokenGlides`, `snapsOnReceive`).
+  `MarkerFades`, `TokenGlides`, `snapsOnReceive`) and `handouts.ts` (the Handout cards, images by `handout:image`).
 - **Imports:** core, renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 
 ### renderer-render (`src/renderer/src/render`)

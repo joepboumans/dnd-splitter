@@ -1,5 +1,5 @@
 // The Project state Session keeps, shared by its area files (ADR-0034).
-import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, Point, Rotation, ShapeInput } from '../types'
+import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, NotePin, Point, Rotation, ShapeInput } from '../types'
 import type { Combat, Hp } from '../combat'
 import type { CreatureSize, StatBlock } from '../library'
 import type { CustomCondition, FiveECondition } from '../conditions'
@@ -151,6 +151,10 @@ export interface MapState {
   tokenHp: Record<string, Hp>
   /** Effect Markers whose duration ran out in this Combat, kept so Previous turn can bring them back (ADR-0013). Unset: none. */
   endedMarkers?: EffectMarker[]
+  /** Its Note Pins (#317); unset: none. */
+  pins?: NotePin[]
+  /** Format 21's one Note pinned to the Map (#295): Session.load turns it into a Note Pin at the Map's centre. */
+  notePath?: string
 }
 
 /** Everything undo/redo covers: every Map's prep edits and the Project's combat tracker (ADR-0029). */
@@ -230,6 +234,24 @@ export interface SentState {
    * (ADR-0013). Unset only before format 20 loads.
    */
   tokenHp?: Record<string, Hp>
+  /** The Handouts players got at that Send (#319); unset: none. */
+  handouts?: SentHandout[]
+}
+
+/**
+ * A Handout as Sent: its Note Pin's id and Note (so Revert can bring back a removed pin; never sent to players), where
+ * and how wide, and its content, the images by id (`Session.handoutImages`).
+ */
+export interface SentHandout {
+  pinId: string
+  path: string
+  x: number
+  y: number
+  width: number
+  /** Show HP and AC (#327); never sent to players. */
+  stats?: true
+  html: string | null
+  images: string[]
 }
 
 /** A Map's `MapLive` as the Project file stores it. */
@@ -243,6 +265,8 @@ export interface SavedMapLive {
 /** The JSON part of a `.dndsplit` file (format 18, ADR-0029). */
 export interface SavedState {
   projectName: string
+  /** The Project's Notes folder, an absolute path, or null (format 21, #272). */
+  notesFolder: string | null
   prep: PrepState
   /** Each Map's state outside undo, by Map id: every Map in `prep`, and the shown Map even when deleted. */
   mapLive: Record<string, SavedMapLive>

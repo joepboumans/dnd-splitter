@@ -1,7 +1,8 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
+import type { NotesPane } from './notesPane'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { Appearance, Theme } from './theme'
-import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
+import type { ClashChoice, LibraryClash, LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { ConditionIconTarget, CustomCondition, FiveECondition } from '../core/conditions'
 import type { LairActions } from '../core/libraryLairActions'
@@ -10,6 +11,15 @@ import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
+
+/** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
+export interface NoteEntry {
+  path: string
+  folder: boolean
+}
+
+/** A Notes call's answer: its value, or why it failed. */
+export type NotesResponse<T = null> = { ok: true; value: T } | { ok: false; error: string }
 
 /** A Map Piece image as the screens decode it. */
 export interface MapImage {
@@ -31,8 +41,8 @@ export interface DisplayChoice {
   dmScreen: boolean
 }
 
-/** What Check now found (#281): up to date at `version`, downloading `version`, or the check failed. */
-export type UpdateCheck = { found: 'none' | 'downloading'; version: string } | { found: 'failed' }
+/** What Check now found (#281): up to date at `version`, downloading `version`, the check failed, or a development run has no updates. */
+export type UpdateCheck = { found: 'none' | 'downloading'; version: string } | { found: 'failed' } | { found: 'unavailable' }
 
 export interface AppStatus {
   /** Where the Project autosaves to, or null if it lives only in the app's recovery file. */
@@ -55,6 +65,8 @@ export interface AppStatus {
   diagonalUnit: DiagonalUnit
   /** How wide the DM dragged the right panel and the Library drawer; the same for every Project. */
   panelWidths: PanelWidths
+  /** Whether the Notes drawer is docked or floating, and where it floats (#299); the same for every Project. */
+  notesPane: NotesPane
   /** The DM Screen's Theme and the DM's own Themes (#177); the same for every Project. */
   appearance: Appearance
   /** False until the guided tour (#282) ends or is skipped; only a first start has it false. */
@@ -106,6 +118,15 @@ export interface LibraryView {
   lairActionErrors: LibraryEntryError[]
 }
 
+/** What opening a Project did to the Library (ADR-0036): how many items it added, and the clashes for Resolve duplicates. */
+export interface LibraryIntake {
+  projectName: string
+  statBlocks: number
+  lairActions: number
+  clashes: LibraryIntakeClash[]
+}
+/** A clash for Resolve duplicates, with the id its choice is sent back under and both Stat Blocks' images. */
+export type LibraryIntakeClash = LibraryClash & { id: string; libraryImage?: Uint8Array; projectImage?: Uint8Array }
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
 /** A Library change: the Library after it, and the id of the Stat Block or Spell made or changed. */
 export type LibraryEditResponse = { ok: true; library: LibraryView; id: string } | { ok: false; error: string }
@@ -195,6 +216,8 @@ export interface DndSplitterApi {
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
   /** Remembers how wide the DM dragged a panel, clamped to about 280-700 px, for every Project. */
   setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
+  /** Remembers whether the Notes drawer is docked or floating, and where it floats, for every Project. */
+  setNotesPane(pane: NotesPane): Promise<void>
   /** The Appearance at startup, read before the first paint so the DM Screen never flashes another Theme. */
   initialAppearance: Appearance
   /** Saves the chosen Theme and the custom Themes on this computer. */
@@ -224,6 +247,10 @@ export interface DndSplitterApi {
    * Stat Block, Spell or Lair Actions also answer with its id.
    */
   library<C extends LibraryCommand>(command: C): Promise<C['type'] extends LibraryEditWithId ? LibraryEditResponse : LibraryResponse>
+  /** After a Project opens (ADR-0036): what it added to the Library, and the clashes the DM resolves. */
+  onLibraryIntake(listener: (intake: LibraryIntake) => void): () => void
+  /** Resolve duplicates: the choices by clash id; ids of an earlier `onLibraryIntake` are ignored. Answers with the Library after. */
+  resolveLibraryClashes(choices: Record<string, ClashChoice>): Promise<LibraryResponse>
   /** Lets the DM pick a PNG, WebP or JPEG for a Condition Icon (ADR-0032); refuses one over 25 MB. Null when cancelled. */
   pickConditionIcon(): Promise<PickedBytesResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
@@ -244,6 +271,44 @@ export interface DndSplitterApi {
   cancelOpen5eImport(): Promise<void>
   onOpen5eProgress(listener: (progress: Open5eProgressEvent) => void): () => void
   onDmModel(listener: (model: DmScreenModel) => void): () => void
+  // Notes (#272): paths are inside the Project's Notes folder (`DmScreenModel.notesFolder`), with `/`; others are refused.
+  /** Lets the DM pick the Project's Notes folder, which new Projects then start with. The path, or null when cancelled. */
+  chooseNotesFolder(): Promise<NotesResponse<string | null>>
+  /** Every file and folder in the Notes folder, depth first and sorted; hidden ones (`.obsidian`, `.trash`) are left out. */
+  listNotes(): Promise<NotesResponse<NoteEntry[]>>
+  readNote(path: string): Promise<NotesResponse<string>>
+  /** A file's bytes, such as an image a Note shows (`![[map.png]]`). */
+  readNoteFile(path: string): Promise<NotesResponse<Uint8Array>>
+  /** Saves a Note; the last save wins against other apps. */
+  writeNote(path: string, text: string): Promise<NotesResponse>
+  /** Makes a Note (`.md`) with its folders; refuses one that exists. */
+  createNote(path: string, text?: string): Promise<NotesResponse>
+  createNoteFolder(path: string): Promise<NotesResponse>
+  /** Saves a file dropped or pasted into a folder ('' for the top level) under its name, numbered when taken, never overwriting (#326); its path. */
+  addNoteFile(folder: string, name: string, bytes: Uint8Array): Promise<NotesResponse<string>>
+  /**
+   * Add file… (#331): main asks for files in the computer's dialog and copies them into `folder` like `addNoteFile`:
+   * the paths added (none when cancelled) and a message for each file it could not copy.
+   */
+  pickNoteFiles(folder: string): Promise<NotesResponse<{ added: string[]; failed: string[] }>>
+  /** Opens a file in the Notes folder in the computer's default app, for a link to something neither a Note nor an image (#326). */
+  openNoteFile(path: string): Promise<NotesResponse>
+  /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
+  moveNote(from: string, to: string): Promise<NotesResponse>
+  /** Deletes a Note, file or folder into the Notes folder's `.trash`; its path there, so moveNote back undoes it. Ask the DM first with the app's own dialog. */
+  trashNote(path: string): Promise<NotesResponse<string>>
+  /** Whether the Notes folder is an Obsidian vault, so the drawer offers Open in Obsidian. */
+  isObsidianVault(): Promise<NotesResponse<boolean>>
+  /** Opens a Note in Obsidian (`obsidian://open`); refused when the folder is not a vault. */
+  openInObsidian(path: string): Promise<NotesResponse>
+  /** Watches the open Notes (the drawer's and the Note windows') for changes on disk, replacing the last watched ones; [] stops watching. */
+  watchNotes(paths: string[]): Promise<NotesResponse>
+  /** A watched Note's text after it changed on disk, by this app or another (Obsidian). */
+  onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void
+  /** A file was added, moved, renamed or deleted in the Notes folder from this app, so a listing of it is stale. */
+  onNotesListChanged(listener: () => void): () => void
+  /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
+  onAppCommand(listener: (command: 'browser-backward' | 'browser-forward') => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
   /** A Map Piece image of the open Project, by the id a Map Piece in either screen's model names. */
@@ -252,6 +317,8 @@ export interface DndSplitterApi {
   tokenImage(imageId: string): Promise<BytesResponse>
   /** An uploaded Condition Icon (128 px WebP), by the id a Token's marks name (ADR-0032). */
   conditionIcon(iconId: string): Promise<BytesResponse>
+  /** An image of a Handout players see (#319), by the id the Player Screen model names. */
+  handoutImage(imageId: string): Promise<BytesResponse>
   // Player Screen
   /** Null means black: nothing has been Sent yet. */
   onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
@@ -275,6 +342,7 @@ export const IPC = {
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',
   setPanelWidth: 'dm:set-panel-width',
+  setNotesPane: 'dm:set-notes-pane',
   appearance: 'dm:appearance',
   setAppearance: 'dm:set-appearance',
   exportTheme: 'dm:export-theme',
@@ -288,6 +356,8 @@ export const IPC = {
   storeLibraryImage: 'library:store-image',
   libraryImage: 'library:image',
   library: 'library:edit',
+  libraryIntake: 'library:intake',
+  resolveLibraryClashes: 'library:resolve-clashes',
   pickConditionIcon: 'library:pick-condition-icon',
   importLibrary: 'library:import',
   importFilesPicked: 'library:import-files-picked',
@@ -296,11 +366,30 @@ export const IPC = {
   importOpen5eDocument: 'library:open5e-import',
   cancelOpen5eImport: 'library:open5e-cancel',
   open5eProgress: 'library:open5e-progress',
+  chooseNotesFolder: 'notes:choose-folder',
+  listNotes: 'notes:list',
+  readNote: 'notes:read',
+  readNoteFile: 'notes:read-file',
+  writeNote: 'notes:write',
+  createNote: 'notes:create-note',
+  createNoteFolder: 'notes:create-folder',
+  addNoteFile: 'notes:add-file',
+  pickNoteFiles: 'notes:pick-files',
+  openNoteFile: 'notes:open-file',
+  moveNote: 'notes:move',
+  trashNote: 'notes:trash',
+  watchNotes: 'notes:watch',
+  isObsidianVault: 'notes:is-obsidian-vault',
+  openInObsidian: 'notes:open-in-obsidian',
+  noteChanged: 'notes:changed',
+  notesListChanged: 'notes:list-changed',
+  appCommand: 'app:command',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',
   mapImage: 'map:image',
   tokenImage: 'token:image',
   conditionIcon: 'condition:icon',
+  handoutImage: 'handout:image',
   ready: 'app:ready',
 } as const

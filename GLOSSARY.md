@@ -162,7 +162,7 @@ _Avoid_: Menu, popup, chooser
 ## Library
 
 **Library**:
-The DM's collection of Stat Blocks, Spells, Lair Actions and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
+The DM's collection of Stat Blocks, Spells, Lair Actions, Custom Conditions and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
 _Avoid_: Bestiary, compendium, database, monster list
 
 **Library Schema**:
@@ -198,7 +198,7 @@ Two Stat Blocks that describe the same monster: equal once their id, Source and 
 _Avoid_: Duplicate (a duplicate is a copy the DM makes on purpose), same name
 
 **Source**:
-Where a Stat Block or Spell came from, as free text on it, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks, or two Spells, are identical (ADR-0020, ADR-0021, ADR-0028). The Spell search shows it after the name when two Spells share one. The Library filters group it by the part before the first " · " (ADR-0023).
+Where a Stat Block or Spell came from, as free text on it, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks, or two Spells, are identical (ADR-0020, ADR-0021, ADR-0028). The Spell search shows it after the name when two Spells share one. The Library filters group it by the part before the first " · " (ADR-0023). A Stat Block or Lair Actions added to the Library from a Project has "Project · <the Project's name>" (ADR-0036).
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
 **Spell**:
@@ -362,8 +362,9 @@ those links. Players never see a Note unless the DM shows it as a Handout.
 _Avoid_: Page, document, entry
 
 **Notes drawer**:
-The drawer on the DM Screen that shows the Notes folder as a tree, the open Note to read or edit, and a search over Note
-names and headings that Ctrl+Space opens. A Map can pin one Note, which opens in it when the DM switches to that Map.
+The drawer on the DM Screen for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
+over the whole DM Screen, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. It sits docked at the side of the Map, or floats over the Map where the DM drags it. The open Note
+is one live view: it reads rendered and the DM edits it in place.
 _Avoid_: Notes panel, sidebar, journal
 
 **Embed**:
@@ -376,9 +377,26 @@ The card that shows a linked Note, or its section, when the DM rests the pointer
 properties (such as an item in a folder of item Notes) it shows them and the first paragraph. Never shown to players.
 _Avoid_: Tooltip, hover card
 
+**Library reference**:
+A link in a Note to a Stat Block, Spell, Lair Actions or Condition in the Library, written `[[@Name]]` (with the kind
+added when two items share a name, as in `[[@Fireball (Spell)]]`). Written `![[@Name]]` it shows the item's card in the
+Note.
+_Avoid_: Library link, mention
+
+**Note Pin**:
+A Note or image from the Notes folder placed at a spot on a Map. Only the DM sees it; the Note itself stays in the
+Notes folder. One Note can be pinned more than once.
+_Avoid_: Marker (which is for Effect Markers), bookmark
+
+**Note window**:
+The floating window on the Map showing one Note, or one Library item (a Stat Block, Spell, Lair Actions or Condition)
+that can be edited there. A Note Pin, Search all or a Library reference opens it. Several can be open at once, one per
+Note or item.
+_Avoid_: Popup, Notes drawer (which is the side pane)
+
 **Handout**:
-An image from the Notes folder, or a whole Note, that the DM shows over the Map on the Player Screen. It shows at once,
-without Send, turned like the Token Labels, as a card or filling the screen, until the DM hides it. It is never saved.
+What the players see of a Note Pin the DM shows: a card with the Note or image on the Player Screen, at its own spot
+on the Map, starting at its pin, turned like the Token Labels. It changes through Send and is saved with the Project.
 _Avoid_: Reveal (which is for Areas), share, popup
 
 **Notion import**:

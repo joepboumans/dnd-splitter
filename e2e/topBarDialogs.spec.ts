@@ -122,7 +122,7 @@ test('in the File dialog Updates is Automatic or Manual, and Check now says what
     await expect(updates.getByRole('button', { name: 'Manual' })).toHaveAttribute('aria-pressed', 'true')
     await expect(updates.getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'false')
 
-    // A build that is not packaged has nothing to update, so the check finds the running version.
+    // A build that is not packaged has nothing to update, and says so.
     await file.getByRole('button', { name: 'Check now' }).click()
-    await expect(file.getByRole('status')).toHaveText(/^Up to date \(v\d+\.\d+\.\d+\)$/)
+    await expect(file.getByRole('status')).toHaveText('Updates aren’t available in a development run')
   }))

@@ -136,6 +136,31 @@ export interface MapPixels {
   rgba: Uint8Array
 }
 
+/**
+ * Commands that change no Project: the Map pixels (a Backdrop colour sampled from them is saved with the next change), a
+ * Ping, which is never saved. Both screens update, with nothing to autosave.
+ */
+export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'setHandoutContent'])
+
+/**
+ * What a Handout shows (#319), read from the Notes folder by the DM Screen: one image (`html` null), or a Note rendered
+ * and cut down to plain formatting, whose images are `<img data-image="i">`, `i` indexing `images`. Never file paths.
+ */
+export interface HandoutContent {
+  html: string | null
+  images: Uint8Array[]
+}
+
+/** A Handout on the Player Screen: centred on (`x`, `y`), `width` Map pixels wide; its images come by id (`handoutImage`). */
+export interface HandoutView {
+  id: string
+  x: number
+  y: number
+  width: number
+  html: string | null
+  images: string[]
+}
+
 export type Command =
   | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
   | { type: 'importDd2vtt'; bytes: Uint8Array; name?: string }
@@ -148,6 +173,30 @@ export type Command =
   | { type: 'renameMap'; mapId: string; name: string }
   /** Moves a Map to `toIndex` in the Project's order of Maps. */
   | { type: 'reorderMaps'; mapId: string; toIndex: number }
+  /** Pins a Note or image (a path in the Notes folder) at a point of the open Map, DM-only (#317). Undoable. Returns its id. */
+  | { type: 'addNotePin'; path: string; x: number; y: number }
+  /** Moves a Note Pin of the open Map. Undoable. */
+  | { type: 'moveNotePin'; pinId: string; x: number; y: number }
+  /** Unpins a Note Pin of the open Map. Undoable. */
+  | { type: 'removeNotePin'; pinId: string }
+  /**
+   * A Note or folder moved in the Notes folder, deleting included (`to` in `.trash`): Note Pins at or under `from`, on
+   * every Map, follow it to `to`. Not undoable, like the move itself, and applied to the undo history too.
+   */
+  | { type: 'moveNotePins'; from: string; to: string }
+  /** Shows a Note Pin of the open Map to players as a Handout (#319), `width` Map px wide (6 Squares unless given), or resizes it. Undoable; players get it on Send. */
+  | { type: 'showHandout'; pinId: string; width?: number }
+  /** Takes a Note Pin's Handout off the Player Screen on the next Send. Undoable. */
+  | { type: 'hideHandout'; pinId: string }
+  /** Show HP and AC (#327): a shown Handout's embedded Stat Blocks add their AC and HP for players. Undoable; players get it on Send. */
+  | { type: 'setHandoutStats'; pinIds: string[]; on: boolean }
+  /** Moves a Note Pin's shown Handout to a point of the open Map (#324); the pin stays. Undoable; players get it on Send. */
+  | { type: 'moveHandout'; pinId: string; x: number; y: number }
+  /**
+   * What a Note Pin's Handout shows now, as the DM Screen read it from the Notes folder; null once its Note is gone.
+   * The next Send takes it to players; a change since the last Send is an Unsent Change. Not saved, not undoable.
+   */
+  | { type: 'setHandoutContent'; pinId: string; content: HandoutContent | null }
   /** Deletes a Map with its Tokens and Areas; the last Map stays. Deleting the shown Map takes effect on the next Send. */
   | { type: 'removeMap'; mapId: string }
   /** Makes a Map the open Map, the one the DM Screen shows and edits. Not an edit: never undone, never an Unsent Change. */
@@ -252,6 +301,8 @@ export type Command =
   | { type: 'fitPlayerViewportToMap' }
   | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize; conditionIconSize?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
+  /** Sets the Project's Notes folder (#272), an absolute path, or none. Not undoable, like the Player Display settings. */
+  | { type: 'setNotesFolder'; path: string | null }
   /**
    * A Spell was placed from the Spell search (ADR-0022): it goes first in the Project's Recent Spells, which keep the
    * ten most recent, each name once. Not an undo step.
@@ -772,6 +823,8 @@ export interface PingView {
 
 export interface PlayerScreenModel {
   map: MapInfo | null
+  /** The Handouts as last Sent (#319), drawn over everything, Fog too. */
+  handouts: HandoutView[]
   calibration: Calibration
   viewport: PlayerViewportView
   display: DisplaySettings & {
@@ -828,8 +881,21 @@ export interface MapTabView {
   inCombatCount: number
 }
 
+/** A Note or image pinned at a point of a Map (#317), in Map coordinates; only the DM sees it. */
+export interface NotePin {
+  id: string
+  /** The Note's path in the Notes folder; in `.trash` once deleted. */
+  path: string
+  x: number
+  y: number
+  /** Set while the DM shows it to players (#319): its Handout's width and middle in Map pixels, starting at the pin (#324); `stats`: Show HP and AC (#327). */
+  handout?: { width: number; x: number; y: number; stats?: true }
+}
+
 export interface DmScreenModel {
   projectName: string
+  /** The Project's Notes folder (#272), an absolute path, or null when none is picked. */
+  notesFolder: string | null
   /** The Project's Maps in order; empty before the first Map is imported. */
   maps: MapTabView[]
   /** The Map the DM Screen shows and edits (`map`), or null before the first Map is imported. */
@@ -844,6 +910,8 @@ export interface DmScreenModel {
   clearings: ClearingStroke[]
   fogEdge: FogEdge
   tokens: TokenView[]
+  /** The open Map's Note Pins (#317). */
+  notePins: NotePin[]
   effectMarkers: EffectMarkerView[]
   /** The running Pings on the open Map, each with whether players see it too (else it is drawn grey). */
   pings: (PingView & { seenByPlayers: boolean })[]
@@ -903,4 +971,6 @@ export interface UnsentChanges {
   playerViewport: boolean
   gridOverlay: boolean
   backdrop: boolean
+  /** Handouts shown, hidden, resized, moved or their Note changed (#319): one change. */
+  handouts: boolean
 }

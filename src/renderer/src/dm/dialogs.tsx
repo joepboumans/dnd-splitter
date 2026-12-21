@@ -43,8 +43,21 @@ export function Dialog({ title, onClose, children, className }: { title: string;
   )
 }
 
-/** Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms, 'other' for the optional third choice. */
-export type Ask = (question: string, confirmLabel: string, otherLabel?: string) => Promise<boolean | 'other'>
+/**
+ * Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms, 'other' for the optional third
+ * choice. The confirm button is styled as a danger, or as the primary choice when `primary` (a safe one, like Save).
+ */
+export type Ask = (question: string, confirmLabel: string, otherLabel?: string, primary?: boolean) => Promise<boolean | 'other'>
+
+/**
+ * Asks before leaving unsaved edits: Save (then go on), Leave without saving, or Cancel; true to go on. Without `save`
+ * only Leave without saving and Cancel. A save that fails (it shows its own error) or is kept back stays put.
+ */
+export async function leaveUnsaved(ask: Ask, question: string, save?: () => Promise<boolean>): Promise<boolean> {
+  if (!save) return !!(await ask(question, 'Leave without saving'))
+  const answer = await ask(question, 'Save', 'Leave without saving', true)
+  return answer === 'other' || (answer === true && save())
+}
 
 /** The DM Screen's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
 export const AskContext = createContext<Ask>(() => Promise.resolve(false))
@@ -55,7 +68,7 @@ export const useAsk = () => useContext(AskContext)
  * (#139). Enter picks the focused button; Esc or a click outside cancels; Tab stays on its buttons. It keeps the keyboard to itself while open, so the DM Screen's shortcuts are off, and gives focus back to
  * whatever had it.
  */
-export function ConfirmDialog({ question, confirmLabel, otherLabel, onAnswer }: { question: string; confirmLabel: string; otherLabel?: string; onAnswer: (ok: boolean | 'other') => void }) {
+export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onAnswer }: { question: string; confirmLabel: string; otherLabel?: string; primary?: boolean; onAnswer: (ok: boolean | 'other') => void }) {
   const confirmButton = useRef<HTMLButtonElement>(null)
   const otherButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
@@ -92,7 +105,7 @@ export function ConfirmDialog({ question, confirmLabel, otherLabel, onAnswer }: 
         <div className="modal-body">
           <p>{question}</p>
           <div className="row">
-            <button ref={confirmButton} className="danger" onClick={() => onAnswer(true)}>
+            <button ref={confirmButton} className={primary ? 'primary' : 'danger'} onClick={() => onAnswer(true)}>
               {confirmLabel}
             </button>
             {otherLabel && (
@@ -132,6 +145,8 @@ export function FileDialog({
   model,
   status,
   report,
+  switchProject,
+  onChooseNotesFolder,
   onAddMapPiece,
   onAppearance,
   onClose,
@@ -141,6 +156,9 @@ export function FileDialog({
   /** Add Map Piece (ADR-0017): another image or `.dd2vtt` onto the Map. */
   onAddMapPiece: () => Promise<DispatchResponse>
   report: (r: DispatchResponse) => DispatchResponse
+  /** Runs an action that may switch Project or Notes folder, asking first about unsaved Note edits. */
+  switchProject: (action: () => Promise<DispatchResponse>) => Promise<DispatchResponse>
+  onChooseNotesFolder: () => Promise<DispatchResponse>
   /** Opens Appearance, which lives here rather than on the Tool Rail (ADR-0033). */
   onAppearance: () => void
   onClose: () => void
@@ -150,7 +168,7 @@ export function FileDialog({
       .then(report)
       .then((r) => r.ok && onClose())
   const ask = useAsk()
-  const start = (begin: () => Promise<DispatchResponse>) => () => void startNewProject(ask, model, status, begin).then((r) => r && report(r).ok && onClose())
+  const start = (begin: () => Promise<DispatchResponse>) => () => void startNewProject(ask, model, status, () => switchProject(begin)).then((r) => r && report(r).ok && onClose())
   return (
     <Dialog title="File" onClose={onClose}>
       {model?.map && <p className="project-name">{model.projectName}</p>}
@@ -160,7 +178,7 @@ export function FileDialog({
         {saveStatusText(status)}
       </p>
       <div className="row wrap">
-        <button onClick={run(api.importMap)} title={model?.map ? 'Add a Map to this Project from an image or .dd2vtt' : 'Start a new Project from one image or .dd2vtt'}>
+        <button onClick={run(model?.maps.length ? api.importMap : () => switchProject(api.importMap))} title={model?.map ? 'Add a Map to this Project from an image or .dd2vtt' : 'Start a new Project from one image or .dd2vtt'}>
           Import Map…
         </button>
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
@@ -169,13 +187,22 @@ export function FileDialog({
         <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Player Display settings stay">
           New Project
         </button>
-        <button onClick={run(api.openProject)}>Open…</button>
+        <button onClick={run(() => switchProject(api.openProject))}>Open…</button>
         <button onClick={start(api.openSample)} title="Save this Project and open the sample: a forest ruin with its Grid set, one Area and two Goblins">
           Open sample
         </button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
         <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
           Appearance…
+        </button>
+      </div>
+      <div className="field">
+        <span>Notes folder</span>
+        <span className="muted small" title={model?.notesFolder ?? undefined}>
+          {model?.notesFolder ?? 'None'}
+        </span>
+        <button onClick={() => void onChooseNotesFolder().then((r) => !r.ok && report(r))} title="This Project's folder of Markdown Notes; an Obsidian vault works as it is. New Projects start with the last one picked">
+          Choose…
         </button>
       </div>
       <div className="field">
@@ -208,9 +235,11 @@ function CheckNow() {
     setFound(
       result.found === 'failed'
         ? 'Couldn’t check. Are you online?'
-        : result.found === 'downloading'
-          ? `Downloading v${result.version}…`
-          : `Up to date${result.version ? ` (v${result.version})` : ''}`,
+        : result.found === 'unavailable'
+          ? 'Updates aren’t available in a development run'
+          : result.found === 'downloading'
+            ? `Downloading v${result.version}…`
+            : `Up to date${result.version ? ` (v${result.version})` : ''}`,
     )
   }
   return (
