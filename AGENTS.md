@@ -12,6 +12,7 @@ that was, whether its check passed, and the next step with its skill. Claude Cod
 | Domain words and past decisions | [`docs/agents/domain.md`](docs/agents/domain.md) → `GLOSSARY.md`, `docs/adr/` |
 | GitHub issue commands | [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md) |
 | Triage label names | [`docs/agents/triage-labels.md`](docs/agents/triage-labels.md) |
+| What a noun is, and what a change to it hits | [`docs/map/AGENTS.md`](docs/map/AGENTS.md) |
 | How the system fits together | [`docs/architecture/README.md`](docs/architecture/README.md) |
 | Library file format | [`docs/library-schema.md`](docs/library-schema.md) |
 | Building and running the app | [`README.md`](README.md), Development |
