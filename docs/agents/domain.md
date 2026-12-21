@@ -4,39 +4,10 @@ How the engineering skills should read this repo's domain documentation when exp
 
 ## Before exploring, read these
 
-- `GLOSSARY.md` at the repo root: its Screens section, then the sections for the area you're working in (Map, Visibility, Tokens, Library, Effects, Combat). Or
-- `GLOSSARY-MAP.md` at the repo root if it exists. It points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
-- `docs/adr/`. Read the ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
+- `GLOSSARY.md` at the repo root: its Screens section, then the sections for the area you're working in (Map, Visibility, Tokens, Library, Effects, Combat, Notes).
+- `docs/adr/`. Read the ADRs that touch the area you're about to work in.
 
-If any of these files don't exist, proceed silently. Don't flag their absence, and don't suggest creating them upfront. The `/domain-modeling` skill creates them when a term or decision gets resolved. `/grill-with-docs` and `/improve-codebase-architecture` call that skill.
-
-## File structure
-
-Single-context repo (most repos):
-
-```
-/
-├── GLOSSARY.md
-├── docs/adr/
-│   ├── 0001-event-sourced-orders.md
-│   └── 0002-postgres-for-write-model.md
-└── src/
-```
-
-Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
-
-```
-/
-├── GLOSSARY-MAP.md
-├── docs/adr/                          ← system-wide decisions
-└── src/
-    ├── ordering/
-    │   ├── GLOSSARY.md
-    │   └── docs/adr/                  ← context-specific decisions
-    └── billing/
-        ├── GLOSSARY.md
-        └── docs/adr/
-```
+The `/domain-modeling` skill adds terms and decisions as they get resolved.
 
 ## Use the glossary's vocabulary
 
