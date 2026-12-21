@@ -26,4 +26,4 @@ No checkboxes in the UI. For an on/off setting, use a `<button className="toggle
 
 ### Tests
 
-A pre-commit hook (`.githooks/`, set up by `npm install`) runs lint, typecheck and unit tests. Run e2e with `npm run test:e2e:hidden` (append spec files to narrow it): it draws on a hidden X screen, so it never takes the DM's focus. In a worktree, link the main checkout's `node_modules` first.
+A pre-commit hook (`.githooks/`, set up by `npm install`) runs lint, typecheck and unit tests; in a worktree, link the main checkout's `node_modules` first. Before running or writing e2e tests, read `docs/agents/e2e.md`: how to run them hidden, and the looks every UI test asserts.
