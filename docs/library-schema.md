@@ -41,7 +41,7 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | --- | --- | --- |
 | `schemaVersion` | yes | Always `1` for now. A file with a higher number was made by a newer DnD Splitter and is not read. |
 | `statBlocks` | yes | The list of Stat Blocks. |
-| `id` | yes | Unique within the Library. Names the stored image, `images/<id>.webp`. |
+| `id` | yes | Unique within the Library. Names the stored image, `images/<id>.webp`, with any character other than a letter, digit, `-` or `_` made `_`. |
 | `name` | yes | Shown in the Library list and as the Stat Block's title. |
 | `size` | yes | `tiny`, `small`, `medium`, `large`, `huge` or `gargantuan`. |
 | `type` | no | The rest of the line under the name, such as `"undead, lawful evil"`. |
@@ -139,7 +139,7 @@ without `lairActions` has none. For example:
 | --- | --- | --- |
 | `id` | yes | Unique among the Library's Lair Actions. The app makes one from the name, such as `haunted-crypt`. |
 | `name` | yes | Heads the actions in the Lair once added. |
-| `actions` | yes | A list of `{ "name", "text" }`, in the order the Lair lists them; each needs a `name`. |
+| `actions` | yes | A list of `{ "name", "text" }`, in the order the Lair lists them; each needs a `name` and a `text`. |
 
 They were added without a schema version change; other fields are kept when the app rewrites the file. Add to Lair
 copies the actions into the Project, headed by the name, so editing or deleting them later never changes a Project.
@@ -193,7 +193,7 @@ again.
 ## Errors
 
 A Stat Block with a missing or wrong field is skipped and listed under the panel's "skipped" note with the reason.
-The other Stat Blocks still load. A bad Spell, Feature Template or Lair Actions entry is skipped the same way. A Feature whose `template` is wrong is kept as plain text, without the template, and listed under the same note. A `spells` field that is not a list, or a file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
+The other Stat Blocks still load. A bad Spell, Feature Template or Lair Actions entry is skipped the same way, as are Lair Actions whose `id` another list already has. A `featureTemplates` or `lairActions` field that is not a list is listed once under the same note, and the rest loads; a `customConditions` field that is not a list reads as none. A Feature whose `template` is wrong is kept as plain text, without the template, and listed under the same note. A `spells` field that is not a list, or a file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
 instead of the list.
 
 ## Import and export

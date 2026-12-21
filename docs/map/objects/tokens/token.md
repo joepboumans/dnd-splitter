@@ -1,0 +1,63 @@
+---
+type: object
+cluster: tokens
+universe: live
+status: verified: 2026-12-21 2a4e3f7
+title: Token
+entity: src/core/session/tokens.ts
+description: "A monster or NPC on the Map, with Label, Image and Path (ADR-0010, 0026)."
+---
+
+# Token
+
+A monster or NPC on a Map (`Token`), placed from a Library Stat Block. PCs are not Tokens.
+
+## Why this shape
+
+A Token carries its own copy of the Stat Block it was placed with (`statBlockCopyId`), so later Library edits never
+change a monster already on the Map. Stat Block copies and Token Images live on Session outside `PrepState`, so undo
+never copies image bytes or loses a copy. Tokens change for players only on Send (ADR-0010). A Path is an Unsent
+Change: on Send, players see the Token travel it once, then it is cleared (ADR-0026).
+
+## Shape
+
+- `Token`: `statBlockId`, `statBlockCopyId`, `number` (Goblin 1, 2), `name`, `label` (initials + number, `tokenLabel`),
+  `colour`, `size`, `centre` (Map pixels), `imageId`, `hiddenFromPlayers`, `healthHidden`, `path`.
+- Commands in `applyTokens`: `addToken` (joins a running Combat at once, marked new, ADR-0015), `moveToken` (drops
+  the Path), `moveTokenAlongPath`, `nudge`, `updateToken`, `removeToken` (drops its Combatant and HP).
+- Size and snapping: `tokenSquares`, `snapTokenCentre`, `isOnGrid`; movement in feet with the 5-10-5 rule
+  (`src/core/movement.ts`).
+- Visible to players when part of its circle is clear of Fog (`tokenClearOfFog`, ADR-0016); touching an edge is not.
+- Token Image: at most 512 px WebP, one per Stat Block however many Tokens share it (ADR-0012).
+
+Citations: `src/core/session/state.ts:40`, `:314`; `src/core/session/tokens.ts:28`, `:41`, `:59`, `:76`, `:122`,
+`:192`, `:204`; `src/core/tokens.ts:12`, `:20`, `:34`, `:51`; `src/core/movement.ts:1`; `src/core/session/index.ts:280`,
+`:1069`.
+
+## Connected to
+
+- **owns:** its Path, Label, Token Image reference.
+- **owned-by:** [Map](../project/map.md) (`tokens`; HP in `tokenHp`).
+- **joins:** a [Stat Block](../library/stat-block.md) copy; a monster [Combatant](../combat/combat-and-combatant.md);
+  [Health and Wounds](../combat/health-and-wounds.md).
+- **looks-like-but-is-not:** a PC (`Pc`, a name and colour only); an [Effect Marker](../effects/effect-marker.md).
+
+## If you change this
+
+- **Hits:** `playerTokenView` / `sentTokenView`, `SentState.tokens` and `tokenIds` in
+  [Unsent Changes](../screens/unsent-changes.md), Revert's `revertedTokens`, Combat (`src/core/session/combat.ts`),
+  `src/renderer/src/render/tokens.ts`, [Project file](../project/project-file.md) (`token-images/`, `statBlocks`),
+  `e2e/tokens.spec.ts`, `e2e/tokenPaths.spec.ts`.
+- **Does not hit:** the Library: placing copies from it, nothing writes back.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | places, drags, nudges, plans Paths; Stack picker on overlaps |
+| Player Screen | sees Tokens as last Sent, travelling their Path |
+
+## See
+
+- Source: [`src/core/session/tokens.ts`](../../../../src/core/session/tokens.ts)
+- As built: [ADR-0010](../../../adr/0010-tokens-change-only-on-send.md), [ADR-0026](../../../adr/0026-tokens-travel-their-path-on-send.md)

@@ -1,29 +1,27 @@
-## Agent skills
+# DnD Splitter: agent entry
 
-### Issue tracker
+An Electron app that splits a D&D battle map into a DM Screen and a Player Screen. This file only routes; the
+content lives in the files it points at, with two deliberate exceptions below.
 
-Issues are tracked in GitHub Issues on joepboumans/dnd-splitter (via `gh`). See `docs/agents/issue-tracker.md`.
+- When a workflow skill finishes, say which step of `CONTEXT.md` that was, whether its check passed, and the next
+  step with its skill. This rule lives here, not in `CONTEXT.md`, because only this file is loaded every session.
+- The root `CONTEXT.md` is the issue-to-PR workflow, not a legacy glossary: never rename it to `GLOSSARY.md`
+  (`/setup-matt-pocock-skills` offers to). Domain words live in `GLOSSARY.md`.
 
-### Triage labels
+Claude Code reads this file directly, so there is no `CLAUDE.md` pointer.
 
-Default vocabulary: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+| For | Read |
+|---|---|
+| Any change, from issue to merged PR | [`CONTEXT.md`](CONTEXT.md): the six steps, their skills and checks |
+| Rules every code change follows | [`docs/agents/conventions.md`](docs/agents/conventions.md) |
+| Running or writing e2e tests | [`docs/agents/e2e.md`](docs/agents/e2e.md) |
+| Domain words and past decisions | [`docs/agents/domain.md`](docs/agents/domain.md) → `GLOSSARY.md`, `docs/adr/` |
+| GitHub issue commands | [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md) |
+| Triage label names | [`docs/agents/triage-labels.md`](docs/agents/triage-labels.md) |
+| What a noun is, and what a change to it hits | [`docs/map/AGENTS.md`](docs/map/AGENTS.md) |
+| How the system fits together | [`docs/architecture/README.md`](docs/architecture/README.md) |
+| Library file format | [`docs/library-schema.md`](docs/library-schema.md) |
+| Building and running the app | [`README.md`](README.md), Development |
 
-### Domain docs
-
-This repo has a single context, with one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
-
-### Keyboard shortcuts and mouse controls
-
-When you add or change a DM Screen shortcut or mouse control, update the help overlay's list next to the keyboard handler in the same change. Tool keys and hints come from `RAIL_GROUPS` and need no extra edit.
-
-### Architecture diagrams
-
-`docs/architecture/README.md` holds the hand-kept diagrams of the system's shape. When a change alters that shape, update the matching diagram there in the same change. Shape changes are: a module or process added or removed, an IPC channel added, removed or renamed, a change in which modules import which, or a change to the send-vs-live flow. To see the current import graph, run `npm run arch:module`.
-
-### UI controls
-
-No checkboxes in the UI. For an on/off setting, use a `<button className="toggle">` with `aria-pressed`. When both states deserve a name, use a `.segmented` group of `aria-pressed` buttons. To pick items from a list, use an icon tick: a `toggle icon` button showing Check/Square. See #229.
-
-### Tests
-
-A pre-commit hook (`.githooks/`, set up by `npm install`) runs lint, typecheck and unit tests; in a worktree, link the main checkout's `node_modules` first. Before running or writing e2e tests, read `docs/agents/e2e.md`: how to run them hidden, and the looks every UI test asserts.
+Skills live in `.claude/skills/` (see its `README.md`). Code lives in `src/` (`core`, `main`, `preload`, `renderer`,
+`shared`); e2e specs in `e2e/`; dev scripts in `scripts/`.
