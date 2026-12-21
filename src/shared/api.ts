@@ -73,6 +73,8 @@ export interface AppStatus {
   tourSeen: boolean
   /** Whether the app checks for a newer version at start (#281); the same for every Project. */
   checkForUpdates: boolean
+  /** Whether Effect Markers animate, on both screens (#285); the same for every Project. */
+  animations: boolean
   /** The newer version downloaded and waiting to install on quit, or null. */
   updateReady: string | null
 }
@@ -214,6 +216,8 @@ export interface DndSplitterApi {
   /** Types the Player Display's resolution for Table Scale; null goes back to the detected one. */
   setResolutionOverride(resolution: Resolution | null): Promise<void>
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
+  /** Turns the Effect Markers' animations on or off, on both screens at once, on this computer. */
+  setAnimations(on: boolean): Promise<void>
   /** Remembers how wide the DM dragged a panel, clamped to about 280-700 px, for every Project. */
   setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
   /** Remembers whether the Notes drawer is docked or floating, and where it floats, for every Project. */
@@ -320,8 +324,8 @@ export interface DndSplitterApi {
   /** An image of a Handout players see (#319), by the id the Player Screen model names. */
   handoutImage(imageId: string): Promise<BytesResponse>
   // Player Screen
-  /** Null means black: nothing has been Sent yet. */
-  onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
+  /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). */
+  onPlayerModel(listener: (model: PlayerScreenModel | null, animations: boolean) => void): () => void
   /** Asks the main process to send the current models again. */
   ready(): void
 }
@@ -341,6 +345,7 @@ export const IPC = {
   identifyDisplays: 'dm:identify-displays',
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',
+  setAnimations: 'dm:set-animations',
   setPanelWidth: 'dm:set-panel-width',
   setNotesPane: 'dm:set-notes-pane',
   appearance: 'dm:appearance',

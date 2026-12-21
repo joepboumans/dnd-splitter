@@ -119,7 +119,7 @@ function broadcast() {
 
 function sendPlayerModel() {
   if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.webContents.send(IPC.playerModel, session.playerModel())
+    playerWindow.webContents.send(IPC.playerModel, session.playerModel(), settings.animations)
   }
 }
 
@@ -150,6 +150,7 @@ function status(): AppStatus {
     appearance: settings.appearance,
     tourSeen: settings.tourSeen,
     checkForUpdates: settings.checkForUpdates,
+    animations: settings.animations,
     updateReady: updates.readyVersion,
   }
 }
@@ -528,6 +529,13 @@ function registerIpc() {
   ipcMain.handle(IPC.setDiagonalUnit, (_event, unit: Settings['diagonalUnit']) => {
     settings.diagonalUnit = unit === 'cm' ? 'cm' : 'in'
     writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
+
+  ipcMain.handle(IPC.setAnimations, (_event, on: unknown) => {
+    settings.animations = on === true
+    writeSettings(settingsPath(), settings)
+    sendPlayerModel()
     sendStatus()
   })
 

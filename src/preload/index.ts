@@ -1,8 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type DndSplitterApi } from '../shared/api'
 
-function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
-  const handler = (_event: unknown, value: T) => listener(value)
+function subscribe<T extends unknown[]>(channel: string, listener: (...values: T) => void): () => void {
+  const handler = (_event: unknown, ...values: T) => listener(...values)
   ipcRenderer.on(channel, handler)
   return () => ipcRenderer.removeListener(channel, handler)
 }
@@ -22,6 +22,7 @@ const api: DndSplitterApi = {
   identifyDisplays: () => ipcRenderer.invoke(IPC.identifyDisplays),
   setResolutionOverride: (resolution) => ipcRenderer.invoke(IPC.setResolutionOverride, resolution),
   setDiagonalUnit: (unit) => ipcRenderer.invoke(IPC.setDiagonalUnit, unit),
+  setAnimations: (on) => ipcRenderer.invoke(IPC.setAnimations, on),
   setPanelWidth: (panel, width) => ipcRenderer.invoke(IPC.setPanelWidth, panel, width),
   setNotesPane: (pane) => ipcRenderer.invoke(IPC.setNotesPane, pane),
   // Synchronous on purpose: the Theme must be on the page before its first paint.

@@ -45,7 +45,7 @@ flowchart LR
 
   subgraph local["Local storage (userData and chosen folders)"]
     projectFiles["Project files<br/>.dndsplit: one or more Maps (Areas, Tokens,<br/>each Map's last Send), Combat, PCs,<br/>no Undo history"]
-    settings["settings.json<br/>last Project, Player Display,<br/>panel widths, Library folder,<br/>last Notes folder"]
+    settings["settings.json<br/>last Project, Player Display,<br/>panel widths, Library folder,<br/>last Notes folder, Animations"]
     libraryFolder["Library folder<br/>library.json + images/"]
     notesFolder["Notes folder<br/>Markdown Notes, images<br/>(an Obsidian vault works)"]
     importFiles["Files the DM imports<br/>map images, .dd2vtt,<br/>5etools, Open5e, Improved Initiative"]
@@ -122,7 +122,7 @@ flowchart TB
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers, Grid, Condition Icons,<br/>Wounds, Pings, Concentration ring,<br/>Handout card and HTML sanitizer"]
+    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers and their Marker Textures,<br/>Grid, Condition Icons, Wounds, Pings, Concentration ring,<br/>Handout card and HTML sanitizer"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
@@ -260,6 +260,8 @@ flowchart LR
   note -.-> handlers
   themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
   themeNote -.-> handlers
+  animationsNote["Animations (#285): dm:set-animations is a device setting in settings.json,<br/>outside the Session. It comes back in app:status for the DM Screen, and goes with<br/>every model:player as its second value, so the Player Screen follows without Send."]
+  animationsNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
   notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:open-file, notes:move, notes:trash, notes:watch (every open Note: the drawer's and the Note windows', and every file a shown Handout read),<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched Note's new text.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Notes drawer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:open-file hands a file inside the Notes folder to shell.openPath.<br/>dm:set-notes-pane (#299) keeps the Notes drawer docked or floating, and where it floats,<br/>as a device setting in settings.json; it comes back in app:status."]
@@ -298,12 +300,12 @@ The three pushes:
 | --- | --- | --- |
 | `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
 | `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; the Handouts come with the last Send; `null` means black. | Player Screen via `model:player`. |
-| `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
+| `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
 
 ### Send vs live
 
 The central rule: the Player Screen follows the last Send (ADR-0006), except Effect Markers (ADR-0008), Combat
-(ADR-0013), Pings and the physical display settings, which are live. Players see one Map, the shown Map: the one last
+(ADR-0013), Pings, the Animations switch (#285) and the physical display settings, which are live. Players see one Map, the shown Map: the one last
 Sent. The DM edits the open Map, which may be another (ADR-0029); then players see no Pings.
 
 ```mermaid
@@ -723,7 +725,8 @@ Pixi layers both screens compose: Map Pieces, Fog, Grid, Tokens, Effect Markers,
 helpers. No UI state, tools or commands. A Token's Wounds are baked from art bundled with the app
 (`src/renderer/src/assets/wounds/`), not fetched over IPC. The built-in Condition Icons (`conditionIcons.ts`, art in
 `src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and the Turn Order Strip; uploaded
-ones load over IPC like Token Images.
+ones load over IPC like Token Images. `drawMarkers` grows a newly placed Effect Marker in and, for one with a Marker
+Texture, draws the texture on a band along its outline (`markerTextures.ts`, on the geometry of `markerBand.ts`).
 
 - **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `drawMarkers`, `drawGrid`,
   `InverseRegion`, `grownExtent`.

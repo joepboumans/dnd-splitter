@@ -1,3 +1,4 @@
+import type { DamageType } from './areaEffects'
 import type { HealthDescription, Hp } from './combat'
 import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
@@ -92,6 +93,9 @@ export interface EffectMarkerInput {
    * marked Concentrating with the label as the spell, for `rounds` Rounds if set, replacing any mark it had. Not stored.
    */
   concentration?: { tokenId: string; rounds?: number }
+  /** The Spell it was placed from and the damage it deals, which pick its Marker Texture (#285). */
+  spellId?: string
+  damageType?: DamageType
 }
 
 /**
@@ -103,7 +107,7 @@ export type EffectDuration = 'instantaneous' | (Pick<TurnDuration, 'rounds'> & P
 /** When an Effect Marker placed in Combat is removed; `instantaneous` ones go without a notice. */
 export type EffectMarkerExpiry = TurnBoundary & { instantaneous?: true }
 
-export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind' | 'concentration'>>
+export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind' | 'concentration' | 'spellId' | 'damageType'>>
 
 /**
  * An Effect Marker the DM is still dragging: either a new one being dragged out, or changes to an existing one
@@ -491,6 +495,11 @@ export interface EffectMarkerView {
   hiddenFromPlayers: boolean
   /** Set when it ends with a turn in Combat (ADR-0013). */
   expiry?: EffectMarkerExpiry
+  /** The wall-clock time in ms (`Date.now()`) it was placed, for it to grow in; unset for one the Project was opened with. */
+  placedAt?: number
+  /** What picks its Marker Texture: see `EffectMarkerInput.spellId`. */
+  spellId?: string
+  damageType?: DamageType
   /** Sphere only: radius in Map pixels. */
   radiusPx?: number
   /** Outline in Map pixels (cone, line, cube; a sphere gets a circle via radiusPx). */

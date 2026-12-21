@@ -402,6 +402,17 @@ export function PlayerScreenDialog({
         onCommit={setIconSize}
       />
       <div className="field">
+        <span>Effect Markers</span>
+        <button
+          className="toggle"
+          aria-pressed={status?.animations ?? true}
+          title="Effect Markers grow in when placed, and their outline moves like their damage: fire flickers, lightning jumps. Both screens follow at once, without Send."
+          onClick={() => void api.setAnimations(!(status?.animations ?? true))}
+        >
+          Animations
+        </button>
+      </div>
+      <div className="field">
         <span>Grid</span>
         {(
           [

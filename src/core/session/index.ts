@@ -297,6 +297,8 @@ export class Session {
   private forgottenIcons = new Set<string>()
   /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
   private recentSpells: string[] = []
+  /** When each Effect Marker was placed, by id, for it to grow in (#285): never undone or saved. */
+  private readonly placedAt = new Map<string, number>()
   /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
   private readonly pings: PingList
   /** What each shown Note Pin's Handout shows now, and the Handouts' image bytes (#319). */
@@ -921,7 +923,11 @@ export class Session {
       case 'fogEverything':
       case 'setFogEdge':
         return applyAreas(this.ctx, command)
-      case 'addEffectMarker':
+      case 'addEffectMarker': {
+        const result = applyMarkers(this.ctx, command)
+        this.placedAt.set(result.createdId!, this.now())
+        return result
+      }
       case 'updateEffectMarker':
       case 'removeEffectMarker':
       case 'showInProgressEffectMarker':
@@ -1524,7 +1530,8 @@ export class Session {
   }
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
-    return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}) }
+    const placedAt = this.placedAt.get(m.id)
+    return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}), ...(placedAt !== undefined ? { placedAt } : {}) }
   }
 
   private newId(prefix: string): string {

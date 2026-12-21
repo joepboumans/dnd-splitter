@@ -572,6 +572,7 @@ export function App() {
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
   useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
+  useEffect(() => viewRef.current?.setAnimations(status?.animations ?? true), [status?.animations])
   // Leaving the Place Area tool drops the picked area.
   useEffect(() => {
     if (tool !== 'area') setPlacingEffect(null)

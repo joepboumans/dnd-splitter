@@ -26,6 +26,37 @@ export function effectOutline(kind: EffectKind, origin: Point, sizePx: number, w
   }
 }
 
+/** How long a newly placed Effect Marker takes to grow to full size, in ms (#285). */
+export const MARKER_GROW_MS = 1000
+
+/** How much of its full size an Effect Marker has at the clock time `now`, 0 to 1, easing out. */
+export function growthOf({ placedAt }: Pick<EffectMarkerView, 'placedAt'>, now: number): number {
+  if (placedAt === undefined) return 1
+  const left = 1 - Math.min(1, Math.max(0, (now - placedAt) / MARKER_GROW_MS))
+  return 1 - left ** 3
+}
+
+/**
+ * An Effect Marker at `u` (0 to 1) of its full size: a sphere and a cube grow from their middle, a cone from its tip,
+ * and a line lengthens from its Origin at full width.
+ */
+export function grownMarker(marker: EffectMarkerView, u: number): EffectMarkerView {
+  const { kind, outline, radiusPx } = marker
+  const towards = (from: Point, to: Point): Point => ({ x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u })
+  switch (kind) {
+    case 'sphere':
+      return { ...marker, radiusPx: (radiusPx ?? 0) * u }
+    case 'cone':
+      return { ...marker, outline: outline.map((p) => towards(outline[0], p)) }
+    case 'line':
+      return { ...marker, outline: [outline[0], towards(outline[0], outline[1]), towards(outline[3], outline[2]), outline[3]] }
+    case 'cube': {
+      const middle = { x: (outline[0].x + outline[2].x) / 2, y: (outline[0].y + outline[2].y) / 2 }
+      return { ...marker, outline: outline.map((p) => towards(middle, p)) }
+    }
+  }
+}
+
 /** An Effect Marker's own fields: everything in its view except what is drawn from them. */
 export type EffectMarkerFields = Omit<EffectMarkerView, 'radiusPx' | 'outline'>
 
@@ -35,7 +66,7 @@ export type EffectMarkerFields = Omit<EffectMarkerView, 'radiusPx' | 'outline'>
  * for the DM Screen's mid-drag preview alike.
  */
 export function effectMarkerView(marker: EffectMarkerFields, pixelsPerSquare: number): EffectMarkerView {
-  const { id, kind, origin, sizeFt, widthFt, rotation, colour, label, hiddenFromPlayers } = marker
+  const { id, kind, origin, sizeFt, widthFt, rotation, colour, label, hiddenFromPlayers, spellId, damageType } = marker
   const perFoot = pxPerFoot(pixelsPerSquare)
   const sizePx = sizeFt * perFoot
   return {
@@ -48,6 +79,8 @@ export function effectMarkerView(marker: EffectMarkerFields, pixelsPerSquare: nu
     colour,
     label,
     hiddenFromPlayers,
+    ...(spellId ? { spellId } : {}),
+    ...(damageType ? { damageType } : {}),
     ...(kind === 'sphere' ? { radiusPx: sizePx } : {}),
     outline: effectOutline(kind, origin, sizePx, widthFt * perFoot, rotation),
   }

@@ -502,7 +502,7 @@ describe('Place Area', () => {
     tool.click!(at(310, 290))
     await settle()
 
-    const shape = { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20, rotation: 0, colour: '#e8452c', label: 'Fireball' }
+    const shape = { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20, rotation: 0, colour: '#e8452c', label: 'Fireball', damageType: 'fire' }
     expect(sent).toEqual([
       // Its duration only counts once it is placed.
       { type: 'showInProgressEffectMarker', inProgress: { marker: shape } },

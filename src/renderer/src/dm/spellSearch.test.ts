@@ -68,7 +68,7 @@ describe('placing a Spell from the Spell search', () => {
 
   it('places the Spell as an area from the caster, remembering the Effect Marker tool it came from', () => {
     expect(pickSpell(burningHands, 'token-mage', 'cone')).toEqual({
-      effect: { label: 'Burning Hands', kind: 'cone', sizeFt: 15, colour: damageColour('fire'), damageType: 'fire', durationRounds: null },
+      effect: { label: 'Burning Hands', kind: 'cone', sizeFt: 15, colour: damageColour('fire'), damageType: 'fire', spellId: burningHands.id, durationRounds: null },
       casterTokenId: 'token-mage',
       spell: { name: 'Burning Hands', returnTo: 'cone' },
     })

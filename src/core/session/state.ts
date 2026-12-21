@@ -1,4 +1,5 @@
 // The Project state Session keeps, shared by its area files (ADR-0034).
+import type { DamageType } from '../areaEffects'
 import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, NotePin, Point, Rotation, ShapeInput } from '../types'
 import type { Combat, Hp } from '../combat'
 import type { CreatureSize, StatBlock } from '../library'
@@ -34,6 +35,9 @@ export interface EffectMarker {
   expiry?: EffectMarkerExpiry
   /** The Token whose spell or feature placed it, when its duration named one: offered for removal when its Concentrating ends. */
   casterTokenId?: string
+  /** The Spell it was placed from and the damage it deals (#285); saved Projects from before have neither. */
+  spellId?: string
+  damageType?: DamageType
 }
 
 /** A monster or NPC on the Map (ADR-0010). */

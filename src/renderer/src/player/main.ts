@@ -62,6 +62,9 @@ async function start() {
 
   let model: PlayerScreenModel | null = null
   let extent: Rect | null = null
+  let animations = true
+  /** Whether an Effect Marker was still growing in when last drawn (#285). */
+  let markersGrowing = false
   // After a Send the Player Viewport eases to its new place (ADR 0006); Effect Markers fade as they come and go,
   // live (ADR 0008).
   const viewport = new ViewportTransition()
@@ -107,9 +110,10 @@ async function start() {
   /** Rebuilds the Effect Markers, one child per marker so each can fade on its own. */
   function drawFadingMarkers() {
     for (const child of markers.removeChildren()) child.destroy({ children: true })
+    markersGrowing = false
     for (const { marker } of fades.shown()) {
       const layer = new Container()
-      drawMarkers(layer, [marker], model?.calibration.pixelsPerSquare ?? 0)
+      if (drawMarkers(layer, [marker], model?.calibration.pixelsPerSquare ?? 0, { animations })) markersGrowing = true
       markers.addChild(layer)
     }
     setMarkerAlphas()
@@ -185,7 +189,8 @@ async function start() {
     layout()
   }
 
-  api.onPlayerModel((next) => {
+  api.onPlayerModel((next, animate) => {
+    animations = animate
     receive(next)
     render()
   })
@@ -201,13 +206,11 @@ async function start() {
     }
     // One more frame after the last Ping ends clears it away.
     if (pings.running(Date.now()) || window.__playerPingsDrawn?.length) drawPings(tokenCentres())
-    if (fades.running) {
-      const count = fades.shown().length
-      fades.tick(ticker.deltaMS)
-      // A marker finished fading out: drop it, else just update opacities.
-      if (fades.shown().length !== count) drawFadingMarkers()
-      else setMarkerAlphas()
-    }
+    const count = fades.shown().length
+    fades.tick(ticker.deltaMS)
+    // A marker is growing in, or finished fading out: draw them again, else just update opacities.
+    if (markersGrowing || fades.shown().length !== count) drawFadingMarkers()
+    else setMarkerAlphas()
     fog.tick(ticker.deltaMS)
   })
   window.addEventListener('resize', () => {
