@@ -2,10 +2,54 @@
 type: object
 cluster: screens
 universe: live
-status: stub
+status: verified: 2026-12-21 411320d
 title: DM Screen
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
 ---
 
 # DM Screen
+
+The DM's window: the whole Open Map, the tool rail, panels and drawers (`App` in `src/renderer/src/dm/App.tsx`,
+loaded from `dm.html`).
+
+## Why this shape
+
+It holds no Project state of its own. It sends Commands over IPC and draws the `DmScreenModel` that main broadcasts
+after each one, so a crash or reload loses nothing. Only drag previews are local, and they use the same `grid.ts`
+as Session so they match what is stored. No top bar (ADR-0033): tools sit on the rail.
+
+## Shape
+
+- `App` holds the model (`useState<DmScreenModel>`) and subscribes with `api.onDmModel`.
+- Keyboard handler in `App.tsx`; its help overlay list is `src/renderer/src/dm/help.ts`.
+- Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`.
+- Theme applied from settings (`applyTheme`).
+
+Citations: `src/renderer/src/dm/App.tsx:275`, `:278`, `:546`, `:825`; `src/renderer/src/dm/tools/rail.ts:40`;
+`src/core/types.ts:895`.
+
+## Connected to
+
+- **owns:** panels, drawers, tools, local drag previews.
+- **owned-by:** main (the DM window).
+- **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:194`); [Theme](theme.md).
+- **looks-like-but-is-not:** the [Player Screen](player-screen.md), which draws from a different model.
+
+## If you change this
+
+- **Hits:** `help.ts` when a shortcut or mouse control changes (rule in `docs/agents/conventions.md`), e2e specs
+  for the screen touched, `docs/architecture/README.md` if a new IPC channel is added.
+- **Does not hit:** Session or the saved file, unless a new Command is added.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM | uses it |
+| e2e (`e2e/*.spec.ts`) | drives it |
+
+## See
+
+- Source: `src/renderer/src/dm/App.tsx`
+- As built: [ADR-0033](../../../adr/0033-a-dm-screen-without-a-top-bar.md)
