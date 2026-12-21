@@ -1,6 +1,6 @@
 import { EditorView, closeHoverTooltips, hasHoverTooltips } from '@codemirror/view'
 import { ArrowLeft, ArrowRight, GripHorizontal, PanelRight, Pencil, Save, X } from 'lucide-react'
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
 import { spellCatalogue } from '../../../core/areaEffects'
 import { libraryEntries } from '../../../core/libraryRefs'
 import { isImagePath } from '../../../core/noteLinks'
@@ -67,6 +67,14 @@ export function useNoteWindows(ask: Ask) {
     [closeWhere],
   )
   return { windows, setWindows, dirty, leave, closeNote, closeItem }
+}
+
+/** Focus moves into a Note window when it opens or comes to the front (Map Pin, Search all), so Esc reaches it. */
+function useFocusOnTop(box: RefObject<HTMLElement | null>, z: number) {
+  useEffect(() => {
+    const el = box.current
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
+  }, [box, z])
 }
 
 /** Moves a Note window by its header, from a pointer down there. */
@@ -179,11 +187,13 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   const historyInput = useHistoryInput(box, navigate)
   const name = noteName(current)
   const onEditorFocus = useLastNoteEditor(save)
+  useFocusOnTop(box, win.z)
 
   return (
     <section
       ref={box}
       className="note-window"
+      tabIndex={-1}
       role="dialog"
       aria-label={`Note window ${name}`}
       style={{ left: win.at.x, top: win.at.y, zIndex: win.z }}
@@ -294,6 +304,8 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
   }
   const name = entry?.name ?? item.id
   const edit = () => setEditing(true)
+  const itemBox = useRef<HTMLElement>(null)
+  useFocusOnTop(itemBox, win.z)
 
   let body: ReactNode = <p className="muted small">Not in the Library any more.</p>
   if (library && entry?.kind === 'Stat Block') {
@@ -342,7 +354,9 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
 
   return (
     <section
+      ref={itemBox}
       className="note-window"
+      tabIndex={-1}
       role="dialog"
       aria-label={`Note window ${name}`}
       style={{ left: win.at.x, top: win.at.y, zIndex: win.z }}

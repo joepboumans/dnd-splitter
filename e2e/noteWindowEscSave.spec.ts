@@ -148,3 +148,43 @@ test('leaving a Note with unsaved edits offers Save first: it saves and goes on,
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('a Note window opened from a Note Pin or Search all has focus, so Esc closes it at once; an image window too', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-window-focus-e2e-'))
+  try {
+    await withApp(async (_app, dm) => {
+      await setUp(dm, folder)
+      writeFileSync(join(folder, 'Fire.png'), Buffer.from(solidPng(40, 40, [200, 100, 30])))
+      await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Fire.png', x: 300, y: 200 }))
+      const windows = dm.getByRole('dialog', { name: /^Note window / })
+
+      // From a pin: Esc with no click inside.
+      await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
+      await expect(windows).toHaveCount(1)
+      await dm.keyboard.press('Escape')
+      await expect(windows).toHaveCount(0)
+
+      // An image from its pin: Esc, then again after clicking the picture.
+      await dm.getByRole('button', { name: 'Note Pin Fire.png' }).click()
+      await expect(windows).toHaveCount(1)
+      await dm.keyboard.press('Escape')
+      await expect(windows).toHaveCount(0)
+      await dm.getByRole('button', { name: 'Note Pin Fire.png' }).click()
+      await dm.getByRole('dialog', { name: 'Note window Fire.png' }).locator('img').click()
+      await dm.keyboard.press('Escape')
+      await expect(windows).toHaveCount(0)
+
+      // From Search all.
+      await dm.keyboard.press('Control+Space')
+      const search = dm.getByRole('dialog', { name: 'Search all', exact: true })
+      await search.getByRole('combobox', { name: 'Search Notes and the Library' }).fill('Lila')
+      await expect(search.getByRole('option').first()).toContainText('Lila')
+      await dm.keyboard.press('Enter')
+      await expect(dm.getByRole('dialog', { name: 'Note window Lila' })).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(windows).toHaveCount(0)
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})

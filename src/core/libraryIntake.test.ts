@@ -147,10 +147,14 @@ describe('projectIntake speed', () => {
     // A third identical, a third clashing, a third new.
     const project = Array.from({ length: 150 }, (_, i) => (i % 3 === 0 ? big(i) : i % 3 === 1 ? big(i, { hp: 99 }) : big(i + 5000)))
 
-    projectIntake(json, 'Crypt', { statBlocks: project, lairActions: [] })
-    const start = performance.now()
-    const intake = projectIntake(json, 'Crypt', { statBlocks: project, lairActions: [] })
-    const ms = performance.now() - start
+    // The fastest of five, so a busy machine (tests run in parallel) does not fail it.
+    let ms = Infinity
+    let intake = projectIntake(json, 'Crypt', { statBlocks: project, lairActions: [] })
+    for (let run = 0; run < 5; run++) {
+      const start = performance.now()
+      intake = projectIntake(json, 'Crypt', { statBlocks: project, lairActions: [] })
+      ms = Math.min(ms, performance.now() - start)
+    }
 
     expect([intake.add.statBlocks.length, intake.clashes.length]).toEqual([50, 50])
     console.log(`projectIntake: 150 against 1500 in ${ms.toFixed(1)} ms`)

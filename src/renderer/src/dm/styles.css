@@ -720,6 +720,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 
 /* Note windows (#318): over the pins, under the Map's corner boxes. */
 .note-windows { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.note-window:focus { outline: none; }
 .note-window { position: absolute; pointer-events: auto; width: 440px; height: 360px; min-width: 280px; min-height: 180px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; resize: both; box-shadow: 0 6px 24px var(--shadow); }
 .note-window .notes-header button { white-space: nowrap; }
 .note-window-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
