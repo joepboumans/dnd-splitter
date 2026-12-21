@@ -97,13 +97,14 @@ for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and 
       })
       await expect.poll(() => underPin(dm), { message: 'window resized' }).toEqual(onMark)
 
-      // Dragging the Handout outline, off its middle, moves the card by as much; its pin stays (#324).
+      // Dragging the Handout outline, near its left edge, moves the card by as much; its pin stays (#324).
+      // Near the edge: when the Map is zoomed out (a small screen) the pin covers the card's middle.
       const before = await pinTip(dm)
       const outline = dm.getByRole('group', { name: 'Handout Cave' })
       const box = (await outline.boundingBox())!
-      await dm.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6)
+      await dm.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.6)
       await dm.mouse.down()
-      await dm.mouse.move(box.x + box.width * 0.3 + 50, box.y + box.height * 0.6 + 30, { steps: 6 })
+      await dm.mouse.move(box.x + box.width * 0.1 + 50, box.y + box.height * 0.6 + 30, { steps: 6 })
       await dm.mouse.up()
       await expect.poll(async () => {
         const now = (await outline.boundingBox())!

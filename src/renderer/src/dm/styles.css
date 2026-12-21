@@ -611,7 +611,8 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-live .cm-scroller { flex: 1 0 auto; }
 .note-live .cm-editor.cm-focused { outline: none; }
 .note-live .cm-scroller { font: 15px/1.6 Georgia, 'Iowan Old Style', 'DejaVu Serif', serif; }
-.note-live .cm-content { align-self: stretch; padding: 0; caret-color: var(--accent); }
+/* Room under the last line, so a click below it still lands in the editor when the Note is longer than its view (#334). */
+.note-live .cm-content { align-self: stretch; padding: 0 0 6em; caret-color: var(--accent); }
 .note-live .cm-line { padding: 0; }
 .note-live .cm-cursor { border-left-color: var(--accent); }
 .note-live .cm-selectionBackground, .note-live .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }

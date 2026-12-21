@@ -429,7 +429,10 @@ export function App() {
     (pin: NotePin) => {
       const s = mapView?.toScreen(pin) ?? { x: 0, y: 0 }
       const host = hostRef.current
-      const at = { x: Math.max(8, Math.min((host?.clientWidth ?? 800) - NOTE_WINDOW_ROOM.width, s.x + 30)), y: Math.max(8, Math.min((host?.clientHeight ?? 600) - NOTE_WINDOW_ROOM.height, s.y - 60)) }
+      const w = host?.clientWidth ?? 800
+      // Beside the pin, on its left when the right has no room, so the window never covers the pin.
+      const x = s.x + 30 + NOTE_WINDOW_ROOM.width <= w ? s.x + 30 : s.x - 30 - NOTE_WINDOW_ROOM.width
+      const at = { x: Math.max(8, Math.min(w - NOTE_WINDOW_ROOM.width, x)), y: Math.max(8, Math.min((host?.clientHeight ?? 600) - NOTE_WINDOW_ROOM.height, s.y - 60)) }
       setNoteWindows((ws) => openNoteWindow(ws, pin.path, at))
     },
     [mapView, setNoteWindows],

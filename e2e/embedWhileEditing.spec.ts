@@ -101,9 +101,12 @@ test('an Embed being edited shows its raw text with the image, Note or Library c
       const box = (await card.boundingBox())!
       await dm.mouse.click(box.x + box.width / 2, box.y + box.height - 10)
       await expect(editor.locator('.cm-line')).toHaveCount(lines)
+      // On a smaller screen the Note is longer than the drawer: scroll to its end, where room is kept under the card.
+      await drawer.locator('.notes-body').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      const under = (await card.boundingBox())!
       const body = (await drawer.locator('.notes-body').boundingBox())!
-      expect(body.y + body.height - (box.y + box.height)).toBeGreaterThan(120)
-      await dm.mouse.click(box.x + 40, body.y + body.height - 60)
+      expect(body.y + body.height - (under.y + under.height)).toBeGreaterThan(120)
+      await dm.mouse.click(under.x + 40, body.y + body.height - 60)
       await expect(raw('![[@Goblin]]')).toHaveCount(0)
       await expect(card).toHaveCount(1)
       await dm.keyboard.type('After.')
