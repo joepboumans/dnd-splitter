@@ -2,5 +2,5 @@
 # Effects
 
 - [Effect Marker](effect-marker.md) - A spell or effect shape on the Map, live on the Player Screen (ADR-0008). (verified: 2026-12-21 e4382f1)
-- [Marker Texture](marker-texture.md) - Animated Effect Marker outline per Spell or damage type. In the glossary (b6a402e); no code yet. (stub)
+- [Marker Texture](marker-texture.md) - Animated Effect Marker outline per Spell or damage type. Planned: #285, #286; no code yet. (stub)
 - [Spell area](spell-area.md) - The area a Spell or Stat Block feature covers, read from its text, ready to place. (verified: 2026-12-21 e4382f1)
