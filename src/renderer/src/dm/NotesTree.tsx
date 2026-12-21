@@ -312,7 +312,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
         <button className="icon" aria-label="New Note" title={`New Note\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('note', folderFor(target))}>
           <FilePlus size={16} />
         </button>
-        <button className="icon" aria-label="Search Notes" title="Search Notes (Ctrl+Space)" onClick={onSearch}>
+        <button className="icon" aria-label="Search all" title="Search all (Ctrl+Space)" onClick={onSearch}>
           <Search size={16} />
         </button>
       </div>
@@ -409,7 +409,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
         <button className="icon" aria-label="New folder" title={`New folder\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('folder', folderFor(target))}>
           <FolderPlus size={16} />
         </button>
-        <button className="icon" aria-label="Search Notes" title="Search Notes (Ctrl+Space)" onClick={onSearch}>
+        <button className="icon" aria-label="Search all" title="Search all (Ctrl+Space)" onClick={onSearch}>
           <Search size={16} />
         </button>
         <button className="icon" aria-label="Choose Notes folder" title="Choose another Notes folder" onClick={onChooseFolder}>
