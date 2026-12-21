@@ -46,6 +46,7 @@ async function arena(app: ElectronApplication, dm: Page) {
   const toPlayer = (p: Point) => ({ x: onPlayer.left + (p.x - onPlayer.x) * onPlayer.fit, y: onPlayer.top + (p.y - onPlayer.y) * onPlayer.fit })
   return {
     player,
+    onPage,
     place: (marker: EffectMarkerInput) => dm.evaluate((marker) => window.dndSplitter.dispatch({ type: 'addEffectMarker', marker }), marker),
     /** The colours of Map points on each screen. */
     onBoth: async (points: Point[]) => ({
@@ -151,7 +152,7 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
     await expect.poll(async () => drawn((await onBoth(ring({ x: 840, y: 315 }, RADIUS))).player)).toBe(1)
   }))
 
-test('a newly placed Effect Marker grows from its origin on both screens, and only once', () =>
+test('a newly placed Effect Marker grows in on both screens, a sphere and a cube from the middle, a cone and a line from the Origin, and only once', () =>
   withApp(async (app, dm) => {
     const { player, place, onBoth } = await arena(app, dm)
     const start = await dm.evaluate(() => Date.now())
@@ -186,6 +187,38 @@ test('a newly placed Effect Marker grows from its origin on both screens, and on
     await dm.evaluate(async (id) => window.dndSplitter.dispatch({ type: 'updateEffectMarker', markerId: id, changes: { label: 'Boom' } }), await player.evaluate(() => window.__playerModel!.effectMarkers[0].id))
     await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers[0].label)).toBe('Boom')
     expect(drawn((await onBoth(ring(centre, RADIUS))).player)).toBeGreaterThan(0.9)
+  }))
+
+test('on the DM Screen a selected textured marker has a white line over its band, and one hidden from players a paler band', () =>
+  withApp(async (app, dm) => {
+    const { place, onBoth, onPage } = await arena(app, dm)
+    const hiddenCentre = { x: 840, y: 315 }
+    await place(fireball)
+    await place({ ...fireball, origin: hiddenCentre, hiddenFromPlayers: true, label: 'Trap' })
+    await dm.waitForTimeout(1200)
+
+    // The two flicker in step, so each point beside one compares with the same point beside the other.
+    const shown = ring(centre, RADIUS + 6)
+    const beside = await onBoth([...shown, ...ring(hiddenCentre, RADIUS + 6)])
+    const strength = (pixels: number[][]) => pixels.reduce((sum, p) => sum + apart(p, MAP), 0) / pixels.length
+    const [full, pale] = [beside.dm.slice(0, shown.length), beside.dm.slice(shown.length)].map(strength)
+    expect(full).toBeGreaterThan(50)
+    expect(pale / full, 'half as strong while hidden from players').toBeGreaterThan(0.35)
+    expect(pale / full, 'half as strong while hidden from players').toBeLessThan(0.65)
+    expect(drawn(beside.player.slice(0, shown.length))).toBeGreaterThan(0.7)
+    expect(drawn(beside.player.slice(shown.length)), 'players see none of it').toBe(0)
+
+    const white = (pixels: number[][]) => pixels.filter((p) => Math.min(...p) > 200).length / pixels.length
+    const outline = ring(centre, RADIUS)
+    expect(white((await onBoth(outline)).dm)).toBe(0)
+    const inside = onPage(centre.x + 100, centre.y + 100)
+    await dm.mouse.click(inside.x, inside.y)
+    await expect.poll(async () => white((await onBoth(outline)).dm), 'white line once selected').toBeGreaterThan(0.9)
+    const selected = await onBoth([...outline, ...shown])
+    expect(drawn(selected.dm.slice(outline.length)), 'its band still beside the line').toBeGreaterThan(0.7)
+    expect(white(selected.dm.slice(outline.length)), 'the line no wider than a line').toBe(0)
+    expect(white(selected.player.slice(0, outline.length)), 'players see no selection').toBe(0)
+    if (shots) await dm.screenshot({ path: `${shots}/marker-textures-selected-hidden-dm.png` })
   }))
 
 /** Makes the next file pick answer `path`, as if the DM chose it. */
