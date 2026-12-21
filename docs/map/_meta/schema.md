@@ -4,7 +4,7 @@ Closed set of card types and their frontmatter. File names are kebab-case slugs 
 
 | Field | Values |
 |---|---|
-| `type` | `object` (a noun, in `objects/<cluster>/`) · `process` (a verb, in `processes/`, added in slice 3) |
+| `type` | `object` (a noun, in `objects/<cluster>/`) · `process` (a verb, in `processes/`; `consumes` / `produces` link object cards) |
 | `cluster` | `project`, `screens`, `visibility`, `tokens`, `effects`, `combat`, `library`, `notes` (objects only) |
 | `universe` | `live`, `leftover`, `ghost` (see [`../CONTEXT.md`](../CONTEXT.md)) |
 | `status` | `stub` (frontmatter only) · `verified: <YYYY-MM-DD> <commit>` (every claim cited) · `stale` |

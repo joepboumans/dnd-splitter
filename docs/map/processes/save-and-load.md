@@ -1,0 +1,56 @@
+---
+type: process
+status: verified: 2026-12-21 adeeda0
+title: Save and Load
+description: "Autosave, Save as, opening a Project and reopening the last one at start."
+consumes: [../objects/project/session.md]
+produces: [../objects/project/project-file.md]
+---
+
+# Save and Load
+
+How a Project reaches disk and comes back: autosave after changes, Save as, Open, New, the sample, and reopening the
+last Project at start.
+
+## Input → Movement → Output
+
+Session state goes through `save()` into `.dndsplit` bytes, written atomically to the Project's path, or to a
+recovery file in `userData/unsaved/` when it has none. Load reads the bytes, migrates them to the current format and
+builds a new Session that replaces the old.
+
+## Why this shape
+
+No Save button to forget: every saved change is written 800 ms later, and pending saves flush before quit and before
+switching Projects. A temp file and rename mean a crash never leaves half a Project. An unsaved Project still has a
+file, so nothing is lost. Opening another Project blacks out the Player Screen (ADR-0006).
+
+## Steps
+
+1. `changed()` → `autosaver.schedule()`; `Autosaver` debounces by `AUTOSAVE_DELAY_MS` = 800 (`src/main/index.ts:59`, `:93`;
+   `src/main/projectStore.ts:19`).
+2. `saveNow` → `writeFileAtomic(savePath(), session.save())`; `savePath` makes a recovery file when there is no path
+   (`src/main/index.ts:79`, `:95`; `src/main/projectStore.ts:8`).
+3. `Session.save` keeps only images still in use → `writeProjectFile` (`src/core/session/index.ts:494`).
+4. Open: dialog → `Session.load` → `blackOutPlayerScreen` → [Library intake](library-import.md) → `replaceSession`
+   (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:448`, `:166`).
+5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:268`).
+6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:953`); quit: `autosaver.flush()` (`:994`).
+
+## If you change this
+
+- **Hits:** `src/main/index.ts` lifecycle, `src/main/projectStore.ts`, `FORMAT_VERSION` and `MIGRATIONS`,
+  `src/main/projectStore.test.ts`, `src/core/projectFile.test.ts`.
+- **Does not hit:** the Library folder, except through intake.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM | Open, New, sample, Save as |
+| disk | the `.dndsplit` file, `userData/unsaved/`, `settings.json` |
+
+## See
+
+- Objects: [Project file](../objects/project/project-file.md), [Project](../objects/project/project.md)
+- Source: `src/main/index.ts`
+- As built: [ADR-0005](../../adr/0005-self-contained-project-file.md)
