@@ -280,7 +280,8 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .library-spells { display: flex; flex-direction: column; gap: 4px; }
 .library-spell-list { max-height: 45vh; overflow-y: auto; flex: none; }
 .library-spells .row input[type='search'], .library-lair-actions .row input[type='search'] { flex: 1; }
-.library-tabs button { flex: 1; }
+.library-tabs { flex-wrap: wrap; }
+.library-tabs button { flex: 1; padding: 5px 3px; font-size: 12px; white-space: nowrap; }
 .library-lair-actions { display: flex; flex-direction: column; gap: 4px; }
 .library-lair-actions h3 { margin: 6px 0 0; font-size: 13px; }
 .library-lair-entry { flex-direction: column; align-items: stretch; }
@@ -462,6 +463,17 @@ img.condition-icon-preview { padding: 0; }
 .library-conditions td.reset { width: 28px; text-align: center; }
 .library-conditions .condition-icon-preview { width: 22px; height: 22px; }
 .library-conditions input { width: 100%; min-width: 4em; box-sizing: border-box; }
+/* Marker Textures (#286): a fixed dark ground in every Theme, as a texture is seen on a Map. */
+.texture-preview { flex: none; display: block; width: 96px; height: 16px; padding: 3px 0; background: #1c1f26; border-radius: 4px; }
+.texture-sheet, .texture-own { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
+.library-textures td { width: 1px; }
+.library-textures td:first-child { width: 96px; }
+.library-textures td.name { width: auto; }
+.library-textures td:first-child .texture-preview { width: 100%; min-width: 40px; }
+.library-textures td[colspan] { white-space: normal; }
+.library-textures td[colspan] .texture-preview { width: 192px; }
+.library-textures .texture-sheet input, .texture-sheet .field input[type='number'] { flex: none; width: 5em; }
+.texture-sheet .texture-preview { width: 192px; height: 32px; }
 /* --concentration-blue is CONCENTRATION_BLUE_CSS, set in main.tsx. */
 .condition-chip.concentrating { background: var(--concentration-blue); }
 button.toggle.concentration[aria-pressed='true'] { background: var(--concentration-blue); border-color: var(--concentration-blue); color: #fff; }

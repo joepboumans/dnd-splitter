@@ -11,6 +11,7 @@ import { FogLayer } from '../render/fog'
 import { drawGrid } from '../render/grid'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
+import { setUploadedTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { TokenLayer } from '../render/tokens'
 import { handoutLayer } from './handouts'
@@ -63,7 +64,7 @@ async function start() {
   let model: PlayerScreenModel | null = null
   let extent: Rect | null = null
   let animations = true
-  /** Whether an Effect Marker was still growing in when last drawn (#285). */
+  /** Whether an Effect Marker was still growing in, or its texture being read, when last drawn (#285). */
   let markersGrowing = false
   // After a Send the Player Viewport eases to its new place (ADR 0006); Effect Markers fade as they come and go,
   // live (ADR 0008).
@@ -111,6 +112,7 @@ async function start() {
   function drawFadingMarkers() {
     for (const child of markers.removeChildren()) child.destroy({ children: true })
     markersGrowing = false
+    if (model) setUploadedTextures(model.markerTextures)
     for (const { marker } of fades.shown()) {
       const layer = new Container()
       if (drawMarkers(layer, [marker], model?.calibration.pixelsPerSquare ?? 0, { animations })) markersGrowing = true

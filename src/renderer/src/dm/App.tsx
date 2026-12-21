@@ -1066,6 +1066,7 @@ export function App() {
                 onPlaceSpell={placeSpell}
                 dispatch={dispatch}
                 fiveEIcons={model?.fiveEIcons ?? {}}
+                damageTypeTextures={model?.markerTextures.damageTypes ?? {}}
                 onLibraryChange={libraryChanged}
                 onPlace={(s) => void placeFromLibrary(s)}
                 placingId={placing?.statBlock.id ?? null}

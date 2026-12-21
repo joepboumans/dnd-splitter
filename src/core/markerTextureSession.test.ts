@@ -1,7 +1,9 @@
 // What an Effect Marker carries for its Marker Texture and for growing in (#285), through the Session.
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { areaEffectsOf, areaEffectOfSpell, markerFromAreaEffect } from './areaEffects'
 import { Session } from './session'
+import { checkMarkerTexture } from './markerTexture'
 import { fakePng } from './testing'
 import type { EffectMarkerInput } from './types'
 
@@ -84,5 +86,112 @@ describe('when an Effect Marker was placed', () => {
     place(session, fireball)
 
     expect(Session.load(session.save()).dmModel().effectMarkers[0]).not.toHaveProperty('placedAt')
+  })
+})
+
+describe('uploaded Marker Textures (#286)', () => {
+  const OWN = { png: fakePng(192, 16), frames: 3, layout: 'row' as const }
+  const FIRE = { png: fakePng(64, 32), frames: 2, layout: 'column' as const }
+  const UNUSED = { png: fakePng(32, 32), frames: 1, layout: 'row' as const }
+  const mine = { spellId: 'my-fireball' }
+  const fire = { damageType: 'fire' as const }
+  const breath: EffectMarkerInput = { ...plain, damageType: 'fire' }
+  const textureFiles = (saved: Uint8Array) => Object.keys(unzipSync(saved)).filter((f) => f.startsWith('marker-textures/')).sort()
+  const none = { spells: {}, damageTypes: {} }
+
+  it('are told to both screens at once, with their images, and taken back to the default', () => {
+    const { session } = arena()
+    session.setMarkerTexture(mine, OWN)
+    session.setMarkerTexture(fire, FIRE)
+    const expected = { spells: { 'my-fireball': checkMarkerTexture(OWN) }, damageTypes: { fire: checkMarkerTexture(FIRE) } }
+    expect(session.dmModel().markerTextures).toEqual(expected)
+    expect(session.playerModel()!.markerTextures).toEqual(expected)
+    expect(session.markerTextureBytes(checkMarkerTexture(OWN).image)).toEqual(OWN.png)
+    expect(session.dmModel().unsent.count).toBe(0)
+
+    session.setMarkerTexture(mine, null)
+    session.setMarkerTexture(fire, null)
+    expect(session.playerModel()!.markerTextures).toEqual(none)
+  })
+
+  it('refuses what is no sprite sheet', () => {
+    const { session } = arena()
+    expect(() => session.setMarkerTexture(fire, { ...FIRE, frames: 5 })).toThrow(/evenly/)
+    expect(session.dmModel().markerTextures).toEqual(none)
+  })
+
+  it('go with a Project that uses them, to a computer without them', () => {
+    const { session } = arena()
+    session.setMarkerTexture(mine, OWN)
+    session.setMarkerTexture(fire, FIRE)
+    session.setMarkerTexture({ damageType: 'acid' }, UNUSED)
+    session.setMarkerTexture({ spellId: 'mist' }, UNUSED)
+    place(session, fireball)
+    // The Spell's own beats fire's, which no marker shows yet.
+    expect(textureFiles(session.save())).toEqual([`marker-textures/${checkMarkerTexture(OWN).image}.png`])
+    place(session, breath)
+
+    const opened = Session.load(session.save())
+    opened.useLibraryMarkerTextures([])
+    expect(opened.dmModel().markerTextures).toEqual({ spells: { 'my-fireball': checkMarkerTexture(OWN) }, damageTypes: { fire: checkMarkerTexture(FIRE) } })
+    expect(opened.playerModel()!.markerTextures).toEqual(opened.dmModel().markerTextures)
+    expect(opened.markerTextureBytes(checkMarkerTexture(FIRE).image)).toEqual(FIRE.png)
+  })
+
+  it('go with the markers players still see of a deleted Map', () => {
+    const { session } = arena()
+    session.setMarkerTexture(fire, FIRE)
+    place(session, breath)
+    const mapId = session.dmModel().openMapId!
+    session.dispatch({ type: 'addMap', bytes: fakePng(500, 500), name: 'Crypt' })
+    session.dispatch({ type: 'removeMap', mapId })
+    expect(seen(session)).toHaveLength(1)
+    expect(textureFiles(session.save())).toHaveLength(1)
+  })
+
+  it("give way to the Library's on this computer, and come back with a Library that has none", () => {
+    const { session } = arena()
+    session.setMarkerTexture(fire, FIRE)
+    place(session, breath)
+    const opened = Session.load(session.save())
+
+    opened.useLibraryMarkerTextures([{ target: fire, ...UNUSED }])
+    expect(opened.dmModel().markerTextures.damageTypes.fire).toEqual(checkMarkerTexture(UNUSED))
+    opened.useLibraryMarkerTextures([])
+    expect(opened.dmModel().markerTextures.damageTypes.fire).toEqual(checkMarkerTexture(FIRE))
+    // Back to default takes the Project's own off too.
+    opened.setMarkerTexture(fire, null)
+    expect(opened.dmModel().markerTextures).toEqual(none)
+  })
+
+  it('stay on the markers of a Spell deleted from the Library', () => {
+    const { session } = arena()
+    session.setMarkerTexture(mine, OWN)
+    place(session, fireball)
+    session.forgetSpell('my-fireball')
+    session.useLibraryMarkerTextures([])
+    expect(session.dmModel().markerTextures.spells).toEqual({ 'my-fireball': checkMarkerTexture(OWN) })
+  })
+
+  it('open with a Project from before them, and one whose textures are damaged, as the default', () => {
+    const { session } = arena()
+    session.setMarkerTexture(fire, FIRE)
+    place(session, breath)
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    const reopened = (formatVersion: number, markerTextures: unknown, images = files) => {
+      const project = { ...json, formatVersion, state: { ...json.state, markerTextures } }
+      return Session.load(zipSync({ ...images, 'project.json': strToU8(JSON.stringify(project)) })).dmModel()
+    }
+    expect(reopened(25, undefined).markerTextures).toEqual(none)
+    expect(reopened(25, undefined).effectMarkers).toHaveLength(1)
+
+    const { fire: texture } = json.state.markerTextures.damageTypes
+    expect(reopened(26, json.state.markerTextures).markerTextures.damageTypes).toEqual({ fire: texture })
+    for (const bad of [null, 'x', { damageTypes: { fire: { ...texture, frames: 5 } } }, { damageTypes: { sparkles: texture } }, { damageTypes: { fire: { ...texture, image: '../x' } } }]) {
+      expect(reopened(26, bad).markerTextures).toEqual(none)
+    }
+    const image = `marker-textures/${texture.image}.png`
+    expect(reopened(26, json.state.markerTextures, { ...files, [image]: strToU8('not a png') }).markerTextures).toEqual(none)
   })
 })

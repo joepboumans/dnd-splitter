@@ -6,14 +6,14 @@ import { markerTextureBand } from './markerTextures'
 /**
  * Draws Effect Markers in Map pixels: translucent fill, solid edge, a clear Origin dot and an optional label. With
  * `animations`, one just placed is drawn as far as it has grown, and its Marker Texture, if any, replaces the edge
- * (#285). Returns whether any is still growing, and so has to be drawn again next frame.
+ * (#285). Returns whether any is still growing, or its upload being read (#286), and so has to be drawn again next frame.
  */
 export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixelsPerSquare: number, opts: { animations: boolean; selectedId?: string | null; dm?: boolean }): boolean {
   for (const child of layer.removeChildren()) child.destroy({ children: true })
-  let growing = false
+  let again = false
   for (const full of markers) {
     const growth = opts.animations ? growthOf(full, Date.now()) : 1
-    if (growth < 1) growing = true
+    if (growth < 1) again = true
     const marker = growth < 1 ? grownMarker(full, growth) : full
     const colour = marker.colour
     const faded = opts.dm && marker.hiddenFromPlayers
@@ -22,7 +22,10 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
       const g = new Graphics()
       return marker.kind === 'sphere' ? g.circle(marker.origin.x, marker.origin.y, marker.radiusPx ?? 0) : g.poly(marker.outline.flatMap((p) => [p.x, p.y]))
     }
-    const band = opts.animations ? markerTextureBand(marker, pixelsPerSquare) : null
+    const texture = opts.animations ? markerTextureBand(marker, pixelsPerSquare) : null
+    // A plain line until an upload is read.
+    if (texture === 'loading') again = true
+    const band = texture === 'loading' ? null : texture
     let g = outlined().fill({ color: colour, alpha: faded ? 0.12 : 0.3 })
     layer.addChild(g)
     if (band) {
@@ -53,7 +56,7 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
       layer.addChild(text)
     }
   }
-  return growing
+  return again
 }
 
 function labelPosition(marker: EffectMarkerView) {

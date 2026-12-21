@@ -8,9 +8,10 @@ import { fivetools } from '../core/converters/fivetools'
 import { improvedInitiative } from '../core/converters/improvedInitiative'
 import { open5e } from '../core/converters/open5e'
 import { aboleth, CC_BY, creaturePage, documentRecord, emberImp, recordedOpen5e } from '../core/converters/open5eV2Fixtures'
-import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { conditionIconId } from '../core/conditions'
-import { fakeWebp } from '../core/testing'
+import { checkMarkerTexture } from '../core/markerTexture'
+import { fakeJpeg, fakePng, fakeWebp } from '../core/testing'
 
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }
 /** The smallest file that looks like a WebP to the store. */
@@ -440,6 +441,118 @@ describe('LibraryStore', () => {
       writeFileSync(big, '')
       truncateSync(big, 25 * 1024 * 1024 + 1)
       expect(() => readConditionIconSource(big)).toThrow(/over 25 MB/)
+    })
+  })
+
+  describe('Marker Textures (#286)', () => {
+    const FLAMES = { png: fakePng(192, 16), frames: 3, layout: 'row' as const }
+    const EMBERS = { png: fakePng(64, 32), frames: 2, layout: 'column' as const }
+    const mist = { id: 'mist', name: 'Mist', shape: 'sphere' as const, size: 20 }
+    const files = () => (existsSync(join(folder, 'marker-textures')) ? readdirSync(join(folder, 'marker-textures')).sort() : [])
+    const fileOf = (upload: typeof FLAMES | typeof EMBERS) => `${checkMarkerTexture(upload).image}.png`
+
+    it("saves, replaces and resets a damage type's texture, keeping only the images in use", () => {
+      write([goblin], { homebrew: 'kept' })
+      const store = new LibraryStore(folder)
+      expect(store.markerTextures()).toEqual([])
+
+      store.setMarkerTexture('fire', FLAMES)
+      store.setMarkerTexture('acid', FLAMES)
+      expect(readJson()).toMatchObject({ homebrew: 'kept', markerTextures: { fire: checkMarkerTexture(FLAMES), acid: checkMarkerTexture(FLAMES) } })
+      expect(files()).toEqual([fileOf(FLAMES)])
+
+      store.setMarkerTexture('fire', EMBERS)
+      // Another app start reads them back from the folder.
+      expect(new LibraryStore(folder).markerTextures()).toEqual([
+        { target: { damageType: 'acid' }, ...FLAMES },
+        { target: { damageType: 'fire' }, ...EMBERS },
+      ])
+
+      store.setMarkerTexture('acid', null)
+      expect(files()).toEqual([fileOf(EMBERS)])
+      store.setMarkerTexture('fire', null)
+      expect(store.markerTextures()).toEqual([])
+      expect(files()).toEqual([])
+    })
+
+    it("saves a Spell with its own texture, keeps it through an edit, and goes back to its damage type's", () => {
+      write([])
+      const store = new LibraryStore(folder)
+      const id = store.apply({ type: 'createSpell', spell: { name: 'Mist', shape: 'sphere', size: 20 }, texture: FLAMES })!
+      const texture = checkMarkerTexture(FLAMES)
+      expect(store.load().spells).toEqual([{ ...mist, texture }])
+      expect(store.markerTextures()).toEqual([{ target: { spellId: id }, ...FLAMES }])
+
+      store.apply({ type: 'updateSpell', spellId: id, spell: { name: 'Mist', shape: 'sphere', size: 30, texture } })
+      expect(store.load().spells).toEqual([{ ...mist, size: 30, texture }])
+      store.apply({ type: 'updateSpell', spellId: id, spell: { name: 'Mist', shape: 'sphere', size: 30, texture }, texture: EMBERS })
+      expect(files()).toEqual([fileOf(EMBERS)])
+
+      store.apply({ type: 'updateSpell', spellId: id, spell: { name: 'Mist', shape: 'sphere', size: 30 } })
+      expect(store.load().spells).toEqual([{ ...mist, size: 30 }])
+      expect(files()).toEqual([])
+    })
+
+    it('deletes the image with its Spell, but never a file it did not write', () => {
+      write([])
+      const store = new LibraryStore(folder)
+      const id = store.addSpell({ name: 'Mist', shape: 'sphere', size: 20 }, FLAMES)
+      writeFileSync(join(folder, 'marker-textures', 'my-original.png'), PNG)
+      store.deleteSpell(id)
+      expect(files()).toEqual(['my-original.png'])
+    })
+
+    it('keeps the image of a Spell it skipped, so mending the entry by hand brings it back', () => {
+      write([], { spells: [{ ...mist, size: 'big', texture: checkMarkerTexture(FLAMES) }] })
+      const store = new LibraryStore(folder)
+      store.setMarkerTexture('fire', FLAMES)
+      store.setMarkerTexture('fire', null)
+      expect(files()).toEqual([fileOf(FLAMES)])
+    })
+
+    it('refuses what is no sprite sheet, writing nothing', () => {
+      write([])
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+      const store = new LibraryStore(folder)
+      expect(() => store.setMarkerTexture('fire', { ...FLAMES, png: fakeJpeg(192, 16) })).toThrow(/PNG/)
+      expect(() => store.setMarkerTexture('fire', { ...FLAMES, frames: 5 })).toThrow(/evenly/)
+      expect(() => store.setMarkerTexture('sparkles' as 'fire', FLAMES)).toThrow(/damage type/)
+      expect(() => store.addSpell({ name: 'Mist', shape: 'sphere', size: 20 }, { ...FLAMES, frames: 5 })).toThrow(/evenly/)
+      expect(() => store.addSpell({ name: 'Mist', shape: 'sphere' }, FLAMES)).toThrow(/size/)
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+      expect(files()).toEqual([])
+    })
+
+    it('leaves out a texture whose image is missing or not what the file says', () => {
+      const texture = checkMarkerTexture(FLAMES)
+      write([], { markerTextures: { fire: texture, cold: { ...texture, image: '../library' }, acid: { ...texture, frames: 5 } } })
+      const store = new LibraryStore(folder)
+      expect(store.markerTextures()).toEqual([])
+      mkdirSync(join(folder, 'marker-textures'))
+      writeFileSync(join(folder, 'marker-textures', `${texture.image}.png`), FLAMES.png)
+      expect(store.markerTextures()).toEqual([{ target: { damageType: 'fire' }, ...FLAMES }])
+    })
+
+    it('notes on export that a texture stays behind, and an import back is still the same Spell', () => {
+      write([])
+      const store = new LibraryStore(folder)
+      store.addSpell({ name: 'Mist', shape: 'sphere', size: 20 }, FLAMES)
+      const { text, notes } = store.exportFile(fivetools)
+      expect(notes).toEqual([{ label: 'Mist', message: 'Its own Marker Texture is left out' }])
+      const file = fivetools.importFile(text)
+      if (!file.ok) throw new Error(file.error)
+      expect(store.importConverted(file.entries).skipped).toMatchObject([{ duplicate: 'already' }])
+      expect(store.load().spells).toHaveLength(1)
+    })
+
+    it('reads a picked PNG, and refuses another kind of file or one over 25 MB', () => {
+      const path = join(folder, 'flames.png')
+      writeFileSync(path, FLAMES.png)
+      expect(readMarkerTextureSource(path)).toEqual(FLAMES.png)
+      writeFileSync(path, fakeWebp(192, 16))
+      expect(() => readMarkerTextureSource(path)).toThrow(/PNG/)
+      truncateSync(path, 25 * 1024 * 1024 + 1)
+      expect(() => readMarkerTextureSource(path)).toThrow(/over 25 MB/)
     })
   })
 

@@ -1,0 +1,96 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { damageColour, type DamageType } from '../../../core/areaEffects'
+import { MAX_FRAMES, uploadFromDraft, type MarkerTexture, type MarkerTextureUpload, type SheetDraft } from '../../../core/markerTexture'
+import { api } from '../api'
+import { builtInFrames, cutFrames, frameNow, uploadedFrames } from '../render/markerTextures'
+
+/** A Marker Texture to preview: a damage type's built-in one, an uploaded one, or one picked but not saved yet. */
+type Source = DamageType | MarkerTexture | MarkerTextureUpload
+
+async function framesOf(source: Source): Promise<HTMLCanvasElement[]> {
+  if (typeof source === 'string') return builtInFrames(source) ?? []
+  return 'png' in source ? cutFrames(source) : uploadedFrames(source)
+}
+
+/** A piece of outline with its Marker Texture, its frames cycling as on the Map; a plain line for a type without one. */
+export function MarkerTexturePreview({ label, source }: { label: string; source: Source }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [frames, setFrames] = useState<HTMLCanvasElement[] | null>(null)
+  // Every model brings new objects for the same uploads; one just picked keeps its own.
+  const key = typeof source === 'object' && 'png' in source ? source : JSON.stringify(source)
+  useEffect(() => {
+    let cancelled = false
+    framesOf(source).then(
+      (cut) => !cancelled && setFrames(cut),
+      () => !cancelled && setFrames(null),
+    )
+    return () => void (cancelled = true)
+  }, [key])
+  useEffect(() => {
+    const { width, height } = canvas.current!
+    const context = canvas.current!.getContext('2d')!
+    const draw = () => {
+      context.clearRect(0, 0, width, height)
+      if (!frames) return
+      if (!frames.length) {
+        context.fillStyle = damageColour(source as DamageType)
+        context.fillRect(0, height / 2 - 2, width, 4)
+        return
+      }
+      const frame = frames[frameNow(frames.length)]
+      const tile = Math.max(1, (frame.width / frame.height) * height)
+      for (let x = 0; x < width; x += tile) context.drawImage(frame, x, 0, tile, height)
+    }
+    draw()
+    if (!frames || frames.length < 2) return
+    const timer = setInterval(draw, 50)
+    return () => clearInterval(timer)
+  }, [frames])
+  return <canvas ref={canvas} className="texture-preview" width={192} height={32} role="img" aria-label={label} />
+}
+
+/** Lets the DM pick a PNG sprite sheet; null when cancelled. Throws when it is not one the app can read. */
+export async function pickSheet(): Promise<SheetDraft | null> {
+  const picked = await api.pickMarkerTexture()
+  if (!picked.ok) throw new Error(picked.error)
+  if (!picked.bytes) return null
+  // The main process reads only the header, so a damaged picture shows here.
+  await cutFrames({ png: picked.bytes, frames: 1, layout: 'row' }).catch(() => {
+    throw new Error('Not an image this app can read')
+  })
+  return { png: picked.bytes, frames: '1', layout: null }
+}
+
+/** The upload box's fields for a picked sprite sheet: how many frames it has, and a live preview or what is wrong. */
+export function TextureSheetFields({ sheet, onChange }: { sheet: SheetDraft; onChange: (sheet: SheetDraft) => void }) {
+  const result = useMemo(() => uploadFromDraft(sheet), [sheet])
+  return (
+    <div className="texture-sheet">
+      <label className="field">
+        <span>Frames</span>
+        <input type="number" aria-label="Frames" min={1} max={MAX_FRAMES} step={1} value={sheet.frames} onChange={(e) => onChange({ ...sheet, frames: e.target.value })} />
+        <span className="suffix">1 for a still</span>
+      </label>
+      {/* Only the DM can tell when the sheet divides evenly both ways. */}
+      {result.ok && result.upload.frames > 1 && result.layouts.length > 1 && (
+        <div className="field">
+          <span>Frames lie in</span>
+          <div className="segmented" role="group" aria-label="Frames lie in">
+            {(['row', 'column'] as const).map((layout) => (
+              <button key={layout} type="button" aria-pressed={result.upload.layout === layout} className={result.upload.layout === layout ? 'active' : ''} onClick={() => onChange({ ...sheet, layout })}>
+                {layout === 'row' ? 'A row' : 'A column'}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {result.ok ? (
+        <MarkerTexturePreview label="Preview" source={result.upload} />
+      ) : (
+        <p className="small error" role="alert">
+          {result.error}
+        </p>
+      )}
+    </div>
+  )
+}

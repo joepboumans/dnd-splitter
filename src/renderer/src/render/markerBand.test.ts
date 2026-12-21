@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { effectMarkerView } from '../../../core/effectMarkers'
 import type { EffectKind } from '../../../core/types'
-import { markerBand, textureOf } from './markerBand'
+import { textureOf } from '../../../core/markerTexture'
+import { markerBand } from './markerBand'
 
 describe('which Marker Texture an Effect Marker gets', () => {
   const textures = { spells: new Map([['my-fireball', 'own']]), damageTypes: new Map([['fire' as const, 'flames']]) }

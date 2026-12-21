@@ -44,6 +44,9 @@ import {
 } from '../core/libraryCustomConditions'
 import { CONDITION_ICONS_DIR, conditionIconId, conditionIconTargets, type ConditionIconTarget, type CustomCondition } from '../core/conditions'
 import { isWebp } from '../core/imageInfo'
+import { libraryMarkerTextures, setDamageTypeTexture } from '../core/libraryMarkerTextures'
+import { checkMarkerTexture, MARKER_TEXTURES_DIR, type MarkerTextureTarget, type MarkerTextureUpload, sheetSize } from '../core/markerTexture'
+import type { DamageType } from '../core/areaEffects'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
 import { downloadOpen5e, type FetchImpl, listOpen5eDocuments, type Open5eContent, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
@@ -67,6 +70,13 @@ export function readConditionIconSource(path: string): Uint8Array {
   return new Uint8Array(readFileSync(path))
 }
 
+/** Reads a picked PNG sprite sheet to upload as a Marker Texture (#286). Refuses any other file, and one too large to draw. */
+export function readMarkerTextureSource(path: string): Uint8Array {
+  const png = readConditionIconSource(path)
+  sheetSize(png)
+  return png
+}
+
 /** Makes `folder` a Library: creates it and an empty `library.json` (or `seed`) when they are missing. */
 export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJson()) {
   mkdirSync(folder, { recursive: true })
@@ -74,7 +84,7 @@ export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJ
   if (!existsSync(file)) writeFileAtomic(file, new TextEncoder().encode(seed))
 }
 
-/** The Library folder on disk (ADR-0011): `library.json` plus `images/` and `condition-icons/` (ADR-0032). */
+/** The Library folder on disk (ADR-0011): `library.json` plus `images/`, `condition-icons/` (ADR-0032) and `marker-textures/` (#286). */
 export class LibraryStore {
   constructor(
     readonly folder: string,
@@ -216,9 +226,9 @@ export class LibraryStore {
         this.deleteStatBlock(command.statBlockId)
         return null
       case 'createSpell':
-        return this.addSpell(command.spell)
+        return this.addSpell(command.spell, command.texture)
       case 'updateSpell':
-        this.updateSpell(command.spellId, command.spell)
+        this.updateSpell(command.spellId, command.spell, command.texture)
         return command.spellId
       case 'deleteSpell':
         this.deleteSpell(command.spellId)
@@ -248,6 +258,9 @@ export class LibraryStore {
         return null
       case 'setConditionIcon':
         this.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
+        return null
+      case 'setMarkerTexture':
+        this.setMarkerTexture(command.damageType, command.upload)
         return null
       default:
         throw new Error(`Unknown Library edit: ${String((command as { type?: unknown } | null)?.type)}`)
@@ -290,21 +303,26 @@ export class LibraryStore {
     this.dropIfUnused(image)
   }
 
-  /** Adds one of the DM's own Spells (ADR-0022) and returns its id; throws, writing nothing, when it is invalid or its name is taken. */
-  addSpell(fields: unknown): string {
-    const { json, id } = addSpell(this.readJson(), fields)
+  /** Adds one of the DM's own Spells (ADR-0022), with a new upload as its own Marker Texture if given, and returns its id; throws, writing nothing, when it is invalid or its name is taken. */
+  addSpell(fields: unknown, texture?: MarkerTextureUpload): string {
+    const { json, id } = addSpell(this.readJson(), withTexture(fields, texture))
+    if (texture) this.writeMarkerTexture(texture)
     this.writeJson(json)
     return id
   }
 
-  /** Replaces a Spell with an edited one, keeping its id and unknown fields; throws, writing nothing, when it is invalid. */
-  updateSpell(spellId: string, edited: unknown) {
-    this.writeJson(updateSpell(this.readJson(), spellId, edited))
+  /** Replaces a Spell with an edited one, and its own Marker Texture with a new upload if given, keeping its id and unknown fields; throws, writing nothing, when it is invalid. */
+  updateSpell(spellId: string, edited: unknown, texture?: MarkerTextureUpload) {
+    const json = updateSpell(this.readJson(), spellId, withTexture(edited, texture))
+    if (texture) this.writeMarkerTexture(texture)
+    this.writeJson(json)
+    this.dropUnusedMarkerTextures()
   }
 
   /** Removes a Spell; Effect Markers already placed with it keep their own copy. */
   deleteSpell(spellId: string) {
     this.writeJson(deleteSpell(this.readJson(), spellId))
+    this.dropUnusedMarkerTextures()
   }
 
   /** Adds Lair Actions (ADR-0031) and returns their id; throws, writing nothing, when they are invalid. */
@@ -473,6 +491,45 @@ export class LibraryStore {
     }
   }
 
+  /** Uploads a sprite sheet as a damage type's Marker Texture (#286), or with null goes back to the built-in one. */
+  setMarkerTexture(damageType: DamageType, upload: MarkerTextureUpload | null) {
+    const json = setDamageTypeTexture(this.readJson(), damageType, upload && checkMarkerTexture(upload))
+    if (upload) this.writeMarkerTexture(upload)
+    this.writeJson(json)
+    this.dropUnusedMarkerTextures()
+  }
+
+  /** Every uploaded Marker Texture the Library names, for the Session to draw. A missing or unfit image is skipped. */
+  markerTextures(): (MarkerTextureUpload & { target: MarkerTextureTarget })[] {
+    return libraryMarkerTextures(this.readJson()).flatMap(({ target, texture: { image, frames, layout } }) => {
+      try {
+        const upload = { png: new Uint8Array(readFileSync(this.markerTexturePath(image))), frames, layout }
+        checkMarkerTexture(upload)
+        return [{ target, ...upload }]
+      } catch {
+        return []
+      }
+    })
+  }
+
+  private markerTexturePath(image: string): string {
+    return this.inside(`${MARKER_TEXTURES_DIR}/${image}.png`)
+  }
+
+  private writeMarkerTexture(upload: MarkerTextureUpload) {
+    mkdirSync(this.inside(MARKER_TEXTURES_DIR), { recursive: true })
+    const path = this.markerTexturePath(checkMarkerTexture(upload).image)
+    if (!existsSync(path)) writeFileAtomic(path, upload.png)
+  }
+
+  /** Deletes the uploads in `marker-textures/` that `library.json` no longer names; other files there are the DM's own. */
+  private dropUnusedMarkerTextures() {
+    const dir = this.inside(MARKER_TEXTURES_DIR)
+    if (!existsSync(dir)) return
+    const used = new Set(libraryMarkerTextures(this.readJson()).map(({ texture }) => `${texture.image}.png`))
+    for (const file of readdirSync(dir)) if (/^marker-texture-.*\.png$/.test(file) && !used.has(file)) rmSync(join(dir, file), { force: true })
+  }
+
   /**
    * Imports several files of one format at once (ADR-0020): files in name order, each file's entries in its own order.
    * A file that could not be read, or is not JSON or not this format, is reported with its error and the others are
@@ -546,7 +603,9 @@ export class LibraryStore {
     const parsed = parseLibrary(this.readJson())
     if (!parsed.ok) throw new Error(parsed.error)
     if (ids) return converter.exportFile(parsed.statBlocks.filter((s) => ids.includes(s.id)))
-    return converter.exportFile(parsed.statBlocks, parsed.spells)
+    const { text, notes } = converter.exportFile(parsed.statBlocks, parsed.spells)
+    const textured = parsed.spells.filter((s) => s.texture)
+    return { text, notes: [...notes, ...textured.map((s) => ({ label: s.name, message: 'Its own Marker Texture is left out' }))] }
   }
 
   /** A ready Token Image's bytes, for showing it on the DM Screen. */
@@ -602,6 +661,9 @@ function addConverted(before: string, entries: ConvertedEntry[]): { json: string
   report.skipped.sort((a, b) => a.index - b.index)
   return { json: withSpells.json, report }
 }
+
+/** A Spell's fields from the editor, with a new upload, if any, as its own Marker Texture. */
+const withTexture = (fields: unknown, upload: MarkerTextureUpload | undefined) => (upload ? { ...(fields as object), texture: checkMarkerTexture(upload) } : fields)
 
 const withoutId = ({ id: _id, ...fields }: StatBlock) => fields
 

@@ -4,6 +4,8 @@ import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { Appearance, Theme } from './theme'
 import type { ClashChoice, LibraryClash, LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
+import type { DamageType } from '../core/areaEffects'
+import type { MarkerTextureUpload } from '../core/markerTexture'
 import type { ConditionIconTarget, CustomCondition, FiveECondition } from '../core/conditions'
 import type { LairActions } from '../core/libraryLairActions'
 import type { StatBlockFields } from '../core/statBlockDraft'
@@ -157,10 +159,10 @@ export type LibraryCommand =
   /** Adds a copy of a Stat Block, named as a copy. */
   | { type: 'duplicateStatBlock'; statBlockId: string }
   | { type: 'deleteStatBlock'; statBlockId: string }
-  /** Adds one of the DM's own Spells (its fields, no id) to the Library (ADR-0022); a taken name is refused. */
-  | { type: 'createSpell'; spell: SpellFields }
+  /** Adds one of the DM's own Spells (its fields, no id) to the Library (ADR-0022); a taken name is refused. `texture` is a new upload for its own Marker Texture (#286). */
+  | { type: 'createSpell'; spell: SpellFields; texture?: MarkerTextureUpload }
   /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
-  | { type: 'updateSpell'; spellId: string; spell: SpellFields }
+  | { type: 'updateSpell'; spellId: string; spell: SpellFields; texture?: MarkerTextureUpload }
   | { type: 'deleteSpell'; spellId: string }
   /** Adds Lair Actions (their name and actions, no id) to the Library (ADR-0031). */
   | { type: 'createLairActions'; lairActions: Omit<LairActions, 'id'> }
@@ -181,6 +183,11 @@ export type LibraryCommand =
    * condition's built-in one, and draws it on the Tokens at once; null takes it off ("Back to built-in").
    */
   | { type: 'setConditionIcon'; target: ConditionIconTarget; webp: Uint8Array | null }
+  /**
+   * Stores a sprite sheet in the Library as a damage type's Marker Texture (#286), and draws it on both screens at once;
+   * null takes it off ("Back to default").
+   */
+  | { type: 'setMarkerTexture'; damageType: DamageType; upload: MarkerTextureUpload | null }
 
 /** The Library edits that answer with the id of the Stat Block, Spell or Lair Actions they made or changed. */
 export type LibraryEditWithId = 'createStatBlock' | 'updateStatBlock' | 'duplicateStatBlock' | 'createSpell' | 'updateSpell' | 'createLairActions' | 'updateLairActions'
@@ -257,6 +264,8 @@ export interface DndSplitterApi {
   resolveLibraryClashes(choices: Record<string, ClashChoice>): Promise<LibraryResponse>
   /** Lets the DM pick a PNG, WebP or JPEG for a Condition Icon (ADR-0032); refuses one over 25 MB. Null when cancelled. */
   pickConditionIcon(): Promise<PickedBytesResponse>
+  /** Lets the DM pick a PNG sprite sheet for a Marker Texture (#286); refuses any other file, one over 25 MB or one too large to draw. Null when cancelled. */
+  pickMarkerTexture(): Promise<PickedBytesResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
   importLibrary(format: string): Promise<LibraryFilesImportResponse>
   /** Tells, once the DM has picked the files of an `importLibrary`, how many there are, for the busy note. */
@@ -321,6 +330,8 @@ export interface DndSplitterApi {
   tokenImage(imageId: string): Promise<BytesResponse>
   /** An uploaded Condition Icon (128 px WebP), by the id a Token's marks name (ADR-0032). */
   conditionIcon(iconId: string): Promise<BytesResponse>
+  /** An uploaded Marker Texture's sprite sheet (PNG), by the `image` id either screen's model names (#286). */
+  markerTexture(imageId: string): Promise<BytesResponse>
   /** An image of a Handout players see (#319), by the id the Player Screen model names. */
   handoutImage(imageId: string): Promise<BytesResponse>
   // Player Screen
@@ -364,6 +375,7 @@ export const IPC = {
   libraryIntake: 'library:intake',
   resolveLibraryClashes: 'library:resolve-clashes',
   pickConditionIcon: 'library:pick-condition-icon',
+  pickMarkerTexture: 'library:pick-marker-texture',
   importLibrary: 'library:import',
   importFilesPicked: 'library:import-files-picked',
   exportLibrary: 'library:export',
@@ -395,6 +407,7 @@ export const IPC = {
   mapImage: 'map:image',
   tokenImage: 'token:image',
   conditionIcon: 'condition:icon',
+  markerTexture: 'marker:texture',
   handoutImage: 'handout:image',
   ready: 'app:ready',
 } as const

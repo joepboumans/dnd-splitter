@@ -1,9 +1,10 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { CONDITION_ICONS_DIR } from './conditions'
+import { MARKER_TEXTURES_DIR } from './markerTexture'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 25
+export const FORMAT_VERSION = 26
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -210,6 +211,9 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 25 keeps Show HP and AC (#327) on a shown Handout and in each Send. The bump stops older versions from
   // dropping it.
   24: (state) => state,
+  // Format 26 carries the uploaded Marker Textures its Effect Markers use (#286), their images under marker-textures/.
+  // The bump stops older versions from dropping them.
+  25: (state) => ({ ...state, markerTextures: { spells: {}, damageTypes: {} } }),
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {
@@ -227,6 +231,8 @@ const MAP_IMAGES_DIR = 'map-images/'
 const CONDITION_ICONS_PREFIX = `${CONDITION_ICONS_DIR}/`
 /** Sent Handouts' images (#319) live in this folder, one file per id, as read from the Notes folder. */
 const HANDOUT_IMAGES_DIR = 'handout-images/'
+/** Uploaded Marker Textures' sprite sheets (#286) live in this folder, one `<id>.png` each. */
+const MARKER_TEXTURES_PREFIX = `${MARKER_TEXTURES_DIR}/`
 const EXTENSION_BY_MIME: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 export interface ProjectFile<State> {
@@ -240,11 +246,14 @@ export interface ProjectFile<State> {
   conditionIcons: Record<string, Uint8Array>
   /** Sent Handouts' images by id. */
   handoutImages: Record<string, Uint8Array>
+  /** Uploaded Marker Textures' sprite sheets by id. */
+  markerTextureImages: Record<string, Uint8Array>
 }
 
 /**
  * Writes a `.dndsplit` file: a zip holding the Project JSON plus a copy of each Map Piece image (ADR-0005,
- * ADR-0017), of each Token Image (WebP) and of each uploaded Condition Icon (WebP, ADR-0032), by id.
+ * ADR-0017), of each Token Image (WebP), of each uploaded Condition Icon (WebP, ADR-0032) and of each uploaded Marker
+ * Texture (PNG, #286), by id.
  */
 export function writeProjectFile<State>(
   state: State,
@@ -252,11 +261,13 @@ export function writeProjectFile<State>(
   tokenImages: Record<string, Uint8Array> = {},
   conditionIcons: Record<string, Uint8Array> = {},
   handoutImages: Record<string, Uint8Array> = {},
+  markerTextureImages: Record<string, Uint8Array> = {},
 ): Uint8Array {
   const files: Record<string, Uint8Array> = {}
   for (const [id, bytes] of Object.entries(handoutImages)) files[`${HANDOUT_IMAGES_DIR}${id}`] = bytes
   for (const [id, bytes] of Object.entries(tokenImages)) files[`${TOKEN_IMAGES_DIR}${id}.webp`] = bytes
   for (const [id, bytes] of Object.entries(conditionIcons)) files[`${CONDITION_ICONS_PREFIX}${id}.webp`] = bytes
+  for (const [id, bytes] of Object.entries(markerTextureImages)) files[`${MARKER_TEXTURES_PREFIX}${id}.png`] = bytes
   // Images are already compressed; storing them avoids slow, pointless deflate on every autosave.
   for (const [id, { bytes, mime }] of Object.entries(mapImages)) files[`${MAP_IMAGES_DIR}${id}.${EXTENSION_BY_MIME[mime] ?? 'bin'}`] = bytes
   files[PROJECT_JSON] = strToU8(JSON.stringify({ formatVersion: FORMAT_VERSION, state }))
@@ -285,14 +296,16 @@ export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   const tokenImages: Record<string, Uint8Array> = {}
   const conditionIcons: Record<string, Uint8Array> = {}
   const handoutImages: Record<string, Uint8Array> = {}
+  const markerTextureImages: Record<string, Uint8Array> = {}
   const mapImages: Record<string, Uint8Array> = oldMap ? { [oldMap.imageId]: oldMapImage! } : {}
   for (const [name, data] of Object.entries(files)) {
     if (name.startsWith(TOKEN_IMAGES_DIR) && name.endsWith('.webp')) tokenImages[name.slice(TOKEN_IMAGES_DIR.length, -'.webp'.length)] = data
     if (name.startsWith(CONDITION_ICONS_PREFIX) && name.endsWith('.webp')) conditionIcons[name.slice(CONDITION_ICONS_PREFIX.length, -'.webp'.length)] = data
+    if (name.startsWith(MARKER_TEXTURES_PREFIX) && name.endsWith('.png')) markerTextureImages[name.slice(MARKER_TEXTURES_PREFIX.length, -'.png'.length)] = data
     if (name.startsWith(HANDOUT_IMAGES_DIR) && name.length > HANDOUT_IMAGES_DIR.length) handoutImages[name.slice(HANDOUT_IMAGES_DIR.length)] = data
     if (name.startsWith(MAP_IMAGES_DIR) && name.includes('.', MAP_IMAGES_DIR.length)) {
       mapImages[name.slice(MAP_IMAGES_DIR.length, name.lastIndexOf('.'))] = data
     }
   }
-  return { state: migrate(json.state, json.formatVersion, oldMap) as State, mapImages, tokenImages, conditionIcons, handoutImages }
+  return { state: migrate(json.state, json.formatVersion, oldMap) as State, mapImages, tokenImages, conditionIcons, handoutImages, markerTextureImages }
 }

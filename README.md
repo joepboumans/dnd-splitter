@@ -56,7 +56,10 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
 
    A placed marker grows in from its origin, and one from a spell or action that deals fire, cold, lightning, acid,
    necrotic or radiant damage has that as its moving outline. **Animations** in the Player Screen dialog turns both off,
-   on both screens at once.
+   on both screens at once. To use your own outlines, open the Library's **Textures** tab and press **Upload…** on a
+   damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for a still), type
+   how many frames it has, check the preview and press **Save**; ↺ goes back to the default. A Spell can have its own:
+   edit it and set **Texture** to **Own**. A Project carries the textures it uses to another computer.
 7. In the Player Screen dialog, pick the Player Display or Windowed and press **Show Player Screen**. Then press
    **Send** whenever players should see your changes. Apart from Effect Markers, the Player Screen changes only on
    Send. It stays black until the first Send, and goes black again when you open a Project or import a Map. Effect

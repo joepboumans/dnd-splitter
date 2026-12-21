@@ -1,5 +1,6 @@
 /// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
@@ -25,6 +26,7 @@ import {
 } from '../shared/api'
 import { converterById } from '../core/converters'
 import { type ClashChoice, parseLibrary } from '../core/library'
+import type { MarkerTextureTarget } from '../core/markerTexture'
 import sampleLibrary from '../core/sampleLibrary.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
@@ -34,7 +36,7 @@ import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
-import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
@@ -165,7 +167,7 @@ function changed() {
 }
 
 function replaceSession(next: Session, path: string | null) {
-  useLibraryIcons(next)
+  useLibraryArt(next)
   autosaver.flush()
   session = next
   filePath = path
@@ -643,7 +645,8 @@ let libraryIntake: LibraryIntake | null = null
  * On opening a Project file (ADR-0025, ADR-0032, ADR-0036), not on starting a new one: its Custom Conditions the
  * Library lacks, with their icons, and its Stat Blocks and lair actions the Library lacks, with their Token Images, are
  * added to the Library without asking, in one write; clashes wait for the DM Screen's Resolve duplicates window. An
- * unusable Library never stops the Project from opening. The caller then lets the Library's Condition Icons win.
+ * unusable Library never stops the Project from opening. The caller then lets the Library's Condition Icons and Marker
+ * Textures win.
  */
 function takeInLibrary(opened: Session) {
   try {
@@ -663,13 +666,33 @@ function sendLibraryIntake() {
   libraryIntake = null
 }
 
-/** The Library's Condition Icons win over the Project's; an unusable Library has none. */
-function useLibraryIcons(target: Session) {
+/** The Library's Condition Icons and Marker Textures win over the Project's; an unusable Library has none. */
+function useLibraryArt(target: Session) {
   try {
     target.useLibraryConditionIcons(libraryStore().conditionIcons())
+    target.useLibraryMarkerTextures(libraryStore().markerTextures())
   } catch {
     target.useLibraryConditionIcons([])
+    target.useLibraryMarkerTextures([])
   }
+}
+
+/** Lets the DM pick one file to upload into the Library, and reads it with `read`, which refuses an unusable one. */
+async function pickImage(title: string, filter: Electron.FileFilter, read: (path: string) => Uint8Array): Promise<PickedBytesResponse> {
+  try {
+    const picked = await dialog.showOpenDialog(dmWindow!, { title, properties: ['openFile'], filters: [filter] })
+    if (picked.canceled || !picked.filePaths[0]) return { ok: true, bytes: null }
+    return { ok: true, bytes: read(picked.filePaths[0]) }
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
+  }
+}
+
+/** After a Library edit: the open Project draws this target's Marker Texture as the Library now has it, on both screens. */
+function followMarkerTexture(target: MarkerTextureTarget) {
+  const own = libraryStore().markerTextures().find((t) => isDeepStrictEqual(t.target, target))
+  session.setMarkerTexture(target, own ?? null)
+  changed()
 }
 
 async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<BytesResponse> {
@@ -793,7 +816,7 @@ function registerLibraryIpc() {
         ensureLibraryFolder(picked.filePaths[0])
         settings.libraryFolder = picked.filePaths[0]
         writeSettings(settingsPath(), settings)
-        useLibraryIcons(session)
+        useLibraryArt(session)
         changed()
       }
       return { ok: true, library: libraryStore().load() }
@@ -828,6 +851,13 @@ function registerLibraryIpc() {
       return bytes
     }),
   )
+  ipcMain.handle(IPC.markerTexture, (_event, image: string) =>
+    bytesCall(() => {
+      const bytes = session.markerTextureBytes(image)
+      if (!bytes) throw new Error(`No Marker Texture ${image}`)
+      return bytes
+    }),
+  )
   ipcMain.handle(IPC.libraryImageSource, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageSource(statBlockId)))
   ipcMain.handle(IPC.libraryImage, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageBytes(statBlockId)))
   ipcMain.handle(IPC.storeLibraryImage, (_event, statBlockId: string, webp: Uint8Array) =>
@@ -836,7 +866,8 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
-  // Every Library edit (ADR-0011). The open Project follows the two that reach it, live on both screens (ADR-0032).
+  // Every Library edit (ADR-0011). The open Project follows those that change a Condition Icon or a Marker
+  // Texture, live on both screens (ADR-0032, #286).
   ipcMain.handle(IPC.library, (_event, command: LibraryCommand): LibraryResponse | LibraryEditResponse => {
     try {
       const store = libraryStore()
@@ -846,24 +877,16 @@ function registerLibraryIpc() {
         session.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
         changed()
       }
+      if (command.type === 'deleteSpell') session.forgetSpell(String(command.spellId))
+      if (command.type === 'createSpell' || command.type === 'updateSpell') followMarkerTexture({ spellId: id! })
+      if (command.type === 'setMarkerTexture') followMarkerTexture({ damageType: command.damageType })
       return { ok: true, library: store.load(), ...(id === null ? {} : { id }) }
     } catch (error) {
       return { ok: false, error: (error as Error).message }
     }
   })
-  ipcMain.handle(IPC.pickConditionIcon, async (): Promise<PickedBytesResponse> => {
-    try {
-      const picked = await dialog.showOpenDialog(dmWindow!, {
-        title: 'Choose a Condition Icon',
-        properties: ['openFile'],
-        filters: [{ name: 'Images', extensions: ['png', 'webp', 'jpg', 'jpeg'] }],
-      })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, bytes: null }
-      return { ok: true, bytes: readConditionIconSource(picked.filePaths[0]) }
-    } catch (error) {
-      return { ok: false, error: (error as Error).message }
-    }
-  })
+  ipcMain.handle(IPC.pickConditionIcon, () => pickImage('Choose a Condition Icon', { name: 'Images', extensions: ['png', 'webp', 'jpg', 'jpeg'] }, readConditionIconSource))
+  ipcMain.handle(IPC.pickMarkerTexture, () => pickImage('Choose a Marker Texture', { name: 'PNG sprite sheets', extensions: ['png'] }, readMarkerTextureSource))
   ipcMain.handle(IPC.importLibrary, async (event, format: string): Promise<LibraryFilesImportResponse> => {
     try {
       const converter = converterById(format)
@@ -977,7 +1000,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
   openLastProject()
-  useLibraryIcons(session)
+  useLibraryArt(session)
   registerIpc()
   registerLibraryIpc()
   registerNotesIpc()

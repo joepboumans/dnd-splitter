@@ -21,6 +21,14 @@ describe('the Spell editor draft', () => {
     expect(spellFromDraft(draft)).toEqual({ ok: true, spell: full })
   })
 
+  it('keeps its own Marker Texture until the DM takes it off (#286)', () => {
+    const spell = { name: 'Mist', shape: 'sphere' as const, size: 20, texture: { image: 'marker-texture-1f-33', frames: 3, layout: 'row' as const } }
+    const draft = draftFromSpell(spell)
+
+    expect(spellFromDraft(draft)).toEqual({ ok: true, spell })
+    expect(spellFromDraft({ ...draft, texture: null })).toEqual({ ok: true, spell: { name: 'Mist', shape: 'sphere', size: 20 } })
+  })
+
   it('leaves blank optional fields out', () => {
     const draft = { ...blankSpellDraft(), name: '  Mist  ', size: ' 20 ' }
 

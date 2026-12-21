@@ -1,3 +1,4 @@
+import type { UploadedMarkerTextures } from './markerTexture'
 import type { DamageType } from './areaEffects'
 import type { HealthDescription, Hp } from './combat'
 import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
@@ -853,6 +854,8 @@ export interface PlayerScreenModel {
   /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area or a Clearing (ADR-0016, ADR-0030). */
   tokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
+  /** The uploaded Marker Textures the Effect Markers are drawn with (#286); live, like them. */
+  markerTextures: UploadedMarkerTextures
   gridOverlay: boolean
   /** The Backdrop colour (`#rrggbb`) shown past the Map edge where a revealed Inverse Area reaches; null until sampled. */
   backdropColour: string | null
@@ -946,6 +949,8 @@ export interface DmScreenModel {
   recentSpells: string[]
   /** The uploaded Condition Icons drawn in place of built-in ones now, the Library's or the Project's (ADR-0032). */
   fiveEIcons: Partial<Record<FiveECondition, string>>
+  /** The uploaded Marker Textures Effect Markers are drawn with now, the Library's or the Project's (#286). */
+  markerTextures: UploadedMarkerTextures
   /** The Map Piece images the Session has no pixels for yet; the DM Screen then provides them (provideMapPixels). */
   mapPixelsNeeded: string[]
   canUndo: boolean

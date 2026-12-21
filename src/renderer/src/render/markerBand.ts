@@ -1,18 +1,6 @@
 // The band along an Effect Marker's outline that its Marker Texture is drawn on (#285): pure geometry, no Pixi, so it
 // can be unit-tested.
-import type { DamageType } from '../../../core/areaEffects'
 import type { EffectMarkerView, Point } from '../../../core/types'
-
-/** The Marker Textures there are, of whatever kind `T` a caller keeps them as. */
-export interface MarkerTextures<T> {
-  spells: ReadonlyMap<string, T>
-  damageTypes: ReadonlyMap<DamageType, T>
-}
-
-/** An Effect Marker's Marker Texture: its Spell's own, else its damage type's, else null for a plain line. */
-export function textureOf<T>({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures<T>): T | null {
-  return (spellId && spells.get(spellId)) || (damageType && damageTypes.get(damageType)) || null
-}
 
 /** How many straight pieces a sphere's circle is drawn in. */
 const CIRCLE_POINTS = 96

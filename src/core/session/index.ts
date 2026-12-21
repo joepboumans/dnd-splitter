@@ -39,6 +39,8 @@ import {
   type FiveECondition,
   playerCondition,
 } from '../conditions'
+import type { MarkerTextureTarget, MarkerTextureUpload } from '../markerTexture'
+import { SessionMarkerTextures } from './markerTextures'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from '../playerZoom'
 import { concentrationOf } from '../concentration'
 import { mapImageId } from '../contentId'
@@ -295,6 +297,8 @@ export class Session {
   private projectIcons = new Map<string, string>()
   /** Keys of removed Custom Conditions whose chips keep their image until the name is added with none left. */
   private forgottenIcons = new Set<string>()
+  /** The uploaded Marker Textures (#286), the Library's and the opened Project's. */
+  private readonly markerTextures = new SessionMarkerTextures()
   /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
   private recentSpells: string[] = []
   /** When each Effect Marker was placed, by id, for it to grow in (#285): never undone or saved. */
@@ -502,6 +506,7 @@ export class Session {
     const mapLive: Record<string, SavedMapLive> = {}
     for (const map of this.prep.maps) mapLive[map.id] = saved(map.id, map)
     if (this.shownMapId !== null && !mapLive[this.shownMapId]) mapLive[this.shownMapId] = saved(this.shownMapId, undefined)
+    const markerTextures = this.markerTextures.saved([...this.prep.maps.flatMap((m) => m.markers), ...(this.deletedShownMarkers ?? [])])
     const state: SavedState = {
       projectName: this.projectName,
       notesFolder: this.notesFolder,
@@ -516,6 +521,7 @@ export class Session {
       recentSpells: [...this.recentSpells],
       customConditions: this.customConditions(),
       fiveEIcons: {},
+      markerTextures: markerTextures.textures,
       ...(this.deletedShownMarkers ? { deletedShownMarkers: this.deletedShownMarkers } : {}),
     }
     const sents = Object.values(mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
@@ -540,7 +546,7 @@ export class Session {
     }
     const handoutImages: Record<string, Uint8Array> = {}
     for (const id of sents.flatMap((s) => s.handouts ?? []).flatMap((h) => h.images)) handoutImages[id] = this.handouts.images.get(id)!
-    return writeProjectFile(state, mapImages, tokenImages, conditionIcons, handoutImages)
+    return writeProjectFile(state, mapImages, tokenImages, conditionIcons, handoutImages, markerTextures.images)
   }
 
   /** Forgets the Undo and Redo history. */
@@ -558,7 +564,7 @@ export class Session {
   }
 
   static load(bytes: Uint8Array, options: SessionOptions = {}): Session {
-    const { state, mapImages, tokenImages, conditionIcons, handoutImages } = readProjectFile<SavedState>(bytes)
+    const { state, mapImages, tokenImages, conditionIcons, handoutImages, markerTextureImages } = readProjectFile<SavedState>(bytes)
     const session = new Session(options)
     for (const [id, image] of Object.entries(mapImages)) session.mapImages.set(id, { ...readImageInfo(image), bytes: image })
     const sents = Object.values(state.mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
@@ -595,6 +601,7 @@ export class Session {
       const image = conditionIcons[icon]
       if (image) session.projectIcons.set(conditionIconKey(target), session.keepIconImage(image))
     }
+    session.markerTextures.open(state.markerTextures, markerTextureImages)
     for (const t of [...session.prep.maps.flatMap((m) => m.tokens), ...sents.flatMap((s) => s.tokens)]) {
       if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
       // A Token whose image is missing from the file is drawn as a plain circle.
@@ -718,6 +725,29 @@ export class Session {
       const icon = this.iconOf({ kind: '5e', condition })
       return icon ? [[condition, icon]] : []
     }))
+  }
+
+  /**
+   * Draws an uploaded sprite sheet as a damage type's or a Spell's Marker Texture (#286), on every marker that uses it, on
+   * both screens; null goes back to the default. It is the Library's, as an icon set by `setConditionIcon` is.
+   */
+  setMarkerTexture(target: MarkerTextureTarget, upload: MarkerTextureUpload | null) {
+    this.markerTextures.set(target, upload)
+  }
+
+  /** The Library's Marker Textures, in place of any Library's used before; they win over the opened Project's. */
+  useLibraryMarkerTextures(textures: (MarkerTextureUpload & { target: MarkerTextureTarget })[]) {
+    this.markerTextures.useLibrary(textures)
+  }
+
+  /** A Spell was deleted from the Library: markers already placed with it keep its Marker Texture. */
+  forgetSpell(spellId: string) {
+    this.markerTextures.forgetSpell(spellId)
+  }
+
+  /** An uploaded Marker Texture's PNG bytes, for renderers to load, or null if the Session has none by that id. */
+  markerTextureBytes(image: string): Uint8Array | null {
+    return this.markerTextures.bytes(image)
   }
 
   /** A Token Image's WebP bytes, for renderers to load, or null if the Project has no image with that id. */
@@ -1200,6 +1230,7 @@ export class Session {
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
       // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
+      markerTextures: this.markerTextures.view(),
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
       combat: this.prep.combat && stripView(this.ctx, (target) => this.iconOf(target), this.display, this.prep.combat, sent.tokens),
@@ -1274,6 +1305,7 @@ export class Session {
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
       recentSpells: [...this.recentSpells],
       fiveEIcons: this.fiveEIcons(),
+      markerTextures: this.markerTextures.view(),
       mapPixelsNeeded: [...this.shownImageIds()].filter((id) => !this.mapPixels.has(id)),
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,

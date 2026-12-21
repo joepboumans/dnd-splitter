@@ -151,6 +151,7 @@ function model(imageId: string, display: Partial<PlayerScreenModel['display']> =
     fogEdge: DEFAULT_FOG_EDGE,
     tokens: [],
     effectMarkers: [],
+    markerTextures: { spells: {}, damageTypes: {} },
     gridOverlay: false,
     backdropColour: null,
     combat: null,

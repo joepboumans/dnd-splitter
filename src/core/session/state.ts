@@ -1,4 +1,5 @@
 // The Project state Session keeps, shared by its area files (ADR-0034).
+import type { UploadedMarkerTextures } from '../markerTexture'
 import type { DamageType } from '../areaEffects'
 import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, NotePin, Point, Rotation, ShapeInput } from '../types'
 import type { Combat, Hp } from '../combat'
@@ -295,6 +296,8 @@ export interface SavedState {
   customConditions: CustomCondition[]
   /** The uploaded icon id replacing each 5e condition's built-in icon, for those on a Combatant (format 19). */
   fiveEIcons: Partial<Record<FiveECondition, string>>
+  /** The uploaded Marker Textures its Effect Markers use (format 26, #286). */
+  markerTextures: UploadedMarkerTextures
 }
 
 /** Sets an optional list, or unsets it when empty, so "none" is always stored the same way. */
