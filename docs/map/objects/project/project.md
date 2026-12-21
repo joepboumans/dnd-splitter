@@ -40,8 +40,8 @@ Citations: `src/core/session/state.ts:161`, `:205`, `:266`; `src/core/session/in
 ## If you change this
 
 - **Hits:** `SavedState` and so [Project file](project-file.md) (a format bump and migration), `Session.save` / `load`.
-- **Does not hit:** the Library folder; a field added to `PrepState` alone is undone with it but not saved until
-  `SavedState` carries it.
+- **Does not hit:** the Library folder. A field added to `PrepState` is undone and saved with it (`SavedState.prep`);
+  one kept on Session outside `PrepState` is neither, unless `SavedState` names it.
 
 ## Surfaces
 
