@@ -1,6 +1,7 @@
 import type { LibraryCommand } from '../shared/api'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import {
   addFromProject,
   type ClashChoice,
@@ -45,8 +46,9 @@ import {
 import { CONDITION_ICONS_DIR, conditionIconId, conditionIconTargets, type ConditionIconTarget, type CustomCondition } from '../core/conditions'
 import { isWebp } from '../core/imageInfo'
 import { libraryMarkerTextures, setDamageTypeTexture } from '../core/libraryMarkerTextures'
-import { checkMarkerTexture, MARKER_TEXTURES_DIR, type MarkerTextureTarget, type MarkerTextureUpload, sheetSize } from '../core/markerTexture'
+import { checkMarkerTexture, MARKER_TEXTURES_DIR, type MarkerTexture, type MarkerTextureTarget, type MarkerTextureUpload, sheetSize, type TargetedMarkerTexture } from '../core/markerTexture'
 import type { DamageType } from '../core/areaEffects'
+import type { Session } from '../core/session'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
 import { downloadOpen5e, type FetchImpl, listOpen5eDocuments, type Open5eContent, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
@@ -500,16 +502,36 @@ export class LibraryStore {
   }
 
   /** Every uploaded Marker Texture the Library names, for the Session to draw. A missing or unfit image is skipped. */
-  markerTextures(): (MarkerTextureUpload & { target: MarkerTextureTarget })[] {
-    return libraryMarkerTextures(this.readJson()).flatMap(({ target, texture: { image, frames, layout } }) => {
-      try {
-        const upload = { png: new Uint8Array(readFileSync(this.markerTexturePath(image))), frames, layout }
-        checkMarkerTexture(upload)
-        return [{ target, ...upload }]
-      } catch {
-        return []
-      }
+  markerTextures(): TargetedMarkerTexture[] {
+    return libraryMarkerTextures(this.readJson()).flatMap(({ target, texture }) => {
+      const upload = this.readMarkerTexture(texture)
+      return upload ? [{ target, ...upload }] : []
     })
+  }
+
+  /** One target's uploaded Marker Texture; null without one, or when its image is missing or unfit. */
+  markerTexture(target: MarkerTextureTarget): MarkerTextureUpload | null {
+    const texture = this.markerTextureNamed(target)
+    return texture ? this.readMarkerTexture(texture) : null
+  }
+
+  /** Whether `library.json` gives this target an uploaded Marker Texture, even one whose image is missing. */
+  namesMarkerTexture(target: MarkerTextureTarget): boolean {
+    return !!this.markerTextureNamed(target)
+  }
+
+  private markerTextureNamed(target: MarkerTextureTarget): MarkerTexture | undefined {
+    return libraryMarkerTextures(this.readJson()).find((t) => isDeepStrictEqual(t.target, target))?.texture
+  }
+
+  private readMarkerTexture({ image, frames, layout }: MarkerTexture): MarkerTextureUpload | null {
+    try {
+      const upload = { png: new Uint8Array(readFileSync(this.markerTexturePath(image))), frames, layout }
+      checkMarkerTexture(upload)
+      return upload
+    } catch {
+      return null
+    }
   }
 
   private markerTexturePath(image: string): string {
@@ -614,6 +636,24 @@ export class LibraryStore {
     if (imageNeedsPreparing(image)) throw new Error(`The image of "${statBlockId}" is not ready yet`)
     return new Uint8Array(readFileSync(this.inside(image)))
   }
+}
+
+/** Makes one Library edit, which the open Project follows where it changes a Condition Icon or a Marker Texture. Returns what `apply` does. */
+export function editLibrary(store: LibraryStore, session: Session, command: LibraryCommand): string | null {
+  const hadOwn = command?.type === 'updateSpell' && store.namesMarkerTexture({ spellId: command.spellId })
+  const id = store.apply(command)
+  if (command.type === 'deleteCustomCondition') session.forgetCustomCondition(String(command.name))
+  if (command.type === 'setConditionIcon') session.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
+  if (command.type === 'deleteSpell') session.forgetSpell(String(command.spellId))
+  if (command.type === 'createSpell' || command.type === 'updateSpell') {
+    const target = { spellId: id! }
+    const texture = store.markerTexture(target)
+    // No texture here takes the Project's own copy off too, so only when this edit is what took the Spell's off.
+    if (texture || (hadOwn && !store.namesMarkerTexture(target))) session.setMarkerTexture(target, texture)
+  }
+  // Always the DM's own choice: Back to default is offered for a texture only the Project has as well.
+  if (command.type === 'setMarkerTexture') session.setMarkerTexture({ damageType: command.damageType }, command.upload)
+  return id
 }
 
 /** Name order as a file dialog shows it: ignoring case, and numbers by value ("part 2" before "part 10"). */

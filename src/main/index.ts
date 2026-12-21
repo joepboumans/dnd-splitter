@@ -1,6 +1,5 @@
 /// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname } from 'node:path'
-import { isDeepStrictEqual } from 'node:util'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
@@ -26,7 +25,6 @@ import {
 } from '../shared/api'
 import { converterById } from '../core/converters'
 import { type ClashChoice, parseLibrary } from '../core/library'
-import type { MarkerTextureTarget } from '../core/markerTexture'
 import sampleLibrary from '../core/sampleLibrary.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
@@ -36,7 +34,7 @@ import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
-import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
+import { editLibrary, ensureLibraryFolder, LibraryStore, readConditionIconSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
@@ -688,13 +686,6 @@ async function pickImage(title: string, filter: Electron.FileFilter, read: (path
   }
 }
 
-/** After a Library edit: the open Project draws this target's Marker Texture as the Library now has it, on both screens. */
-function followMarkerTexture(target: MarkerTextureTarget) {
-  const own = libraryStore().markerTextures().find((t) => isDeepStrictEqual(t.target, target))
-  session.setMarkerTexture(target, own ?? null)
-  changed()
-}
-
 async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<BytesResponse> {
   try {
     return { ok: true, bytes: await run() }
@@ -871,15 +862,8 @@ function registerLibraryIpc() {
   ipcMain.handle(IPC.library, (_event, command: LibraryCommand): LibraryResponse | LibraryEditResponse => {
     try {
       const store = libraryStore()
-      const id = store.apply(command)
-      if (command.type === 'deleteCustomCondition') session.forgetCustomCondition(String(command.name))
-      if (command.type === 'setConditionIcon') {
-        session.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
-        changed()
-      }
-      if (command.type === 'deleteSpell') session.forgetSpell(String(command.spellId))
-      if (command.type === 'createSpell' || command.type === 'updateSpell') followMarkerTexture({ spellId: id! })
-      if (command.type === 'setMarkerTexture') followMarkerTexture({ damageType: command.damageType })
+      const id = editLibrary(store, session, command)
+      if (['setConditionIcon', 'createSpell', 'updateSpell', 'setMarkerTexture'].includes(command.type)) changed()
       return { ok: true, library: store.load(), ...(id === null ? {} : { id }) }
     } catch (error) {
       return { ok: false, error: (error as Error).message }

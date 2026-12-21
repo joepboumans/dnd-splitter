@@ -8,6 +8,8 @@ import type { EffectMarkerView } from './types'
 /** How a sprite sheet's frames lie: side by side, or under each other. */
 export type SheetLayout = 'row' | 'column'
 
+const isSheetLayout = (value: unknown): value is SheetLayout => value === 'row' || value === 'column'
+
 /** An uploaded Marker Texture: a sprite sheet by its content's id, and how it is cut into frames. One frame is a still. */
 export interface MarkerTexture {
   image: string
@@ -24,6 +26,9 @@ export interface MarkerTextureUpload {
 
 /** What an uploaded Marker Texture is for: a damage type, in place of its built-in one, or a Library Spell. */
 export type MarkerTextureTarget = { damageType: DamageType } | { spellId: string }
+
+/** An uploaded Marker Texture with what it is for, as the Library gives them to a Session. */
+export type TargetedMarkerTexture = MarkerTextureUpload & { target: MarkerTextureTarget }
 
 /** The Marker Textures there are, of whatever kind `T` a caller keeps them as. */
 export interface MarkerTextures<T> {
@@ -93,7 +98,7 @@ export function sheetSize(png: Uint8Array): Size {
 /** The Marker Texture an upload makes; throws when it is not a PNG, is too large, or its frames do not fit it. */
 export function checkMarkerTexture({ png, frames, layout }: MarkerTextureUpload): MarkerTexture {
   const size = sheetSize(png)
-  if (layout !== 'row' && layout !== 'column') throw new Error('The frames of a Marker Texture lie in a row or a column')
+  if (!isSheetLayout(layout)) throw new Error('The frames of a Marker Texture lie in a row or a column')
   frameRects(size, { frames, layout })
   return { image: contentId('marker-texture', png), frames, layout }
 }
@@ -120,6 +125,6 @@ export function readMarkerTexture(value: unknown): MarkerTexture | null {
   const { image, frames, layout } = (value ?? {}) as Record<string, unknown>
   if (typeof image !== 'string' || !/^marker-texture-[0-9a-f]+-\d+$/.test(image)) return null
   if (!isFrameCount(frames as number)) return null
-  if (layout !== 'row' && layout !== 'column') return null
+  if (!isSheetLayout(layout)) return null
   return { image, frames: frames as number, layout }
 }

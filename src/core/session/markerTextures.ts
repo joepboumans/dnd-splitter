@@ -1,7 +1,7 @@
 // The uploaded Marker Textures a Session draws Effect Markers with (#286), as it does Condition Icons (ADR-0032): the
 // Library's on this computer, which win, and the opened Project's own. Not undoable and never an Unsent Change.
 import { isDamageType, type DamageType } from '../areaEffects'
-import { checkMarkerTexture, readMarkerTexture, textureOf, type MarkerTexture, type MarkerTextureTarget, type MarkerTextureUpload, type UploadedMarkerTextures } from '../markerTexture'
+import { checkMarkerTexture, readMarkerTexture, textureOf, type MarkerTexture, type MarkerTextureTarget, type MarkerTextureUpload, type TargetedMarkerTexture, type UploadedMarkerTextures } from '../markerTexture'
 import type { EffectMarker } from './state'
 
 /** Textures by what they are for. */
@@ -41,7 +41,7 @@ export class SessionMarkerTextures {
   }
 
   /** The Library's textures, in place of any Library's used before; the Project's are used where it has none. */
-  useLibrary(textures: (MarkerTextureUpload & { target: MarkerTextureTarget })[]) {
+  useLibrary(textures: TargetedMarkerTexture[]) {
     this.library = new Textures()
     for (const { target, ...upload } of textures) this.set(target, upload)
   }

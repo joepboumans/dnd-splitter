@@ -8,9 +8,10 @@ import { fivetools } from '../core/converters/fivetools'
 import { improvedInitiative } from '../core/converters/improvedInitiative'
 import { open5e } from '../core/converters/open5e'
 import { aboleth, CC_BY, creaturePage, documentRecord, emberImp, recordedOpen5e } from '../core/converters/open5eV2Fixtures'
-import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
+import { editLibrary, ensureLibraryFolder, LibraryStore, readConditionIconSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { conditionIconId } from '../core/conditions'
 import { checkMarkerTexture } from '../core/markerTexture'
+import { Session } from '../core/session'
 import { fakeJpeg, fakePng, fakeWebp } from '../core/testing'
 
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }
@@ -531,6 +532,69 @@ describe('LibraryStore', () => {
       mkdirSync(join(folder, 'marker-textures'))
       writeFileSync(join(folder, 'marker-textures', `${texture.image}.png`), FLAMES.png)
       expect(store.markerTextures()).toEqual([{ target: { damageType: 'fire' }, ...FLAMES }])
+    })
+
+    describe('in the open Project, after a Library edit', () => {
+      const fields = { name: 'Mist', shape: 'sphere' as const, size: 20 }
+      const own = { spells: { mist: checkMarkerTexture(FLAMES) }, damageTypes: {} }
+      /** A Project with a marker of the Spell "mist" that carries its texture, opened with this Library. */
+      const openWith = (store: LibraryStore) => {
+        const session = new Session()
+        session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000), name: 'Arena' })
+        session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 500, y: 500 }, sizeFt: 20, spellId: 'mist', damageType: 'fire' } })
+        session.setMarkerTexture({ spellId: 'mist' }, FLAMES)
+        const opened = Session.load(session.save())
+        opened.useLibraryMarkerTextures(store.markerTextures())
+        return opened
+      }
+      const kept = (session: Session) => Session.load(session.save()).dmModel().markerTextures
+
+      it("keeps the Project's copy when a Spell the Library has no texture for is edited", () => {
+        write([], { spells: [mist] })
+        const store = new LibraryStore(folder)
+        const session = openWith(store)
+        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: { ...fields, text: 'Thick' } })
+        expect(kept(session)).toEqual(own)
+      })
+
+      it("keeps the Project's copy when the image of the Library's texture is missing", () => {
+        const texture = checkMarkerTexture(FLAMES)
+        write([], { spells: [{ ...mist, texture }] })
+        const store = new LibraryStore(folder)
+        const session = openWith(store)
+        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: { ...fields, texture, text: 'Thick' } })
+        expect(kept(session)).toEqual(own)
+      })
+
+      it('keeps the texture of a deleted Spell when a new one takes its name', () => {
+        write([])
+        const store = new LibraryStore(folder)
+        store.addSpell(fields, FLAMES)
+        const session = openWith(store)
+        editLibrary(store, session, { type: 'deleteSpell', spellId: 'mist' })
+        expect(editLibrary(store, session, { type: 'createSpell', spell: fields })).toBe('mist')
+        expect(kept(session)).toEqual(own)
+      })
+
+      it("draws a Spell's new upload, and takes the Project's copy off with it when the DM goes back to its damage type's", () => {
+        write([], { spells: [mist] })
+        const store = new LibraryStore(folder)
+        const session = openWith(store)
+        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: fields, texture: EMBERS })
+        expect(kept(session).spells).toEqual({ mist: checkMarkerTexture(EMBERS) })
+        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: fields })
+        expect(kept(session).spells).toEqual({})
+      })
+
+      it("draws a damage type's upload, and takes it off when the DM goes back to the default", () => {
+        write([])
+        const store = new LibraryStore(folder)
+        const session = openWith(store)
+        editLibrary(store, session, { type: 'setMarkerTexture', damageType: 'fire', upload: EMBERS })
+        expect(session.dmModel().markerTextures.damageTypes).toEqual({ fire: checkMarkerTexture(EMBERS) })
+        editLibrary(store, session, { type: 'setMarkerTexture', damageType: 'fire', upload: null })
+        expect(session.dmModel().markerTextures).toEqual(own)
+      })
     })
 
     it('notes on export that a texture stays behind, and an import back is still the same Spell', () => {
