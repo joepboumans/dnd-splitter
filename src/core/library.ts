@@ -6,6 +6,8 @@
 import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect } from './areaEffects'
 import { templateProblem } from './templatePlaceholders'
 import { spellKey } from './spells'
+import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
+import type { CustomCondition } from './conditions'
 
 export const LIBRARY_SCHEMA_VERSION = 1
 export const LIBRARY_FILE = 'library.json'
@@ -614,20 +616,35 @@ export function addStatBlocks(json: string, entries: unknown[]): AddedStatBlocks
   return { json: serialise(root), added, rejected }
 }
 
+/**
+ * Free names and ids among `list`'s entries: `pick` gives `name`, or a "(copy)" of it, that no entry has (ignoring
+ * case) and `givenId` when free, else an id made from the name; `take` marks them used.
+ */
+function freeNamesIn(list: unknown[]) {
+  const ids = new Set(list.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
+  const names = new Set(list.map((e) => entryField(e, 'name')?.toLowerCase()).filter((n): n is string => !!n))
+  return {
+    pick(name: string, givenId?: unknown): { name: string; id: string } {
+      const free = freeName(name.trim(), names)
+      return { name: free, id: typeof givenId === 'string' && givenId.trim() && !ids.has(givenId) ? givenId : freeId(idFromName(free), ids) }
+    },
+    take({ name, id }: { name: string; id: string }) {
+      ids.add(id)
+      names.add(name.toLowerCase())
+    },
+  }
+}
+
 /** Adds one entry to the end of `root` under a free name and id: the Stat Block as added, or why it was not. */
 function adderTo(root: LibraryRoot): (entry: unknown) => StatBlock | string {
-  const ids = new Set(root.statBlocks.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
-  const names = new Set(root.statBlocks.map((e) => entryField(e, 'name')?.toLowerCase()).filter((n): n is string => !!n))
+  const free = freeNamesIn(root.statBlocks)
   return (entry) => {
     if (!isRecord(entry)) return 'Must be an object'
-    const name = typeof entry.name === 'string' ? freeName(entry.name.trim(), names) : entry.name
-    const givenId = typeof entry.id === 'string' && entry.id.trim() && !ids.has(entry.id) ? entry.id : undefined
-    const id = givenId ?? (typeof name === 'string' ? freeId(idFromName(name), ids) : undefined)
-    const checked = readStatBlock({ ...entry, id, name })
+    const named = typeof entry.name === 'string' ? free.pick(entry.name, entry.id) : { name: entry.name, id: entry.id }
+    const checked = readStatBlock({ ...entry, ...named })
     if (typeof checked === 'string') return checked
     root.statBlocks.push({ ...checked, ...unknownFields(entry) })
-    ids.add(checked.id)
-    names.add(checked.name.toLowerCase())
+    free.take(checked)
     return checked
   }
 }
@@ -708,6 +725,154 @@ export function importStatBlocks(json: string, entries: unknown[]): { json: stri
     return { kind: 'added', id: added.id, name: added.name }
   })
   return { json: serialise(root), outcomes }
+}
+
+/** Lair Actions (ADR-0031) without an id: a Project's lair actions under one heading, with the Source they will get in the Library. */
+export type LairActionsEntry = Omit<LairActions, 'id'> & { source?: string }
+
+/** What a Project holds that the Library may lack (ADR-0036): its Tokens' Stat Blocks and its lair actions by heading. */
+export interface ProjectItems {
+  statBlocks: StatBlock[]
+  lairActions: LairActionsEntry[]
+}
+
+/**
+ * What an opened Project gives the Library (ADR-0036, ADR-0025): its name, each Token Stat Block once with its Token
+ * Image's id, its lair actions by heading, and its Custom Conditions. Read from a Project file, so not trusted.
+ */
+export interface ProjectLibraryItems extends Pick<ProjectItems, 'lairActions'> {
+  projectName: string
+  statBlocks: { statBlock: Omit<StatBlock, 'image'>; imageId?: string }[]
+  customConditions: CustomCondition[]
+}
+
+/** A Project item named like a Library one but different: the DM picks in the Resolve duplicates window. */
+export type LibraryClash =
+  | { kind: 'statBlock'; library: StatBlock; project: StatBlock }
+  | { kind: 'lairActions'; library: LairActions; project: LairActionsEntry }
+
+/** Resolve duplicates: Keep both adds the Project's as "Name (copy)"; Replace puts it in place of the Library's. */
+export type ClashChoice = 'keepBoth' | 'skip' | 'replace'
+
+const nameKey = (name: string) => withoutCopySuffix(name.trim()).toLowerCase()
+
+/** The text two lair action lists share exactly when they are the same: names as the duplicate rule compares them. */
+const comparableLair = (name: string, actions: readonly { name: string; text: string }[]) =>
+  canonicalJson({ name: nameKey(name), actions: actions.map((a) => ({ name: a.name.trim(), text: a.text })) })
+
+function groupBy<T>(list: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>()
+  for (const item of list) {
+    const key = keyOf(item)
+    const group = groups.get(key)
+    if (group) group.push(item)
+    else groups.set(key, [item])
+  }
+  return groups
+}
+
+/**
+ * Opening a Project (ADR-0036): which of its Stat Blocks and lair action lists the Library lacks. One pass over the
+ * Library groups it by name in a Map, then one pass over the Project looks each item up there and compares content
+ * fingerprints (ADR-0020's rule) only within that name, so the cost grows with the sum of both, not their product. Identical items are skipped, new
+ * ones go to `add` with the Source "Project · <name>", and a different one under a Library name is a clash. The
+ * Project's items are checked as loading checks the Library's; one it would refuse is skipped.
+ */
+export function projectIntake(json: string, projectName: string, items: ProjectItems): { add: ProjectItems; clashes: LibraryClash[] } {
+  const parsed = parseLibrary(json)
+  if (!parsed.ok) throw new Error(parsed.error)
+  const source = `Project · ${projectName}`
+  const add: ProjectItems = { statBlocks: [], lairActions: [] }
+  const clashes: LibraryClash[] = []
+
+  // Identical items share a name, so the Library is only grouped by name here; fingerprints are made for the few
+  // Library items named like a Project item, never for the whole Library.
+  const byName = groupBy(parsed.statBlocks, (s) => nameKey(s.name))
+  const seen = new Set<string>()
+  const statBlocks: StatBlock[] = []
+  for (const entry of items.statBlocks) {
+    const statBlock = readStatBlock(entry, () => {})
+    if (typeof statBlock === 'string') continue
+    statBlocks.push(statBlock)
+    const key = comparable(statBlock)
+    if (seen.has(key)) continue
+    seen.add(key)
+    const named = byName.get(nameKey(statBlock.name)) ?? []
+    if (named.some((s) => comparable(s) === key)) continue
+    const project = { ...statBlock, source }
+    if (named.length) clashes.push({ kind: 'statBlock', library: named[0]!, project })
+    else add.statBlocks.push(project)
+  }
+
+  if (!items.lairActions.length) return { add, clashes }
+  // A Stat Block's own lair actions count as Library ones, so lair actions added to a Project from a Stat Block are not doubled.
+  const lairByName = groupBy(readLairActions(json).lairActions, (l) => nameKey(l.name))
+  const ownLairs = groupBy(
+    [...parsed.statBlocks, ...statBlocks].filter((s) => s.lairActions?.length),
+    (s) => nameKey(s.name),
+  )
+  const seenLair = new Set<string>()
+  for (const entry of items.lairActions) {
+    const checked = checkLairActions(isRecord(entry) ? { ...entry, id: 'project' } : entry)
+    if (typeof checked === 'string') continue
+    const { name, actions } = checked
+    const key = comparableLair(name, actions)
+    if (seenLair.has(key)) continue
+    seenLair.add(key)
+    const named = lairByName.get(nameKey(name)) ?? []
+    if (named.some((l) => comparableLair(l.name, l.actions) === key)) continue
+    if (ownLairs.get(nameKey(name))?.some((s) => comparableLair(s.name, s.lairActions!) === key)) continue
+    const project = { name, actions, source }
+    if (named.length) clashes.push({ kind: 'lairActions', library: named[0]!, project })
+    else add.lairActions.push(project)
+  }
+  return { add, clashes }
+}
+
+/**
+ * Writes what `projectIntake` found into the Library text: `items` added as they are (a taken name as a copy), and each
+ * resolved clash as the DM chose. Replace keeps the Library item's id and name, so Library references still find it.
+ * Returns the new text and how many items went in.
+ */
+export function addFromProject(json: string, items: ProjectItems, resolved: { clash: LibraryClash; choice: ClashChoice }[] = []): { json: string; added: number } {
+  const root = editableRoot(json)
+  const addStatBlock = adderTo(root)
+  if (!Array.isArray(root.lairActions)) root.lairActions = []
+  const lairList = root.lairActions as unknown[]
+  const lairNames = freeNamesIn(lairList)
+  const addLair = (lair: LairActionsEntry) => {
+    const named = lairNames.pick(lair.name)
+    lairList.push({ ...lair, ...named })
+    lairNames.take(named)
+  }
+  let added = 0
+  for (const statBlock of items.statBlocks) if (typeof addStatBlock(statBlock) !== 'string') added++
+  for (const lair of items.lairActions) {
+    addLair(lair)
+    added++
+  }
+  for (const { clash, choice } of resolved) {
+    if (choice === 'skip') continue
+    const index = choice === 'replace' ? (clash.kind === 'statBlock' ? root.statBlocks : lairList).findIndex((e) => entryField(e, 'id') === clash.library.id) : -1
+    if (index >= 0 && clash.kind === 'statBlock') {
+      const { library, project } = clash
+      const checked = readStatBlock({ ...project, id: library.id, name: library.name, image: project.image ?? library.image })
+      if (typeof checked === 'string') continue
+      const existing = root.statBlocks[index]
+      root.statBlocks[index] = { ...checked, ...(isRecord(existing) ? unknownFields(existing) : {}) }
+      added++
+    } else if (index >= 0 && clash.kind === 'lairActions') {
+      lairList[index] = { ...(lairList[index] as object), ...clash.project, id: clash.library.id, name: clash.library.name }
+      added++
+    } else if (clash.kind === 'statBlock') {
+      if (typeof addStatBlock(clash.project) !== 'string') added++
+    } else {
+      addLair(clash.project)
+      added++
+    }
+  }
+  if (!lairList.length) delete root.lairActions
+  return { json: serialise(root), added }
 }
 
 /** Every field the Library Schema defines; any other field in an entry is kept as written. */

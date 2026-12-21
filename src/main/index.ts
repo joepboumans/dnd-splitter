@@ -1,9 +1,9 @@
 /// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname } from 'node:path'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
-import { Session, usableResolution, type Command } from '../core'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
+import { Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
 import {
   IPC,
   type AppStatus,
@@ -14,7 +14,9 @@ import {
   type LibraryExportResponse,
   type LibraryFilesImportResponse,
   type LibraryImportResponse,
+  type LibraryIntake,
   type LibraryResponse,
+  type NotesResponse,
   type Open5eDocumentsResponse,
   type Open5eProgressEvent,
   type PickedBytesResponse,
@@ -22,16 +24,18 @@ import {
   type ThemeImportResponse,
 } from '../shared/api'
 import { converterById } from '../core/converters'
-import { parseLibrary } from '../core/library'
+import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
+import { usableNotesPane } from '../shared/notesPane'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { NotesStore } from './notesStore'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
@@ -84,7 +88,7 @@ function savePath(): string {
 }
 const settingsPath = () => userDataFile('settings.json')
 
-const updates = new Updates(autoUpdater, () => sendStatus(), console.error, app.getVersion())
+const updates = new Updates(autoUpdater, () => sendStatus(), console.error, app.getVersion(), app.isPackaged)
 
 const autosaver = new Autosaver(() => saveNow(), AUTOSAVE_DELAY_MS)
 
@@ -142,6 +146,7 @@ function status(): AppStatus {
     resolutionOverride: settings.resolutionOverride,
     diagonalUnit: settings.diagonalUnit,
     panelWidths: settings.panelWidths,
+    notesPane: settings.notesPane,
     appearance: settings.appearance,
     tourSeen: settings.tourSeen,
     checkForUpdates: settings.checkForUpdates,
@@ -159,10 +164,11 @@ function changed() {
 }
 
 function replaceSession(next: Session, path: string | null) {
-  takeInLibrary(next)
+  useLibraryIcons(next)
   autosaver.flush()
   session = next
   filePath = path
+  watchNotes([])
   recoveryFile = null
   if (path) rememberProject(path)
   syncDisplayResolution()
@@ -214,6 +220,10 @@ function createDmWindow() {
     if (moveTimer) clearTimeout(moveTimer)
     dmWindow = null
     app.quit()
+  })
+  // Windows sends the mouse Back/Forward buttons to the app window, not the page (#313); the Notes drawer takes them.
+  dmWindow.on('app-command', (_event, command) => {
+    if (command === 'browser-backward' || command === 'browser-forward') dmWindow?.webContents.send(IPC.appCommand, command)
   })
   loadPage(dmWindow, 'dm')
 }
@@ -367,9 +377,7 @@ function registerIpc() {
       // An in-progress Effect Marker only changes what players see: nothing to save, and the DM Screen draws its
       // own, so at pointer rate only the Player Screen is updated.
       if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
-      // The Map pixels are not a change to the Project; a Backdrop colour sampled from them is saved with the next one.
-      // Nor is a Ping, which is never saved: both screens update, with nothing to autosave.
-      else if (command.type === 'provideMapPixels' || command.type === 'ping') broadcast()
+      else if (UNSAVED_COMMANDS.has(command.type)) broadcast()
       else changed()
       return { ok: true, result }
     } catch (error) {
@@ -388,7 +396,7 @@ function registerIpc() {
           { name: 'All files', extensions: ['*'] },
         ],
       })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: { canceled: true } }
       const source = picked.filePaths[0]
       const bytes = new Uint8Array(readFileSync(source))
       const name = basename(source, extname(source))
@@ -400,6 +408,7 @@ function registerIpc() {
         return { ok: true, result }
       }
       const next = session.emptyProject()
+      next.dispatch({ type: 'setNotesFolder', path: settings.lastNotesFolder })
       next.dispatch(
         extname(source).toLowerCase() === '.dd2vtt' ? { type: 'importDd2vtt', bytes, name } : { type: 'importImageMap', bytes, name },
       )
@@ -443,11 +452,12 @@ function registerIpc() {
         properties: ['openFile'],
         filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
       })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: { canceled: true } }
       const path = picked.filePaths[0]
       const opened = Session.load(new Uint8Array(readFileSync(path)))
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
       opened.dispatch({ type: 'blackOutPlayerScreen' })
+      takeInLibrary(opened)
       replaceSession(opened, path)
       return { ok: true, result: {} }
     }),
@@ -461,7 +471,9 @@ function registerIpc() {
     ipcMain.handle(
       channel,
       respond(async () => {
-        replaceSession(next(), null)
+        const project = next()
+        project.dispatch({ type: 'setNotesFolder', path: settings.lastNotesFolder })
+        replaceSession(project, null)
         return { ok: true, result: {} }
       }),
     )
@@ -525,6 +537,12 @@ function registerIpc() {
     sendStatus()
   })
 
+  ipcMain.handle(IPC.setNotesPane, (_event, pane: unknown) => {
+    settings.notesPane = usableNotesPane(pane)
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
+
   ipcMain.on(IPC.appearance, (event) => {
     event.returnValue = settings.appearance
   })
@@ -577,8 +595,9 @@ function registerIpc() {
 
   ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
-  ipcMain.on(IPC.ready, () => {
+  ipcMain.on(IPC.ready, (event) => {
     broadcast()
+    if (event.sender === dmWindow?.webContents) sendLibraryIntake()
   })
 }
 
@@ -609,18 +628,31 @@ function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
   }
 }
 
+/** What the last opened Project added to the Library, until the DM Screen is told (ADR-0036). */
+let libraryIntake: LibraryIntake | null = null
+
 /**
- * On opening a Project (ADR-0025, ADR-0032): its Custom Conditions the Library lacks, with their icons, are added to
- * the Library without asking; then the Library's Condition Icons win over the Project's on this computer. An unusable
- * Library never stops the Project from opening.
+ * On opening a Project file (ADR-0025, ADR-0032, ADR-0036), not on starting a new one: its Custom Conditions the
+ * Library lacks, with their icons, and its Stat Blocks and lair actions the Library lacks, with their Token Images, are
+ * added to the Library without asking, in one write; clashes wait for the DM Screen's Resolve duplicates window. An
+ * unusable Library never stops the Project from opening. The caller then lets the Library's Condition Icons win.
  */
 function takeInLibrary(opened: Session) {
   try {
-    libraryStore().mergeCustomConditions(opened.customConditions(), (icon) => opened.conditionIconBytes(icon))
+    const items = opened.libraryItems()
+    const intake = libraryStore().takeInProject(items, { tokenImage: (id) => opened.tokenImageBytes(id), conditionIcon: (icon) => opened.conditionIconBytes(icon) })
+    libraryIntake = intake.statBlocks || intake.lairActions || intake.clashes.length ? { projectName: items.projectName, ...intake } : null
+    sendLibraryIntake()
   } catch {
     // The Library reports its own error when the DM opens it.
   }
-  useLibraryIcons(opened)
+}
+
+/** Tells the DM Screen what opening a Project added to the Library; at start it waits for the DM Screen's ready. */
+function sendLibraryIntake() {
+  if (!libraryIntake || !dmWindow || dmWindow.isDestroyed()) return
+  dmWindow.webContents.send(IPC.libraryIntake, libraryIntake)
+  libraryIntake = null
 }
 
 /** The Library's Condition Icons win over the Project's; an unusable Library has none. */
@@ -640,8 +672,106 @@ async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<B
   }
 }
 
+let notes: NotesStore | null = null
+let stopWatchingNotes: (() => void)[] = []
+
+/** The store for the open Project's Notes folder (#272); refuses when none is picked or it is gone. */
+function notesStore(): NotesStore {
+  const folder = session.dmModel().notesFolder
+  if (!folder) throw new Error('Pick a Notes folder first')
+  if (!existsSync(folder)) throw new Error(`The Notes folder ${folder} is missing`)
+  if (notes?.folder !== folder) notes = new NotesStore(folder)
+  return notes
+}
+
+function watchNotes(paths: string[]) {
+  for (const stop of stopWatchingNotes) stop()
+  stopWatchingNotes = []
+  for (const path of paths) stopWatchingNotes.push(notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text })))
+}
+
+/** The calls that add, move or delete files, after which the DM Screen lists the Notes folder again. */
+const LIST_CHANGING: readonly string[] = [IPC.createNote, IPC.addNoteFile, IPC.pickNoteFiles, IPC.moveNote, IPC.trashNote]
+
+function registerNotesIpc() {
+  const handle = <A extends unknown[], T>(channel: string, run: (...args: A) => T | Promise<T>) =>
+    ipcMain.handle(channel, async (_event, ...args): Promise<NotesResponse<T>> => {
+      try {
+        const value = await run(...(args as A))
+        if (LIST_CHANGING.includes(channel)) dmWindow?.webContents.send(IPC.notesListChanged)
+        return { ok: true, value }
+      } catch (error) {
+        return { ok: false, error: (error as Error).message }
+      }
+    })
+  handle(IPC.chooseNotesFolder, async () => {
+    const picked = await dialog.showOpenDialog(dmWindow!, {
+      title: 'Choose Notes folder',
+      defaultPath: session.dmModel().notesFolder ?? settings.lastNotesFolder ?? undefined,
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    const folder = picked.canceled ? null : (picked.filePaths[0] ?? null)
+    if (folder) {
+      watchNotes([])
+      session.dispatch({ type: 'setNotesFolder', path: folder })
+      settings.lastNotesFolder = folder
+      writeSettings(settingsPath(), settings)
+      changed()
+    }
+    return folder
+  })
+  handle(IPC.listNotes, () => notesStore().list())
+  handle(IPC.readNote, (path: string) => notesStore().read(path))
+  handle(IPC.readNoteFile, (path: string) => notesStore().readBytes(path))
+  handle(IPC.writeNote, (path: string, text: string) => {
+    notesStore().write(path, text)
+    return null
+  })
+  handle(IPC.createNote, (path: string, text?: string) => {
+    notesStore().createNote(path, text)
+    return null
+  })
+  handle(IPC.createNoteFolder, (path: string) => {
+    notesStore().createFolder(path)
+    return null
+  })
+  handle(IPC.addNoteFile, (folder: string, name: string, bytes: Uint8Array) => notesStore().addFile(folder, name, bytes))
+  // The paths come from this dialog, never from the renderer (#331).
+  handle(IPC.pickNoteFiles, async (folder: string) => {
+    const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Add files to the Notes folder', properties: ['openFile', 'multiSelections'] })
+    return picked.canceled ? { added: [], failed: [] } : notesStore().copyFiles(folder, picked.filePaths)
+  })
+  handle(IPC.openNoteFile, async (path: string) => {
+    const error = await shell.openPath(notesStore().openablePath(path))
+    if (error) throw new Error(error)
+    return null
+  })
+  handle(IPC.moveNote, (from: string, to: string) => {
+    notesStore().move(from, to)
+    return null
+  })
+  handle(IPC.trashNote, (path: string) => notesStore().trash(path))
+  handle(IPC.isObsidianVault, () => notesStore().isObsidianVault())
+  handle(IPC.openInObsidian, async (path: string) => {
+    const uri = notesStore().obsidianUri(path)
+    if (!uri) throw new Error('The Notes folder is not an Obsidian vault')
+    await shell.openExternal(uri)
+    return null
+  })
+  handle(IPC.watchNotes, (paths: string[]) => {
+    watchNotes(paths)
+    return null
+  })
+}
+
 function registerLibraryIpc() {
   ipcMain.handle(IPC.loadLibrary, libraryCall(() => ({ ok: true, library: libraryStore().load() })))
+  ipcMain.handle(IPC.resolveLibraryClashes, (_event, choices: Record<string, ClashChoice>) =>
+    libraryCall(() => {
+      libraryStore().resolveClashes(choices)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
 
   ipcMain.handle(
     IPC.chooseLibraryFolder,
@@ -673,6 +803,13 @@ function registerLibraryIpc() {
     bytesCall(() => {
       const bytes = session.tokenImageBytes(imageId)
       if (!bytes) throw new Error(`No Token Image ${imageId} in this Project`)
+      return bytes
+    }),
+  )
+  ipcMain.handle(IPC.handoutImage, (_event, imageId: string) =>
+    bytesCall(() => {
+      const bytes = session.handoutImageBytes(imageId)
+      if (!bytes) throw new Error('Players no longer see that Handout')
       return bytes
     }),
   )
@@ -812,6 +949,7 @@ function withExtension(path: string) {
 
 // ---------------------------------------------------------------- startup
 
+/** Reopens the Project the DM last had open, taking it into the Library as opening it does. */
 function openLastProject() {
   const path = settings.lastProjectPath
   const bytes = path ? readFileIfExists(path) : null
@@ -820,6 +958,7 @@ function openLastProject() {
     session = Session.load(bytes)
     if (isRecoveryFile(path)) recoveryFile = path
     else filePath = path
+    takeInLibrary(session)
   } catch (error) {
     lastError = `Could not reopen ${path}: ${(error as Error).message}`
   }
@@ -830,9 +969,10 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
   openLastProject()
-  takeInLibrary(session)
+  useLibraryIcons(session)
   registerIpc()
   registerLibraryIpc()
+  registerNotesIpc()
   registerOpen5eIpc()
   createDmWindow()
   placePlayerScreen()

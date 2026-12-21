@@ -262,11 +262,88 @@ describe('LibraryStore', () => {
       write([goblin], { customConditions: [{ name: 'Hexed', description: 'Library text' }] })
       const store = new LibraryStore(folder)
       const before = readFileSync(join(folder, 'library.json'), 'utf8')
-      store.mergeCustomConditions([{ name: 'Hexed', description: 'Project text' }])
+      const takeIn = (customConditions: object[]) => store.takeInProject({ projectName: 'Crypt', statBlocks: [], lairActions: [], customConditions } as Parameters<LibraryStore['takeInProject']>[0], { tokenImage: () => null })
+      takeIn([{ name: 'Hexed', description: 'Project text' }])
       expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
 
-      store.mergeCustomConditions([{ name: 'Hexed', description: 'Project text' }, { name: 'Marked' }])
+      takeIn([{ name: 'Hexed', description: 'Project text' }, { name: 'Marked' }])
       expect(store.load().customConditions).toEqual([{ name: 'Hexed', description: 'Library text' }, { name: 'Marked' }])
+    })
+  })
+
+  describe('opening a Project (ADR-0036)', () => {
+    const zaso = { id: 'zaso', name: 'Zaso Bogheart', size: 'medium' as const, ac: 13, hp: 40, speed: '30 ft.' }
+    const small = { ...goblin, size: 'small' as const }
+    const ART = fakeWebp(64, 64, 3)
+    const images = new Map([['token-image-zaso', WEBP], ['token-image-chief', ART]])
+    const tokenImage = (id: string) => images.get(id) ?? null
+    const opened = (statBlocks: { statBlock: object; imageId?: string }[], extra: object = {}) =>
+      ({ projectName: 'Crypt', statBlocks, lairActions: [], customConditions: [], ...extra }) as Parameters<LibraryStore['takeInProject']>[0]
+
+    it('adds what the Library lacks with its Token Image in one write, and holds the clashes until resolved', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+
+      const intake = store.takeInProject(opened([{ statBlock: zaso, imageId: 'token-image-zaso' }, { statBlock: small }, { statBlock: { ...small, hp: 12 }, imageId: 'token-image-chief' }]), { tokenImage })
+
+      expect([intake.statBlocks, intake.lairActions]).toEqual([1, 0])
+      expect(intake.clashes.map((c) => [c.project.name, c.projectImage])).toEqual([['Goblin', ART]])
+      expect(store.load().statBlocks.map((s) => [s.name, s.source, s.image, s.imageState])).toEqual([
+        ['Goblin', undefined, undefined, 'none'],
+        ['Zaso Bogheart', 'Project · Crypt', 'images/token-image-zaso.webp', 'ready'],
+      ])
+
+      const id = intake.clashes[0]!.id
+      expect(store.resolveClashes({ [id]: 'keepBoth' })).toBe(1)
+      expect(store.load().statBlocks.map((s) => [s.name, s.imageState])).toEqual([['Goblin', 'none'], ['Zaso Bogheart', 'ready'], ['Goblin (copy)', 'ready']])
+      const after = readFileSync(join(folder, 'library.json'), 'utf8')
+      expect(store.resolveClashes({ [id]: 'keepBoth' })).toBe(0)
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(after)
+    })
+
+    it('ignores choices for clashes of an earlier open, and applies those of the open it holds', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      const first = store.takeInProject(opened([{ statBlock: { ...small, hp: 12 } }]), { tokenImage })
+      const second = store.takeInProject(opened([{ statBlock: { ...small, hp: 20 } }]), { tokenImage })
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+
+      expect(store.resolveClashes({ [first.clashes[0]!.id]: 'replace' })).toBe(0)
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+      expect(store.resolveClashes({ [second.clashes[0]!.id]: 'replace', nonsense: 'replace' })).toBe(1)
+      expect(store.load().statBlocks.map((s) => [s.name, s.hp])).toEqual([['Goblin', 20]])
+    })
+
+    it("shows the Library's image with a clash, and Replace keeps the replaced Stat Block's image file", () => {
+      write([{ ...goblin, image: 'images/goblin.webp' }])
+      mkdirSync(join(folder, 'images'))
+      writeFileSync(join(folder, 'images', 'goblin.webp'), WEBP)
+      const store = new LibraryStore(folder)
+
+      const { clashes } = store.takeInProject(opened([{ statBlock: { ...small, hp: 12 }, imageId: 'token-image-chief' }]), { tokenImage })
+      expect(clashes[0]!.libraryImage).toEqual(new Uint8Array(WEBP))
+      store.resolveClashes({ [clashes[0]!.id]: 'replace' })
+
+      expect(store.load().statBlocks.map((s) => [s.name, s.hp, s.image])).toEqual([['Goblin', 12, 'images/token-image-chief.webp']])
+      expect(existsSync(join(folder, 'images', 'goblin.webp'))).toBe(true)
+    })
+
+    it("drops a Project Stat Block's own image field: only a Token Image's bytes give it one", () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+
+      store.takeInProject(opened([{ statBlock: { ...zaso, image: 'images/goblin.webp' } }, { statBlock: { ...zaso, name: 'Bog Hag', image: 'https://example.com/x.png' } }]), { tokenImage })
+
+      expect(store.load().statBlocks.map((s) => [s.name, s.image ?? null])).toEqual([['Goblin', null], ['Zaso Bogheart', null], ['Bog Hag', null]])
+    })
+
+    it('writes nothing when the Project adds nothing', () => {
+      write([goblin], { customConditions: [{ name: 'Hexed' }] })
+      const store = new LibraryStore(folder)
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+
+      expect(store.takeInProject(opened([{ statBlock: small }], { customConditions: [{ name: 'Hexed', description: 'Project text' }] }), { tokenImage })).toEqual({ statBlocks: 0, lairActions: 0, clashes: [] })
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
     })
   })
 
@@ -333,13 +410,18 @@ describe('LibraryStore', () => {
       writeFileSync(join(folder, 'condition-icons', `${conditionIconId(HEX)}.webp`), HEX)
       const store = new LibraryStore(folder)
       const project = new Map([[conditionIconId(OTHER), OTHER]])
-      store.mergeCustomConditions(
-        [
-          { name: 'Hexed', icon: conditionIconId(OTHER) },
-          { name: 'Blessed', icon: conditionIconId(OTHER) },
-          { name: 'Marked', icon: conditionIconId(OTHER) },
-        ],
-        (id) => project.get(id) ?? null,
+      store.takeInProject(
+        {
+          projectName: 'Crypt',
+          statBlocks: [],
+          lairActions: [],
+          customConditions: [
+            { name: 'Hexed', icon: conditionIconId(OTHER) },
+            { name: 'Blessed', icon: conditionIconId(OTHER) },
+            { name: 'Marked', icon: conditionIconId(OTHER) },
+          ],
+        },
+        { tokenImage: () => null, conditionIcon: (id) => project.get(id) ?? null },
       )
 
       expect(store.load().customConditions).toEqual([

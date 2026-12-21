@@ -16,6 +16,7 @@ const none: UnsentChanges = {
   playerViewport: false,
   gridOverlay: false,
   backdrop: false,
+  handouts: false,
   fogEdge: false,
 }
 const maps = [

@@ -51,6 +51,8 @@ export function LibraryDrawer({
   onLibraryChange,
   placingId,
   width,
+  reveal,
+  shared,
 }: {
   onClose: () => void
   tab: LibraryTab
@@ -73,11 +75,21 @@ export function LibraryDrawer({
   placingId: string | null
   /** How wide the DM dragged the drawer (ADR-0014). */
   width: number
+  /** An item a Library reference opened (#327), shown on its tab; a new object each time. */
+  reveal?: { kind: string; id: string; name: string } | null
+  /** The Library as last changed anywhere, such as in a Note window (#337), shown at once. */
+  shared?: LibraryView | null
 }) {
   const [library, setLibrary] = useState<LibraryView | null>(null)
+  useEffect(() => void (shared && setLibrary(shared)), [shared])
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  useEffect(() => {
+    if (reveal?.kind !== 'Stat Block') return
+    setQuery('')
+    setSelectedId(reveal.id)
+  }, [reveal])
   /** The Stat Blocks ticked for export, or null when the DM is not choosing. */
   const [chosen, setChosen] = useState<Set<string> | null>(null)
   /** Token Images that could not be prepared since the last Reload, and why. */
@@ -223,13 +235,14 @@ export function LibraryDrawer({
             onPlace={onPlaceSpell}
             onChanged={(changed) => show({ ok: true, library: changed })}
             onError={setError}
+            reveal={reveal?.kind === 'Spell' ? reveal : null}
           />
         )}
         {library && !library.error && tab === 'lairActions' && (
-          <LibraryLairActionsTab library={library} dispatch={dispatch} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
+          <LibraryLairActionsTab library={library} reveal={reveal?.kind === 'Lair Actions' ? reveal : null} dispatch={dispatch} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
         )}
         {library && !library.error && tab === 'conditions' && (
-          <LibraryConditionsTab library={library} fiveEIcons={fiveEIcons} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
+          <LibraryConditionsTab library={library} reveal={reveal?.kind === 'Condition' ? reveal : null} fiveEIcons={fiveEIcons} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
         )}
         {library && !library.error && tab === 'statBlocks' && (
           <>
@@ -323,7 +336,8 @@ function imageWarning(statBlock: LibraryStatBlockView, failure: string | undefin
   return null
 }
 
-function StatBlockDetails({
+/** A Stat Block's card with Edit (and Duplicate and Delete in the drawer); a Note window (#337) shows it too. */
+export function StatBlockDetails({
   statBlock,
   warning,
   onEdit,
@@ -333,8 +347,8 @@ function StatBlockDetails({
   statBlock: LibraryStatBlockView
   warning: string | null
   onEdit: () => void
-  onDuplicate: () => void
-  onDelete: () => void
+  onDuplicate?: () => void
+  onDelete?: () => void
 }) {
   const imageUrl = useTokenImageUrl(statBlock)
   return (
@@ -343,10 +357,12 @@ function StatBlockDetails({
         <button onClick={onEdit} aria-label={`Edit ${statBlock.name}`} title="Edit this Stat Block">
           <Pencil size={14} /> Edit
         </button>
-        <button onClick={onDuplicate} aria-label={`Duplicate ${statBlock.name}`} title="Add a copy to make a variant">
-          <Copy size={14} /> Duplicate
-        </button>
-        <ConfirmDeleteButton key={statBlock.id} name={statBlock.name} title="Remove it from the Library; Tokens already placed keep their own copy" onDelete={onDelete} />
+        {onDuplicate && (
+          <button onClick={onDuplicate} aria-label={`Duplicate ${statBlock.name}`} title="Add a copy to make a variant">
+            <Copy size={14} /> Duplicate
+          </button>
+        )}
+        {onDelete && <ConfirmDeleteButton key={statBlock.id} name={statBlock.name} title="Remove it from the Library; Tokens already placed keep their own copy" onDelete={onDelete} />}
       </div>
       <StatBlockView statBlock={statBlock} imageUrl={imageUrl} />
       {warning && <p className="small error">{warning}</p>}

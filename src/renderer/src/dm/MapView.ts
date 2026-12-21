@@ -113,6 +113,8 @@ export class MapView {
   private drawnMarkersKey: string | null = null
   /** Removes the window and document listeners `init` adds. */
   private readonly listeners = new AbortController()
+  /** Told after each pan, zoom or host resize, for what is drawn in HTML over the Map. */
+  private readonly viewListeners = new Set<() => void>()
   private readonly toolContext: ToolContext
   /** The movement readout above a Token (ADR-0026): HTML over the canvas, so it reads crisply at any zoom. */
   private readonly readout = document.createElement('div')
@@ -358,6 +360,28 @@ export class MapView {
     this.canvasOrigin = origin
     this.app.resize()
     this.drawOverlays()
+    this.viewChanged()
+  }
+
+  /** Map points to points on the Map's host element and back, and the zoom, for the Note Pins drawn in HTML over the Map (#317). */
+  toScreen(p: Point): Point {
+    const { x, y } = this.world.toGlobal(p)
+    return { x, y }
+  }
+  toMap(p: Point): Point {
+    const { x, y } = this.world.toLocal(p)
+    return { x, y }
+  }
+  get zoom(): number {
+    return this.world.scale.x
+  }
+  /** Calls `listener` after each pan, zoom or host resize; returns its removal. */
+  onViewChange(listener: () => void): () => void {
+    this.viewListeners.add(listener)
+    return () => this.viewListeners.delete(listener)
+  }
+  private viewChanged() {
+    for (const listener of this.viewListeners) listener()
   }
 
   /** The arrow keys with nothing selected: moves the DM's view `by` Squares (Calibration's Squares at the current zoom). */
@@ -366,6 +390,7 @@ export class MapView {
     const step = this.model.calibration.pixelsPerSquare * this.world.scale.x
     this.world.position.set(this.world.position.x - by.col * step, this.world.position.y - by.row * step)
     this.drawOverlays()
+    this.viewChanged()
   }
 
   fitMap() {
@@ -376,6 +401,7 @@ export class MapView {
     this.world.position.set((this.app.screen.width - map.width * zoom) / 2 - map.x * zoom, (this.app.screen.height - map.height * zoom) / 2 - map.y * zoom)
     this.tokens.zoomed()
     this.drawOverlays()
+    this.viewChanged()
   }
 
   // ------------------------------------------------------------ drawing
@@ -650,7 +676,10 @@ export class MapView {
       const dx = input.screen.x - pan.startScreen.x
       const dy = input.screen.y - pan.startScreen.y
       if (pastDragThreshold(pan.startScreen, input.screen)) pan.click = null
-      if (!pan.click) this.world.position.set(pan.startPos.x + dx, pan.startPos.y + dy)
+      if (!pan.click) {
+        this.world.position.set(pan.startPos.x + dx, pan.startPos.y + dy)
+        this.viewChanged()
+      }
     }
     this.tool.move(input)
     this.drawMarkerLayer()
@@ -712,5 +741,6 @@ export class MapView {
     this.world.position.set(screen.x - before.x * zoom, screen.y - before.y * zoom)
     this.tokens.zoomed()
     this.drawOverlays()
+    this.viewChanged()
   }
 }

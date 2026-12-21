@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { clampPanelWidth, draggedPanelWidth, usablePanelWidths } from './panelWidths'
+import { clampPanelWidth, draggedPanelWidth, notesDrawerWidth, usablePanelWidths } from './panelWidths'
 
 describe('panel width', () => {
   it('keeps a width between 280 and 700 px', () => {
     expect(clampPanelWidth(450)).toBe(450)
     expect(clampPanelWidth(100)).toBe(280)
     expect(clampPanelWidth(1200)).toBe(700)
+  })
+
+  it('lets the docked Notes widen to a reading pane of up to 1600 px', () => {
+    expect(clampPanelWidth(1200, 'notesDrawer')).toBe(1200)
+    expect(clampPanelWidth(2000, 'notesDrawer')).toBe(1600)
+    expect(draggedPanelWidth('notesDrawer', 800, -300)).toBe(1100)
   })
 
   it('rounds to whole pixels', () => {
@@ -36,6 +42,14 @@ describe('dragging a panel by its inner edge', () => {
 
 describe('panel widths read back from the settings file', () => {
   it('gives the Combat Tracker and detail window their defaults when settings from before ADR-0015 lack them', () => {
-    expect(usablePanelWidths({ rightPanel: 520, libraryDrawer: 300 })).toEqual({ rightPanel: 520, libraryDrawer: 300, combatTracker: 440, detailWindow: 400 })
+    expect(usablePanelWidths({ rightPanel: 520, libraryDrawer: 300 })).toEqual({ rightPanel: 520, libraryDrawer: 300, notesDrawer: 0, combatTracker: 440, detailWindow: 400 })
+  })
+})
+
+describe('the docked Notes drawer width', () => {
+  it('is about half the window until the DM resizes it, then what they chose', () => {
+    expect(notesDrawerWidth(0, 1920)).toBe(960)
+    expect(notesDrawerWidth(0, 400)).toBe(280)
+    expect(notesDrawerWidth(700, 1920)).toBe(700)
   })
 })

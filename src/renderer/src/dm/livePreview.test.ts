@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { EditorSelection, EditorState } from '@codemirror/state'
+import { ensureSyntaxTree } from '@codemirror/language'
+import { headingPosition, keepLineEndings, linkAt, livePreviewLanguage, previewDecorations, tickChange } from './livePreview'
+
+const host = { resolve: () => 'Bob.md', imageUrl: () => '' }
+
+/** What the DM sees of `doc` with the cursor at the `¦` (none: the editor is not focused). */
+function preview(source: string) {
+  const at = source.indexOf('¦')
+  const doc = source.replace('¦', '')
+  const state = EditorState.create({ doc, extensions: livePreviewLanguage, selection: at < 0 ? undefined : EditorSelection.cursor(at) })
+  ensureSyntaxTree(state, doc.length, 5000)
+  const decorations = previewDecorations(state, at < 0 ? [] : state.selection.ranges, host)
+  const text = (r: { from: number; to: number }) => doc.slice(r.from, r.to)
+  const spec = (r: (typeof decorations)[number]) => r.value.spec as { class?: string; widget?: unknown }
+  return {
+    faint: decorations.filter((r) => spec(r).class === 'cm-lp-mark').map(text),
+    hidden: decorations.filter((r) => r.from < r.to && !spec(r).class && !spec(r).widget).map(text),
+    lines: decorations.filter((r) => r.from === r.to && spec(r).class).map((r) => spec(r).class),
+  }
+}
+
+describe('live preview markers', () => {
+  it('a heading renders at once; its # shows faint only while the cursor is on that line', () => {
+    expect(preview('# Title¦')).toMatchObject({ faint: ['#'], hidden: [] })
+    expect(preview('# Title¦').lines[0]).toContain('cm-lp-h1')
+    expect(preview('# Title\n\nText¦')).toMatchObject({ faint: [], hidden: ['# '] })
+  })
+
+  it('only the markers of the construct around the cursor show; the rest of the line stays rendered', () => {
+    expect(preview('Some **bo¦ld** and *it*')).toMatchObject({ faint: ['**', '**'], hidden: ['*', '*'] })
+    expect(preview('Some **bold** and *i¦t*')).toMatchObject({ faint: ['*', '*'], hidden: ['**', '**'] })
+  })
+
+  it('unfocused, the whole Note reads rendered', () => {
+    expect(preview('# Title\n\n**bold** `code`')).toMatchObject({ faint: [], hidden: ['# ', '**', '**', '`', '`'] })
+  })
+
+  it("a wikilink shows its brackets and alias target faint only with the cursor in it", () => {
+    expect(preview('Meet [[Bob the Barkeep|B¦ob]].')).toMatchObject({ faint: ['[[Bob the Barkeep|', ']]'] })
+    expect(preview('Meet [[Bob the Barkeep|Bob]].¦').faint).toEqual([])
+  })
+
+  it('a task marker becomes a tick; done items are struck through', () => {
+    const { lines, faint, hidden } = preview('- [x] Done¦\n- [ ] Open')
+    expect({ lines, faint }).toEqual({ lines: [], faint: [] })
+    expect(hidden).toEqual(['- ', '- '])
+  })
+})
+
+describe('tickChange', () => {
+  it('changes only the one character inside the brackets', () => {
+    const state = EditorState.create({ doc: '- [ ] Open\n- [x] Done' })
+    const ticked = state.update({ changes: tickChange(false, 3) }).state
+    expect(ticked.doc.toString()).toBe('- [x] Open\n- [x] Done')
+    expect(ticked.update({ changes: tickChange(true, 14) }).state.doc.toString()).toBe('- [x] Open\n- [ ] Done')
+  })
+})
+
+describe('headingPosition', () => {
+  it('finds a heading by name without case, or null', () => {
+    expect(headingPosition('# Session 1\n\n## The Ambush ##\n', 'the ambush')).toBe(13)
+    expect(headingPosition('# Session 1\n', 'Nope')).toBeNull()
+  })
+})
+
+describe('line endings', () => {
+  const edited = (doc: string) => EditorState.create({ doc, extensions: keepLineEndings(doc) }).update({ changes: { from: 1, insert: 'x' } }).state.sliceDoc()
+
+  it('a CRLF Note keeps CRLF on every line after an edit', () => {
+    expect(edited('a\r\nb\r\nc\r\n')).toBe('ax\r\nb\r\nc\r\n')
+  })
+
+  it('an LF Note keeps LF', () => {
+    expect(edited('a\nb\n')).toBe('ax\nb\n')
+  })
+})
+
+describe('the link at the cursor', () => {
+  const at = (source: string) => {
+    const pos = source.indexOf('¦')
+    return linkAt(EditorState.create({ doc: source.replace('¦', '') }), pos)?.target ?? null
+  }
+
+  it('finds the wikilink or Markdown link holding the cursor, on its own line', () => {
+    expect(at('# Inn\n\nMeet [[Bo¦b|the barkeep]] here.')).toBe('Bob')
+    expect(at('See [the ma¦p](Maps/Cave.md).')).toBe('Maps/Cave.md')
+    expect(at('See [[Bob]] o¦r not.')).toBeNull()
+  })
+})

@@ -2,6 +2,11 @@ import type { LibraryCommand } from '../shared/api'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import {
+  addFromProject,
+  type ClashChoice,
+  type LibraryClash,
+  type ProjectLibraryItems,
+  projectIntake,
   addSpell,
   addStatBlocks,
   type AddedStatBlocks,
@@ -42,8 +47,11 @@ import { isWebp } from '../core/imageInfo'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
 import { downloadOpen5e, type FetchImpl, listOpen5eDocuments, type Open5eContent, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
-import type { LibraryView } from '../shared/api'
+import type { LibraryIntakeClash, LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
+
+/** Numbers the clashes of every open, so a choice for an earlier open's clash never lands on a later one's. */
+let clashCount = 0
 
 /** Downloads give up after this long, so a dead server never hangs a Reload. */
 const DOWNLOAD_TIMEOUT_MS = 15_000
@@ -343,19 +351,84 @@ export class LibraryStore {
     this.dropUnusedConditionIcons()
   }
 
+  /** The clashes the last opened Project left for the Resolve duplicates window, by id, with their Token Images. */
+  private clashes = new Map<string, { clash: LibraryClash; image: Uint8Array | null }>()
+
   /**
-   * On opening a Project (ADR-0025, ADR-0032): adds its Custom Conditions whose names the Library lacks, without
-   * asking, with their icons; a name already there keeps the Library's description and icon, and takes the Project's
-   * icon only when it has none. `imageOf` gives the Project's icon images. Writes only when something changes.
+   * On opening a Project (ADR-0025, ADR-0032, ADR-0036): adds, writing `library.json` once and only when something is
+   * new, its Custom Conditions whose names the Library lacks with their icons (a name already there keeps the Library's
+   * description and icon, and takes the Project's icon only when it has none), and its Stat Blocks and lair actions the
+   * Library lacks, Token Images copied into `images/`. Returns how many Stat Blocks and lair action lists went in and
+   * the clashes, each with an id and both images, held here until `resolveClashes`; they replace any held before.
+   * `images` gives the Project's Token Images and Condition Icons.
    */
-  mergeCustomConditions(project: CustomCondition[], imageOf: (icon: string) => Uint8Array | null = () => null) {
+  takeInProject(
+    project: ProjectLibraryItems,
+    images: { tokenImage: (imageId: string) => Uint8Array | null; conditionIcon?: (icon: string) => Uint8Array | null },
+  ): { statBlocks: number; lairActions: number; clashes: LibraryIntakeClash[] } {
     const before = this.readJson()
-    const usable = (icon: string) => isWebp(imageOf(icon) ?? new Uint8Array())
-    const json = mergeCustomConditions(before, project, usable)
-    if (json === before) return
+    const iconOf = (icon: string) => images.conditionIcon?.(icon) ?? null
+    const json = mergeCustomConditions(before, project.customConditions, (icon) => isWebp(iconOf(icon) ?? new Uint8Array()))
+    const tokenImages = new Map<string, Uint8Array>()
+    const statBlocks = project.statBlocks.map(({ statBlock, imageId }) => {
+      // A Project file is not trusted: only a Token Image's bytes give the Library item an image.
+      const { image: _ignored, ...rest } = statBlock as StatBlock
+      const bytes = imageId ? images.tokenImage(imageId) : null
+      if (!bytes || !isWebp(bytes)) return rest as StatBlock
+      const image = preparedImagePath(imageId!)
+      tokenImages.set(image, bytes)
+      return { ...rest, image } as StatBlock
+    })
+    const { add, clashes } = projectIntake(json, project.projectName, { statBlocks, lairActions: project.lairActions })
+    this.clashes = new Map(clashes.map((clash) => [`clash-${++clashCount}`, { clash, image: (clash.kind === 'statBlock' && clash.project.image && tokenImages.get(clash.project.image)) || null }]))
+    const held = [...this.clashes].map(([id, { clash, image }]): LibraryIntakeClash => {
+      const libraryImage = clash.kind === 'statBlock' ? this.localImage(clash.library.image) : null
+      return { ...clash, id, ...(libraryImage ? { libraryImage } : {}), ...(image ? { projectImage: image } : {}) }
+    })
+    const nothingNew = !add.statBlocks.length && !add.lairActions.length
+    if (nothingNew && json === before) return { statBlocks: 0, lairActions: 0, clashes: held }
+    for (const s of add.statBlocks) if (s.image) this.writeTokenImage(s.image, tokenImages.get(s.image)!)
     const had = conditionIconsInUse(before)
-    for (const icon of conditionIconsInUse(json)) if (!had.has(icon)) this.writeConditionIcon(imageOf(icon)!)
+    for (const icon of conditionIconsInUse(json)) if (!had.has(icon)) this.writeConditionIcon(iconOf(icon)!)
+    const { json: after, added } = nothingNew ? { json, added: 0 } : addFromProject(json, add)
+    this.writeJson(after)
+    return { statBlocks: added - add.lairActions.length, lairActions: add.lairActions.length, clashes: held }
+  }
+
+  /**
+   * Applies the DM's choice for held clashes, by id (Keep both, Skip or Replace the Library's), writing `library.json`
+   * once; returns how many went in. Ids it does not hold, such as those of an earlier open, are ignored. A replaced
+   * Stat Block's image file is kept.
+   */
+  resolveClashes(choices: Record<string, ClashChoice>): number {
+    if (!choices || typeof choices !== 'object') throw new Error('No duplicates to resolve')
+    const picked = [...this.clashes].filter(([id]) => Object.hasOwn(choices, id))
+    if (!picked.every(([id]) => ['keepBoth', 'skip', 'replace'].includes(choices[id]!))) throw new Error('Unknown choice for a duplicate')
+    if (!picked.length) return 0
+    for (const [id, { clash, image }] of picked) {
+      this.clashes.delete(id)
+      if (choices[id] !== 'skip' && clash.kind === 'statBlock' && image && clash.project.image) this.writeTokenImage(clash.project.image, image)
+    }
+    const { json, added } = addFromProject(
+      this.readJson(),
+      { statBlocks: [], lairActions: [] },
+      picked.map(([id, { clash }]) => ({ clash, choice: choices[id]! })),
+    )
     this.writeJson(json)
+    return added
+  }
+
+  /** The bytes of a Library image file, or null when it is a web URL, missing or outside the folder. */
+  private localImage(image: string | undefined): Uint8Array | null {
+    if (!image || isImageUrl(image) || !this.localExists(image)) return null
+    return new Uint8Array(readFileSync(this.inside(image)))
+  }
+
+  /** Copies a Project's Token Image into `images/` under its content id, unless it is there already. */
+  private writeTokenImage(path: string, webp: Uint8Array) {
+    mkdirSync(join(this.folder, LIBRARY_IMAGES_DIR), { recursive: true })
+    const full = this.inside(path)
+    if (!existsSync(full)) writeFileAtomic(full, webp)
   }
 
   /**

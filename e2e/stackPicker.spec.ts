@@ -7,7 +7,8 @@ const BLUE: [number, number, number] = [0x20, 0x50, 0xe0]
 const isBlue = (rgb: number[]) => rgb.every((v, i) => Math.abs(v - BLUE[i]) <= 3)
 
 /**
- * A 700 x 700 Map of 70 px Squares, revealed where `revealed` says, with a 20 ft Fireball centred on (350, 350) and
+ * A 700 x 700 Map of 70 px Squares, revealed where `revealed` says, with a 20 ft Fireball centred on the first Goblin
+ * (or (350, 350) with none) and
  * Large blue Goblins placed Off-Grid at `goblins`, in that order (so the last is top-most). Returns the Map's page
  * points, measured before the Combat Tracker opens beside the Map (the Map stays where it is on the page).
  */
@@ -31,7 +32,7 @@ async function crowd(app: Parameters<Parameters<typeof withApp>[0]>[0], dm: Page
   const { onPage } = await mapFit(dm)
   await dm.evaluate(async (goblins) => {
     const api = window.dndSplitter
-    await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 350, y: 350 }, sizeFt: 20, colour: '#ff7a1a', label: 'Fireball' } })
+    await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: goblins[0] ?? { x: 350, y: 350 }, sizeFt: 20, colour: '#ff7a1a', label: 'Fireball' } })
     const goblin = { id: 'goblin', name: 'Goblin', size: 'large', colour: '#2050e0', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
     for (const at of goblins) await api.dispatch({ type: 'addToken', statBlock: goblin, at, offGrid: true })
   }, goblins)
@@ -41,7 +42,8 @@ async function crowd(app: Parameters<Parameters<typeof withApp>[0]>[0], dm: Page
 
 test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt+click reaches the Effect Marker; Tokens are drawn above it', () =>
   withApp(async (app, dm) => {
-    const onPage = await crowd(app, dm, [{ x: 350, y: 350 }, { x: 370, y: 350 }])
+    // Right of the middle: on a 1920 x 1080 screen the Detail window covers the Map's left part.
+    const onPage = await crowd(app, dm, [{ x: 520, y: 350 }, { x: 540, y: 350 }])
     const detail = dm.getByRole('region', { name: 'Detail window' })
     const picker = dm.getByRole('listbox', { name: 'Stack picker' })
     const click = async (x: number, y: number, alt = false) => {
@@ -54,29 +56,29 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
     }
 
     // Two Tokens and the Fireball under the click: listed Tokens first, top-most first. Picking the second selects it.
-    await click(360, 350)
+    await click(530, 350)
     await expect(picker.getByRole('option')).toHaveText(['Goblin 2 (G2)', 'Goblin 1 (G1)', 'Fireball'])
     await picker.getByRole('option', { name: 'Goblin 1 (G1)' }).click()
     await expect(picker).toHaveCount(0)
     await expect(detail).toContainText('Goblin 1')
 
     // ↑/↓ and Enter pick too.
-    await click(360, 350)
+    await click(530, 350)
     await expect(picker).toBeVisible()
     await dm.keyboard.press('ArrowDown')
     await dm.keyboard.press('ArrowDown')
     await dm.keyboard.press('Enter')
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
     // Esc closes it without touching the selection.
-    await click(360, 350)
+    await click(530, 350)
     await expect(picker).toBeVisible()
     await dm.keyboard.press('Escape')
     await expect(picker).toHaveCount(0)
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
 
     // A drag on the same spot moves the top-most Token, Goblin 2, two Squares right.
-    const from = onPage(360, 350)
-    const to = onPage(500, 350)
+    const from = onPage(530, 350)
+    const to = onPage(670, 350)
     await dm.mouse.move(from.x, from.y)
     await dm.mouse.down()
     await dm.mouse.move(to.x, to.y, { steps: 6 })
@@ -84,17 +86,17 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
     await expect(picker).toHaveCount(0)
     await expect(detail).toContainText('Goblin 2')
     // Only Goblin 1 and the Fireball are left at the old spot: a plain click picks the Token at once.
-    await click(330, 350)
+    await click(500, 350)
     await expect(picker).toHaveCount(0)
     await expect(detail).toContainText('Goblin 1')
 
     // Alt+click on Goblin 1 over the Fireball selects the Fireball.
-    await click(330, 350, true)
+    await click(500, 350, true)
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
 
     // Goblin 1 is drawn above the Fireball: below its label it shows its own blue, not tinted by the marker.
     await dm.keyboard.press('Escape')
-    await expect.poll(async () => isBlue(await dmPixel(dm, onPage(350, 350 + 52)))).toBe(true)
+    await expect.poll(async () => isBlue(await dmPixel(dm, onPage(520, 350 + 52)))).toBe(true)
   }))
 
 test('drawing a Sphere returns to Select with it selected; with Alt held at release the Sphere tool stays', () =>

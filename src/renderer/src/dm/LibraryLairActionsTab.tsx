@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { searchLairActions, type LairActions } from '../../../core/libraryLairActions'
 import type { Dispatch, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -8,22 +8,34 @@ import { EditorField } from './StatBlockEditor'
 
 type Action = LairActions['actions'][number]
 
+/** A ref for the item a Library reference selected, bringing it into view. */
+export const scrollToSelected = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
+
 /**
  * The Library drawer's Lair Actions tab (ADR-0031): the Library's own Lair Actions, and the lair actions on its Stat
  * Blocks (read-only), searchable. Add to Lair copies one entry's actions into this Project's lair actions.
  */
 export function LibraryLairActionsTab({
   library,
+  reveal,
   dispatch,
   onChanged,
   onError,
 }: {
   library: LibraryView
+  /** Lair Actions a Library reference opened (#327), selected and scrolled to; a new object each time. */
+  reveal?: { id: string } | null
   dispatch: Dispatch
   onChanged: (library: LibraryView) => void
   onError: (error: string) => void
 }) {
   const [query, setQuery] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!reveal) return
+    setQuery('')
+    setSelectedId(reveal.id)
+  }, [reveal])
   /** The Lair Actions being edited, 'new' while making some, or null. */
   const [editing, setEditing] = useState<string | null>(null)
   const [added, setAdded] = useState<string | null>(null)
@@ -55,7 +67,7 @@ export function LibraryLairActionsTab({
   }
 
   const entryItem = (entry: Pick<LairActions, 'id' | 'name' | 'actions'>, editable: boolean) => (
-    <li key={entry.id} className="library-lair-entry">
+    <li key={entry.id} className={`library-lair-entry ${entry.id === selectedId ? 'selected' : ''}`} aria-current={entry.id === selectedId || undefined} ref={entry.id === selectedId ? scrollToSelected : undefined}>
       <div className="row">
         <button className="small" aria-label={`Add ${entry.name} to the Lair`} onClick={() => addToLair(entry)} title="Copy these lair actions into this Project's Lair">
           <Plus size={14} /> Add to Lair
@@ -63,13 +75,7 @@ export function LibraryLairActionsTab({
         <strong className="name">{entry.name}</strong>
         {editable && <LairActionsEntryButtons name={entry.name} onEdit={() => setEditing(entry.id)} onDelete={() => void api.library({ type: 'deleteLairActions', id: entry.id }).then((r) => (r.ok ? onChanged(r.library) : onError(r.error)))} />}
       </div>
-      <ul className="list compact">
-        {entry.actions.map((a, i) => (
-          <li key={i} className="small">
-            <strong>{a.name}.</strong> {a.text}
-          </li>
-        ))}
-      </ul>
+      <LairActionList actions={entry.actions} />
     </li>
   )
 
@@ -125,10 +131,32 @@ function LairActionsEntryButtons({ name, onEdit, onDelete }: { name: string; onE
   )
 }
 
+/** The actions of a Lair Actions entry, as its card shows them (here and in a Note window, #337). */
+export function LairActionList({ actions }: { actions: readonly Action[] }) {
+  return (
+    <ul className="list compact">
+      {actions.map((a, i) => (
+        <li key={i} className="small">
+          <strong>{a.name}.</strong> {a.text}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Makes or edits Lair Actions: the name, and actions added, edited, removed and reordered. */
-function LairActionsEditor({ entry, onSaved, onCancel }: { entry: LairActions | null; onSaved: (library: LibraryView) => void; onCancel: () => void }) {
+export function LairActionsEditor({ entry, onSaved, onCancel, onDirtyChange }: {
+  entry: LairActions | null
+  onSaved: (library: LibraryView) => void
+  onCancel: () => void
+  /** Whether the name or actions differ from those it started with, typed or changed with a button. */
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const [name, setName] = useState(entry?.name ?? '')
   const [actions, setActions] = useState<Action[]>(entry?.actions ?? [{ name: '', text: '' }])
+  const [started] = useState(() => JSON.stringify({ name, actions }))
+  const dirty = JSON.stringify({ name, actions }) !== started
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
   const [saveError, setSaveError] = useState<string | null>(null)
   const problem = !name.trim() ? 'Needs a name' : actions.some((a) => !a.name.trim()) ? 'Each action needs a name' : null
   const setAction = (i: number, patch: Partial<Action>) => setActions((list) => list.map((a, j) => (j === i ? { ...a, ...patch } : a)))

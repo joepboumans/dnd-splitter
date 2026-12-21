@@ -1,0 +1,213 @@
+import { Eye, EyeOff, FileText, Image as ImageIcon, PanelRight, PictureInPicture2 } from 'lucide-react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { isImagePath } from '../../../core/noteLinks'
+import { pinLabel, pinMissing } from '../../../core/notePins'
+import type { Command, NotePin, Point } from '../../../core/types'
+import { api } from '../api'
+import { HandoutOutline, useHandoutContent } from './HandoutOutline'
+import type { MapView } from './MapView'
+
+/**
+ * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Player Screen. Dropping a Note or image
+ * from the Notes tree on the Map pins it there; dragging a pin moves it, right-clicking unpins it. A click without a
+ * drag calls `onOpen` (a Note window, #318); hovering shows a split button of icons: Open here (`onOpen`), Show to
+ * players / Hide, and Open in drawer. A shown pin's Handout (#319) is drawn as its card's outline, at its own spot
+ * (#324): dragging the card moves only the card, dragging the pin only the pin.
+ */
+export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer, onShow, onWatch }: {
+  view: MapView | null
+  /** The Notes folder, to list its Notes again when the DM picks another. */
+  folder: string | null
+  pins: NotePin[]
+  /** The Player Viewport's rotation: a Handout reads upright on the Player Display, so its outline here is turned back. */
+  rotation: number
+  /** Map pixels per Square: a Handout is at least 2 Squares wide. */
+  squarePx: number
+  dispatch: (command: Command) => unknown
+  onOpen: (pin: NotePin) => void
+  onOpenInDrawer: (pin: NotePin) => void
+  /** The eye showed the pin's Note to players. */
+  onShow: (pin: NotePin) => void
+  /** Every file the shown Handouts read, for the DM Screen to watch for changes on disk. */
+  onWatch: (files: string[]) => void
+}) {
+  const layer = useRef<HTMLDivElement>(null)
+  const [paths, setPaths] = useState<string[] | null>(null)
+  const [ghost, setGhost] = useState<Point | null>(null)
+  /** The pin or Handout being dragged and where it is now, sent as one moveNotePin or moveHandout on release. */
+  const [dragging, setDragging] = useState<{ id: string; card: boolean; at: Point } | null>(null)
+  const [, setFrame] = useState(0)
+  /** The Notes whose Handouts embed a Stat Block, for Show HP and AC (#327). */
+  const [statBlocks, setStatBlocks] = useState<string[]>([])
+  const handoutContent = useHandoutContent(pins, paths, dispatch, onWatch, setStatBlocks)
+
+  // Read again when a pin's path changes, when a file is added, moved or deleted here (a Handout may embed it, #334),
+  // and on coming back to the window, for files changed in another app.
+  const pinPaths = JSON.stringify(pins.map((p) => p.path))
+  useEffect(() => {
+    const list = () =>
+      void api.listNotes().then((r) => {
+        const next = r.ok ? r.value.filter((e) => !e.folder).map((e) => e.path) : null
+        setPaths((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next))
+      })
+    list()
+    const stop = api.onNotesListChanged(list)
+    window.addEventListener('focus', list)
+    return () => (stop(), window.removeEventListener('focus', list))
+  }, [folder, pinPaths])
+
+  // Follow the DM's pan and zoom, and the host's size.
+  useEffect(() => view?.onViewChange(() => setFrame((n) => n + 1)), [view])
+
+  // Dropping a Note or image from the Notes tree (its path as text/plain) on the Map pins it there.
+  useEffect(() => {
+    const host = layer.current?.parentElement
+    if (!host || !view) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const local = (e: DragEvent): Point => {
+      const r = host.getBoundingClientRect()
+      return { x: e.clientX - r.left, y: e.clientY - r.top }
+    }
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('text/plain')) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'move'
+      setGhost(local(e))
+      clearTimeout(timer)
+      timer = setTimeout(() => setGhost(null), 200)
+    }
+    const drop = (e: DragEvent) => {
+      const path = e.dataTransfer?.getData('text/plain')
+      setGhost(null)
+      if (!path || !paths?.includes(path)) return
+      e.preventDefault()
+      const at = view.toMap(local(e))
+      dispatch({ type: 'addNotePin', path, x: at.x, y: at.y })
+    }
+    host.addEventListener('dragover', over)
+    host.addEventListener('drop', drop)
+    return () => {
+      clearTimeout(timer)
+      host.removeEventListener('dragover', over)
+      host.removeEventListener('drop', drop)
+    }
+  }, [view, paths, dispatch])
+
+  /** Dragging a pin, or its Handout outline (`card`), moves it by as much as the pointer moved on the Map. A click without a drag on the pin opens it. */
+  const drag = (pin: NotePin, card: boolean) => (e: ReactPointerEvent) => {
+    if (e.button !== 0 || !view || (e.target as HTMLElement).closest('.pin-split, button')) return
+    const el = e.currentTarget as HTMLElement
+    el.setPointerCapture(e.pointerId)
+    const start = { x: e.clientX, y: e.clientY }
+    const onMap = (ev: { clientX: number; clientY: number }) => {
+      const r = layer.current!.getBoundingClientRect()
+      return view.toMap({ x: ev.clientX - r.left, y: ev.clientY - r.top })
+    }
+    const grab = onMap(e)
+    const from = card && pin.handout ? pin.handout : pin
+    let at: Point | null = null
+    const move = (ev: PointerEvent) => {
+      if (!at && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 4) return
+      const now = onMap(ev)
+      at = { x: from.x + now.x - grab.x, y: from.y + now.y - grab.y }
+      setDragging({ id: pin.id, card, at })
+    }
+    const up = () => {
+      if (at) dispatch({ type: card ? 'moveHandout' : 'moveNotePin', pinId: pin.id, x: at.x, y: at.y })
+      else if (!card) onOpen(pin)
+    }
+    // Fired after pointerup and pointercancel alike, since the pin or card holds the pointer.
+    const end = () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('lostpointercapture', end)
+      setDragging(null)
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('lostpointercapture', end)
+  }
+
+  return (
+    <div className="note-pins-layer" ref={layer}>
+      {view &&
+        pins.map((pin) =>
+          pin.handout && !pinMissing(pin.path, paths) ? (
+            <HandoutOutline
+              key={`handout ${pin.id}`}
+              view={view}
+              pin={pin as NotePin & { handout: NonNullable<NotePin['handout']> }}
+              at={dragging?.id === pin.id && dragging.card ? dragging.at : pin.handout}
+              content={handoutContent.get(pin.id)}
+              statBlock={statBlocks.includes(pin.path)}
+              rotation={rotation}
+              squarePx={squarePx}
+              dispatch={dispatch}
+              onDrag={drag(pin, true)}
+            />
+          ) : null,
+        )}
+      {view &&
+        pins.map((pin) => {
+          const s = view.toScreen(dragging?.id === pin.id && !dragging.card ? dragging.at : pin)
+          const label = pinLabel(pin.path, paths)
+          const missing = pinMissing(pin.path, paths)
+          const Icon = isImagePath(pin.path) ? ImageIcon : FileText
+          return (
+            <div
+              key={pin.id}
+              className={`note-pin${missing ? ' missing' : ''}${pin.handout ? ' shown' : ''}`}
+              style={{ left: s.x, top: s.y }}
+              role="button"
+              aria-label={`Note Pin ${label}`}
+              aria-description={pin.handout ? 'Shown to players' : undefined}
+              title={`${missing ? 'Not found: the Note was deleted' : pin.path}\nClick to open here · Drag to move · Right-click to unpin`}
+              onPointerDown={drag(pin, false)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                dispatch({ type: 'removeNotePin', pinId: pin.id })
+              }}
+            >
+              <span className="pin-dot">
+                <Icon size={15} />
+              </span>
+              <span className="pin-label">
+                {pin.handout && <Eye size={11} aria-hidden />}
+                {label}
+              </span>
+              {!missing && (
+                <span className="pin-split" role="group" aria-label="Open">
+                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in a Note window over the Map" onClick={() => onOpen(pin)}>
+                    <PictureInPicture2 size={14} />
+                  </button>
+                  {pin.handout ? (
+                    <button className="pin-split-eye" aria-label={`Hide ${label}`} title="Hide: take its card off the Player Screen on the next Send" onClick={() => dispatch({ type: 'hideHandout', pinId: pin.id })}>
+                      <EyeOff size={14} />
+                    </button>
+                  ) : (
+                    <button className="pin-split-eye" aria-label={`Show ${label} to players`} title="Show to players: a card of this on the Player Screen, after Send" onClick={() => {
+                        void dispatch({ type: 'showHandout', pinId: pin.id })
+                        onShow(pin)
+                      }}>
+                      <Eye size={14} />
+                    </button>
+                  )}
+                  <button className="pin-split-side" aria-label={`Open ${label} in the Notes drawer`} title="Open in drawer" onClick={() => onOpenInDrawer(pin)}>
+                    <PanelRight size={14} />
+                  </button>
+                </span>
+              )}
+            </div>
+          )
+        })}
+      {ghost && (
+        <div className="note-pin ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden>
+          <span className="pin-dot">
+            <FileText size={15} />
+          </span>
+          <span className="pin-label">Drop to pin here</span>
+        </div>
+      )}
+    </div>
+  )
+}

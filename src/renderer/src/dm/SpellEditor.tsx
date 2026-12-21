@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import { blankSpellDraft, draftFromSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
@@ -24,6 +24,7 @@ export function SpellEditor({
   builtIn = false,
   onSaved,
   onCancel,
+  onDirtyChange,
 }: {
   /** The Spell to edit, or null for a new one. */
   spell: Spell | null
@@ -31,8 +32,13 @@ export function SpellEditor({
   builtIn?: boolean
   onSaved: (library: LibraryView, id: string) => void
   onCancel: () => void
+  /** Whether the draft differs from the Spell it started from, typed or changed with a button. */
+  onDirtyChange?: (dirty: boolean) => void
 }) {
   const [draft, setDraft] = useState<SpellDraft>(() => (spell ? { ...draftFromSpell(spell), ...(builtIn ? { source: '' } : {}) } : blankSpellDraft()))
+  const [started] = useState(draft)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(started)
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<SpellDraft>) => setDraft((d) => ({ ...d, ...patch }))
