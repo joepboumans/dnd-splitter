@@ -6,7 +6,7 @@ import { uploadFromDraft, type MarkerTextureUpload, type SheetDraft } from '../.
 import type { DmScreenModel } from '../../../core/types'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { MarkerTexturePreview, pickSheet, TextureSheetFields } from './TextureSheet'
+import { MarkerTexturePreview, PickSheetButton, TextureSheetFields } from './TextureSheet'
 
 /**
  * The Library drawer's Textures tab (#286): each damage type with its Marker Texture animating, Upload… or Replace… to
@@ -26,16 +26,6 @@ export function LibraryTexturesTab({
   const [picked, setPicked] = useState<{ type: DamageType; sheet: SheetDraft } | null>(null)
   const draft = picked && uploadFromDraft(picked.sheet)
 
-  const pick = async (type: DamageType) => {
-    try {
-      const sheet = await pickSheet()
-      if (!sheet) return
-      onError(null)
-      setPicked({ type, sheet })
-    } catch (error) {
-      onError((error as Error).message)
-    }
-  }
   const save = async (damageType: DamageType, upload: MarkerTextureUpload | null) => {
     const response = await api.library({ type: 'setMarkerTexture', damageType, upload })
     if (!response.ok) return onError(response.error)
@@ -44,7 +34,7 @@ export function LibraryTexturesTab({
   }
 
   return (
-    <div className="library-conditions library-textures">
+    <div className="library-table library-textures">
       <p className="muted small">The animated outline of Effect Markers, by damage type. Upload a PNG with its frames in one row or one column. Kept in the Library, for every Project.</p>
       <table aria-label="Marker Textures">
         <tbody>
@@ -59,9 +49,7 @@ export function LibraryTexturesTab({
                   </td>
                   <td className="name">{name}</td>
                   <td>
-                    <button className="small" aria-label={`${upload ? 'Replace' : 'Upload'} the texture for ${name}`} title="Upload a PNG sprite sheet, its frames in one row or one column" onClick={() => void pick(type)}>
-                      {upload ? 'Replace…' : 'Upload…'}
-                    </button>
+                    <PickSheetButton label={`${upload ? 'Replace' : 'Upload'} the texture for ${name}`} replace={!!upload} onPicked={(sheet) => setPicked({ type, sheet })} onError={onError} />
                   </td>
                   <td className="reset">
                     <button className="icon small" aria-label={`Back to default for ${name}`} title="Back to default" disabled={!upload} onClick={() => void save(type, null)}>

@@ -5,7 +5,7 @@ import { uploadFromDraft, type SheetDraft } from '../../../core/markerTexture'
 import { blankSpellDraft, draftFromSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { MarkerTexturePreview, pickSheet, TextureSheetFields } from './TextureSheet'
+import { MarkerTexturePreview, PickSheetButton, TextureSheetFields } from './TextureSheet'
 import { EditorField } from './StatBlockEditor'
 
 /** What `size` means for each shape, shown next to the field. */
@@ -50,16 +50,6 @@ export function SpellEditor({
   const result = spellFromDraft(own ? draft : { ...draft, texture: null })
   const upload = own && sheet ? uploadFromDraft(sheet) : null
   const textureReady = !own || (upload ? upload.ok : draft.texture !== null)
-
-  const pickTexture = async () => {
-    setSaveError(null)
-    try {
-      const picked = await pickSheet()
-      if (picked) setSheet(picked)
-    } catch (error) {
-      setSaveError((error as Error).message)
-    }
-  }
 
   const save = async () => {
     if (!result.ok || !textureReady) return
@@ -133,9 +123,7 @@ export function SpellEditor({
         <div className="texture-own">
           <div className="row">
             {!sheet && draft.texture && <MarkerTexturePreview label="Its own texture" source={draft.texture} />}
-            <button type="button" className="small" title="Upload a PNG sprite sheet, its frames in one row or one column" onClick={() => void pickTexture()}>
-              {sheet || draft.texture ? 'Replace…' : 'Upload…'}
-            </button>
+            <PickSheetButton replace={!!(sheet || draft.texture)} onPicked={setSheet} onError={setSaveError} />
           </div>
           {sheet ? <TextureSheetFields sheet={sheet} onChange={setSheet} /> : !draft.texture && <p className="muted small">Upload a PNG, or choose From damage type.</p>}
         </div>

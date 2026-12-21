@@ -50,7 +50,7 @@ export function MarkerTexturePreview({ label, source }: { label: string; source:
 }
 
 /** Lets the DM pick a PNG sprite sheet; null when cancelled. Throws when it is not one the app can read. */
-export async function pickSheet(): Promise<SheetDraft | null> {
+async function pickSheet(): Promise<SheetDraft | null> {
   const picked = await api.pickMarkerTexture()
   if (!picked.ok) throw new Error(picked.error)
   if (!picked.bytes) return null
@@ -59,6 +59,25 @@ export async function pickSheet(): Promise<SheetDraft | null> {
     throw new Error('Not an image this app can read')
   })
   return { png: picked.bytes, frames: '1', layout: null }
+}
+
+/** The button that lets the DM pick a sprite sheet, for the first time or to `replace` one; `label` names it where its text is not enough. */
+export function PickSheetButton({ label, replace, onPicked, onError }: { label?: string; replace: boolean; onPicked: (sheet: SheetDraft) => void; onError: (error: string | null) => void }) {
+  const pick = async () => {
+    try {
+      const sheet = await pickSheet()
+      if (!sheet) return
+      onError(null)
+      onPicked(sheet)
+    } catch (error) {
+      onError((error as Error).message)
+    }
+  }
+  return (
+    <button type="button" className="small" aria-label={label} title="Upload a PNG sprite sheet, its frames in one row or one column" onClick={() => void pick()}>
+      {replace ? 'Replace…' : 'Upload…'}
+    </button>
+  )
 }
 
 /** The upload box's fields for a picked sprite sheet: how many frames it has, and a live preview or what is wrong. */

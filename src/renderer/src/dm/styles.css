@@ -453,16 +453,16 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .condition-icon-preview { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #fff; background: #1c1f26; color: #fff; box-sizing: border-box; object-fit: cover; padding: 2px; }
 img.condition-icon-preview { padding: 0; }
 .condition-icon-preview.letters { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: #4a3a6a; font-size: 8px; font-weight: 700; }
-/* The Library's Conditions tab: the ↺ column keeps its width, so nothing shifts when an icon is replaced. */
-.library-conditions h3 { margin: 10px 0 0; font-size: 13px; }
-.library-conditions table { width: 100%; border-collapse: collapse; }
-.library-conditions td { padding: 3px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.library-conditions td.name { white-space: normal; }
-.library-conditions td.grow { width: 100%; }
-.library-conditions tr.selected td { background: var(--selected-bg); }
-.library-conditions td.reset { width: 28px; text-align: center; }
-.library-conditions .condition-icon-preview { width: 22px; height: 22px; }
-.library-conditions input { width: 100%; min-width: 4em; box-sizing: border-box; }
+/* The Library's Conditions and Textures tabs: the ↺ column keeps its width, so nothing shifts when an icon is replaced. */
+.library-table h3 { margin: 10px 0 0; font-size: 13px; }
+.library-table table { width: 100%; border-collapse: collapse; }
+.library-table td { padding: 3px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.library-table td.name { white-space: normal; }
+.library-table td.grow { width: 100%; }
+.library-table tr.selected td { background: var(--selected-bg); }
+.library-table td.reset { width: 28px; text-align: center; }
+.library-table .condition-icon-preview { width: 22px; height: 22px; }
+.library-table input { width: 100%; min-width: 4em; box-sizing: border-box; }
 /* Marker Textures (#286): a fixed dark ground in every Theme, as a texture is seen on a Map. */
 .texture-preview { flex: none; display: block; width: 96px; height: 16px; padding: 3px 0; background: #1c1f26; border-radius: 4px; }
 .texture-sheet, .texture-own { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }

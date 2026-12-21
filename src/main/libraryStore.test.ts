@@ -8,7 +8,7 @@ import { fivetools } from '../core/converters/fivetools'
 import { improvedInitiative } from '../core/converters/improvedInitiative'
 import { open5e } from '../core/converters/open5e'
 import { aboleth, CC_BY, creaturePage, documentRecord, emberImp, recordedOpen5e } from '../core/converters/open5eV2Fixtures'
-import { editLibrary, ensureLibraryFolder, LibraryStore, readConditionIconSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
+import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { conditionIconId } from '../core/conditions'
 import { checkMarkerTexture } from '../core/markerTexture'
 import { Session } from '../core/session'
@@ -437,11 +437,11 @@ describe('LibraryStore', () => {
     it('reads an uploaded source up to 25 MB, and refuses a larger one', () => {
       const small = join(folder, 'hex.png')
       writeFileSync(small, PNG)
-      expect(readConditionIconSource(small)).toEqual(PNG)
+      expect(readImageSource(small)).toEqual(PNG)
       const big = join(folder, 'big.png')
       writeFileSync(big, '')
       truncateSync(big, 25 * 1024 * 1024 + 1)
-      expect(() => readConditionIconSource(big)).toThrow(/over 25 MB/)
+      expect(() => readImageSource(big)).toThrow(/over 25 MB/)
     })
   })
 

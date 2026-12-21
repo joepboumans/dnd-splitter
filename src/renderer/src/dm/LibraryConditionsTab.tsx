@@ -44,7 +44,7 @@ export function LibraryConditionsTab({
   }
 
   return (
-    <div className="library-conditions">
+    <div className="library-table">
       <h3>5e conditions</h3>
       <p className="muted small">Replace a built-in icon with your own image (PNG, WebP or JPEG). Kept in the Library, for every Project.</p>
       <table aria-label="5e conditions">

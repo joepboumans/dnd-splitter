@@ -34,7 +34,7 @@ import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
-import { editLibrary, ensureLibraryFolder, LibraryStore, readConditionIconSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
+import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
@@ -869,7 +869,7 @@ function registerLibraryIpc() {
       return { ok: false, error: (error as Error).message }
     }
   })
-  ipcMain.handle(IPC.pickConditionIcon, () => pickImage('Choose a Condition Icon', { name: 'Images', extensions: ['png', 'webp', 'jpg', 'jpeg'] }, readConditionIconSource))
+  ipcMain.handle(IPC.pickConditionIcon, () => pickImage('Choose a Condition Icon', { name: 'Images', extensions: ['png', 'webp', 'jpg', 'jpeg'] }, readImageSource))
   ipcMain.handle(IPC.pickMarkerTexture, () => pickImage('Choose a Marker Texture', { name: 'PNG sprite sheets', extensions: ['png'] }, readMarkerTextureSource))
   ipcMain.handle(IPC.importLibrary, async (event, format: string): Promise<LibraryFilesImportResponse> => {
     try {

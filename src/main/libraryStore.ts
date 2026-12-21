@@ -1,6 +1,6 @@
 import type { LibraryCommand } from '../shared/api'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { basename, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import {
   addFromProject,
@@ -64,17 +64,17 @@ const DOWNLOAD_TIMEOUT_MS = 15_000
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
 
 /**
- * Reads a picked PNG, WebP or JPEG to upload as a Condition Icon, before the DM Screen crops and shrinks it to 128 px
- * WebP (as Token Images, ADR-0012). Sources over 25 MB are refused unread.
+ * Reads a picked image to upload: as a Condition Icon, which the DM Screen then crops and shrinks to 128 px WebP (as
+ * Token Images, ADR-0012), or as a Marker Texture. Sources over 25 MB are refused unread.
  */
-export function readConditionIconSource(path: string): Uint8Array {
+export function readImageSource(path: string): Uint8Array {
   if (statSync(path).size > MAX_SOURCE_BYTES) throw new Error(`${basename(path)} is over 25 MB`)
   return new Uint8Array(readFileSync(path))
 }
 
 /** Reads a picked PNG sprite sheet to upload as a Marker Texture (#286). Refuses any other file, and one too large to draw. */
 export function readMarkerTextureSource(path: string): Uint8Array {
-  const png = readConditionIconSource(path)
+  const png = readImageSource(path)
   sheetSize(png)
   return png
 }
@@ -446,9 +446,7 @@ export class LibraryStore {
 
   /** Copies a Project's Token Image into `images/` under its content id, unless it is there already. */
   private writeTokenImage(path: string, webp: Uint8Array) {
-    mkdirSync(join(this.folder, LIBRARY_IMAGES_DIR), { recursive: true })
-    const full = this.inside(path)
-    if (!existsSync(full)) writeFileAtomic(full, webp)
+    this.writeUpload(this.inside(path), webp)
   }
 
   /**
@@ -478,19 +476,12 @@ export class LibraryStore {
   }
 
   private writeConditionIcon(webp: Uint8Array) {
-    mkdirSync(this.inside(CONDITION_ICONS_DIR), { recursive: true })
-    const path = this.conditionIconPath(conditionIconId(webp))
-    if (!existsSync(path)) writeFileAtomic(path, webp)
+    this.writeUpload(this.conditionIconPath(conditionIconId(webp)), webp)
   }
 
   /** Deletes the icon images in `condition-icons/` that no Custom Condition or 5e replacement names. */
   private dropUnusedConditionIcons() {
-    const dir = this.inside(CONDITION_ICONS_DIR)
-    if (!existsSync(dir)) return
-    const used = conditionIconsInUse(this.readJson())
-    for (const file of readdirSync(dir)) {
-      if (file.endsWith('.webp') && !used.has(file.slice(0, -'.webp'.length))) rmSync(join(dir, file), { force: true })
-    }
+    this.dropUnusedUploads(CONDITION_ICONS_DIR, /\.webp$/, new Set([...conditionIconsInUse(this.readJson())].map((icon) => `${icon}.webp`)))
   }
 
   /** Uploads a sprite sheet as a damage type's Marker Texture (#286), or with null goes back to the built-in one. */
@@ -539,17 +530,25 @@ export class LibraryStore {
   }
 
   private writeMarkerTexture(upload: MarkerTextureUpload) {
-    mkdirSync(this.inside(MARKER_TEXTURES_DIR), { recursive: true })
-    const path = this.markerTexturePath(checkMarkerTexture(upload).image)
-    if (!existsSync(path)) writeFileAtomic(path, upload.png)
+    this.writeUpload(this.markerTexturePath(checkMarkerTexture(upload).image), upload.png)
   }
 
   /** Deletes the uploads in `marker-textures/` that `library.json` no longer names; other files there are the DM's own. */
   private dropUnusedMarkerTextures() {
-    const dir = this.inside(MARKER_TEXTURES_DIR)
+    this.dropUnusedUploads(MARKER_TEXTURES_DIR, /^marker-texture-.*\.png$/, new Set(libraryMarkerTextures(this.readJson()).map(({ texture }) => `${texture.image}.png`)))
+  }
+
+  /** Writes an uploaded image, whose name is made from its content, unless it is there already. */
+  private writeUpload(path: string, bytes: Uint8Array) {
+    mkdirSync(dirname(path), { recursive: true })
+    if (!existsSync(path)) writeFileAtomic(path, bytes)
+  }
+
+  /** Deletes a folder's files that are `uploads` by name and not `used`. */
+  private dropUnusedUploads(folder: string, uploads: RegExp, used: Set<string>) {
+    const dir = this.inside(folder)
     if (!existsSync(dir)) return
-    const used = new Set(libraryMarkerTextures(this.readJson()).map(({ texture }) => `${texture.image}.png`))
-    for (const file of readdirSync(dir)) if (/^marker-texture-.*\.png$/.test(file) && !used.has(file)) rmSync(join(dir, file), { force: true })
+    for (const file of readdirSync(dir)) if (uploads.test(file) && !used.has(file)) rmSync(join(dir, file), { force: true })
   }
 
   /**
