@@ -23,3 +23,7 @@ When you add or change a DM Screen shortcut or mouse control, update the help ov
 ### UI controls
 
 No checkboxes in the UI. For an on/off setting, use a `<button className="toggle">` with `aria-pressed`. When both states deserve a name, use a `.segmented` group of `aria-pressed` buttons. To pick items from a list, use an icon tick: a `toggle icon` button showing Check/Square. See #229.
+
+### Tests
+
+A pre-commit hook (`.githooks/`, set up by `npm install`) runs lint, typecheck and unit tests; in a worktree, link the main checkout's `node_modules` first. Before running or writing e2e tests, read `docs/agents/e2e.md`: how to run them hidden, and the looks every UI test asserts.

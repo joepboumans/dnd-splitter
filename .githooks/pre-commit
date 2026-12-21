@@ -1,0 +1,11 @@
+#!/bin/sh
+# Lint, typecheck and unit tests before every commit (about 30 s). The e2e suite is too slow for a hook: run
+# `npm run test:e2e:hidden` yourself. Skip once with `git commit --no-verify`.
+set -e
+if [ ! -d node_modules ]; then
+  echo "pre-commit: no node_modules here. In a worktree, link the main checkout's: ln -s <main checkout>/node_modules node_modules" >&2
+  exit 1
+fi
+npm run -s lint
+npm run -s typecheck
+npx vitest run --reporter=dot --silent
