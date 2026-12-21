@@ -13,7 +13,7 @@ folder, only the ADRs for the area in play.
 | # | Step | Skill | Reads | Writes | Check |
 |---|---|---|---|---|---|
 | 1 | Triage | `/triage` | the new issue | label + agent-ready brief on the issue | owner agrees with the label |
-| 2 | Spec | `/grilling`, then `/to-spec` | the triaged issue, relevant ADRs | spec issue, with **Supersedes** per `docs/agents/issue-tracker.md` | owner reads the spec issue |
+| 2 | Spec | `/grill-with-docs` (or `/grilling`), then `/to-spec` | the triaged issue, relevant ADRs | spec issue, with **Supersedes** per `docs/agents/issue-tracker.md` | owner reads the spec issue |
 | 3 | Tickets | `/to-tickets` | the spec issue | sub-issues with blocking edges | owner approves the ticket list |
 | 4 | Implement | `/implement`, `/tdd` | one unblocked ticket, `docs/agents/conventions.md`, `docs/agents/e2e.md` for UI | commits on a `<type>/<slug>` branch | pre-commit hook passes; UI changes have red-first e2e with looks asserted |
 | 5 | Review | `/code-review` | the diff since `main`, the ticket | fixes on the branch | every finding fixed or answered |
@@ -22,5 +22,6 @@ folder, only the ADRs for the area in play.
 Notes:
 
 - A small issue may skip steps 2 and 3: when triage writes a brief one session can implement, that brief is the spec.
-- Work too big for one session starts with `/wayfinder` instead of step 2.
+- Work too big for one session starts with `/wayfinder` instead of step 2. It ends when no decision is left
+  open; its Destination (often a spec issue) then enters at step 2's check or step 3.
 - An agent never merges: step 6's merge is the owner's.

@@ -1,7 +1,8 @@
 # DnD Splitter: agent entry
 
 An Electron app that splits a D&D battle map into a DM Screen and a Player Screen. This file only routes; the
-content lives in the files it points at. Claude Code reads this file directly, so there is no `CLAUDE.md` pointer.
+content lives in the files it points at. When a workflow skill finishes, say which step of `CONTEXT.md`
+that was, whether its check passed, and the next step with its skill. Claude Code reads this file directly, so there is no `CLAUDE.md` pointer.
 
 | For | Read |
 |---|---|

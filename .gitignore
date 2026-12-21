@@ -155,3 +155,6 @@ playwright-report/
 
 # Generated module graphs (npm run arch:module) - never commit.
 docs/architecture/generated/
+
+# graphify: rebuilt locally (--code-only) for the system map, never committed
+graphify-out/
