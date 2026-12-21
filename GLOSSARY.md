@@ -214,7 +214,8 @@ _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 **Marker Texture**:
 The animated texture drawn as an Effect Marker's outline, on both screens, while Animations are on: the one its Spell
 has, else the one for its damage type, else none (a plain line). The DM sets one per damage type in the Library and can
-give a Spell its own. When placed, the marker grows from its origin to full size.
+give a Spell its own. When placed, the marker grows to full size: a sphere or cube from its middle, a cone or line
+from its Origin.
 _Avoid_: Spell effect, animation, skin
 
 **Origin**:

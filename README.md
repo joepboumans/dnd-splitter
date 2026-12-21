@@ -54,8 +54,8 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. Turn on
    **Hidden from players** to prepare a marker out of sight.
 
-   A placed marker grows in from its origin, and one from a spell or action that deals fire, cold, lightning, acid,
-   necrotic or radiant damage has that as its moving outline. **Animations** in the Player Screen dialog turns both off,
+   A placed marker grows in: a sphere or cube from its middle, a cone or line from its Origin. One from a spell or
+   action that deals fire, cold, lightning, acid, necrotic or radiant damage has that as its moving outline. **Animations** in the Player Screen dialog turns both off,
    on both screens at once. To use your own outlines, open the Library's **Textures** tab and press **Upload…** on a
    damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for a still), type
    how many frames it has, check the preview and press **Save**; ↺ goes back to the default. A Spell can have its own:
