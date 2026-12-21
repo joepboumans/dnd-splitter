@@ -112,9 +112,10 @@ export class MapView {
   private canvasOrigin: CanvasOrigin | null = null
   /** What `drawMarkerLayer` last drew, so pointer moves that change nothing do not rebuild it. */
   private drawnMarkersKey: string | null = null
-  /** Whether Effect Markers animate (#285), and whether one was still growing in when last drawn. */
+  /** Whether Effect Markers animate (#285). */
   private animations = true
-  private markersGrowing = false
+  /** What `drawMarkers` last returned: an Effect Marker is growing in, or its upload being read (#285, #286). */
+  private markersUnsettled = false
   /** Removes the window and document listeners `init` adds. */
   private readonly listeners = new AbortController()
   /** Told after each pan, zoom or host resize, for what is drawn in HTML over the Map. */
@@ -201,7 +202,7 @@ export class MapView {
     this.app.ticker.add((t) => {
       this.fog.tick(t.deltaMS)
       this.tokens.tick(t.deltaMS)
-      if (this.markersGrowing) this.drawMarkerLayer(true)
+      if (this.markersUnsettled) this.drawMarkerLayer(true)
       // One more frame after the last Ping ends clears it away.
       if (this.pings.running(Date.now()) || window.__dmPingsDrawn?.length) this.drawPings()
     })
@@ -485,7 +486,7 @@ export class MapView {
     this.drawnMarkersKey = key
     const pps = this.model.calibration.pixelsPerSquare
     setUploadedTextures(this.model.markerTextures)
-    this.markersGrowing = drawMarkers(this.markers, markersAsDragged(this.model.effectMarkers, dragged, pps), pps, { animations: this.animations, selectedId: this.selection.markerId, dm: true })
+    this.markersUnsettled = drawMarkers(this.markers, markersAsDragged(this.model.effectMarkers, dragged, pps), pps, { animations: this.animations, selectedId: this.selection.markerId, dm: true })
   }
 
   /** Takes in what the DM can see now and the Player Viewport, so the Backdrop reaches as far as the eye. */
