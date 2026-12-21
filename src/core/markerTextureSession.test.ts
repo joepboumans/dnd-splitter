@@ -35,6 +35,24 @@ describe('the Spell and damage type of an Effect Marker', () => {
     expect(Session.load(session.save()).dmModel().effectMarkers).toMatchObject([kept])
   })
 
+  it('is dropped on opening a Project whose damage type is none, wherever the Project keeps its markers', () => {
+    const { session } = arena()
+    place(session, fireball)
+    const files = unzipSync(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    const [map] = json.state.prep.maps
+    const [marker] = map.markers
+    map.markers = ['constructor', '__proto__', 'sparkles', 7, 'cold'].map((damageType, i) => ({ ...marker, id: `m${i}`, damageType }))
+    map.endedMarkers = [{ ...marker, id: 'ended', damageType: 'constructor' }]
+    json.state.deletedShownMarkers = [{ ...marker, id: 'deleted', damageType: 'constructor' }]
+    const opened = Session.load(zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))
+
+    expect(opened.dmModel().effectMarkers.map((m) => m.damageType)).toEqual([undefined, undefined, undefined, undefined, 'cold'])
+    expect(opened.dmModel().effectMarkers[0].spellId).toBe('my-fireball')
+    const { state } = JSON.parse(strFromU8(unzipSync(opened.save())['project.json']))
+    expect([...state.prep.maps[0].endedMarkers, ...state.deletedShownMarkers].map((m) => m.damageType)).toEqual([undefined, undefined])
+  })
+
   it('a feature gives its damage type and no Spell; a marker drawn by hand has neither', () => {
     const { session } = arena()
     const [breath] = areaEffectsOf({ name: 'Cold Breath', text: 'A 30-foot cone, taking 45 (10d8) cold damage.' })
@@ -171,6 +189,21 @@ describe('uploaded Marker Textures (#286)', () => {
     session.forgetSpell('my-fireball')
     session.useLibraryMarkerTextures([])
     expect(session.dmModel().markerTextures.spells).toEqual({ 'my-fireball': checkMarkerTexture(OWN) })
+  })
+
+  it("are a Spell's own whatever its id, also one every object has as a property", () => {
+    const { session } = arena()
+    for (const spellId of ['constructor', '__proto__']) place(session, { ...fireball, spellId })
+    expect(session.dmModel().markerTextures).toEqual(none)
+    expect(textureFiles(session.save())).toEqual([])
+    session.setMarkerTexture({ spellId: 'constructor' }, OWN)
+    session.setMarkerTexture({ spellId: '__proto__' }, FIRE)
+
+    const { spells } = Session.load(session.save()).dmModel().markerTextures
+    expect(Object.entries(spells).sort()).toEqual([
+      ['__proto__', checkMarkerTexture(FIRE)],
+      ['constructor', checkMarkerTexture(OWN)],
+    ])
   })
 
   it('open with a Project from before them, and one whose textures are damaged, as the default', () => {

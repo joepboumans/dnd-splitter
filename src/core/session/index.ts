@@ -39,7 +39,8 @@ import {
   type FiveECondition,
   playerCondition,
 } from '../conditions'
-import type { MarkerTextureTarget, MarkerTextureUpload } from '../markerTexture'
+import { isDamageType } from '../areaEffects'
+import type { MarkerTextureTarget, MarkerTextureUpload, TargetedMarkerTexture } from '../markerTexture'
 import { SessionMarkerTextures } from './markerTextures'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from '../playerZoom'
 import { concentrationOf } from '../concentration'
@@ -572,6 +573,10 @@ export class Session {
       if (!session.mapImages.has(piece.imageId)) throw new Error(`Project file is missing the image of Map Piece ${piece.name}`)
     }
     for (const map of [...state.prep.maps, ...sents]) if (map.fogEdge !== undefined) map.fogEdge = storedFogEdge(map.fogEdge)
+    // A hand-edited or damaged file's marker keeps only a damage type there is.
+    for (const m of [...state.prep.maps.flatMap((map) => [...map.markers, ...(map.endedMarkers ?? [])]), ...(state.deletedShownMarkers ?? [])]) {
+      if (!isDamageType(m.damageType)) delete m.damageType
+    }
     session.projectName = state.projectName
     session.notesFolder = state.notesFolder
     session.prep = state.prep
@@ -736,7 +741,7 @@ export class Session {
   }
 
   /** The Library's Marker Textures, in place of any Library's used before; they win over the opened Project's. */
-  useLibraryMarkerTextures(textures: (MarkerTextureUpload & { target: MarkerTextureTarget })[]) {
+  useLibraryMarkerTextures(textures: TargetedMarkerTexture[]) {
     this.markerTextures.useLibrary(textures)
   }
 
