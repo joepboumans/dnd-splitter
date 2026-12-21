@@ -2,10 +2,58 @@
 type: object
 cluster: effects
 universe: live
-status: stub
+status: verified: 2026-12-21 e4382f1
 title: Spell area
 entity: src/core/areaEffects.ts
-description: "The area a Spell covers, read from its text."
+description: "The area a Spell or Stat Block feature covers, read from its text, ready to place."
 ---
 
 # Spell area
+
+An area found on a Stat Block action, trait, lair action or Spell that the DM can place straight as an Effect Marker
+(`AreaEffect` in `src/core/areaEffects.ts`). Not a visibility [Area](../visibility/area.md).
+
+## Why this shape
+
+Pure and text-driven: Stat Blocks from any source name areas in prose ("60-foot cone", "20-foot-radius sphere"), so
+`areaFromText` reads the first one found, and a Feature may also give it explicitly (`FeatureEffect`). A cylinder is
+placed as a sphere, since the Map is flat. Duration and concentration come with it, so the marker ends on time and
+marks its caster Concentrating.
+
+## Shape
+
+- `AREA_SHAPES` (adds `cylinder`), `DAMAGE_TYPES`, `damageColour` (orange without a damage type).
+- `AreaEffect`: `label`, `kind`, `sizeFt`, `widthFt`, `colour`, `damageType`, `durationRounds` (null: instantaneous;
+  unset: until deleted), `durationAt`, `concentration`.
+- `areaFromText`, `durationRounds`, `areaEffectOfSpell`, `areaEffectsOf`, `placeAreaEffect`, `markerFromAreaEffect`.
+- Built-in SRD 5.1 spells: `SRD_SPELLS` from `src/core/srdSpellAreas.json`, made by `scripts/update-srd-spells.mjs`;
+  `spellCatalogue` merges them with the Library's.
+- Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
+
+Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:90`, `:117`, `:132`, `:182`, `:199`, `:208`, `:225`, `:263`, `:309`;
+`src/core/session/index.ts:299`, `:514`, `:1045`; `src/core/spells.ts:13`.
+
+## Connected to
+
+- **owns:** nothing.
+- **owned-by:** nobody; computed from text.
+- **joins:** [Stat Block](../library/stat-block.md), [Spell](../library/spell.md), [Feature Template](../library/feature-template.md);
+  produces [Effect Marker](effect-marker.md) input.
+- **looks-like-but-is-not:** an [Area](../visibility/area.md) (`session/areas.ts`).
+
+## If you change this
+
+- **Hits:** `src/renderer/src/dm/StatBlockView.tsx` (place buttons), `LibrarySpellsTab.tsx`, `NoteWindows.tsx`,
+  `src/renderer/src/dm/tools/area.ts`, `src/core/spells.ts`, `src/core/libraryRefs.ts`, `src/core/areaEffects.test.ts`,
+  `e2e/areaEffects.spec.ts` (known flaky under load).
+- **Does not hit:** saved Effect Markers, which keep the numbers they were placed with.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | "place" buttons on Stat Blocks, Spell search |
+
+## See
+
+- Source: `src/core/areaEffects.ts`
