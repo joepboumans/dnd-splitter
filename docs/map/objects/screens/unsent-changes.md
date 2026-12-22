@@ -38,7 +38,7 @@ Citations: `src/core/types.ts:948`; `src/core/session/index.ts:451`, `:1063`, `:
 
 - **Hits:** `unsentChanges()`, `snapshotForSend()`, Revert, `SentState` and [Project file](../project/project-file.md)
   when something new reaches players, the Send box (`src/renderer/src/dm/SendBox.tsx`).
-- **Does not hit:** live state (Effect Markers, Combat, Pings).
+- **Does not hit:** live state (Effect Markers, Combat, Pings, the Ruler).
 
 ## Surfaces
 

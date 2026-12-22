@@ -14,7 +14,7 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | Maps or Map Pieces | [Map](../objects/project/map.md), [Map Piece](../objects/project/map-piece.md) |
 | Fog, Areas or Clearings | [Area](../objects/visibility/area.md), [Clearing](../objects/visibility/clearing.md), [Fog and Fog Edge](../objects/visibility/fog-and-fog-edge.md), [Token](../objects/tokens/token.md) (visibility) |
 | Tokens or their movement | [Token](../objects/tokens/token.md), [Combat and Combatant](../objects/combat/combat-and-combatant.md) |
-| something live on the Player Screen | [Effect Marker](../objects/effects/effect-marker.md), [Ping](../objects/tokens/ping.md), [Combat Tracker and Turn Order Strip](../objects/combat/tracker-views.md) |
+| something live on the Player Screen | [Effect Marker](../objects/effects/effect-marker.md), [Ping](../objects/tokens/ping.md), [Ruler](../objects/tokens/ruler.md), [Combat Tracker and Turn Order Strip](../objects/combat/tracker-views.md) |
 | placing an area from a Stat Block or Spell | [Spell area](../objects/effects/spell-area.md), [Spell](../objects/library/spell.md) |
 | turns, durations, Concentration | [Combat turn](../processes/combat-turn.md), [Concentration](../objects/combat/concentration.md), [Condition](../objects/combat/condition.md) |
 | HP or what players see of it | [Health and Wounds](../objects/combat/health-and-wounds.md) |

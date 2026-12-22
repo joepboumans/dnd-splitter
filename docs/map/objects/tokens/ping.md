@@ -34,7 +34,7 @@ Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:143`; `src/cor
 - **owns:** nothing stored.
 - **owned-by:** [Session](../project/session.md) (`pings`).
 - **joins:** [Token](token.md), [Area](../visibility/area.md) and [Clearing](../visibility/clearing.md) visibility.
-- **looks-like-but-is-not:** an [Effect Marker](../effects/effect-marker.md), which stays until removed.
+- **looks-like-but-is-not:** an [Effect Marker](../effects/effect-marker.md), which stays until removed; the [Ruler](ruler.md), which shows over Fog.
 
 ## If you change this
 

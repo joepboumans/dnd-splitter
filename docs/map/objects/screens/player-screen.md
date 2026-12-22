@@ -10,14 +10,14 @@ description: "The display-only window the players see."
 
 # Player Screen
 
-The display-only window the players see: the Shown Map as last Sent, under Fog, plus live Effect Markers, Pings,
+The display-only window the players see: the Shown Map as last Sent, under Fog, plus live Effect Markers, Pings, the Ruler,
 Handouts and the Turn Order Strip (`src/renderer/src/player/main.ts`, loaded from `player.html`).
 
 ## Why this shape
 
 Players must never see something the DM has not chosen to show. So it draws only `playerModel()`, built from the
-last Send (`SentState`), not from the DM's working state; a null model keeps it black. Effect Markers, combat and
-Pings are the exception: live by design (ADR-0008, ADR-0013).
+last Send (`SentState`), not from the DM's working state; a null model keeps it black. Effect Markers, combat,
+Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 
 ## Shape
 

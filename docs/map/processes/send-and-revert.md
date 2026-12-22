@@ -18,7 +18,7 @@ rebuilds the Map from that snapshot as one undo step. Output: a new `playerModel
 
 ## Why this shape
 
-Players see only what the DM chose (ADR-0006). Live state (Effect Markers, Combat, Pings, Note Pins, Area names) is
+Players see only what the DM chose (ADR-0006). Live state (Effect Markers, Combat, Pings, the Ruler, Note Pins, Area names) is
 outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so switching Maps never loses one.
 
 ## Steps

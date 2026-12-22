@@ -2,4 +2,5 @@
 # Tokens
 
 - [Ping](ping.md) - A short animation the DM sets off on a Token or point; live and never saved. (verified: 2026-12-21 2a4e3f7)
+- [Ruler](ruler.md) - A distance in feet the DM measures between two Squares; live, over Fog, and never saved. (verified: 2026-12-22 60a4603)
 - [Token](token.md) - A monster or NPC on the Map, with Label, Image and Path (ADR-0010, 0026). (verified: 2026-12-21 2a4e3f7)

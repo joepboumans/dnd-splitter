@@ -122,13 +122,13 @@ flowchart TB
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers and their Marker Textures,<br/>Grid, Condition Icons, Wounds, Pings, Concentration ring,<br/>Handout card and HTML sanitizer"]
+    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers and their Marker Textures,<br/>Grid, Condition Icons, Wounds, Pings, the Ruler, Concentration ring,<br/>Handout card and HTML sanitizer"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas,<br/>handouts handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, ruler, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs"]
   end
 
   dmMain --> dmMap
@@ -238,8 +238,8 @@ flowchart LR
   dispatcher --> prep
   dispatcher -->|send| sent
   dispatcher -->|"every other command"| changed
-  dispatcher -->|"showInProgressEffectMarker"| playerOnly["sendPlayerModel() only<br/>no autosave, no DM model"]
-  dispatcher -->|"provideMapPixels, ping<br/>no autosave"| broadcast
+  dispatcher -->|"showInProgressEffectMarker,<br/>setRuler while dragging"| playerOnly["sendPlayerModel() only<br/>no autosave, no DM model"]
+  dispatcher -->|"provideMapPixels, ping, setRuler, clearRuler<br/>no autosave"| broadcast
   playerOnly --> receive
   changed --> autosaver --> files
   changed --> broadcast
@@ -278,6 +278,7 @@ Each kind of command takes its own path:
 | Live Effect Marker | `showInProgressEffectMarker` | Player model only, at pointer rate | Neither saved nor undoable while dragging. |
 | Committed Effect Marker | `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` | Immediate, through `broadcast`, for markers on the shown Map only | Autosaved and undoable. |
 | Ping | `ping` | Immediate, through `broadcast`, where players could see a Token there | Neither saved nor undoable; it runs out after 2.5 s. |
+| Ruler | `setRuler`, `clearRuler` | Immediate, over Fog too, while the open Map is the shown one; the player model only while `dragging`, else through `broadcast` | Neither saved nor undoable; gone when another Map opens. |
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
 | Handout | `showHandout`, `hideHandout` (a Note Pin's card, its width); `setHandoutContent` (what it shows now) | Unchanged until `send`, like prep; its images fetched by `handout:image` | Show and Hide autosaved and undoable; `setHandoutContent` neither. |
@@ -290,7 +291,7 @@ and on coming back to the window, for files deleted in another app); it renders 
 Session the HTML and image bytes, never paths (`setHandoutContent`); a change since the last Send is an Unsent Change.
 Send copies it into the Map's last Send, saved with the Project; the Player Screen cuts the HTML down again.
 
-`provideMapPixels`, `ping` and `setHandoutContent` broadcast models without scheduling an autosave, because none is Project data. With
+`provideMapPixels`, `ping`, `setRuler`, `clearRuler` and `setHandoutContent` broadcast models without scheduling an autosave, because none is Project data. With
 `provideMapPixels` the DM Screen hands the Session a small decoded copy of a Map Piece image so it can sample the
 Backdrop colour.
 
@@ -299,14 +300,14 @@ The three pushes:
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
-| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the uploaded Marker Textures, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see and the live display; the Handouts come with the last Send; `null` means black. | Player Screen via `model:player`. |
+| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the uploaded Marker Textures, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Player Screen via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
 
 ### Send vs live
 
 The central rule: the Player Screen follows the last Send (ADR-0006), except Effect Markers (ADR-0008), Combat
-(ADR-0013), Pings, the Animations switch (#285), uploaded Marker Textures (#286) and the physical display settings, which are live. Players see one Map, the shown Map: the one last
-Sent. The DM edits the open Map, which may be another (ADR-0029); then players see no Pings.
+(ADR-0013), Pings, the Ruler (#346), the Animations switch (#285), uploaded Marker Textures (#286) and the physical display settings, which are live. Players see one Map, the shown Map: the one last
+Sent. The DM edits the open Map, which may be another (ADR-0029); then players see no Pings and no Ruler.
 
 ```mermaid
 sequenceDiagram
@@ -367,6 +368,15 @@ sequenceDiagram
   Main-->>DM: model:dm with every Ping on the open Map (seenByPlayers or not)
   Main-->>Player: model:player with the Pings players see:<br/>only while the open Map is the shown one
   Note over DM,Player: Each screen draws it until 2.5 s after startedAt.
+
+  Note over DM,Player: Ruler
+  DM->>Preload: dispatch({ type: 'setRuler', mapId, ruler, dragging })
+  Main->>Session: dispatch(setRuler): snap both ends
+  Main-->>Player: model:player only, one update at a time
+  DM->>Preload: dispatch(setRuler) on release, or clearRuler
+  Main->>Main: broadcast() only, no autosave
+  Main-->>DM: model:dm with the Ruler
+  Main-->>Player: model:player with the Ruler, while the open Map is the shown one
 
   Note over DM,Player: Revert
   DM->>Preload: dispatch({ type: 'revert' })
