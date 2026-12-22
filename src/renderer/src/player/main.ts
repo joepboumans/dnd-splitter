@@ -13,6 +13,7 @@ import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setUploadedTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
+import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
 import { handoutLayer } from './handouts'
 import { playerFit } from './layout'
@@ -50,14 +51,15 @@ async function start() {
   const markers = new Container()
   const tokens = new TokenLayer()
   window.__tokenLayer = tokens
+  const ruler = new RulerLayer()
   const pings = new PingLayer()
   const clip = new Graphics()
   // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
   // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
-  // Pings go on top: players only get those on what they can see.
+  // The Ruler and Pings go on top: the Ruler shows over Fog, and players only get the Pings on what they can see.
   const tokensClearOfFog = fog.clearOf(tokens.discs)
   markers.setMask({ mask: tokensClearOfFog, inverse: true })
-  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, pings.view, tokensClearOfFog)
+  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, tokensClearOfFog, ruler.view, pings.view)
   world.mask = clip
   app.stage.addChild(world, clip)
 
@@ -187,6 +189,7 @@ async function start() {
       size: model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default,
     })
     drawFadingMarkers()
+    ruler.draw(map ? model.ruler : null, model.calibration.pixelsPerSquare)
     drawPings(centres)
     layout()
   }

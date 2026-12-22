@@ -21,6 +21,7 @@ describe('tool shortcuts', () => {
     expect(toolForKey('b', 'select')).toBe('rectangle')
     expect(toolForKey('e', 'select')).toBe('corners')
     expect(toolForKey('w', 'select')).toBe('path')
+    expect(toolForKey('r', 'sphere')).toBe('ruler')
   })
 
   it('F picks the Fog tool in Fog rectangle, and pressing F again switches between Fog rectangle and Fog brush', () => {
@@ -30,8 +31,8 @@ describe('tool shortcuts', () => {
     expect(nameWithShortcut(railToolInfo('fogBrush'))).toBe('Fog (F)')
   })
 
-  it('I, C and R pick no tool', () => {
-    for (const key of ['i', 'c', 'r', 'I', 'C', 'R']) expect(toolForKey(key, 'select')).toBeNull()
+  it('I and C pick no tool', () => {
+    for (const key of ['i', 'c', 'I', 'C']) expect(toolForKey(key, 'select')).toBeNull()
   })
 
   it('other keys are not tool shortcuts', () => {
@@ -46,7 +47,7 @@ describe('the rail', () => {
       ['Select', 'Player Viewport', 'Path'],
       ['Polygon', 'Rectangle', 'Edit corners'],
       ['Fog'],
-      ['Ping'],
+      ['Ping', 'Ruler'],
       ['Sphere', 'Cone', 'Line', 'Cube'],
     ])
     expect(railToolInfo('pieces').name).toBe('Map Pieces')

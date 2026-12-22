@@ -143,9 +143,9 @@ export interface MapPixels {
 
 /**
  * Commands that change no Project: the Map pixels (a Backdrop colour sampled from them is saved with the next change), a
- * Ping, which is never saved. Both screens update, with nothing to autosave.
+ * Ping and the Ruler, which are never saved. Both screens update, with nothing to autosave.
  */
-export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'setHandoutContent'])
+export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'setRuler', 'clearRuler', 'setHandoutContent'])
 
 /**
  * What a Handout shows (#319), read from the Notes folder by the DM Screen: one image (`html` null), or a Note rendered
@@ -264,6 +264,14 @@ export type Command =
    * `PING_MS`. Never saved and never undone. A new Ping on a Token replaces the one already running on it.
    */
   | { type: 'ping'; target: PingTarget }
+  /**
+   * Puts the Ruler on the open Map, in place of the one there: live on both screens, without Send. Never saved and
+   * never undone. Ignored when `mapId` is no longer the open Map, so a late one never brings a Ruler back. `dragging`:
+   * the DM is still dragging it, so only the Player Screen is updated; the DM Screen draws the drag itself.
+   */
+  | { type: 'setRuler'; mapId: string; ruler: RulerInput; dragging?: true }
+  /** Takes the Ruler off the Map. */
+  | { type: 'clearRuler' }
   /**
    * Places a Token from a Stat Block (ADR-0010), copying the Stat Block and its Token Image (WebP bytes) into the
    * Project. `at` is snapped to the centre of the Square, or of the 2x2, 3x3 or 4x4 block it covers, unless
@@ -836,6 +844,20 @@ export interface PingView {
   startedAt: number
 }
 
+/** An end of the Ruler in Map pixels: at its Square's centre, or with `offGrid` left where the DM put it. */
+export type RulerPoint = Point & { offGrid?: true }
+
+/** The Ruler as the DM drags it, from `a` to `b`. */
+export interface RulerInput {
+  a: RulerPoint
+  b: RulerPoint
+}
+
+/** The Ruler as both screens show it: its ends snapped, and the distance between them. */
+export interface RulerView extends RulerInput {
+  feet: number
+}
+
 export interface PlayerScreenModel {
   map: MapInfo | null
   /** The Handouts as last Sent (#319), drawn over everything, Fog too. */
@@ -874,6 +896,8 @@ export interface PlayerScreenModel {
   combatConditions: Record<string, PlayerConditionView[]>
   /** The running Pings players could see: on a Token in `tokens`, or a point inside a revealed Area or a Clearing. */
   pings: PingView[]
+  /** The Ruler, over Fog too; null while players see another Map than the open one. */
+  ruler: RulerView | null
 }
 
 /** A 5e or Custom Condition players see, with its turns left as the DM sees it (null without a duration). */
@@ -932,6 +956,8 @@ export interface DmScreenModel {
   effectMarkers: EffectMarkerView[]
   /** The running Pings on the open Map, each with whether players see it too (else it is drawn grey). */
   pings: (PingView & { seenByPlayers: boolean })[]
+  /** The Ruler on the open Map, or null. */
+  ruler: RulerView | null
   viewport: PlayerViewportView
   playerZoom: {
     /** The Player Zoom players see now, or null before the first Send. */

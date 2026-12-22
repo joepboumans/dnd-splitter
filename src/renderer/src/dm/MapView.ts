@@ -14,10 +14,11 @@ import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setUploadedTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
+import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
 import { emptySelection, type Selection } from './selectTool'
 import type { PlacingEffect } from './placeEffect'
-import { createTool, markersAsDragged, pastDragThreshold, pingAt, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
+import { createTool, markersAsDragged, pastDragThreshold, pingAt, run, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import { FOG_BRUSH_FT } from './tools/fog'
 import type { Tool } from './tools/rail'
 import { keepViewInPlace, type CanvasOrigin } from './stableView'
@@ -71,6 +72,7 @@ export class MapView {
   private highlightRegions = new Map<string, InverseRegion>()
   private markers = new Container()
   private tokens = new TokenLayer()
+  private ruler = new RulerLayer()
   private pings = new PingLayer()
   private viewportG = new Graphics()
   private viewportLabel = new Text({ text: 'Player Viewport', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
@@ -123,6 +125,8 @@ export class MapView {
   private readonly toolContext: ToolContext
   /** The movement readout above a Token (ADR-0026): HTML over the canvas, so it reads crisply at any zoom. */
   private readonly readout = document.createElement('div')
+  /** The ✕ by the selected Ruler's distance. */
+  private readonly rulerRemove = document.createElement('button')
 
   constructor(
     private readonly host: HTMLElement,
@@ -169,6 +173,13 @@ export class MapView {
     this.readout.setAttribute('aria-label', 'Movement')
     this.readout.hidden = true
     this.host.appendChild(this.readout)
+    this.rulerRemove.className = 'ruler-remove'
+    this.rulerRemove.textContent = '✕'
+    this.rulerRemove.title = 'Remove the Ruler (Delete)'
+    this.rulerRemove.setAttribute('aria-label', 'Remove the Ruler')
+    this.rulerRemove.hidden = true
+    this.rulerRemove.addEventListener('click', () => void run(this.toolContext, { type: 'clearRuler' }))
+    this.host.appendChild(this.rulerRemove)
     // The host also changes size without the window resizing: the Combat Tracker or a docked detail window opens or
     // closes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.
     this.canvasOrigin = this.hostOrigin()
@@ -177,10 +188,10 @@ export class MapView {
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
-    // clear of Fog, so those Tokens show above the markers; then Pings, and the DM's outlines and previews on top.
+    // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.
     const tokensClearOfFog = this.fog.clearOf(this.tokens.discs)
     this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.pings.view, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -216,6 +227,7 @@ export class MapView {
     this.resizeObserver?.disconnect()
     this.listeners.abort()
     this.readout.remove()
+    this.rulerRemove.remove()
     this.tool.cancel()
     this.destroyed = true
     for (const region of this.highlightRegions.values()) region.destroy()
@@ -576,8 +588,23 @@ export class MapView {
       ? `Player Viewport · ${zoomLabel(viewport.zoom)}, not Table Scale · top of glass = thick edge`
       : `Player Viewport · top of glass = thick edge`
 
+    this.drawRuler()
     this.drawPreview(px)
     this.drawReadout()
+  }
+
+  /** The Ruler, as dragged while it is; selected in the Select tool and at rest, with a ✕ by its distance. */
+  private drawRuler() {
+    const model = this.model!
+    const dragged = model.map ? (this.tool.draggedRuler?.() ?? null) : null
+    this.ruler.draw(dragged ?? (model.map ? model.ruler : null), model.calibration.pixelsPerSquare)
+    const beside = this.ruler.besideLabel
+    this.rulerRemove.hidden = !beside || !this.selection.ruler || this.toolId !== 'select' || !!dragged
+    if (!beside) return
+    const { x, y } = this.world.toGlobal(beside.at)
+    this.rulerRemove.style.left = `${x}px`
+    this.rulerRemove.style.top = `${y}px`
+    this.rulerRemove.dataset.side = beside.side
   }
 
   /**

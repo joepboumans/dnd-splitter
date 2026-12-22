@@ -22,6 +22,8 @@ import type {
   Point,
   Rect,
   Rotation,
+  RulerInput,
+  RulerView,
   TokenView,
   UnsentChanges,
 } from '../types'
@@ -54,6 +56,7 @@ import { groupMembers } from '../groups'
 import { isWebp, readImageInfo } from '../imageInfo'
 import { parseDd2vtt } from '../dd2vtt'
 import { PingList, pointClearOfFog } from '../ping'
+import { rulerView } from '../ruler'
 import { pixelsPerInch } from '../tableScale'
 import { readProjectFile, writeProjectFile } from '../projectFile'
 import { STRIP_EDGES } from '../turnOrderStrip'
@@ -158,6 +161,8 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   removeEffectMarker: { undo: 'itsMap', endsMarkerDrag: true },
   showInProgressEffectMarker: { undo: 'none' },
   ping: { undo: 'none' },
+  setRuler: { undo: 'none' },
+  clearRuler: { undo: 'none' },
   addToken: { undo: 'openMap' },
   moveToken: { undo: 'openMap' },
   moveTokenAlongPath: { undo: 'openMap' },
@@ -308,6 +313,8 @@ export class Session {
   private readonly placedAt = new Map<string, number>()
   /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
   private readonly pings: PingList
+  /** The Ruler on the open Map, kept out of the same; opening another Map takes it off. */
+  private ruler: { mapId: string; ends: RulerInput } | null = null
   /** What each shown Note Pin's Handout shows now, and the Handouts' image bytes (#319). */
   private readonly handouts: Handouts = { content: new Map(), images: new Map() }
 
@@ -391,6 +398,7 @@ export class Session {
     this.keepDeletedShownMarkers(shownBefore)
     this.nudgeRun = run
     if (COMMAND_TRAITS[command.type].endsMarkerDrag) this.drag.shown = null
+    if (this.ruler?.mapId !== this.openMapId) this.ruler = null
     this.markShownCards()
     this.followLiveHealth()
     return result
@@ -1017,6 +1025,15 @@ export class Session {
       case 'ping':
         this.ping(command.target)
         return {}
+      case 'setRuler': {
+        if (command.mapId !== this.openMapId) return {}
+        const { a, b } = rulerView(command.ruler, this.openMapState.calibration)
+        this.ruler = { mapId: command.mapId, ends: { a, b } }
+        return {}
+      }
+      case 'clearRuler':
+        this.ruler = null
+        return {}
       case 'movePlayerViewport':
         this.moveViewportTo(this.squarePosition(toSquares(command.topLeft, this.openMapState.calibration)))
         return {}
@@ -1238,6 +1255,7 @@ export class Session {
       backdropColour: sent.backdrop?.colour ?? null,
       combat: this.prep.combat && stripView(this.ctx, (target) => this.iconOf(target), this.display, this.prep.combat, sent.tokens),
       pings: this.pingsPlayersSee(),
+      ruler: this.openMapId === this.shownMapId ? this.rulerView() : null,
     }
   }
 
@@ -1281,6 +1299,11 @@ export class Session {
     return this.pings.on(this.shownMapId).filter(seen)
   }
 
+  /** Snapped and measured by the open Map's Calibration for both screens, so they agree and follow a new Calibration. */
+  private rulerView(): RulerView | null {
+    return this.ruler && rulerView(this.ruler.ends, this.openMapState.calibration)
+  }
+
   dmModel(): DmScreenModel {
     const seen = new Set(this.pingsPlayersSee().map((p) => p.id))
     return {
@@ -1298,6 +1321,7 @@ export class Session {
       notePins: structuredClone(this.openMapState.pins ?? []),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
+      ruler: this.rulerView(),
       viewport: this.liveViewportView(),
       playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },

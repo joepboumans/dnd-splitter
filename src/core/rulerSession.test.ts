@@ -1,0 +1,125 @@
+// The Ruler: a distance the DM measures on the Map, live on both screens and never saved.
+import { describe, expect, it } from 'vitest'
+import { rulerBars } from './ruler'
+import { Session } from './session'
+import { fakePng } from './testing'
+import type { RulerInput } from './types'
+
+/** A Session with 100 px Squares, Sent, all of it under Fog. */
+function arena() {
+  const session = new Session()
+  session.dispatch({ type: 'importImageMap', bytes: fakePng(2000, 2000), name: 'Arena' })
+  session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 } })
+  session.dispatch({ type: 'send' })
+  return session
+}
+
+const measure = (session: Session, a: RulerInput['a'], b: RulerInput['b'], mapId = session.dmModel().openMapId!) =>
+  session.dispatch({ type: 'setRuler', mapId, ruler: { a, b } })
+const playerRuler = (session: Session) => session.playerModel()!.ruler
+
+describe('Ruler', () => {
+  it('snaps both ends to Square centres and shows on both screens at once, over Fog, without Send', () => {
+    const session = arena()
+    expect(session.dmModel().ruler).toBeNull()
+    expect(playerRuler(session)).toBeNull()
+
+    measure(session, { x: 120, y: 190 }, { x: 430, y: 110 })
+
+    const ruler = { a: { x: 150, y: 150 }, b: { x: 450, y: 150 }, feet: 15 }
+    expect(session.dmModel().ruler).toEqual(ruler)
+    expect(playerRuler(session)).toEqual(ruler)
+  })
+
+  it('counts every second diagonal Square as 10 ft', () => {
+    const session = arena()
+    const feet = [1, 2, 3, 4].map((n) => {
+      measure(session, { x: 50, y: 50 }, { x: 50 + n * 100, y: 50 + n * 100 })
+      return session.dmModel().ruler!.feet
+    })
+    expect(feet).toEqual([5, 15, 20, 30])
+    // 2 across and 5 down: 2 diagonals (15 ft) and 3 straight on (15 ft).
+    measure(session, { x: 50, y: 50 }, { x: 250, y: 550 })
+    expect(session.dmModel().ruler!.feet).toBe(30)
+  })
+
+  it('leaves a free end where it is and then measures the straight line, rounded to 5 ft', () => {
+    const session = arena()
+    // 2.6 Squares.
+    measure(session, { x: 120, y: 120 }, { x: 410, y: 150, offGrid: true })
+    expect(session.dmModel().ruler).toEqual({ a: { x: 150, y: 150 }, b: { x: 410, y: 150, offGrid: true }, feet: 15 })
+    measure(session, { x: 50, y: 50, offGrid: true }, { x: 350, y: 350 })
+    expect(session.dmModel().ruler!.feet).toBe(20)
+    measure(session, { x: 50, y: 50, offGrid: true }, { x: 250, y: 250 })
+    expect(session.dmModel().ruler!.feet).toBe(15)
+    measure(session, { x: 50, y: 50, offGrid: true }, { x: 850, y: 850 })
+    expect(session.dmModel().ruler!.feet).toBe(55) // 11.3 Squares; along the Squares it is 60
+  })
+
+  it('is one at a time, and goes when taken off', () => {
+    const session = arena()
+    measure(session, { x: 50, y: 50 }, { x: 250, y: 50 })
+    measure(session, { x: 50, y: 50 }, { x: 550, y: 50 })
+    expect(session.dmModel().ruler!.feet).toBe(25)
+    session.dispatch({ type: 'clearRuler' })
+    expect(session.dmModel().ruler).toBeNull()
+    expect(playerRuler(session)).toBeNull()
+  })
+
+  it('goes for good when another Map opens, and a late update for the Map left is ignored', () => {
+    const session = arena()
+    const first = session.dmModel().openMapId!
+    measure(session, { x: 50, y: 50 }, { x: 250, y: 50 })
+    session.dispatch({ type: 'addMap', bytes: fakePng(500, 500), name: 'Cellar' })
+    expect(session.dmModel().ruler).toBeNull()
+    measure(session, { x: 50, y: 50 }, { x: 250, y: 50 }, first)
+    expect(session.dmModel().ruler).toBeNull()
+    session.dispatch({ type: 'openMap', mapId: first })
+    expect(session.dmModel().ruler).toBeNull()
+  })
+
+  it('stays off the Player Screen while players see another Map, until that Map is Sent', () => {
+    const session = arena()
+    session.dispatch({ type: 'addMap', bytes: fakePng(500, 500), name: 'Cellar' })
+    measure(session, { x: 35, y: 35 }, { x: 175, y: 35 })
+    expect(session.dmModel().ruler!.feet).toBe(10)
+    expect(playerRuler(session)).toBeNull()
+    session.dispatch({ type: 'send' })
+    expect(playerRuler(session)!.feet).toBe(10)
+  })
+
+  it('is not saved, not an Undo step and not an Unsent Change, and Undo and Revert leave it', () => {
+    const session = arena()
+    const saved = session.save()
+    const { canUndo, unsent } = session.dmModel()
+    measure(session, { x: 50, y: 50 }, { x: 250, y: 50 })
+    expect(session.save()).toEqual(saved)
+    expect(session.dmModel()).toMatchObject({ canUndo, unsent })
+    session.dispatch({ type: 'addArea', name: 'Room', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 500, y: 500 } }] })
+    session.dispatch({ type: 'undo' })
+    session.dispatch({ type: 'redo' })
+    session.dispatch({ type: 'revert' })
+    expect(session.dmModel().ruler!.feet).toBe(10)
+    expect(Session.load(session.save()).dmModel().ruler).toBeNull()
+  })
+
+  it('refuses points that are not on a Map', () => {
+    const session = arena()
+    expect(() => measure(session, { x: Number.NaN, y: 0 }, { x: 50, y: 50 })).toThrow()
+    expect(session.dmModel().ruler).toBeNull()
+  })
+})
+
+describe('where the bars go along a Ruler', () => {
+  it('at both ends and every 15 ft below the total', () => {
+    expect(rulerBars(40)).toEqual([0, 15 / 40, 30 / 40, 1])
+    expect(rulerBars(20)).toEqual([0, 0.75, 1])
+  })
+
+  it('never twice at the end', () => {
+    expect(rulerBars(15)).toEqual([0, 1])
+    expect(rulerBars(30)).toEqual([0, 0.5, 1])
+    expect(rulerBars(5)).toEqual([0, 1])
+    expect(rulerBars(0)).toEqual([0, 1])
+  })
+})

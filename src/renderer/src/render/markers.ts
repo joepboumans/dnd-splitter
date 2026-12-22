@@ -52,20 +52,19 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
 
 function drawLabel(layer: Container, marker: EffectMarkerView, pixelsPerSquare: number) {
   if (!marker.label) return
-  const text = new Text({
-    text: marker.label,
-    style: {
-      fill: 0xffffff,
-      fontSize: pixelsPerSquare * 0.32,
-      fontFamily: 'system-ui, sans-serif',
-      fontWeight: '600',
-      stroke: { color: 0x000000, width: pixelsPerSquare * 0.06 },
-    },
-  })
+  const text = mapLabel(marker.label, pixelsPerSquare * 0.32)
   const at = labelPosition(marker)
-  text.anchor.set(0.5)
   text.position.set(at.x, at.y)
   layer.addChild(text)
+}
+
+/** Text on the Map as Effect Marker names are written, centred on its position. */
+export function mapLabel(text: string, fontSize: number): Text {
+  return new Text({
+    text,
+    anchor: 0.5,
+    style: { fill: 0xffffff, fontSize, fontFamily: 'system-ui, sans-serif', fontWeight: '600', stroke: { color: 0x000000, width: fontSize * 0.1875 } },
+  })
 }
 
 function labelPosition(marker: EffectMarkerView) {

@@ -375,9 +375,9 @@ function registerIpc() {
     try {
       if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Player Screen before Sending')
       const result = session.dispatch(command)
-      // An in-progress Effect Marker only changes what players see: nothing to save, and the DM Screen draws its
+      // An in-progress Effect Marker or Ruler drag only changes what players see: nothing to save, and the DM Screen draws its
       // own, so at pointer rate only the Player Screen is updated.
-      if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
+      if (command.type === 'showInProgressEffectMarker' || (command.type === 'setRuler' && command.dragging)) sendPlayerModel()
       else if (UNSAVED_COMMANDS.has(command.type)) broadcast()
       else changed()
       return { ok: true, result }

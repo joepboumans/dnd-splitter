@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { areaEffectOfSpell, damageColour, spellCatalogue } from '../../../core/areaEffects'
 import type { CombatantView, CombatView } from '../../../core/types'
-import { emptySelection, selectMarker, selectPc, selectToken } from './selectTool'
+import { emptySelection, selectAreas, selectMarker, selectPc, selectRuler, selectToken } from './selectTool'
 import type { Spell } from '../../../core/library'
-import { pickSpell, recentSpellCommand, spellCaster, spellSummary, afterEscape } from './spellSearch'
+import { pickSpell, recentSpellCommand, spellCaster, spellSummary, afterEscape, escapeClearsRuler } from './spellSearch'
 
 const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantView => ({
   id,
@@ -118,12 +118,26 @@ describe('Esc', () => {
     expect(afterEscape('area', { effect: areaEffectOfSpell(fireball), casterTokenId: null }, caster)).toEqual({ tool: 'select', selection: emptySelection })
   })
 
-  it('leaves an Effect Marker tool, Place Token, Map Pieces, Calibrate or the Ping tool for Select, keeps any other tool, and clears the selection', () => {
+  it('leaves an Effect Marker tool, Place Token, Map Pieces, Calibrate, the Ping tool or the Ruler tool for Select, keeps any other tool, and clears the selection', () => {
     expect(afterEscape('sphere', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('ping', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
+    expect(afterEscape('ruler', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('token', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('pieces', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('calibrate', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
+  })
+
+  it('takes the Ruler off when it is selected or Esc has nothing else to do', () => {
+    expect(escapeClearsRuler('select', 'select', selectRuler())).toBe(true)
+    expect(escapeClearsRuler('select', 'select', emptySelection)).toBe(true)
+    expect(escapeClearsRuler('polygon', 'polygon', emptySelection)).toBe(true)
+  })
+
+  it('leaves the Ruler while Esc leaves a tool or clears another selection', () => {
+    expect(escapeClearsRuler('area', 'select', emptySelection)).toBe(false)
+    expect(escapeClearsRuler('area', 'select', selectRuler())).toBe(false)
+    expect(escapeClearsRuler('ruler', 'select', emptySelection)).toBe(false)
+    for (const selection of [caster, selectMarker('m1'), selectAreas(['a1']), selectPc('p1')]) expect(escapeClearsRuler('select', 'select', selection)).toBe(false)
   })
 })

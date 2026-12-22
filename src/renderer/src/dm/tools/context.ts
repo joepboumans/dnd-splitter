@@ -3,7 +3,7 @@
 // touch pixi, so they are tested with a fake context.
 import { snapToGrid } from '../../../../core/grid'
 import type { StatBlock } from '../../../../core/library'
-import type { Calibration, ClearingStroke, Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
+import type { Calibration, ClearingStroke, Command, DmScreenModel, InProgressEffectMarker, Point, RulerView, ShapeInput } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import type { PlacingEffect } from '../placeEffect'
 import type { Selection } from '../selectTool'
@@ -31,6 +31,10 @@ export interface MapViewCallbacks {
   onMarkerPlaced(markerId: string, keepTool: boolean): void
   /** The Place Area tool dropped its Effect Marker. */
   onAreaPlaced(markerId: string): void
+  /** The Ruler tool measured a distance. */
+  onRulerPlaced(): void
+  /** A press on the Ruler in the Select tool. */
+  onRulerSelect(): void
   /** A press on a Map Piece in the Map Pieces tool. */
   onMapPieceSelect(mapPieceId: string): void
   onCalibrationPoints(points: Point[]): void
@@ -139,6 +143,8 @@ export interface MapTool {
    * a new one as its placer.
    */
   draggedMarker?(): InProgressEffectMarker | null
+  /** The Ruler being dragged, drawn instead of the model's. Null when none is. */
+  draggedRuler?(): RulerView | null
   /**
    * The Token being dragged or given a Path, and the route it would take if let go or finished now, from where it is,
    * so the movement readout can measure it (ADR-0026). Null when none is.

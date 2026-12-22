@@ -18,6 +18,8 @@ export interface Selection {
   combatantId?: string | null
   /** The selected Map Piece (ADR-0017), which the Map Pieces and Calibrate tools act on; left out when none is. */
   mapPieceId?: string | null
+  /** The Ruler is selected, always alone; left out when it is not. */
+  ruler?: true
 }
 
 /** Nothing selected. */
@@ -48,6 +50,11 @@ export function selectMapPiece(mapPieceId: string): Selection {
   return { areaIds: [], markerId: null, mapPieceId }
 }
 
+/** Only the Ruler selected. */
+export function selectRuler(): Selection {
+  return { areaIds: [], markerId: null, ruler: true }
+}
+
 /** Only the given PC selected. */
 export function selectPc(pcId: string): Selection {
   return { areaIds: [], markerId: null, pcId }
@@ -76,7 +83,7 @@ export function isCombatantSelected(selection: Selection, combatant: Pick<Combat
 }
 
 /**
- * The selection without the Areas, Effect Marker, Token, PC and Combatant that no longer exist in `model` (after undo,
+ * The selection without the Areas, Effect Marker, Token, PC, Combatant and Ruler that no longer exist in `model` (after undo,
  * delete or opening another Project); the very same selection when nothing was dropped.
  */
 export function pruneSelection(
@@ -88,6 +95,7 @@ export function pruneSelection(
     pcs?: { id: string }[]
     combat?: { combatants: { id: string }[] } | null
     map?: { pieces: { id: string }[] } | null
+    ruler?: object | null
   },
 ): Selection {
   const has = (items: { id: string }[] | undefined, id: string | null | undefined) => !!id && !!items?.some((x) => x.id === id)
@@ -99,7 +107,9 @@ export function pruneSelection(
   const mapPieceId = has(model.map?.pieces, selection.mapPieceId) ? selection.mapPieceId! : null
   const tokenIds = selection.tokenIds?.filter((id) => has(model.tokens, id))
   const anchorTokenId = has(model.tokens, selection.anchorTokenId) ? selection.anchorTokenId : undefined
+  const ruler = !!selection.ruler && !!model.ruler
   const unchanged =
+    ruler === !!selection.ruler &&
     (tokenIds?.length ?? 0) === (selection.tokenIds?.length ?? 0) &&
     anchorTokenId === selection.anchorTokenId &&
     areaIds.length === selection.areaIds.length &&
@@ -118,14 +128,17 @@ export function pruneSelection(
     ...(pcId ? { pcId } : {}),
     ...(combatantId ? { combatantId } : {}),
     ...(mapPieceId ? { mapPieceId } : {}),
+    ...(ruler ? { ruler } : {}),
   }
 }
 
 /** A single click on an Area in the Select tool. Never changes Reveal State. Shift adds/removes it from the selection. */
 export function clickArea(selection: Selection, areaId: string, shift: boolean): Selection {
   if (!shift) return selectAreas([areaId])
-  const { areaIds } = selection
-  return { ...selection, areaIds: areaIds.includes(areaId) ? areaIds.filter((id) => id !== areaId) : [...areaIds, areaId] }
+  // The Ruler is only ever selected alone.
+  const { ruler: _ruler, ...others } = selection
+  const { areaIds } = others
+  return { ...others, areaIds: areaIds.includes(areaId) ? areaIds.filter((id) => id !== areaId) : [...areaIds, areaId] }
 }
 
 /** A double-click on an Area in the Select tool: toggles that one Area's Reveal State and leaves it selected. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clickArea, doubleClickArea, emptySelection as nothing, isCombatantSelected, pruneSelection, selectAreas, selectMarker, selectPc, selectToken } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection as nothing, isCombatantSelected, pruneSelection, selectAreas, selectMarker, selectPc, selectRuler, selectToken } from './selectTool'
 
 describe('Select tool', () => {
   it('a click on an Area selects only that Area', () => {
@@ -11,6 +11,10 @@ describe('Select tool', () => {
     const two = clickArea(one, 'b', true)
     expect(two.areaIds).toEqual(['a', 'b'])
     expect(clickArea(two, 'a', true).areaIds).toEqual(['b'])
+  })
+
+  it('a Shift-click on an Area drops the Ruler from the selection, which is only ever selected alone', () => {
+    expect(clickArea(selectRuler(), 'hall', true)).toEqual(selectAreas(['hall']))
   })
 
   it('a double-click reveals a hidden Area and leaves it selected', () => {
@@ -66,10 +70,11 @@ describe('dropping what no longer exists from the selection', () => {
     pcs: [{ id: 'pc-mira' }],
     combat: { combatants: [{ id: 'mira' }] },
     map: { pieces: [{ id: 'yard' }] },
+    ruler: {},
   }
 
   it('keeps the very same selection when everything in it still exists', () => {
-    for (const selection of [nothing, selectAreas(['hall', 'cellar']), selectMarker('fireball'), selectToken('token-goblin'), selectPc('pc-mira'), { areaIds: [], markerId: null, combatantId: 'mira' }, { areaIds: [], markerId: null, mapPieceId: 'yard' }]) {
+    for (const selection of [nothing, selectAreas(['hall', 'cellar']), selectMarker('fireball'), selectToken('token-goblin'), selectPc('pc-mira'), { areaIds: [], markerId: null, combatantId: 'mira' }, { areaIds: [], markerId: null, mapPieceId: 'yard' }, selectRuler()]) {
       expect(pruneSelection(selection, model)).toBe(selection)
     }
   })
@@ -81,5 +86,6 @@ describe('dropping what no longer exists from the selection', () => {
     expect(pruneSelection({ areaIds: [], markerId: null, combatantId: 'mira' }, { ...model, combat: null })).toEqual(nothing)
     expect(pruneSelection(selectPc('pc-mira'), { ...model, pcs: [] })).toEqual(nothing)
     expect(pruneSelection({ areaIds: [], markerId: null, mapPieceId: 'yard' }, { ...model, map: { pieces: [] } })).toEqual(nothing)
+    expect(pruneSelection(selectRuler(), { ...model, ruler: null })).toEqual(nothing)
   })
 })

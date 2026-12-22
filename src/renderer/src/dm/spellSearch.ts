@@ -40,9 +40,18 @@ export function spellSummary(spell: Spell): string {
 
 /**
  * What Esc leaves: back to the tool a Spell was picked in, keeping the selection (the caster); else Select
- * from an Effect Marker tool, Place Token, Place Area, Map Pieces, Calibrate or the Ping tool, any other tool staying, with nothing selected.
+ * from an Effect Marker tool, Place Token, Place Area, Map Pieces, Calibrate, the Ping or the
+ * Ruler tool, any other tool staying, with nothing selected.
  */
 export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection: Selection): { tool: Tool; selection: Selection } {
   if (tool === 'area' && placing?.spell) return { tool: placing.spell.returnTo, selection }
-  return { tool: isMarkerTool(tool) || tool === 'token' || tool === 'area' || tool === 'pieces' || tool === 'calibrate' || tool === 'ping' ? 'select' : tool, selection: emptySelection }
+  return { tool: isMarkerTool(tool) || tool === 'token' || tool === 'area' || tool === 'pieces' || tool === 'calibrate' || tool === 'ping' || tool === 'ruler' ? 'select' : tool, selection: emptySelection }
+}
+
+/**
+ * Whether Esc, going from tool `from` to `to` with nothing in progress, takes the Ruler off: only when it leaves no tool
+ * and clears no other selection. A Map Piece does not count: outside its own tools its selection does not show.
+ */
+export function escapeClearsRuler(from: Tool, to: Tool, { areaIds, markerId, tokenId, pcId, combatantId }: Selection): boolean {
+  return from === to && !(areaIds.length || markerId || tokenId || pcId || combatantId)
 }

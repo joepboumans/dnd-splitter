@@ -22,11 +22,11 @@ import { currentTheme } from '../../../shared/theme'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { formatHelp } from './noteCommands'
-import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectRuler, selectMarker, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
 import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, type LibraryRefs, type PlaceEffect, type PlacingEffect } from './placeEffect'
-import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
+import { pickSpell, recentSpellCommand, spellCaster, afterEscape, escapeClearsRuler } from './spellSearch'
 import { ContextPanel } from './panels/ContextPanel'
 import { CombatTracker } from './CombatTracker'
 import { FocusInitiativeContext } from './combatControls'
@@ -74,7 +74,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like Send in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back on the Player Screen. With the Ruler selected, or nothing else to do, it removes the Ruler' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
@@ -162,7 +162,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Areas',
     rows: [
-      { keys: 'Click (Select)', action: 'Select an Area, Token or Effect Marker' },
+      { keys: 'Click (Select)', action: 'Select an Area, Token, Effect Marker or the Ruler' },
       { keys: 'Click on several Tokens or Effect Markers (Select)', action: 'Stack picker: pick the one you mean from the list (click a row, or ↑/↓ and Enter; Esc closes it). Tokens are listed first. A drag there moves the top-most one' },
       { keys: 'Alt+click (Select)', action: 'Pick the Effect Marker under a Token; Alt+drag moves it' },
       { keys: 'Shift-click (Select)', action: 'Select several Areas' },
@@ -200,6 +200,14 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag end handle / edge', action: 'Resize and turn an Effect Marker (a Sphere by its edge)' },
       { keys: 'Place (a Token\'s Stat Block)', action: 'Place an action\'s or spell\'s area as a labelled Effect Marker, coloured by damage type. Cones and lines start at the Token and point at the mouse; spheres and cubes follow it. Click drops it, Esc cancels' },
       { keys: 'Delete / Backspace', action: 'Remove the selected Effect Marker (while drawing a Polygon, Backspace takes back a corner instead)' },
+    ],
+  },
+  {
+    title: 'Ruler',
+    rows: [
+      { keys: 'Drag (Ruler)', action: 'Measure from one Square to another, every second diagonal Square counting 10 ft; players see it at once, over Fog too, with a bar every 15 ft. Shift: Off-Grid, in a straight line. Then you are back in Select with the Ruler selected; a new one replaces it' },
+      { keys: 'Drag its end / its line (Select)', action: 'Change its length and direction (click the Ruler first to select it) / move all of it in whole Squares. Shift: Off-Grid' },
+      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, once it has nothing else to do; opening another Map also removes it' },
     ],
   },
   {
@@ -259,7 +267,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [],
     notes: [
       'Players never interact with it; everything is done on the DM Screen.',
-      'Apart from Effect Markers, it only changes on Send. Revert puts the DM Screen back to what players see.',
+      'Apart from what is live (Effect Markers, Pings, the Ruler and Combat), it only changes on Send. Revert puts the DM Screen back to what players see.',
       'Esc on a Fullscreen Player Screen drops it to Windowed; pick the Player Display again in the Player Screen dialog to put it back.',
     ],
   },
@@ -533,6 +541,13 @@ export function App() {
           if (r.result.createdId) setSelection(selectAreas([r.result.createdId]))
         })
       },
+      onRulerPlaced() {
+        setSelection(selectRuler())
+        setTool('select')
+      },
+      onRulerSelect() {
+        setSelection(selectRuler())
+      },
       onMapPieceSelect(mapPieceId) {
         setSelection(selectMapPiece(mapPieceId))
       },
@@ -770,10 +785,12 @@ export function App() {
         setFogEdgeOpen(false)
       } else if (e.key === 'Escape') {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
-        const drawingPath = toolRef.current === 'path' && !!viewRef.current?.hasWorkInProgress()
+        const busy = !!viewRef.current?.hasWorkInProgress()
+        const drawingPath = toolRef.current === 'path' && busy
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
+        if (m?.ruler && !busy && escapeClearsRuler(toolRef.current, after.tool, selectionRef.current)) dispatch({ type: 'clearRuler' })
         setTool(after.tool)
         setCalibrationPoints([])
         setSelection(after.selection)
@@ -800,6 +817,10 @@ export function App() {
         dispatch({ type: 'removeToken', tokenId: selectionRef.current.tokenId })
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {
         dispatch({ type: 'removeEffectMarker', markerId: selectionRef.current.markerId })
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.ruler) {
+        // A drag of it ends first, or its next move would bring the Ruler back.
+        viewRef.current?.cancelDraft()
+        dispatch({ type: 'clearRuler' })
       } else if (arrow && m) {
         e.preventDefault()
         if (arrow.kind === 'playerViewport') {

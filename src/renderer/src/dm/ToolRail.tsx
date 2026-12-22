@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CircleQuestionMark, CloudFog, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Radio, Ruler, Scan, Shapes, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { CircleQuestionMark, CloudFog, Footprints, Grid3x3, Images, Crosshair, MapPin, MousePointer2, Pentagon, Radio, Ruler, Scan, Shapes, Square, VectorSquare, type LucideIcon } from 'lucide-react'
 import { isFogTool, isMarkerTool, MARKER_ICONS, MARKER_NAMES, nameWithShortcut, RAIL_GROUPS, type Tool, type ToolInfo } from './tools/rail'
 import { RailMenu } from './RailMenu'
 
@@ -8,6 +8,7 @@ const ICONS: Record<Tool, LucideIcon> = {
   viewport: Scan,
   path: Footprints,
   ping: Radio,
+  ruler: Ruler,
   polygon: Pentagon,
   rectangle: Square,
   corners: VectorSquare,
@@ -15,7 +16,7 @@ const ICONS: Record<Tool, LucideIcon> = {
   fogBrush: CloudFog,
   // Not on the rail: setting up a Map starts from its Map tab's menu.
   pieces: Images,
-  calibrate: Ruler,
+  calibrate: Grid3x3,
   // Not on the rail: placing Tokens starts from the Library.
   token: MapPin,
   // Not on the rail: placing an area starts from a Token's Stat Block.
