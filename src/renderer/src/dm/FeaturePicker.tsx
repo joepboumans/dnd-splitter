@@ -3,6 +3,7 @@ import { canPick, featureFromVersion, pickerGroups, type PickerVersion } from '.
 import { canScale, type ScalingSource } from '../../../core/featureTemplates'
 import type { FeatureSection, StatBlock, StatBlockFeature } from '../../../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../../../core/libraryFeatureTemplates'
+import { IconTick } from './IconTick'
 
 /** Shown while the monster being edited cannot be scaled (ADR-0019). */
 export const SCALE_HINT = 'Fill in ability scores and challenge to scale'
@@ -63,16 +64,20 @@ export function FeaturePicker({
         {groups.slice(0, SHOWN_GROUPS).flatMap((group) =>
           group.versions.map((version) => {
             const key = pickKey(version)
+            const picked = tickedKeys.has(key) && canPick(version, source)
             return (
               <li key={key} className={focused && pickKey(focused) === key ? 'selected' : undefined}>
-                <input
-                  type="checkbox"
+                <button
+                  type="button"
+                  className="toggle icon"
                   aria-label={`Pick ${version.label}`}
                   disabled={!canPick(version, source)}
                   title={canPick(version, source) ? undefined : SCALE_HINT}
-                  checked={tickedKeys.has(key) && canPick(version, source)}
-                  onChange={(e) => toggle(version, e.target.checked)}
-                />
+                  aria-pressed={picked}
+                  onClick={() => toggle(version, !picked)}
+                >
+                  <IconTick ticked={picked} />
+                </button>
                 <span className="name" onClick={() => setFocused(version)} title="Click to preview">
                   {version.label}
                 </span>

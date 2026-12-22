@@ -57,11 +57,42 @@ export function fakeDd2vtt(opts: {
 }
 
 /**
+ * A Project saved now, unzipped and laid out as format 17 stored it, before a Project held several Maps (ADR-0029):
+ * the one Map's parts in `prep` beside the shared ones, its Reveal State, Player Viewport and last Send at the top
+ * level, and the Map's id as `mapId`. Only for a Project of one Map. Change the state and `formatVersion` further for
+ * older formats.
+ */
+export function format17Files(saved: Uint8Array): Record<string, Uint8Array> {
+  const files = unzipSync(saved)
+  const json = JSON.parse(strFromU8(files['project.json']))
+  const { prep, mapLive, openMapId, shownMapId: _shown, dmGridOverlay, ...state } = json.state
+  if (prep.maps.length !== 1) throw new Error('A format 17 Project holds one Map')
+  const { maps: [{ id, name: _name, ...map }], ...shared } = prep
+  const live = mapLive[openMapId]
+  files['project.json'] = strToU8(
+    JSON.stringify({
+      ...json,
+      formatVersion: 17,
+      state: {
+        ...state,
+        mapId: id === '' ? null : id,
+        prep: { ...map, ...shared },
+        revealedAreaIds: live.revealedAreaIds,
+        viewport: live.viewport,
+        gridOverlay: { dm: dmGridOverlay, player: live.gridOverlay },
+        sent: live.sent,
+      },
+    }),
+  )
+  return files
+}
+
+/**
  * A Project saved now, unzipped and laid out as format 11 stored it, for tests that open older Projects: one Map image
  * named by `mapFile`, no Map Pieces (ADR-0017) and no Recent Spells (ADR-0022). Change the state and `formatVersion` further for older formats.
  */
 export function format11Files(saved: Uint8Array): Record<string, Uint8Array> {
-  const files = unzipSync(saved)
+  const files = format17Files(saved)
   const json = JSON.parse(strFromU8(files['project.json']))
   const { mapId: _mapId, recentSpells: _recentSpells, ...state } = json.state
   const withoutPieces = (s: Record<string, unknown> | null) => {

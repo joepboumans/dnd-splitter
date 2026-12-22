@@ -7,9 +7,12 @@ describe('the help overlay’s tool list', () => {
     expect(toolHelp().map((row) => [row.keys, row.action])).toEqual([
       ['S', 'Select (default)'],
       ['V', 'Player Viewport'],
+      ['W', 'Path'],
       ['P', 'Polygon'],
       ['B', 'Rectangle'],
       ['E', 'Edit corners'],
+      ['F', 'Fog tool; each press switches Fog rectangle ↔ Fog brush'],
+      ['K', 'Ping'],
       ['M', 'Effect Marker tools; each press cycles Sphere → Cone → Line → Cube'],
       ['I', 'Map Pieces'],
       ['C', 'Calibrate'],

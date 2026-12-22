@@ -1,0 +1,57 @@
+---
+type: object
+cluster: notes
+universe: live
+status: verified: 2026-12-21 2ef0fcd
+title: Handout
+entity: src/core/session/handouts.ts
+description: "A Note Pin's card shown to players through Send (#319)."
+---
+
+# Handout
+
+A shown Note Pin's card: the Note rendered as HTML, or one image, placed on the Map for players (#319). Players get it
+through Send.
+
+## Why this shape
+
+Session cannot read files or render Markdown, so the DM Screen reads the Note, renders it and hands Session the
+content (`setHandoutContent`, unsaved and outside undo). Image bytes are kept by content id outside `PrepState`. On
+Send the current content is frozen into `SentState.handouts`, so players keep seeing what was Sent even if the Note
+changes; the Note's path and Show HP and AC never reach players.
+
+## Shape
+
+- On the pin: `handout` (`width`, default `HANDOUT_SQUARES` = 6 Squares; `x`, `y`; `stats`).
+- `Handouts`: `content` by pin id, `images` by content id. `SentHandout` (`pinId`, `path`, place, `html`, `images`).
+- Commands: `showHandout`, `hideHandout`, `moveHandout`, `setHandoutStats`, `setHandoutContent`.
+- `liveHandouts`, `revertedPins`, `pruneHandoutImages`; saved as `handout-images/` in the Project file.
+- Drawn: `src/renderer/src/player/handouts.ts`, `src/renderer/src/render/handoutCard.ts`, `src/renderer/src/render/handoutHtml.ts`; content made in
+  `src/renderer/src/dm/HandoutOutline.tsx` and `handoutContent.ts`.
+
+Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`; `src/core/session/state.ts:238`, `:245`;
+`src/core/types.ts:143`, `:891`; `src/renderer/src/dm/HandoutOutline.tsx:46`.
+
+## Connected to
+
+- **owns:** its rendered content and images.
+- **owned-by:** [Note Pin](note-pin.md).
+- **joins:** [Note](note.md), [Unsent Changes](../screens/unsent-changes.md) (`handouts`), [Player Screen](../screens/player-screen.md).
+- **looks-like-but-is-not:** a Note window, which is DM-only.
+
+## If you change this
+
+- **Hits:** `SentState.handouts`, Revert, the handout renderers, [Project file](../project/project-file.md),
+  `src/core/handoutSession.test.ts`, `e2e/handouts.spec.ts`.
+- **Does not hit:** the Note's file.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | shows, moves, sizes Handouts |
+| Player Screen | sees them as last Sent |
+
+## See
+
+- Source: [`src/core/session/handouts.ts`](../../../../src/core/session/handouts.ts)

@@ -1,6 +1,8 @@
 // The Spell search (ADR-0022): finding a Spell in the catalogue (`spellCatalogue` in ./areaEffects) by a fuzzy query,
-// the Project's Recent Spells, and what makes two Spell names the same Spell. Pure.
-import type { Spell } from './library'
+// the Project's Recent Spells, what makes two Spell names the same Spell, and telling same-named Spells apart by
+// source (ADR-0028). Pure.
+import type { AreaShape, DamageType } from './areaEffects'
+import { sourceGroup, type FilterOption, type Spell } from './library'
 
 /** What makes two Spell names the same Spell: case and surrounding spaces do not count (ADR-0022). */
 export function spellKey(name: string): string {
@@ -26,17 +28,34 @@ function inOrder(query: string, text: string): boolean {
   return at === query.length
 }
 
+/** The part of a Spell's source before the first " · ", such as "XPHB" or "SRD 5.2"; undefined without a source. */
+function sourceBook(spell: Spell): string | undefined {
+  return spell.source?.split(' · ')[0]!.trim() || undefined
+}
+
 /** How well one query word matches a Spell; 0 when it does not. */
 function wordScore(word: string, spell: Spell): number {
   const name = spell.name.toLowerCase()
   if (name.split(/[^a-z0-9]+/).some((part) => part.startsWith(word))) return 4
   if (name.includes(word)) return 3
   if ([spell.shape, spell.damageType].some((field) => field?.startsWith(word))) return 2
+  if (spell.source?.toLowerCase().split(/[^a-z0-9.]+/).some((part) => part.startsWith(word))) return 2
   if (word.length > 1 && inOrder(word, name)) return 1
   return 0
 }
 
-/** How well a query matches a Spell; 0 unless every word matches its name, shape or damage type. */
+/**
+ * A Spell's name as the Spell search shows it: with its source after it, such as "Fireball · XPHB", when another
+ * Spell in `spells` has the same name (#124); the name alone otherwise, or when it has no source.
+ */
+export function spellTitle(spell: Spell, spells: readonly Spell[]): string {
+  const book = sourceBook(spell)
+  const key = spellKey(spell.name)
+  const clash = spells.some((s) => s.id !== spell.id && spellKey(s.name) === key)
+  return clash && book ? `${spell.name} · ${book}` : spell.name
+}
+
+/** How well a query matches a Spell; 0 unless every word matches its name, shape, damage type or source. */
 function score(words: string[], query: string, spell: Spell): number {
   let total = spell.name.toLowerCase().startsWith(query) ? 10 : 0
   for (const word of words) {
@@ -48,7 +67,7 @@ function score(words: string[], query: string, spell: Spell): number {
 }
 
 /**
- * The Spell search: the Spells that match `query` fuzzily on name, shape and damage type, best match first, so
+ * The Spell search: the Spells that match `query` fuzzily on name, shape, damage type and source, best match first, so
  * "fire cone" finds Burning Hands and "fireb" puts Fireball first. Each query word must match. For an empty query
  * every Spell is listed, the `recent` names (most recent first, ignoring case) ahead of the rest.
  */
@@ -65,4 +84,54 @@ export function searchSpells<T extends Spell>(spells: readonly T[], query: strin
     .filter((m) => m.score > 0)
     .sort((a, b) => b.score - a.score || a.spell.name.localeCompare(b.spell.name))
     .map((m) => m.spell)
+}
+
+/**
+ * The Spells filters (ADR-0031), like the Library filters: an empty list is a filter that is off. Damage type null
+ * picks Spells without one, Source null those without a source; Concentration picks true, false or both.
+ */
+export interface SpellFilters {
+  shapes: AreaShape[]
+  damageTypes: (DamageType | null)[]
+  /** Source groups, the part before the first " · ". */
+  sources: (string | null)[]
+  concentration: boolean[]
+}
+
+export const NO_SPELL_FILTERS: SpellFilters = { shapes: [], damageTypes: [], sources: [], concentration: [] }
+
+/** How many of the four Spells filters are on. */
+export function activeSpellFilterCount(filters: SpellFilters): number {
+  return [filters.shapes, filters.damageTypes, filters.sources, filters.concentration].filter((f) => f.length > 0).length
+}
+
+/** The Spells the filters show, in the order given: OR within one filter, AND between filters. */
+export function filterSpells<T extends Spell>(spells: readonly T[], filters: SpellFilters): T[] {
+  const { shapes, damageTypes, sources, concentration } = filters
+  return spells.filter(
+    (s) =>
+      (!shapes.length || shapes.includes(s.shape)) &&
+      (!damageTypes.length || damageTypes.includes(s.damageType ?? null)) &&
+      (!sources.length || sources.includes(sourceGroup(s))) &&
+      (!concentration.length || concentration.includes(s.concentration === true)),
+  )
+}
+
+/** What each Spells filter's checklist offers: only the values among `spells`, with counts; most used Source first. */
+export function spellFilterOptions(spells: readonly Spell[]): {
+  shapes: FilterOption<AreaShape>[]
+  damageTypes: FilterOption<DamageType | null>[]
+  sources: FilterOption<string | null>[]
+} {
+  const count = <V>(values: V[]) => {
+    const counts = new Map<V, number>()
+    for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1)
+    return [...counts].map(([value, count]) => ({ value, count }))
+  }
+  const az = <V extends string | null>(a: FilterOption<V>, b: FilterOption<V>) => Number(a.value === null) - Number(b.value === null) || (a.value ?? '').localeCompare(b.value ?? '')
+  return {
+    shapes: count(spells.map((s) => s.shape)).sort(az),
+    damageTypes: count(spells.map((s) => s.damageType ?? null)).sort(az),
+    sources: count(spells.map(sourceGroup)).sort((a, b) => Number(a.value === null) - Number(b.value === null) || b.count - a.count || az(a, b)),
+  }
 }

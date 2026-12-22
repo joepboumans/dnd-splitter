@@ -3,9 +3,11 @@
  * Parsing is lenient per Stat Block: one bad entry is reported and skipped, never hiding the others.
  */
 
-import { AREA_SHAPES, isDamageType, type FeatureEffect } from './areaEffects'
+import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect } from './areaEffects'
 import { templateProblem } from './templatePlaceholders'
 import { spellKey } from './spells'
+import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
+import type { CustomCondition } from './conditions'
 
 export const LIBRARY_SCHEMA_VERSION = 1
 export const LIBRARY_FILE = 'library.json'
@@ -86,6 +88,10 @@ export interface Spell extends FeatureEffect {
   id: string
   name: string
   text?: string
+  /** Where it came from, such as "XPHB · p. 274" or "SRD 5.2 · CC-BY-4.0, via Open5e"; unset for the DM's own (#124). */
+  source?: string
+  /** Whether it needs Concentration; unset means no. */
+  concentration?: boolean
 }
 
 export interface LibraryEntryError {
@@ -282,13 +288,22 @@ export function readEffect(value: unknown): FeatureEffect | string {
 /** The Spell, or what is wrong with it. */
 function readSpell(entry: unknown): Spell | string {
   if (!isRecord(entry)) return 'Must be an object'
-  const { id, name, text } = entry
+  const { id, name, text, source, concentration } = entry
   if (typeof id !== 'string' || !id.trim()) return 'Needs an "id"'
   if (typeof name !== 'string' || !name.trim()) return 'Needs a "name"'
   if (text !== undefined && typeof text !== 'string') return '"text" must be text'
+  if (source !== undefined && typeof source !== 'string') return '"source" must be text'
+  if (concentration !== undefined && typeof concentration !== 'boolean') return '"concentration" must be true or false'
   const effect = readEffect(entry)
   if (typeof effect === 'string') return effect
-  return { id, name, ...effect, ...(text !== undefined ? { text } : {}) }
+  return {
+    id,
+    name,
+    ...effect,
+    ...(text !== undefined ? { text } : {}),
+    ...(source !== undefined ? { source } : {}),
+    ...(concentration !== undefined ? { concentration } : {}),
+  }
 }
 
 /**
@@ -364,6 +379,15 @@ export function fitWithin(width: number, height: number, max = 512): { width: nu
   if (longest <= max) return { width, height }
   const scale = max / longest
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
+}
+
+/**
+ * The centred square of a `width` x `height` image (from `sx`, `sy`, `side` across) and the size it is drawn at: at
+ * most `max` px, never enlarged. A Condition Icon is cropped and shrunk this way (ADR-0032).
+ */
+export function centredSquare(width: number, height: number, max = 128): { sx: number; sy: number; side: number; size: number } {
+  const side = Math.min(width, height)
+  return { sx: Math.floor((width - side) / 2), sy: Math.floor((height - side) / 2), side, size: Math.min(side, max) }
 }
 
 /** The Library panel's search: every word must appear in the name or the type line, ignoring case (ADR-0023). */
@@ -560,7 +584,7 @@ export function idFromName(name: string): string {
 }
 
 /** `base`, or `base-2`, `base-3`… whichever is not taken yet. */
-function freeId(base: string, taken: Set<string>): string {
+export function freeId(base: string, taken: Set<string>): string {
   if (!taken.has(base)) return base
   for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`
 }
@@ -592,20 +616,35 @@ export function addStatBlocks(json: string, entries: unknown[]): AddedStatBlocks
   return { json: serialise(root), added, rejected }
 }
 
+/**
+ * Free names and ids among `list`'s entries: `pick` gives `name`, or a "(copy)" of it, that no entry has (ignoring
+ * case) and `givenId` when free, else an id made from the name; `take` marks them used.
+ */
+function freeNamesIn(list: unknown[]) {
+  const ids = new Set(list.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
+  const names = new Set(list.map((e) => entryField(e, 'name')?.toLowerCase()).filter((n): n is string => !!n))
+  return {
+    pick(name: string, givenId?: unknown): { name: string; id: string } {
+      const free = freeName(name.trim(), names)
+      return { name: free, id: typeof givenId === 'string' && givenId.trim() && !ids.has(givenId) ? givenId : freeId(idFromName(free), ids) }
+    },
+    take({ name, id }: { name: string; id: string }) {
+      ids.add(id)
+      names.add(name.toLowerCase())
+    },
+  }
+}
+
 /** Adds one entry to the end of `root` under a free name and id: the Stat Block as added, or why it was not. */
 function adderTo(root: LibraryRoot): (entry: unknown) => StatBlock | string {
-  const ids = new Set(root.statBlocks.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
-  const names = new Set(root.statBlocks.map((e) => entryField(e, 'name')?.toLowerCase()).filter((n): n is string => !!n))
+  const free = freeNamesIn(root.statBlocks)
   return (entry) => {
     if (!isRecord(entry)) return 'Must be an object'
-    const name = typeof entry.name === 'string' ? freeName(entry.name.trim(), names) : entry.name
-    const givenId = typeof entry.id === 'string' && entry.id.trim() && !ids.has(entry.id) ? entry.id : undefined
-    const id = givenId ?? (typeof name === 'string' ? freeId(idFromName(name), ids) : undefined)
-    const checked = readStatBlock({ ...entry, id, name })
+    const named = typeof entry.name === 'string' ? free.pick(entry.name, entry.id) : { name: entry.name, id: entry.id }
+    const checked = readStatBlock({ ...entry, ...named })
     if (typeof checked === 'string') return checked
     root.statBlocks.push({ ...checked, ...unknownFields(entry) })
-    ids.add(checked.id)
-    names.add(checked.name.toLowerCase())
+    free.take(checked)
     return checked
   }
 }
@@ -688,6 +727,154 @@ export function importStatBlocks(json: string, entries: unknown[]): { json: stri
   return { json: serialise(root), outcomes }
 }
 
+/** Lair Actions (ADR-0031) without an id: a Project's lair actions under one heading, with the Source they will get in the Library. */
+export type LairActionsEntry = Omit<LairActions, 'id'> & { source?: string }
+
+/** What a Project holds that the Library may lack (ADR-0036): its Tokens' Stat Blocks and its lair actions by heading. */
+export interface ProjectItems {
+  statBlocks: StatBlock[]
+  lairActions: LairActionsEntry[]
+}
+
+/**
+ * What an opened Project gives the Library (ADR-0036, ADR-0025): its name, each Token Stat Block once with its Token
+ * Image's id, its lair actions by heading, and its Custom Conditions. Read from a Project file, so not trusted.
+ */
+export interface ProjectLibraryItems extends Pick<ProjectItems, 'lairActions'> {
+  projectName: string
+  statBlocks: { statBlock: Omit<StatBlock, 'image'>; imageId?: string }[]
+  customConditions: CustomCondition[]
+}
+
+/** A Project item named like a Library one but different: the DM picks in the Resolve duplicates window. */
+export type LibraryClash =
+  | { kind: 'statBlock'; library: StatBlock; project: StatBlock }
+  | { kind: 'lairActions'; library: LairActions; project: LairActionsEntry }
+
+/** Resolve duplicates: Keep both adds the Project's as "Name (copy)"; Replace puts it in place of the Library's. */
+export type ClashChoice = 'keepBoth' | 'skip' | 'replace'
+
+const nameKey = (name: string) => withoutCopySuffix(name.trim()).toLowerCase()
+
+/** The text two lair action lists share exactly when they are the same: names as the duplicate rule compares them. */
+const comparableLair = (name: string, actions: readonly { name: string; text: string }[]) =>
+  canonicalJson({ name: nameKey(name), actions: actions.map((a) => ({ name: a.name.trim(), text: a.text })) })
+
+function groupBy<T>(list: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>()
+  for (const item of list) {
+    const key = keyOf(item)
+    const group = groups.get(key)
+    if (group) group.push(item)
+    else groups.set(key, [item])
+  }
+  return groups
+}
+
+/**
+ * Opening a Project (ADR-0036): which of its Stat Blocks and lair action lists the Library lacks. One pass over the
+ * Library groups it by name in a Map, then one pass over the Project looks each item up there and compares content
+ * fingerprints (ADR-0020's rule) only within that name, so the cost grows with the sum of both, not their product. Identical items are skipped, new
+ * ones go to `add` with the Source "Project · <name>", and a different one under a Library name is a clash. The
+ * Project's items are checked as loading checks the Library's; one it would refuse is skipped.
+ */
+export function projectIntake(json: string, projectName: string, items: ProjectItems): { add: ProjectItems; clashes: LibraryClash[] } {
+  const parsed = parseLibrary(json)
+  if (!parsed.ok) throw new Error(parsed.error)
+  const source = `Project · ${projectName}`
+  const add: ProjectItems = { statBlocks: [], lairActions: [] }
+  const clashes: LibraryClash[] = []
+
+  // Identical items share a name, so the Library is only grouped by name here; fingerprints are made for the few
+  // Library items named like a Project item, never for the whole Library.
+  const byName = groupBy(parsed.statBlocks, (s) => nameKey(s.name))
+  const seen = new Set<string>()
+  const statBlocks: StatBlock[] = []
+  for (const entry of items.statBlocks) {
+    const statBlock = readStatBlock(entry, () => {})
+    if (typeof statBlock === 'string') continue
+    statBlocks.push(statBlock)
+    const key = comparable(statBlock)
+    if (seen.has(key)) continue
+    seen.add(key)
+    const named = byName.get(nameKey(statBlock.name)) ?? []
+    if (named.some((s) => comparable(s) === key)) continue
+    const project = { ...statBlock, source }
+    if (named.length) clashes.push({ kind: 'statBlock', library: named[0]!, project })
+    else add.statBlocks.push(project)
+  }
+
+  if (!items.lairActions.length) return { add, clashes }
+  // A Stat Block's own lair actions count as Library ones, so lair actions added to a Project from a Stat Block are not doubled.
+  const lairByName = groupBy(readLairActions(json).lairActions, (l) => nameKey(l.name))
+  const ownLairs = groupBy(
+    [...parsed.statBlocks, ...statBlocks].filter((s) => s.lairActions?.length),
+    (s) => nameKey(s.name),
+  )
+  const seenLair = new Set<string>()
+  for (const entry of items.lairActions) {
+    const checked = checkLairActions(isRecord(entry) ? { ...entry, id: 'project' } : entry)
+    if (typeof checked === 'string') continue
+    const { name, actions } = checked
+    const key = comparableLair(name, actions)
+    if (seenLair.has(key)) continue
+    seenLair.add(key)
+    const named = lairByName.get(nameKey(name)) ?? []
+    if (named.some((l) => comparableLair(l.name, l.actions) === key)) continue
+    if (ownLairs.get(nameKey(name))?.some((s) => comparableLair(s.name, s.lairActions!) === key)) continue
+    const project = { name, actions, source }
+    if (named.length) clashes.push({ kind: 'lairActions', library: named[0]!, project })
+    else add.lairActions.push(project)
+  }
+  return { add, clashes }
+}
+
+/**
+ * Writes what `projectIntake` found into the Library text: `items` added as they are (a taken name as a copy), and each
+ * resolved clash as the DM chose. Replace keeps the Library item's id and name, so Library references still find it.
+ * Returns the new text and how many items went in.
+ */
+export function addFromProject(json: string, items: ProjectItems, resolved: { clash: LibraryClash; choice: ClashChoice }[] = []): { json: string; added: number } {
+  const root = editableRoot(json)
+  const addStatBlock = adderTo(root)
+  if (!Array.isArray(root.lairActions)) root.lairActions = []
+  const lairList = root.lairActions as unknown[]
+  const lairNames = freeNamesIn(lairList)
+  const addLair = (lair: LairActionsEntry) => {
+    const named = lairNames.pick(lair.name)
+    lairList.push({ ...lair, ...named })
+    lairNames.take(named)
+  }
+  let added = 0
+  for (const statBlock of items.statBlocks) if (typeof addStatBlock(statBlock) !== 'string') added++
+  for (const lair of items.lairActions) {
+    addLair(lair)
+    added++
+  }
+  for (const { clash, choice } of resolved) {
+    if (choice === 'skip') continue
+    const index = choice === 'replace' ? (clash.kind === 'statBlock' ? root.statBlocks : lairList).findIndex((e) => entryField(e, 'id') === clash.library.id) : -1
+    if (index >= 0 && clash.kind === 'statBlock') {
+      const { library, project } = clash
+      const checked = readStatBlock({ ...project, id: library.id, name: library.name, image: project.image ?? library.image })
+      if (typeof checked === 'string') continue
+      const existing = root.statBlocks[index]
+      root.statBlocks[index] = { ...checked, ...(isRecord(existing) ? unknownFields(existing) : {}) }
+      added++
+    } else if (index >= 0 && clash.kind === 'lairActions') {
+      lairList[index] = { ...(lairList[index] as object), ...clash.project, id: clash.library.id, name: clash.library.name }
+      added++
+    } else if (clash.kind === 'statBlock') {
+      if (typeof addStatBlock(clash.project) !== 'string') added++
+    } else {
+      addLair(clash.project)
+      added++
+    }
+  }
+  if (!lairList.length) delete root.lairActions
+  return { json: serialise(root), added }
+}
+
 /** Every field the Library Schema defines; any other field in an entry is kept as written. */
 const SCHEMA_FIELDS: readonly string[] = [
   'id',
@@ -756,9 +943,10 @@ export function deleteStatBlock(json: string, id: string): string {
 //
 // Like the Stat Block changes above: each takes the `library.json` text and returns the new text, changing only the
 // `spells` list (added when the file has none) and keeping unknown fields as written. An invalid Spell throws and
-// nothing is written. Two Library Spells never share a name (ignoring case), so the Spell search has one of each.
+// nothing is written. Two Library Spells share a name (ignoring case) only when their sources differ (#124), so the
+// Spell search can tell them apart by source.
 
-const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'text']
+const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'text', 'source', 'concentration']
 
 /** Checks one Spell the way loading does: the Spell as the app reads it, or what is wrong with it. */
 export function validateSpell(entry: unknown): Spell | string {
@@ -770,14 +958,15 @@ function spellList(root: LibraryRoot): unknown[] {
   return root.spells as unknown[]
 }
 
-/** The checked Spell, or throws when it is invalid or another Library Spell (not `exceptId`) has its name. */
+/** The checked Spell, or throws when it is invalid or another Library Spell (not `exceptId`) has its name and source. */
 function checkedSpell(spells: unknown[], entry: Record<string, unknown>, exceptId?: string): Spell {
   const checked = readSpell(entry)
   if (typeof checked === 'string') throw new Error(checked)
   const key = spellKey(checked.name)
   const clash = spells.find((e) => {
     const name = entryField(e, 'name')
-    return entryField(e, 'id') !== exceptId && name !== undefined && spellKey(name) === key
+    const source = isRecord(e) && typeof e.source === 'string' ? e.source : undefined
+    return entryField(e, 'id') !== exceptId && name !== undefined && spellKey(name) === key && source === checked.source
   })
   if (clash) throw new Error(`Another Spell is already called "${entryField(clash, 'name')}"`)
   return checked
@@ -819,6 +1008,73 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   const checked = checkedSpell(spells, { ...edited, id }, id)
   spells[index] = { ...checked, ...unknownSpellFields(spells[index]) }
   return serialise(root)
+}
+
+/**
+ * A duration as the built-in SRD 5.1 table is compared with: lower case, single spaces, without a "Concentration, "
+ * or "Up to " lead, which the concentration flag stands for. "Concentration, up to 10 Minutes" is "10 minutes".
+ */
+function srdDuration(duration: string): string {
+  return duration
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^concentration,?\s*/, '')
+    .replace(/^up to\s+/, '')
+}
+
+/**
+ * The text two Spells share exactly when they are the same Spell under the same-name rule (ADR-0028): every field but
+ * `id` and `source`, the name ignoring case, with a Line's missing width as 5, a missing duration as instantaneous and
+ * a missing concentration as false. `areaOnly` compares just what the built-in SRD 5.1 table holds, leaving out the
+ * text and comparing the duration by `srdDuration`, as other books word it differently.
+ */
+function comparableSpell(spell: Spell, areaOnly = false): string {
+  const { id: _id, source: _source, text, ...fields } = spell
+  const duration = spell.duration ?? 'Instantaneous'
+  return canonicalJson({
+    ...fields,
+    name: spellKey(spell.name),
+    width: spell.shape === 'line' ? (spell.width ?? 5) : undefined,
+    duration: areaOnly ? srdDuration(duration) : duration,
+    concentration: spell.concentration === true,
+    text: areaOnly ? undefined : text?.trim() || undefined,
+  })
+}
+
+/** Whether two Spells are the same under the same-name rule (ADR-0028), `id` and `source` left out. */
+export function sameSpell(a: Spell, b: Spell): boolean {
+  return comparableSpell(a) === comparableSpell(b)
+}
+
+/**
+ * Adds imported Spells to the Library under the same-name rule (ADR-0028): a Spell identical to one already there (or
+ * added earlier in the same import), or placing the same area as the built-in SRD 5.1 spell of its name, is skipped as
+ * `already`; one that differs is added as its own entry, keeping its name and source, with an id made from its name.
+ * An invalid one is rejected with the loading message.
+ */
+export function importSpells(json: string, entries: unknown[]): { json: string; outcomes: ImportOutcome[] } {
+  const root = editableRoot(json)
+  const spells = spellList(root)
+  const known = spells.map((entry) => readSpell(entry)).filter((s): s is Spell => typeof s !== 'string')
+  const ids = new Set(spells.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
+  const srd = new Map(SRD_SPELLS.map(({ kind: _kind, ...s }) => [spellKey(s.name), s]))
+  const outcomes = entries.map((entry): ImportOutcome => {
+    if (!isRecord(entry)) return { kind: 'rejected', message: 'Must be an object' }
+    const name = typeof entry.name === 'string' ? entry.name.trim() : entry.name
+    const id = freeId(typeof name === 'string' ? idFromName(name) : 'spell', ids)
+    const checked = readSpell({ ...entry, id, name })
+    if (typeof checked === 'string') return { kind: 'rejected', message: checked }
+    const same = known.find((s) => sameSpell(s, checked))
+    if (same) return { kind: 'already', id: same.id }
+    const builtIn = srd.get(spellKey(checked.name))
+    if (builtIn && comparableSpell(builtIn, true) === comparableSpell(checked, true)) return { kind: 'already', id: builtIn.id }
+    spells.push({ ...checked, ...unknownSpellFields(entry) })
+    known.push(checked)
+    ids.add(id)
+    return { kind: 'added', id, name: checked.name }
+  })
+  return { json: serialise(root), outcomes }
 }
 
 /** Removes a Spell from the Library. */

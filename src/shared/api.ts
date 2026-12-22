@@ -1,12 +1,25 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
+import type { NotesPane } from './notesPane'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
-import type { LibraryEntryError, Spell, StatBlock } from '../core/library'
+import type { Appearance, Theme } from './theme'
+import type { ClashChoice, LibraryClash, LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
+import type { ConditionIconTarget, CustomCondition, FiveECondition } from '../core/conditions'
+import type { LairActions } from '../core/libraryLairActions'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
-import type { Open5eDocument, Open5eProgress } from '../core/open5eWeb'
+import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
+
+/** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
+export interface NoteEntry {
+  path: string
+  folder: boolean
+}
+
+/** A Notes call's answer: its value, or why it failed. */
+export type NotesResponse<T = null> = { ok: true; value: T } | { ok: false; error: string }
 
 /** A Map Piece image as the screens decode it. */
 export interface MapImage {
@@ -27,6 +40,9 @@ export interface DisplayChoice {
   /** True for the monitor the DM Screen is on. */
   dmScreen: boolean
 }
+
+/** What Check now found (#281): up to date at `version`, downloading `version`, the check failed, or a development run has no updates. */
+export type UpdateCheck = { found: 'none' | 'downloading'; version: string } | { found: 'failed' } | { found: 'unavailable' }
 
 export interface AppStatus {
   /** Where the Project autosaves to, or null if it lives only in the app's recovery file. */
@@ -49,7 +65,22 @@ export interface AppStatus {
   diagonalUnit: DiagonalUnit
   /** How wide the DM dragged the right panel and the Library drawer; the same for every Project. */
   panelWidths: PanelWidths
+  /** Whether the Notes drawer is docked or floating, and where it floats (#299); the same for every Project. */
+  notesPane: NotesPane
+  /** The DM Screen's Theme and the DM's own Themes (#177); the same for every Project. */
+  appearance: Appearance
+  /** False until the guided tour (#282) ends or is skipped; only a first start has it false. */
+  tourSeen: boolean
+  /** Whether the app checks for a newer version at start (#281); the same for every Project. */
+  checkForUpdates: boolean
+  /** The newer version downloaded and waiting to install on quit, or null. */
+  updateReady: string | null
 }
+
+/** Export a Theme: the path written, or null when the DM cancelled. */
+export type ThemeExportResponse = { ok: true; path: string | null } | { ok: false; error: string }
+/** Import a Theme file: the Theme read, or null when the DM cancelled. */
+export type ThemeImportResponse = { ok: true; theme: Theme | null } | { ok: false; error: string }
 
 /**
  * Where a Stat Block's Token Image stands: none, ready in `images/`, still to be shrunk and stored (a web URL or
@@ -77,8 +108,25 @@ export interface LibraryView {
   featureTemplates: LibraryFeatureTemplate[]
   /** Feature Templates that were skipped, and why. */
   featureTemplateErrors: LibraryEntryError[]
+  /** The DM's Custom Conditions (ADR-0025), suggested in every Project's Conditions editor. */
+  customConditions: CustomCondition[]
+  /** The DM's uploaded icons replacing built-in 5e Condition Icons, by condition (ADR-0032). */
+  fiveEIcons: Partial<Record<FiveECondition, string>>
+  /** The Library's own Lair Actions (ADR-0031), for the Lair of any Project. */
+  lairActions: LairActions[]
+  /** Lair Actions that were skipped, and why; `index` is the position in `lairActions` in library.json. */
+  lairActionErrors: LibraryEntryError[]
 }
 
+/** What opening a Project did to the Library (ADR-0036): how many items it added, and the clashes for Resolve duplicates. */
+export interface LibraryIntake {
+  projectName: string
+  statBlocks: number
+  lairActions: number
+  clashes: LibraryIntakeClash[]
+}
+/** A clash for Resolve duplicates, with the id its choice is sent back under and both Stat Blocks' images. */
+export type LibraryIntakeClash = LibraryClash & { id: string; libraryImage?: Uint8Array; projectImage?: Uint8Array }
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
 /** A Library change: the Library after it, and the id of the Stat Block or Spell made or changed. */
 export type LibraryEditResponse = { ok: true; library: LibraryView; id: string } | { ok: false; error: string }
@@ -86,15 +134,54 @@ export type LibraryEditResponse = { ok: true; library: LibraryView; id: string }
 export type LibraryImportResponse = { ok: true; library: LibraryView; report: ImportReport | null } | { ok: false; error: string }
 /** After a file import: the Library as it is now and, per picked file, what happened to each entry; `files` is null when cancelled. */
 export type LibraryFilesImportResponse = { ok: true; library: LibraryView; files: FileImportReport[] | null } | { ok: false; error: string }
-/** After an export: where the file went (null when cancelled), how many Stat Blocks it holds, and what was left out. */
+/** After an export: where the file went (null when cancelled), how many Stat Blocks and Spells it holds, and what was left out. */
 export type LibraryExportResponse =
-  | { ok: true; path: string | null; count: number; notes: ConverterExport['notes'] }
+  | { ok: true; path: string | null; count: number; spellCount: number; notes: ConverterExport['notes'] }
   | { ok: false; error: string }
 /** The Open5e documents that hold creatures, in the order the dialog lists them (ADR-0021). */
 export type Open5eDocumentsResponse = { ok: true; documents: Open5eDocument[] } | { ok: false; error: string }
 /** An Open5e download's progress, tagged with the id the renderer gave that download, so a Retry never shows an old one's. */
 export type Open5eProgressEvent = Open5eProgress & { downloadId: number }
 export type BytesResponse = { ok: true; bytes: Uint8Array } | { ok: false; error: string }
+/** A picked file's bytes, or null when the DM cancelled the pick. */
+export type PickedBytesResponse = { ok: true; bytes: Uint8Array | null } | { ok: false; error: string }
+
+/** One Library edit (ADR-0011), sent through `DndSplitterApi.library`. The fields are checked in the main process. */
+export type LibraryCommand =
+  /** Adds a new Stat Block (its fields, no id) to the Library; a taken name is added as a copy. */
+  | { type: 'createStatBlock'; statBlock: StatBlockFields }
+  /** Replaces a Stat Block's fields with edited ones, keeping its id and any unknown fields. */
+  | { type: 'updateStatBlock'; statBlockId: string; statBlock: StatBlockFields }
+  /** Adds a copy of a Stat Block, named as a copy. */
+  | { type: 'duplicateStatBlock'; statBlockId: string }
+  | { type: 'deleteStatBlock'; statBlockId: string }
+  /** Adds one of the DM's own Spells (its fields, no id) to the Library (ADR-0022); a taken name is refused. */
+  | { type: 'createSpell'; spell: SpellFields }
+  /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
+  | { type: 'updateSpell'; spellId: string; spell: SpellFields }
+  | { type: 'deleteSpell'; spellId: string }
+  /** Adds Lair Actions (their name and actions, no id) to the Library (ADR-0031). */
+  | { type: 'createLairActions'; lairActions: Omit<LairActions, 'id'> }
+  /** Replaces Lair Actions' name and actions, keeping their id and any unknown fields. */
+  | { type: 'updateLairActions'; id: string; lairActions: Omit<LairActions, 'id'> }
+  | { type: 'deleteLairActions'; id: string }
+  /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
+  | { type: 'saveFeatureTemplate'; index: number | null; entry: FeatureTemplate }
+  | { type: 'deleteFeatureTemplate'; index: number }
+  /** Saves a new Custom Condition (ADR-0025) to the Library; a name already there (ignoring case) is refused. */
+  | { type: 'addCustomCondition'; entry: CustomCondition }
+  /** Sets the description of the Library's Custom Condition called `name`; empty takes it off. */
+  | { type: 'updateCustomCondition'; name: string; description: string }
+  /** Takes a Custom Condition off the Library's list; chips already placed stay. */
+  | { type: 'deleteCustomCondition'; name: string }
+  /**
+   * Stores a prepared (128 px WebP) Condition Icon in the Library as a Custom Condition's or in place of a 5e
+   * condition's built-in one, and draws it on the Tokens at once; null takes it off ("Back to built-in").
+   */
+  | { type: 'setConditionIcon'; target: ConditionIconTarget; webp: Uint8Array | null }
+
+/** The Library edits that answer with the id of the Stat Block, Spell or Lair Actions they made or changed. */
+export type LibraryEditWithId = 'createStatBlock' | 'updateStatBlock' | 'duplicateStatBlock' | 'createSpell' | 'updateSpell' | 'createLairActions' | 'updateLairActions'
 
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
 
@@ -105,10 +192,17 @@ export type Dispatch = (command: Command) => Promise<DispatchResponse>
 export interface DndSplitterApi {
   // DM Screen
   dispatch(command: Command): Promise<DispatchResponse>
+  /** Lets the DM pick an image or `.dd2vtt`: a new Project from it, or with a Map open, one more Map (its id is `createdId`). */
   importMap(): Promise<DispatchResponse>
   /** Lets the DM pick an image or `.dd2vtt` and adds it to the Map as a Map Piece (ADR-0017); its id is `createdId`. */
   addMapPiece(): Promise<DispatchResponse>
   openProject(): Promise<DispatchResponse>
+  /** Saves the open Project, then starts an empty one that keeps the Player Display settings. */
+  newProject(): Promise<DispatchResponse>
+  /** Saves the open Project, then opens the sample Project (#282) as a new, unsaved one. */
+  openSample(): Promise<DispatchResponse>
+  /** Remembers that the guided tour ended or was skipped, so it never starts by itself again. */
+  markTourSeen(): Promise<void>
   saveProjectAs(): Promise<DispatchResponse>
   choosePlayerDisplay(displayId: number | null): Promise<void>
   /** Opens the Player Screen if it is not up yet. */
@@ -122,6 +216,22 @@ export interface DndSplitterApi {
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
   /** Remembers how wide the DM dragged a panel, clamped to about 280-700 px, for every Project. */
   setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
+  /** Remembers whether the Notes drawer is docked or floating, and where it floats, for every Project. */
+  setNotesPane(pane: NotesPane): Promise<void>
+  /** The Appearance at startup, read before the first paint so the DM Screen never flashes another Theme. */
+  initialAppearance: Appearance
+  /** Saves the chosen Theme and the custom Themes on this computer. */
+  setAppearance(appearance: Appearance): Promise<void>
+  /** Writes a Theme to a `<name>.theme.json` file the DM picks. */
+  exportTheme(theme: Theme): Promise<ThemeExportResponse>
+  /** Reads a Theme file the DM picks; the caller adds it as a custom Theme. */
+  importTheme(): Promise<ThemeImportResponse>
+  /** Turns the check for a newer version at start on or off, on this computer. */
+  setCheckForUpdates(on: boolean): Promise<void>
+  /** Checks for a newer version now; a found one downloads and then shows as `updateReady`. */
+  checkForUpdates(): Promise<UpdateCheck>
+  /** Quits, installs the downloaded update and opens the app again. */
+  restartToInstall(): Promise<void>
   /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */
   loadLibrary(): Promise<LibraryResponse>
   /** Lets the DM pick another Library folder; an empty folder gets an empty `library.json`. */
@@ -132,45 +242,83 @@ export interface DndSplitterApi {
   storeLibraryImage(statBlockId: string, webp: Uint8Array): Promise<LibraryResponse>
   /** A ready Token Image, to show on the DM Screen. */
   libraryImage(statBlockId: string): Promise<BytesResponse>
-  /** Adds a new Stat Block (its fields, no id) to the Library; a taken name is added as a copy. */
-  createStatBlock(statBlock: StatBlockFields): Promise<LibraryEditResponse>
-  /** Replaces a Stat Block's fields with edited ones, keeping its id and any unknown fields. */
-  updateStatBlock(statBlockId: string, statBlock: StatBlockFields): Promise<LibraryEditResponse>
-  /** Adds a copy of a Stat Block, named as a copy. */
-  duplicateStatBlock(statBlockId: string): Promise<LibraryEditResponse>
-  deleteStatBlock(statBlockId: string): Promise<LibraryResponse>
-  /** Adds one of the DM's own Spells (its fields, no id) to the Library (ADR-0022); a taken name is refused. */
-  createSpell(spell: SpellFields): Promise<LibraryEditResponse>
-  /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
-  updateSpell(spellId: string, spell: SpellFields): Promise<LibraryEditResponse>
-  deleteSpell(spellId: string): Promise<LibraryResponse>
-  /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
-  saveFeatureTemplate(index: number | null, entry: FeatureTemplate): Promise<LibraryResponse>
-  deleteFeatureTemplate(index: number): Promise<LibraryResponse>
+  /**
+   * Makes one Library edit (see `LibraryCommand`) and answers with the Library after it; edits that make or change a
+   * Stat Block, Spell or Lair Actions also answer with its id.
+   */
+  library<C extends LibraryCommand>(command: C): Promise<C['type'] extends LibraryEditWithId ? LibraryEditResponse : LibraryResponse>
+  /** After a Project opens (ADR-0036): what it added to the Library, and the clashes the DM resolves. */
+  onLibraryIntake(listener: (intake: LibraryIntake) => void): () => void
+  /** Resolve duplicates: the choices by clash id; ids of an earlier `onLibraryIntake` are ignored. Answers with the Library after. */
+  resolveLibraryClashes(choices: Record<string, ClashChoice>): Promise<LibraryResponse>
+  /** Lets the DM pick a PNG, WebP or JPEG for a Condition Icon (ADR-0032); refuses one over 25 MB. Null when cancelled. */
+  pickConditionIcon(): Promise<PickedBytesResponse>
   /** Lets the DM pick one or more files in an outside format (a converter id, such as "5etools") and adds their entries to the Library. */
   importLibrary(format: string): Promise<LibraryFilesImportResponse>
   /** Tells, once the DM has picked the files of an `importLibrary`, how many there are, for the busy note. */
   onImportFilesPicked(listener: (count: number) => void): () => void
   /** Lets the DM save the Library, or only the given Stat Blocks, as a file in an outside format. */
   exportLibrary(format: string, statBlockIds?: string[]): Promise<LibraryExportResponse>
-  /** Lists the Open5e documents that hold creatures (ADR-0021). */
+  /** Lists the Open5e documents that hold creatures or spells (ADR-0021, ADR-0028). */
   open5eDocuments(): Promise<Open5eDocumentsResponse>
   /**
-   * Downloads a whole Open5e document, by the key `open5eDocuments` listed it under, into the Library, written once at
-   * the end. Its progress events carry `downloadId`. `report` is null when cancelled; a failed page answers an error.
-   * Either way the Library is unchanged.
+   * Downloads a whole Open5e document's creatures, or its spells, by the key `open5eDocuments` listed it under, into
+   * the Library, written once at the end. Its progress events carry `downloadId`. `report` is null when cancelled; a
+   * failed page answers an error. Either way the Library is unchanged.
    */
-  importOpen5eDocument(documentKey: string, downloadId: number): Promise<LibraryImportResponse>
+  importOpen5eDocument(documentKey: string, downloadId: number, content: Open5eContent): Promise<LibraryImportResponse>
   /** Cancels the Open5e download under way, if any. */
   cancelOpen5eImport(): Promise<void>
   onOpen5eProgress(listener: (progress: Open5eProgressEvent) => void): () => void
   onDmModel(listener: (model: DmScreenModel) => void): () => void
+  // Notes (#272): paths are inside the Project's Notes folder (`DmScreenModel.notesFolder`), with `/`; others are refused.
+  /** Lets the DM pick the Project's Notes folder, which new Projects then start with. The path, or null when cancelled. */
+  chooseNotesFolder(): Promise<NotesResponse<string | null>>
+  /** Every file and folder in the Notes folder, depth first and sorted; hidden ones (`.obsidian`, `.trash`) are left out. */
+  listNotes(): Promise<NotesResponse<NoteEntry[]>>
+  readNote(path: string): Promise<NotesResponse<string>>
+  /** A file's bytes, such as an image a Note shows (`![[map.png]]`). */
+  readNoteFile(path: string): Promise<NotesResponse<Uint8Array>>
+  /** Saves a Note; the last save wins against other apps. */
+  writeNote(path: string, text: string): Promise<NotesResponse>
+  /** Makes a Note (`.md`) with its folders; refuses one that exists. */
+  createNote(path: string, text?: string): Promise<NotesResponse>
+  createNoteFolder(path: string): Promise<NotesResponse>
+  /** Saves a file dropped or pasted into a folder ('' for the top level) under its name, numbered when taken, never overwriting (#326); its path. */
+  addNoteFile(folder: string, name: string, bytes: Uint8Array): Promise<NotesResponse<string>>
+  /**
+   * Add file… (#331): main asks for files in the computer's dialog and copies them into `folder` like `addNoteFile`:
+   * the paths added (none when cancelled) and a message for each file it could not copy.
+   */
+  pickNoteFiles(folder: string): Promise<NotesResponse<{ added: string[]; failed: string[] }>>
+  /** Opens a file in the Notes folder in the computer's default app, for a link to something neither a Note nor an image (#326). */
+  openNoteFile(path: string): Promise<NotesResponse>
+  /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
+  moveNote(from: string, to: string): Promise<NotesResponse>
+  /** Deletes a Note, file or folder into the Notes folder's `.trash`; its path there, so moveNote back undoes it. Ask the DM first with the app's own dialog. */
+  trashNote(path: string): Promise<NotesResponse<string>>
+  /** Whether the Notes folder is an Obsidian vault, so the drawer offers Open in Obsidian. */
+  isObsidianVault(): Promise<NotesResponse<boolean>>
+  /** Opens a Note in Obsidian (`obsidian://open`); refused when the folder is not a vault. */
+  openInObsidian(path: string): Promise<NotesResponse>
+  /** Watches the open Notes (the drawer's and the Note windows') for changes on disk, replacing the last watched ones; [] stops watching. */
+  watchNotes(paths: string[]): Promise<NotesResponse>
+  /** A watched Note's text after it changed on disk, by this app or another (Obsidian). */
+  onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void
+  /** A file was added, moved, renamed or deleted in the Notes folder from this app, so a listing of it is stale. */
+  onNotesListChanged(listener: () => void): () => void
+  /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
+  onAppCommand(listener: (command: 'browser-backward' | 'browser-forward') => void): () => void
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
   /** A Map Piece image of the open Project, by the id a Map Piece in either screen's model names. */
   mapImage(imageId: string): Promise<BytesResponse>
   /** A Token Image of the open Project (WebP), by the id a Token in either screen's model names. */
   tokenImage(imageId: string): Promise<BytesResponse>
+  /** An uploaded Condition Icon (128 px WebP), by the id a Token's marks name (ADR-0032). */
+  conditionIcon(iconId: string): Promise<BytesResponse>
+  /** An image of a Handout players see (#319), by the id the Player Screen model names. */
+  handoutImage(imageId: string): Promise<BytesResponse>
   // Player Screen
   /** Null means black: nothing has been Sent yet. */
   onPlayerModel(listener: (model: PlayerScreenModel | null) => void): () => void
@@ -183,6 +331,9 @@ export const IPC = {
   importMap: 'dm:import-map',
   addMapPiece: 'dm:add-map-piece',
   openProject: 'dm:open-project',
+  newProject: 'dm:new-project',
+  openSample: 'dm:open-sample',
+  tourSeen: 'dm:tour-seen',
   saveProjectAs: 'dm:save-project-as',
   choosePlayerDisplay: 'dm:choose-player-display',
   showPlayerScreen: 'dm:show-player-screen',
@@ -191,20 +342,23 @@ export const IPC = {
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',
   setPanelWidth: 'dm:set-panel-width',
+  setNotesPane: 'dm:set-notes-pane',
+  appearance: 'dm:appearance',
+  setAppearance: 'dm:set-appearance',
+  exportTheme: 'dm:export-theme',
+  importTheme: 'dm:import-theme',
+  setCheckForUpdates: 'dm:set-check-for-updates',
+  checkForUpdates: 'dm:check-for-updates',
+  restartToInstall: 'dm:restart-to-install',
   loadLibrary: 'library:load',
   chooseLibraryFolder: 'library:choose-folder',
   libraryImageSource: 'library:image-source',
   storeLibraryImage: 'library:store-image',
   libraryImage: 'library:image',
-  createStatBlock: 'library:create',
-  updateStatBlock: 'library:update',
-  duplicateStatBlock: 'library:duplicate',
-  deleteStatBlock: 'library:delete',
-  createSpell: 'library:create-spell',
-  updateSpell: 'library:update-spell',
-  deleteSpell: 'library:delete-spell',
-  saveFeatureTemplate: 'library:save-feature-template',
-  deleteFeatureTemplate: 'library:delete-feature-template',
+  library: 'library:edit',
+  libraryIntake: 'library:intake',
+  resolveLibraryClashes: 'library:resolve-clashes',
+  pickConditionIcon: 'library:pick-condition-icon',
   importLibrary: 'library:import',
   importFilesPicked: 'library:import-files-picked',
   exportLibrary: 'library:export',
@@ -212,10 +366,30 @@ export const IPC = {
   importOpen5eDocument: 'library:open5e-import',
   cancelOpen5eImport: 'library:open5e-cancel',
   open5eProgress: 'library:open5e-progress',
+  chooseNotesFolder: 'notes:choose-folder',
+  listNotes: 'notes:list',
+  readNote: 'notes:read',
+  readNoteFile: 'notes:read-file',
+  writeNote: 'notes:write',
+  createNote: 'notes:create-note',
+  createNoteFolder: 'notes:create-folder',
+  addNoteFile: 'notes:add-file',
+  pickNoteFiles: 'notes:pick-files',
+  openNoteFile: 'notes:open-file',
+  moveNote: 'notes:move',
+  trashNote: 'notes:trash',
+  watchNotes: 'notes:watch',
+  isObsidianVault: 'notes:is-obsidian-vault',
+  openInObsidian: 'notes:open-in-obsidian',
+  noteChanged: 'notes:changed',
+  notesListChanged: 'notes:list-changed',
+  appCommand: 'app:command',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   status: 'app:status',
   mapImage: 'map:image',
   tokenImage: 'token:image',
+  conditionIcon: 'condition:icon',
+  handoutImage: 'handout:image',
   ready: 'app:ready',
 } as const

@@ -14,4 +14,6 @@ export interface ElectronDisplaySetup {
 export function isWsl(host: Host): boolean
 export function electronDisplaySetup(host: Host): ElectronDisplaySetup
 export function currentElectronDisplaySetup(): ElectronDisplaySetup
+export function gpuSetup(host: Host): ElectronDisplaySetup
+export function currentGpuSetup(): ElectronDisplaySetup
 export function withElectronArgs(cliArgs: string[], electronArgs: string[]): string[]

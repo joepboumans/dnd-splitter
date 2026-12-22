@@ -1,6 +1,8 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js'
+import { CONDITION_ICON_SIZE } from '../../../core/conditions'
+import { PING_MS } from '../../../core/ping'
 import { isTableScale, zoomLabel } from '../../../core/playerZoom'
-import type { DmScreenModel, Point, Rect } from '../../../core/types'
+import type { DmScreenModel, FogEdge, Point, Rect, SquarePosition } from '../../../core/types'
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
@@ -10,19 +12,34 @@ import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
 import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
+import { PingLayer, type DrawnPing } from '../render/ping'
 import { TokenLayer } from '../render/tokens'
 import { emptySelection, type Selection } from './selectTool'
 import type { PlacingEffect } from './placeEffect'
-import { createTool, markersAsDragged, pastDragThreshold, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
+import { createTool, markersAsDragged, pastDragThreshold, pingAt, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
+import { FOG_BRUSH_FT } from './tools/fog'
 import type { Tool } from './tools/rail'
 import { keepViewInPlace, type CanvasOrigin } from './stableView'
+import { movementReadout } from './movementReadout'
+import { selectedTokenIds } from './selectTool'
 
 export type { MapViewCallbacks }
+
+declare global {
+  interface Window {
+    /** The Pings drawn in the DM Screen's last frame, and whether each is the grey one players cannot see; for end-to-end tests. */
+    __dmPingsDrawn?: { id: string; hidden: boolean }[]
+  }
+}
 
 const SELECTED_COLOUR = 0xffd34d
 /** What the active Tool previews in. */
 const TOOL_COLOUR = 0xffd34d
+/** What the Fog tool previews in while Shift brushes Fog back. */
+const FOG_BACK_COLOUR = 0xff8a65
 const CALIBRATION_COLOUR = 0xff4df0
+/** Unsent Paths (ADR-0026). */
+const PATH_COLOUR = 0x7fd4ff
 /** Largest side of the texture a selected Inverse Area's highlight is drawn into. */
 const MAX_HIGHLIGHT_SIZE = 2048
 
@@ -33,6 +50,7 @@ interface Pan {
   /** A press that has not moved yet, by button; released like that, it is a click (or right-click) for the Tool. */
   click: 'primary' | 'secondary' | null
   shift: boolean
+  alt: boolean
   mapPoint: Point
 }
 
@@ -52,6 +70,7 @@ export class MapView {
   private highlightRegions = new Map<string, InverseRegion>()
   private markers = new Container()
   private tokens = new TokenLayer()
+  private pings = new PingLayer()
   private viewportG = new Graphics()
   private viewportLabel = new Text({ text: 'Player Viewport', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
   private draft = new Graphics()
@@ -72,6 +91,14 @@ export class MapView {
   private placing: Placing | null = null
   /** What the Place Area tool places. */
   private placingEffect: PlacingEffect | null = null
+  /** The Fog brush's radius in feet. */
+  private fogBrushFt = FOG_BRUSH_FT.start
+  private fogEdgePreview: FogEdge | null = null
+  /** The last pointer move over the Map, so Shift pressed or let go without a move still reaches the Tool. */
+  private lastInput: ReturnType<MapView['input']> | null = null
+  /** What `drawClearings` last gave the Fog. */
+  private drawnClearings: DmScreenModel['clearings'] | null = null
+  private drewDraft = false
   private toolId: Tool = 'select'
   private tool: MapTool
   /** True between a press the active Tool took and its release. */
@@ -86,7 +113,11 @@ export class MapView {
   private drawnMarkersKey: string | null = null
   /** Removes the window and document listeners `init` adds. */
   private readonly listeners = new AbortController()
+  /** Told after each pan, zoom or host resize, for what is drawn in HTML over the Map. */
+  private readonly viewListeners = new Set<() => void>()
   private readonly toolContext: ToolContext
+  /** The movement readout above a Token (ADR-0026): HTML over the canvas, so it reads crisply at any zoom. */
+  private readonly readout = document.createElement('div')
 
   constructor(
     private readonly host: HTMLElement,
@@ -98,8 +129,14 @@ export class MapView {
       screenPx: () => 1 / this.world.scale.x,
       placing: () => this.placing,
       placingEffect: () => this.placingEffect,
+      fogBrushFt: () => this.fogBrushFt,
       dispatch: api.dispatch,
-      callbacks,
+      // The Stack picker opens at a page point; Tools only know canvas points.
+      callbacks: {
+        ...callbacks,
+        onStackPicker: (items, screen) => callbacks.onStackPicker(items, this.pagePoint(screen)),
+        onTokenMenu: (tokenId, screen) => callbacks.onTokenMenu(tokenId, this.pagePoint(screen)),
+      },
       refresh: () => {
         this.drawMarkerLayer()
         this.drawOverlays()
@@ -122,6 +159,11 @@ export class MapView {
       return
     }
     this.host.appendChild(this.app.canvas)
+    this.readout.className = 'token-readout'
+    this.readout.setAttribute('role', 'status')
+    this.readout.setAttribute('aria-label', 'Movement')
+    this.readout.hidden = true
+    this.host.appendChild(this.readout)
     // The host also changes size without the window resizing: the Combat Tracker or a docked detail window opens or
     // closes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.
     this.canvasOrigin = this.hostOrigin()
@@ -129,9 +171,11 @@ export class MapView {
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
-    // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers; the DM's outlines and
-    // previews go on top.
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.outlines, this.markers, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
+    // clear of Fog, so those Tokens show above the markers; then Pings, and the DM's outlines and previews on top.
+    const tokensClearOfFog = this.fog.clearOf(this.tokens.discs)
+    this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.pings.view, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -147,9 +191,16 @@ export class MapView {
     // arrive, so the drag ends there: a dragged Effect Marker goes back to how players saw it, as with Esc.
     const signal = this.listeners.signal
     window.addEventListener('blur', () => this.pointerLost(), { signal })
+    for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, (e) => e.key === 'Shift' && this.shiftChanged(type === 'keydown'), { signal })
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.pointerLost(), { signal })
     this.app.canvas.addEventListener('lostpointercapture', () => this.pointerLost(), { signal })
-    this.app.ticker.add((t) => this.fog.tick(t.deltaMS))
+    this.app.ticker.add((t) => {
+      this.fog.tick(t.deltaMS)
+      this.tokens.tick(t.deltaMS)
+      // One more frame after the last Ping ends clears it away.
+      if (this.pings.running(Date.now()) || window.__dmPingsDrawn?.length) this.drawPings()
+    })
+    window.__tokenLayer = this.tokens
     this.ready = true
     this.app.canvas.style.setProperty('cursor', this.tool.cursor)
     this.redraw()
@@ -158,6 +209,7 @@ export class MapView {
   destroy() {
     this.resizeObserver?.disconnect()
     this.listeners.abort()
+    this.readout.remove()
     this.tool.cancel()
     this.destroyed = true
     for (const region of this.highlightRegions.values()) region.destroy()
@@ -171,6 +223,26 @@ export class MapView {
     this.model = model
     this.tool.modelChanged?.()
     this.redraw()
+    this.drawPings()
+  }
+
+  /**
+   * Draws the Pings at the clock time, each on its Token where it is now or its point, sized like a Medium Token. One
+   * players cannot see is drawn grey.
+   */
+  private drawPings() {
+    if (!this.ready) return
+    const model = this.model
+    const now = Date.now()
+    const tokens = new Map((model?.tokens ?? []).map((t) => [t.id, t]))
+    const shown = (model?.map ? model.pings : []).flatMap((p): DrawnPing[] => {
+      const hidden = !p.seenByPlayers
+      if ('point' in p.target) return [{ id: p.id, centre: p.target.point, radius: model!.calibration.pixelsPerSquare / 2, startedAt: p.startedAt, hidden }]
+      const token = tokens.get(p.target.tokenId)
+      return token ? [{ id: p.id, centre: token.centre, radius: token.diameterPx / 2, startedAt: p.startedAt, hidden }] : []
+    })
+    this.pings.draw(shown, now)
+    window.__dmPingsDrawn = shown.filter((p) => now - p.startedAt < PING_MS).map((p) => ({ id: p.id, hidden: !!p.hidden }))
   }
 
   /**
@@ -212,10 +284,27 @@ export class MapView {
     this.drawOverlays()
   }
 
+  /** The Fog brush's radius in feet (ADR-0030). */
+  setFogBrushFt(ft: number) {
+    this.fogBrushFt = ft
+    this.drawOverlays()
+  }
+
   /** What the Place Area tool places; null when nothing is picked. */
   setPlacingEffect(placing: PlacingEffect | null) {
     this.placingEffect = placing
     this.drawOverlays()
+  }
+
+  /** The Fog Edge being dragged out in its menu, shown instead of the Map's own; null: none. */
+  setFogEdgePreview(edge: FogEdge | null) {
+    this.fogEdgePreview = edge
+    this.drawFogEdge()
+  }
+
+  private drawFogEdge() {
+    const edge = this.fogEdgePreview ?? this.model?.fogEdge
+    if (this.ready && edge) this.fog.setFogEdge(edge)
   }
 
   setSelection(selection: Selection) {
@@ -236,6 +325,13 @@ export class MapView {
     const finished = this.tool.finish?.() ?? false
     if (finished) this.drawOverlays()
     return finished
+  }
+
+  /** Ctrl+Z: the Tool takes back the last step of what it is drawing (a Path's waypoint). Returns whether it did. */
+  undoDraft(): boolean {
+    const taken = this.tool.undoDraft?.() ?? false
+    if (taken) this.drawOverlays()
+    return taken
   }
 
   /** Right-click or Backspace: the Tool takes back the last thing clicked out, such as a Polygon corner. */
@@ -264,11 +360,37 @@ export class MapView {
     this.canvasOrigin = origin
     this.app.resize()
     this.drawOverlays()
+    this.viewChanged()
   }
 
-  /** The Map point at the centre of the DM's view. */
-  viewCentre(): Point {
-    return this.world.toLocal({ x: this.app.screen.width / 2, y: this.app.screen.height / 2 })
+  /** Map points to points on the Map's host element and back, and the zoom, for the Note Pins drawn in HTML over the Map (#317). */
+  toScreen(p: Point): Point {
+    const { x, y } = this.world.toGlobal(p)
+    return { x, y }
+  }
+  toMap(p: Point): Point {
+    const { x, y } = this.world.toLocal(p)
+    return { x, y }
+  }
+  get zoom(): number {
+    return this.world.scale.x
+  }
+  /** Calls `listener` after each pan, zoom or host resize; returns its removal. */
+  onViewChange(listener: () => void): () => void {
+    this.viewListeners.add(listener)
+    return () => this.viewListeners.delete(listener)
+  }
+  private viewChanged() {
+    for (const listener of this.viewListeners) listener()
+  }
+
+  /** The arrow keys with nothing selected: moves the DM's view `by` Squares (Calibration's Squares at the current zoom). */
+  panBySquares(by: SquarePosition) {
+    if (!this.model?.map || !this.ready) return
+    const step = this.model.calibration.pixelsPerSquare * this.world.scale.x
+    this.world.position.set(this.world.position.x - by.col * step, this.world.position.y - by.row * step)
+    this.drawOverlays()
+    this.viewChanged()
   }
 
   fitMap() {
@@ -277,7 +399,9 @@ export class MapView {
     const zoom = Math.min(this.app.screen.width / map.width, this.app.screen.height / map.height) * 0.95
     this.world.scale.set(zoom)
     this.world.position.set((this.app.screen.width - map.width * zoom) / 2 - map.x * zoom, (this.app.screen.height - map.height * zoom) / 2 - map.y * zoom)
+    this.tokens.zoomed()
     this.drawOverlays()
+    this.viewChanged()
   }
 
   // ------------------------------------------------------------ drawing
@@ -293,6 +417,8 @@ export class MapView {
       this.growExtent()
       this.fog.setSquareSize(calibration.pixelsPerSquare)
       this.fog.update(this.model.areas.map((a) => ({ id: a.id, fogged: !a.revealed, inverse: a.inverse, polygons: a.shapes.map((s) => s.points) })))
+      this.drawClearings()
+      this.drawFogEdge()
       this.grid.visible = this.model.gridOverlay.dm || !!this.tool.showsGrid
       drawGrid(this.grid, calibration, map, 0xffffff, 0.3)
       this.fog.setBackdrop(this.model.backdrop.colour, this.grid.visible ? { calibration, colour: 0xffffff, alpha: 0.3 } : null)
@@ -304,7 +430,10 @@ export class MapView {
     }
     this.drawInverseHighlights()
     // Tokens players cannot see (hidden from them, or under Fog) are faded.
-    this.tokens.draw(map ? this.model.tokens.map((t) => ({ ...t, faded: !t.visibleToPlayers })) : [])
+    this.tokens.draw(map ? this.model.tokens.map((t) => ({ ...t, faded: !t.visibleToPlayers })) : [], 0, {
+      square: calibration.pixelsPerSquare,
+      size: this.model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default,
+    })
     this.drawMarkerLayer(true)
     this.drawOverlays()
   }
@@ -365,9 +494,21 @@ export class MapView {
   }
 
   /** Lines whose width stays constant on screen, so they are redrawn when zooming. */
+  /** The open Map's Clearings, with the Fog tool's stroke being drawn as if let go now (ADR-0030). */
+  private drawClearings() {
+    const clearings = this.model?.clearings ?? []
+    const draft = this.model?.map ? this.tool.draftClearing?.() : null
+    // Pointer moves without a stroke being drawn change nothing, so they skip comparing every stroke.
+    if (!draft && !this.drewDraft && clearings === this.drawnClearings) return
+    this.drawnClearings = clearings
+    this.drewDraft = !!draft
+    this.fog.setClearings(draft ? [...clearings, draft] : clearings)
+  }
+
   private drawOverlays() {
     if (!this.ready || !this.model) return
     this.growExtent()
+    this.drawClearings()
     const px = 1 / this.world.scale.x
     const { areas, viewport } = this.model
 
@@ -392,6 +533,15 @@ export class MapView {
     const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
     if (token) this.outlines.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: SELECTED_COLOUR, width: 3 * px })
 
+    // Each unsent Path (ADR-0026): a dashed line with a dot at each waypoint.
+    for (const t of this.model.tokens) {
+      if (!t.path) continue
+      for (const [a, b] of dashSegments(t.path, 10 * px, 6 * px, false)) this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)
+      this.outlines.stroke({ color: PATH_COLOUR, width: 2 * px })
+      for (const p of t.path.slice(1)) this.outlines.circle(p.x, p.y, 4 * px)
+      this.outlines.fill(PATH_COLOUR)
+    }
+
     // The Player Viewport, with the edge that is the top of the glass drawn thicker; amber when not at Table Scale.
     const r = viewport.mapRect
     const zoomed = !isTableScale(viewport.zoom)
@@ -413,6 +563,43 @@ export class MapView {
       : `Player Viewport · top of glass = thick edge`
 
     this.drawPreview(px)
+    this.drawReadout()
+  }
+
+  /**
+   * The movement readout (ADR-0026) above the Token being dragged or given a Path, else the one selected Token: its
+   * speeds, and how far it moves.
+   */
+  private drawReadout() {
+    const model = this.model
+    const moving = model?.map ? (this.tool.movingToken?.() ?? null) : null
+    const ids = selectedTokenIds(this.selection)
+    const id = moving?.tokenId ?? (ids.length === 1 ? ids[0] : null)
+    const token = model?.map && id ? model.tokens.find((t) => t.id === id) : undefined
+    const readout = token && movementReadout(token, moving?.points ?? null, model!.calibration)
+    this.readout.hidden = !readout
+    if (!token || !readout) return
+    const top = this.world.toGlobal({ x: token.centre.x, y: token.centre.y - token.diameterPx / 2 })
+    this.readout.style.left = `${top.x}px`
+    this.readout.style.top = `${top.y - 8}px`
+    this.readout.replaceChildren()
+    if (readout.speeds.length) {
+      const line = document.createElement('div')
+      readout.speeds.forEach((s, i) => {
+        if (i > 0) line.append(' · ')
+        const span = document.createElement('span')
+        span.className = `speed ${s.level}`
+        span.textContent = s.text
+        line.append(span)
+      })
+      this.readout.append(line)
+    }
+    if (readout.moved) {
+      const line = document.createElement('div')
+      line.className = 'moved'
+      line.textContent = readout.moved
+      this.readout.append(line)
+    }
   }
 
   /** What the active Tool previews, drawn at a constant size on screen. */
@@ -421,17 +608,19 @@ export class MapView {
     const preview = this.model?.map ? this.tool.preview() : null
     this.dragLabel.visible = !!preview?.label
     if (!preview) return
+    const colour = preview.fogBack ? FOG_BACK_COLOUR : TOOL_COLOUR
     for (const line of preview.lines) {
       const [first, ...rest] = line.points
       if (!first) continue
       if (line.radius !== undefined) d.circle(first.x, first.y, line.radius)
+      else if (line.dashed) for (const [a, b] of dashSegments(line.points, 10 * px, 6 * px, false)) d.moveTo(a.x, a.y).lineTo(b.x, b.y)
       else if (line.closed) d.poly(line.points.flatMap((p) => [p.x, p.y]))
       else {
         d.moveTo(first.x, first.y)
         for (const p of rest) d.lineTo(p.x, p.y)
       }
-      if (line.fill) d.fill({ color: TOOL_COLOUR, alpha: 0.2 })
-      d.stroke({ color: TOOL_COLOUR, width: 2 * px })
+      if (line.fill) d.fill({ color: colour, alpha: 0.2 })
+      d.stroke({ color: colour, width: 2 * px })
     }
     for (const { at, radius, style } of preview.dots) {
       d.circle(at.x, at.y, radius * px)
@@ -455,14 +644,25 @@ export class MapView {
 
   private input(e: FederatedPointerEvent) {
     const p = this.world.toLocal(e.global)
-    return { map: { x: p.x, y: p.y }, screen: { x: e.global.x, y: e.global.y }, shift: e.shiftKey }
+    return { map: { x: p.x, y: p.y }, screen: { x: e.global.x, y: e.global.y }, shift: e.shiftKey, alt: e.altKey }
+  }
+
+  /** A canvas point as a page point. */
+  private pagePoint(screen: Point): Point {
+    const rect = this.app.canvas.getBoundingClientRect()
+    return { x: rect.left + screen.x, y: rect.top + screen.y }
   }
 
   private onPointerDown(e: FederatedPointerEvent) {
     if (!this.model?.map) return
     const input = this.input(e)
+    // Ctrl+click (Cmd+click on macOS) pings in any Tool, and does nothing else: no select, place or drag.
+    if (e.button === 0 && (e.ctrlKey || e.metaKey)) {
+      pingAt(this.toolContext, input.map)
+      return
+    }
     if (e.button === 0 && this.tool.press(input)) this.held = true
-    else this.pan = { startScreen: input.screen, startPos: { x: this.world.position.x, y: this.world.position.y }, click: e.button === 0 ? 'primary' : e.button === 2 ? 'secondary' : null, shift: e.shiftKey, mapPoint: input.map }
+    else this.pan = { startScreen: input.screen, startPos: { x: this.world.position.x, y: this.world.position.y }, click: e.button === 0 ? 'primary' : e.button === 2 ? 'secondary' : null, shift: e.shiftKey, alt: e.altKey, mapPoint: input.map }
     this.drawMarkerLayer()
     this.drawOverlays()
   }
@@ -470,12 +670,16 @@ export class MapView {
   private onPointerMove(e: FederatedPointerEvent) {
     if (!this.model?.map) return
     const input = this.input(e)
+    this.lastInput = input
     const pan = this.pan
     if (pan) {
       const dx = input.screen.x - pan.startScreen.x
       const dy = input.screen.y - pan.startScreen.y
       if (pastDragThreshold(pan.startScreen, input.screen)) pan.click = null
-      if (!pan.click) this.world.position.set(pan.startPos.x + dx, pan.startPos.y + dy)
+      if (!pan.click) {
+        this.world.position.set(pan.startPos.x + dx, pan.startPos.y + dy)
+        this.viewChanged()
+      }
     }
     this.tool.move(input)
     this.drawMarkerLayer()
@@ -487,12 +691,22 @@ export class MapView {
     this.pan = null
     if (!this.model?.map) return
     const input = this.input(e)
-    if (pan?.click === 'primary') this.tool.click?.({ ...input, map: pan.mapPoint, shift: pan.shift || e.shiftKey })
-    else if (pan?.click === 'secondary') this.takeBack()
+    if (pan?.click === 'primary') this.tool.click?.({ ...input, map: pan.mapPoint, shift: pan.shift || e.shiftKey, alt: pan.alt || e.altKey })
+    else if (pan?.click === 'secondary') {
+      if (!this.takeBack()) this.tool.contextMenu?.({ ...input, map: pan.mapPoint, screen: pan.startScreen })
+    }
     else if (this.held) {
       this.held = false
       this.tool.release(input)
     }
+    this.drawOverlays()
+  }
+
+  /** Shift pressed or let go: the Tool sees it as a move where the pointer is, e.g. the Fog tool's outline colour. */
+  private shiftChanged(shift: boolean) {
+    if (!this.model?.map || !this.lastInput || this.lastInput.shift === shift) return
+    this.lastInput = { ...this.lastInput, shift }
+    this.tool.move(this.lastInput)
     this.drawOverlays()
   }
 
@@ -508,7 +722,8 @@ export class MapView {
   }
 
   private onDoubleClick(e: MouseEvent) {
-    if (!this.model?.map || e.button !== 0) return
+    // Two quick Ctrl+clicks are two Pings, not a double-click for the Tool.
+    if (!this.model?.map || e.button !== 0 || e.ctrlKey || e.metaKey) return
     const rect = this.app.canvas.getBoundingClientRect()
     this.tool.doubleClick?.(this.world.toLocal({ x: e.clientX - rect.left, y: e.clientY - rect.top }))
     this.drawOverlays()
@@ -524,6 +739,8 @@ export class MapView {
     const zoom = Math.min(8, Math.max(0.02, this.world.scale.x * Math.exp(-e.deltaY * 0.0015)))
     this.world.scale.set(zoom)
     this.world.position.set(screen.x - before.x * zoom, screen.y - before.y * zoom)
+    this.tokens.zoomed()
     this.drawOverlays()
+    this.viewChanged()
   }
 }

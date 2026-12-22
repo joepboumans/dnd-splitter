@@ -1,15 +1,23 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import type { LibraryCommand } from '../shared/api'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import {
+  addFromProject,
+  type ClashChoice,
+  type LibraryClash,
+  type ProjectLibraryItems,
+  projectIntake,
   addSpell,
   addStatBlocks,
   type AddedStatBlocks,
   deleteSpell,
   deleteStatBlock,
   DUPLICATE_REASONS,
+  type ImportOutcome,
   duplicateStatBlock,
   emptyLibraryJson,
   imageNeedsPreparing,
+  importSpells,
   importStatBlocks,
   isImageUrl,
   LIBRARY_FILE,
@@ -22,16 +30,42 @@ import {
   type StatBlock,
 } from '../core/library'
 import { addFeatureTemplate, deleteFeatureTemplate, readFeatureTemplates, updateFeatureTemplate } from '../core/libraryFeatureTemplates'
+import { addLairActions, deleteLairActions, readLairActions, updateLairActions } from '../core/libraryLairActions'
+import {
+  addCustomCondition,
+  conditionIconsInUse,
+  deleteCustomCondition,
+  mergeCustomConditions,
+  readCustomConditions,
+  readFiveEIcons,
+  setCustomConditionIcon,
+  setFiveEIcon,
+  updateCustomCondition,
+} from '../core/libraryCustomConditions'
+import { CONDITION_ICONS_DIR, conditionIconId, conditionIconTargets, type ConditionIconTarget, type CustomCondition } from '../core/conditions'
+import { isWebp } from '../core/imageInfo'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
-import { downloadOpen5eCreatures, type FetchImpl, listOpen5eDocuments, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
-import type { LibraryView } from '../shared/api'
+import { downloadOpen5e, type FetchImpl, listOpen5eDocuments, type Open5eContent, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
+import type { LibraryIntakeClash, LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
+
+/** Numbers the clashes of every open, so a choice for an earlier open's clash never lands on a later one's. */
+let clashCount = 0
 
 /** Downloads give up after this long, so a dead server never hangs a Reload. */
 const DOWNLOAD_TIMEOUT_MS = 15_000
 /** Larger downloads are refused: a Token Image ends up at 512 px anyway (ADR-0012). */
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
+
+/**
+ * Reads a picked PNG, WebP or JPEG to upload as a Condition Icon, before the DM Screen crops and shrinks it to 128 px
+ * WebP (as Token Images, ADR-0012). Sources over 25 MB are refused unread.
+ */
+export function readConditionIconSource(path: string): Uint8Array {
+  if (statSync(path).size > MAX_SOURCE_BYTES) throw new Error(`${basename(path)} is over 25 MB`)
+  return new Uint8Array(readFileSync(path))
+}
 
 /** Makes `folder` a Library: creates it and an empty `library.json` (or `seed`) when they are missing. */
 export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJson()) {
@@ -40,7 +74,7 @@ export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJ
   if (!existsSync(file)) writeFileAtomic(file, new TextEncoder().encode(seed))
 }
 
-/** The Library folder on disk (ADR-0011): `library.json` plus `images/`. */
+/** The Library folder on disk (ADR-0011): `library.json` plus `images/` and `condition-icons/` (ADR-0032). */
 export class LibraryStore {
   constructor(
     readonly folder: string,
@@ -75,6 +109,9 @@ export class LibraryStore {
       spells: parsed.spells,
       spellErrors: parsed.spellErrors,
       ...featureTemplatesView(json),
+      customConditions: readCustomConditions(json),
+      fiveEIcons: readFiveEIcons(json),
+      ...lairActionsView(json),
     }
   }
 
@@ -109,7 +146,7 @@ export class LibraryStore {
     try {
       response = await this.fetchImpl(image, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
     } catch (error) {
-      throw new Error(`Could not download ${image}: ${(error as Error).message}`)
+      throw new Error(`Could not download ${image}: ${(error as Error).message}`, { cause: error })
     }
     if (!response.ok) throw new Error(`Could not download ${image}: ${response.status} ${response.statusText}`.trim())
     const length = Number(response.headers.get('content-length') ?? 0)
@@ -156,6 +193,65 @@ export class LibraryStore {
   private imageField(statBlockId: string): string | undefined {
     const parsed = parseLibrary(this.readJson())
     return parsed.ok ? parsed.statBlocks.find((s) => s.id === statBlockId)?.image : undefined
+  }
+
+  /**
+   * Makes one Library edit from the DM Screen (see `LibraryCommand`), written at once. Returns the id of the Stat
+   * Block, Spell or Lair Actions it made or changed, else null. Throws, writing nothing, on an edit it refuses.
+   */
+  apply(command: LibraryCommand): string | null {
+    // `?.`: the DM Screen is a renderer, so its message is checked here, not trusted.
+    switch (command?.type) {
+      case 'createStatBlock': {
+        const { added, rejected } = this.addStatBlocks([command.statBlock])
+        if (!added.length) throw new Error(rejected[0]?.message ?? 'The Stat Block was not added')
+        return added[0].id
+      }
+      case 'updateStatBlock':
+        this.updateStatBlock(command.statBlockId, command.statBlock)
+        return command.statBlockId
+      case 'duplicateStatBlock':
+        return this.duplicateStatBlock(command.statBlockId)
+      case 'deleteStatBlock':
+        this.deleteStatBlock(command.statBlockId)
+        return null
+      case 'createSpell':
+        return this.addSpell(command.spell)
+      case 'updateSpell':
+        this.updateSpell(command.spellId, command.spell)
+        return command.spellId
+      case 'deleteSpell':
+        this.deleteSpell(command.spellId)
+        return null
+      case 'createLairActions':
+        return this.addLairActions(command.lairActions)
+      case 'updateLairActions':
+        this.updateLairActions(command.id, command.lairActions)
+        return command.id
+      case 'deleteLairActions':
+        this.deleteLairActions(command.id)
+        return null
+      case 'saveFeatureTemplate':
+        this.saveFeatureTemplate(command.index, command.entry)
+        return null
+      case 'deleteFeatureTemplate':
+        this.deleteFeatureTemplate(command.index)
+        return null
+      case 'addCustomCondition':
+        this.addCustomCondition(command.entry)
+        return null
+      case 'updateCustomCondition':
+        this.updateCustomCondition(command.name, command.description)
+        return null
+      case 'deleteCustomCondition':
+        this.deleteCustomCondition(command.name)
+        return null
+      case 'setConditionIcon':
+        this.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
+        return null
+      default:
+        throw new Error(`Unknown Library edit: ${String((command as { type?: unknown } | null)?.type)}`)
+    }
   }
 
   /**
@@ -211,6 +307,23 @@ export class LibraryStore {
     this.writeJson(deleteSpell(this.readJson(), spellId))
   }
 
+  /** Adds Lair Actions (ADR-0031) and returns their id; throws, writing nothing, when they are invalid. */
+  addLairActions(fields: unknown): string {
+    const { json, id } = addLairActions(this.readJson(), fields)
+    this.writeJson(json)
+    return id
+  }
+
+  /** Replaces Lair Actions with edited ones, keeping the id and unknown fields; throws, writing nothing, when invalid. */
+  updateLairActions(id: string, edited: unknown) {
+    this.writeJson(updateLairActions(this.readJson(), id, edited))
+  }
+
+  /** Removes Lair Actions; Projects they were added to keep their own copy. */
+  deleteLairActions(id: string) {
+    this.writeJson(deleteLairActions(this.readJson(), id))
+  }
+
   /** Adds a Feature Template (ADR-0019), or replaces the one at `index`; throws, writing nothing, when it is invalid. */
   saveFeatureTemplate(index: number | null, fields: unknown) {
     const json = this.readJson()
@@ -220,6 +333,144 @@ export class LibraryStore {
   /** Removes a Feature Template; monsters that used it keep their own copy. */
   deleteFeatureTemplate(index: number) {
     this.writeJson(deleteFeatureTemplate(this.readJson(), index))
+  }
+
+  /** Saves a new Custom Condition (ADR-0025); throws, writing nothing, when it has no name or the name is taken. */
+  addCustomCondition(entry: unknown) {
+    this.writeJson(addCustomCondition(this.readJson(), entry as CustomCondition))
+  }
+
+  /** Sets a Custom Condition's description; an empty one takes it off. */
+  updateCustomCondition(name: string, description: string) {
+    this.writeJson(updateCustomCondition(this.readJson(), String(name), String(description ?? '')))
+  }
+
+  /** Takes a Custom Condition off the list; chips already placed keep their Project's copy. */
+  deleteCustomCondition(name: string) {
+    this.writeJson(deleteCustomCondition(this.readJson(), String(name)))
+    this.dropUnusedConditionIcons()
+  }
+
+  /** The clashes the last opened Project left for the Resolve duplicates window, by id, with their Token Images. */
+  private clashes = new Map<string, { clash: LibraryClash; image: Uint8Array | null }>()
+
+  /**
+   * On opening a Project (ADR-0025, ADR-0032, ADR-0036): adds, writing `library.json` once and only when something is
+   * new, its Custom Conditions whose names the Library lacks with their icons (a name already there keeps the Library's
+   * description and icon, and takes the Project's icon only when it has none), and its Stat Blocks and lair actions the
+   * Library lacks, Token Images copied into `images/`. Returns how many Stat Blocks and lair action lists went in and
+   * the clashes, each with an id and both images, held here until `resolveClashes`; they replace any held before.
+   * `images` gives the Project's Token Images and Condition Icons.
+   */
+  takeInProject(
+    project: ProjectLibraryItems,
+    images: { tokenImage: (imageId: string) => Uint8Array | null; conditionIcon?: (icon: string) => Uint8Array | null },
+  ): { statBlocks: number; lairActions: number; clashes: LibraryIntakeClash[] } {
+    const before = this.readJson()
+    const iconOf = (icon: string) => images.conditionIcon?.(icon) ?? null
+    const json = mergeCustomConditions(before, project.customConditions, (icon) => isWebp(iconOf(icon) ?? new Uint8Array()))
+    const tokenImages = new Map<string, Uint8Array>()
+    const statBlocks = project.statBlocks.map(({ statBlock, imageId }) => {
+      // A Project file is not trusted: only a Token Image's bytes give the Library item an image.
+      const { image: _ignored, ...rest } = statBlock as StatBlock
+      const bytes = imageId ? images.tokenImage(imageId) : null
+      if (!bytes || !isWebp(bytes)) return rest as StatBlock
+      const image = preparedImagePath(imageId!)
+      tokenImages.set(image, bytes)
+      return { ...rest, image } as StatBlock
+    })
+    const { add, clashes } = projectIntake(json, project.projectName, { statBlocks, lairActions: project.lairActions })
+    this.clashes = new Map(clashes.map((clash) => [`clash-${++clashCount}`, { clash, image: (clash.kind === 'statBlock' && clash.project.image && tokenImages.get(clash.project.image)) || null }]))
+    const held = [...this.clashes].map(([id, { clash, image }]): LibraryIntakeClash => {
+      const libraryImage = clash.kind === 'statBlock' ? this.localImage(clash.library.image) : null
+      return { ...clash, id, ...(libraryImage ? { libraryImage } : {}), ...(image ? { projectImage: image } : {}) }
+    })
+    const nothingNew = !add.statBlocks.length && !add.lairActions.length
+    if (nothingNew && json === before) return { statBlocks: 0, lairActions: 0, clashes: held }
+    for (const s of add.statBlocks) if (s.image) this.writeTokenImage(s.image, tokenImages.get(s.image)!)
+    const had = conditionIconsInUse(before)
+    for (const icon of conditionIconsInUse(json)) if (!had.has(icon)) this.writeConditionIcon(iconOf(icon)!)
+    const { json: after, added } = nothingNew ? { json, added: 0 } : addFromProject(json, add)
+    this.writeJson(after)
+    return { statBlocks: added - add.lairActions.length, lairActions: add.lairActions.length, clashes: held }
+  }
+
+  /**
+   * Applies the DM's choice for held clashes, by id (Keep both, Skip or Replace the Library's), writing `library.json`
+   * once; returns how many went in. Ids it does not hold, such as those of an earlier open, are ignored. A replaced
+   * Stat Block's image file is kept.
+   */
+  resolveClashes(choices: Record<string, ClashChoice>): number {
+    if (!choices || typeof choices !== 'object') throw new Error('No duplicates to resolve')
+    const picked = [...this.clashes].filter(([id]) => Object.hasOwn(choices, id))
+    if (!picked.every(([id]) => ['keepBoth', 'skip', 'replace'].includes(choices[id]!))) throw new Error('Unknown choice for a duplicate')
+    if (!picked.length) return 0
+    for (const [id, { clash, image }] of picked) {
+      this.clashes.delete(id)
+      if (choices[id] !== 'skip' && clash.kind === 'statBlock' && image && clash.project.image) this.writeTokenImage(clash.project.image, image)
+    }
+    const { json, added } = addFromProject(
+      this.readJson(),
+      { statBlocks: [], lairActions: [] },
+      picked.map(([id, { clash }]) => ({ clash, choice: choices[id]! })),
+    )
+    this.writeJson(json)
+    return added
+  }
+
+  /** The bytes of a Library image file, or null when it is a web URL, missing or outside the folder. */
+  private localImage(image: string | undefined): Uint8Array | null {
+    if (!image || isImageUrl(image) || !this.localExists(image)) return null
+    return new Uint8Array(readFileSync(this.inside(image)))
+  }
+
+  /** Copies a Project's Token Image into `images/` under its content id, unless it is there already. */
+  private writeTokenImage(path: string, webp: Uint8Array) {
+    mkdirSync(join(this.folder, LIBRARY_IMAGES_DIR), { recursive: true })
+    const full = this.inside(path)
+    if (!existsSync(full)) writeFileAtomic(full, webp)
+  }
+
+  /**
+   * Uploads `webp` (128 px, already prepared) as a Custom Condition's icon or in place of a 5e condition's built-in one,
+   * or with null takes it off ("Back to built-in"). An image nothing uses any more is deleted.
+   */
+  setConditionIcon(target: ConditionIconTarget, webp: Uint8Array | null) {
+    if (webp && !isWebp(webp)) throw new Error('A Condition Icon must be WebP')
+    const icon = webp ? conditionIconId(webp) : null
+    const json = target.kind === 'custom' ? setCustomConditionIcon(this.readJson(), String(target.name), icon) : setFiveEIcon(this.readJson(), target.condition, icon)
+    if (webp) this.writeConditionIcon(webp)
+    this.writeJson(json)
+    this.dropUnusedConditionIcons()
+  }
+
+  /** Every uploaded icon the Library names, with its image, for the Session to draw (ADR-0032). Missing files are skipped. */
+  conditionIcons(): { target: ConditionIconTarget; image: Uint8Array }[] {
+    const json = this.readJson()
+    return conditionIconTargets(readCustomConditions(json), readFiveEIcons(json)).flatMap(({ target, icon }) => {
+      const path = this.conditionIconPath(icon)
+      return existsSync(path) ? [{ target, image: new Uint8Array(readFileSync(path)) }] : []
+    })
+  }
+
+  private conditionIconPath(icon: string): string {
+    return this.inside(`${CONDITION_ICONS_DIR}/${icon}.webp`)
+  }
+
+  private writeConditionIcon(webp: Uint8Array) {
+    mkdirSync(this.inside(CONDITION_ICONS_DIR), { recursive: true })
+    const path = this.conditionIconPath(conditionIconId(webp))
+    if (!existsSync(path)) writeFileAtomic(path, webp)
+  }
+
+  /** Deletes the icon images in `condition-icons/` that no Custom Condition or 5e replacement names. */
+  private dropUnusedConditionIcons() {
+    const dir = this.inside(CONDITION_ICONS_DIR)
+    if (!existsSync(dir)) return
+    const used = conditionIconsInUse(this.readJson())
+    for (const file of readdirSync(dir)) {
+      if (file.endsWith('.webp') && !used.has(file.slice(0, -'.webp'.length))) rmSync(join(dir, file), { force: true })
+    }
   }
 
   /**
@@ -261,7 +512,7 @@ export class LibraryStore {
   /** The documents the last listing gave, by key: an import takes only a key, and its source comes from here. */
   private open5eListed = new Map<string, Open5eDocument>()
 
-  /** Every Open5e document that holds creatures, for the "From Open5e…" dialog (ADR-0021). */
+  /** Every Open5e document that holds creatures or spells, for the "From Open5e…" dialog (ADR-0021, ADR-0028). */
   async open5eDocuments(): Promise<Open5eDocument[]> {
     const documents = await listOpen5eDocuments(this.fetchImpl)
     this.open5eListed = new Map(documents.map((d) => [d.key, d]))
@@ -269,26 +520,33 @@ export class LibraryStore {
   }
 
   /**
-   * Downloads every creature of an Open5e document and imports them as a file import would, each with the document's
-   * source (ADR-0021). Only a document the last listing gave can be imported, and its source is the one worked out
-   * then, so nothing but the key comes from the renderer. The Library is written once, after the last page: a failed
-   * page or a cancel (through `signal`) throws and leaves it as it was, so a document is never half imported.
+   * Downloads every creature of an Open5e document, or every spell (ADR-0028), and imports them as a file import would,
+   * each with the document's source (ADR-0021). Only a document the last listing gave can be imported, and its source
+   * is the one worked out then, so nothing but the key comes from the renderer. The Library is written once, after the
+   * last page: a failed page or a cancel (through `signal`) throws and leaves it as it was, so a document is never half
+   * imported.
    */
-  async importOpen5eDocument(documentKey: string, options: Open5eDownloadOptions = {}): Promise<ImportReport> {
+  async importOpen5eDocument(documentKey: string, options: Open5eDownloadOptions = {}, content: Open5eContent = 'creatures'): Promise<ImportReport> {
     const listed = typeof documentKey === 'string' ? this.open5eListed.get(documentKey) : undefined
     if (!listed) throw new Error(`"${String(documentKey)}" is not one Open5e listed; list the documents again`)
-    const records = await downloadOpen5eCreatures(this.fetchImpl, listed.key, options)
+    const records = await downloadOpen5e(this.fetchImpl, content === 'spells' ? 'spells' : 'creatures', listed.key, options)
     options.signal?.throwIfAborted()
-    const entries = importOpen5eRecords(records).map((entry) => (entry.statBlock ? { ...entry, statBlock: { ...entry.statBlock, source: listed.source } } : entry))
+    const source = listed.source
+    const entries = importOpen5eRecords(records).map((entry) =>
+      entry.statBlock ? { ...entry, statBlock: { ...entry.statBlock, source } } : entry.spell ? { ...entry, spell: { ...entry.spell, source } } : entry,
+    )
     return this.importConverted(entries)
   }
 
-  /** The Library, or only the Stat Blocks with the given ids, as a file in an outside format. */
+  /**
+   * The whole Library, Stat Blocks and Spells (ADR-0028), as a file in an outside format; or only the Stat Blocks with
+   * the given ids, when the DM chose which to export.
+   */
   exportFile(converter: LibraryConverter, ids?: string[]): ConverterExport {
     const parsed = parseLibrary(this.readJson())
     if (!parsed.ok) throw new Error(parsed.error)
-    const chosen = ids ? parsed.statBlocks.filter((s) => ids.includes(s.id)) : parsed.statBlocks
-    return converter.exportFile(chosen)
+    if (ids) return converter.exportFile(parsed.statBlocks.filter((s) => ids.includes(s.id)))
+    return converter.exportFile(parsed.statBlocks, parsed.spells)
   }
 
   /** A ready Token Image's bytes, for showing it on the DM Screen. */
@@ -311,35 +569,43 @@ export function readPickedFile(path: string): PickedFile {
   }
 }
 
-/** `importConverted` without the write: the Library's text after adding the entries, and the per-entry report. */
+/**
+ * `importConverted` without the write: the Library's text after adding the entries, Stat Blocks under the duplicate
+ * rule (ADR-0020) and Spells under the same-name rule (ADR-0028), and the per-entry report.
+ */
 function addConverted(before: string, entries: ConvertedEntry[]): { json: string; report: ImportReport } {
-  const imported = entries.filter((e) => e.statBlock)
+  const statBlocks = entries.filter((e): e is Extract<ConvertedEntry, { statBlock: StatBlock }> => e.statBlock !== undefined)
+  const spells = entries.filter((e): e is Extract<ConvertedEntry, { spell: object }> => e.spell !== undefined)
   // The converter's id is made from the entry's name; leaving it out lets the Library make it from the final name,
   // so a copy gets "goblin-copy" rather than keeping a free "goblin" next to the DM's own Goblin with another id.
-  const { json, outcomes } = importStatBlocks(
+  const withStatBlocks = importStatBlocks(
     before,
-    imported.map((e) => withoutId(e.statBlock!)),
+    statBlocks.map((e) => withoutId(e.statBlock)),
+  )
+  const withSpells = importSpells(
+    withStatBlocks.json,
+    spells.map((e) => e.spell),
   )
   const report: ImportReport = { added: [], skipped: [] }
-  for (const entry of entries) if (!entry.statBlock) report.skipped.push({ index: entry.index, label: entry.label, reason: entry.skipped ?? 'Skipped' })
-  imported.forEach((entry, i) => {
-    const outcome = outcomes[i]!
-    if (outcome.kind === 'added') report.added.push({ index: entry.index, label: entry.label, id: outcome.id, name: outcome.name, notes: entry.notes })
-    else if (outcome.kind === 'rejected') report.skipped.push({ index: entry.index, label: entry.label, reason: outcome.message })
-    else report.skipped.push({ index: entry.index, label: entry.label, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
-  })
+  // The report names only a Spell's kind; a Stat Block's is left out.
+  const kindOf = (entry: ConvertedEntry) => (entry.kind === 'spell' ? { kind: entry.kind } : {})
+  for (const entry of entries) if (entry.skipped !== undefined) report.skipped.push({ index: entry.index, label: entry.label, ...kindOf(entry), reason: entry.skipped })
+  const record = (entry: ConvertedEntry, outcome: ImportOutcome) => {
+    const base = { index: entry.index, label: entry.label, ...kindOf(entry) }
+    if (outcome.kind === 'added') report.added.push({ ...base, id: outcome.id, name: outcome.name, notes: entry.notes })
+    else if (outcome.kind === 'rejected') report.skipped.push({ ...base, reason: outcome.message })
+    else report.skipped.push({ ...base, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
+  }
+  statBlocks.forEach((entry, i) => record(entry, withStatBlocks.outcomes[i]!))
+  spells.forEach((entry, i) => record(entry, withSpells.outcomes[i]!))
+  report.added.sort((a, b) => a.index - b.index)
   report.skipped.sort((a, b) => a.index - b.index)
-  return { json, report }
+  return { json: withSpells.json, report }
 }
 
 const withoutId = ({ id: _id, ...fields }: StatBlock) => fields
 
 const normaliseImagePath = (image: string) => image.replace(/\\/g, '/').replace(/^\.\//, '')
-
-function isWebp(bytes: Uint8Array): boolean {
-  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to))
-  return bytes.byteLength > 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP'
-}
 
 /** The lists of a Library view that has none, as when `library.json` cannot be read. */
 const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {
@@ -349,6 +615,16 @@ const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {
   spellErrors: [],
   featureTemplates: [],
   featureTemplateErrors: [],
+  customConditions: [],
+  fiveEIcons: {},
+  lairActions: [],
+  lairActionErrors: [],
+}
+
+/** The Library's own Lair Actions as the drawer shows them (ADR-0031). */
+function lairActionsView(json: string): Pick<LibraryView, 'lairActions' | 'lairActionErrors'> {
+  const { lairActions, errors } = readLairActions(json)
+  return { lairActions, lairActionErrors: errors }
 }
 
 /** The Library's own Feature Templates as the drawer shows them (ADR-0019). */

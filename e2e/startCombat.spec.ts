@@ -20,8 +20,8 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
 
     const screen = dm.getByRole('dialog', { name: 'Start combat' })
     const rows = screen.getByRole('list', { name: 'Combatants' })
-    await expect(rows.getByRole('checkbox')).toHaveCount(4)
-    for (const box of await rows.getByRole('checkbox').all()) await expect(box).toBeChecked()
+    await expect(rows.getByRole('button', { name: /takes part$/ })).toHaveCount(4)
+    for (const toggle of await rows.getByRole('button', { name: /takes part$/ }).all()) await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     // Monsters come pre-rolled (1-20 + 2); the PC's box is empty.
     expect(Number(await screen.getByRole('textbox', { name: 'Initiative of Goblin 1' }).inputValue())).toBeGreaterThanOrEqual(3)
     // The PC's box is empty and marked; Begin still works and says so.
@@ -38,7 +38,8 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
     expect(await names()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Aria'])
 
     // Goblin 3 sits this one out; Tab from Goblin 2's box skips its disabled one to Aria's.
-    await screen.getByRole('checkbox', { name: 'Goblin 3 takes part' }).uncheck()
+    await screen.getByRole('button', { name: 'Goblin 3 takes part' }).click()
+    await expect(screen.getByRole('button', { name: 'Goblin 3 takes part' })).toHaveAttribute('aria-pressed', 'false')
     await screen.getByRole('textbox', { name: 'Initiative of Goblin 2' }).focus()
     await dm.keyboard.press('Tab')
     await expect(screen.getByRole('textbox', { name: 'Initiative of Aria' })).toBeFocused()
@@ -51,7 +52,7 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
     await screen.getByRole('textbox', { name: 'New PC name' }).fill('Bram')
     await screen.getByRole('button', { name: 'Add PC' }).click()
     await expect(screen.getByRole('textbox', { name: 'Initiative of Bram' })).toBeFocused()
-    await expect(screen.getByRole('checkbox', { name: 'Bram takes part' })).toBeChecked()
+    await expect(screen.getByRole('button', { name: 'Bram takes part' })).toHaveAttribute('aria-pressed', 'true')
     expect(await names()).toEqual(['Aria', 'Goblin 1', 'Goblin 2', 'Goblin 3', 'Bram'])
 
     // Ctrl-click two names and G: one Group, one initiative box.
@@ -86,7 +87,7 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
     await expect(goblin4.getByText('new', { exact: true })).toHaveCount(0)
   }))
 
-test('with the Combat Tracker closed, Start combat is in the toolbar and Begin opens the tracker; Undo of End combat leaves it closed', () =>
+test('with the Combat Tracker closed, the Tool Rail\'s Combat Tracker button and T reopen it for Start combat; Undo of End combat leaves it closed', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -98,25 +99,33 @@ test('with the Combat Tracker closed, Start combat is in the toolbar and Begin o
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
     }, png)
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
-    const toolbarStart = dm.locator('header.toolbar').getByRole('button', { name: 'Start combat' })
-    await expect(toolbarStart).toHaveCount(0)
-    await tracker.getByRole('button', { name: 'Close the Combat Tracker' }).click()
+    const trackerButton = dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Combat Tracker', exact: true })
+    // Start combat lives only in the tracker's header (ADR-0033).
+    await expect(dm.getByRole('button', { name: 'Start combat' })).toHaveCount(1)
+    await expect(trackerButton).toHaveAttribute('aria-pressed', 'true')
+    await trackerButton.click()
+    await expect(tracker).toHaveCount(0)
+    await expect(trackerButton).toHaveAttribute('aria-pressed', 'false')
+    await dm.keyboard.press('t')
+    await expect(tracker).toBeVisible()
+    await dm.keyboard.press('t')
     await expect(tracker).toHaveCount(0)
 
-    await toolbarStart.click()
+    await trackerButton.click()
+    await tracker.getByRole('button', { name: 'Start combat' }).click()
     await dm.getByRole('dialog', { name: 'Start combat' }).getByRole('button', { name: 'Begin' }).click()
     await expect(tracker.getByText('Round 1')).toBeVisible()
-    await expect(toolbarStart).toHaveCount(0)
 
-    dm.once('dialog', (d) => void d.accept())
     await tracker.getByRole('button', { name: 'End combat' }).click()
+    await dm.getByRole('alertdialog').getByRole('button', { name: 'End combat' }).click()
     await expect(tracker.getByText('Round 1')).toHaveCount(0)
     await tracker.getByRole('button', { name: 'Close the Combat Tracker' }).click()
     await dm.getByRole('button', { name: 'Undo' }).click()
-    // Combat is back, but only Start combat reopens the tracker.
+    // Combat is back, but the tracker stays closed until the DM opens it.
     await expect(dm.getByRole('button', { name: 'Redo' })).toBeEnabled()
-    await expect(toolbarStart).toHaveCount(0)
     await expect(tracker).toHaveCount(0)
+    await trackerButton.click()
+    await expect(tracker.getByText('Round 1')).toBeVisible()
   }))
 
 test('dragging rows by their grip on the Start combat screen and in the tracker keeps initiatives, and Begin keeps the order', () =>
@@ -158,7 +167,7 @@ test('dragging rows by their grip on the Start combat screen and in the tracker 
     await screen.getByRole('button', { name: 'Begin', exact: true }).click()
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
     const order = () => turnOrder.getByRole('listitem').evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')))
-    expect(await order()).toEqual(['Aria', 'Goblin 1', 'Goblin 2'])
+    await expect.poll(order).toEqual(['Aria', 'Goblin 1', 'Goblin 2'])
 
     // In the tracker too: Goblin 2 dragged above Goblin 1 keeps its 10.
     await turnOrder.getByRole('button', { name: 'Drag Goblin 2' }).dragTo(turnOrder.getByRole('listitem', { name: 'Goblin 1', exact: true }))

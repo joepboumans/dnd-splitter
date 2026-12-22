@@ -1,27 +1,25 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { FlipVertical2 } from 'lucide-react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
+import { STRIP_SIZES } from '../../../core/stripSize'
 import { STRIP_EDGES, stripEdgeOf } from '../../../core/turnOrderStrip'
 import type { DmScreenModel } from '../../../core/types'
 import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
 import type { HelpSection } from './help'
-import { NumberField } from './fields'
+import { NumberField, RangeField } from './fields'
 import { rowDragOn } from './rowDrag'
+import { saveStatusText } from './saveStatus'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
-/** "All changes saved", "Saving…" or the last save error. */
-export function saveStatusText(status: AppStatus | null): string {
-  return status?.lastError ? status.lastError : status?.dirty ? 'Saving…' : 'All changes saved'
-}
-
-/** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
-export function Dialog({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+/** Esc closes what is open, without also reaching the DM Screen's own shortcuts. */
+export function useEscape(onClose: () => void) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
-    // Capture phase, so Esc closes the dialog without also reaching the DM Screen's own shortcuts. During a row drag
-    // (ADR-0018) Esc cancels the drag instead.
+    // Capture phase, so it runs before the shortcuts. During a row drag (ADR-0018) Esc cancels the drag instead.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || rowDragOn()) return
       e.stopPropagation()
@@ -30,6 +28,11 @@ export function Dialog({ title, onClose, children, className }: { title: string;
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
+}
+
+/** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
+export function Dialog({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+  useEscape(onClose)
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-label={title}>
@@ -40,11 +43,112 @@ export function Dialog({ title, onClose, children, className }: { title: string;
   )
 }
 
+/**
+ * Asks a yes/no question in the in-app confirm dialog; resolves true when the DM confirms, 'other' for the optional third
+ * choice. The confirm button is styled as a danger, or as the primary choice when `primary` (a safe one, like Save).
+ */
+export type Ask = (question: string, confirmLabel: string, otherLabel?: string, primary?: boolean) => Promise<boolean | 'other'>
+
+/**
+ * Asks before leaving unsaved edits: Save (then go on), Leave without saving, or Cancel; true to go on. Without `save`
+ * only Leave without saving and Cancel. A save that fails (it shows its own error) or is kept back stays put.
+ */
+export async function leaveUnsaved(ask: Ask, question: string, save?: () => Promise<boolean>): Promise<boolean> {
+  if (!save) return !!(await ask(question, 'Leave without saving'))
+  const answer = await ask(question, 'Save', 'Leave without saving', true)
+  return answer === 'other' || (answer === true && save())
+}
+
+/** The DM Screen's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
+export const AskContext = createContext<Ask>(() => Promise.resolve(false))
+export const useAsk = () => useContext(AskContext)
+
+/**
+ * The in-app replacement for the native confirm pop-up: after a native pop-up, Electron on Linux stops turning keystrokes into text
+ * (#139). Enter picks the focused button; Esc or a click outside cancels; Tab stays on its buttons. It keeps the keyboard to itself while open, so the DM Screen's shortcuts are off, and gives focus back to
+ * whatever had it.
+ */
+export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onAnswer }: { question: string; confirmLabel: string; otherLabel?: string; primary?: boolean; onAnswer: (ok: boolean | 'other') => void }) {
+  const confirmButton = useRef<HTMLButtonElement>(null)
+  const otherButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const answer = useRef(onAnswer)
+  answer.current = onAnswer
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    confirmButton.current?.focus()
+    // Capture phase, and every key stops here, so none reaches the DM Screen's shortcuts.
+    const onKey = (e: KeyboardEvent) => {
+      e.stopPropagation()
+      const buttons = [confirmButton.current, otherButton.current, cancelButton.current].filter((b) => b !== null)
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        const focused = document.activeElement
+        answer.current(focused === otherButton.current ? 'other' : focused !== cancelButton.current)
+      } else if (e.key === 'Escape') answer.current(false)
+      else if (e.key === 'Tab') {
+        // Focus trap: Tab and Shift+Tab only go round the buttons.
+        e.preventDefault()
+        const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        buttons[(at + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      before?.focus()
+    }
+  }, [])
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onAnswer(false)}>
+      <div className="modal" role="alertdialog" aria-label={question}>
+        <div className="modal-body">
+          <p>{question}</p>
+          <div className="row">
+            <button ref={confirmButton} className={primary ? 'primary' : 'danger'} onClick={() => onAnswer(true)}>
+              {confirmLabel}
+            </button>
+            {otherLabel && (
+              <button ref={otherButton} onClick={() => onAnswer('other')}>
+                {otherLabel}
+              </button>
+            )}
+            <button ref={cancelButton} onClick={() => onAnswer(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Starts a new Project with `begin` (empty, or the sample), asking first when the open one has content but was never
+ * saved to a file (#283): start now, Save as… first, or cancel. Null when the DM cancelled.
+ */
+export async function startNewProject(ask: Ask, model: DmScreenModel | null, status: AppStatus | null, begin: () => Promise<DispatchResponse>): Promise<DispatchResponse | null> {
+  // Never named: it stays in the unsaved-Projects folder, so ask before leaving it there. An empty one is no loss.
+  const hasContent = !!model && (model.maps.length > 0 || model.tokens.length > 0 || model.pcs.length > 0)
+  if (hasContent && !status?.filePath) {
+    const answer = await ask('This Project is not saved to a file yet; it stays in the app’s unsaved-Projects folder. Save it first?', 'New Project', 'Save as…')
+    if (!answer) return null
+    if (answer === 'other') {
+      const saved = await api.saveProjectAs()
+      if (!saved.ok || saved.result.canceled) return saved.ok ? null : saved
+    }
+  }
+  return begin()
+}
+
 export function FileDialog({
   model,
   status,
   report,
+  switchProject,
+  onChooseNotesFolder,
   onAddMapPiece,
+  onAppearance,
   onClose,
 }: {
   model: DmScreenModel | null
@@ -52,12 +156,19 @@ export function FileDialog({
   /** Add Map Piece (ADR-0017): another image or `.dd2vtt` onto the Map. */
   onAddMapPiece: () => Promise<DispatchResponse>
   report: (r: DispatchResponse) => DispatchResponse
+  /** Runs an action that may switch Project or Notes folder, asking first about unsaved Note edits. */
+  switchProject: (action: () => Promise<DispatchResponse>) => Promise<DispatchResponse>
+  onChooseNotesFolder: () => Promise<DispatchResponse>
+  /** Opens Appearance, which lives here rather than on the Tool Rail (ADR-0033). */
+  onAppearance: () => void
   onClose: () => void
 }) {
   const run = (action: () => Promise<DispatchResponse>) => () =>
     action()
       .then(report)
       .then((r) => r.ok && onClose())
+  const ask = useAsk()
+  const start = (begin: () => Promise<DispatchResponse>) => () => void startNewProject(ask, model, status, () => switchProject(begin)).then((r) => r && report(r).ok && onClose())
   return (
     <Dialog title="File" onClose={onClose}>
       {model?.map && <p className="project-name">{model.projectName}</p>}
@@ -67,16 +178,77 @@ export function FileDialog({
         {saveStatusText(status)}
       </p>
       <div className="row wrap">
-        <button onClick={run(api.importMap)} title="Start a new Project from one image or .dd2vtt">
+        <button onClick={run(model?.maps.length ? api.importMap : () => switchProject(api.importMap))} title={model?.map ? 'Add a Map to this Project from an image or .dd2vtt' : 'Start a new Project from one image or .dd2vtt'}>
           Import Map…
         </button>
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
           Add Map Piece…
         </button>
-        <button onClick={run(api.openProject)}>Open…</button>
+        <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Player Display settings stay">
+          New Project
+        </button>
+        <button onClick={run(() => switchProject(api.openProject))}>Open…</button>
+        <button onClick={start(api.openSample)} title="Save this Project and open the sample: a forest ruin with its Grid set, one Area and two Goblins">
+          Open sample
+        </button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
+        <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
+          Appearance…
+        </button>
+      </div>
+      <div className="field">
+        <span>Notes folder</span>
+        <span className="muted small" title={model?.notesFolder ?? undefined}>
+          {model?.notesFolder ?? 'None'}
+        </span>
+        <button onClick={() => void onChooseNotesFolder().then((r) => !r.ok && report(r))} title="This Project's folder of Markdown Notes; an Obsidian vault works as it is. New Projects start with the last one picked">
+          Choose…
+        </button>
+      </div>
+      <div className="field">
+        <span>Updates</span>
+        <div className="segmented" role="group" aria-label="Updates">
+          {[
+            { automatic: true, label: 'Automatic', title: 'Look for a newer version when the app starts; it downloads in the background and installs when you quit' },
+            { automatic: false, label: 'Manual', title: 'Only look for a newer version when you press Check now' },
+          ].map(({ automatic, label, title }) => {
+            const on = (status?.checkForUpdates ?? true) === automatic
+            return (
+              <button key={label} className={on ? 'active' : ''} aria-pressed={on} title={title} onClick={() => void api.setCheckForUpdates(automatic)}>
+                {label}
+              </button>
+            )
+          })}
+        </div>
+        <CheckNow />
       </div>
     </Dialog>
+  )
+}
+
+/** Check now and a line saying what it found (#281); the check at start stays silent. */
+function CheckNow() {
+  const [found, setFound] = useState<string | null>(null)
+  const check = async () => {
+    setFound('Checking…')
+    const result = await api.checkForUpdates()
+    setFound(
+      result.found === 'failed'
+        ? 'Couldn’t check. Are you online?'
+        : result.found === 'unavailable'
+          ? 'Updates aren’t available in a development run'
+          : result.found === 'downloading'
+            ? `Downloading v${result.version}…`
+            : `Up to date${result.version ? ` (v${result.version})` : ''}`,
+    )
+  }
+  return (
+    <>
+      <button onClick={() => void check()} disabled={found === 'Checking…'} title="Look for a newer version now">
+        Check now
+      </button>
+      {found && <span className="muted small" role="status">{found}</span>}
+    </>
   )
 }
 
@@ -84,18 +256,23 @@ export function PlayerScreenDialog({
   model,
   status,
   dispatch,
+  onFogEdge,
   onClose,
 }: {
   model: DmScreenModel
   status: AppStatus | null
   dispatch: Dispatch
+  /** Opens the Fog Edge and Backdrop menu instead. */
+  onFogEdge: () => void
   onClose: () => void
 }) {
   const { display, gridOverlay } = model
+  const iconSize = display.conditionIconSize ?? CONDITION_ICON_SIZE.default
+  const setIconSize = (size: number) => size !== iconSize && dispatch({ type: 'setDisplay', conditionIconSize: size })
   const unit = status?.diagonalUnit ?? 'in'
   const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
-    <Dialog title="Player Screen" onClose={onClose}>
+    <Dialog title="Player Screen" onClose={onClose} className="player-screen">
       {status?.playerScreenShown ? (
         <button onClick={() => api.hidePlayerScreen()} title="Close the Player Screen.">
           Hide Player Screen
@@ -188,24 +365,64 @@ export function PlayerScreenDialog({
             </button>
           ))}
         </div>
-        <label className="check" title="Turn the strip's text to read for players on the opposite side of the table. The order then runs from the other end.">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={display.stripFlipped === true}
-            onChange={(e) => dispatch({ type: 'setDisplay', stripFlipped: e.target.checked })}
-          />
+        <button
+          className="toggle"
+          aria-pressed={display.stripFlipped === true}
+          title="Turn the strip's text to read for players on the opposite side of the table. The order then runs from the other end."
+          onClick={() => dispatch({ type: 'setDisplay', stripFlipped: display.stripFlipped !== true })}
+        >
+          <FlipVertical2 size={14} />
           Flip text
-        </label>
+        </button>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={gridOverlay.dm} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'dm', visible: e.target.checked })} />
-        Grid on DM Screen
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={gridOverlay.player} onChange={(e) => dispatch({ type: 'setGridOverlay', screen: 'player', visible: e.target.checked })} />
-        Grid on Player Screen
-      </label>
+      <div className="field">
+        <span title="Draw the Turn Order Strip's cards and text bigger, on top of Table Scale, so players at the table can read it.">Strip size</span>
+        <div className="segmented" role="group" aria-label="Strip size">
+          {STRIP_SIZES.map((size) => (
+            <button
+              key={size}
+              className={(display.stripSize ?? 1) === size ? 'active' : ''}
+              aria-pressed={(display.stripSize ?? 1) === size}
+              onClick={() => dispatch({ type: 'setDisplay', stripSize: size })}
+            >
+              {size}×
+            </button>
+          ))}
+        </div>
+      </div>
+      <RangeField
+        label="Condition Icon size"
+        title="The least a Condition Icon on a Token is across, as a share of a Square. Large and bigger Tokens draw theirs bigger anyway. Lower it if icons cover neighbouring Tokens in a crowded fight."
+        value={iconSize}
+        text={`${iconSize.toFixed(2)} Square`}
+        min={CONDITION_ICON_SIZE.min}
+        max={CONDITION_ICON_SIZE.max}
+        step={CONDITION_ICON_SIZE.step}
+        onInput={setIconSize}
+        onCommit={setIconSize}
+      />
+      <div className="field">
+        <span>Grid</span>
+        {(
+          [
+            ['dm', 'DM Screen'],
+            ['player', 'Player Screen'],
+          ] as const
+        ).map(([screen, label]) => (
+          <button
+            key={screen}
+            className="toggle"
+            aria-pressed={gridOverlay[screen]}
+            aria-label={`Grid on ${label}`}
+            onClick={() => dispatch({ type: 'setGridOverlay', screen, visible: !gridOverlay[screen] })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <button disabled={!model.map} onClick={onFogEdge} title="How the Fog ends along Areas and Clearings on this Map, and the Backdrop colour. Players see changes after Send.">
+        Fog Edge and Backdrop…
+      </button>
     </Dialog>
   )
 }
@@ -254,10 +471,12 @@ function ResolutionField({
   return (
     <div className="field" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && commit()}>
       <span>Resolution</span>
-      {input('Resolution width', width, setWidth)}
-      <span className="suffix">×</span>
-      {input('Resolution height', height, setHeight)}
-      <span className="suffix">px</span>
+      <span className="field-inline">
+        {input('Resolution width', width, setWidth)}
+        <span className="suffix">×</span>
+        {input('Resolution height', height, setHeight)}
+        <span className="suffix">px</span>
+      </span>
       <span className="suffix muted" aria-label="Resolution source">
         {source}
       </span>
@@ -273,9 +492,10 @@ function ResolutionField({
 }
 
 /** The help overlay: every DM Screen shortcut and mouse control, grouped by what the DM is doing. Read-only. */
-export function HelpDialog({ sections, onClose }: { sections: HelpSection[]; onClose: () => void }) {
+export function HelpDialog({ sections, onTour, onClose }: { sections: HelpSection[]; onTour: () => void; onClose: () => void }) {
   return (
     <Dialog title="Help" onClose={onClose} className="help">
+      <button onClick={onTour}>Take the tour again</button>
       {sections.map((section) => (
         <section key={section.title} className="help-section">
           <h3>{section.title}</h3>

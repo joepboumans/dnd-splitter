@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
 import { fakePng, fakeWebp, format11Files } from './testing'
+import { isOnGrid } from './tokens'
 import type { PlayerScreenModel } from './types'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#5b8c3a' }
@@ -83,6 +84,17 @@ describe('Token sizes and snapping', () => {
 
     session.dispatch({ type: 'moveToken', tokenId: id, to: { x: 733, y: 911 } })
     expect(session.dmModel().tokens[0].centre).toEqual({ x: 750, y: 950 })
+  })
+})
+
+describe('on the Grid or Off-Grid', () => {
+  const grid = { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 }
+
+  it('a Token is on the Grid where its size snaps: a Square centre for a medium one, a Grid corner for a large one', () => {
+    expect(isOnGrid({ x: 450, y: 350 }, 'medium', grid)).toBe(true)
+    expect(isOnGrid({ x: 400, y: 400 }, 'large', grid)).toBe(true)
+    expect(isOnGrid({ x: 450, y: 350 }, 'large', grid)).toBe(false)
+    expect(isOnGrid({ x: 455, y: 350 }, 'medium', grid)).toBe(false)
   })
 })
 

@@ -1,0 +1,53 @@
+---
+type: object
+cluster: notes
+universe: live
+status: verified: 2026-12-21 2ef0fcd
+title: Note Pin
+entity: src/core/session/index.ts
+description: "A Note pinned to a spot on the Map; DM-only unless shown as a Handout (#317)."
+---
+
+# Note Pin
+
+A Note pinned to a point on a Map (`NotePin`, #317), so the DM finds the room's notes where the room is.
+
+## Why this shape
+
+DM-only, like Area names: never an Unsent Change, and Revert keeps pins (only their Handouts go back to the last Send).
+A pin holds the Note's path, not its text, so the Note stays a file. When the Note is renamed or moved, every pin on
+every Map and in undo history follows (`moveNotePins`, no undo of its own). A pin whose Note is gone or in `.trash`
+shows as missing.
+
+## Shape
+
+- `NotePin`: `id`, `path`, `x`, `y`, `handout?` (set while shown: width, middle, `stats`).
+- Commands in Session: `addNotePin`, `moveNotePin`, `removeNotePin`, `moveNotePins`.
+- `inTrash`, `pinMissing`, `noteName`, `pinLabel` (`src/core/notePins.ts`).
+- Format 21's single `notePath` becomes a pin at the Map's centre on load.
+
+Citations: `src/core/types.ts:885`; `src/core/session/state.ts:155`, `:157`; `src/core/session/index.ts:120`, `:468`, `:805`,
+`:811`, `:818`, `:823`; `src/core/notePins.ts:2`, `:5`, `:11`.
+
+## Connected to
+
+- **owns:** its Handout placement.
+- **owned-by:** [Map](../project/map.md) (`pins`).
+- **joins:** [Note](note.md) (by path), [Handout](handout.md).
+- **looks-like-but-is-not:** a [Ping](../tokens/ping.md) or a [Token](../tokens/token.md).
+
+## If you change this
+
+- **Hits:** `src/renderer/src/dm/NotePins.tsx`, `noteDrop.ts`, Revert's `revertedPins`, `src/core/notePinSession.test.ts`,
+  `e2e/notePins.spec.ts` (known flaky drag).
+- **Does not hit:** the Note's file.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | drops Notes on the Map, opens them from pins |
+
+## See
+
+- Source: [`src/core/session/index.ts`](../../../../src/core/session/index.ts)

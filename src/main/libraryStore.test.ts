@@ -1,12 +1,16 @@
 import { createServer, type Server } from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fivetools } from '../core/converters/fivetools'
+import { improvedInitiative } from '../core/converters/improvedInitiative'
+import { open5e } from '../core/converters/open5e'
 import { aboleth, CC_BY, creaturePage, documentRecord, emberImp, recordedOpen5e } from '../core/converters/open5eV2Fixtures'
-import { ensureLibraryFolder, LibraryStore, readPickedFile } from './libraryStore'
+import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { conditionIconId } from '../core/conditions'
+import { fakeWebp } from '../core/testing'
 
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }
 /** The smallest file that looks like a WebP to the store. */
@@ -39,7 +43,7 @@ describe('LibraryStore', () => {
   it('sets up an empty Library in an empty folder, and leaves an existing one alone', () => {
     const fresh = join(folder, 'new')
     ensureLibraryFolder(fresh)
-    expect(new LibraryStore(fresh).load()).toEqual({ folder: fresh, error: null, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [] })
+    expect(new LibraryStore(fresh).load()).toEqual({ folder: fresh, error: null, statBlocks: [], entryErrors: [], spells: [], spellErrors: [], featureTemplates: [], featureTemplateErrors: [], customConditions: [], fiveEIcons: {}, lairActions: [], lairActionErrors: [] })
 
     write([goblin])
     ensureLibraryFolder(folder)
@@ -175,6 +179,21 @@ describe('LibraryStore', () => {
       expect(existsSync(join(folder, 'images', 'goblin.webp'))).toBe(true)
     })
 
+    it('applies the DM Screen\'s Library edits, answering with the id only for what it made or changed', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+
+      expect(store.apply({ type: 'duplicateStatBlock', statBlockId: 'goblin' })).toBe('goblin-copy')
+      expect(store.apply({ type: 'createSpell', spell: { name: 'Fire Fan', shape: 'cone', size: 15 } })).toBe('fire-fan')
+      expect(store.apply({ type: 'deleteStatBlock', statBlockId: 'goblin' })).toBeNull()
+      expect(store.apply({ type: 'addCustomCondition', entry: { name: 'Hexed' } })).toBeNull()
+
+      expect(store.load()).toMatchObject({ statBlocks: [{ id: 'goblin-copy' }], spells: [{ id: 'fire-fan' }], customConditions: [{ name: 'Hexed' }] })
+      // A message the renderer made up is refused, not guessed at.
+      expect(() => store.apply({ type: 'dropTables' } as never)).toThrow('Unknown Library edit: dropTables')
+      expect(() => store.apply(null as never)).toThrow('Unknown Library edit: undefined')
+    })
+
     it('adds, edits and deletes Spells safely, keeping the Stat Blocks and unknown fields', () => {
       write([goblin], { spells: [{ id: 'mist', name: 'Mist', shape: 'sphere', size: 20, homebrew: true }] })
       const store = new LibraryStore(folder)
@@ -223,6 +242,204 @@ describe('LibraryStore', () => {
       store.deleteFeatureTemplate(0)
       expect(readJson()).toEqual({ schemaVersion: 1, statBlocks: [goblin], featureTemplates: [{ ...bite, name: 'Big Claw' }] })
       expect(() => store.saveFeatureTemplate(null, { ...bite, template: '{atk}' })).toThrow('needs an ability')
+    })
+  })
+
+  describe('Custom Conditions (ADR-0025)', () => {
+    it('adds, edits and deletes them, and loads them with the Library', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      store.addCustomCondition({ name: 'Hexed', description: 'Cursed' })
+      store.addCustomCondition({ name: 'Blessed' })
+      store.updateCustomCondition('blessed', '+1d4 to attacks and saves')
+      expect(store.load().customConditions).toEqual([{ name: 'Hexed', description: 'Cursed' }, { name: 'Blessed', description: '+1d4 to attacks and saves' }])
+
+      store.deleteCustomCondition('Hexed')
+      expect(readJson()).toEqual({ schemaVersion: 1, statBlocks: [goblin], customConditions: [{ name: 'Blessed', description: '+1d4 to attacks and saves' }] })
+    })
+
+    it("takes in an opened Project's Custom Conditions, writing only when one is new", () => {
+      write([goblin], { customConditions: [{ name: 'Hexed', description: 'Library text' }] })
+      const store = new LibraryStore(folder)
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+      const takeIn = (customConditions: object[]) => store.takeInProject({ projectName: 'Crypt', statBlocks: [], lairActions: [], customConditions } as Parameters<LibraryStore['takeInProject']>[0], { tokenImage: () => null })
+      takeIn([{ name: 'Hexed', description: 'Project text' }])
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+
+      takeIn([{ name: 'Hexed', description: 'Project text' }, { name: 'Marked' }])
+      expect(store.load().customConditions).toEqual([{ name: 'Hexed', description: 'Library text' }, { name: 'Marked' }])
+    })
+  })
+
+  describe('opening a Project (ADR-0036)', () => {
+    const zaso = { id: 'zaso', name: 'Zaso Bogheart', size: 'medium' as const, ac: 13, hp: 40, speed: '30 ft.' }
+    const small = { ...goblin, size: 'small' as const }
+    const ART = fakeWebp(64, 64, 3)
+    const images = new Map([['token-image-zaso', WEBP], ['token-image-chief', ART]])
+    const tokenImage = (id: string) => images.get(id) ?? null
+    const opened = (statBlocks: { statBlock: object; imageId?: string }[], extra: object = {}) =>
+      ({ projectName: 'Crypt', statBlocks, lairActions: [], customConditions: [], ...extra }) as Parameters<LibraryStore['takeInProject']>[0]
+
+    it('adds what the Library lacks with its Token Image in one write, and holds the clashes until resolved', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+
+      const intake = store.takeInProject(opened([{ statBlock: zaso, imageId: 'token-image-zaso' }, { statBlock: small }, { statBlock: { ...small, hp: 12 }, imageId: 'token-image-chief' }]), { tokenImage })
+
+      expect([intake.statBlocks, intake.lairActions]).toEqual([1, 0])
+      expect(intake.clashes.map((c) => [c.project.name, c.projectImage])).toEqual([['Goblin', ART]])
+      expect(store.load().statBlocks.map((s) => [s.name, s.source, s.image, s.imageState])).toEqual([
+        ['Goblin', undefined, undefined, 'none'],
+        ['Zaso Bogheart', 'Project · Crypt', 'images/token-image-zaso.webp', 'ready'],
+      ])
+
+      const id = intake.clashes[0]!.id
+      expect(store.resolveClashes({ [id]: 'keepBoth' })).toBe(1)
+      expect(store.load().statBlocks.map((s) => [s.name, s.imageState])).toEqual([['Goblin', 'none'], ['Zaso Bogheart', 'ready'], ['Goblin (copy)', 'ready']])
+      const after = readFileSync(join(folder, 'library.json'), 'utf8')
+      expect(store.resolveClashes({ [id]: 'keepBoth' })).toBe(0)
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(after)
+    })
+
+    it('ignores choices for clashes of an earlier open, and applies those of the open it holds', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      const first = store.takeInProject(opened([{ statBlock: { ...small, hp: 12 } }]), { tokenImage })
+      const second = store.takeInProject(opened([{ statBlock: { ...small, hp: 20 } }]), { tokenImage })
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+
+      expect(store.resolveClashes({ [first.clashes[0]!.id]: 'replace' })).toBe(0)
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+      expect(store.resolveClashes({ [second.clashes[0]!.id]: 'replace', nonsense: 'replace' })).toBe(1)
+      expect(store.load().statBlocks.map((s) => [s.name, s.hp])).toEqual([['Goblin', 20]])
+    })
+
+    it("shows the Library's image with a clash, and Replace keeps the replaced Stat Block's image file", () => {
+      write([{ ...goblin, image: 'images/goblin.webp' }])
+      mkdirSync(join(folder, 'images'))
+      writeFileSync(join(folder, 'images', 'goblin.webp'), WEBP)
+      const store = new LibraryStore(folder)
+
+      const { clashes } = store.takeInProject(opened([{ statBlock: { ...small, hp: 12 }, imageId: 'token-image-chief' }]), { tokenImage })
+      expect(clashes[0]!.libraryImage).toEqual(new Uint8Array(WEBP))
+      store.resolveClashes({ [clashes[0]!.id]: 'replace' })
+
+      expect(store.load().statBlocks.map((s) => [s.name, s.hp, s.image])).toEqual([['Goblin', 12, 'images/token-image-chief.webp']])
+      expect(existsSync(join(folder, 'images', 'goblin.webp'))).toBe(true)
+    })
+
+    it("drops a Project Stat Block's own image field: only a Token Image's bytes give it one", () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+
+      store.takeInProject(opened([{ statBlock: { ...zaso, image: 'images/goblin.webp' } }, { statBlock: { ...zaso, name: 'Bog Hag', image: 'https://example.com/x.png' } }]), { tokenImage })
+
+      expect(store.load().statBlocks.map((s) => [s.name, s.image ?? null])).toEqual([['Goblin', null], ['Zaso Bogheart', null], ['Bog Hag', null]])
+    })
+
+    it('writes nothing when the Project adds nothing', () => {
+      write([goblin], { customConditions: [{ name: 'Hexed' }] })
+      const store = new LibraryStore(folder)
+      const before = readFileSync(join(folder, 'library.json'), 'utf8')
+
+      expect(store.takeInProject(opened([{ statBlock: small }], { customConditions: [{ name: 'Hexed', description: 'Project text' }] }), { tokenImage })).toEqual({ statBlocks: 0, lairActions: 0, clashes: [] })
+      expect(readFileSync(join(folder, 'library.json'), 'utf8')).toBe(before)
+    })
+  })
+
+  describe('Condition Icons (ADR-0032)', () => {
+    const HEX = fakeWebp(128, 128, 1)
+    const OTHER = fakeWebp(128, 128, 2)
+    const iconFiles = () => (existsSync(join(folder, 'condition-icons')) ? readdirSync(join(folder, 'condition-icons')).sort() : [])
+
+    it("stores a Custom Condition's icon and a 5e replacement next to the Token Images, and hands them to the Session", () => {
+      write([goblin], { customConditions: [{ name: 'Hexed' }] })
+      const store = new LibraryStore(folder)
+      store.setConditionIcon({ kind: 'custom', name: 'hexed' }, HEX)
+      store.setConditionIcon({ kind: '5e', condition: 'prone' }, OTHER)
+
+      expect(store.load()).toMatchObject({ customConditions: [{ name: 'Hexed', icon: conditionIconId(HEX) }], fiveEIcons: { prone: conditionIconId(OTHER) } })
+      expect(iconFiles()).toEqual([`${conditionIconId(HEX)}.webp`, `${conditionIconId(OTHER)}.webp`].sort())
+      expect(store.conditionIcons()).toEqual([
+        { target: { kind: 'custom', name: 'Hexed' }, image: HEX },
+        { target: { kind: '5e', condition: 'prone' }, image: OTHER },
+      ])
+    })
+
+    it('replaces and removes an icon, deleting its image once nothing uses it', () => {
+      write([goblin], { customConditions: [{ name: 'Hexed' }, { name: 'Marked' }] })
+      const store = new LibraryStore(folder)
+      store.setConditionIcon({ kind: 'custom', name: 'Hexed' }, HEX)
+      store.setConditionIcon({ kind: 'custom', name: 'Marked' }, HEX)
+      store.setConditionIcon({ kind: 'custom', name: 'Hexed' }, OTHER)
+      expect(iconFiles()).toEqual([`${conditionIconId(HEX)}.webp`, `${conditionIconId(OTHER)}.webp`].sort())
+
+      store.setConditionIcon({ kind: 'custom', name: 'Marked' }, null)
+      expect(iconFiles()).toEqual([`${conditionIconId(OTHER)}.webp`])
+      expect(store.load().customConditions).toEqual([{ name: 'Hexed', icon: conditionIconId(OTHER) }, { name: 'Marked' }])
+    })
+
+    it('goes back to the built-in 5e icon', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      store.setConditionIcon({ kind: '5e', condition: 'prone' }, HEX)
+      store.setConditionIcon({ kind: '5e', condition: 'prone' }, null)
+      expect(store.load().fiveEIcons).toEqual({})
+      expect(iconFiles()).toEqual([])
+    })
+
+    it("drops a Custom Condition's image when its × takes it off the list", () => {
+      write([goblin], { customConditions: [{ name: 'Hexed' }] })
+      const store = new LibraryStore(folder)
+      store.setConditionIcon({ kind: 'custom', name: 'Hexed' }, HEX)
+      store.deleteCustomCondition('Hexed')
+      expect(iconFiles()).toEqual([])
+    })
+
+    it('refuses an icon for a Custom Condition it does not list, or one that is not WebP', () => {
+      write([goblin])
+      const store = new LibraryStore(folder)
+      expect(() => store.setConditionIcon({ kind: 'custom', name: 'Hexed' }, HEX)).toThrow(/No Custom Condition/)
+      expect(() => store.setConditionIcon({ kind: '5e', condition: 'prone' }, PNG)).toThrow(/WebP/)
+      expect(iconFiles()).toEqual([])
+    })
+
+    it("takes in an opened Project's Custom Condition images the Library lacks, keeping its own where it has one", () => {
+      write([goblin], { customConditions: [{ name: 'Hexed', icon: conditionIconId(HEX) }, { name: 'Blessed' }] })
+      mkdirSync(join(folder, 'condition-icons'))
+      writeFileSync(join(folder, 'condition-icons', `${conditionIconId(HEX)}.webp`), HEX)
+      const store = new LibraryStore(folder)
+      const project = new Map([[conditionIconId(OTHER), OTHER]])
+      store.takeInProject(
+        {
+          projectName: 'Crypt',
+          statBlocks: [],
+          lairActions: [],
+          customConditions: [
+            { name: 'Hexed', icon: conditionIconId(OTHER) },
+            { name: 'Blessed', icon: conditionIconId(OTHER) },
+            { name: 'Marked', icon: conditionIconId(OTHER) },
+          ],
+        },
+        { tokenImage: () => null, conditionIcon: (id) => project.get(id) ?? null },
+      )
+
+      expect(store.load().customConditions).toEqual([
+        { name: 'Hexed', icon: conditionIconId(HEX) },
+        { name: 'Blessed', icon: conditionIconId(OTHER) },
+        { name: 'Marked', icon: conditionIconId(OTHER) },
+      ])
+      expect(readFileSync(join(folder, 'condition-icons', `${conditionIconId(OTHER)}.webp`))).toEqual(Buffer.from(OTHER))
+    })
+
+    it('reads an uploaded source up to 25 MB, and refuses a larger one', () => {
+      const small = join(folder, 'hex.png')
+      writeFileSync(small, PNG)
+      expect(readConditionIconSource(small)).toEqual(PNG)
+      const big = join(folder, 'big.png')
+      writeFileSync(big, '')
+      truncateSync(big, 25 * 1024 * 1024 + 1)
+      expect(() => readConditionIconSource(big)).toThrow(/over 25 MB/)
     })
   })
 
@@ -405,6 +622,70 @@ describe('LibraryStore', () => {
       expect(names(store.exportFile(fivetools).text)).toEqual(['Goblin', 'Orc'])
       expect(names(store.exportFile(fivetools, ['orc']).text)).toEqual(['Orc'])
     })
+
+    describe('Spells (ADR-0028)', () => {
+      const spellFile = JSON.stringify({
+        spell: [
+          { name: 'Acid Wave', source: 'HB', range: { type: 'line', distance: { type: 'feet', amount: 60 } }, duration: [{ type: 'instant' }], entries: ['A wave of acid, {@damage 6d6} acid damage.'] },
+          { name: 'Shield', source: 'XPHB', range: { type: 'point', distance: { type: 'self' } }, duration: [{ type: 'timed', duration: { type: 'round', amount: 1 } }], entries: ['A barrier.'] },
+          { name: 'Fireball', source: 'XPHB', page: 274, range: { type: 'point', distance: { type: 'feet', amount: 150 } }, duration: [{ type: 'instant' }], entries: ['A 20-foot-radius Sphere, 8d6 Fire damage.'], damageInflict: ['fire'] },
+        ],
+      })
+
+      it('adds the spells with an area as Spells, and reports the one without an area as skipped', () => {
+        write([goblin])
+        const store = new LibraryStore(folder)
+
+        const report = importOne(store, spellFile)
+
+        expect(report).toEqual({
+          added: [{ index: 0, label: 'Acid Wave', kind: 'spell', id: 'acid-wave', name: 'Acid Wave', notes: [] }],
+          skipped: [
+            { index: 1, label: 'Shield', kind: 'spell', reason: 'No area' },
+            { index: 2, label: 'Fireball', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' },
+          ],
+        })
+        expect(store.load().spells).toEqual([
+          { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 5, damageType: 'acid', duration: 'Instantaneous', text: 'A wave of acid, 6d6 acid damage.', source: 'HB' },
+        ])
+        expect(store.load().statBlocks.map((s) => s.id)).toEqual(['goblin'])
+      })
+
+      const ownSpells = [
+        { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 10, damageType: 'acid', duration: 'Instantaneous', text: 'A 60-foot line that is 10 feet wide.\nIt burns.', source: 'HB' },
+        { id: 'mist', name: 'Mist', shape: 'cube', size: 20 },
+        { id: 'storm-pillar', name: 'Storm Pillar', shape: 'cylinder', size: 10, damageType: 'lightning', duration: 'Up to 1 minute', concentration: true, text: 'Lightning crackles.' },
+        { id: 'frost-fan', name: 'Frost Fan', shape: 'cone', size: 30, damageType: 'cold', duration: 'Until dispelled' },
+        { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 40, damageType: 'fire', duration: '1 hour', text: 'A big one.' },
+      ]
+
+      it.each([
+        ['5etools', fivetools],
+        ['Open5e', open5e],
+        ['Improved Initiative', improvedInitiative],
+      ])('exports Spells next to the Stat Blocks as %s, and importing that file again finds every one already in the Library', (_, converter) => {
+        // A Goblin with ability scores, which every format can hold, so the Stat Block comes back the same too.
+        const abilities = { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }
+        write([{ ...goblin, abilities }], { spells: ownSpells })
+        const store = new LibraryStore(folder)
+        const before = readJson()
+
+        const [file] = store.importFiles(converter, [{ name: 'library.json', text: store.exportFile(converter).text }])
+
+        if (!file!.ok) throw new Error(file!.error)
+        expect(file!.report.added).toEqual([])
+        expect(file!.report.skipped.map((s) => [s.label, s.kind, s.reason])).toEqual([
+          ['Goblin', undefined, 'Already in the Library'],
+          ...ownSpells.map((s) => [s.name, 'spell', 'Already in the Library']),
+        ])
+        expect(readJson()).toEqual(before)
+      })
+
+      it('exports only the chosen Stat Blocks, without Spells, when the DM chooses', () => {
+        write([goblin], { spells: ownSpells })
+        expect(JSON.parse(new LibraryStore(folder).exportFile(fivetools, ['goblin']).text).spell).toBeUndefined()
+      })
+    })
   })
 
   describe('import from Open5e on the web (ADR-0021)', () => {
@@ -415,8 +696,17 @@ describe('LibraryStore', () => {
     const recorded = (): Record<string, unknown> => ({
       'https://api.open5e.com/v2/documents/?format=json': creaturePage([documentRecord('srd-2014', 'System Reference Document 5.1', 'Wizards of the Coast', [CC_BY])], 1),
       'https://api.open5e.com/v2/creatures/?format=json&document__key=srd-2014&limit=1': creaturePage([aboleth], 325),
+      'https://api.open5e.com/v2/spells/?format=json&document__key=srd-2014&limit=1': creaturePage([], 3),
       [page1]: creaturePage([aboleth, { name: 'Broken' }], 3, page2),
       [page2]: creaturePage([emberImp], 3),
+      'https://api.open5e.com/v2/spells/?format=json&document__key=srd-2014&limit=100': creaturePage(
+        [
+          { key: 'srd_acid-wave', name: 'Acid Wave', desc: 'A 60-foot line of acid.', casting_time: 'action', duration: 'instantaneous', concentration: false, damage_types: ['acid'], document: { key: 'srd-2014', name: 'System Reference Document 5.1' } },
+          { key: 'srd_shield', name: 'Shield', desc: 'A barrier.', casting_time: 'reaction', duration: '1 round', concentration: false, document: { key: 'srd-2014', name: 'System Reference Document 5.1' } },
+          { key: 'srd_fireball', name: 'Fireball', desc: 'Boom.', casting_time: 'action', duration: 'instantaneous', concentration: false, shape_type: 'sphere', shape_size: 20, shape_size_unit: 'feet', damage_types: ['fire'], document: { key: 'srd-2014', name: 'System Reference Document 5.1' } },
+        ],
+        3,
+      ),
     })
     /** A store that has listed the documents, as the dialog does before it offers any. */
     const listedStore = async (responses: Record<string, unknown> = recorded()) => {
@@ -510,7 +800,24 @@ describe('LibraryStore', () => {
     it('lists the documents through the same fetch', async () => {
       const store = new LibraryStore(folder, recordedOpen5e(recorded()).fetch)
 
-      expect(await store.open5eDocuments()).toEqual([expect.objectContaining({ key: 'srd-2014', creatureCount: 325, source })])
+      expect(await store.open5eDocuments()).toEqual([expect.objectContaining({ key: 'srd-2014', creatureCount: 325, spellCount: 3, source })])
+    })
+
+    it("adds a document's spells with an area as Spells with the document's source, skipping the rest (ADR-0028)", async () => {
+      write([goblin])
+      const store = await listedStore()
+
+      const report = await store.importOpen5eDocument('srd-2014', {}, 'spells')
+
+      expect(report).toEqual({
+        added: [{ index: 0, label: 'Acid Wave', kind: 'spell', id: 'acid-wave', name: 'Acid Wave', notes: [] }],
+        skipped: [
+          { index: 1, label: 'Shield', kind: 'spell', reason: 'No area' },
+          { index: 2, label: 'Fireball', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' },
+        ],
+      })
+      expect(readJson().spells).toEqual([{ id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 5, damageType: 'acid', duration: 'Instantaneous', text: 'A 60-foot line of acid.', source }])
+      expect(statBlocks().map((s) => s.name)).toEqual(['Goblin'])
     })
   })
 })

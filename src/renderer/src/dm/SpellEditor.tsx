@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import { blankSpellDraft, draftFromSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
@@ -21,15 +21,24 @@ const SIZE_HINTS: Record<AreaShape, string> = {
  */
 export function SpellEditor({
   spell,
+  builtIn = false,
   onSaved,
   onCancel,
+  onDirtyChange,
 }: {
   /** The Spell to edit, or null for a new one. */
   spell: Spell | null
+  /** `spell` is a built-in one (ADR-0031): Save adds a Library copy with its name, which then replaces it. */
+  builtIn?: boolean
   onSaved: (library: LibraryView, id: string) => void
   onCancel: () => void
+  /** Whether the draft differs from the Spell it started from, typed or changed with a button. */
+  onDirtyChange?: (dirty: boolean) => void
 }) {
-  const [draft, setDraft] = useState<SpellDraft>(() => (spell ? draftFromSpell(spell) : blankSpellDraft()))
+  const [draft, setDraft] = useState<SpellDraft>(() => (spell ? { ...draftFromSpell(spell), ...(builtIn ? { source: '' } : {}) } : blankSpellDraft()))
+  const [started] = useState(draft)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(started)
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<SpellDraft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -40,7 +49,7 @@ export function SpellEditor({
     setBusy(true)
     setSaveError(null)
     try {
-      const response = spell ? await api.updateSpell(spell.id, result.spell) : await api.createSpell(result.spell)
+      const response = spell && !builtIn ? await api.library({ type: 'updateSpell', spellId: spell.id, spell: result.spell }) : await api.library({ type: 'createSpell', spell: result.spell })
       if (!response.ok) throw new Error(response.error)
       onSaved(response.library, response.id)
     } catch (error) {
@@ -95,6 +104,14 @@ export function SpellEditor({
       </EditorField>
       <EditorField label="Duration">
         <input aria-label="Duration" value={draft.duration} placeholder="Up to 1 minute" onChange={(e) => set({ duration: e.target.value })} />
+      </EditorField>
+      <div className="row">
+        <button type="button" className="toggle concentration" aria-pressed={draft.concentration} onClick={() => set({ concentration: !draft.concentration })}>
+          Concentration
+        </button>
+      </div>
+      <EditorField label="Source">
+        <input aria-label="Source" value={draft.source} placeholder="Such as XPHB; blank for your own" onChange={(e) => set({ source: e.target.value })} />
       </EditorField>
       <label className="editor-notes">
         <span className="muted">Text</span>

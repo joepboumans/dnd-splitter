@@ -1,28 +1,50 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
-import { currentElectronDisplaySetup } from '../src/shared/electronDisplay.mjs'
+import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
 
 /**
  * Launches the built app with a throwaway user-data folder, runs `body` once the DM Screen is up, then closes the
- * app and deletes the folder.
+ * app and deletes the folder. Given a `keepUserData` folder instead, it uses that and keeps it, to test a restart.
+ * A folder without settings starts as a returning DM's, with the guided tour taken (#282), unless `firstStart`.
+ * `scale` is the display's scaling (devicePixelRatio), as on a Windows display set to 150%.
  */
-export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>): Promise<void> {
-  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
-  // The same display backend as `npm start` (ADR 0007): Wayland on WSL, XWayland on native Linux Wayland desktops.
-  const display = currentElectronDisplaySetup()
+export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>, keepUserData?: string, { firstStart = false, scale = 1 } = {}): Promise<void> {
+  const userData = keepUserData ?? mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
+  const settings = join(userData, 'settings.json')
+  if (!firstStart && !existsSync(settings)) writeFileSync(settings, JSON.stringify({ tourSeen: true }))
+  const display = displayForTests()
   const app = await electron.launch({
-    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args],
-    env: { ...process.env, ...display.env, DND_SPLITTER_USER_DATA: userData },
+    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args, ...(scale !== 1 ? [`--force-device-scale-factor=${scale}`] : [])],
+    env: { ...display.env, DND_SPLITTER_USER_DATA: userData },
   })
   try {
     await body(app, await windowFor(app, 'dm.html'))
   } finally {
     await app.close()
-    rmSync(userData, { recursive: true, force: true })
+    if (!keepUserData) rmSync(userData, { recursive: true, force: true })
   }
+}
+
+/**
+ * The display the app's windows open on. Normally the same backend as `npm start` (ADR 0007): Wayland on WSL,
+ * XWayland on native Linux Wayland desktops. With `E2E_HIDDEN=1` (`npm run test:e2e:hidden`, run inside
+ * `xvfb-run`) they open on Xvfb's invisible X screen instead, so the tests never take the desktop's focus or
+ * cursor. Wayland is cut off there so Electron can't reach the real desktop. Either way, WSL draws on the GPU.
+ */
+function displayForTests(): { env: Record<string, string>; args: string[] } {
+  const gpu = currentGpuSetup()
+  const env = { ...process.env, ...gpu.env } as Record<string, string>
+  if (process.env.E2E_HIDDEN !== '1') {
+    const display = currentElectronDisplaySetup()
+    return { env: { ...env, ...display.env }, args: [...display.args, ...gpu.args] }
+  }
+  if (process.platform !== 'linux' || !env.DISPLAY) throw new Error('E2E_HIDDEN=1 needs Linux and an X server: run it inside xvfb-run')
+  delete env.WAYLAND_DISPLAY
+  env.XDG_SESSION_TYPE = 'x11'
+  return { env, args: ['--ozone-platform=x11', ...gpu.args] }
 }
 
 /** Waits for the window showing `page` (e.g. `player.html`) and returns it. */
@@ -46,7 +68,24 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
 /** The Player Screen's window, or a handle to null while it is Hidden. */
 export const playerBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
 
-/** Opens the Player Screen dialog from the top bar (unless it is open already) and returns it. */
+/** The Tool Rail's Effect Markers button; its title starts with the active Effect Marker tool's name ("Cone · …"). */
+export const effectMarkersButton = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Effect Markers', exact: true })
+
+/** Picks Sphere, Cone, Line or Cube from the Tool Rail's Effect Markers menu (ADR-0033). */
+export async function pickEffectMarkerTool(dm: Page, name: 'Sphere' | 'Cone' | 'Line' | 'Cube'): Promise<void> {
+  await effectMarkersButton(dm).click()
+  await dm.getByRole('menu', { name: 'Effect Markers' }).getByRole('menuitemradio', { name, exact: true }).click()
+}
+
+/**
+ * The Send box's count of Unsent Changes ("2 Unsent Changes"), or "Players see everything" when it is a pill
+ * (ADR-0033).
+ */
+export function unsent(dm: Page): Locator {
+  return dm.getByRole('region', { name: 'Send box' }).locator('strong, .send-box-calm')
+}
+
+/** Opens the Player Screen dialog from the Tool Rail (unless it is open already) and returns it. */
 export async function playerScreenSettings(dm: Page): Promise<Locator> {
   const dialog = dm.getByRole('dialog', { name: 'Player Screen' })
   if (!(await dialog.isVisible())) await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
@@ -111,4 +150,43 @@ export async function mapFit(dm: Page, width = 700, height = 700) {
   const onCanvas = (x: number, y: number) => ({ x: fit.x0 + x * fit.zoom, y: fit.y0 + y * fit.zoom })
   const onPage = (x: number, y: number) => ({ x: fit.left + onCanvas(x, y).x, y: fit.top + onCanvas(x, y).y })
   return { onCanvas, onPage }
+}
+
+/**
+ * Ticks (or clears) a checkbox or radio and waits until it shows that. Use it instead of Playwright's `check()`:
+ * the app's boxes follow the model, which comes back from the main process a moment after the click, and `check()`
+ * reads the box straight away, so it fails on a fast display.
+ */
+export async function tick(box: Locator, on = true): Promise<void> {
+  if ((await box.isChecked()) !== on) await box.click()
+  await expect(box).toBeChecked({ checked: on })
+}
+
+/**
+ * Waits two frames, so the Map has followed a layout change (the detail window opening or closing moves the canvas;
+ * the Map's view catches up on the next resize callback) before the next click on it.
+ */
+export async function mapFollowed(dm: Page): Promise<void> {
+  await dm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+}
+
+/** Waits for every running CSS transition and animation in `page` to finish, so boxes measured next are final. */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
+}
+
+/** Opens the Conditions box for `name` from its Detail window's + Condition…, or from `opener`, and returns the box. */
+export async function openConditionsBox(dm: Page, name: string, opener?: Locator): Promise<Locator> {
+  await (opener ?? dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: '+ Condition…' })).click()
+  const box = dm.getByRole('dialog', { name: `Add a Condition to ${name}` })
+  await expect(box).toBeVisible()
+  return box
+}
+
+/** Puts the Conditions box's entry `entry` on `name` until taken off, through its Detail window. */
+export async function putCondition(dm: Page, name: string, entry: string): Promise<void> {
+  const box = await openConditionsBox(dm, name)
+  await box.getByRole('listbox', { name: 'Conditions to choose from' }).getByRole('option', { name: entry, exact: true }).click()
+  await box.getByRole('button', { name: `Put on ${name}` }).click()
+  await expect(box).toHaveCount(0)
 }

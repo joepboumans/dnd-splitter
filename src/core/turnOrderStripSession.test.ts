@@ -2,7 +2,8 @@ import { strFromU8, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng, format11Files } from './testing'
+import { conditionIconId } from './conditions'
+import { fakePng, fakeWebp, format11Files } from './testing'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#aa3322', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
 const ogre: StatBlock = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 59, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } }
@@ -44,10 +45,11 @@ describe('the Turn Order Strip in the Player Screen model', () => {
       round: 1,
       edge: 'left',
       flipped: false,
+      size: 1,
       combatants: [
-        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [], groupId: null },
-        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [], groupId: null },
-        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [], groupId: null },
+        { id: expect.any(String), kind: 'monster', name: 'G1', health: 'Healthy', active: true, dead: false, conditions: [], groupId: null, friendly: false },
+        { id: expect.any(String), kind: 'monster', name: 'O1', health: 'Healthy', active: false, dead: false, conditions: [], groupId: null, friendly: false },
+        { id: expect.any(String), kind: 'pc', name: 'Aria', health: null, active: false, dead: false, conditions: [], groupId: null, friendly: false, colour: '#3d8bfd' },
       ],
       groups: [],
     })
@@ -164,13 +166,13 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     const ids = session.dmModel().combat!.combatants.map((c) => c.id)
     const groupId = session.dispatch({ type: 'groupCombatants', combatantIds: ids }).createdId!
 
-    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Goblins' }])
+    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Goblins', friendly: false }])
     expect(strip(session)!.combatants.map((c) => [c.name, c.groupId])).toEqual([
       ['G1', groupId],
       ['G2', groupId],
     ])
     session.dispatch({ type: 'renameGroup', groupId, name: 'Ambush' })
-    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Ambush' }])
+    expect(strip(session)!.groups).toEqual([{ id: groupId, name: 'Ambush', friendly: false }])
   })
 
   it('leaves out a Group none of whose members players have seen', () => {
@@ -197,7 +199,7 @@ describe('the Turn Order Strip in the Player Screen model', () => {
 
     session.dispatch({ type: 'changeHp', tokenId: g1, delta: -4 })
     expect(strip(session)!.combatants[0]).toMatchObject({ health: 'Bloodied', dead: false })
-    session.dispatch({ type: 'setHealthHidden', combatantId: ogreCombatant.id, hidden: true })
+    session.dispatch({ type: 'setHealthHidden', tokenId: session.dmModel().combat!.combatants.find((c) => c.id === ogreCombatant.id)!.tokenId!, hidden: true })
     expect(strip(session)!.combatants[1].health).toBeNull()
 
     session.dispatch({ type: 'changeHp', tokenId: g1, delta: -10 })
@@ -272,20 +274,34 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     expect(Session.load(zipSync(files)).dmModel().display.stripFlipped ?? false).toBe(false)
   })
 
-  it('swaps to the opposite edge, keeping the flip', () => {
+  it('grows the Strip to the picked size, live, keeps it in the Project and rejects other sizes', () => {
     const session = arena([5])
     place(session, goblin, 150)
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'startCombat' })
-    session.dispatch({ type: 'setDisplay', stripFlipped: true })
+    expect(strip(session)!.size).toBe(1)
 
-    session.dispatch({ type: 'swapStripSide' })
-    expect(strip(session)).toMatchObject({ edge: 'right', flipped: true })
-    session.dispatch({ type: 'setDisplay', stripEdge: 'top' })
-    session.dispatch({ type: 'swapStripSide' })
-    expect(strip(session)!.edge).toBe('bottom')
-    session.dispatch({ type: 'swapStripSide' })
-    expect(strip(session)!.edge).toBe('top')
+    session.dispatch({ type: 'setDisplay', stripSize: 2.5 })
+
+    expect(strip(session)!.size).toBe(2.5)
+    expect(session.dmModel().display.stripSize).toBe(2.5)
+    expect(Session.load(session.save()).dmModel().display.stripSize).toBe(2.5)
+    for (const bad of [0, 0.5, 1.25, 4, Number.NaN]) {
+      expect(() => session.dispatch({ type: 'setDisplay', stripSize: bad as never })).toThrow()
+    }
+    expect(strip(session)!.size).toBe(2.5)
+  })
+
+  it('opens an older Project at Strip size 1', () => {
+    const session = arena([5])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    const files = format11Files(session.save())
+    const json = JSON.parse(strFromU8(files['project.json']))
+    expect(json.display?.stripSize).toBeUndefined()
+
+    expect(strip(Session.load(zipSync(files)))!.size).toBe(1)
   })
 
   it('shows the 5e conditions on a Combatant, never free-text tags', () => {
@@ -299,7 +315,46 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     session.dispatch({ type: 'addCondition', combatantId: g1.id, tag: 'Hexed' })
     session.dispatch({ type: 'addCondition', combatantId: g1.id, condition: 'prone' })
 
-    expect(strip(session)!.combatants[0].conditions).toEqual(['poisoned', 'prone'])
+    expect(strip(session)!.combatants[0].conditions).toEqual([
+      { kind: '5e', condition: 'poisoned', turnsLeft: null },
+      { kind: '5e', condition: 'prone', turnsLeft: null },
+    ])
+  })
+
+  it('tells for each Condition its turns left, but not when or on whose turn it ends (ADR-0032)', () => {
+    const session = arena([10, 3])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'addPc', name: 'Aria' })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    const id = (name: string) => session.dmModel().combat!.combatants.find((c) => c.name === name)!.id
+
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), condition: 'poisoned', ends: { combatantId: id('Goblin 1'), at: 'end', rounds: 2 } })
+    session.dispatch({ type: 'addCondition', combatantId: id('Goblin 1'), custom: { name: 'Hexed' }, ends: { combatantId: id('Aria'), at: 'start', rounds: 3 } })
+
+    // Set on G1's own turn: it reads the Rounds chosen.
+    expect(strip(session)!.combatants.find((c) => c.name === 'G1')!.conditions).toEqual([
+      { kind: '5e', condition: 'poisoned', turnsLeft: 2 },
+      { kind: 'custom', name: 'Hexed', turnsLeft: 3 },
+    ])
+  })
+
+  it('carries the uploaded Condition Icon a Condition is drawn with, as on its Token', () => {
+    const session = arena([10])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    const [g1] = strip(session)!.combatants
+    const hex = fakeWebp(128, 128)
+    session.setConditionIcon({ kind: 'custom', name: 'Hexed' }, hex)
+
+    session.dispatch({ type: 'addCondition', combatantId: g1.id, custom: { name: 'Hexed' } })
+    session.dispatch({ type: 'addCondition', combatantId: g1.id, condition: 'prone' })
+
+    expect(strip(session)!.combatants[0].conditions).toEqual([
+      { kind: 'custom', name: 'Hexed', turnsLeft: null, icon: conditionIconId(hex) },
+      { kind: '5e', condition: 'prone', turnsLeft: null },
+    ])
   })
 
   it('shows the Lair as "Lair", in its place in the order', () => {

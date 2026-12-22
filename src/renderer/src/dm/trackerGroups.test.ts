@@ -18,6 +18,7 @@ const token = (id: string): TokenView => ({
   statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' },
   hp: { current: 7, max: 7, temp: 0 },
   health: 'Healthy',
+  healthHidden: false,
   combatantId: `c-${id}`,
 })
 
@@ -27,30 +28,34 @@ const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantVie
   name: id,
   initiative: 10,
   tokenId: id,
+  mapId: null,
+  statBlock: null,
   pcId: null,
   active: false,
   dead: false,
   hp: { current: 7, max: 7, temp: 0 },
   health: 'Healthy',
   healthHidden: false,
+  friendly: false,
   reactionUsed: null,
   legendary: null,
   lair: null,
   conditions: [],
+  concentrating: null,
   groupId: null,
   isNew: false,
   ...extra,
 })
 
-const pack: GroupView = { id: 'G', name: 'Goblins', defaultName: 'Goblins', initiative: 10, memberIds: ['c-g1', 'c-g2'], active: true }
+const pack: GroupView = { id: 'G', name: 'Goblins', defaultName: 'Goblins', initiative: 10, memberIds: ['c-g1', 'c-g2'], active: true, friendly: false }
 
 /** Mira (PC), then the Group of g1 and g2 (g2 active), then w1. */
 const model = {
   tokens: [token('g1'), token('g2'), token('w1')],
-  pcs: [{ id: 'pc-mira', name: 'Mira', inCombat: true }],
+  pcs: [{ id: 'pc-mira', name: 'Mira', colour: null, inCombat: true }],
   combat: {
     round: 1,
-    ended: [],
+    ended: [], concentrationNotices: [],
     groups: [pack],
     combatants: [
       { ...combatant('mira'), kind: 'pc' as const, tokenId: null, pcId: 'pc-mira', name: 'Mira', hp: null, health: null },

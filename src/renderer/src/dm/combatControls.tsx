@@ -1,37 +1,60 @@
 // The small controls the Combat Tracker's rows and the detail window share (ADR-0013, ADR-0015): HP box, initiative,
-// health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
-import { Eye, EyeOff, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { parseHpChange, type Save } from '../../../core/combat'
+// HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
+import { Eye, EyeOff, Handshake, User, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { DEFAULT_PC_COLOUR, type HealthDescription, parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { Features } from './StatBlockView'
+import { TextField } from './fields'
 
 const SAVE_NAMES = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' } as const
 
 /** A PC's name, edited in place. */
 export function PcName({ pc, dispatch }: { pc: { id: string; name: string }; dispatch: Dispatch }) {
   return (
-    <input
-      key={pc.name}
+    <TextField
       className="pc-name"
-      defaultValue={pc.name}
+      value={pc.name}
       aria-label={`PC name ${pc.name}`}
-      onBlur={(e) => {
-        const name = e.target.value.trim()
-        if (!name) e.target.value = pc.name
-        else if (name !== pc.name) dispatch({ type: 'renamePc', pcId: pc.id, name })
+      onCommit={(text) => {
+        const name = text.trim()
+        if (!name) return false
+        if (name !== pc.name) dispatch({ type: 'renamePc', pcId: pc.id, name })
       }}
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
     />
   )
 }
+
+/** The PC whose initiative box takes focus when it is next drawn: one just put in the Combat by Add to combat. App provides it. */
+export const FocusInitiativeContext = createContext<MutableRefObject<string | null>>({ current: null })
+
+/** Add to combat for a PC: it joins, then its initiative box (in the detail window) takes the cursor. */
+export function useAddPcToCombat(dispatch: Dispatch) {
+  const focusInitiativeOf = useContext(FocusInitiativeContext)
+  return (pcId: string) => {
+    focusInitiativeOf.current = pcId
+    void dispatch({ type: 'addToCombat', pcIds: [pcId] }).then((r) => {
+      if (!r.ok) focusInitiativeOf.current = null
+    })
+  }
+}
+
+/** The initiative box's class: a PC in Combat with no initiative yet is marked missing. */
+export const initiativeClass = (base: string, c: { kind: string; initiative: number | null }) => `${base}${c.kind === 'pc' && c.initiative === null ? ' missing' : ''}`
 
 export function InitiativeField({ combatant: c, dispatch }: { combatant: CombatantView; dispatch: Dispatch }) {
   const shown = c.initiative === null ? '' : String(c.initiative)
   const [text, setText] = useState(shown)
   useEffect(() => setText(shown), [shown])
+  const ref = useRef<HTMLInputElement>(null)
+  const focusInitiativeOf = useContext(FocusInitiativeContext)
+  useEffect(() => {
+    if (c.pcId === null || c.pcId !== focusInitiativeOf.current) return
+    focusInitiativeOf.current = null
+    ref.current?.focus()
+  }, [c.pcId, focusInitiativeOf])
   const commit = () => {
     const value = text.trim() === '' ? null : Number(text)
     if (value === c.initiative) return
@@ -41,7 +64,8 @@ export function InitiativeField({ combatant: c, dispatch }: { combatant: Combata
   }
   return (
     <input
-      className="initiative"
+      ref={ref}
+      className={initiativeClass('initiative', c)}
       type="number"
       value={text}
       placeholder="–"
@@ -54,7 +78,17 @@ export function InitiativeField({ combatant: c, dispatch }: { combatant: Combata
   )
 }
 
-/** One box for damage and healing: `-7` damages, `+5` heals. */
+/** Current / max HP, with temporary HP after it when there is any. */
+export function HpReadout({ hp }: { hp: Hp }) {
+  return (
+    <span className="hp-readout" title="Current / max HP (+ temp)">
+      {hp.current}/{hp.max}
+      {hp.temp > 0 && <span className="hp-temp"> +{hp.temp}</span>}
+    </span>
+  )
+}
+
+/** One box for damage and healing: `5` or `-5` damages, `+5` heals. */
 export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: string; dispatch: Dispatch }) {
   const [text, setText] = useState('')
   const [bad, setBad] = useState(false)
@@ -70,7 +104,7 @@ export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: stri
       value={text}
       placeholder="±HP"
       aria-label={`Damage or heal ${name}`}
-      title="-7 damages, +5 heals; temp HP soaks damage first. Enter applies."
+      title="5 or -5 damages, +5 heals; temp HP soaks damage first. Enter applies."
       onChange={(e) => {
         setText(e.target.value)
         setBad(false)
@@ -80,18 +114,57 @@ export function HpBox({ tokenId, name, dispatch }: { tokenId: string; name: stri
   )
 }
 
-/** The Health Description, with an eye to hide it from players (shown by default). */
-export function HealthToggle({ combatant: c, dispatch }: { combatant: CombatantView; dispatch: Dispatch }) {
-  const hidden = c.healthHidden
+/** A monster Token's Health Description, with an eye to hide it from players (shown by default); kept across Combats. */
+export function HealthToggle({ tokenId, name, health, hidden, dispatch }: { tokenId: string; name: string; health: HealthDescription; hidden: boolean; dispatch: Dispatch }) {
   return (
     <button
-      className={`health-word health-${c.health!.toLowerCase().replace(' ', '-')}${hidden ? ' hidden' : ''}`}
+      className={`health-word health-${health.toLowerCase().replace(' ', '-')}${hidden ? ' hidden' : ''}`}
       title={hidden ? 'Health Description hidden from players: click to show' : 'Players see this Health Description: click to hide'}
-      aria-label={hidden ? `Show the Health Description of ${c.name}` : `Hide the Health Description of ${c.name}`}
-      onClick={() => dispatch({ type: 'setHealthHidden', combatantId: c.id, hidden: !hidden })}
+      aria-label={hidden ? `Show the Health Description of ${name}` : `Hide the Health Description of ${name}`}
+      onClick={() => dispatch({ type: 'setHealthHidden', tokenId, hidden: !hidden })}
     >
-      {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {c.health}
+      {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {health}
     </button>
+  )
+}
+
+/**
+ * The Friendly switch (ADR-0027) of a monster in its detail window, or icon-only on a Group header: players see its Turn Order Strip card with the
+ * friendly band. Setting a Group member's sets its Group's.
+ */
+export function FriendlyToggle({ name, friendly, iconOnly = false, onChange }: { name: string; friendly: boolean; iconOnly?: boolean; onChange: (friendly: boolean) => void }) {
+  return (
+    <button
+      className={`toggle small${iconOnly ? ' icon' : ''}`}
+      aria-pressed={friendly}
+      aria-label={`Friendly: ${name}`}
+      title={friendly ? 'Friendly: players see a green band on its Turn Order Strip card' : 'Mark Friendly, an ally of the PCs: a green band on its Turn Order Strip card'}
+      onClick={() => onChange(!friendly)}
+    >
+      <Handshake size={12} />
+      {!iconOnly && ' Friendly'}
+    </button>
+  )
+}
+
+/** The Friendly mark (ADR-0027) on a monster's Combat Tracker row: shown only while friendly. Its Group header has the FriendlyToggle instead. */
+export function FriendlyMark() {
+  return (
+    <span className="friendly-mark" role="img" aria-label="Friendly" title="Friendly: players see a green band on its Turn Order Strip card">
+      <Handshake size={12} />
+    </span>
+  )
+}
+
+/** A PC's colour (ADR-0027) on its Turn Order Strip card, shown as its mark and picked by clicking it; unset is the default PC colour. */
+export function PcColourMark({ pc, dispatch }: { pc: { id: string; name: string; colour: string | null }; dispatch: Dispatch }) {
+  const colour = pc.colour ?? DEFAULT_PC_COLOUR
+  // Meaning colour, not a Theme role: the PC's own colour with white on it, as on the Turn Order Strip.
+  return (
+    <label className="chip-face pc-colour" style={{ background: colour, color: '#fff' }} title="This PC’s colour on the Turn Order Strip: click to pick another" onClick={(e) => e.stopPropagation()}>
+      <User size={14} />
+      <input type="color" value={colour} aria-label={`Colour of ${pc.name}`} onChange={(e) => dispatch({ type: 'setPcColour', pcId: pc.id, colour: e.target.value })} />
+    </label>
   )
 }
 
@@ -134,10 +207,9 @@ export function lairCanBeAdded(model: DmScreenModel, combat: CombatView): boolea
 /** A "used" tick: a monster's reaction or the Lair's lair action, given back at the start of its turn. */
 export function UsedTick({ label, name, used, onChange }: { label: string; name: string; used: boolean; onChange: (used: boolean) => void }) {
   return (
-    <label className={`check used-tick${used ? ' used' : ''}`} title={`${label}; given back at the start of its turn`}>
-      <input type="checkbox" checked={used} aria-label={`${label}: ${name}`} onChange={(e) => onChange(e.target.checked)} />
+    <button className="toggle used-tick" aria-pressed={used} aria-label={`${label}: ${name}`} title={`${label}; given back at the start of its turn`} onClick={() => onChange(!used)}>
       {label === 'Reaction used' ? 'R' : 'Used'}
-    </label>
+    </button>
   )
 }
 
@@ -192,23 +264,23 @@ export function LairActionList({ lairActions, dispatch, canAddLair, open }: { la
         <ul className="list compact" aria-label="Lair actions of this place">
           {lairActions.map((a) => (
             <li key={a.id}>
-              <input
-                key={a.name}
+              {a.heading && <span className="muted small lair-action-heading">{a.heading}</span>}
+              <TextField
                 className="lair-action-name"
-                defaultValue={a.name}
+                value={a.name}
                 aria-label={`Lair action name ${a.name}`}
-                onBlur={(e) => {
-                  const value = e.target.value.trim()
-                  if (!value) e.target.value = a.name
-                  else if (value !== a.name) dispatch({ type: 'updateLairAction', lairActionId: a.id, name: value })
+                onCommit={(text) => {
+                  const name = text.trim()
+                  if (!name) return false
+                  if (name !== a.name) dispatch({ type: 'updateLairAction', lairActionId: a.id, name })
                 }}
               />
-              <textarea
-                key={a.text}
+              <TextField
+                multiline
                 rows={2}
-                defaultValue={a.text}
+                value={a.text}
                 aria-label={`Lair action text ${a.name}`}
-                onBlur={(e) => e.target.value !== a.text && dispatch({ type: 'updateLairAction', lairActionId: a.id, text: e.target.value })}
+                onCommit={(text) => void dispatch({ type: 'updateLairAction', lairActionId: a.id, text })}
               />
               <button className="small danger" aria-label={`Remove lair action ${a.name}`} onClick={() => dispatch({ type: 'removeLairAction', lairActionId: a.id })}>
                 <X size={12} />

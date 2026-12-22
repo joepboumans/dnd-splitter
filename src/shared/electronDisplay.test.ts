@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { electronDisplaySetup, withElectronArgs } from './electronDisplay.mjs'
+import { electronDisplaySetup, gpuSetup, withElectronArgs } from './electronDisplay.mjs'
 
 const WSL_PROC = 'Linux version 6.6.87.2-microsoft-standard-WSL2 (root@...)'
 const UBUNTU_PROC = 'Linux version 6.8.0-45-generic (buildd@lcy02-amd64-115)'
@@ -60,5 +60,17 @@ describe('withElectronArgs', () => {
 
   it('leaves the arguments alone when there are no switches', () => {
     expect(withElectronArgs(['preview'], [])).toEqual(['preview'])
+  })
+})
+
+describe('gpuSetup', () => {
+  it('turns the GPU on through D3D12 on WSL only', () => {
+    expect(gpuSetup({ platform: 'linux', env: {}, procVersion: WSL_PROC })).toEqual({ env: { GALLIUM_DRIVER: 'd3d12' }, args: ['--ignore-gpu-blocklist'] })
+    expect(gpuSetup({ platform: 'linux', env: {}, procVersion: UBUNTU_PROC })).toEqual({ env: {}, args: [] })
+    expect(gpuSetup({ platform: 'win32', env: {} })).toEqual({ env: {}, args: [] })
+  })
+
+  it('keeps a GALLIUM_DRIVER already set', () => {
+    expect(gpuSetup({ platform: 'linux', env: { GALLIUM_DRIVER: 'llvmpipe' }, procVersion: WSL_PROC }).env).toEqual({})
   })
 })

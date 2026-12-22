@@ -1,8 +1,9 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { CONDITION_ICONS_DIR } from './conditions'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 13
+export const FORMAT_VERSION = 25
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -136,6 +137,79 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   },
   // Format 13 saves the Recent Spells of the Spell search (ADR-0022). Earlier Projects have none.
   12: (state) => ({ ...state, recentSpells: [] }),
+  // Format 14 keeps Token Paths (ADR-0026) and each monster's movement this turn. Earlier Projects have none, so nothing
+  // changes; the bump stops older versions from dropping an unsent Path.
+  13: (state) => state,
+  // Format 15 saves Concentrating marks, their notices and each Effect Marker's caster. Earlier Projects have none, so
+  // nothing changes; the bump stops older versions from dropping them.
+  14: (state) => state,
+  // Format 16 keeps a copy of the Custom Conditions the Project's Combatants were given (ADR-0025). Earlier Projects
+  // had none.
+  15: (state) => ({ ...state, customConditions: [] }),
+  // Format 17 keeps Friendly monsters and PC colours (ADR-0027). Earlier Projects have none, so nothing changes; the
+  // bump stops older versions from dropping them.
+  16: (state) => state,
+  // Format 18 holds several Maps (ADR-0029). The one Map becomes the first, named after the Project, with its Reveal
+  // State, Player Viewport, player grid overlay and last Send; it is both open and, if it was Sent, shown. A Project
+  // without a Map gets the blank Map (id '') a new Project starts with.
+  17: (state) => {
+    const { prep, mapId, revealedAreaIds, viewport, gridOverlay, sent, ...rest } = state as Record<string, unknown> & {
+      prep: Record<string, unknown>
+      gridOverlay?: { dm: boolean; player: boolean }
+    }
+    const { combat, pcs, lairActions, ...map } = prep
+    const id = typeof mapId === 'string' ? mapId : ''
+    const name = typeof state.projectName === 'string' && state.projectName.trim() ? state.projectName : 'Untitled'
+    return {
+      ...rest,
+      prep: { maps: [{ id, name, ...map }], combat, pcs, lairActions },
+      mapLive: { [id]: { revealedAreaIds: revealedAreaIds ?? [], viewport, gridOverlay: gridOverlay?.player ?? false, sent: sent ?? null } },
+      openMapId: id,
+      shownMapId: sent ? id : null,
+      dmGridOverlay: gridOverlay?.dm ?? true,
+    }
+  },
+  // Format 19 carries the uploaded Condition Icons its Combatants use (ADR-0032): each Custom Condition's `icon`, the
+  // 5e conditions' replacements in `fiveEIcons` and the images in `condition-icons/`. Earlier Projects have none.
+  18: (state) => ({ ...state, fiveEIcons: {} }),
+  // Format 20 keeps Health hidden on the Token, across Combats, and each Send's HP for the Wounds players see outside
+  // Combat (#269). An ongoing Combat's hidden monsters hide their Tokens. Players saw marks only in Combat, so each Send
+  // takes the HP of the ongoing Combat's Tokens as it is now and none for the rest: their damage is an Unsent Change.
+  19: (state) => {
+    type T = { id: string; healthHidden?: true }
+    const prep = state.prep as { maps: { id: string; tokens?: T[]; tokenHp?: Record<string, unknown> }[]; combat?: { combatants: { tokenId?: string; healthHidden?: true }[] } | null }
+    const hidden = new Set<string>()
+    const fighting = new Set<string>()
+    for (const c of prep.combat?.combatants ?? []) {
+      if (c.tokenId) fighting.add(c.tokenId)
+      if (c.healthHidden && c.tokenId) hidden.add(c.tokenId)
+      delete c.healthHidden
+    }
+    const mapLive = (state.mapLive ?? {}) as Record<string, { sent: { tokens?: T[]; tokenHp?: unknown } | null }>
+    for (const [id, live] of Object.entries(mapLive)) {
+      const hp = prep.maps.find((m) => m.id === id)?.tokenHp ?? {}
+      if (live.sent) live.sent.tokenHp = structuredClone(Object.fromEntries(Object.entries(hp).filter(([tokenId]) => fighting.has(tokenId))))
+    }
+    for (const t of [...prep.maps.flatMap((m) => m.tokens ?? []), ...Object.values(mapLive).flatMap((l) => l.sent?.tokens ?? [])]) if (hidden.has(t.id)) t.healthHidden = true
+    return state
+  },
+  // Format 21 keeps the Project's Notes folder (#272). Earlier Projects had none.
+  20: (state) => ({ ...state, notesFolder: null }),
+  // Format 22 keeps Note Pins (#317). A Map's one pinned Note (#295) stays as `notePath` here, since its centre needs the
+  // Map images' sizes: Session.load makes it a Note Pin there. The bump stops older versions from dropping pins.
+  21: (state) => state,
+  // Format 23 keeps Handouts (#319) on Note Pins and in each Send, their images under handout-images/. The bump stops older
+  // versions from dropping them.
+  22: (state) => state,
+  // Format 24 gives each shown Handout its own spot (#324). Earlier ones were at their pin.
+  23: (state) => {
+    const prep = state.prep as { maps: { pins?: { x: number; y: number; handout?: { x?: number; y?: number } }[] }[] }
+    for (const pin of prep.maps.flatMap((m) => m.pins ?? [])) if (pin.handout) pin.handout = { x: pin.x, y: pin.y, ...pin.handout }
+    return state
+  },
+  // Format 25 keeps Show HP and AC (#327) on a shown Handout and in each Send. The bump stops older versions from
+  // dropping it.
+  24: (state) => state,
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {
@@ -149,6 +223,10 @@ const PROJECT_JSON = 'project.json'
 const TOKEN_IMAGES_DIR = 'token-images/'
 /** Map Piece images live in this folder, one `<id>.<ext>` each (ADR-0017). */
 const MAP_IMAGES_DIR = 'map-images/'
+/** Uploaded Condition Icons live in this folder, one 128 px `<id>.webp` each (ADR-0032). */
+const CONDITION_ICONS_PREFIX = `${CONDITION_ICONS_DIR}/`
+/** Sent Handouts' images (#319) live in this folder, one file per id, as read from the Notes folder. */
+const HANDOUT_IMAGES_DIR = 'handout-images/'
 const EXTENSION_BY_MIME: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 export interface ProjectFile<State> {
@@ -158,19 +236,27 @@ export interface ProjectFile<State> {
   mapImages: Record<string, Uint8Array>
   /** Token Images by id. */
   tokenImages: Record<string, Uint8Array>
+  /** Uploaded Condition Icons by id. */
+  conditionIcons: Record<string, Uint8Array>
+  /** Sent Handouts' images by id. */
+  handoutImages: Record<string, Uint8Array>
 }
 
 /**
  * Writes a `.dndsplit` file: a zip holding the Project JSON plus a copy of each Map Piece image (ADR-0005,
- * ADR-0017) and of each Token Image (WebP), by id.
+ * ADR-0017), of each Token Image (WebP) and of each uploaded Condition Icon (WebP, ADR-0032), by id.
  */
 export function writeProjectFile<State>(
   state: State,
   mapImages: Record<string, { bytes: Uint8Array; mime: string }> = {},
   tokenImages: Record<string, Uint8Array> = {},
+  conditionIcons: Record<string, Uint8Array> = {},
+  handoutImages: Record<string, Uint8Array> = {},
 ): Uint8Array {
   const files: Record<string, Uint8Array> = {}
+  for (const [id, bytes] of Object.entries(handoutImages)) files[`${HANDOUT_IMAGES_DIR}${id}`] = bytes
   for (const [id, bytes] of Object.entries(tokenImages)) files[`${TOKEN_IMAGES_DIR}${id}.webp`] = bytes
+  for (const [id, bytes] of Object.entries(conditionIcons)) files[`${CONDITION_ICONS_PREFIX}${id}.webp`] = bytes
   // Images are already compressed; storing them avoids slow, pointless deflate on every autosave.
   for (const [id, { bytes, mime }] of Object.entries(mapImages)) files[`${MAP_IMAGES_DIR}${id}.${EXTENSION_BY_MIME[mime] ?? 'bin'}`] = bytes
   files[PROJECT_JSON] = strToU8(JSON.stringify({ formatVersion: FORMAT_VERSION, state }))
@@ -197,12 +283,16 @@ export function readProjectFile<State>(bytes: Uint8Array): ProjectFile<State> {
   if (typeof json.mapFile === 'string' && !oldMapImage) throw new Error('Project file is missing its Map image')
   const oldMap = oldMapImage ? { imageId: mapImageId(oldMapImage) } : null
   const tokenImages: Record<string, Uint8Array> = {}
+  const conditionIcons: Record<string, Uint8Array> = {}
+  const handoutImages: Record<string, Uint8Array> = {}
   const mapImages: Record<string, Uint8Array> = oldMap ? { [oldMap.imageId]: oldMapImage! } : {}
   for (const [name, data] of Object.entries(files)) {
     if (name.startsWith(TOKEN_IMAGES_DIR) && name.endsWith('.webp')) tokenImages[name.slice(TOKEN_IMAGES_DIR.length, -'.webp'.length)] = data
+    if (name.startsWith(CONDITION_ICONS_PREFIX) && name.endsWith('.webp')) conditionIcons[name.slice(CONDITION_ICONS_PREFIX.length, -'.webp'.length)] = data
+    if (name.startsWith(HANDOUT_IMAGES_DIR) && name.length > HANDOUT_IMAGES_DIR.length) handoutImages[name.slice(HANDOUT_IMAGES_DIR.length)] = data
     if (name.startsWith(MAP_IMAGES_DIR) && name.includes('.', MAP_IMAGES_DIR.length)) {
       mapImages[name.slice(MAP_IMAGES_DIR.length, name.lastIndexOf('.'))] = data
     }
   }
-  return { state: migrate(json.state, json.formatVersion, oldMap) as State, mapImages, tokenImages }
+  return { state: migrate(json.state, json.formatVersion, oldMap) as State, mapImages, tokenImages, conditionIcons, handoutImages }
 }

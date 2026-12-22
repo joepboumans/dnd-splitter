@@ -22,6 +22,14 @@ describe('tool shortcuts', () => {
     expect(toolForKey('e', 'select')).toBe('corners')
     expect(toolForKey('c', 'select')).toBe('calibrate')
     expect(toolForKey('i', 'select')).toBe('pieces')
+    expect(toolForKey('w', 'select')).toBe('path')
+  })
+
+  it('F picks the Fog tool in Fog rectangle, and pressing F again switches between Fog rectangle and Fog brush', () => {
+    expect(toolForKey('f', 'select')).toBe('fogRectangle')
+    expect(toolForKey('f', 'fogRectangle')).toBe('fogBrush')
+    expect(toolForKey('f', 'fogBrush')).toBe('fogRectangle')
+    expect(nameWithShortcut(railToolInfo('fogBrush'))).toBe('Fog (F)')
   })
 
   it('other keys are not tool shortcuts', () => {

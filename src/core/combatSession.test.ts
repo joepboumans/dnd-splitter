@@ -168,10 +168,9 @@ describe('monster HP', () => {
     const session = arena([10])
     place(session, ogre, 450)
     session.dispatch({ type: 'startCombat' })
-    const id = combatant(session, 'Ogre 1').id
     expect(combatant(session, 'Ogre 1').healthHidden).toBe(false)
 
-    session.dispatch({ type: 'setHealthHidden', combatantId: id, hidden: true })
+    session.dispatch({ type: 'setHealthHidden', tokenId: combatant(session, 'Ogre 1').tokenId!, hidden: true })
 
     expect(combatant(session, 'Ogre 1').healthHidden).toBe(true)
   })
@@ -188,7 +187,7 @@ describe('changing the turn order', () => {
     session.dispatch({ type: 'setInitiative', combatantId: combatant(session, 'Aria').id, initiative: 12 })
 
     expect(order(session)).toEqual(['Aria', 'Goblin 1', 'Ogre 1'])
-    expect(session.dmModel().pcs).toEqual([{ id: aria, name: 'Aria', inCombat: true }])
+    expect(session.dmModel().pcs).toEqual([{ id: aria, name: 'Aria', colour: null, inCombat: true }])
   })
 
   it('dragging moves a Combatant and keeps its initiative', () => {
@@ -264,7 +263,7 @@ describe('saving and reopening a Combat', () => {
     session.dispatch({ type: 'startCombat' })
     session.dispatch({ type: 'setInitiative', combatantId: combatant(session, 'Aria').id, initiative: 4 })
     session.dispatch({ type: 'changeHp', tokenId: g1, delta: -5 })
-    session.dispatch({ type: 'setHealthHidden', combatantId: combatant(session, 'Ogre 1').id, hidden: true })
+    session.dispatch({ type: 'setHealthHidden', tokenId: combatant(session, 'Ogre 1').tokenId!, hidden: true })
     for (let i = 0; i < 5; i++) session.dispatch({ type: 'nextTurn' })
     const before = session.dmModel()
     expect([before.combat!.round, active(session)]).toEqual([2, ['Ogre 1']])
@@ -342,5 +341,56 @@ describe('the tracker is live', () => {
     session.dispatch({ type: 'revert' })
 
     expect(order(session)).toEqual(['Goblin 1'])
+  })
+})
+
+describe('adding a PC during Combat (#271)', () => {
+  /** Goblin 1 at 12, Ogre 1 at 2, with Ogre 1's turn up in Round 1. */
+  function midRound() {
+    const session = arena([10, 3])
+    place(session, goblin, 150)
+    place(session, ogre, 450)
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'nextTurn' })
+    return session
+  }
+
+  it('Add PC with an initiative places the PC by it and keeps the current turn; one undo takes it out', () => {
+    const session = midRound()
+
+    session.dispatch({ type: 'addPc', name: 'Aria', initiative: 8 })
+
+    expect(session.dmModel().combat!.combatants.map((c) => [c.name, c.initiative])).toEqual([
+      ['Goblin 1', 12],
+      ['Aria', 8],
+      ['Ogre 1', 2],
+    ])
+    expect(active(session)).toEqual(['Ogre 1'])
+    session.dispatch({ type: 'undo' })
+    expect(order(session)).toEqual(['Goblin 1', 'Ogre 1'])
+    expect(session.dmModel().pcs).toEqual([])
+  })
+
+  it('Add PC with no initiative joins last with none', () => {
+    const session = midRound()
+
+    session.dispatch({ type: 'addPc', name: 'Aria' })
+
+    expect(combatant(session, 'Aria').initiative).toBeNull()
+    expect(order(session)).toEqual(['Goblin 1', 'Ogre 1', 'Aria'])
+  })
+
+  it('a PC added above the current turn has its first turn next Round', () => {
+    const session = midRound()
+    session.dispatch({ type: 'addPc', name: 'Aria', initiative: 20 })
+
+    session.dispatch({ type: 'nextTurn' })
+
+    expect([session.dmModel().combat!.round, active(session)]).toEqual([2, ['Aria']])
+  })
+
+  it('refuses an initiative that is not a whole number', () => {
+    const session = midRound()
+    expect(() => session.dispatch({ type: 'addPc', name: 'Aria', initiative: 1.5 })).toThrow(/whole number/)
   })
 })

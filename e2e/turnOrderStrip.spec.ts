@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp, settled } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it; returns the Area's id. */
@@ -22,6 +24,49 @@ async function arenaWithGoblins(dm: Page, count: number): Promise<string> {
 
 const box = async (l: Locator) => (await l.boundingBox())!
 
+/** A built-in Condition Icon's path, read from the art the app ships (ADR-0032). */
+const builtInPath = (condition: string) =>
+  readFileSync(join(__dirname, '../src/renderer/src/assets/condition-icons', `${condition}.svg`), 'utf8').match(/<path[^>]* d="([^"]+)"/)![1]
+
+test('a Strip card reads each Condition as "icon Name · N", with the bare Condition Icon and no timing (ADR-0032)', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await arenaWithGoblins(dm, 1)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await startCombat(dm)
+    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    await expect(strip.getByRole('listitem')).toHaveCount(1)
+    // Goblin 1, the only Combatant.
+    const goblin = await player.evaluate(() => window.__playerModel!.combat!.combatants[0].id)
+    await dm.evaluate(async (combatantId) => {
+      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, condition: 'restrained', ends: { combatantId, at: 'end', rounds: 2 } })
+      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
+    }, goblin)
+
+    const lines = strip.getByRole('listitem').first().locator('.line')
+    await expect(lines).toHaveText(['Restrained · 2', 'He Hexed'])
+    // Restrained: its built-in icon, bare, in the card's text colour and at about the height of the text.
+    const restrained = lines.nth(0).locator('.icon')
+    await expect(restrained.locator('svg path')).toHaveAttribute('d', builtInPath('restrained'))
+    const look = await restrained.evaluate((el) => {
+      const icon = getComputedStyle(el)
+      const line = getComputedStyle(el.parentElement!)
+      return { colour: icon.color, lineColour: line.color, fill: el.querySelector('svg')!.getAttribute('fill'), height: el.getBoundingClientRect().height, font: parseFloat(line.fontSize), background: icon.backgroundColor, border: icon.borderTopWidth }
+    })
+    expect(look.fill).toBe('currentColor')
+    expect(look.colour).toBe(look.lineColour)
+    expect(look.height / look.font).toBeCloseTo(1.2, 1)
+    expect(look.background).toBe('rgba(0, 0, 0, 0)')
+    expect(look.border).toBe('0px')
+    // Hexed, a Custom Condition with no image: its two letters, underlined, and its name neither in italics nor marked ✦.
+    await expect(lines.nth(1).locator('.letters')).toHaveText('He')
+    await expect(lines.nth(1).locator('.letters')).toHaveCSS('border-bottom-style', 'solid')
+    await expect(lines.nth(1).getByText('Hexed', { exact: true })).toHaveCSS('font-style', 'normal')
+    await expect(strip.getByText('✦')).toHaveCount(0)
+  }))
+
 test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays there when the Player Viewport turns', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -38,14 +83,23 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     await expect(player.getByText('Round 1')).toBeVisible()
     // Order only: never an initiative number on a card.
     await expect(strip.getByRole('listitem').first()).toHaveText(/^G\d+Healthy$/)
-    // 5e conditions show as icons, live; free-text tags stay with the DM.
+    // 5e conditions show as a line each, live; free-text tags stay with the DM.
     const firstId = await player.evaluate(() => window.__playerModel!.combat!.combatants[0].id)
     await dm.evaluate(async (combatantId) => {
       await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, condition: 'poisoned' })
       await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, tag: 'Hexed' })
     }, firstId)
-    await expect(strip.getByRole('listitem').first().getByRole('img', { name: 'Poisoned' })).toBeVisible()
+    await expect(strip.getByRole('listitem').first().locator('.line')).toHaveText(['Poisoned'])
     await expect(strip.getByText('Hexed')).toHaveCount(0)
+    // A Custom Condition (ADR-0025): players see its name, never its description.
+    const blessed = await dm.evaluate(async (combatantId) => {
+      const r = await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Blessed', description: '+1d4' } })
+      return r.ok ? r.result.createdId! : null
+    }, firstId)
+    await expect(strip.getByRole('listitem').first().getByText('Blessed', { exact: true })).toBeVisible()
+    await expect(strip.getByText('+1d4')).toHaveCount(0)
+    await dm.evaluate((conditionId) => window.dndSplitter.dispatch({ type: 'removeCondition', conditionId: conditionId! }), blessed)
+    await expect(strip.getByText('Blessed')).toHaveCount(0)
 
     // Default: the left (short) edge of a landscape Player Display, reading upright for players on that side.
     const onLeft = await box(strip)
@@ -142,6 +196,8 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     for (let i = 0; i < 8; i++) await dm.keyboard.press('n')
     await expect(cards.nth(8)).toHaveAttribute('aria-current', 'step')
 
+    // The cards slide to their new places; measure them once they are there.
+    await settled(player)
     if (process.env.STRIP_SCREENSHOT) await player.screenshot({ path: process.env.STRIP_SCREENSHOT })
     const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     const boxes = await Promise.all((await cards.all()).map(box))
@@ -172,4 +228,68 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     const z = await cards.evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).zIndex)))
     expect(Math.max(...z)).toBe(z[8])
     expect(z.filter((v) => v === z[8])).toHaveLength(1)
+  }))
+
+test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Player Screen, live', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await arenaWithGoblins(dm, 2)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await startCombat(dm)
+    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    await expect(strip.getByRole('listitem')).toHaveCount(2)
+    const card = strip.getByRole('listitem').last()
+    const before = await box(card)
+    const textBefore = await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+
+    const settings = await playerScreenSettings(dm)
+    const size = settings.getByRole('group', { name: 'Strip size' })
+    await expect(size.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true')
+    await size.getByRole('button', { name: '2×' }).click()
+
+    // On the left edge a card's width runs down the screen and its depth across it: both double, and so does its text.
+    await expect.poll(async () => (await box(card)).height).toBeCloseTo(before.height * 2, 0)
+    expect((await box(card)).width).toBeCloseTo(before.width * 2, 0)
+    expect(await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(textBefore * 2, 1)
+    await expect(size.getByRole('button', { name: '2×' })).toHaveAttribute('aria-pressed', 'true')
+  }))
+
+test('a Goblin marked Friendly gets a green band on the Player Screen, and its card turns from green to yellow when hurt', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await arenaWithGoblins(dm, 2)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await startCombat(dm)
+    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    await expect(strip.getByRole('listitem')).toHaveCount(2)
+    const card = strip.getByRole('listitem', { name: 'G1' })
+    const band = card.locator('.band')
+    // An enemy: the red NPC band, on a card filled Healthy green.
+    await expect(band).toHaveCSS('background-color', 'rgb(179, 38, 30)')
+    await expect(card).toHaveCSS('background-color', 'rgb(63, 185, 80)')
+
+    // Marked Friendly in its detail window: green band, live, without Send; its tracker row shows the green mark.
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    const row = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true })
+    await expect(row.getByRole('img', { name: 'Friendly' })).toHaveCount(0)
+    await row.locator('.row-name').click()
+    const friendly = dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Friendly: Goblin 1' })
+    await friendly.click()
+    await expect(friendly).toHaveAttribute('aria-pressed', 'true')
+    await expect(band).toHaveCSS('background-color', 'rgb(15, 122, 58)')
+    await expect(card).toHaveCSS('border-top-color', 'rgb(15, 122, 58)')
+    await expect(row.getByRole('img', { name: 'Friendly' })).toBeVisible()
+    await expect(tracker.getByRole('button', { name: /^Friendly/ })).toHaveCount(0)
+
+    // 1 damage of 7 HP: Hurt, so the card turns yellow, and flashes red as it gets worse.
+    // Through the Combat Tracker's row: another panel can show a box of the same name.
+    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('1')
+    await tracker.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
+    await expect(card).toHaveCSS('background-color', 'rgb(227, 195, 65)')
+    await expect(card).toHaveText(/^G1Hurt$/)
+    await expect(card).toHaveClass(/flash-worse/)
   }))

@@ -26,7 +26,7 @@ test('right-click and Backspace take back a Polygon corner; a right-drag pans in
 
     // Select the Effect Marker, then draw with the Polygon tool; the Effect Marker stays selected.
     await cone.click()
-    await expect(region('Selected Effect Marker')).toBeVisible()
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
     await dm.keyboard.press('p')
     await corner(70, 70)
     await corner(350, 70)

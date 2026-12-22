@@ -3,7 +3,7 @@ import { strFromU8, strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng, format11Files } from './testing'
+import { fakePng, fakeWebp, format11Files } from './testing'
 import type { CombatantView } from './types'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
@@ -68,16 +68,18 @@ const combatant = (session: Session, name: string): CombatantView => session.dmM
 const lairOf = (session: Session) => session.dmModel().combat!.combatants.filter((c) => c.kind === 'lair')
 
 describe('reactions', () => {
-  it('shows a Reaction used tick only for a Stat Block with reactions', () => {
-    const session = arena([10, 5])
+  it('gives every monster and PC a Reaction used tick, and the Lair none', () => {
+    const session = arena([10, 5, 15])
     place(session, knight, 150)
     place(session, goblin, 250)
+    place(session, dragon, 450)
     session.dispatch({ type: 'addPc', name: 'Aria' })
     session.dispatch({ type: 'startCombat' })
 
     expect(combatant(session, 'Knight 1').reactionUsed).toBe(false)
-    expect(combatant(session, 'Goblin 1').reactionUsed).toBeNull()
-    expect(combatant(session, 'Aria').reactionUsed).toBeNull()
+    expect(combatant(session, 'Goblin 1').reactionUsed).toBe(false)
+    expect(combatant(session, 'Aria').reactionUsed).toBe(false)
+    expect(lairOf(session)[0].reactionUsed).toBeNull()
   })
 
   it('ticks a reaction, undoably, and clears it at the start of its own turn only', () => {
@@ -101,12 +103,34 @@ describe('reactions', () => {
     expect(combatant(session, 'Knight 1').reactionUsed).toBe(false)
   })
 
-  it('refuses a reaction tick for a Combatant without reactions', () => {
+  it('lets a monster without reactions and a PC tick a reaction and get it back at the start of their own turn', () => {
     const session = arena([10])
     place(session, goblin, 150)
+    session.dispatch({ type: 'addPc', name: 'Aria' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'setInitiative', combatantId: combatant(session, 'Aria').id, initiative: 5 })
+    expect(order(session)).toEqual(['Goblin 1', 'Aria'])
+
+    session.dispatch({ type: 'setReactionUsed', combatantId: combatant(session, 'Goblin 1').id, used: true })
+    session.dispatch({ type: 'setReactionUsed', combatantId: combatant(session, 'Aria').id, used: true })
+    expect(combatant(session, 'Goblin 1').reactionUsed).toBe(true)
+    expect(combatant(session, 'Aria').reactionUsed).toBe(true)
+
+    session.dispatch({ type: 'nextTurn' })
+    expect(active(session)).toEqual(['Aria'])
+    expect(combatant(session, 'Aria').reactionUsed).toBe(false)
+    expect(combatant(session, 'Goblin 1').reactionUsed).toBe(true)
+    session.dispatch({ type: 'nextTurn' })
+    expect(active(session)).toEqual(['Goblin 1'])
+    expect(combatant(session, 'Goblin 1').reactionUsed).toBe(false)
+  })
+
+  it('refuses a reaction tick for the Lair', () => {
+    const session = arena([10])
+    place(session, dragon, 150)
     session.dispatch({ type: 'startCombat' })
 
-    expect(() => session.dispatch({ type: 'setReactionUsed', combatantId: combatant(session, 'Goblin 1').id, used: true })).toThrow()
+    expect(() => session.dispatch({ type: 'setReactionUsed', combatantId: lairOf(session)[0].id, used: true })).toThrow()
   })
 })
 
@@ -202,6 +226,44 @@ describe('the Lair Combatant', () => {
     const reopened = Session.load(session.save())
     expect(reopened.dmModel().lairActions).toEqual([{ id, name: 'Falling Rocks', text: 'Rocks fall; DC 15 Dex save.' }])
     expect(() => reopened.dispatch({ type: 'addLairAction', name: ' ', text: 'x' })).toThrow()
+  })
+
+  it('Add to Lair copies Lair Actions into the Project, headed by their name, as one undo step (ADR-0031)', () => {
+    const session = arena([10])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'addLairAction', name: 'Fog', text: 'Fog fills the cave.' })
+    const crypt = [
+      { name: 'Grasping Hands', text: 'Hands burst from the floor.' },
+      { name: 'Chill', text: 'Cold.' },
+    ]
+    session.dispatch({ type: 'addLairActions', heading: 'Haunted Crypt', actions: crypt })
+    crypt[0]!.text = 'Changed in the Library afterwards.'
+    expect(session.dmModel().lairActions.map((a) => [a.heading ?? null, a.name])).toEqual([
+      [null, 'Fog'],
+      ['Haunted Crypt', 'Grasping Hands'],
+      ['Haunted Crypt', 'Chill'],
+    ])
+
+    session.dispatch({ type: 'startCombat' })
+    expect(combatant(session, 'Lair').lair!.groups).toEqual([
+      { name: null, tokenId: null, actions: [{ name: 'Fog', text: 'Fog fills the cave.' }] },
+      { name: 'Haunted Crypt', tokenId: null, actions: [{ name: 'Grasping Hands', text: 'Hands burst from the floor.' }, { name: 'Chill', text: 'Cold.' }] },
+    ])
+
+    // In Combat too; one undo takes the whole list back out.
+    session.dispatch({ type: 'addLairActions', heading: 'Swamp', actions: [{ name: 'Mire', text: 'Mud.' }] })
+    expect(combatant(session, 'Lair').lair!.groups.map((g) => g.name)).toEqual([null, 'Haunted Crypt', 'Swamp'])
+    session.dispatch({ type: 'undo' })
+    expect(combatant(session, 'Lair').lair!.groups.map((g) => g.name)).toEqual([null, 'Haunted Crypt'])
+    expect(Session.load(session.save()).dmModel().lairActions.map((a) => a.heading ?? null)).toEqual([null, 'Haunted Crypt', 'Haunted Crypt'])
+  })
+
+  it('Add to Lair brings in the Lair during Combat', () => {
+    const session = arena([10])
+    place(session, goblin, 150)
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'addLairActions', heading: 'Adult Red Dragon', actions: [{ name: 'Magma Eruption', text: 'Magma.' }] })
+    expect(order(session)).toEqual(['Lair', 'Goblin 1'])
   })
 
   it('a lair action typed during Combat brings in the Lair; removing the last lair action takes it out', () => {
@@ -314,5 +376,31 @@ describe('saving, Revert and older Projects', () => {
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 8, state: { ...json.state, prep: v8Prep } }))
 
     expect(Session.load(zipSync(files)).dmModel().lairActions).toEqual([])
+  })
+})
+
+describe('what an opened Project gives the Library (ADR-0036)', () => {
+  it('lists each Token Stat Block once with its Token Image, and the lair actions by heading', () => {
+    const session = arena()
+    const art = fakeWebp(64, 64)
+    session.dispatch({ type: 'addToken', statBlock: { ...goblin, image: 'images/goblin.webp' }, tokenImage: art, at: { x: 150, y: 150 } })
+    session.dispatch({ type: 'addToken', statBlock: goblin, tokenImage: art, at: { x: 350, y: 150 } })
+    session.dispatch({ type: 'addToken', statBlock: dragon, at: { x: 550, y: 550 } })
+    session.dispatch({ type: 'addLairAction', name: 'Fog', text: 'Fog fills the cave.' })
+    session.dispatch({ type: 'addLairActions', heading: 'Haunted Crypt', actions: [{ name: 'Wail', text: 'A wail.' }] })
+
+    const items = session.libraryItems()
+
+    expect(items.projectName).toBe('Arena')
+    expect(items.statBlocks.map((s) => [s.statBlock.name, s.imageId ?? null])).toEqual([
+      ['Goblin', expect.stringMatching(/^token-image/)],
+      ['Adult Red Dragon', null],
+    ])
+    expect(items.statBlocks[0]!.statBlock).not.toHaveProperty('image')
+    expect(session.tokenImageBytes(items.statBlocks[0]!.imageId!)).toEqual(art)
+    expect(items.lairActions).toEqual([
+      { name: 'Arena', actions: [{ name: 'Fog', text: 'Fog fills the cave.' }] },
+      { name: 'Haunted Crypt', actions: [{ name: 'Wail', text: 'A wail.' }] },
+    ])
   })
 })

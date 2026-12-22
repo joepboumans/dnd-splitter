@@ -3,6 +3,9 @@ import { calibrateTool } from './calibrate'
 import type { MapTool, ToolContext } from './context'
 import { cornersTool } from './corners'
 import { effectMarkerTool } from './effectMarker'
+import { fogTool } from './fog'
+import { pathTool } from './path'
+import { pingTool } from './ping'
 import { polygonTool } from './polygon'
 import { mapPiecesTool } from './mapPieces'
 import { isMarkerTool, type Tool } from './rail'
@@ -11,9 +14,10 @@ import { selectTool } from './select'
 import { placeTokenTool } from './token'
 import { viewportTool } from './viewport'
 
-export type { MapTool, MapViewCallbacks, Placing, Preview, ToolContext } from './context'
+export type { MapTool, MapViewCallbacks, MovingToken, Placing, Preview, ToolContext } from './context'
 export { pastDragThreshold } from './context'
 export { markersAsDragged } from './markerDrag'
+export { pingAt } from './ping'
 
 /** A fresh Tool, with nothing in progress, for the DM's pick on the tool rail. */
 export function createTool(tool: Tool, ctx: ToolContext): MapTool {
@@ -23,12 +27,19 @@ export function createTool(tool: Tool, ctx: ToolContext): MapTool {
       return selectTool(ctx)
     case 'viewport':
       return viewportTool(ctx)
+    case 'path':
+      return pathTool(ctx)
+    case 'ping':
+      return pingTool(ctx)
     case 'polygon':
       return polygonTool(ctx)
     case 'rectangle':
       return rectangleTool(ctx)
     case 'corners':
       return cornersTool(ctx)
+    case 'fogRectangle':
+    case 'fogBrush':
+      return fogTool(tool, ctx)
     case 'pieces':
       return mapPiecesTool(ctx)
     case 'calibrate':

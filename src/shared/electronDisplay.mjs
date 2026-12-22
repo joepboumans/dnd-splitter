@@ -32,6 +32,24 @@ export function electronDisplaySetup(host) {
   return onWayland && env.DISPLAY ? { env: {}, args: [XWAYLAND_SWITCH] } : { env: {}, args: [] }
 }
 
+/**
+ * On WSL, draws on the GPU through WSL's D3D12 driver. Electron otherwise judges WSL's GPU unusable and draws
+ * everything in software, about 10x slower. Kept apart from {@link electronDisplaySetup}: the packaged app relaunches
+ * itself whenever that one adds switches. A `GALLIUM_DRIVER` already set is left alone.
+ *
+ * @param {{ platform: string, env: Record<string, string | undefined>, procVersion?: string }} host
+ * @returns {{ env: Record<string, string>, args: string[] }} environment additions and Electron switches
+ */
+export function gpuSetup(host) {
+  if (!isWsl(host)) return { env: {}, args: [] }
+  return { env: host.env.GALLIUM_DRIVER ? {} : { GALLIUM_DRIVER: 'd3d12' }, args: ['--ignore-gpu-blocklist'] }
+}
+
+/** {@link gpuSetup} for the running process. */
+export function currentGpuSetup() {
+  return gpuSetup({ platform: process.platform, env: process.env, procVersion: readProcVersion() })
+}
+
 /** {@link electronDisplaySetup} for the running process. */
 export function currentElectronDisplaySetup() {
   return electronDisplaySetup({ platform: process.platform, env: process.env, procVersion: readProcVersion() })

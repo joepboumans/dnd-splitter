@@ -3,10 +3,11 @@
 // touch pixi, so they are tested with a fake context.
 import { snapToGrid } from '../../../../core/grid'
 import type { StatBlock } from '../../../../core/library'
-import type { Calibration, Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
+import type { Calibration, ClearingStroke, Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import type { PlacingEffect } from '../placeEffect'
 import type { Selection } from '../selectTool'
+import type { Picked } from './stackPick'
 
 /** What MapView tells the DM Screen's React state; Tools call these rather than holding that state. */
 export interface MapViewCallbacks {
@@ -16,10 +17,18 @@ export interface MapViewCallbacks {
   onAreaDoubleClick(areaId: string): void
   onEmptyClick(shift: boolean): void
   onMarkerSelect(markerId: string): void
-  /** A press on a Token in the Select tool. */
+  /** A click (or press, when it is the only one there) on a Token in the Select tool. */
   onTokenSelect(tokenId: string): void
+  /**
+   * A click in the Select tool on more than one Token or Effect Marker: open the Stack picker with `items` (in the
+   * order to list them) at `screen`, the pointer's canvas point.
+   */
+  onStackPicker(items: Picked[], screen: Point): void
+  /** A right-click on a Token in the Select tool: open its menu (Move to Map) at `screen`, the pointer's canvas point. */
+  onTokenMenu(tokenId: string, screen: Point): void
   onShapeDrawn(shape: ShapeInput): void
-  onMarkerPlaced(markerId: string): void
+  /** An Effect Marker tool placed a marker; `keepTool` when Alt was held at release, so the tool stays active. */
+  onMarkerPlaced(markerId: string, keepTool: boolean): void
   /** The Place Area tool dropped its Effect Marker. */
   onAreaPlaced(markerId: string): void
   /** A press on a Map Piece in the Map Pieces tool. */
@@ -45,6 +54,8 @@ export interface ToolContext {
   placing(): Placing | null
   /** What the Place Area tool places, or null when nothing is picked. */
   placingEffect(): PlacingEffect | null
+  /** The Fog brush's radius in feet (ADR-0030). */
+  fogBrushFt(): number
   /** Sends a command to the Session as is; see `run` for one whose failure the DM should hear about. */
   dispatch: Dispatch
   callbacks: MapViewCallbacks
@@ -57,18 +68,24 @@ export interface PointerInput {
   map: Point
   screen: Point
   shift: boolean
+  alt: boolean
 }
 
 /** What a Tool shows while it works, in Map pixels; MapView draws it in the Tool colour at a constant screen size. */
 export interface Preview {
-  /** 2 px lines; `fill` adds a translucent fill. A closed one with a `radius` is a circle around `points[0]`. */
-  lines: { points: Point[]; closed: boolean; fill?: boolean; radius?: number }[]
+  /**
+   * 2 px lines; `fill` adds a translucent fill. A closed one with a `radius` is a circle around `points[0]`. `dashed`
+   * draws an open one dashed, as a Path.
+   */
+  lines: { points: Point[]; closed: boolean; fill?: boolean; radius?: number; dashed?: true }[]
   /** Dots whose `radius` is in screen pixels. `handle` is a draggable handle; `ring` an unfilled circle. */
   dots: { at: Point; radius: number; style: 'solid' | 'faint' | 'ring' | 'handle' }[]
   /** Grid calibration clicks, drawn as crosses in their own colour. */
   crosses: Point[]
   /** A size label next to the cursor. */
   label: { text: string; at: Point } | null
+  /** Drawn in the fog-back colour: the Fog tool with Shift held. */
+  fogBack?: true
 }
 
 export const emptyPreview = (): Preview => ({ lines: [], dots: [], crosses: [], label: null })
@@ -90,6 +107,10 @@ export interface MapTool {
   doubleClick?(map: Point): void
   /** Right-click (no drag) or Backspace: takes back the last thing clicked out. Returns whether it did. */
   takeBack?(): boolean
+  /** A right-click (no drag) that took nothing back: opens the menu of what is under it. Returns whether it did. */
+  contextMenu?(input: PointerInput): boolean
+  /** Ctrl+Z: takes back the last step of what is being drawn instead of undoing in the Session. Returns whether it did. */
+  undoDraft?(): boolean
   /** The mouse wheel over the Map. Returns true when the Tool used it, so the DM's view does not zoom. */
   wheel?(map: Point, delta: Point, shift: boolean): boolean
   /** Enter: finishes what is drawn. Returns whether it did. */
@@ -110,6 +131,19 @@ export interface MapTool {
   preview(): Preview
   /** An Effect Marker being moved or resized, so the marker layer draws it as it would be if released now. */
   draggedMarker?(): InProgressEffectMarker | null
+  /**
+   * The Token being dragged or given a Path, and the route it would take if let go or finished now, from where it is,
+   * so the movement readout can measure it (ADR-0026). Null when none is.
+   */
+  movingToken?(): MovingToken | null
+  /** The Fog tool's stroke being drawn, so the Fog shows it as if let go now (ADR-0030). Null when none is. */
+  draftClearing?(): ClearingStroke | null
+}
+
+/** A Token on the move: its id and its route in Map pixels, starting where it is. */
+export interface MovingToken {
+  tokenId: string
+  points: Point[]
 }
 
 /** Sends a command and tells the DM if the Session refused it. Resolves to the id it created, if any. */
@@ -141,8 +175,9 @@ export function offGridFlag(on: boolean): { offGrid?: true } {
 
 /**
  * Dragging one point (a Shape corner, an Effect Marker's Origin) by the pointer. A press that does not pass the drag
- * threshold is a click and leaves the point where it is, Off-Grid or not. Once dragged, the point snaps to the Grid,
- * or with Shift stays Off-Grid where it is dragged; Shift is read on every move and again at release.
+ * threshold is a click and leaves the point where it is, Off-Grid or not. Once dragged, the point snaps with `snap`
+ * (Grid intersections unless given another, such as half-Square points for an Effect Marker's Origin), or with Shift
+ * stays Off-Grid where it is dragged; Shift is read on every move and again at release.
  */
 export class PointDrag {
   private dragged = false
@@ -154,6 +189,7 @@ export class PointDrag {
   constructor(
     private readonly start: Point,
     private readonly press: PointerInput,
+    private readonly snap: (p: Point, calibration: Calibration) => Point = snapToGrid,
   ) {
     this.moved = this.at = start
   }
@@ -177,6 +213,6 @@ export class PointDrag {
 
   private place(shift: boolean, calibration: Calibration) {
     this.offGrid = shift
-    this.at = shift ? this.moved : snapToGrid(this.moved, calibration)
+    this.at = shift ? this.moved : this.snap(this.moved, calibration)
   }
 }

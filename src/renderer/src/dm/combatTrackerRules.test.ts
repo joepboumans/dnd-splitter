@@ -52,6 +52,7 @@ const token = (id: string, extra: Partial<TokenView> = {}): TokenView => ({
   statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, savingThrows: { dex: 6 } },
   hp: { current: 7, max: 7, temp: 0 },
   health: 'Healthy',
+  healthHidden: false,
   combatantId: null,
   ...extra,
 })
@@ -62,16 +63,20 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
   name: id,
   initiative: 10,
   tokenId: null,
+  mapId: null,
+  statBlock: null,
   pcId: null,
   active: false,
   dead: false,
   hp: null,
   health: null,
   healthHidden: false,
+  friendly: false,
   reactionUsed: null,
   legendary: null,
   lair: null,
   conditions: [],
+  concentrating: null,
   groupId: null,
   isNew: false,
   ...extra,
@@ -79,7 +84,7 @@ const combatant = (id: string, kind: CombatantView['kind'], extra: Partial<Comba
 
 describe('the rows of the Combat Tracker', () => {
   it('outside Combat: one row per Token, then one per PC, with no initiative', () => {
-    const model = { tokens: [token('g1'), token('g2')], pcs: [{ id: 'pc-mira', name: 'Mira', inCombat: false }], combat: null }
+    const model = { tokens: [token('g1'), token('g2')], pcs: [{ id: 'pc-mira', name: 'Mira', colour: null, inCombat: false }], combat: null }
     const { rows, notInCombat } = trackerRows(model)
     expect(rows.map((r) => [r.kind, r.name, r.tokenId, r.pcId, r.initiative])).toEqual([
       ['monster', 'g1', 'g1', null, null],
@@ -104,7 +109,7 @@ describe('the rows of the Combat Tracker', () => {
   })
 
   it('gives a PC no AC, HP or saves, as the app does not know them', () => {
-    const [row] = trackerRows({ tokens: [], pcs: [{ id: 'pc-mira', name: 'Mira', inCombat: false }], combat: null }).rows
+    const [row] = trackerRows({ tokens: [], pcs: [{ id: 'pc-mira', name: 'Mira', colour: null, inCombat: false }], combat: null }).rows
     expect([row.ac, row.hp, row.saves]).toEqual([null, null, null])
   })
 
@@ -112,13 +117,13 @@ describe('the rows of the Combat Tracker', () => {
     const model = {
       tokens: [token('g1', { combatantId: 'c-g1' }), token('g2')],
       pcs: [
-        { id: 'pc-mira', name: 'Mira', inCombat: true },
-        { id: 'pc-bo', name: 'Bo', inCombat: false },
+        { id: 'pc-mira', name: 'Mira', colour: null, inCombat: true },
+        { id: 'pc-bo', name: 'Bo', colour: null, inCombat: false },
       ],
       combat: {
         round: 1,
         groups: [],
-        ended: [],
+        ended: [], concentrationNotices: [],
         combatants: [
           combatant('c-mira', 'pc', { name: 'Mira', pcId: 'pc-mira', initiative: 18, active: true }),
           combatant('lair', 'lair', { name: 'Lair', initiative: 20 }),
@@ -138,16 +143,34 @@ describe('the rows of the Combat Tracker', () => {
       ['pc:pc-bo', null, null],
     ])
   })
+
+  it('during Combat: lists a monster whose Token is on another Map, with its HP from its Combatant and AC and saves from its Stat Block', () => {
+    const hp = { current: 4, max: 7, temp: 0 }
+    const statBlock = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, savingThrows: { dex: 6 } }
+    const model = {
+      tokens: [],
+      pcs: [],
+      combat: {
+        round: 1,
+        groups: [],
+        ended: [], concentrationNotices: [],
+        combatants: [combatant('c-g1', 'monster', { name: 'Goblin 1', tokenId: 'g1', mapId: 'cave', statBlock, hp })],
+      },
+    }
+    const [row] = trackerRows(model).rows
+    expect([row.key, row.kind, row.name, row.tokenId, row.combatant?.id, row.hp, row.ac]).toEqual(['token:g1', 'monster', 'Goblin 1', 'g1', 'c-g1', hp, 15])
+    expect(row.saves!.map((s) => s.bonus)).toEqual([-1, 6, 0, 0, -1, -1])
+  })
 })
 
 describe('selecting a row', () => {
   const model = {
     tokens: [token('g1', { combatantId: 'c-g1' })],
-    pcs: [{ id: 'pc-mira', name: 'Mira', inCombat: true }],
+    pcs: [{ id: 'pc-mira', name: 'Mira', colour: null, inCombat: true }],
     combat: {
       round: 1,
       groups: [],
-      ended: [],
+      ended: [], concentrationNotices: [],
       combatants: [
         combatant('c-mira', 'pc', { name: 'Mira', pcId: 'pc-mira' }),
         combatant('lair', 'lair', { name: 'Lair' }),
@@ -177,7 +200,7 @@ describe('selecting a row', () => {
   })
 
   it('opens the detail window on a Token or PC outside Combat too', () => {
-    const outside = { tokens: [token('g1')], pcs: [{ id: 'pc-mira', name: 'Mira', inCombat: false }], combat: null }
+    const outside = { tokens: [token('g1')], pcs: [{ id: 'pc-mira', name: 'Mira', colour: null, inCombat: false }], combat: null }
     expect(detailView(outside, selectToken('g1'))).toEqual({ kind: 'token', token: outside.tokens[0], combatant: null })
     expect(detailView(outside, selectPc('pc-mira'))).toEqual({ kind: 'pc', pc: outside.pcs[0], combatant: null })
   })

@@ -1,5 +1,5 @@
-// Token marks (ADR-0013): the HP ring, Condition dots and turn highlight on the DM Screen; the turn highlight and the
-// Bloodied, Looking Rough and Dead marks on the Player Screen.
+// Token marks (ADR-0013): the HP ring, Condition Icons and turn highlight on the DM Screen; the turn highlight and the
+// Health Description (Wounds) from Hurt down on both Screens.
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
@@ -25,7 +25,7 @@ const playerMarks = (session: Session, tokenId: string) => session.playerModel()
 const dmMarks = (session: Session, tokenId: string) => session.dmModel().tokens.find((t) => t.id === tokenId)?.marks
 
 describe('Token marks on the Player Screen', () => {
-  it('shows the Health Description mark from Bloodied down, and the turn highlight', () => {
+  it('shows the Health Description from Hurt down, for the Wounds, and the turn highlight', () => {
     const session = arena(10, 5)
     const first = place(session, 150)
     const second = place(session, 350)
@@ -36,7 +36,7 @@ describe('Token marks on the Player Screen', () => {
     expect(playerMarks(session, second)).toEqual({ active: false, health: null })
 
     session.dispatch({ type: 'changeHp', tokenId: second, delta: -10 })
-    expect(playerMarks(session, second)?.health).toBe(null) // Hurt shows nothing
+    expect(playerMarks(session, second)?.health).toBe('Hurt')
     session.dispatch({ type: 'changeHp', tokenId: second, delta: -15 })
     expect(playerMarks(session, second)?.health).toBe('Bloodied')
     session.dispatch({ type: 'changeHp', tokenId: second, delta: -15 })
@@ -47,18 +47,27 @@ describe('Token marks on the Player Screen', () => {
     expect(session.playerModel()!.tokens.map((t) => t.id)).toEqual([first, second])
   })
 
-  it('hiding a Combatant\'s Health Description removes its mark, but not its turn highlight', () => {
+  it('hiding a Combatant\'s Health Description removes its mark at every level, but not its turn highlight', () => {
+    const session = arena(10)
+    const ogre1 = place(session, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'setHealthHidden', tokenId: ogre1, hidden: true })
+    session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -10 })
+    expect(playerMarks(session, ogre1)).toEqual({ active: true, health: null })
+  })
+
+  it('unhiding a Combatant\'s Health Description brings its mark back', () => {
     const session = arena(10)
     const ogre1 = place(session, 150)
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'startCombat' })
     session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -50 })
-    const combatantId = session.dmModel().tokens[0].combatantId!
 
-    session.dispatch({ type: 'setHealthHidden', combatantId, hidden: true })
+    session.dispatch({ type: 'setHealthHidden', tokenId: ogre1, hidden: true })
     expect(playerMarks(session, ogre1)).toEqual({ active: true, health: null })
 
-    session.dispatch({ type: 'setHealthHidden', combatantId, hidden: false })
+    session.dispatch({ type: 'setHealthHidden', tokenId: ogre1, hidden: false })
     expect(playerMarks(session, ogre1)).toEqual({ active: true, health: 'Dead' })
   })
 
@@ -77,7 +86,7 @@ describe('Token marks on the Player Screen', () => {
     expect(JSON.stringify(session.playerModel())).not.toContain('Dead')
   })
 
-  it('shows marks only while the Token is a Combatant', () => {
+  it('keeps the Wounds but not the turn highlight once Combat ends (#269)', () => {
     const session = arena(10)
     const ogre1 = place(session, 150)
     session.dispatch({ type: 'send' })
@@ -87,7 +96,7 @@ describe('Token marks on the Player Screen', () => {
     session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -30 })
     session.dispatch({ type: 'endCombat' })
 
-    expect(playerMarks(session, ogre1)).toBeUndefined()
+    expect(playerMarks(session, ogre1)).toEqual({ active: false, health: 'Bloodied' })
   })
 
   it('follows the turn as it moves on, and back on Undo', () => {
@@ -106,7 +115,7 @@ describe('Token marks on the Player Screen', () => {
 })
 
 describe('Token marks on the DM Screen', () => {
-  it('gives each Combatant\'s Token its HP for the ring, its Condition dots and the turn highlight', () => {
+  it('gives each Combatant\'s Token its HP for the ring, its Condition Icons and the turn highlight', () => {
     const session = arena(10, 5)
     const first = place(session, 150)
     const second = place(session, 750)
@@ -116,30 +125,66 @@ describe('Token marks on the DM Screen', () => {
     session.dispatch({ type: 'changeHp', tokenId: second, delta: -15 })
 
     expect(dmMarks(session, first)).toEqual({ active: true, health: null, hp: { current: 50, max: 50, temp: 0 }, conditions: [] })
-    expect(dmMarks(session, second)).toEqual({ active: false, health: null, hp: { current: 40, max: 50, temp: 0 }, conditions: [] })
-    expect(dmMarks(session, outside)).toBeUndefined()
+    expect(dmMarks(session, second)).toEqual({ active: false, health: 'Hurt', hp: { current: 40, max: 50, temp: 0 }, conditions: [] })
+    // Outside the Combat: the HP ring only (#269).
+    expect(dmMarks(session, outside)).toEqual({ active: false, health: null, hp: { current: 50, max: 50, temp: 0 }, conditions: [] })
   })
 
-  it('crosses out a Dead Token, even with its Health Description hidden from players', () => {
+  it('gives the full Health Description, even with it hidden from players', () => {
     const session = arena(10)
     const ogre1 = place(session, 150)
     session.dispatch({ type: 'startCombat' })
-    session.dispatch({ type: 'setHealthHidden', combatantId: session.dmModel().tokens[0].combatantId!, hidden: true })
-    session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -30 })
-    expect(dmMarks(session, ogre1)?.health).toBe(null)
+    session.dispatch({ type: 'setHealthHidden', tokenId: ogre1, hidden: true })
+    session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -10 })
+    expect(dmMarks(session, ogre1)?.health).toBe('Hurt')
+    session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -20 })
+    expect(dmMarks(session, ogre1)?.health).toBe('Bloodied')
 
     session.dispatch({ type: 'changeHp', tokenId: ogre1, delta: -20 })
     expect(dmMarks(session, ogre1)?.health).toBe('Dead')
   })
 
-  it('puts one Condition dot per Condition on the Combatant, tags included', () => {
+  it('gives the 5e and Custom Conditions for their Condition Icons, in the order added, with turns left; never Tags (#193)', () => {
     const session = arena(10)
     const ogre1 = place(session, 150)
     session.dispatch({ type: 'startCombat' })
     const combatantId = session.dmModel().tokens[0].combatantId!
     session.dispatch({ type: 'addCondition', combatantId, condition: 'prone' })
-    session.dispatch({ type: 'addCondition', combatantId, tag: 'Hexed' })
+    session.dispatch({ type: 'addCondition', combatantId, tag: 'Plotting' })
+    session.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed', description: 'Cursed' }, ends: { combatantId, at: 'end', rounds: 2 } })
 
-    expect(dmMarks(session, ogre1)?.conditions).toEqual(['Prone', 'Hexed'])
+    expect(dmMarks(session, ogre1)?.conditions).toEqual([
+      { kind: '5e', condition: 'prone', turnsLeft: null },
+      { kind: 'custom', name: 'Hexed', turnsLeft: 2 },
+    ])
+  })
+})
+
+describe('Condition Icons on the Player Screen (#193)', () => {
+  it('gives a seen Token its 5e and Custom Conditions with turns left, live, and never a Tag', () => {
+    const session = arena(10)
+    const ogre1 = place(session, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    const combatantId = session.dmModel().tokens[0].combatantId!
+    session.dispatch({ type: 'addCondition', combatantId, condition: 'restrained', ends: { combatantId, at: 'end', rounds: 2 } })
+    session.dispatch({ type: 'addCondition', combatantId, tag: 'Secret twin' })
+    session.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
+
+    expect(playerMarks(session, ogre1)?.conditions).toEqual([
+      { kind: '5e', condition: 'restrained', turnsLeft: 2 },
+      { kind: 'custom', name: 'Hexed', turnsLeft: null },
+    ])
+    expect(JSON.stringify(session.playerModel()!.tokens)).not.toContain('Secret twin')
+  })
+
+  it('leaves the conditions out when the Combatant has none players may see', () => {
+    const session = arena(10)
+    const ogre1 = place(session, 150)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'addCondition', combatantId: session.dmModel().tokens[0].combatantId!, tag: 'Plotting' })
+
+    expect(playerMarks(session, ogre1)).toEqual({ active: true, health: null })
   })
 })

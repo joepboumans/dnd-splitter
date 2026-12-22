@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Openbox for the hidden e2e screen (scripts/with-window-manager.sh): it only places and maximizes windows.
+     No key or mouse bindings, so Alt+click and every shortcut reach the app (openbox binds Alt+drag by default). -->
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <focus>
+    <focusNew>yes</focusNew>
+    <followMouse>no</followMouse>
+  </focus>
+  <placement>
+    <policy>Smart</policy>
+  </placement>
+  <desktops>
+    <number>1</number>
+  </desktops>
+  <keyboard></keyboard>
+  <mouse></mouse>
+</openbox_config>

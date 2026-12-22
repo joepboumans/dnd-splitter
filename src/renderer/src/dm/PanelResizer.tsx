@@ -1,9 +1,10 @@
 import { useRef } from 'react'
-import { draggedPanelWidth, MAX_PANEL_WIDTH, MIN_PANEL_WIDTH, type ResizablePanel } from '../../../shared/panelWidths'
+import { draggedPanelWidth, maxPanelWidth, MIN_PANEL_WIDTH, type ResizablePanel } from '../../../shared/panelWidths'
 
 const LABELS: Record<ResizablePanel, string> = {
   rightPanel: 'Resize the right panel',
   libraryDrawer: 'Resize the Library',
+  notesDrawer: 'Resize the Notes',
   combatTracker: 'Resize the Combat Tracker',
   detailWindow: 'Resize the detail window',
 }
@@ -38,7 +39,7 @@ export function PanelResizer({ panel, width, onResize, onCommit }: { panel: Resi
       aria-label={LABELS[panel]}
       aria-valuenow={width}
       aria-valuemin={MIN_PANEL_WIDTH}
-      aria-valuemax={MAX_PANEL_WIDTH}
+      aria-valuemax={maxPanelWidth(panel)}
       tabIndex={0}
       title="Drag to make the panel wider or narrower"
       onPointerDown={(e) => {

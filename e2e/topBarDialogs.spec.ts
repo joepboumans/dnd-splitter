@@ -1,3 +1,5 @@
+import { chmodSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
@@ -7,9 +9,10 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
 
-    // Project files live behind the File button, not in the sidebar; the save status stays in the top bar.
+    // Project files live behind the Tool Rail's File button, not in the sidebar; the window title carries the
+    // Project's name and save status (ADR-0033).
     await expect(dm.locator('.sidebar').getByRole('button', { name: 'Save as…' })).toHaveCount(0)
-    await expect(dm.locator('.toolbar').getByText('All changes saved')).toBeVisible()
+    await expect(dm).toHaveTitle('Dialog test — All changes saved')
 
     const file = dm.getByRole('dialog', { name: 'File' })
     await dm.getByRole('button', { name: 'File', exact: true }).click()
@@ -17,7 +20,7 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     await expect(file.getByText('Dialog test')).toBeVisible()
     await expect(file.getByText(/Not saved to a file yet/)).toBeVisible()
     await expect(file.getByText('All changes saved')).toBeVisible()
-    for (const action of ['Import Map…', 'Open…', 'Save as…']) await expect(file.getByRole('button', { name: action })).toBeVisible()
+    for (const action of ['Import Map…', 'Open…', 'Save as…', 'Appearance…']) await expect(file.getByRole('button', { name: action })).toBeVisible()
 
     await dm.keyboard.press('Escape')
     await expect(file).toBeHidden()
@@ -34,6 +37,21 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     await dm.getByRole('button', { name: 'File', exact: true }).click()
     await file.getByRole('button', { name: 'Open…' }).click()
     await expect(file).toBeHidden()
+
+    // A save error shows as a toast and a warning dot on the File button.
+    const dot = dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'File', exact: true }).locator('.warning-dot')
+    await expect(dot).toHaveCount(0)
+    // The unsaved-Projects folder made read-only, the next autosave fails.
+    const unsaved = join(await app.evaluate(({ app }) => app.getPath('userData')), 'unsaved')
+    chmodSync(unsaved, 0o500)
+    try {
+      await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } }))
+      await expect(dm).toHaveTitle(/^Dialog test — Autosave failed/)
+      await expect(dm.getByRole('alert')).toContainText('Autosave failed')
+      await expect(dot).toHaveCount(1)
+    } finally {
+      chmodSync(unsaved, 0o700)
+    }
   }))
 
 test('the Player Screen button opens a dialog with the Player Screen settings', () =>
@@ -42,7 +60,7 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
 
     await expect(dm.locator('.sidebar').getByRole('button', { name: 'Show Player Screen' })).toHaveCount(0)
-    await expect(dm.locator('.sidebar').getByText('Grid on Player Screen')).toHaveCount(0)
+    await expect(dm.locator('.sidebar').getByRole('group', { name: 'Grid' })).toHaveCount(0)
 
     const settings = dm.getByRole('dialog', { name: 'Player Screen' })
     await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
@@ -76,12 +94,35 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await expect(readout).toBeVisible()
 
     // Settings apply straight from the dialog.
-    const playerGrid = settings.getByLabel('Grid on Player Screen')
-    const wasOn = await playerGrid.isChecked()
+    const playerGrid = settings.getByRole('button', { name: 'Grid on Player Screen' })
+    const wasOn = await playerGrid.getAttribute('aria-pressed')
     await playerGrid.click()
-    await expect(playerGrid).toBeChecked({ checked: !wasOn })
-    await expect(settings.getByLabel('Grid on DM Screen')).toBeVisible()
+    await expect(playerGrid).toHaveAttribute('aria-pressed', wasOn === 'true' ? 'false' : 'true')
+    await expect(settings.getByRole('button', { name: 'Grid on DM Screen' })).toBeVisible()
+
+    // Flip text is a toggle button beside the strip's edge.
+    const flip = settings.getByRole('button', { name: 'Flip text' })
+    await expect(flip).toHaveAttribute('aria-pressed', 'false')
+    await flip.click()
+    await expect(flip).toHaveAttribute('aria-pressed', 'true')
+    await expect(settings.getByRole('checkbox')).toHaveCount(0)
 
     await dm.keyboard.press('Escape')
     await expect(settings).toBeHidden()
+  }))
+
+test('in the File dialog Updates is Automatic or Manual, and Check now says what it found (#281)', () =>
+  withApp(async (_app, dm) => {
+    const file = dm.getByRole('dialog', { name: 'File' })
+    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    const updates = file.getByRole('group', { name: 'Updates' })
+    await expect(updates.getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'true')
+
+    await updates.getByRole('button', { name: 'Manual' }).click()
+    await expect(updates.getByRole('button', { name: 'Manual' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(updates.getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'false')
+
+    // A build that is not packaged has nothing to update, and says so.
+    await file.getByRole('button', { name: 'Check now' }).click()
+    await expect(file.getByRole('status')).toHaveText('Updates aren’t available in a development run')
   }))

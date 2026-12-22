@@ -33,6 +33,7 @@ const boss: TokenView = {
   statBlock: { id: 'goblin-boss', name: 'Goblin Boss', size: 'small', ac: 17, hp: 21, speed: '30 ft.' },
   hp: { current: 21, max: 21, temp: 0 },
   health: 'Healthy',
+  healthHidden: false,
   combatantId: null,
 }
 const model = { areas: [hall, crypt], effectMarkers: [fireball], tokens: [boss] }
@@ -52,9 +53,9 @@ describe('what the right panel shows', () => {
     expect(panelView(model, selectAreas(['hall', 'crypt']), 'select')).toEqual({ kind: 'areas', areas: [hall, crypt] })
   })
 
-  it('the selected Effect Marker', () => {
-    expect(panelView(model, selectMarker('fireball'), 'select')).toEqual({ kind: 'marker', marker: fireball })
-    expect(panelView(model, selectMarker('fireball'), 'sphere')).toEqual({ kind: 'marker', marker: fireball })
+  it('what it shows with nothing selected for a selected Effect Marker, which the Map box edits', () => {
+    expect(panelView(model, selectMarker('fireball'), 'select')).toEqual({ kind: 'lists' })
+    expect(panelView(model, selectMarker('fireball'), 'sphere')).toEqual({ kind: 'tool', tool: 'sphere' })
   })
 
   it('the lists for a selected Token, whose details are in the detail window beside the Combat Tracker', () => {
@@ -90,16 +91,20 @@ describe('what the right panel shows during Combat', () => {
     name: id,
     initiative: 10,
     tokenId,
+    mapId: null,
+    statBlock: null,
     pcId: kind === 'pc' ? id : null,
     active: false,
     dead: false,
     hp: null,
     health: null,
     healthHidden: false,
+  friendly: false,
     reactionUsed: null,
     legendary: null,
     lair: null,
     conditions: [],
+    concentrating: null,
     groupId: null,
     isNew: false,
   })
@@ -110,7 +115,7 @@ describe('what the right panel shows during Combat', () => {
   const fighting = {
     ...model,
     tokens: [{ ...boss, combatantId: 'c-grukk' }, minion],
-    combat: { round: 1, groups: [], combatants: [grukk, mira, lair], ended: [] },
+    combat: { round: 1, groups: [], combatants: [grukk, mira, lair], ended: [], concentrationNotices: [] },
   }
 
   it('the lists with nothing selected: the turn order is in the Combat Tracker, not the right panel', () => {
@@ -123,9 +128,9 @@ describe('what the right panel shows during Combat', () => {
     }
   })
 
-  it('a selected Area or Effect Marker, and tool options, as outside Combat', () => {
+  it('a selected Area, and tool options, as outside Combat', () => {
     expect(panelView(fighting, selectAreas(['hall']), 'select')).toEqual({ kind: 'area', area: hall })
-    expect(panelView(fighting, selectMarker('fireball'), 'select')).toEqual({ kind: 'marker', marker: fireball })
+    expect(panelView(fighting, selectMarker('fireball'), 'select')).toEqual({ kind: 'lists' })
     expect(panelView(fighting, emptySelection, 'polygon')).toEqual({ kind: 'tool', tool: 'polygon' })
     expect(panelView(fighting, selectToken('boss'), 'token')).toEqual({ kind: 'tool', tool: 'token' })
   })

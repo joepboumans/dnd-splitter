@@ -24,6 +24,12 @@ export function snapTokenCentre(p: Point, size: CreatureSize, c: Calibration): P
   return fromSquares({ col: Math.round(col - half) + half, row: Math.round(row - half) + half }, c)
 }
 
+/** Whether `p` is where a Token of `size` snaps to: a Token there is on the Grid, not Off-Grid. */
+export function isOnGrid(p: Point, size: CreatureSize, c: Calibration): boolean {
+  const snapped = snapTokenCentre(p, size, c)
+  return Math.abs(snapped.x - p.x) <= 1e-6 && Math.abs(snapped.y - p.y) <= 1e-6
+}
+
 /** The Token Label for the `number`th Token of a Stat Block: its initials and the number, such as G1 or GB2. */
 export function tokenLabel(name: string, number: number): string {
   const initials = name
@@ -35,11 +41,14 @@ export function tokenLabel(name: string, number: number): string {
   return `${initials}${number}`
 }
 
+/** What the Fog rules need of a revealed Area: its Shapes' corners, and whether it is Inverse. */
+export type RevealedArea = { inverse?: boolean; shapes: { points: Point[] }[] }
+
 /**
  * Whether Fog leaves some part of a Token's circle clear (ADR-0016): it overlaps a Shape of a revealed Area, or for an
  * Inverse Area some of it lies outside all of its Shapes. A circle that only touches a Shape's edge stays under Fog.
  */
-export function tokenClearOfFog(centre: Point, diameter: number, revealedAreas: { inverse?: boolean; shapes: { points: Point[] }[] }[]): boolean {
+export function tokenClearOfFog(centre: Point, diameter: number, revealedAreas: RevealedArea[]): boolean {
   const radius = diameter / 2
   return revealedAreas.some((area) =>
     area.inverse ? circleOutsidePolygons(centre, radius, area.shapes.map((s) => s.points)) : area.shapes.some((s) => circleOverlapsPolygon(centre, radius, s.points)),

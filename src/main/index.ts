@@ -1,28 +1,42 @@
+/// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname } from 'node:path'
-import { mkdirSync, readFileSync } from 'node:fs'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, type Display } from 'electron'
-import { Session, usableResolution, type Command } from '../core'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { autoUpdater } from 'electron-updater'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
+import { Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
 import {
   IPC,
   type AppStatus,
   type BytesResponse,
   type DispatchResponse,
+  type LibraryCommand,
   type LibraryEditResponse,
   type LibraryExportResponse,
   type LibraryFilesImportResponse,
   type LibraryImportResponse,
+  type LibraryIntake,
   type LibraryResponse,
+  type NotesResponse,
   type Open5eDocumentsResponse,
   type Open5eProgressEvent,
+  type PickedBytesResponse,
+  type ThemeExportResponse,
+  type ThemeImportResponse,
 } from '../shared/api'
 import { converterById } from '../core/converters'
+import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
+import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
+import { usableNotesPane } from '../shared/notesPane'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
+import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
-import { ensureLibraryFolder, LibraryStore, readPickedFile } from './libraryStore'
+import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { NotesStore } from './notesStore'
+import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
@@ -73,6 +87,8 @@ function savePath(): string {
   return recoveryFile
 }
 const settingsPath = () => userDataFile('settings.json')
+
+const updates = new Updates(autoUpdater, () => sendStatus(), console.error, app.getVersion(), app.isPackaged)
 
 const autosaver = new Autosaver(() => saveNow(), AUTOSAVE_DELAY_MS)
 
@@ -130,6 +146,11 @@ function status(): AppStatus {
     resolutionOverride: settings.resolutionOverride,
     diagonalUnit: settings.diagonalUnit,
     panelWidths: settings.panelWidths,
+    notesPane: settings.notesPane,
+    appearance: settings.appearance,
+    tourSeen: settings.tourSeen,
+    checkForUpdates: settings.checkForUpdates,
+    updateReady: updates.readyVersion,
   }
 }
 
@@ -143,14 +164,31 @@ function changed() {
 }
 
 function replaceSession(next: Session, path: string | null) {
+  useLibraryIcons(next)
   autosaver.flush()
   session = next
   filePath = path
+  watchNotes([])
   recoveryFile = null
   if (path) rememberProject(path)
   syncDisplayResolution()
   saveNow()
   broadcast()
+}
+
+/** The sample Project (#282): the forest-ruins demo Map (40 px a Square) with its Grid set, one Area and two Goblins from the built-in Library. */
+function sampleProject(): Session {
+  const next = session.emptyProject()
+  next.dispatch({ type: 'importImageMap', bytes: new Uint8Array(readFileSync(sampleMapPath)), name: 'Sample: Forest ruins' })
+  next.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 40, offsetX: 0, offsetY: 0 } })
+  next.dispatch({ type: 'addArea', name: 'Ruined hall', shapes: [{ kind: 'rectangle', from: { x: 480, y: 160 }, to: { x: 720, y: 360 } }] })
+  const parsed = parseLibrary(JSON.stringify(sampleLibrary))
+  const goblin = parsed.ok ? parsed.statBlocks.find((s) => s.id === 'goblin') : undefined
+  if (!goblin) throw new Error('The sample Project needs the Goblin from the built-in Library')
+  for (const at of [{ x: 540, y: 220 }, { x: 620, y: 300 }]) next.dispatch({ type: 'addToken', statBlock: goblin, at })
+  // Setting up the sample is not the DM's work: Undo right after opening it does nothing.
+  next.clearHistory()
+  return next
 }
 
 // ---------------------------------------------------------------- windows
@@ -167,7 +205,7 @@ function createDmWindow() {
     width: 1400,
     height: 900,
     title: 'DnD Splitter',
-    backgroundColor: '#15171c',
+    backgroundColor: currentTheme(settings.appearance).colours.bg,
     webPreferences: webPreferences(),
   })
   // WSLg's window decorations have no maximize button, so start big; un-maximizing gives the size above.
@@ -182,6 +220,10 @@ function createDmWindow() {
     if (moveTimer) clearTimeout(moveTimer)
     dmWindow = null
     app.quit()
+  })
+  // Windows sends the mouse Back/Forward buttons to the app window, not the page (#313); the Notes drawer takes them.
+  dmWindow.on('app-command', (_event, command) => {
+    if (command === 'browser-backward' || command === 'browser-forward') dmWindow?.webContents.send(IPC.appCommand, command)
   })
   loadPage(dmWindow, 'dm')
 }
@@ -335,8 +377,7 @@ function registerIpc() {
       // An in-progress Effect Marker only changes what players see: nothing to save, and the DM Screen draws its
       // own, so at pointer rate only the Player Screen is updated.
       if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
-      // The Map pixels are not a change to the Project; a Backdrop colour sampled from them is saved with the next one.
-      else if (command.type === 'provideMapPixels') broadcast()
+      else if (UNSAVED_COMMANDS.has(command.type)) broadcast()
       else changed()
       return { ok: true, result }
     } catch (error) {
@@ -355,17 +396,22 @@ function registerIpc() {
           { name: 'All files', extensions: ['*'] },
         ],
       })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: { canceled: true } }
       const source = picked.filePaths[0]
       const bytes = new Uint8Array(readFileSync(source))
       const name = basename(source, extname(source))
-      const next = new Session()
+      const format = extname(source).toLowerCase() === '.dd2vtt' ? 'dd2vtt' : 'image'
+      // A Project with Maps gets one more (ADR-0029); it opens, and players keep their Map until the next Send.
+      if (session.dmModel().maps.length > 0) {
+        const result = session.dispatch({ type: 'addMap', bytes, format, name })
+        changed()
+        return { ok: true, result }
+      }
+      const next = session.emptyProject()
+      next.dispatch({ type: 'setNotesFolder', path: settings.lastNotesFolder })
       next.dispatch(
         extname(source).toLowerCase() === '.dd2vtt' ? { type: 'importDd2vtt', bytes, name } : { type: 'importImageMap', bytes, name },
       )
-      // Carry the Player Display settings over to the new Project.
-      const { diagonalCm, widthPx, heightPx } = session.dmModel().display
-      next.dispatch({ type: 'setDisplay', diagonalCm, widthPx, heightPx })
 
       const target = await dialog.showSaveDialog(dmWindow!, {
         title: 'Save new Project as',
@@ -406,15 +452,38 @@ function registerIpc() {
         properties: ['openFile'],
         filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
       })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: {} }
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, result: { canceled: true } }
       const path = picked.filePaths[0]
       const opened = Session.load(new Uint8Array(readFileSync(path)))
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
       opened.dispatch({ type: 'blackOutPlayerScreen' })
+      takeInLibrary(opened)
       replaceSession(opened, path)
       return { ok: true, result: {} }
     }),
   )
+
+  // Saves the open Project, then starts an empty one or the sample as a new, unsaved one; players see nothing.
+  for (const [channel, next] of [
+    [IPC.newProject, () => session.emptyProject()],
+    [IPC.openSample, sampleProject],
+  ] as const) {
+    ipcMain.handle(
+      channel,
+      respond(async () => {
+        const project = next()
+        project.dispatch({ type: 'setNotesFolder', path: settings.lastNotesFolder })
+        replaceSession(project, null)
+        return { ok: true, result: {} }
+      }),
+    )
+  }
+
+  ipcMain.handle(IPC.tourSeen, () => {
+    settings.tourSeen = true
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
 
   ipcMain.handle(
     IPC.saveProjectAs,
@@ -424,7 +493,7 @@ function registerIpc() {
         defaultPath: filePath ?? `${session.dmModel().projectName}.dndsplit`,
         filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
       })
-      if (target.canceled || !target.filePath) return { ok: true, result: {} }
+      if (target.canceled || !target.filePath) return { ok: true, result: { canceled: true } }
       autosaver.cancel()
       filePath = withExtension(target.filePath)
       rememberProject(filePath)
@@ -468,13 +537,67 @@ function registerIpc() {
     sendStatus()
   })
 
+  ipcMain.handle(IPC.setNotesPane, (_event, pane: unknown) => {
+    settings.notesPane = usableNotesPane(pane)
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
+
+  ipcMain.on(IPC.appearance, (event) => {
+    event.returnValue = settings.appearance
+  })
+
+  ipcMain.handle(IPC.setAppearance, (_event, appearance: unknown) => {
+    settings.appearance = usableAppearance(appearance)
+    writeSettings(settingsPath(), settings)
+    dmWindow?.setBackgroundColor(currentTheme(settings.appearance).colours.bg)
+    sendStatus()
+  })
+
+  ipcMain.handle(IPC.setCheckForUpdates, (_event, on: unknown) => {
+    settings.checkForUpdates = on === true
+    writeSettings(settingsPath(), settings)
+    sendStatus()
+  })
+
+  ipcMain.handle(IPC.checkForUpdates, () => updates.check())
+
+  ipcMain.handle(IPC.restartToInstall, () => updates.restart())
+
+  ipcMain.handle(IPC.exportTheme, async (_event, theme: Theme): Promise<ThemeExportResponse> => {
+    try {
+      const target = await dialog.showSaveDialog(dmWindow!, {
+        title: 'Export the Theme',
+        defaultPath: join(app.getPath('documents'), `${theme.name.replace(/[\\/:*?"<>|]/g, '_')}.theme.json`),
+        filters: [{ name: 'Theme', extensions: ['json'] }],
+      })
+      if (target.canceled || !target.filePath) return { ok: true, path: null }
+      writeFileAtomic(target.filePath, new TextEncoder().encode(themeFile(theme)))
+      return { ok: true, path: target.filePath }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
+
+  ipcMain.handle(IPC.importTheme, async (): Promise<ThemeImportResponse> => {
+    try {
+      const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Import a Theme', filters: [{ name: 'Theme', extensions: ['json'] }], properties: ['openFile'] })
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, theme: null }
+      const read = readThemeFile(readFileSync(picked.filePaths[0], 'utf8'))
+      return read.ok ? { ok: true, theme: read.theme } : read
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
+
   ipcMain.handle(IPC.showPlayerScreen, () => showPlayerScreen())
   ipcMain.handle(IPC.hidePlayerScreen, () => hidePlayerScreen())
 
   ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
-  ipcMain.on(IPC.ready, () => {
+  ipcMain.on(IPC.ready, (event) => {
     broadcast()
+    if (event.sender === dmWindow?.webContents) sendLibraryIntake()
   })
 }
 
@@ -505,14 +628,39 @@ function libraryCall(run: () => LibraryResponse | Promise<LibraryResponse>) {
   }
 }
 
-/** Runs a Library change and answers with the Library after it and the Stat Block it made or changed. */
-function libraryEdit(run: (store: LibraryStore) => string): LibraryEditResponse {
+/** What the last opened Project added to the Library, until the DM Screen is told (ADR-0036). */
+let libraryIntake: LibraryIntake | null = null
+
+/**
+ * On opening a Project file (ADR-0025, ADR-0032, ADR-0036), not on starting a new one: its Custom Conditions the
+ * Library lacks, with their icons, and its Stat Blocks and lair actions the Library lacks, with their Token Images, are
+ * added to the Library without asking, in one write; clashes wait for the DM Screen's Resolve duplicates window. An
+ * unusable Library never stops the Project from opening. The caller then lets the Library's Condition Icons win.
+ */
+function takeInLibrary(opened: Session) {
   try {
-    const store = libraryStore()
-    const id = run(store)
-    return { ok: true, library: store.load(), id }
-  } catch (error) {
-    return { ok: false, error: (error as Error).message }
+    const items = opened.libraryItems()
+    const intake = libraryStore().takeInProject(items, { tokenImage: (id) => opened.tokenImageBytes(id), conditionIcon: (icon) => opened.conditionIconBytes(icon) })
+    libraryIntake = intake.statBlocks || intake.lairActions || intake.clashes.length ? { projectName: items.projectName, ...intake } : null
+    sendLibraryIntake()
+  } catch {
+    // The Library reports its own error when the DM opens it.
+  }
+}
+
+/** Tells the DM Screen what opening a Project added to the Library; at start it waits for the DM Screen's ready. */
+function sendLibraryIntake() {
+  if (!libraryIntake || !dmWindow || dmWindow.isDestroyed()) return
+  dmWindow.webContents.send(IPC.libraryIntake, libraryIntake)
+  libraryIntake = null
+}
+
+/** The Library's Condition Icons win over the Project's; an unusable Library has none. */
+function useLibraryIcons(target: Session) {
+  try {
+    target.useLibraryConditionIcons(libraryStore().conditionIcons())
+  } catch {
+    target.useLibraryConditionIcons([])
   }
 }
 
@@ -524,8 +672,106 @@ async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<B
   }
 }
 
+let notes: NotesStore | null = null
+let stopWatchingNotes: (() => void)[] = []
+
+/** The store for the open Project's Notes folder (#272); refuses when none is picked or it is gone. */
+function notesStore(): NotesStore {
+  const folder = session.dmModel().notesFolder
+  if (!folder) throw new Error('Pick a Notes folder first')
+  if (!existsSync(folder)) throw new Error(`The Notes folder ${folder} is missing`)
+  if (notes?.folder !== folder) notes = new NotesStore(folder)
+  return notes
+}
+
+function watchNotes(paths: string[]) {
+  for (const stop of stopWatchingNotes) stop()
+  stopWatchingNotes = []
+  for (const path of paths) stopWatchingNotes.push(notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text })))
+}
+
+/** The calls that add, move or delete files, after which the DM Screen lists the Notes folder again. */
+const LIST_CHANGING: readonly string[] = [IPC.createNote, IPC.addNoteFile, IPC.pickNoteFiles, IPC.moveNote, IPC.trashNote]
+
+function registerNotesIpc() {
+  const handle = <A extends unknown[], T>(channel: string, run: (...args: A) => T | Promise<T>) =>
+    ipcMain.handle(channel, async (_event, ...args): Promise<NotesResponse<T>> => {
+      try {
+        const value = await run(...(args as A))
+        if (LIST_CHANGING.includes(channel)) dmWindow?.webContents.send(IPC.notesListChanged)
+        return { ok: true, value }
+      } catch (error) {
+        return { ok: false, error: (error as Error).message }
+      }
+    })
+  handle(IPC.chooseNotesFolder, async () => {
+    const picked = await dialog.showOpenDialog(dmWindow!, {
+      title: 'Choose Notes folder',
+      defaultPath: session.dmModel().notesFolder ?? settings.lastNotesFolder ?? undefined,
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    const folder = picked.canceled ? null : (picked.filePaths[0] ?? null)
+    if (folder) {
+      watchNotes([])
+      session.dispatch({ type: 'setNotesFolder', path: folder })
+      settings.lastNotesFolder = folder
+      writeSettings(settingsPath(), settings)
+      changed()
+    }
+    return folder
+  })
+  handle(IPC.listNotes, () => notesStore().list())
+  handle(IPC.readNote, (path: string) => notesStore().read(path))
+  handle(IPC.readNoteFile, (path: string) => notesStore().readBytes(path))
+  handle(IPC.writeNote, (path: string, text: string) => {
+    notesStore().write(path, text)
+    return null
+  })
+  handle(IPC.createNote, (path: string, text?: string) => {
+    notesStore().createNote(path, text)
+    return null
+  })
+  handle(IPC.createNoteFolder, (path: string) => {
+    notesStore().createFolder(path)
+    return null
+  })
+  handle(IPC.addNoteFile, (folder: string, name: string, bytes: Uint8Array) => notesStore().addFile(folder, name, bytes))
+  // The paths come from this dialog, never from the renderer (#331).
+  handle(IPC.pickNoteFiles, async (folder: string) => {
+    const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Add files to the Notes folder', properties: ['openFile', 'multiSelections'] })
+    return picked.canceled ? { added: [], failed: [] } : notesStore().copyFiles(folder, picked.filePaths)
+  })
+  handle(IPC.openNoteFile, async (path: string) => {
+    const error = await shell.openPath(notesStore().openablePath(path))
+    if (error) throw new Error(error)
+    return null
+  })
+  handle(IPC.moveNote, (from: string, to: string) => {
+    notesStore().move(from, to)
+    return null
+  })
+  handle(IPC.trashNote, (path: string) => notesStore().trash(path))
+  handle(IPC.isObsidianVault, () => notesStore().isObsidianVault())
+  handle(IPC.openInObsidian, async (path: string) => {
+    const uri = notesStore().obsidianUri(path)
+    if (!uri) throw new Error('The Notes folder is not an Obsidian vault')
+    await shell.openExternal(uri)
+    return null
+  })
+  handle(IPC.watchNotes, (paths: string[]) => {
+    watchNotes(paths)
+    return null
+  })
+}
+
 function registerLibraryIpc() {
   ipcMain.handle(IPC.loadLibrary, libraryCall(() => ({ ok: true, library: libraryStore().load() })))
+  ipcMain.handle(IPC.resolveLibraryClashes, (_event, choices: Record<string, ClashChoice>) =>
+    libraryCall(() => {
+      libraryStore().resolveClashes(choices)
+      return { ok: true, library: libraryStore().load() }
+    })(),
+  )
 
   ipcMain.handle(
     IPC.chooseLibraryFolder,
@@ -539,6 +785,8 @@ function registerLibraryIpc() {
         ensureLibraryFolder(picked.filePaths[0])
         settings.libraryFolder = picked.filePaths[0]
         writeSettings(settingsPath(), settings)
+        useLibraryIcons(session)
+        changed()
       }
       return { ok: true, library: libraryStore().load() }
     }),
@@ -558,6 +806,20 @@ function registerLibraryIpc() {
       return bytes
     }),
   )
+  ipcMain.handle(IPC.handoutImage, (_event, imageId: string) =>
+    bytesCall(() => {
+      const bytes = session.handoutImageBytes(imageId)
+      if (!bytes) throw new Error('Players no longer see that Handout')
+      return bytes
+    }),
+  )
+  ipcMain.handle(IPC.conditionIcon, (_event, iconId: string) =>
+    bytesCall(() => {
+      const bytes = session.conditionIconBytes(iconId)
+      if (!bytes) throw new Error(`No Condition Icon ${iconId}`)
+      return bytes
+    }),
+  )
   ipcMain.handle(IPC.libraryImageSource, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageSource(statBlockId)))
   ipcMain.handle(IPC.libraryImage, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageBytes(statBlockId)))
   ipcMain.handle(IPC.storeLibraryImage, (_event, statBlockId: string, webp: Uint8Array) =>
@@ -566,52 +828,34 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
-  ipcMain.handle(IPC.createStatBlock, (_event, statBlock: unknown) =>
-    libraryEdit((store) => {
-      const { added, rejected } = store.addStatBlocks([statBlock])
-      if (!added.length) throw new Error(rejected[0]?.message ?? 'The Stat Block was not added')
-      return added[0].id
-    }),
-  )
-  ipcMain.handle(IPC.updateStatBlock, (_event, statBlockId: string, statBlock: unknown) =>
-    libraryEdit((store) => {
-      store.updateStatBlock(statBlockId, statBlock)
-      return statBlockId
-    }),
-  )
-  ipcMain.handle(IPC.duplicateStatBlock, (_event, statBlockId: string) => libraryEdit((store) => store.duplicateStatBlock(statBlockId)))
-  ipcMain.handle(IPC.deleteStatBlock, (_event, statBlockId: string) =>
-    libraryCall(() => {
-      libraryStore().deleteStatBlock(statBlockId)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.createSpell, (_event, spell: unknown) => libraryEdit((store) => store.addSpell(spell)))
-  ipcMain.handle(IPC.updateSpell, (_event, spellId: string, spell: unknown) =>
-    libraryEdit((store) => {
-      store.updateSpell(spellId, spell)
-      return spellId
-    }),
-  )
-  ipcMain.handle(IPC.deleteSpell, (_event, spellId: string) =>
-    libraryCall(() => {
-      libraryStore().deleteSpell(spellId)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.saveFeatureTemplate, (_event, index: number | null, entry: unknown) =>
-    libraryCall(() => {
-      libraryStore().saveFeatureTemplate(index, entry)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-  ipcMain.handle(IPC.deleteFeatureTemplate, (_event, index: number) =>
-    libraryCall(() => {
-      libraryStore().deleteFeatureTemplate(index)
-      return { ok: true, library: libraryStore().load() }
-    })(),
-  )
-
+  // Every Library edit (ADR-0011). The open Project follows the two that reach it, live on both screens (ADR-0032).
+  ipcMain.handle(IPC.library, (_event, command: LibraryCommand): LibraryResponse | LibraryEditResponse => {
+    try {
+      const store = libraryStore()
+      const id = store.apply(command)
+      if (command.type === 'deleteCustomCondition') session.forgetCustomCondition(String(command.name))
+      if (command.type === 'setConditionIcon') {
+        session.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
+        changed()
+      }
+      return { ok: true, library: store.load(), ...(id === null ? {} : { id }) }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
+  ipcMain.handle(IPC.pickConditionIcon, async (): Promise<PickedBytesResponse> => {
+    try {
+      const picked = await dialog.showOpenDialog(dmWindow!, {
+        title: 'Choose a Condition Icon',
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: ['png', 'webp', 'jpg', 'jpeg'] }],
+      })
+      if (picked.canceled || !picked.filePaths[0]) return { ok: true, bytes: null }
+      return { ok: true, bytes: readConditionIconSource(picked.filePaths[0]) }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  })
   ipcMain.handle(IPC.importLibrary, async (event, format: string): Promise<LibraryFilesImportResponse> => {
     try {
       const converter = converterById(format)
@@ -637,16 +881,19 @@ function registerLibraryIpc() {
     try {
       const converter = converterById(format)
       const exported = libraryStore().exportFile(converter, statBlockIds)
-      const all = libraryStore().load().statBlocks
+      const library = libraryStore().load()
+      const all = library.statBlocks
       const count = statBlockIds ? all.filter((s) => statBlockIds.includes(s.id)).length : all.length
+      // Spells go with the whole Library, not with Stat Blocks the DM chose (ADR-0028).
+      const spellCount = statBlockIds ? 0 : library.spells.length
       const target = await dialog.showSaveDialog(dmWindow!, {
         title: `Export the Library as a ${converter.name} file`,
         defaultPath: join(app.getPath('documents'), `library-${converter.id}.${converter.extensions[0]}`),
         filters: [{ name: `${converter.name} file`, extensions: converter.extensions }],
       })
-      if (target.canceled || !target.filePath) return { ok: true, path: null, count, notes: exported.notes }
+      if (target.canceled || !target.filePath) return { ok: true, path: null, count, spellCount, notes: exported.notes }
       writeFileAtomic(target.filePath, new TextEncoder().encode(exported.text))
-      return { ok: true, path: target.filePath, count, notes: exported.notes }
+      return { ok: true, path: target.filePath, count, spellCount, notes: exported.notes }
     } catch (error) {
       return { ok: false, error: (error as Error).message }
     }
@@ -668,9 +915,10 @@ function registerOpen5eIpc() {
   })
 
   // Only the key comes from the renderer; the store takes the name and source from its own listing (ADR-0021).
-  ipcMain.handle(IPC.importOpen5eDocument, async (event, documentKey: unknown, downloadId: unknown): Promise<LibraryImportResponse> => {
+  ipcMain.handle(IPC.importOpen5eDocument, async (event, documentKey: unknown, downloadId: unknown, content: unknown): Promise<LibraryImportResponse> => {
     if (typeof documentKey !== 'string' || !/^[a-z0-9_-]{1,100}$/i.test(documentKey)) return { ok: false, error: 'Not an Open5e document key' }
     if (typeof downloadId !== 'number' || !Number.isFinite(downloadId)) return { ok: false, error: 'Not a download id' }
+    if (content !== 'creatures' && content !== 'spells') return { ok: false, error: 'Not creatures or spells' }
     open5eDownload?.abort()
     const download = new AbortController()
     open5eDownload = download
@@ -682,7 +930,7 @@ function registerOpen5eIpc() {
           if (!download.signal.aborted && !event.sender.isDestroyed())
             event.sender.send(IPC.open5eProgress, { ...progress, downloadId } satisfies Open5eProgressEvent)
         },
-      })
+      }, content)
       return { ok: true, library: store.load(), report }
     } catch (error) {
       if (download.signal.aborted) return { ok: true, library: libraryStore().load(), report: null }
@@ -701,6 +949,7 @@ function withExtension(path: string) {
 
 // ---------------------------------------------------------------- startup
 
+/** Reopens the Project the DM last had open, taking it into the Library as opening it does. */
 function openLastProject() {
   const path = settings.lastProjectPath
   const bytes = path ? readFileIfExists(path) : null
@@ -709,6 +958,7 @@ function openLastProject() {
     session = Session.load(bytes)
     if (isRecoveryFile(path)) recoveryFile = path
     else filePath = path
+    takeInLibrary(session)
   } catch (error) {
     lastError = `Could not reopen ${path}: ${(error as Error).message}`
   }
@@ -719,11 +969,14 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
   openLastProject()
+  useLibraryIcons(session)
   registerIpc()
   registerLibraryIpc()
+  registerNotesIpc()
   registerOpen5eIpc()
   createDmWindow()
   placePlayerScreen()
+  updates.start(settings.checkForUpdates)
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(event as 'display-added', () => {
       const stillThere = screen.getAllDisplays().some((d) => d.id === playerDisplayId)

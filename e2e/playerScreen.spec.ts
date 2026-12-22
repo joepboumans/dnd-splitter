@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, playerBrowserWindow, playerScreenSettings, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, playerBrowserWindow, playerScreenSettings, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const hasPlayerScreen = async (app: ElectronApplication) => (await playerBrowserWindow(app)).evaluate((w) => !!w)
@@ -18,6 +18,33 @@ async function importGridMap(dm: Page, name: string) {
     { bytes: png, name },
   )
 }
+
+test('every Player Screen setting fits the dialog, at its default width and at 280 px', () =>
+  withApp(async (_app, dm) => {
+    await importGridMap(dm, 'Fits')
+    const settings = await playerScreenSettings(dm)
+    // A long monitor name, as a real second monitor gives, so the dropdown is at its widest.
+    await settings.getByLabel('Player Display').evaluate((select) => {
+      const option = document.createElement('option')
+      option.textContent = '2 · Right · 2560×1440 · a very long monitor name'
+      select.append(option)
+    })
+    // Every control, Identify and Use detected among them, ends inside the dialog, and nothing scrolls sideways.
+    const overflow = () =>
+      settings.evaluate((dialog) => {
+        const body = dialog.querySelector('.modal-body')!
+        const right = body.getBoundingClientRect().right + 0.5
+        const sticking = [...body.querySelectorAll('button, select, input, label, span')]
+          .filter((el) => el.getBoundingClientRect().right > right)
+          .map((el) => el.textContent || el.getAttribute('aria-label'))
+        return { sticking, scrolls: dialog.scrollWidth > dialog.clientWidth || body.scrollWidth > body.clientWidth }
+      })
+    expect(await overflow()).toEqual({ sticking: [], scrolls: false })
+    await settings.evaluate((dialog) => {
+      dialog.style.width = '280px'
+      dialog.style.boxSizing = 'border-box'
+    })
+    expect(await overflow()).toEqual({ sticking: [], scrolls: false })  }))
 
 test('the DM can show and hide the Player Screen, and its X hides it in Windowed', () =>
   withApp(async (app, dm) => {
@@ -40,10 +67,14 @@ test('the DM can show and hide the Player Screen, and its X hides it in Windowed
     await (await hide()).click()
     await expect.poll(() => hasPlayerScreen(app)).toBe(false)
     await expect(await show()).toBeVisible()
-    await expect(send).toBeDisabled()
+    await dm.keyboard.press('Escape')
+    // The Send box says why nothing can be Sent, and offers Show Player Screen in Send's place (ADR-0033).
+    const sendBox = dm.getByRole('region', { name: 'Send box' })
+    await expect(sendBox).toContainText('The Player Screen is hidden, so nothing can be Sent.')
+    await expect(send).toHaveCount(0)
 
-    // Show again; then the Windowed X hides the Player Screen instead of being blocked.
-    await showPlayerScreen(dm)
+    // Show again from the Send box; then the Windowed X hides the Player Screen instead of being blocked.
+    await sendBox.getByRole('button', { name: 'Show Player Screen' }).click()
     await expect.poll(() => hasPlayerScreen(app), { timeout: 20_000 }).toBe(true)
     const player = await playerBrowserWindow(app)
     const windowed = await player.evaluate((w) => ({
@@ -56,7 +87,7 @@ test('the DM can show and hide the Player Screen, and its X hides it in Windowed
     await player.evaluate((w) => w!.close())
     await expect.poll(() => hasPlayerScreen(app)).toBe(false)
     await expect(await show()).toBeVisible()
-    await expect(send).toBeDisabled()
+    await expect(send).toHaveCount(0)
   }))
 
 test('Enter Sends, even with a button focused, which it does not press again', () =>
@@ -68,9 +99,9 @@ test('Enter Sends, even with a button focused, which it does not press again', (
       await api.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 350, y: 350 }, to: { x: 560, y: 560 } }] })
     })
     const send = dm.getByRole('button', { name: /^Send/ })
-    const nothingToSend = dm.getByRole('button', { name: 'Nothing to send' })
 
-    // Send is disabled until the Player Screen is shown, and so is Enter.
+    // There is no Send until the Player Screen is shown, and Enter does nothing.
+    await expect(send).toHaveCount(0)
     await dm.keyboard.press('Enter')
     await showPlayerScreen(dm)
     const player = await windowFor(app, 'player.html')
@@ -82,22 +113,22 @@ test('Enter Sends, even with a button focused, which it does not press again', (
     // Still black, and nothing was Sent. On a slow machine the Player Screen may not have drawn its first (black) model yet.
     await expect.poll(() => player.evaluate(() => window.__playerModel !== undefined)).toBe(true)
     expect(await player.evaluate(() => window.__playerModel)).toBeNull()
-    await expect(send).toHaveText('Send 3 changes')
+    await expect(unsent(dm)).toHaveText('3 Unsent Changes')
 
     await dm.keyboard.press('Enter')
     await expect.poll(hallFogged).toBe(true)
-    await expect(nothingToSend).toBeDisabled()
+    await expect(unsent(dm)).toHaveText('Players see everything')
 
     // A reveal, then Enter: the Player Screen shows it.
     const areas = dm.getByRole('region', { name: 'Areas' })
     await areas.getByRole('button', { name: 'Reveal Hall' }).click()
-    await expect(send).toHaveText('Send 1 change')
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     // Focus is still on the button just clicked (now Hide Hall): Enter Sends instead of pressing it again, so the Hall
     // stays revealed.
     await expect(areas.getByRole('button', { name: 'Hide Hall' })).toBeFocused()
     await dm.keyboard.press('Enter')
     await expect.poll(hallFogged).toBe(false)
-    await expect(nothingToSend).toBeDisabled()
+    await expect(unsent(dm)).toHaveText('Players see everything')
     await expect(areas.getByRole('button', { name: 'Hide Hall' })).toBeVisible()
   }))
 
@@ -126,7 +157,7 @@ test('Enter finishes a Polygon being drawn instead of Sending, and does nothing 
     await dm.evaluate(() =>
       window.dndSplitter.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 140, y: 140 } }] }),
     )
-    await expect(send).toHaveText('Send 1 change')
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
 
     // Two corners: Enter neither finishes the Polygon nor Sends.
     await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Polygon', exact: true }).click()
@@ -135,15 +166,15 @@ test('Enter finishes a Polygon being drawn instead of Sending, and does nothing 
     await dm.keyboard.press('Enter')
     await player.waitForTimeout(500)
     expect(await playerAreas()).toBe(0)
-    await expect(send).toHaveText('Send 1 change')
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
 
     // A third corner: Enter finishes the Polygon (a new Area), still without Sending; the next Enter Sends.
     await corner(420, 420)
     await dm.keyboard.press('Enter')
-    await expect(send).toHaveText('Send 2 changes')
+    await expect(unsent(dm)).toHaveText('2 Unsent Changes')
     await player.waitForTimeout(500)
     expect(await playerAreas()).toBe(0)
     await dm.keyboard.press('Enter')
     await expect.poll(playerAreas).toBe(2)
-    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+    await expect(unsent(dm)).toHaveText('Players see everything')
   }))

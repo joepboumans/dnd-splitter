@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { playerScreenSettings, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -21,12 +21,15 @@ test('a revealed Inverse Area shows the Backdrop past the Map edge, in the colou
 
     // The default colour is sampled from the Map's outermost Squares, once the DM Screen has decoded the Map: on a
     // cold start that can take a while.
-    const backdrop = dm.locator('.sidebar').getByRole('region', { name: 'Backdrop' })
+    const openMenu = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await openMenu()
+    const backdrop = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' }).getByRole('region', { name: 'Backdrop' })
     await expect(backdrop.locator('input[type=color]')).toHaveValue('#3c5a3c', { timeout: 15_000 })
 
     // No Inverse Area: Fog over the Map, and past its edge stays black, as before.
     await showPlayerScreen(dm)
     const player = await windowFor(app, 'player.html')
+    await openMenu()
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(async () => near(await playerPixel(player, dm, 0.5, 0.5), [0, 0, 0]), { timeout: 10_000 }).toBe(false)
     expect(near(await playerPixel(player, dm, 0.03, 0.5), [0, 0, 0])).toBe(true)
@@ -38,7 +41,7 @@ test('a revealed Inverse Area shows the Backdrop past the Map edge, in the colou
       await api.dispatch({ type: 'send' })
       await api.dispatch({ type: 'setBackdropColour', colour: '#c03030' })
     })
-    await expect(dm.getByRole('button', { name: 'Send 1 change' })).toBeVisible()
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     await expect(backdrop.getByText('unsent', { exact: true })).toBeVisible()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.areas[0]?.inverse ?? null)).toBe(true)
     expect(near(await playerPixel(player, dm, 0.03, 0.5), [192, 48, 48])).toBe(false)

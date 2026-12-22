@@ -1,8 +1,8 @@
-// The Spell search in the Effect Marker tools' panel (ADR-0022): who casts the Spell picked, what placing it does and
-// what Esc does meanwhile. Pure; the panel itself is SpellSearch in panels.tsx.
+// The Spell search in the Library drawer's Spells tab (ADR-0022, ADR-0031): who casts the Spell picked, what placing it
+// does and what Esc does meanwhile. Pure; the tab itself is LibrarySpellsTab.
 import { areaEffectOfSpell } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
-import type { Command, CombatView, EffectKind } from '../../../core/types'
+import type { Command, CombatView } from '../../../core/types'
 import type { PlacingEffect } from './placeEffect'
 import { emptySelection, type Selection } from './selectTool'
 import { isMarkerTool, type Tool } from './tools/rail'
@@ -17,8 +17,8 @@ export function spellCaster(selection: Selection, combat: CombatView | null): st
   return combat?.combatants.find((c) => c.active)?.tokenId ?? null
 }
 
-/** What the Place Area tool places for a Spell picked in the Spell search while the Effect Marker tool `from` is active. */
-export function pickSpell(spell: Spell, casterTokenId: string | null, from: EffectKind): PlacingEffect {
+/** What the Place Area tool places for a Spell picked in the Spell search while the tool `from` is active. */
+export function pickSpell(spell: Spell, casterTokenId: string | null, from: Tool): PlacingEffect {
   return { effect: areaEffectOfSpell(spell), casterTokenId, spell: { name: spell.name, returnTo: from } }
 }
 
@@ -39,10 +39,10 @@ export function spellSummary(spell: Spell): string {
 }
 
 /**
- * What Esc leaves: back to the Effect Marker tool a Spell was picked in, keeping the selection (the caster); else Select
- * from an Effect Marker tool, Place Token or Place Area, any other tool staying, with nothing selected.
+ * What Esc leaves: back to the tool a Spell was picked in, keeping the selection (the caster); else Select
+ * from an Effect Marker tool, Place Token, Place Area or the Ping tool, any other tool staying, with nothing selected.
  */
 export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection: Selection): { tool: Tool; selection: Selection } {
   if (tool === 'area' && placing?.spell) return { tool: placing.spell.returnTo, selection }
-  return { tool: isMarkerTool(tool) || tool === 'token' || tool === 'area' ? 'select' : tool, selection: emptySelection }
+  return { tool: isMarkerTool(tool) || tool === 'token' || tool === 'area' || tool === 'ping' ? 'select' : tool, selection: emptySelection }
 }

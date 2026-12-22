@@ -1,0 +1,54 @@
+---
+type: object
+cluster: combat
+universe: live
+status: verified: 2026-12-21 5c58031
+title: Combat Tracker and Turn Order Strip
+entity: src/core/session/combatViews.ts
+description: "The views built from combat state for each screen (ADR-0014, 0015, 0027)."
+---
+
+# Combat Tracker and Turn Order Strip
+
+Read-only views of [Combat](combat-and-combatant.md), built in `src/core/session/combatViews.ts`: the DM's Combat
+Tracker (`combatView`) and the players' Turn Order Strip (`stripView`), plus Conditions and Token marks.
+
+## Why this shape
+
+They change nothing; Session puts them in its screen models. The Strip is live but shows only monsters whose Token
+players have seen as Sent, and keeps a monster's card until End combat once seen (`shownIds`), so a vanishing card
+never gives away where it went. It never shows initiative; sides and Health are drawn in colour (ADR-0027).
+
+## Shape
+
+- `combatView`, `combatConditions`, `tokenConditions`, `playerTokenWithMarks`, `stripView`, `healthMark`.
+- DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `DetailWindow.tsx`, `StartCombatDialog.tsx`.
+- Players: `src/renderer/src/player/strip.ts`, `stripLayout.ts`, `stripLook.ts`, `cardFlashes.ts`.
+
+Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:189`, `:240`; `src/core/combat.ts:218`.
+
+## Connected to
+
+- **owns:** nothing.
+- **owned-by:** [Session](../project/session.md) (screen models).
+- **joins:** [Combat](combat-and-combatant.md), [Condition](condition.md), [Health and Wounds](health-and-wounds.md),
+  [Condition Icon](../library/condition-icon.md).
+- **looks-like-but-is-not:** Combat state itself.
+
+## If you change this
+
+- **Hits:** `CombatView` / `TurnOrderStripView` in `src/core/types.ts`, the DM and player components above,
+  `src/core/turnOrderStripSession.test.ts`, `e2e/turnOrderStrip.spec.ts`.
+- **Does not hit:** Combat rules or saved state.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | Combat Tracker, Turn box, Detail window |
+| Player Screen | Turn Order Strip |
+
+## See
+
+- Source: [`src/core/session/combatViews.ts`](../../../../src/core/session/combatViews.ts)
+- As built: [ADR-0014](../../../adr/0014-tracker-bar-and-hand-of-cards.md), [ADR-0027](../../../adr/0027-turn-order-strip-shows-sides-and-health-in-colour.md)

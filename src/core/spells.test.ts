@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { areaEffectOfSpell, areaEffectsOf, spellCatalogue } from './areaEffects'
 import type { Spell } from './library'
-import { searchSpells, spellKey } from './spells'
+import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellFilterOptions, spellKey, spellTitle, type SpellFilters } from './spells'
 
 const names = (spells: { name: string }[]) => spells.map((s) => s.name)
 
@@ -38,7 +38,7 @@ const byName = (name: string, spells = spellCatalogue()) => spells.find((s) => s
 describe('spellCatalogue', () => {
   it('holds the SRD 5.1 area spells, by name', () => {
     const fireball = byName('Fireball')
-    expect(fireball).toMatchObject({ name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', source: 'srd' })
+    expect(fireball).toMatchObject({ name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', kind: 'srd' })
     const names = spellCatalogue().map((s) => s.name)
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
   })
@@ -51,9 +51,42 @@ describe('spellCatalogue', () => {
 
     const catalogue = spellCatalogue(library)
 
-    expect(byName('Acid Wave', catalogue)).toMatchObject({ source: 'library', size: 60 })
-    expect(catalogue.filter((s) => s.name.toLowerCase() === 'fireball')).toEqual([{ ...library[1], source: 'library' }])
+    expect(byName('Acid Wave', catalogue)).toMatchObject({ kind: 'library', size: 60 })
+    expect(catalogue.filter((s) => s.name.toLowerCase() === 'fireball')).toEqual([{ ...library[1], kind: 'library' }])
     expect(catalogue.length).toBe(spellCatalogue().length + 1)
+  })
+})
+
+describe('the Spells filters (ADR-0031)', () => {
+  const spells = spellCatalogue([{ id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, damageType: 'acid', source: 'HB · page 3', concentration: true }])
+  const shown = (filters: Partial<SpellFilters>) => names(filterSpells(spells, { ...NO_SPELL_FILTERS, ...filters }))
+
+  it('marks a built-in Spell as from SRD 5.1, built in', () => {
+    expect(byName('Burning Hands', spells)?.source).toBe('SRD 5.1 (built-in)')
+  })
+
+  it('shows every Spell while no filter is on', () => {
+    expect(filterSpells(spells, NO_SPELL_FILTERS)).toEqual(spells)
+    expect(activeSpellFilterCount(NO_SPELL_FILTERS)).toBe(0)
+  })
+
+  it('keeps a Spell matching any pick of one filter, and only those matching every filter that is on', () => {
+    expect(shown({ shapes: ['cone'], damageTypes: ['fire'] })).toEqual(['Burning Hands'])
+    expect(shown({ shapes: ['line'], damageTypes: ['acid', 'lightning'] })).toEqual(['Acid Wave', 'Lightning Bolt'])
+    expect(shown({ sources: ['HB'] })).toEqual(['Acid Wave'])
+    expect(shown({ sources: ['HB'], concentration: [false] })).toEqual([])
+    expect(shown({ shapes: ['line'], damageTypes: ['acid', 'fire'], concentration: [true] })).toEqual(['Acid Wave', 'Wall of Fire'])
+    expect(activeSpellFilterCount({ ...NO_SPELL_FILTERS, shapes: ['line'], concentration: [true] })).toBe(2)
+  })
+
+  it('offers each Source group and damage type in the list, with how many Spells have it', () => {
+    const options = spellFilterOptions(spells)
+    expect(options.sources).toEqual([
+      { value: 'SRD 5.1 (built-in)', count: spells.length - 1 },
+      { value: 'HB', count: 1 },
+    ])
+    expect(options.damageTypes.find((o) => o.value === 'acid')).toEqual({ value: 'acid', count: 1 })
+    expect(options.shapes.map((o) => o.value)).toEqual(['cone', 'cube', 'cylinder', 'line', 'sphere'])
   })
 })
 
@@ -95,5 +128,27 @@ describe('spellKey', () => {
   it('makes names that differ only in case or surrounding spaces the same Spell', () => {
     expect(spellKey('  Fireball ')).toBe(spellKey('fireball'))
     expect(spellKey('Fireball')).not.toBe(spellKey('Fire Ball'))
+  })
+})
+
+describe('Spells that share a name (#124)', () => {
+  const library: Spell[] = [
+    { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', source: 'XPHB · p. 274' },
+    { id: 'fireball-2', name: 'Fireball', shape: 'sphere', size: 40, damageType: 'fire', source: 'SRD 5.2 · CC-BY-4.0, via Open5e' },
+    { id: 'fireball-3', name: 'fireball', shape: 'sphere', size: 30, damageType: 'fire' },
+    { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, source: 'Homebrew' },
+  ]
+  const catalogue = spellCatalogue(library)
+
+  it('lists each, showing the source after the name, and the name alone for one without a source or without a clash', () => {
+    const fireballs = searchSpells(catalogue, 'fireball').filter((s) => spellKey(s.name) === 'fireball')
+    expect(fireballs.map((s) => spellTitle(s, catalogue))).toEqual(expect.arrayContaining(['Fireball · XPHB', 'Fireball · SRD 5.2', 'fireball']))
+    expect(fireballs).toHaveLength(3)
+    expect(spellTitle(byName('Acid Wave', catalogue)!, catalogue)).toBe('Acid Wave')
+  })
+
+  it('matches the source in the fuzzy search', () => {
+    expect(searchSpells(catalogue, 'fireball xphb').map((s) => s.id)).toEqual(['fireball'])
+    expect(searchSpells(catalogue, 'homebrew').map((s) => s.id)).toEqual(['acid-wave'])
   })
 })

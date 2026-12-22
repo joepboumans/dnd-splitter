@@ -1,7 +1,9 @@
 import type { HealthDescription, Hp } from './combat'
-import type { FiveECondition } from './conditions'
+import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
+import type { StripSize } from './stripSize'
+import type { Movement } from './movement'
 
 /**
  * A point in Map pixels: the Grid's space, in which the Map's first Map Piece lies pixel for pixel unless moved
@@ -37,6 +39,31 @@ export type ShapeInput =
   | { kind: 'polygon'; points: CornerInput[] }
   | { kind: 'rectangle'; from: Point; to: Point }
 
+/**
+ * One stroke of the Fog tool (ADR-0030), in Map pixels: `clear` makes a Clearing, `fog` brushes Fog back over
+ * Clearings (never over a revealed Area). A brush path is the points swept by a circle of `radius`.
+ */
+export type ClearingStroke = { op: 'clear' | 'fog' } & (
+  | { kind: 'brush'; points: Point[]; radius: number }
+  | ({ kind: 'rectangle' } & Rect)
+  | { kind: 'circle'; centre: Point; radius: number }
+)
+
+export type FogEdgeStyle = 'plain' | 'ragged' | 'curling' | 'tendrils'
+
+/** How the Fog ends along a Map's Areas and Clearings (ADR-0035); see `FOG_EDGE_RANGES` for the numbers. */
+export interface FogEdge {
+  style: FogEdgeStyle
+  /** How far the Fog thins out over, in Squares; every style has it. */
+  softness: number
+  /** How much further in than that the style's shape goes, in Squares; Plain has none. */
+  reach: number
+  /** How fast Curling mist and Tendrils move; 0 stands still. */
+  speed: number
+  /** How many wisps Tendrils has. */
+  density: number
+}
+
 export type EffectKind = 'sphere' | 'cone' | 'line' | 'cube'
 
 export interface EffectMarkerInput {
@@ -60,6 +87,11 @@ export interface EffectMarkerInput {
    * given: see `EffectMarkerView.expiry`.
    */
   duration?: EffectDuration | null
+  /**
+   * Placed from a Spell that needs concentration, cast by the Token `tokenId`: in Combat that Token's Combatant is
+   * marked Concentrating with the label as the spell, for `rounds` Rounds if set, replacing any mark it had. Not stored.
+   */
+  concentration?: { tokenId: string; rounds?: number }
 }
 
 /**
@@ -71,7 +103,7 @@ export type EffectDuration = 'instantaneous' | (Pick<TurnDuration, 'rounds'> & P
 /** When an Effect Marker placed in Combat is removed; `instantaneous` ones go without a notice. */
 export type EffectMarkerExpiry = TurnBoundary & { instantaneous?: true }
 
-export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind'>>
+export type EffectMarkerChanges = Partial<Omit<EffectMarkerInput, 'kind' | 'concentration'>>
 
 /**
  * An Effect Marker the DM is still dragging: either a new one being dragged out, or changes to an existing one
@@ -104,9 +136,71 @@ export interface MapPixels {
   rgba: Uint8Array
 }
 
+/**
+ * Commands that change no Project: the Map pixels (a Backdrop colour sampled from them is saved with the next change), a
+ * Ping, which is never saved. Both screens update, with nothing to autosave.
+ */
+export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'setHandoutContent'])
+
+/**
+ * What a Handout shows (#319), read from the Notes folder by the DM Screen: one image (`html` null), or a Note rendered
+ * and cut down to plain formatting, whose images are `<img data-image="i">`, `i` indexing `images`. Never file paths.
+ */
+export interface HandoutContent {
+  html: string | null
+  images: Uint8Array[]
+}
+
+/** A Handout on the Player Screen: centred on (`x`, `y`), `width` Map pixels wide; its images come by id (`handoutImage`). */
+export interface HandoutView {
+  id: string
+  x: number
+  y: number
+  width: number
+  html: string | null
+  images: string[]
+}
+
 export type Command =
   | { type: 'importImageMap'; bytes: Uint8Array; name?: string }
   | { type: 'importDd2vtt'; bytes: Uint8Array; name?: string }
+  /**
+   * Adds a Map to the Project from an image or `.dd2vtt`, the way a first import makes one, named after the file (`name`),
+   * and opens it. Undoable. Returns its id.
+   */
+  | { type: 'addMap'; bytes: Uint8Array; format?: 'image' | 'dd2vtt'; name?: string }
+  /** Renames a Map. */
+  | { type: 'renameMap'; mapId: string; name: string }
+  /** Moves a Map to `toIndex` in the Project's order of Maps. */
+  | { type: 'reorderMaps'; mapId: string; toIndex: number }
+  /** Pins a Note or image (a path in the Notes folder) at a point of the open Map, DM-only (#317). Undoable. Returns its id. */
+  | { type: 'addNotePin'; path: string; x: number; y: number }
+  /** Moves a Note Pin of the open Map. Undoable. */
+  | { type: 'moveNotePin'; pinId: string; x: number; y: number }
+  /** Unpins a Note Pin of the open Map. Undoable. */
+  | { type: 'removeNotePin'; pinId: string }
+  /**
+   * A Note or folder moved in the Notes folder, deleting included (`to` in `.trash`): Note Pins at or under `from`, on
+   * every Map, follow it to `to`. Not undoable, like the move itself, and applied to the undo history too.
+   */
+  | { type: 'moveNotePins'; from: string; to: string }
+  /** Shows a Note Pin of the open Map to players as a Handout (#319), `width` Map px wide (6 Squares unless given), or resizes it. Undoable; players get it on Send. */
+  | { type: 'showHandout'; pinId: string; width?: number }
+  /** Takes a Note Pin's Handout off the Player Screen on the next Send. Undoable. */
+  | { type: 'hideHandout'; pinId: string }
+  /** Show HP and AC (#327): a shown Handout's embedded Stat Blocks add their AC and HP for players. Undoable; players get it on Send. */
+  | { type: 'setHandoutStats'; pinIds: string[]; on: boolean }
+  /** Moves a Note Pin's shown Handout to a point of the open Map (#324); the pin stays. Undoable; players get it on Send. */
+  | { type: 'moveHandout'; pinId: string; x: number; y: number }
+  /**
+   * What a Note Pin's Handout shows now, as the DM Screen read it from the Notes folder; null once its Note is gone.
+   * The next Send takes it to players; a change since the last Send is an Unsent Change. Not saved, not undoable.
+   */
+  | { type: 'setHandoutContent'; pinId: string; content: HandoutContent | null }
+  /** Deletes a Map with its Tokens and Areas; the last Map stays. Deleting the shown Map takes effect on the next Send. */
+  | { type: 'removeMap'; mapId: string }
+  /** Makes a Map the open Map, the one the DM Screen shows and edits. Not an edit: never undone, never an Unsent Change. */
+  | { type: 'openMap'; mapId: string }
   /**
    * Adds an image or `.dd2vtt` as a Map Piece (ADR-0017), just right of the Map and level with its top. An image takes
    * the Grid's pixels per Square until calibrated; a `.dd2vtt` brings its own Calibration. Returns its id.
@@ -143,6 +237,12 @@ export type Command =
   | { type: 'moveShapeCorner'; areaId: string; shapeId: string; cornerIndex: number; to: Point; offGrid?: boolean }
   | { type: 'removeShape'; areaId: string; shapeId: string }
   | { type: 'setRevealed'; areaIds: string[]; revealed: boolean }
+  /** Adds a Fog tool stroke to the open Map's Clearings (ADR-0030); one undo step, an Unsent Change until Send. */
+  | { type: 'addClearingStroke'; stroke: ClearingStroke }
+  /** Fog everything: removes every Clearing on the open Map. Revealed Areas stay revealed. */
+  | { type: 'fogEverything' }
+  /** Changes the open Map's Fog Edge; numbers are kept in range, and a new style sets its own reach. */
+  | { type: 'setFogEdge'; changes: Partial<FogEdge> }
   | { type: 'addEffectMarker'; marker: EffectMarkerInput }
   | { type: 'updateEffectMarker'; markerId: string; changes: EffectMarkerChanges }
   | { type: 'removeEffectMarker'; markerId: string }
@@ -152,6 +252,11 @@ export type Command =
    */
   | { type: 'showInProgressEffectMarker'; inProgress: InProgressEffectMarker | null }
   /**
+   * Pings a Token or a point of the open Map (Map pixels, unsnapped): live on both screens, without Send, for
+   * `PING_MS`. Never saved and never undone. A new Ping on a Token replaces the one already running on it.
+   */
+  | { type: 'ping'; target: PingTarget }
+  /**
    * Places a Token from a Stat Block (ADR-0010), copying the Stat Block and its Token Image (WebP bytes) into the
    * Project. `at` is snapped to the centre of the Square, or of the 2x2, 3x3 or 4x4 block it covers, unless
    * `offGrid`. It is numbered after the Tokens of that Stat Block already on the Map: Goblin 1, label G1.
@@ -159,6 +264,24 @@ export type Command =
   | { type: 'addToken'; statBlock: StatBlock; tokenImage?: Uint8Array; at: Point; offGrid?: boolean }
   /** Moves a Token's centre to `to`, snapped like a placed one unless `offGrid`. */
   | { type: 'moveToken'; tokenId: string; to: Point; offGrid?: boolean }
+  /**
+   * Moves a Token along a Path (ADR-0026): through `waypoints` from where it is, to the last one. On the Grid each
+   * waypoint snaps like a placed Token; an Off-Grid Token's stay where they are. The Token keeps the Path until Send,
+   * when players see it travel along it; a later drag, arrow-key step or Revert drops it.
+   */
+  | { type: 'moveTokenAlongPath'; tokenId: string; waypoints: Point[] }
+  /**
+   * Move to Map (ADR-0029): moves a Token to another Map, to the centre of that Map's Player Viewport snapped to its
+   * Grid. It keeps its HP, Conditions, Stat Block and Combatant; an Unsent Change on both Maps. The open Map stays open.
+   */
+  | { type: 'moveTokenToMap'; tokenId: string; mapId: string }
+  /**
+   * The arrow keys: moves the selected Tokens and Effect Marker `by` whole Squares in one step. A Token or Origin on
+   * the Grid stays snapped; an Off-Grid one moves exactly and stays Off-Grid. A run of nudges of the same selection,
+   * with no other command between, is one undo step. `run` names the run: the DM Screen starts a new one whenever the
+   * selection changes, so selecting something else and back also ends the run.
+   */
+  | { type: 'nudge'; tokenIds: string[]; markerId?: string | null; by: SquarePosition; run?: number }
   | { type: 'updateToken'; tokenId: string; changes: TokenChanges }
   | { type: 'removeToken'; tokenId: string }
   /**
@@ -176,10 +299,10 @@ export type Command =
   | { type: 'zoomPlayerViewport'; zoom: number }
   /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
   | { type: 'fitPlayerViewportToMap' }
-  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean }
-  /** Moves the Turn Order Strip to the opposite edge of the Player Display (ADR-0014), keeping its flip. */
-  | { type: 'swapStripSide' }
+  | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize; conditionIconSize?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
+  /** Sets the Project's Notes folder (#272), an absolute path, or none. Not undoable, like the Player Display settings. */
+  | { type: 'setNotesFolder'; path: string | null }
   /**
    * A Spell was placed from the Spell search (ADR-0022): it goes first in the Project's Recent Spells, which keep the
    * ten most recent, each name once. Not an undo step.
@@ -244,10 +367,19 @@ export type Command =
   /** Sets a monster Token's current, max or temp HP. */
   | { type: 'setHp'; tokenId: string; hp: Partial<Hp> }
   /** Hides a monster Combatant's Health Description from players, or shows it again. */
-  | { type: 'setHealthHidden'; combatantId: string; hidden: boolean }
-  /** Adds a PC to the Project, and to the Combat if one is going on. */
-  | { type: 'addPc'; name: string }
+  | { type: 'setHealthHidden'; tokenId: string; hidden: boolean }
+  /**
+   * Marks a monster Combatant Friendly (an ally of the PCs), or not. In a Group it sets the Group as a whole: its
+   * members follow.
+   */
+  | { type: 'setFriendly'; combatantId: string; friendly: boolean }
+  /** Marks a Group Friendly, or not; every member follows, and so does a monster that joins it later. */
+  | { type: 'setGroupFriendly'; groupId: string; friendly: boolean }
+  /** Adds a PC to the Project, and to the Combat if one is going on, placed by `initiative` when given (last, with none, when not). */
+  | { type: 'addPc'; name: string; initiative?: number | null }
   | { type: 'renamePc'; pcId: string; name: string }
+  /** Sets a PC's colour (`#rrggbb`) for its Turn Order Strip card; null goes back to the default PC colour. */
+  | { type: 'setPcColour'; pcId: string; colour: string | null }
   /** Removes a PC from the Project and from the Combat. */
   | { type: 'removePc'; pcId: string }
   /** Ticks (or clears) a monster Combatant's "Reaction used"; cleared at the start of its turn. */
@@ -258,19 +390,37 @@ export type Command =
   | { type: 'setLairUsed'; used: boolean }
   /** Adds a lair action of the place itself to the Project; it joins the Lair of every Combat. */
   | { type: 'addLairAction'; name: string; text: string }
+  /**
+   * Add to Lair (ADR-0031): copies Lair Actions from the Library, or a Stat Block's lair actions, into the Project's
+   * own, headed by `heading` (their name), as one undo step. Adding the same ones twice adds them twice.
+   */
+  | { type: 'addLairActions'; heading: string; actions: { name: string; text: string }[] }
   | { type: 'updateLairAction'; lairActionId: string; name?: string; text?: string }
   | { type: 'removeLairAction'; lairActionId: string }
   /**
-   * Puts a 5e `condition` or a free-text `tag` on a Combatant, optionally ending at the start or end of the chosen
+   * Puts a 5e `condition`, a `custom` Condition (ADR-0025) or a free-text `tag` on a Combatant, optionally ending at the start or end of the chosen
    * Combatant's turn `rounds` Rounds on (1: its next turn). Returns the Condition's id.
    */
-  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; tag?: string; ends?: TurnDuration }
+  | { type: 'addCondition'; combatantId: string; condition?: FiveECondition; custom?: CustomCondition; tag?: string; ends?: TurnDuration }
   | { type: 'removeCondition'; conditionId: string }
   /** Gives a Condition a duration, or (null) takes it off. */
   | { type: 'setConditionDuration'; conditionId: string; ends: TurnDuration | null }
-  /** Makes the Player Screen show the DM Screen's current state (ADR 0006). */
+  /**
+   * Marks a Combatant Concentrating, optionally naming the `spell` and ending like a Condition. A mark it already has
+   * is replaced, which ends it (see `CombatView.concentrationNotices`).
+   */
+  | { type: 'setConcentration'; combatantId: string; spell?: string; ends?: TurnDuration }
+  /** The DM ends a Combatant's Concentrating mark. */
+  | { type: 'clearConcentration'; combatantId: string }
+  /** Gives a Concentrating mark a duration, or (null) takes it off. */
+  | { type: 'setConcentrationDuration'; combatantId: string; ends: TurnDuration | null }
+  /** Lost on a Concentration save notice: the mark ends. */
+  | { type: 'loseConcentration'; noticeId: string }
+  /** Kept on a Concentration save notice, or done with an offer of Effect Markers to remove: the notice goes. */
+  | { type: 'dismissConcentrationNotice'; noticeId: string }
+  /** Makes the Player Screen show the open Map as the DM Screen has it now (ADR 0006); it becomes the shown Map. */
   | { type: 'send' }
-  /** Forgets the last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
+  /** Forgets every Map's last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
   | { type: 'blackOutPlayerScreen' }
   /** Discards every Unsent Change so the DM Screen matches the last Send again; undoable. */
   | { type: 'revert' }
@@ -290,11 +440,13 @@ export interface GroupSpec {
 export interface CommandResult {
   /** Id of the Area, Shape or Effect Marker the command created, if any. */
   createdId?: string
+  /** True when the DM cancelled the file picker (Save as). */
+  canceled?: true
 }
 
 /** The Map (ADR-0017): its edge, the bounding rectangle of its Map Pieces in Map pixels, and the pieces. */
 export interface MapInfo extends Rect {
-  /** Changes whenever a new Map is imported. */
+  /** The Map's id: it changes whenever another Map is opened, Sent or imported. */
   id: string
   /** In drawing order: the last is drawn on top. */
   pieces: MapPieceView[]
@@ -356,25 +508,43 @@ export interface PlayerTokenView {
   centre: Point
   /** Across, in Map pixels: its 5e size in Squares (Tiny is half a Square). */
   diameterPx: number
-  /** Its marks while its Token is a Combatant (ADR-0013); unset otherwise. */
+  /**
+   * Its marks: live while it is a Combatant (ADR-0013), else its Wounds as last Sent (#269); unset when it shows none.
+   */
   marks?: TokenMarks
+  /**
+   * The waypoints of the Path its last Send moved it along (ADR-0026), from where it was to `centre`, so the Player
+   * Screen can show it travel; unset when that Send moved it any other way or not at all.
+   */
+  path?: Point[]
 }
 
-/** The Health Descriptions players see as a mark on a Token. Healthy and Hurt show nothing. */
-export type HealthMark = Extract<HealthDescription, 'Bloodied' | 'Looking Rough' | 'Dead'>
+/** The Health Descriptions a Token shows as Wounds (and, at Dead, the cross). Healthy shows nothing. */
+export type HealthMark = Exclude<HealthDescription, 'Healthy'>
 
-/** What a Combatant's Token shows players: whose turn it is, and its health unless the DM hid it. */
+/** What a Token shows players: whose turn it is (in Combat), and its health unless the DM hid it. */
 export interface TokenMarks {
   /** In the turn being taken. */
   active: boolean
   health: HealthMark | null
+  /** Set while it is Concentrating: a ring with the word CONCENTRATION, never the spell or its duration. */
+  concentrating?: true
+  /** Its 5e and Custom Conditions, in the order added, one Condition Icon each (#193); never a Tag. Unset when none. */
+  conditions?: TokenConditionMark[]
 }
 
-/** What a Combatant's Token shows the DM: the HP ring and Condition dots too. Its health mark is only ever Dead. */
+/**
+ * A Condition Icon on a Token: a 5e or Custom Condition with its turns left, and `icon`, the id of the uploaded image
+ * drawn for it (a Custom Condition's, or one replacing a built-in icon; ADR-0032). Unset: the built-in icon, or for a
+ * Custom Condition without an image, its first two letters.
+ */
+export type TokenConditionMark = PlayerConditionView & { icon?: string }
+
+/** What a monster Token shows the DM, in or out of Combat: the HP ring too, and its health even when hidden from players. */
 export interface DmTokenMarks extends TokenMarks {
   hp: Hp
-  /** Its Conditions' labels, 5e ones and tags: one dot each. */
-  conditions: string[]
+  /** As players see them, on every Combatant's Token: Tags never appear on Tokens. */
+  conditions: TokenConditionMark[]
 }
 
 /** A Token as the DM Screen shows it. */
@@ -389,9 +559,18 @@ export interface TokenView extends PlayerTokenView {
   /** Its HP, starting at the Stat Block's; kept after Combat ends. */
   hp: Hp
   health: HealthDescription
+  /** The DM hid its Health Description from players; kept across Combats. */
+  healthHidden: boolean
   /** Its Combatant while it is in the Combat, else null. */
   combatantId: string | null
   marks?: DmTokenMarks
+  /** Its unsent Path (ADR-0026), from where its move started to `centre`; unset without one. */
+  path?: Point[]
+  /**
+   * How far it moved in its turn (or its Group's) and the diagonals counted, while it is a Combatant (ADR-0026);
+   * unset outside Combat. `ownTurn`: it is that turn now, so a move would count. Never shown to players.
+   */
+  moved?: Movement & { ownTurn: boolean }
 }
 
 /** A Combatant as the DM Screen's turn order shows it. */
@@ -403,6 +582,10 @@ export interface CombatantView {
   initiative: number | null
   /** Monsters only. */
   tokenId: string | null
+  /** The Map its Token is on; monsters only. Selecting its row on the DM Screen opens that Map. */
+  mapId: string | null
+  /** Its Token's Stat Block, on whichever Map the Token is; monsters only. */
+  statBlock: Omit<StatBlock, 'image'> | null
   /** PCs only. */
   pcId: string | null
   /** Its turn is being taken. In a Group's turn only the member taking it; see `GroupView.active` for the rest. */
@@ -413,7 +596,9 @@ export interface CombatantView {
   hp: Hp | null
   health: HealthDescription | null
   healthHidden: boolean
-  /** Whether it has used its reaction; null unless it is a monster whose Stat Block has reactions. */
+  /** A monster the DM marked Friendly, or one in a Friendly Group; false for PCs and the Lair. */
+  friendly: boolean
+  /** Whether it has used its reaction; every monster and PC has one, the Lair none (null). */
   reactionUsed: boolean | null
   /** Legendary actions used since its turn; null unless it is a monster whose Stat Block has legendary actions. */
   legendary: { used: number; perRound: number } | null
@@ -421,6 +606,8 @@ export interface CombatantView {
   lair: LairView | null
   /** Its Conditions, in the order added. */
   conditions: ConditionView[]
+  /** Its Concentrating mark, else null. */
+  concentrating: ConcentrationView | null
   /** The Group it is in (see `CombatView.groups`), else null. Monsters only. */
   groupId: string | null
   /** Its Token was placed during Combat and joined by itself; the DM has not changed it since (ADR-0015). */
@@ -440,6 +627,8 @@ export interface GroupView {
   memberIds: string[]
   /** Its turn is going on: one of its members is the active Combatant. */
   active: boolean
+  /** Marked Friendly as a whole: every member is. */
+  friendly: boolean
 }
 
 /** The Lair Combatant's list and its one "used this round" tick (ADR-0013). */
@@ -449,11 +638,13 @@ export interface LairView {
   groups: { name: string | null; /** A Token of that Stat Block; null for the Project's own. */ tokenId: string | null; actions: StatBlockFeature[] }[]
 }
 
-/** A lair action the DM typed for the place itself, kept in the Project like PCs. */
+/** A lair action of the Project itself: typed by the DM for the place, or added from Lair Actions (ADR-0031). */
 export interface LairActionView {
   id: string
   name: string
   text: string
+  /** The name of the Lair Actions or Stat Block it was added from; unset when typed. */
+  heading?: string
 }
 
 /** When a Condition or Effect Marker ends: at the start or end of a Combatant's turn, `rounds` Rounds on (1: its next turn). */
@@ -465,14 +656,35 @@ export interface TurnDuration {
 
 export interface ConditionView {
   id: string
-  kind: '5e' | 'tag'
-  /** The 5e condition id, or the tag text. */
+  kind: '5e' | 'custom' | 'tag'
+  /** The 5e condition id, the Custom Condition's name, or the tag text. */
   name: string
-  /** "Poisoned", or the tag text. */
+  /** "Poisoned", the Custom Condition's name, or the tag text. */
   label: string
+  /** A Custom Condition's description (the Project's copy), for the chip's tooltip. */
+  description?: string
   /** At the start or end of that Combatant's turn in that Round; null without a duration. */
   ends: { combatantId: string; combatantName: string; at: TurnEdge; round: number } | null
+  /** How many more times its ending turn edge comes round, counting the one that ends it: "Petrified (5)". Null without a duration, or once the Combatant it ends with has left Combat. */
+  turnsLeft: number | null
 }
+
+/** A Combatant's Concentrating mark as the DM sees it: "Concentrating: Hold Person (3)". */
+export interface ConcentrationView {
+  /** The spell the DM named, else null. */
+  spell: string | null
+  /** As a Condition's. */
+  ends: ConditionView['ends']
+  turnsLeft: number | null
+}
+
+/**
+ * A notice about Concentrating in the Combat Tracker (DM only): a Concentration save to make after damage, with Kept
+ * and Lost, or, once a mark ended, the Effect Markers that Combatant's Token cast, each offered for removal.
+ */
+export type ConcentrationNoticeView =
+  | { id: string; kind: 'save'; combatantName: string; dc: number }
+  | { id: string; kind: 'markers'; combatantName: string; spell: string | null; markers: { id: string; label: string }[] }
 
 export interface CombatView {
   round: number
@@ -482,16 +694,32 @@ export interface CombatView {
   groups: GroupView[]
   /** The Conditions and Effect Markers that ran out on the last Next turn, for the tracker's notice. */
   ended: EndedView[]
+  /** Concentration saves to make and Effect Markers offered for removal, oldest first. */
+  concentrationNotices: ConcentrationNoticeView[]
 }
 
-/** A Condition (on the Combatant named) or Effect Marker (not an instantaneous one) whose duration ran out. */
-export type EndedView = { kind: 'condition'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
+/**
+ * A Condition or Concentrating mark (on the Combatant named) or Effect Marker (not an instantaneous one) whose
+ * duration ran out. A mark's label is "Concentrating" or "Concentrating: Hold Person".
+ */
+export type EndedView = { kind: 'condition' | 'concentration'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
 
-/** A player character: a name only, kept in the Project between Combats. */
+/** A player character: a name and an optional colour, kept in the Project between Combats. */
 export interface PcView {
   id: string
   name: string
+  /** The colour the DM picked for it (`#rrggbb`); null: the default PC colour. */
+  colour: string | null
   inCombat: boolean
+}
+
+/**
+ * A position on the Grid in Squares from the Grid origin, fractional between intersections; or a step of so many
+ * Squares, as the arrow keys make.
+ */
+export interface SquarePosition {
+  col: number
+  row: number
 }
 
 export interface PlayerViewportView {
@@ -516,7 +744,13 @@ export interface DisplaySettings {
   stripEdge?: StripEdge
   /** The Turn Order Strip's text turned 180° to read for the far side of the table (ADR-0014); unset means not. */
   stripFlipped?: boolean
+  /** How many times bigger the Turn Order Strip is drawn, on top of Table Scale; unset means 1. */
+  stripSize?: StripSize
+  /** The least a Condition Icon's diameter is on a Token, as a share of a Square (#206); unset means 0.40. */
+  conditionIconSize?: number
 }
+
+export type { StripSize }
 
 /** A physical edge of the Player Display, as its panel pixels run (top is the row at y = 0). */
 export type StripEdge = 'top' | 'bottom' | 'left' | 'right'
@@ -533,17 +767,34 @@ export interface StripCombatantView {
   active: boolean
   /** A Dead monster, greyed until the DM removes it. */
   dead: boolean
-  /** The 5e conditions players see as icons; never free-text tags. */
-  conditions: FiveECondition[]
+  /**
+   * The 5e conditions and the Custom Conditions players see (ADR-0025), each one line: its Condition Icon, name and
+   * turns left (ADR-0032); never free-text tags.
+   */
+  conditions: StripConditionView[]
+  /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
+  concentrating?: true
   /** The Group (ADR-0015) it is in, one of `TurnOrderStripView.groups`; null outside any. */
   groupId: string | null
+  /** A Friendly monster (ADR-0027): its card shows the friendly side colour. False for PCs and the Lair. */
+  friendly: boolean
+  /** A PC's colour (`#rrggbb`), its own or the default PC colour; unset for monsters and the Lair. */
+  colour?: string
 }
+
+/**
+ * A Condition on a Turn Order Strip card, "☠ Poisoned · 2" (ADR-0032): what its Condition Icon needs, as on Tokens, and
+ * its turns left. When and on whose turn it ends stay on the DM Screen.
+ */
+export type StripConditionView = TokenConditionMark
 
 /** A Group on the Turn Order Strip, drawn as one card (ADR-0015). */
 export interface StripGroupView {
   id: string
   /** The DM's name for it, else the default name made from the members players have seen. */
   name: string
+  /** Marked Friendly as a whole (ADR-0027). */
+  friendly: boolean
 }
 
 /** The Turn Order Strip (ADR-0013): live, while Combat is going on. */
@@ -552,14 +803,28 @@ export interface TurnOrderStripView {
   edge: StripEdge
   /** Its text faces the far side of the table, so the order also runs from the other end. */
   flipped: boolean
+  /** How many times bigger it is drawn, on top of Table Scale. */
+  size: StripSize
   /** In turn order, only those players have seen (ADR-0015): PCs, the Lair, and monsters once their Token was Sent where players could see it. */
   combatants: StripCombatantView[]
   /** The Groups with at least one Combatant in `combatants`, in the order made. */
   groups: StripGroupView[]
 }
 
+/** What a Ping draws the eye to: a Token, or a point of the Map in Map pixels. */
+export type PingTarget = { tokenId: string } | { point: Point }
+
+/** A running Ping. `startedAt` is a wall-clock time in ms (`Date.now()`); the renderers animate from it. */
+export interface PingView {
+  id: string
+  target: PingTarget
+  startedAt: number
+}
+
 export interface PlayerScreenModel {
   map: MapInfo | null
+  /** The Handouts as last Sent (#319), drawn over everything, Fog too. */
+  handouts: HandoutView[]
   calibration: Calibration
   viewport: PlayerViewportView
   display: DisplaySettings & {
@@ -573,7 +838,10 @@ export interface PlayerScreenModel {
    * the Map outside its polygons rather than inside them.
    */
   areas: { id: string; fogged: boolean; inverse: boolean; polygons: Point[][] }[]
-  /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area (ADR-0016). */
+  /** The Clearings as last Sent, as strokes to replay in order (ADR-0030); clear on top of whatever the Areas leave. */
+  clearings: ClearingStroke[]
+  fogEdge: FogEdge
+  /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area or a Clearing (ADR-0016, ADR-0030). */
   tokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
   gridOverlay: boolean
@@ -582,11 +850,17 @@ export interface PlayerScreenModel {
   /** The Turn Order Strip while Combat is going on, else null. Live, without Send (ADR-0013). */
   combat: TurnOrderStripView | null
   /**
-   * The 5e conditions on each Combatant, by Combatant id, for the Turn Order Strip's icons (live, ADR-0013). Only PCs
-   * and Combatants whose Token players see; free-text tags never. Empty outside Combat.
+   * The 5e and Custom Conditions (ADR-0025) on each Combatant, by Combatant id, with their turns left, for the Turn
+   * Order Strip (live, ADR-0013). Only PCs and Combatants whose Token players see; free-text tags never. Empty outside
+   * Combat.
    */
-  combatConditions: Record<string, FiveECondition[]>
+  combatConditions: Record<string, PlayerConditionView[]>
+  /** The running Pings players could see: on a Token in `tokens`, or a point inside a revealed Area or a Clearing. */
+  pings: PingView[]
 }
+
+/** A 5e or Custom Condition players see, with its turns left as the DM sees it (null without a duration). */
+export type PlayerConditionView = PlayerCondition & { turnsLeft: number | null }
 
 export interface AreaView {
   id: string
@@ -597,13 +871,50 @@ export interface AreaView {
   shapes: { id: string; kind: ShapeInput['kind']; points: Point[] }[]
 }
 
+/** One Map of the Project, as its tab on the DM Screen shows it. */
+export interface MapTabView {
+  id: string
+  name: string
+  /** How many Tokens and Areas are on it, and how many of those Tokens are in Combat, for the question before deleting it. */
+  tokenCount: number
+  areaCount: number
+  inCombatCount: number
+}
+
+/** A Note or image pinned at a point of a Map (#317), in Map coordinates; only the DM sees it. */
+export interface NotePin {
+  id: string
+  /** The Note's path in the Notes folder; in `.trash` once deleted. */
+  path: string
+  x: number
+  y: number
+  /** Set while the DM shows it to players (#319): its Handout's width and middle in Map pixels, starting at the pin (#324); `stats`: Show HP and AC (#327). */
+  handout?: { width: number; x: number; y: number; stats?: true }
+}
+
 export interface DmScreenModel {
   projectName: string
+  /** The Project's Notes folder (#272), an absolute path, or null when none is picked. */
+  notesFolder: string | null
+  /** The Project's Maps in order; empty before the first Map is imported. */
+  maps: MapTabView[]
+  /** The Map the DM Screen shows and edits (`map`), or null before the first Map is imported. */
+  openMapId: string | null
+  /** The Map players see: the one last Sent, or null while the Player Screen is black. It may have been deleted since. */
+  shownMapId: string | null
+  /** The open Map. */
   map: MapInfo | null
   calibration: Calibration
   areas: AreaView[]
+  /** The open Map's Clearings as strokes to replay in order (ADR-0030). */
+  clearings: ClearingStroke[]
+  fogEdge: FogEdge
   tokens: TokenView[]
+  /** The open Map's Note Pins (#317). */
+  notePins: NotePin[]
   effectMarkers: EffectMarkerView[]
+  /** The running Pings on the open Map, each with whether players see it too (else it is drawn grey). */
+  pings: (PingView & { seenByPlayers: boolean })[]
   viewport: PlayerViewportView
   playerZoom: {
     /** The Player Zoom players see now, or null before the first Send. */
@@ -624,6 +935,8 @@ export interface DmScreenModel {
   lairActions: LairActionView[]
   /** The names of the Spells most recently placed from the Spell search in this Project, most recent first (ADR-0022). */
   recentSpells: string[]
+  /** The uploaded Condition Icons drawn in place of built-in ones now, the Library's or the Project's (ADR-0032). */
+  fiveEIcons: Partial<Record<FiveECondition, string>>
   /** The Map Piece images the Session has no pixels for yet; the DM Screen then provides them (provideMapPixels). */
   mapPixelsNeeded: string[]
   canUndo: boolean
@@ -631,12 +944,14 @@ export interface DmScreenModel {
   unsent: UnsentChanges
 }
 
-/** What the DM Screen shows that players cannot see yet, compared with the last Send. */
+/** What the DM Screen shows of the open Map that players cannot see yet, compared with that Map's last Send. */
 export interface UnsentChanges {
   /** How many Unsent Changes there are; what the Send button reads. */
   count: number
-  /** True when there is a Map but nothing has been Sent yet, so the Player Screen is black. Counts as one change. */
+  /** True when the open Map has never been Sent (or the Player Screen was blacked out since). Counts as one change. */
   nothingSent: boolean
+  /** True when the open Map was Sent before but players now see another Map, so Send switches them. Counts as one change. */
+  otherMapShown: boolean
   /** Areas whose Shapes, Inverse flag or Reveal State differ from the last Send, or that are new. Area names never reach players, so renames do not count. */
   areaIds: string[]
   /** Areas deleted since the last Send; counted but not listed, since they are gone from the sidebar. */
@@ -645,6 +960,9 @@ export interface UnsentChanges {
   tokenIds: string[]
   /** Tokens deleted since the last Send. */
   removedTokens: number
+  /** The Clearings (ADR-0030): any stroke added, or Fog everything; one change. */
+  clearings: boolean
+  fogEdge: boolean
   /** The Grid, or a Map Piece's Calibration. */
   calibration: boolean
   /** Map Pieces added, moved, turned, reordered or removed: one change. */
@@ -653,4 +971,6 @@ export interface UnsentChanges {
   playerViewport: boolean
   gridOverlay: boolean
   backdrop: boolean
+  /** Handouts shown, hidden, resized, moved or their Note changed (#319): one change. */
+  handouts: boolean
 }

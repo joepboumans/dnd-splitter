@@ -302,6 +302,40 @@ describe('Effect Markers', () => {
     expect(marker).toMatchObject({ kind: 'sphere', origin: { x: 200, y: 200 }, radiusPx: 400 })
   })
 
+  it('centres a sphere on a Square centre when placed near one', () => {
+    const session = sessionWith100pxGrid()
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 462, y: 541 }, sizeFt: 10 } })
+
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 450, y: 550 })
+  })
+
+  it('puts every outline corner of an odd-Square-wide Line or cube on grid lines when placed near a Square\'s middle row', () => {
+    const onGridLine = (v: number) => Math.abs(v / 100 - Math.round(v / 100)) < 1e-6
+    const placed = [
+      { kind: 'line', origin: { x: 505, y: 543 }, sizeFt: 30, widthFt: 5, rotation: 0 },
+      { kind: 'line', origin: { x: 505, y: 543 }, sizeFt: 30, widthFt: 15, rotation: 0 },
+      { kind: 'line', origin: { x: 543, y: 505 }, sizeFt: 30, widthFt: 5, rotation: 90 },
+      { kind: 'line', origin: { x: 543, y: 505 }, sizeFt: 30, widthFt: 15, rotation: 90 },
+      { kind: 'cube', origin: { x: 505, y: 543 }, sizeFt: 5, rotation: 0 },
+      { kind: 'cube', origin: { x: 505, y: 543 }, sizeFt: 15, rotation: 0 },
+    ] as const
+    for (const marker of placed) {
+      const session = sessionWith100pxGrid()
+      session.dispatch({ type: 'addEffectMarker', marker })
+      for (const corner of playerSees(session).effectMarkers[0].outline) {
+        expect(onGridLine(corner.x) && onGridLine(corner.y), `${marker.kind} ${'widthFt' in marker ? marker.widthFt : marker.sizeFt} ft at ${marker.rotation}°: corner ${corner.x}, ${corner.y}`).toBe(true)
+      }
+    }
+  })
+
+  it('snaps a moved Effect Marker\'s Origin to the nearest half-Square point', () => {
+    const session = sessionWith100pxGrid()
+    const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'line', origin: { x: 0, y: 0 }, sizeFt: 30 } }).createdId!
+    session.dispatch({ type: 'updateEffectMarker', markerId, changes: { origin: { x: 1208, y: 655 } } })
+
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 1200, y: 650 })
+  })
+
   it('keeps an Origin placed or moved with Shift Off-Grid, without storing the flag', () => {
     const session = sessionWith100pxGrid()
     const { createdId } = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 205, y: 190 }, sizeFt: 20, offGrid: true } })
@@ -313,7 +347,7 @@ describe('Effect Markers', () => {
 
     // Without Shift a move snaps again.
     session.dispatch({ type: 'updateEffectMarker', markerId: createdId!, changes: { origin: { x: 333, y: 444 } } })
-    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 300, y: 400 })
+    expect(playerSees(session).effectMarkers[0].origin).toEqual({ x: 350, y: 450 })
   })
 
   it('keeps Off-Grid corners and Origins through save and load, and through undo and redo', () => {
@@ -798,7 +832,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(13)
+    expect(json.formatVersion).toBe(25)
     expect(Object.keys(files)).toContain(`map-images/${session.dmModel().map!.pieces[0].imageId}.png`)
   })
 
@@ -848,7 +882,7 @@ describe('saving and loading a .dndsplit Project', () => {
     const loaded = Session.load(saved)
 
     const json = JSON.parse(strFromU8(unzipSync(saved)['project.json']))
-    expect(json.state.sent).not.toHaveProperty('markers')
+    expect(Object.values(json.state.mapLive)).toEqual([expect.objectContaining({ sent: expect.not.objectContaining({ markers: expect.anything() }) })])
     expect(loaded.playerModel()!.effectMarkers.map((m) => m.label)).toEqual(['Breath', 'Fireball'])
   })
 
@@ -947,7 +981,8 @@ describe('saving and loading a .dndsplit Project', () => {
 
     expect(loaded.dmModel().unsent.count).toBe(0)
     expect(loaded.playerModel()!.effectMarkers.map((m) => [m.label, m.origin])).toEqual([['Fire, moved', { x: 500, y: 500 }]])
-    expect(JSON.parse(strFromU8(unzipSync(loaded.save())['project.json'])).state.sent).not.toHaveProperty('markers')
+    const saved = JSON.parse(strFromU8(unzipSync(loaded.save())['project.json'])).state
+    expect(saved.mapLive[saved.openMapId].sent).not.toHaveProperty('markers')
   })
 
   it('saves a Project with no Map yet', () => {
@@ -1135,13 +1170,15 @@ describe('Send', () => {
     expect(now.calibration.pixelsPerSquare).toBe(100)
   })
 
-  it('blacks out the Player Screen when a new Map is imported, until the next Send', () => {
+  it('keeps showing players the Map Sent when another Map is imported, until the next Send (ADR-0029)', () => {
     const session = sessionWithMap()
     session.dispatch({ type: 'send' })
 
     session.dispatch({ type: 'importImageMap', bytes: fakePng(700, 700) })
 
-    expect(session.playerModel()).toBeNull()
+    expect(session.playerModel()!.map).toMatchObject({ width: 1400, height: 1400 })
+    session.dispatch({ type: 'send' })
+    expect(session.playerModel()!.map).toMatchObject({ width: 700, height: 700 })
   })
 
 
@@ -1331,15 +1368,19 @@ describe('Unsent Changes', () => {
     expect(unsent(session)).toEqual({
       count: 0,
       nothingSent: false,
+      otherMapShown: false,
       areaIds: [],
       removed: 0,
       tokenIds: [],
       removedTokens: 0,
+      clearings: false,
+      fogEdge: false,
       calibration: false,
       mapPieces: false,
       playerViewport: false,
       gridOverlay: false,
       backdrop: false,
+      handouts: false,
     })
   })
 
@@ -1815,5 +1856,20 @@ describe('Backdrop', () => {
     session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000) })
     expect(session.dmModel().mapPixelsNeeded).toHaveLength(1)
     expect(session.dmModel().backdrop.colour).toBeNull()
+  })
+})
+
+describe('starting a new Project', () => {
+  it('is empty and keeps the Player Display settings', () => {
+    const old = sessionWithMap()
+    old.dispatch({ type: 'setDisplay', diagonalCm: 81, widthPx: 3840, heightPx: 2160 })
+    old.dispatch({ type: 'send' })
+
+    const fresh = old.emptyProject()
+
+    expect(fresh.dmModel().maps).toEqual([])
+    expect(fresh.dmModel().projectName).toBe('Untitled')
+    expect(fresh.dmModel().display).toMatchObject({ diagonalCm: 81, widthPx: 3840, heightPx: 2160 })
+    expect(fresh.playerModel()).toBeNull()
   })
 })

@@ -45,7 +45,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
 }
 
 /** A Tool with a fake context that records the commands it dispatches and the callbacks it makes. */
-function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing; placingEffect?: PlacingEffect } = {}) {
+function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing; placingEffect?: PlacingEffect; fogBrushFt?: number } = {}) {
   const sent: Command[] = []
   const calls: [string, ...unknown[]][] = []
   const callbacks = new Proxy({} as MapViewCallbacks, {
@@ -57,6 +57,7 @@ function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel;
     screenPx: () => 1,
     placing: () => opts.placing ?? null,
     placingEffect: () => opts.placingEffect ?? null,
+    fogBrushFt: () => opts.fogBrushFt ?? 5,
     dispatch: async (command) => {
       sent.push(command)
       return { ok: true, result: command.type === 'addEffectMarker' ? { createdId: 'marker-9' } : {} }
@@ -68,7 +69,9 @@ function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel;
 }
 
 /** A pointer input at a Map point; the screen point is the same at the fake context's 1:1 zoom. */
-const at = (x: number, y: number, shift = false): PointerInput => ({ map: { x, y }, screen: { x, y }, shift })
+const at = (x: number, y: number, shift = false, alt = false): PointerInput => ({ map: { x, y }, screen: { x, y }, shift, alt })
+/** The same with Alt held. */
+const altAt = (x: number, y: number, shift = false): PointerInput => at(x, y, shift, true)
 /** Lets dispatched commands' promises settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -151,6 +154,58 @@ describe('Rectangle', () => {
     tool.move(at(140, 10))
     tool.release(at(140, 10))
     expect(calls).toEqual([])
+  })
+})
+
+describe('Fog tool (ADR-0030)', () => {
+  it('Fog rectangle clears a Grid-snapped rectangle, with a Squares label', () => {
+    const { tool, sent } = setUp('fogRectangle')
+    tool.press(at(4, 2))
+    tool.move(at(148, 52))
+    expect(tool.preview().label?.text).toBe('3 × 1')
+    tool.release(at(148, 52))
+    expect(sent).toEqual([{ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'rectangle', x: 0, y: 0, width: 150, height: 50 } }])
+  })
+
+  it('Shift+drag fogs back, and the outline shows it while Shift is held', () => {
+    const { tool, sent } = setUp('fogRectangle')
+    tool.move(at(10, 10, true))
+    expect(tool.preview().fogBack).toBe(true)
+    tool.move(at(10, 10))
+    expect(tool.preview().fogBack).toBeUndefined()
+    tool.press(at(98, 2, true))
+    tool.move(at(2, 98, true))
+    tool.release(at(2, 98, true))
+    expect(sent).toEqual([{ type: 'addClearingStroke', stroke: { op: 'fog', kind: 'rectangle', x: 0, y: 0, width: 100, height: 100 } }])
+  })
+
+  it('Fog rectangle clears nothing for a drag with no width', () => {
+    const { tool, sent } = setUp('fogRectangle')
+    tool.press(at(0, 0))
+    tool.move(at(140, 10))
+    tool.release(at(140, 10))
+    expect(sent).toEqual([])
+  })
+
+  it('Fog brush paints along the drag, Off-Grid, at the brush size, and shows the brush outline', () => {
+    const { tool, sent } = setUp('fogBrush', { fogBrushFt: 7.5 })
+    tool.move(at(103, 107))
+    expect(tool.preview().lines).toEqual([{ points: [{ x: 103, y: 107 }], closed: true, radius: 75 }])
+    tool.press(at(103, 107))
+    tool.move(at(203, 107))
+    tool.move(at(303, 207))
+    expect(tool.draftClearing?.()).toEqual({ op: 'clear', kind: 'brush', points: [{ x: 103, y: 107 }, { x: 203, y: 107 }, { x: 303, y: 207 }], radius: 75 })
+    tool.release(at(303, 207))
+    expect(sent).toEqual([{ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'brush', points: [{ x: 103, y: 107 }, { x: 203, y: 107 }, { x: 303, y: 207 }], radius: 75 } }])
+    expect(tool.draftClearing?.()).toBeNull()
+  })
+
+  it('a click with the Fog brush stamps one circle of its size', () => {
+    const { tool, sent } = setUp('fogBrush')
+    tool.press(at(120, 130, true))
+    tool.move(at(121, 131, true))
+    tool.release(at(121, 131, true))
+    expect(sent).toEqual([{ type: 'addClearingStroke', stroke: { op: 'fog', kind: 'circle', centre: { x: 120, y: 130 }, radius: 50 } }])
   })
 })
 
@@ -238,7 +293,25 @@ describe('Effect Marker Tools', () => {
     tool.release(at(102, 98))
     await settle()
     expect(sent).toEqual([{ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 100, y: 100 }, sizeFt: 15, rotation: 0, widthFt: 5 } }])
-    expect(calls).toEqual([['onMarkerPlaced', 'marker-9']])
+    expect(calls).toEqual([['onMarkerPlaced', 'marker-9', false]])
+  })
+
+  it('keeps the tool when Alt is held at release, after a click or a drag', async () => {
+    const { tool, calls } = setUp('sphere')
+    tool.press(at(100, 100))
+    tool.release(altAt(100, 100))
+    tool.press(altAt(100, 100))
+    tool.move(altAt(300, 100))
+    tool.release(altAt(300, 100, true))
+    tool.press(altAt(400, 100))
+    tool.move(altAt(600, 100))
+    tool.release(at(600, 100))
+    await settle()
+    expect(calls).toEqual([
+      ['onMarkerPlaced', 'marker-9', true],
+      ['onMarkerPlaced', 'marker-9', true],
+      ['onMarkerPlaced', 'marker-9', false],
+    ])
   })
 
   it('players watch a drag-out, which is committed on release', async () => {
@@ -250,6 +323,21 @@ describe('Effect Marker Tools', () => {
     tool.release(at(300, 100))
     await settle()
     expect(sent.at(-1)).toEqual({ type: 'addEffectMarker', marker: shown })
+  })
+
+  it('a click near a Square centre places the Origin there', async () => {
+    const { tool, sent } = setUp('sphere')
+    tool.press(at(129, 72))
+    tool.release(at(129, 72))
+    await settle()
+    expect(sent).toEqual([{ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 125, y: 75 }, sizeFt: 20, rotation: 0, widthFt: 5 } }])
+  })
+
+  it('a drag-out from near a Square edge midpoint shows players the Origin there', () => {
+    const { tool, sent } = setUp('line')
+    tool.press(at(102, 122))
+    tool.move(at(402, 122))
+    expect(sent).toEqual([{ type: 'showInProgressEffectMarker', inProgress: { marker: { kind: 'line', origin: { x: 100, y: 125 }, sizeFt: 30, rotation: 0, widthFt: 5 } } }])
   })
 
   it('Shift places the Origin Off-Grid', async () => {
@@ -280,6 +368,16 @@ describe('Select', () => {
     await settle()
     expect(calls).toEqual([['onMarkerSelect', 'marker-1']])
     expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 250, y: 200 } } })
+  })
+
+  it('moves an Effect Marker to the nearest half-Square point, and players watch it there', async () => {
+    const { tool, sent } = setUp('select')
+    tool.press(at(205, 205))
+    tool.move(at(232, 228))
+    expect(sent.at(-1)).toEqual({ type: 'showInProgressEffectMarker', inProgress: { markerId: 'marker-1', changes: { origin: { x: 225, y: 225 } } } })
+    tool.release(at(232, 228))
+    await settle()
+    expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 225, y: 225 } } })
   })
 
   it('moves an Effect Marker Off-Grid with Shift', async () => {
@@ -358,6 +456,7 @@ function token(id: string, centre: Point, diameterPx = PPS): TokenView {
     statBlock: goblin,
     hp: { current: 7, max: 7, temp: 0 },
     health: 'Healthy',
+    healthHidden: false,
     combatantId: null,
   }
 }
@@ -459,6 +558,79 @@ describe('Select: Tokens', () => {
     await settle()
     expect(sent).toEqual([])
   })
+
+  it('a right-click on a Token selects it and opens its menu there, the top-most one of a crowd', () => {
+    const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 }), token('token-2', { x: 135, y: 125 })] }) })
+    expect(tool.contextMenu?.(at(130, 120))).toBe(true)
+    expect(calls).toEqual([
+      ['onTokenSelect', 'token-2'],
+      ['onTokenMenu', 'token-2', { x: 130, y: 120 }],
+    ])
+  })
+
+  it('a right-click off every Token opens no menu', () => {
+    const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })] }) })
+    expect(tool.contextMenu?.(at(400, 400))).toBe(false)
+    expect(calls).toEqual([])
+  })
+})
+
+describe('Select: a crowd of Tokens and Effect Markers', () => {
+  const stacked = () => model({ tokens: [token('token-1', { x: 125, y: 125 }), token('token-2', { x: 135, y: 125 })], effectMarkers: [marker('marker-1', { x: 100, y: 100 })] })
+
+  it('a click on two Tokens selects nothing yet and opens the Stack picker, top-most first', () => {
+    const { tool, calls } = setUp('select', { model: stacked() })
+    expect(tool.press(at(130, 125))).toBe(true)
+    expect(calls).toEqual([])
+    tool.release(at(131, 126))
+    expect(calls).toEqual([
+      ['onStackPicker', [{ kind: 'token', id: 'token-2' }, { kind: 'token', id: 'token-1' }, { kind: 'marker', id: 'marker-1' }], { x: 131, y: 126 }],
+    ])
+  })
+
+  it('a drag on two Tokens moves and selects the top-most one', async () => {
+    const { tool, sent, calls } = setUp('select', { model: stacked() })
+    tool.press(at(130, 125))
+    tool.move(at(240, 230))
+    tool.release(at(240, 230))
+    await settle()
+    expect(calls).toEqual([['onTokenSelect', 'token-2']])
+    // Dragged 110 px right and 105 down from its centre; the Session snaps it.
+    expect(sent).toEqual([{ type: 'moveToken', tokenId: 'token-2', to: { x: 245, y: 230 } }])
+  })
+
+  it('Alt+click on a Token over an Effect Marker selects the marker, and Alt+drag moves it', async () => {
+    const { tool, sent, calls } = setUp('select', { model: stacked() })
+    expect(tool.press(altAt(130, 125))).toBe(true)
+    expect(calls).toEqual([['onMarkerSelect', 'marker-1']])
+    tool.move(altAt(180, 125))
+    tool.release(altAt(180, 125))
+    await settle()
+    // Its Origin dragged 50 px right, onto the next Grid corner.
+    expect(sent.at(-1)).toEqual({ type: 'updateEffectMarker', markerId: 'marker-1', changes: { origin: { x: 150, y: 100 } } })
+  })
+
+  it('Alt+click on Tokens with no Effect Marker under them is a click on empty Map', () => {
+    const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })], effectMarkers: [] }) })
+    expect(tool.press(altAt(130, 125))).toBe(false)
+    tool.click!(altAt(130, 125))
+    expect(calls).toEqual([['onEmptyClick', false]])
+  })
+
+  it('a click on two Effect Markers and no Token opens the Stack picker', () => {
+    const markers = [marker('marker-1', { x: 200, y: 200 }), marker('marker-2', { x: 210, y: 200 })]
+    const { tool, calls } = setUp('select', { model: model({ effectMarkers: markers }) })
+    tool.press(at(205, 205))
+    tool.release(at(205, 205))
+    expect(calls).toEqual([['onStackPicker', [{ kind: 'marker', id: 'marker-2' }, { kind: 'marker', id: 'marker-1' }], { x: 205, y: 205 }]])
+  })
+
+  it('a click on one Token over Effect Markers selects it on press and opens no Stack picker', () => {
+    const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })], effectMarkers: [marker('marker-1', { x: 125, y: 125 })] }) })
+    tool.press(at(130, 125))
+    tool.release(at(130, 125))
+    expect(calls).toEqual([['onTokenSelect', 'token-1']])
+  })
 })
 
 describe('Calibrate', () => {
@@ -512,5 +684,98 @@ describe('Map Pieces', () => {
     const { tool, calls } = setUp('pieces', { model: withPieces })
     expect(tool.press(at(1200, 900))).toBe(false)
     expect(calls).toEqual([])
+  })
+})
+
+describe('Path', () => {
+  const withGoblin = (centre: Point = { x: 125, y: 125 }) => model({ tokens: [token('token-1', centre)] })
+  const selected = { ...emptySelection, tokenId: 'token-1' }
+
+  it('adds a waypoint at the Square centre of each click and moves the Token along them on Enter', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin(), selection: selected })
+    expect(tool.press(at(230, 110))).toBe(true)
+    tool.release(at(230, 110))
+    tool.press(at(260, 240))
+    tool.release(at(260, 240))
+
+    expect(tool.busy()).toBe(true)
+    expect(tool.finish!()).toBe(true)
+    await settle()
+
+    expect(sent).toEqual([{ type: 'moveTokenAlongPath', tokenId: 'token-1', waypoints: [{ x: 225, y: 125 }, { x: 275, y: 225 }] }])
+    expect(tool.busy()).toBe(false)
+  })
+
+  it('uses free points for an Off-Grid Token', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin({ x: 113, y: 131 }), selection: selected })
+    tool.press(at(230, 110))
+    tool.finish!()
+    await settle()
+    expect(sent).toEqual([{ type: 'moveTokenAlongPath', tokenId: 'token-1', waypoints: [{ x: 230, y: 110 }] }])
+  })
+
+  it('finishes on a double-click, which adds no extra waypoint', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.press(at(230, 110))
+    tool.press(at(330, 110))
+    tool.press(at(330, 110))
+    tool.doubleClick!({ x: 330, y: 110 })
+    await settle()
+    expect(sent).toEqual([{ type: 'moveTokenAlongPath', tokenId: 'token-1', waypoints: [{ x: 225, y: 125 }, { x: 325, y: 125 }] }])
+  })
+
+  it('Escape cancels: nothing moves', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.press(at(230, 110))
+    tool.cancel()
+    expect(tool.finish!()).toBe(false)
+    await settle()
+    expect(sent).toEqual([])
+  })
+
+  it('undo while drawing takes back the last waypoint', async () => {
+    const { tool, sent } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.press(at(230, 110))
+    tool.press(at(330, 110))
+    expect(tool.undoDraft!()).toBe(true)
+    tool.finish!()
+    await settle()
+    expect(sent).toEqual([{ type: 'moveTokenAlongPath', tokenId: 'token-1', waypoints: [{ x: 225, y: 125 }] }])
+    expect(tool.undoDraft!()).toBe(false)
+  })
+
+  it('previews the Path as a dashed line to the mouse, and says which Token is moving where', () => {
+    const { tool } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.press(at(230, 110))
+    tool.move(at(240, 260))
+
+    const points = [{ x: 125, y: 125 }, { x: 225, y: 125 }, { x: 225, y: 275 }]
+    expect(tool.preview().lines).toEqual([{ points, closed: false, dashed: true }])
+    expect(tool.movingToken!()).toEqual({ tokenId: 'token-1', points })
+  })
+
+  it('says no Token is moving once the Path is finished and the mouse rests on its end', () => {
+    const { tool } = setUp('path', { model: withGoblin(), selection: selected })
+    tool.move(at(120, 130))
+    expect(tool.movingToken!()).toBeNull()
+  })
+
+  it('without one Token selected a click on a Token selects it, and a drag elsewhere pans', () => {
+    const { tool, sent, calls } = setUp('path', { model: withGoblin() })
+    expect(tool.press(at(120, 130))).toBe(true)
+    expect(calls).toEqual([['onTokenSelect', 'token-1']])
+    expect(tool.press(at(500, 130))).toBe(false)
+    expect(sent).toEqual([])
+    expect(tool.busy()).toBe(false)
+  })
+})
+
+describe('Select: the Token being dragged', () => {
+  it('says which Token is moving where while it is dragged', () => {
+    const { tool } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })] }) })
+    tool.press(at(125, 125))
+    expect(tool.movingToken!()).toBeNull()
+    tool.move(at(330, 225))
+    expect(tool.movingToken!()).toEqual({ tokenId: 'token-1', points: [{ x: 125, y: 125 }, { x: 325, y: 225 }] })
   })
 })

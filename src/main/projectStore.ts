@@ -1,4 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { usableAppearance, type Appearance } from '../shared/theme'
+import { DEFAULT_NOTES_PANE, usableNotesPane, type NotesPane } from '../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, usablePanelWidths, type PanelWidths } from '../shared/panelWidths'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../core/tableScale'
 
@@ -59,15 +61,26 @@ export interface Settings {
   libraryFolder: string | null
   /** How wide the DM dragged the right panel and the Library drawer (ADR-0014). */
   panelWidths: PanelWidths
+  /** The DM Screen's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
+  appearance: Appearance
+  /** False until the guided tour (#282) ends or is skipped; only a first start, with no settings file yet, has it false. */
+  tourSeen: boolean
+  /** Whether the app checks GitHub Releases for a newer version at start (#281). */
+  checkForUpdates: boolean
+  /** The Notes folder last picked (#272), which a new Project starts with; null before the first pick. */
+  lastNotesFolder: string | null
+  /** Whether the Notes drawer is docked or floating, and where it floats (#299). */
+  notesPane: NotesPane
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: DEFAULT_NOTES_PANE }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
   } catch {
-    return defaults
+    // No settings file yet: this computer's first start, so the guided tour starts by itself.
+    return { ...defaults, tourSeen: false }
   }
   // Older settings files lack the newer fields; a hand-edited one may hold values that can't be used.
   return {
@@ -77,6 +90,11 @@ export function readSettings(path: string): Settings {
     diagonalUnit: saved.diagonalUnit === 'cm' ? 'cm' : 'in',
     libraryFolder: typeof saved.libraryFolder === 'string' && saved.libraryFolder ? saved.libraryFolder : null,
     panelWidths: usablePanelWidths(saved.panelWidths),
+    appearance: usableAppearance(saved.appearance),
+    tourSeen: saved.tourSeen !== false,
+    checkForUpdates: saved.checkForUpdates !== false,
+    lastNotesFolder: typeof saved.lastNotesFolder === 'string' && saved.lastNotesFolder ? saved.lastNotesFolder : null,
+    notesPane: usableNotesPane(saved.notesPane),
   }
 }
 

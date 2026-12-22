@@ -17,7 +17,7 @@ Whether the Player Screen is Hidden (not open, as at startup), Windowed (a norma
 _Avoid_: Open/closed, visible
 
 **Send**:
-Making the Player Screen show the DM Screen's current state. Apart from Effect Markers, the Player Screen changes at no other time.
+Making the Player Screen show the DM Screen's current state. Apart from Effect Markers and Pings, the Player Screen changes at no other time.
 _Avoid_: Push, sync, update player view
 
 **Unsent Changes**:
@@ -27,6 +27,18 @@ _Avoid_: Pending, draft, dirty
 **Revert**:
 Discarding all Unsent Changes so the DM Screen matches what players see again. Revert leaves Effect Markers as they are.
 _Avoid_: Reset, discard, rollback
+
+**Map box**:
+A small box that floats centred at the bottom of the Map on the DM Screen, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it beside the Send box, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
+_Avoid_: Popup, toolbar, HUD, floating panel, bar
+
+**Send box**:
+The box that floats in the Map's bottom-right corner on the DM Screen: how many Unsent Changes there are and what they are, with Send, Revert, Undo and Redo, or why Send can't be used. It shrinks to a small pill when players see everything (ADR-0033). Players never see it.
+_Avoid_: Send bar, top bar, toolbar, status box
+
+**Theme**:
+The colours of the DM Screen's own controls: its panels, text, buttons and accents. It never colours the Map, the Fog, the Player Screen, or colours that carry meaning, such as health, damage types, PC colours, Conditions and Tokens. Each computer keeps its own Theme. The DM picks a ready-made Theme (Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
+_Avoid_: Skin, colour scheme, style, background
 
 **Player Display**:
 The physical monitor, laid flat on the table, that the Player Screen runs Fullscreen on. The DM picks it in the Player Screen settings, and it is remembered.
@@ -51,12 +63,20 @@ _Avoid_: Zoom (alone), scale
 ## Map
 
 **Project**:
-One saved Map together with its Grid, Areas, Reveal State, Effect Markers and Tokens.
+One saved file holding one or more Maps, plus what they share: the PCs, the lair actions, Combat and the Player Display settings.
 _Avoid_: Scene, encounter, save, campaign
 
 **Map**:
-The battlemap a Project is built on, made of one or more Map Pieces laid on one Grid. Its edge is the bounding rectangle of its Map Pieces.
-_Avoid_: Battlemap, background, level
+One named battlemap in a Project, made of one or more Map Pieces laid on one Grid, with its own Areas, Reveal State, Effect Markers, Tokens and Player Viewport. Its edge is the bounding rectangle of its Map Pieces. The DM works on the open Map; players see the Map last Sent.
+_Avoid_: Battlemap, background, level, floor, scene
+
+**Open Map**:
+The Map the DM Screen shows and edits. Opening another Map is not an edit: it is never undone and never an Unsent Change.
+_Avoid_: Current map, active map, selected map
+
+**Shown Map**:
+The Map players see: the one last Sent. Send makes the open Map the shown Map.
+_Avoid_: Live map, player map, displayed map
 
 **Map Piece**:
 One imported image that forms part of the Map, with its own Calibration. It is scaled so its Squares match the Grid and placed in whole Squares, turned in steps of 90°. Map Pieces may overlap, and the newest is drawn on top unless the DM reorders them. Adding, moving, turning, reordering and removing a Map Piece are Unsent Changes.
@@ -66,7 +86,7 @@ _Avoid_: Tile, section, map image, layer
 The 5 ft Squares laid over the Map.
 
 **Off-Grid**:
-A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping to the nearest Grid intersection or Square.
+A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), and a Token to its Squares.
 _Avoid_: Free placement, unsnapped, detached
 
 **Square**:
@@ -99,40 +119,50 @@ _Avoid_: Background (reserved for the app's own window colours), border, padding
 Whether an Area is revealed or hidden. There is no third state.
 _Avoid_: Explored, dimmed, visibility level
 
+**Clearing**:
+A part of the Map the DM has cleared of Fog by hand with the Fog tool (a Grid-snapped rectangle or an Off-Grid round brush), for Maps where drawing Areas around every bit of cover is too slow. It belongs to no Area, has no name and no Reveal State: it stays clear until the DM brushes Fog back over it. Each Map has its own Clearings, and they wait for Send. Brushing Fog back removes only Clearings and never fogs part of a revealed Area (ADR-0030).
+_Avoid_: Hole, painted fog, explored area, revealed patch
+
 **Fog**:
-The animated dark mist covering hidden Areas. It is opaque on the Player Screen and a translucent tint on the DM Screen.
+The animated dark mist covering every part of the Map that is in neither a revealed Area nor a Clearing. It is opaque on the Player Screen and a translucent tint on the DM Screen.
 _Avoid_: Fog of war, mask, black-out
 
-**Soft Edge**:
-The narrow band along an Area's edge where the Fog thins out instead of stopping at a hard line.
-_Avoid_: Feather, blur, glow, fade (the reveal animation)
-
-## Effects
-
-**Effect Marker**:
-A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Player Screen as it happens, without a Send, so players can watch it being placed.
-_Avoid_: Area marker, template, AoE (to keep it distinct from Area)
-
-**Origin**:
-The point an Effect Marker is measured from: the centre of a sphere, the tip of a cone, the start of a line, the face-centre of a cube.
-_Avoid_: Anchor, pivot
-
-**Spell**:
-A named area effect the DM can find with the Spell search and place as an Effect Marker: a built-in SRD 5.1 spell, or one of the DM's own kept in the Library. A Library Spell with the same name as an SRD spell replaces it.
-_Avoid_: Custom effect, preset, template
-
-**Spell search**:
-The fuzzy search in the side panel while an Effect Marker tool is active. Picking a Spell starts placing it, from the selected Token or, in Combat, from the Token whose turn it is.
-_Avoid_: Spell picker, spell browser, quick find
-
-**Recent Spells**:
-The Spells most recently placed from the Spell search, most recent first, kept per Project (at most 10). With the Spell search empty, they are listed first.
-_Avoid_: History, favourites
+**Fog Edge**:
+How the Fog ends along an Area or a Clearing that players see. It only ever reaches inward, over what is revealed, and never thins the Fog over hidden Map (ADR-0035). Each Map has its own, made of a style (**Plain**, **Ragged**, **Curling mist** or **Tendrils**), a softness that applies to every style, a reach, a speed for the styles that move, and a density for Tendrils; it waits for Send. It is only a look: what players count as seeing follows the outlines of Areas and Clearings. The Map edge has none.
+_Avoid_: Soft Edge (its old name), feather, blur, glow, fade (the reveal animation)
 
 ## Tokens
 
+**Token**:
+A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area or a Clearing, unless it is hidden on its own (ADR-0016).
+_Avoid_: Mini, piece, figure, monster (for the thing on the Map)
+
+**Token Label**:
+The short name drawn on a Token, such as G1 for Goblin 1. Players see the Token Label but never the full name or Stat Block.
+_Avoid_: Tag, initials
+
+**Token Image**:
+The picture of a Stat Block, shrunk to at most 512 px and stored as WebP. The Library holds one per Stat Block and a Project holds one per Stat Block it uses, however many Tokens share it.
+_Avoid_: Portrait, avatar, artwork
+
+**Ping**:
+A short animation the DM sets off on a Token or any point of the Map to draw the table's eye to it. It shows on both
+screens at once, without Send, and is never saved. Players see it only where they could see a Token there: never on a
+hidden or Fogged Token or point, and not while the open Map is not the shown one.
+_Avoid_: Highlight, flash, beacon
+
+**Path**:
+The route the DM plans for a Token, waypoint by waypoint, measured in feet with every second diagonal Square counting 10 ft. On the next Send, players see the Token travel along it (ADR-0026).
+_Avoid_: Route, trail, movement line
+
+**Stack picker**:
+The small list that opens on the DM Screen to choose which thing a click meant: when a click lands on more than one Token, or on more than one Effect Marker where it picks markers (an Alt+click, or a click with no Token under it). A click on one Token over Effect Markers selects the Token. It lists every Token and Effect Marker under the click: Tokens first on a plain click, Effect Markers first on an Alt+click.
+_Avoid_: Menu, popup, chooser
+
+## Library
+
 **Library**:
-The DM's collection of Stat Blocks, Spells and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
+The DM's collection of Stat Blocks, Spells, Lair Actions, Custom Conditions and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
 _Avoid_: Bestiary, compendium, database, monster list
 
 **Library Schema**:
@@ -168,22 +198,38 @@ Two Stat Blocks that describe the same monster: equal once their id, Source and 
 _Avoid_: Duplicate (a duplicate is a copy the DM makes on purpose), same name
 
 **Source**:
-Where a Stat Block came from, as free text on the Stat Block, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks are identical (ADR-0020, ADR-0021). The Library filters group it by the part before the first " · " (ADR-0023).
+Where a Stat Block or Spell came from, as free text on it, such as "SRD 5.1 · CC-BY-4.0, via Open5e" or "Monster Manual p. 166". Filled by imports when the format says, editable by the DM, and ignored when deciding whether two Stat Blocks, or two Spells, are identical (ADR-0020, ADR-0021, ADR-0028). The Spell search shows it after the name when two Spells share one. The Library filters group it by the part before the first " · " (ADR-0023). A Stat Block or Lair Actions added to the Library from a Project has "Project · <the Project's name>" (ADR-0036).
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
-**Token**:
-A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area, unless it is hidden on its own (ADR-0016).
-_Avoid_: Mini, piece, figure, monster (for the thing on the Map)
+**Spell**:
+A named area effect the DM can find with the Spell search and place as an Effect Marker: a built-in SRD 5.1 spell, or one kept in the Library, made by the DM or imported, with its Source. A spell without an area is never a Spell. A Library Spell with the same name as an SRD spell replaces it; two Library Spells may share a name when their Sources differ.
+_Avoid_: Custom effect, preset, template
 
-**Token Label**:
-The short name drawn on a Token, such as G1 for Goblin 1. Players see the Token Label but never the full name or Stat Block.
-_Avoid_: Tag, initials
+## Effects
 
-**Token Image**:
-The picture of a Stat Block, shrunk to at most 512 px and stored as WebP. The Library holds one per Stat Block and a Project holds one per Stat Block it uses, however many Tokens share it.
-_Avoid_: Portrait, avatar, artwork
+**Effect Marker**:
+A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Player Screen as it happens, without a Send, so players can watch it being placed.
+_Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 
-## Combat (backlog)
+**Marker Texture**:
+The animated texture drawn as an Effect Marker's outline, on both screens, while Animations are on: the one its Spell
+has, else the one for its damage type, else none (a plain line). The DM sets one per damage type in the Library and can
+give a Spell its own. When placed, the marker grows from its origin to full size.
+_Avoid_: Spell effect, animation, skin
+
+**Origin**:
+The point an Effect Marker is measured from: the centre of a sphere, the tip of a cone, the start of a line, the face-centre of a cube.
+_Avoid_: Anchor, pivot
+
+**Spell search**:
+The fuzzy search in the Library drawer's Spells tab, over every Spell, built-in and the Library's own, with the Spells filters. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031).
+_Avoid_: Spell picker, spell browser, quick find
+
+**Recent Spells**:
+The Spells most recently placed from the Spell search, most recent first, kept per Project (at most 10). With the Spell search empty, they are listed first.
+_Avoid_: History, favourites
+
+## Combat
 
 **Combat**:
 The stretch between Start combat and End combat, while the Combat Tracker shows the turn order and the Turn Order Strip
@@ -195,10 +241,22 @@ A monster, PC or Lair in the turn order. A monster Combatant links to its Token 
 Combatant is a name only, kept in the Project between fights.
 _Avoid_: Creature, entity, unit
 
+**Character Sheet**:
+A copy of what a player's More Purple More Better sheet holds (stats, saves, skills, attacks, features and spells),
+attached to a PC so the DM can read it in its Detail window. The DM imports it from the sheet's PDF and imports it again
+when the player levels up. Players never see it here; they keep their own sheets. It has no HP to track.
+_Avoid_: Stat Block (which is a monster's), character, PC sheet
+
 **Lair**:
 The one Combatant at initiative 20 that lists the lair actions of every NPC in the fight that has them, plus any the DM
-typed for the place itself.
+typed for the place itself or added from Lair Actions.
 _Avoid_: Lair action entry, environment
+
+**Lair Actions**:
+A named list of lair actions kept in the Library, such as "Haunted Crypt", for the DM to add to the Lair of any
+Project. Adding copies them into the Project, headed by the list's name; changing the list later never changes a
+Project (ADR-0031). The Library drawer's Lair Actions tab also shows the lair actions on Stat Blocks.
+_Avoid_: Lair (that is the Combatant), lair set, lair template, environment
 
 **Round**:
 One pass through the turn order, counted from 1 when Combat starts.
@@ -206,29 +264,74 @@ _Avoid_: Turn (which is one Combatant's part of a Round)
 
 **Health Description**:
 The word players see for a monster's HP: Healthy (90% or more), Hurt (below 90%), Bloodied (50% or less), Looking Rough
-(20% or less) or Dead (0). PCs have none, and the DM can hide it per monster.
+(20% or less) or Dead (0). PCs have none, and the DM can hide it per monster Token; the hiding lasts across Combats.
 _Avoid_: HP bar, health status, Defeated
 
+**Wounds**:
+The scratches, blood and cracks drawn on a monster's Token, in or out of Combat, building up with its Health Description:
+none while Healthy, scratches when Hurt, blood too when Bloodied, cracks too when Looking Rough, and the same under the
+Dead cross. No two Tokens wear them alike, but a Token always looks the same at the same Health Description. Players see
+them unless the DM hides that monster's Health Description: during Combat at once, outside Combat on Send.
+_Avoid_: Damage marks, health status, battle damage
+
 **Condition**:
-One of the 15 5e conditions, or a free-text tag, on a Combatant. It can end at the start or end of a chosen Combatant's
-turn after a number of Rounds. Players see only the 5e conditions, as icons.
+One of the 15 5e conditions, a Custom Condition or a Tag, on a Combatant. It can end at the start or end of a chosen
+Combatant's turn after a number of Rounds; until then it shows how many of those turns are left. Players see the 5e
+conditions and Custom Conditions on the Combatants they can see, never Tags.
 _Avoid_: Status, effect, buff
+
+**Custom Condition**:
+A Condition the DM names, with an optional one-line description, that players see. Once used it is kept for reuse in
+every Project, and a Project carries the ones it uses. The DM can delete it from the Library; chips already on Combatants stay. The DM can give it a Condition Icon from an image.
+_Avoid_: Custom status, homebrew condition
+
+**Condition Icon**:
+The small picture for one of a Combatant's Conditions, drawn on its Token, and next to the Condition's name on its Turn Order Strip card, during Combat. Each 5e condition has a built-in one, which the DM
+can replace with an image; a Custom Condition has the image the DM uploaded for it, if any. Players see the Condition Icons of the 5e conditions and
+Custom Conditions on Tokens they can see and on the Strip; a Tag never has one. On a Token it is never smaller than the
+Condition Icon size the DM sets for the Project, a share of a Square.
+_Avoid_: Condition marker, status icon, badge
+
+**Tag**:
+A one-off free-text note the DM puts on a Combatant as a Condition. Only the DM sees it, and it is not kept for reuse.
+_Avoid_: Note, label, Custom Condition
+
+**Concentrating**:
+The mark on a Combatant that is holding a concentration spell, at most one at a time, optionally naming the spell and
+ending like a Condition. Players see only that it is there. Damage to a Concentrating monster reminds the DM of the
+Concentration save it calls for. Placing a concentration Spell from a caster during Combat sets it, naming the Spell.
+Its Token shows it as a ring around the Token on both screens.
+_Avoid_: Concentration condition
 
 **Turn Order Strip**:
 The hand of cards on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
-Descriptions and Condition icons while Combat is active. Cards sit half off the screen and the active one slides out;
-its text can be flipped to face the other side of the table. It stays on that edge when the Player Viewport rotates.
+Descriptions and the Conditions players see while Combat is active. Each card's colour band tells PCs (each in its PC
+colour, which the DM picks, else blue), enemies and Friendly monsters apart, and a monster's card is filled with its
+Health Description's colour (ADR-0027). Cards sit half off the screen and the active one slides out; its text can
+be flipped to face the other side of the table, and its Strip size draws it up to 3× bigger on top of Table Scale. It
+stays on that edge when the Player Viewport rotates.
 _Avoid_: Initiative bar, sidebar
+
+**Friendly**:
+A monster Combatant, or a whole Group, fighting on the players' side. Players see it marked as such on the Turn Order
+Strip.
+_Avoid_: Ally, neutral, companion
 
 **Combat Tracker**:
 The list on the left of the DM Screen with a row for every Token and PC, at all times. During Combat it is the turn
-order, with Round, Previous and Next in its header (ADR-0015).
+order, with the Round in its header and Previous and Next turn at its foot (ADR-0015, ADR-0033).
 _Avoid_: Tracker Bar, initiative list, Tokens list
 
 **Detail window**:
 The window that opens right of the Combat Tracker for the selected Combatant or Token: its full Stat Block and the
 controls a row has no room for.
 _Avoid_: Combatant panel, expanded row
+
+**Turn box**:
+The box that floats in the Map's top-right corner on the DM Screen during Combat and shows what the DM can do this turn:
+the active Combatant, its Actions and Traits, and every Legendary and Lair action, one line each. A turn change shows it
+instead of opening the Detail window (ADR-0024, ADR-0033).
+_Avoid_: Turn banner, turn card, action bar
 
 **Start combat screen**:
 The dialog Start combat opens: who takes part, initiatives sorted highest first (monsters pre-rolled, PCs typed, the
@@ -245,3 +348,60 @@ The ⋮⋮ handle at the start of a row or Group header on the Start combat scre
 place a drag starts. A drag changes the order, never an initiative, and joins or leaves a Group by where the row lands
 (ADR-0018).
 _Avoid_: Drag handle, handle
+
+## Notes
+
+**Notes folder**:
+The folder of Markdown files, with any subfolders, that a Project keeps its Notes in. Each Project remembers its own; a
+new Project starts with the last one used. An Obsidian vault works as a Notes folder as it is.
+_Avoid_: Vault (unless it is an Obsidian one), notebook, wiki
+
+**Note**:
+One Markdown file in the Notes folder. Notes link to each other by name; renaming or moving a Note in the app updates
+those links. Players never see a Note unless the DM shows it as a Handout.
+_Avoid_: Page, document, entry
+
+**Notes drawer**:
+The drawer on the DM Screen for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
+over the whole DM Screen, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. It sits docked at the side of the Map, or floats over the Map where the DM drags it. The open Note
+is one live view: it reads rendered and the DM edits it in place.
+_Avoid_: Notes panel, sidebar, journal
+
+**Embed**:
+Another Note, or one heading's section of it, shown inside a Note as a framed, read-only block with the other Note's
+name on top; written `![[Note]]` or `![[Note#Heading]]`. Editing happens in the other Note.
+_Avoid_: Transclusion, include
+
+**Link preview**:
+The card that shows a linked Note, or its section, when the DM rests the pointer on a link in a Note. For a Note with
+properties (such as an item in a folder of item Notes) it shows them and the first paragraph. Never shown to players.
+_Avoid_: Tooltip, hover card
+
+**Library reference**:
+A link in a Note to a Stat Block, Spell, Lair Actions or Condition in the Library, written `[[@Name]]` (with the kind
+added when two items share a name, as in `[[@Fireball (Spell)]]`). Written `![[@Name]]` it shows the item's card in the
+Note.
+_Avoid_: Library link, mention
+
+**Note Pin**:
+A Note or image from the Notes folder placed at a spot on a Map. Only the DM sees it; the Note itself stays in the
+Notes folder. One Note can be pinned more than once.
+_Avoid_: Marker (which is for Effect Markers), bookmark
+
+**Note window**:
+The floating window on the Map showing one Note, or one Library item (a Stat Block, Spell, Lair Actions or Condition)
+that can be edited there. A Note Pin, Search all or a Library reference opens it. Several can be open at once, one per
+Note or item.
+_Avoid_: Popup, Notes drawer (which is the side pane)
+
+**Handout**:
+What the players see of a Note Pin the DM shows: a card with the Note or image on the Player Screen, at its own spot
+on the Map, starting at its pin, turned like the Token Labels. It changes through Send and is saved with the Project.
+_Avoid_: Reveal (which is for Areas), share, popup
+
+**Notion import**:
+Copying a Notion "Markdown & CSV" export into a subfolder of the Notes folder, as Notes. Each Note remembers the Notion
+page it came from. Importing the same pages again writes to the same subfolder: a Note changed only in Notion is
+updated, one changed only by the DM is kept, and one changed on both sides is listed for the DM to keep, replace or keep
+both. There is no live link to Notion.
+_Avoid_: Notion sync, Notion integration

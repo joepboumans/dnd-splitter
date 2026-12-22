@@ -11,21 +11,25 @@ const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantVie
   name: id,
   initiative: 10,
   tokenId: `token-${id}`,
+  mapId: null,
+  statBlock: null,
   pcId: null,
   active: false,
   dead: false,
   hp: null,
   health: null,
   healthHidden: false,
+  friendly: false,
   reactionUsed: null,
   legendary: null,
   lair: null,
   conditions: [],
+  concentrating: null,
   groupId: null,
   isNew: false,
   ...extra,
 })
-const combat = (combatants: CombatantView[]): CombatView => ({ round: 1, groups: [], combatants, ended: [] })
+const combat = (combatants: CombatantView[]): CombatView => ({ round: 1, groups: [], combatants, ended: [], concentrationNotices: [] })
 const goblinsTurn = combat([combatant('mage'), combatant('goblin', { active: true })])
 
 describe('the Spell search caster', () => {
@@ -54,6 +58,12 @@ describe('the Spell search caster', () => {
 })
 
 describe('placing a Spell from the Spell search', () => {
+  it('remembers whichever tool was active when Place was pressed in the Library drawer', () => {
+    const fireball = spellCatalogue().find((s) => s.name === 'Fireball')!
+    expect(pickSpell(fireball, null, 'select').spell).toEqual({ name: 'Fireball', returnTo: 'select' })
+    expect(afterEscape('area', pickSpell(fireball, 'token-mage', 'select'), selectToken('token-mage'))).toEqual({ tool: 'select', selection: selectToken('token-mage') })
+  })
+
   const burningHands = spellCatalogue().find((s) => s.name === 'Burning Hands')!
 
   it('places the Spell as an area from the caster, remembering the Effect Marker tool it came from', () => {
@@ -108,8 +118,9 @@ describe('Esc', () => {
     expect(afterEscape('area', { effect: areaEffectOfSpell(fireball), casterTokenId: null }, caster)).toEqual({ tool: 'select', selection: emptySelection })
   })
 
-  it('leaves an Effect Marker tool or Place Token for Select, keeps any other tool, and clears the selection', () => {
+  it('leaves an Effect Marker tool, Place Token or the Ping tool for Select, keeps any other tool, and clears the selection', () => {
     expect(afterEscape('sphere', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
+    expect(afterEscape('ping', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('token', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
   })

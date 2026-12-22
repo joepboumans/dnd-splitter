@@ -1,5 +1,5 @@
 import { ImagePlus, Library, Plus, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { FeaturePicker, SCALE_HINT } from './FeaturePicker'
 import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
 import { rescaleDraft, scalingSourceOfDraft } from '../../../core/featureTemplateDraft'
@@ -45,6 +45,7 @@ export function StatBlockEditor({
   onLibraryChange,
   onSaved,
   onCancel,
+  onDirtyChange,
 }: {
   /** The Stat Block to edit, or null for a new one. */
   statBlock: LibraryStatBlockView | null
@@ -54,9 +55,14 @@ export function StatBlockEditor({
   onLibraryChange: (library: LibraryView) => void
   onSaved: (library: LibraryView, id: string) => void
   onCancel: () => void
+  /** Whether the draft differs from the Stat Block it started from, typed or changed with a button. */
+  onDirtyChange?: (dirty: boolean) => void
 }) {
   const [draft, setDraft] = useState<StatBlockDraft>(() => (statBlock ? draftFromStatBlock(statBlock) : blankDraft()))
   const [picked, setPicked] = useState<PickedImage | null>(null)
+  const [started] = useState(draft)
+  const dirty = picked !== null || JSON.stringify(draft) !== JSON.stringify(started)
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   /** The section "Add from Library…" was opened from, or null. */
@@ -85,7 +91,7 @@ export function StatBlockEditor({
     setBusy(true)
     setSaveError(null)
     try {
-      const response = statBlock ? await api.updateStatBlock(statBlock.id, result.statBlock) : await api.createStatBlock(result.statBlock)
+      const response = statBlock ? await api.library({ type: 'updateStatBlock', statBlockId: statBlock.id, statBlock: result.statBlock }) : await api.library({ type: 'createStatBlock', statBlock: result.statBlock })
       if (!response.ok) throw new Error(response.error)
       let library = response.library
       if (picked) {
@@ -188,7 +194,7 @@ export function StatBlockEditor({
                 setPicking(null)
               }}
               onSaveTemplate={async (template) => {
-                const response = await api.saveFeatureTemplate(null, template)
+                const response = await api.library({ type: 'saveFeatureTemplate', index: null, entry: template })
                 if (!response.ok) return response.error
                 onLibraryChange(response.library)
                 return null
@@ -201,6 +207,7 @@ export function StatBlockEditor({
       {draft.legendaryActions.some((f) => f.name || f.text) && text('Legendary actions per round', 'legendaryActionsPerRound', '3')}
 
       <EditorField label="Colour">
+        {/* Not a Theme role: a Token colour, grey until the DM picks one. */}
         <input type="color" aria-label="Colour" value={draft.colour || '#808080'} onChange={(e) => set({ colour: e.target.value })} />
         {draft.colour && (
           <button type="button" className="small" onClick={() => set({ colour: '' })}>

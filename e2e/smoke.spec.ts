@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('a reveal on the DM Screen reaches the Player Screen only after Send', () =>
@@ -17,7 +17,7 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
     // The Player Screen stays closed while the DM preps, until they show it; Send needs it shown.
     const send = dm.getByRole('button', { name: /^Send/ })
     expect(app.windows().some((w) => w.url().includes('player.html'))).toBe(false)
-    await expect(send).toBeDisabled()
+    await expect(send).toHaveCount(0)
     await showPlayerScreen(dm)
     const player = await windowFor(app, 'player.html')
 
@@ -25,7 +25,7 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
     const playerModel = () => player.evaluate(() => window.__playerModel)
     await expect.poll(playerModel).toBeNull()
     // Before the first Send the Map and its one Area are unsent.
-    await expect(send).toHaveText('Send 2 changes')
+    await expect(unsent(dm)).toHaveText('2 Unsent Changes')
     await expect(send).toBeEnabled()
     await send.click()
     const playerArea = () => player.evaluate(() => window.__playerModel?.areas[0]?.fogged ?? null)
@@ -40,13 +40,13 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
     await canvas.click({ position: hall })
     await expect(selectedArea.getByRole('heading', { name: 'Entrance hall' })).toBeVisible()
     await expect(dm.getByRole('button', { name: 'Reveal Entrance hall' })).toBeVisible()
-    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+    await expect(unsent(dm)).toHaveText('Players see everything')
 
     // A reveal is an Unsent Change: players see it only after Send.
     await canvas.dblclick({ position: hall })
     await expect(dm.getByRole('button', { name: 'Hide Entrance hall' })).toBeVisible()
     await expect(selectedArea.getByRole('heading', { name: 'Entrance hall' })).toBeVisible()
-    await expect(send).toHaveText('Send 1 change')
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     await expect(selectedArea.getByText('unsent')).toBeVisible()
     // Give a would-be live update time to arrive before checking it did not.
     await player.waitForTimeout(500)
@@ -54,21 +54,43 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
 
     await send.click()
     await expect.poll(playerArea).toBe(false)
-    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+    await expect(unsent(dm)).toHaveText('Players see everything')
 
-    // Revert asks first, then puts the DM Screen back to what players see; Undo brings the change back.
+    // Revert asks first, then puts the DM Screen back to what players see; Undo brings the change back. With nothing to
+    // Revert the Send box is a pill without it.
     const revert = dm.getByRole('button', { name: 'Revert' })
-    await expect(revert).toBeDisabled()
+    await expect(revert).toHaveCount(0)
     await dm.getByRole('button', { name: 'Hide Entrance hall' }).click()
-    await expect(send).toHaveText('Send 1 change')
-    dm.once('dialog', (d) => d.dismiss())
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
+    // The question is an in-app dialog (#139): Cancel and Esc keep the change, Revert reverts it.
+    const ask = dm.getByRole('alertdialog')
     await revert.click()
-    await expect(send).toHaveText('Send 1 change')
-    dm.once('dialog', (d) => d.accept())
+    await expect(ask).toContainText('Revert 1 Unsent Change so your screen matches what players see?')
+    await expect(ask.getByRole('button', { name: 'Revert' })).toBeFocused()
+    await ask.getByRole('button', { name: 'Cancel' }).click()
+    await expect(ask).toHaveCount(0)
+    await expect(revert).toBeFocused()
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
     await revert.click()
+    await dm.keyboard.press('Escape')
+    await expect(ask).toHaveCount(0)
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
+    // Tab stays inside the dialog, and Enter on Cancel cancels.
+    await revert.click()
+    await dm.keyboard.press('Tab')
+    await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await dm.keyboard.press('Tab')
+    await expect(ask.getByRole('button', { name: 'Revert' })).toBeFocused()
+    await dm.keyboard.press('Shift+Tab')
+    await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await dm.keyboard.press('Enter')
+    await expect(ask).toHaveCount(0)
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
+    await revert.click()
+    await ask.getByRole('button', { name: 'Revert' }).click()
     await expect(dm.getByRole('button', { name: 'Hide Entrance hall' })).toBeVisible()
-    await expect(dm.getByRole('button', { name: 'Nothing to send' })).toBeDisabled()
+    await expect(unsent(dm)).toHaveText('Players see everything')
     await dm.getByRole('button', { name: 'Undo' }).click()
     await expect(dm.getByRole('button', { name: 'Reveal Entrance hall' })).toBeVisible()
-    await expect(send).toHaveText('Send 1 change')
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
   }))

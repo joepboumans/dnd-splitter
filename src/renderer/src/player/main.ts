@@ -1,23 +1,31 @@
 // The Player Screen: display-only. It draws the Player Screen model and has no input handlers at all.
 import 'pixi.js/unsafe-eval'
 import { Application, Container, Graphics } from 'pixi.js'
+import { CONDITION_ICON_SIZE } from '../../../core/conditions'
+import { PING_MS } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
-import type { PlayerScreenModel, Rect } from '../../../core/types'
+import type { PlayerScreenModel, Point, Rect } from '../../../core/types'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { drawGrid } from '../render/grid'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
+import { PingLayer, type DrawnPing } from '../render/ping'
 import { TokenLayer } from '../render/tokens'
+import { handoutLayer } from './handouts'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
-import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
+import { MarkerFades, snapsOnReceive, TokenGlides, ViewportTransition } from './transition'
 
 declare global {
   interface Window {
     /** Latest Player Screen model (null = black), read by the end-to-end smoke test. */
     __playerModel?: PlayerScreenModel | null
+    /** Where each Token is drawn right now, by id, as it travels its Path (ADR-0026); read by end-to-end tests. */
+    __playerTokenCentres?: Record<string, Point>
+    /** The ids of the Pings drawn in the last frame; read by end-to-end tests. */
+    __playerPingsDrawn?: string[]
   }
 }
 
@@ -40,9 +48,15 @@ async function start() {
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
   const tokens = new TokenLayer()
+  window.__tokenLayer = tokens
+  const pings = new PingLayer()
   const clip = new Graphics()
-  // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers.
-  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers)
+  // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
+  // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
+  // Pings go on top: players only get those on what they can see.
+  const tokensClearOfFog = fog.clearOf(tokens.discs)
+  markers.setMask({ mask: tokensClearOfFog, inverse: true })
+  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, pings.view, tokensClearOfFog)
   world.mask = clip
   app.stage.addChild(world, clip)
 
@@ -52,7 +66,10 @@ async function start() {
   // live (ADR 0008).
   const viewport = new ViewportTransition()
   const fades = new MarkerFades()
+  // Tokens whose Send carries a Path travel along it (ADR-0026).
+  const glides = new TokenGlides()
   const strip = new TurnOrderStrip()
+  const handouts = handoutLayer()
 
   /** The Turn Order Strip on its edge of the Player Display, which is letterboxed when Windowed. */
   function drawStrip() {
@@ -77,10 +94,14 @@ async function start() {
     world.scale.set(display.scale * pose.zoom * fit)
     // Token Labels turn against the Map so players read them upright (ADR-0010).
     tokens.turnLabels(-world.rotation)
+    pings.turnLabels(-world.rotation)
+    // Condition Icons keep at least 18 px on screen at the new zoom (#193).
+    tokens.zoomed()
     clip.clear()
     const w = display.widthPx * fit
     const h = display.heightPx * fit
     clip.rect((app.screen.width - w) / 2, (app.screen.height - h) / 2, w, h).fill(0xffffff)
+    handouts.layout(world, { left: (app.screen.width - w) / 2, top: (app.screen.height - h) / 2, width: w, height: h })
   }
 
   /** Rebuilds the Effect Markers, one child per marker so each can fade on its own. */
@@ -106,6 +127,27 @@ async function start() {
     const r = next.viewport.mapRect
     viewport.send({ centre: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, rotation: next.viewport.rotation, zoom: next.viewport.zoom }, { snap })
     fades.update(next.effectMarkers, { snap })
+    glides.update(next.tokens, next.calibration.pixelsPerSquare, { snap })
+  }
+
+  /** Where each Token is drawn now: on its way along its Path, or where it was Sent. */
+  function tokenCentres(): Map<string, Point> {
+    const centres = new Map((model?.tokens ?? []).map((t) => [t.id, glides.centre(t.id) ?? t.centre]))
+    window.__playerTokenCentres = Object.fromEntries(centres)
+    return centres
+  }
+
+  /** Draws the Pings at the clock time, each on its Token where it is drawn now (as it travels its Path) or its point. */
+  function drawPings(centres: Map<string, Point>) {
+    const now = Date.now()
+    const sized = new Map((model?.tokens ?? []).map((t) => [t.id, t.diameterPx / 2]))
+    const shown = (model?.map ? model.pings : []).flatMap((p): DrawnPing[] => {
+      if ('point' in p.target) return [{ id: p.id, centre: p.target.point, radius: model!.calibration.pixelsPerSquare / 2, startedAt: p.startedAt }]
+      const centre = centres.get(p.target.tokenId)
+      return centre ? [{ id: p.id, centre, radius: sized.get(p.target.tokenId)!, startedAt: p.startedAt }] : []
+    })
+    pings.draw(shown, now)
+    window.__playerPingsDrawn = shown.filter((p) => now - p.startedAt < PING_MS).map((p) => p.id)
   }
 
   function render() {
@@ -113,6 +155,7 @@ async function start() {
     // Nothing Sent yet: the Player Screen stays black.
     world.visible = !!model
     drawStrip()
+    handouts.draw(model?.map ? model.handouts : [])
     if (!model) return
     const map = model.map
     // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
@@ -124,14 +167,21 @@ async function start() {
       fog.setExtent(extent)
       fog.setSquareSize(model.calibration.pixelsPerSquare)
       fog.update(model.areas)
+      fog.setClearings(model.clearings)
+      fog.setFogEdge(model.fogEdge)
       grid.visible = model.gridOverlay
       if (model.gridOverlay) drawGrid(grid, model.calibration, map, 0xffffff, 0.35)
       fog.setBackdrop(model.backdropColour, model.gridOverlay ? { calibration: model.calibration, colour: 0xffffff, alpha: 0.35 } : null)
     }
     fog.view.visible = !!map
     fog.backdrop.visible &&= !!map
-    tokens.draw(map ? model.tokens : [], -world.rotation)
+    const centres = tokenCentres()
+    tokens.draw(map ? model.tokens.map((t) => ({ ...t, centre: centres.get(t.id)! })) : [], -world.rotation, {
+      square: model.calibration.pixelsPerSquare,
+      size: model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default,
+    })
     drawFadingMarkers()
+    drawPings(centres)
     layout()
   }
 
@@ -140,11 +190,17 @@ async function start() {
     render()
   })
   app.ticker.add((ticker) => {
-    fog.tick(ticker.deltaMS)
+    tokens.tick(ticker.deltaMS)
     if (viewport.running) {
       viewport.tick(ticker.deltaMS)
       layout()
     }
+    if (glides.running) {
+      glides.tick(ticker.deltaMS)
+      tokens.moveTo(tokenCentres())
+    }
+    // One more frame after the last Ping ends clears it away.
+    if (pings.running(Date.now()) || window.__playerPingsDrawn?.length) drawPings(tokenCentres())
     if (fades.running) {
       const count = fades.shown().length
       fades.tick(ticker.deltaMS)
@@ -152,6 +208,7 @@ async function start() {
       if (fades.shown().length !== count) drawFadingMarkers()
       else setMarkerAlphas()
     }
+    fog.tick(ticker.deltaMS)
   })
   window.addEventListener('resize', () => {
     layout()

@@ -1,6 +1,6 @@
 /**
- * Importing whole documents from Open5e on the web (ADR-0021): listing the documents that hold creatures, and
- * downloading every page of one document's creatures from Open5e's v2 API. Fetching goes through an injected fetch,
+ * Importing whole documents from Open5e on the web (ADR-0021): listing the documents that hold creatures or spells
+ * (ADR-0028), and downloading every page of one document's creatures or spells from Open5e's v2 API. Fetching goes through an injected fetch,
  * so the main process passes Electron's `net.fetch` and tests pass recorded responses; nothing here writes the
  * Library. The records go through the Open5e converter like a file import.
  */
@@ -13,7 +13,7 @@ import { isRecord } from './library'
  */
 export type FetchImpl = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>
 
-/** How far an Open5e download has got: creatures in so far, out of how many (0 of 0 before the first page). */
+/** How far an Open5e download has got: creatures or spells in so far, out of how many (0 of 0 before the first page). */
 export interface Open5eProgress {
   loaded: number
   total: number
@@ -25,7 +25,10 @@ export interface Open5eDownloadOptions {
   onProgress?: (progress: Open5eProgress) => void
 }
 
-/** An Open5e document that holds creatures, as the import dialog lists it. */
+/** What the web import brings in from a document: its creatures as Stat Blocks, or its spells as Spells (ADR-0028). */
+export type Open5eContent = 'creatures' | 'spells'
+
+/** An Open5e document that holds creatures or spells, as the import dialog lists it. */
 export interface Open5eDocument {
   key: string
   name: string
@@ -33,7 +36,8 @@ export interface Open5eDocument {
   /** Short licence names, such as "CC-BY-4.0"; "" when Open5e names none. */
   licence: string
   creatureCount: number
-  /** The `source` every Stat Block from this document gets, such as "SRD 5.1 · CC-BY-4.0, via Open5e". */
+  spellCount: number
+  /** The `source` every Stat Block and Spell from this document gets, such as "SRD 5.1 · CC-BY-4.0, via Open5e". */
   source: string
 }
 
@@ -64,7 +68,7 @@ async function reaching<T>(step: () => Promise<T>, signal?: AbortSignal): Promis
     return await step()
   } catch (error) {
     signal?.throwIfAborted()
-    throw new Error(`Could not reach Open5e: ${(error as Error).message}`)
+    throw new Error(`Could not reach Open5e: ${(error as Error).message}`, { cause: error })
   }
 }
 
@@ -111,8 +115,8 @@ async function mapLimited<T, R>(items: readonly T[], limit: number, work: (item:
   return results
 }
 
-const creaturesUrl = (documentKey: string, limit: number) =>
-  `${API}/creatures/?format=json&document__key=${encodeURIComponent(documentKey)}&limit=${limit}`
+const listUrl = (content: Open5eContent, documentKey: string, limit: number) =>
+  `${API}/${content}/?format=json&document__key=${encodeURIComponent(documentKey)}&limit=${limit}`
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
@@ -135,31 +139,38 @@ function documentOrder(a: Open5eDocument, b: Open5eDocument): number {
   return rank(a) - rank(b) || a.name.localeCompare(b.name)
 }
 
-/** How many creature counts are asked for at once while listing, so two dozen documents are not two dozen requests at once. */
+/** How many documents are counted at once while listing, so two dozen documents are not two dozen requests at once. */
 const COUNT_REQUESTS_AT_ONCE = 6
 
 /**
- * Every Open5e document that holds creatures, with its creature count, publisher and licence: SRD 5.1 first, SRD 5.2
- * second, then the rest A-Z. Open5e's documents carry no creature count, so each is asked for one creature to read
- * the count, a few documents at a time.
+ * Every Open5e document that holds creatures or spells, with both counts, publisher and licence: SRD 5.1 first,
+ * SRD 5.2 second, then the rest A-Z. Open5e's documents carry no counts, so each is asked for one creature and one
+ * spell to read them, a few documents at a time.
  */
 export async function listOpen5eDocuments(fetch: FetchImpl): Promise<Open5eDocument[]> {
   const records = (await fetchAll(fetch, `${API}/documents/?format=json`)).filter(isRecord).filter((d) => text(d.key))
   const documents = await mapLimited(records, COUNT_REQUESTS_AT_ONCE, async (record): Promise<Open5eDocument> => {
     const key = text(record.key)
-    const { count } = await fetchPage(fetch, creaturesUrl(key, 1))
-    const doc = { key, name: text(record.name) || key, publisher: isRecord(record.publisher) ? text(record.publisher.name) : '', licence: licenceOf(record), creatureCount: count }
+    const creatureCount = (await fetchPage(fetch, listUrl('creatures', key, 1))).count
+    const spellCount = (await fetchPage(fetch, listUrl('spells', key, 1))).count
+    const doc = { key, name: text(record.name) || key, publisher: isRecord(record.publisher) ? text(record.publisher.name) : '', licence: licenceOf(record), creatureCount, spellCount }
     return { ...doc, source: open5eWebSource(doc) }
   })
-  return documents.filter((d) => d.creatureCount > 0).sort(documentOrder)
+  return documents.filter((d) => d.creatureCount > 0 || d.spellCount > 0).sort(documentOrder)
 }
 
 /**
- * All creature records of one document, page by page. `onProgress` hears how many have come in out of how many,
- * first with 0 of 0 before anything arrives. Any failed page fails the whole download, and aborting `signal` stops
- * it, so the caller either has every record or none (ADR-0021).
+ * All creature (or spell) records of one document, page by page. `onProgress` hears how many have come in out of how
+ * many, first with 0 of 0 before anything arrives. Any failed page fails the whole download, and aborting `signal`
+ * stops it, so the caller either has every record or none (ADR-0021).
  */
-export async function downloadOpen5eCreatures(fetch: FetchImpl, documentKey: string, options: Open5eDownloadOptions = {}): Promise<unknown[]> {
+export async function downloadOpen5e(fetch: FetchImpl, content: Open5eContent, documentKey: string, options: Open5eDownloadOptions = {}): Promise<unknown[]> {
   options.onProgress?.({ loaded: 0, total: 0 })
-  return fetchAll(fetch, creaturesUrl(documentKey, PAGE_SIZE), options)
+  return fetchAll(fetch, listUrl(content, documentKey, PAGE_SIZE), options)
 }
+
+/** All creature records of one document, as `downloadOpen5e` gives them. */
+export const downloadOpen5eCreatures = (fetch: FetchImpl, documentKey: string, options: Open5eDownloadOptions = {}) => downloadOpen5e(fetch, 'creatures', documentKey, options)
+
+/** All spell records of one document (ADR-0028), as `downloadOpen5e` gives them. */
+export const downloadOpen5eSpells = (fetch: FetchImpl, documentKey: string, options: Open5eDownloadOptions = {}) => downloadOpen5e(fetch, 'spells', documentKey, options)

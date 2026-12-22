@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { EffectMarkerView, PlayerScreenModel } from '../../../core/types'
-import { MarkerFades, snapsOnReceive, ViewportTransition } from './transition'
+import { DEFAULT_FOG_EDGE } from '../../../core/fogEdge'
+import type { EffectMarkerView, PlayerScreenModel, PlayerTokenView, Point } from '../../../core/types'
+import { MarkerFades, snapsOnReceive, TokenGlides, ViewportTransition } from './transition'
 
 function marker(id: string, label = ''): EffectMarkerView {
   return { id, kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20, widthFt: 5, rotation: 0, colour: '#ff0000', label, hiddenFromPlayers: false, radiusPx: 100, outline: [] }
@@ -140,17 +141,21 @@ describe('Effect Markers fading on the Player Screen', () => {
 
 function model(imageId: string, display: Partial<PlayerScreenModel['display']> = {}): PlayerScreenModel {
   return {
+    handouts: [],
     map: { id: imageId, x: 0, y: 0, width: 1000, height: 800, pieces: [] },
     calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 },
     viewport: { mapRect: { x: 0, y: 0, width: 500, height: 300 }, rotation: 0, square: { col: 0, row: 0 }, squaresAcross: 10, squaresDown: 6, zoom: 1 },
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080, squarePx: 40, scale: 0.5, ...display },
     areas: [],
+    clearings: [],
+    fogEdge: DEFAULT_FOG_EDGE,
     tokens: [],
     effectMarkers: [],
     gridOverlay: false,
     backdropColour: null,
     combat: null,
     combatConditions: {},
+    pings: [],
   }
 }
 
@@ -179,5 +184,98 @@ describe('snap or ease when a Player Screen model arrives', () => {
     for (const change of [{ diagonalCm: 60 }, { widthPx: 2560 }, { heightPx: 1440 }, { squarePx: 41 }, { scale: 0.6 }]) {
       expect(snapsOnReceive(model('a'), model('a', change))).toBe(true)
     }
+  })
+})
+
+/** A Token as players see it, 100 px Squares; `path` is the Path its Send moved it along. */
+function playerToken(id: string, centre: Point, path?: Point[]): PlayerTokenView {
+  return { id, label: 'G1', colour: '#b33a3a', imageId: null, centre, diameterPx: 100, ...(path ? { path } : {}) }
+}
+
+describe('Tokens travel their Path on Send', () => {
+  const a = { x: 50, y: 50 }
+  const b = { x: 250, y: 50 }
+  const c = { x: 250, y: 250 }
+
+  /** Glides with the Token at `a`, as players last saw it. */
+  function glidesFromA() {
+    const glides = new TokenGlides()
+    glides.update([playerToken('t', a)], 100, { snap: true })
+    return glides
+  }
+
+  it('glides along the waypoints at about 0.2 s per Square', () => {
+    const glides = glidesFromA()
+    glides.update([playerToken('t', c, [a, b, c])], 100, { snap: false })
+
+    expect(glides.running).toBe(true)
+    expect(glides.centre('t')).toEqual(a)
+    glides.tick(200)
+    expect(glides.centre('t')).toEqual({ x: 150, y: 50 })
+    glides.tick(200)
+    expect(glides.centre('t')).toEqual(b)
+    glides.tick(400)
+    expect(glides.centre('t')).toEqual(c)
+    expect(glides.running).toBe(false)
+  })
+
+  it('takes at most about 2 s however long the Path', () => {
+    const glides = glidesFromA()
+    const far = { x: 50, y: 2050 }
+    glides.update([playerToken('t', far, [a, far])], 100, { snap: false })
+
+    glides.tick(1000)
+    expect(glides.centre('t')).toEqual({ x: 50, y: 1050 })
+    glides.tick(1000)
+    expect(glides.centre('t')).toEqual(far)
+  })
+
+  it('moves every Path at the same time', () => {
+    const glides = new TokenGlides()
+    glides.update([playerToken('t', a), playerToken('u', c)], 100, { snap: true })
+    glides.update([playerToken('t', b, [a, b]), playerToken('u', b, [c, b])], 100, { snap: false })
+
+    glides.tick(200)
+    expect([glides.centre('t'), glides.centre('u')]).toEqual([
+      { x: 150, y: 50 },
+      { x: 250, y: 150 },
+    ])
+  })
+
+  it('jumps a Token without a Path', () => {
+    const glides = glidesFromA()
+    glides.update([playerToken('t', c)], 100, { snap: false })
+    expect(glides.centre('t')).toEqual(c)
+    expect(glides.running).toBe(false)
+  })
+
+  it('stays on course when the same Send arrives again', () => {
+    const glides = glidesFromA()
+    glides.update([playerToken('t', c, [a, b, c])], 100, { snap: false })
+    glides.tick(400)
+    glides.update([playerToken('t', c, [a, b, c])], 100, { snap: false })
+    expect(glides.centre('t')).toEqual(b)
+  })
+
+  it('glides a Path that ends where it started', () => {
+    const glides = glidesFromA()
+    glides.update([playerToken('t', a, [a, b, a])], 100, { snap: false })
+
+    expect(glides.running).toBe(true)
+    glides.tick(400)
+    expect(glides.centre('t')).toEqual(b)
+    glides.update([playerToken('t', a, [a, b, a])], 100, { snap: false })
+    expect(glides.centre('t')).toEqual(b)
+    glides.tick(400)
+    expect(glides.centre('t')).toEqual(a)
+  })
+
+  it('jumps when the screen snaps, or when players had not seen the Token before', () => {
+    const glides = glidesFromA()
+    glides.update([playerToken('t', c, [a, b, c]), playerToken('new', b, [a, b])], 100, { snap: false })
+    expect(glides.centre('new')).toEqual(b)
+    glides.update([playerToken('t', a, [c, a])], 100, { snap: true })
+    expect(glides.centre('t')).toEqual(a)
+    expect(glides.running).toBe(false)
   })
 })

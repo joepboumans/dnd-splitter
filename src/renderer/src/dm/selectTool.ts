@@ -1,4 +1,4 @@
-import type { CombatantView, CombatView, Command } from '../../../core/types'
+import type { CombatantView, Command } from '../../../core/types'
 
 export interface Selection {
   areaIds: string[]
@@ -33,6 +33,11 @@ export function selectMarker(markerId: string): Selection {
   return { areaIds: [], markerId }
 }
 
+/** Every selected Token: `tokenIds`, or the one `tokenId`, or none. */
+export function selectedTokenIds(selection: Selection): string[] {
+  return selection.tokenIds ?? (selection.tokenId ? [selection.tokenId] : [])
+}
+
 /** Only the given Token selected. */
 export function selectToken(tokenId: string): Selection {
   return { areaIds: [], markerId: null, tokenId }
@@ -56,6 +61,11 @@ export function selectCombatant(combatant: Pick<CombatantView, 'id' | 'tokenId'>
   if (combatant.tokenId) return selectToken(combatant.tokenId)
   if (combatant.pcId) return selectPc(combatant.pcId)
   return { areaIds: [], markerId: null, combatantId: combatant.id }
+}
+
+/** Choosing a monster whose Token is on another Map than the open one opens that Map; null otherwise. */
+export function mapToOpen(combatant: Pick<CombatantView, 'mapId'>, openMapId: string | null): Command | null {
+  return combatant.mapId && combatant.mapId !== openMapId ? { type: 'openMap', mapId: combatant.mapId } : null
 }
 
 /** Whether a Combatant is selected: a monster through its Token, a PC through its PC, the Lair itself (see {@link selectCombatant}). */
@@ -109,34 +119,6 @@ export function pruneSelection(
     ...(combatantId ? { combatantId } : {}),
     ...(mapPieceId ? { mapPieceId } : {}),
   }
-}
-
-/**
- * After Next or Previous turn (ADR-0014): the new active Combatant, whatever the DM had selected, so its detail
- * window opens. In a Group's turn, the member taking it (ADR-0015). With nobody active the selection stays.
- */
-export function followTurn(combat: CombatView | null, selection: Selection): Selection {
-  const next = combat?.combatants.find((c) => c.active)
-  return next ? selectCombatant(next) : selection
-}
-
-/** Which turn a Combat is on: its round and active Combatants. Null outside Combat. */
-export function turnOf(combat: CombatView | null): string | null {
-  if (!combat) return null
-  return `${combat.round}:${combat.combatants
-    .filter((c) => c.active)
-    .map((c) => c.id)
-    .join(',')}`
-}
-
-/**
- * A model arriving after Next or Previous turn was sent on `turnAtDispatch`: the selection to follow the turn
- * (see {@link followTurn}) when this model is the turn's own result, its turn having moved; null while the turn has
- * not moved yet, so an unrelated model arriving first does not take the follow.
- */
-export function followTurnAfter(turnAtDispatch: string | null, combat: CombatView | null, selection: Selection): Selection | null {
-  if (turnOf(combat) === turnAtDispatch) return null
-  return followTurn(combat, selection)
 }
 
 /** A single click on an Area in the Select tool. Never changes Reveal State. Shift adds/removes it from the selection. */

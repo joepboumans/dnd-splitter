@@ -1,15 +1,18 @@
-import { Box, CircleQuestionMark, Images, Crosshair, Circle, Cone, MapPin, Minus, MousePointer2, Pentagon, Ruler, Scan, Square, VectorSquare, type LucideIcon } from 'lucide-react'
-import type { EffectKind } from '../../../core/types'
-import { nameWithShortcut, RAIL_GROUPS, type Tool } from './tools/rail'
-
-const MARKER_ICONS: Record<EffectKind, LucideIcon> = { sphere: Circle, cone: Cone, line: Minus, cube: Box }
+import type { ReactNode } from 'react'
+import { CircleQuestionMark, CloudFog, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Radio, Ruler, Scan, Shapes, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { isFogTool, isMarkerTool, MARKER_ICONS, MARKER_NAMES, nameWithShortcut, RAIL_GROUPS, type Tool, type ToolInfo } from './tools/rail'
+import { RailMenu } from './RailMenu'
 
 const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,
   viewport: Scan,
+  path: Footprints,
+  ping: Radio,
   polygon: Pentagon,
   rectangle: Square,
   corners: VectorSquare,
+  fogRectangle: CloudFog,
+  fogBrush: CloudFog,
   pieces: Images,
   calibrate: Ruler,
   // Not on the rail: placing Tokens starts from the Library.
@@ -20,31 +23,75 @@ const ICONS: Record<Tool, LucideIcon> = {
 }
 
 /**
- * The DM Screen's tool rail on the left: one icon per tool, the active one highlighted. The help button sits under
- * the tools, apart from them: it is not a tool.
+ * Sphere, Cone, Line and Cube as one rail button (ADR-0033): it shows the active one, or a shapes icon when none is,
+ * and opens a menu of the four. M still cycles them.
  */
-export function ToolRail({ tool, onPick, helpOpen, onHelp }: { tool: Tool; onPick: (tool: Tool) => void; helpOpen: boolean; onHelp: () => void }) {
+function EffectMarkerMenu({ group, tool, onPick }: { group: ToolInfo[]; tool: Tool; onPick: (tool: Tool) => void }) {
+  const Icon = isMarkerTool(tool) ? ICONS[tool] : Shapes
+  return (
+    <RailMenu
+      label="Effect Markers"
+      title={`${isMarkerTool(tool) ? `${MARKER_NAMES[tool]} · ` : ''}Effect Markers (M)\nSphere, Cone, Line or Cube. ${group[0].hint}`}
+      active={isMarkerTool(tool)}
+      icon={<Icon size={20} className={tool === 'line' ? 'diagonal' : undefined} />}
+    >
+      {(close) =>
+        group.map((t) => {
+          const ItemIcon = ICONS[t.tool]
+          return (
+            <button
+              key={t.tool}
+              role="menuitemradio"
+              aria-checked={t.tool === tool}
+              className={t.tool === tool ? 'active' : undefined}
+              onClick={() => {
+                onPick(t.tool)
+                close()
+              }}
+            >
+              <ItemIcon size={16} className={t.tool === 'line' ? 'diagonal' : undefined} /> {t.name}
+            </button>
+          )
+        })
+      }
+    </RailMenu>
+  )
+}
+
+/**
+ * The DM Screen's tool rail on the left: one icon per tool, the active one highlighted. Under the tools sit the
+ * buttons passed as children (ADR-0033: the Combat Tracker, Library, Player Screen and File), then Help; they are not
+ * tools.
+ */
+export function ToolRail({ tool, onPick, helpOpen, onHelp, children }: { tool: Tool; onPick: (tool: Tool) => void; helpOpen: boolean; onHelp: () => void; children: ReactNode }) {
   return (
     <nav className="rail" aria-label="Tools">
       {RAIL_GROUPS.map((group, i) => (
         <div key={i} className={`rail-group${i === RAIL_GROUPS.length - 1 ? ' bottom' : ''}`}>
-          {group.map((t) => {
-            const Icon = ICONS[t.tool]
-            return (
-              <button
-                key={t.tool}
-                className={`icon${t.tool === tool ? ' active' : ''}`}
-                aria-label={t.name}
-                aria-pressed={t.tool === tool}
-                title={`${nameWithShortcut(t)}\n${t.hint}`}
-                onClick={() => onPick(t.tool)}
-              >
-                <Icon size={20} className={t.tool === 'line' ? 'diagonal' : undefined} />
-              </button>
-            )
-          })}
+          {isMarkerTool(group[0].tool) ? (
+            <EffectMarkerMenu group={group} tool={tool} onPick={onPick} />
+          ) : (
+            group.map((t) => {
+              const Icon = ICONS[t.tool]
+              // The Fog tool is one button for both its modes.
+              const active = t.tool === tool || (isFogTool(t.tool) && isFogTool(tool))
+              return (
+                <button
+                  key={t.tool}
+                  className={`icon${active ? ' active' : ''}`}
+                  aria-label={t.name}
+                  aria-pressed={active}
+                  title={`${nameWithShortcut(t)}\n${t.hint}`}
+                  onClick={() => onPick(t.tool)}
+                >
+                  <Icon size={20} />
+                </button>
+              )
+            })
+          )}
         </div>
       ))}
+      <div className="rail-group">{children}</div>
       <div className="rail-group">
         <button className={`icon${helpOpen ? ' active' : ''}`} aria-label="Help" aria-pressed={helpOpen} title={`Help (?)\nEvery shortcut and mouse control on the DM Screen`} onClick={onHelp}>
           <CircleQuestionMark size={20} />

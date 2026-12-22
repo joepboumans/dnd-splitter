@@ -1,17 +1,19 @@
 // The Combat Tracker (ADR-0015): on the left of the DM Screen, between the tool rail and the Map. One row per Token
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
-import { ArrowLeftRight, Castle, ChevronLeft, ChevronRight, Group, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
+import { Castle, ChevronLeft, ChevronRight, Flag, Group, Plus, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import type { CombatantView, DmScreenModel, GroupView } from '../../../core/types'
+import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { HpBox, InitiativeField, LairActionList, lairCanBeAdded, LegendaryCounter, SavesLine, UsedTick } from './combatControls'
+import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, initiativeClass, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
 import { clickModifiers } from './multiSelect'
-import { ConditionChips, EndedNotice } from './ConditionsEditor'
+import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
+import { ConditionsBoxButton } from './ConditionsBox'
+import { useAsk } from './dialogs'
 import { DragGrip } from './DragGrip'
 import { useRowDrag, type LineProps } from './rowDrag'
-import type { Selection } from './selectTool'
+import { mapToOpen, type Selection } from './selectTool'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
 export interface CombatTrackerProps {
@@ -33,7 +35,7 @@ export interface CombatTrackerProps {
   width: number
 }
 
-/** The Combat Tracker: its header, the rows, and during Combat who is not in it. */
+/** The Combat Tracker: its header, the rows, during Combat who is not in it, and its foot with the turn buttons. */
 export function CombatTracker({ model, dispatch, selection, setSelection, onTurn, onStartCombat, onGroup, canGroup, onClose, width }: CombatTrackerProps) {
   const { combat } = model
   const { rows, notInCombat } = trackerRows(model)
@@ -55,7 +57,8 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
       <TrackerRowItem
         key={r.key}
         row={r}
-        inCombat={!!combat}
+        combat={combat}
+        fiveEIcons={model.fiveEIcons}
         selected={isRowSelected(selection, r)}
         lifted={lifted}
         // While lifted, a row is shown in a Group only while its gap is inside one.
@@ -64,7 +67,12 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
         inGapGroup={!!drag.gapGroup && (lifted || r.group?.id === drag.gapGroup)}
         lineProps={key ? drag.lineProps(key) : undefined}
         dispatch={dispatch}
-        onSelect={(e) => setSelection(selectRow(r, selection, list, clickModifiers(e)))}
+        onSelect={(e) => {
+          setSelection(selectRow(r, selection, list, clickModifiers(e)))
+          // A monster whose Token is on another Map: its Map opens, so the Token shows selected there.
+          const open = c && mapToOpen(c, model.openMapId)
+          if (open) void dispatch(open)
+        }}
         onGrip={c && key ? (e) => drag.start(e, { rowId: c.id }) : undefined}
       />
     )
@@ -89,8 +97,9 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
   ])
   return (
     <aside className="combat-tracker" aria-label="Combat Tracker" style={{ width }}>
-      <TrackerHeader model={model} dispatch={dispatch} onTurn={onTurn} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />
+      <TrackerHeader model={model} dispatch={dispatch} onStartCombat={onStartCombat} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />
       {combat && <EndedNotice combat={combat} />}
+      {combat && <ConcentrationNotices combat={combat} dispatch={dispatch} />}
       <ol className={`tracker-rows ${drag.listClass}`} aria-label={combat ? 'Turn order' : 'Tokens and PCs'} ref={listRef}>
         {turnOrder}
       </ol>
@@ -107,94 +116,85 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
           </ul>
         </details>
       )}
+      {combat && <TrackerFoot onTurn={onTurn} />}
     </aside>
   )
 }
 
 /**
- * Round, Previous and Next during Combat; Add PC, Lair and the Turn Order Strip's swap-side button; End combat, or
- * Start combat outside Combat; the close button.
+ * One row (ADR-0033): the Round during Combat, or Start combat outside it; then icons for Add PC, Lair actions, and
+ * during Combat Group and End combat; the close button. Previous and Next turn are at the tracker's foot.
  */
 function TrackerHeader({
   model,
   dispatch,
-  onTurn,
   onStartCombat,
   onGroup,
   canGroup,
   onClose,
-}: Pick<CombatTrackerProps, 'model' | 'dispatch' | 'onTurn' | 'onStartCombat' | 'onGroup' | 'canGroup' | 'onClose'>) {
+}: Pick<CombatTrackerProps, 'model' | 'dispatch' | 'onStartCombat' | 'onGroup' | 'canGroup' | 'onClose'>) {
   const { combat } = model
+  const ask = useAsk()
   return (
     <header className="tracker-header" role="toolbar" aria-label="Combat Tracker controls">
-      {combat && (
-        <div className="tracker-turns">
-          <span className="tracker-round">Round {combat.round}</span>
-          <button className="icon" onClick={() => onTurn(-1)} title="Previous turn (Shift+N)" aria-label="Previous turn">
-            <ChevronLeft size={16} />
-          </button>
-          <button className="primary" onClick={() => onTurn(1)} title="Next turn (N)" aria-label="Next turn">
-            Next <ChevronRight size={14} />
-          </button>
-        </div>
+      {combat ? (
+        <span className="tracker-round">Round {combat.round}</span>
+      ) : (
+        <button className="primary" onClick={onStartCombat} title="Start combat: pick who takes part, set initiatives and Groups, then Begin">
+          <Swords size={14} /> Start combat
+        </button>
       )}
-      <div className="tracker-actions">
-        <TrackerMenu
-          summary={
-            <>
-              <UserPlus size={14} /> Add PC
-            </>
-          }
-          title="Add a PC to the Project; during Combat they join it"
-        >
-          <AddPc dispatch={dispatch} />
-        </TrackerMenu>
-        <TrackerMenu
-          summary={
-            <>
-              <Castle size={14} /> Lair
-            </>
-          }
-          title="Lair actions of this place"
-        >
-          <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
-        </TrackerMenu>
+      <span className="tracker-header-gap" />
+      <TrackerMenu summary={<UserPlus size={16} />} label="Add PC" title="Add a PC to the Project; during Combat they join it">
+        <AddPc dispatch={dispatch} inCombat={!!combat} />
+      </TrackerMenu>
+      <TrackerMenu summary={<Castle size={16} />} label="Lair actions" title="Lair actions of this place">
+        <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
+      </TrackerMenu>
+      {combat && (
         <button
           className="icon"
-          aria-label="Swap the Turn Order Strip's side"
-          title={`Swap side\nMove the Turn Order Strip to the opposite edge of the Player Display`}
-          onClick={() => dispatch({ type: 'swapStripSide' })}
+          onClick={onGroup}
+          disabled={!canGroup}
+          aria-label="Group"
+          title={`Group (G)\nJoin the selected monsters into a Group: one initiative roll, each still takes its own turn. Ctrl- or Shift-click rows to select several`}
         >
-          <ArrowLeftRight size={16} />
+          <Group size={16} />
         </button>
-        {combat && (
-          <button
-            onClick={onGroup}
-            disabled={!canGroup}
-            title={`Group (G)\nJoin the selected monsters into a Group: one initiative roll, each still takes its own turn. Ctrl- or Shift-click rows to select several`}
-          >
-            <Group size={14} /> Group (G)
-          </button>
-        )}
-        {combat ? (
-          <button className="danger" onClick={() => confirm('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)') && dispatch({ type: 'endCombat' })}>
-            End combat
-          </button>
-        ) : (
-          <button className="primary" onClick={onStartCombat} title="Start combat: pick who takes part, set initiatives and Groups, then Begin">
-            <Swords size={14} /> Start combat
-          </button>
-        )}
-      </div>
-      <button className="icon tracker-close" aria-label="Close the Combat Tracker" title="Close the Combat Tracker (T)" onClick={onClose}>
+      )}
+      {combat && (
+        <button
+          className="icon danger"
+          aria-label="End combat"
+          title={`End combat\nHP stays on the Tokens. (Undo with Ctrl+Z)`}
+          onClick={async () => (await ask('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)', 'End combat')) && dispatch({ type: 'endCombat' })}
+        >
+          <Flag size={16} />
+        </button>
+      )}
+      <button className="icon" aria-label="Close the Combat Tracker" title="Close the Combat Tracker (T)" onClick={onClose}>
         <X size={16} />
       </button>
     </header>
   )
 }
 
-/** A header button that drops a menu over the rows; a click anywhere else closes it. */
-function TrackerMenu({ summary, title, children }: { summary: ReactNode; title: string; children: ReactNode }) {
+/** Pinned to the tracker's foot during Combat (ADR-0033): Previous turn and a wide Next turn button. */
+function TrackerFoot({ onTurn }: Pick<CombatTrackerProps, 'onTurn'>) {
+  return (
+    <footer className="tracker-foot">
+      <button className="icon" onClick={() => onTurn(-1)} title="Previous turn (Shift+N)" aria-label="Previous turn">
+        <ChevronLeft size={18} />
+      </button>
+      <button className="primary" onClick={() => onTurn(1)} title="Next turn (N)" aria-label="Next turn">
+        Next turn <ChevronRight size={16} />
+      </button>
+    </footer>
+  )
+}
+
+/** A header icon that drops a menu over the rows, across the tracker's width; a click anywhere else closes it. */
+function TrackerMenu({ summary, label, title, children }: { summary: ReactNode; label: string; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     const close = (e: PointerEvent) => {
@@ -205,7 +205,7 @@ function TrackerMenu({ summary, title, children }: { summary: ReactNode; title: 
   }, [])
   return (
     <details className="tracker-menu" ref={ref}>
-      <summary className="button" title={title}>
+      <summary className="button" aria-label={label} title={title}>
         {summary}
       </summary>
       <div className="tracker-menu-body">{children}</div>
@@ -213,17 +213,44 @@ function TrackerMenu({ summary, title, children }: { summary: ReactNode; title: 
   )
 }
 
-/** A box to add a PC by name. */
-function AddPc({ dispatch }: { dispatch: Dispatch }) {
+/** A box to add a PC by name; during Combat also its initiative, optional (blank joins last, marked missing). */
+function AddPc({ dispatch, inCombat }: { dispatch: Dispatch; inCombat: boolean }) {
   const [name, setName] = useState('')
+  const [initiative, setInitiative] = useState('')
+  const initiativeRef = useRef<HTMLInputElement>(null)
+  const value = initiative.trim() === '' ? null : Number(initiative)
+  const valid = !!name.trim() && (value === null || Number.isInteger(value))
   const add = () => {
-    if (!name.trim()) return
-    void dispatch({ type: 'addPc', name }).then((r) => r.ok && setName(''))
+    if (!valid) return
+    void dispatch({ type: 'addPc', name, ...(inCombat ? { initiative: value } : {}) }).then((r) => {
+      if (!r.ok) return
+      setName('')
+      setInitiative('')
+    })
   }
   return (
     <div className="row">
-      <input value={name} placeholder="PC name" aria-label="New PC name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-      <button onClick={add} disabled={!name.trim()}>
+      <input
+        value={name}
+        placeholder="PC name"
+        aria-label="New PC name"
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && (inCombat ? initiativeRef.current?.focus() : add())}
+      />
+      {inCombat && (
+        <input
+          ref={initiativeRef}
+          className="initiative"
+          type="number"
+          value={initiative}
+          placeholder="Init"
+          aria-label="New PC initiative"
+          title="Its initiative; leave blank if not rolled yet"
+          onChange={(e) => setInitiative(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+        />
+      )}
+      <button onClick={add} disabled={!valid}>
         Add PC
       </button>
     </div>
@@ -280,6 +307,7 @@ function GroupHeader({
         onBlur={rename}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
+      <FriendlyToggle iconOnly name={group.name} friendly={group.friendly} onChange={(friendly) => dispatch({ type: 'setGroupFriendly', groupId: group.id, friendly })} />
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps its initiative and place" onClick={() => dispatch({ type: 'ungroup', groupId: group.id })}>
         <Ungroup size={12} /> Ungroup
       </button>
@@ -290,7 +318,8 @@ function GroupHeader({
 
 interface TrackerRowItemProps {
   row: TrackerRow
-  inCombat: boolean
+  combat: CombatView | null
+  fiveEIcons: DmScreenModel['fiveEIcons']
   selected: boolean
   /** Being dragged: it follows the pointer (ADR-0018). */
   lifted: boolean
@@ -309,10 +338,11 @@ interface TrackerRowItemProps {
 }
 
 /**
- * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its `-7`/`+5` box, the six saves, Condition
+ * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its ±HP box, the six saves, Condition
  * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
  */
-function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
+function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
+  const addPcToCombat = useAddPcToCombat(dispatch)
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
   const classes = ['tracker-row', r.kind, inGroup && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group']
@@ -329,15 +359,24 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
     >
       <div className="tracker-row-main">
         {onGrip && <DragGrip name={r.name} onPointerDown={onGrip} />}
-        {inCombat && (
-          <span className="row-init" title="Initiative">
+        {combat && (
+          <span className={initiativeClass('row-init', r)} title="Initiative">
             {r.initiative ?? '–'}
           </span>
         )}
-        <span className="chip-face" style={r.token && !imageUrl ? { background: r.token.colour } : undefined}>
-          {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <User size={14} /> : r.kind === 'lair' ? <Castle size={14} /> : null}
-        </span>
+        {r.pc ? (
+          <PcColourMark pc={r.pc} dispatch={dispatch} />
+        ) : (
+          <span className="chip-face" style={r.token && !imageUrl ? { background: r.token.colour } : undefined}>
+            {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <User size={14} /> : r.kind === 'lair' ? <Castle size={14} /> : null}
+          </span>
+        )}
         <span className="row-name">{r.name}</span>
+        {c && combat && (
+          <ConditionsBoxButton className="small icon row-add-condition" iconOnly combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
+            <Plus size={12} />
+          </ConditionsBoxButton>
+        )}
         {c?.isNew && (
           <span className="row-new" title="Placed during Combat, so it joined by itself with a rolled initiative. Goes once you change it">
             new
@@ -348,35 +387,30 @@ function TrackerRowItem({ row: r, inCombat, selected, lifted, inGroup, hidden, i
             AC {r.ac}
           </span>
         )}
-        {r.hp && (
-          <span className="hp-readout" title="Current / max HP (+ temp)">
-            {r.hp.current}/{r.hp.max}
-            {r.hp.temp > 0 && <span className="hp-temp"> +{r.hp.temp}</span>}
-          </span>
-        )}
+        {r.hp && <HpReadout hp={r.hp} />}
         {r.tokenId && (
           <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
         )}
-        {c && (c.reactionUsed !== null || c.legendary) && (
-          <span className="row-pips">
-            {c.reactionUsed !== null && (
-              <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
-            )}
-            {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
-          </span>
-        )}
-        {inCombat && !c && (
+        {c?.kind === 'monster' && !inGroup && c.friendly && <FriendlyMark />}
+        {combat && !c && (
           <button
             className="small"
             title={r.tokenId ? 'Roll its initiative and put it in the turn order' : 'Put it in the turn order; type its initiative'}
-            onClick={() => dispatch(r.tokenId ? { type: 'addToCombat', tokenIds: [r.tokenId] } : { type: 'addToCombat', pcIds: [r.pcId!] })}
+            onClick={() => (r.tokenId ? dispatch({ type: 'addToCombat', tokenIds: [r.tokenId] }) : addPcToCombat(r.pcId!))}
           >
             Add to combat
           </button>
         )}
       </div>
-      {r.saves && <SavesLine saves={r.saves} />}
-      {c && c.conditions.length > 0 && (
+      {(r.saves || (c && c.reactionUsed !== null)) && (
+        <div className="tracker-row-foot">
+          {r.saves && <SavesLine saves={r.saves} />}
+          {c && c.reactionUsed !== null && (
+            <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
+          )}
+        </div>
+      )}
+      {c && (c.conditions.length > 0 || c.concentrating) && (
         <ConditionChips combatant={c} dispatch={dispatch} />
       )}
     </li>

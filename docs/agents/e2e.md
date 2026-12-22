@@ -1,0 +1,51 @@
+# E2E tests
+
+The DM judges the app by what the screen shows. A test that only finds text stays green while the screen is broken: in
+v1.2, green tests shipped a full-width light hover card, clipped search rows, missing Handout images and a 0 px icon.
+So every UI test asserts the **looks** of what it changes, as well as its behaviour.
+
+## Running
+
+- `npm run test:e2e:hidden -- e2e/<name>.spec.ts` runs the named specs on a hidden 1920×1080 X screen, so the DM's
+  own windows keep their focus. Write tests that fit that screen: a DM's laptop is no bigger.
+- `npm run test:e2e:parallel` runs the whole suite as 6 shards at once, each on its own hidden screen (about 2½
+  minutes; `E2E_SHARDS=<n>` to change the count). Run it after merging into an integration branch and before marking
+  a PR ready. While working, run the specs you touched and the ones covering the same screens with `test:e2e:hidden`.
+- Within one screen, specs run one at a time (`workers: 1`): each launches the app, and two apps on one screen take
+  each other's focus.
+- `E2E_SHOTS=<folder>` makes specs that support it save screenshots there:
+  ``if (shots) await locator.screenshot({ path: `${shots}/<name>.png` })`` with ``const shots = process.env.E2E_SHOTS``.
+
+## Writing a UI test
+
+1. **Red first.** Write the test, run it on the code without your change, and watch it fail on the DM's symptom.
+2. **Behaviour.** Find things by role and name, and assert what a click, key or drag does.
+3. **Looks.** For everything the change draws, assert each that applies:
+   - **Size**: `boundingBox()` within bounds: a popup no wider than its maximum, an icon wider than 0 px.
+   - **Colour**: the computed background and text colour come from the theme (`toHaveCSS('background-color', …)`),
+     not the browser's default white.
+   - **Place**: inside the window; after, below or beside what it should follow; in the right order.
+   - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
+   - **Every host**: a thing shown in two places (Notes drawer and Note window, DM Screen and Player Screen) is checked
+     in both.
+   - **Canvas**: the Map and Player Screen are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
+4. **Screenshot.** Save one with `E2E_SHOTS` and open the PNG yourself.
+
+Done when every visible change has a looks assertion that goes red when it breaks, and you have looked at its
+screenshot.
+
+Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in a Note window),
+`searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
+`withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
+images.
+
+## Known flaky tests
+
+These fail now and then with no change behind it. When one fails, run that spec alone: a pass there means the flake.
+Any other failure is real.
+
+- `playerScreen.spec.ts`: "the DM can show and hide the Player Screen…"
+- `notePins.spec.ts`: dragging tree items onto the Map, about 1 run in 5
+- `fogEdge.spec.ts`: one failure seen at line 193
+- `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", under the load of a parallel run
+- `arrowKeys.spec.ts`: "in the Player Viewport tool the arrow keys nudge…", under the load of a parallel run

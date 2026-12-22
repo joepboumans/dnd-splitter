@@ -1,14 +1,15 @@
 // The detail window (ADR-0015): docked right of the Combat Tracker, it shows the selected Token, PC or Lair in full.
 // Which one, and whether it floats over the Map, is decided in combatTracker.ts; this only draws it.
-import { Tag, X } from 'lucide-react'
-import { useState } from 'react'
+import { Eye, EyeOff, X } from 'lucide-react'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcName, SavesLine, UsedTick } from './combatControls'
+import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import type { DetailView } from './combatTrackerRules'
-import { ConditionChips, ConditionEditor } from './ConditionsEditor'
-import { ColourField } from './fields'
+import { ConditionChips } from './ConditionsEditor'
+import { ConditionsBoxButton } from './ConditionsBox'
+import { ColourField, TextField } from './fields'
+import { MoveToMapButton } from './MoveToMap'
 import { Panel } from './Panel'
 import { StatBlockView } from './StatBlockView'
 import { useTokenImageUrl } from './useTokenImageUrl'
@@ -40,7 +41,7 @@ export function DetailWindow({ model, view, dispatch, onClose }: DetailWindowPro
       label="Detail window"
       onClose={onClose}
     >
-      {combatant && model.combat && <CombatantControls combat={model.combat} combatant={combatant} dispatch={dispatch} />}
+      {combatant && model.combat && <CombatantControls combat={model.combat} combatant={combatant} fiveEIcons={model.fiveEIcons} dispatch={dispatch} />}
       {view.kind === 'token' && <TokenDetails model={model} token={view.token} inCombat={!!combatant} dispatch={dispatch} />}
       {view.kind === 'pc' && <PcDetails model={model} pc={view.pc} inCombat={!!combatant} dispatch={dispatch} />}
       {view.kind === 'lair' && view.combatant.lair && <LairList lair={view.combatant.lair} />}
@@ -48,9 +49,8 @@ export function DetailWindow({ model, view, dispatch, onClose }: DetailWindowPro
   )
 }
 
-/** During Combat: initiative, health toggle, counters, Conditions with durations and "take out of combat". */
-function CombatantControls({ combat, combatant: c, dispatch }: { combat: CombatView; combatant: CombatantView; dispatch: Dispatch }) {
-  const [editingConditions, setEditingConditions] = useState(false)
+/** During Combat: initiative, health toggle, counters, Conditions (put on through the Conditions box) and "take out of combat". */
+function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { combat: CombatView; combatant: CombatantView; fiveEIcons: DmScreenModel['fiveEIcons']; dispatch: Dispatch }) {
   return (
     <div className="combatant-controls">
       <div className="row wrap">
@@ -58,7 +58,8 @@ function CombatantControls({ combat, combatant: c, dispatch }: { combat: CombatV
           <span className="muted small">Init</span>
           <InitiativeField combatant={c} dispatch={dispatch} />
         </label>
-        {c.health && <HealthToggle combatant={c} dispatch={dispatch} />}
+        {c.health && c.tokenId && <HealthToggle tokenId={c.tokenId} name={c.name} health={c.health} hidden={c.healthHidden} dispatch={dispatch} />}
+        {c.kind === 'monster' && <FriendlyToggle name={c.name} friendly={c.friendly} onChange={(friendly) => dispatch({ type: 'setFriendly', combatantId: c.id, friendly })} />}
       </div>
       <div className="row wrap">
         {c.reactionUsed !== null && (
@@ -66,15 +67,6 @@ function CombatantControls({ combat, combatant: c, dispatch }: { combat: CombatV
         )}
         {c.legendary && <LegendaryCounter combatant={c} legendary={c.legendary} dispatch={dispatch} />}
         {c.lair && <UsedTick label="Used this round" name={c.name} used={c.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />}
-        <button
-          className={`small${editingConditions ? ' on' : ''}`}
-          aria-label={`Conditions of ${c.name}`}
-          aria-expanded={editingConditions}
-          title="Conditions and tags"
-          onClick={() => setEditingConditions(!editingConditions)}
-        >
-          <Tag size={12} /> Conditions
-        </button>
         {c.groupId && (
           <button className="small" aria-label={`Take ${c.name} out of its Group`} title="Leave the Group: it keeps its initiative and goes right after the Group" onClick={() => dispatch({ type: 'leaveGroup', combatantId: c.id })}>
             Leave Group
@@ -84,8 +76,12 @@ function CombatantControls({ combat, combatant: c, dispatch }: { combat: CombatV
           <X size={12} /> Out of combat
         </button>
       </div>
-      <ConditionChips combatant={c} dispatch={dispatch} />
-      {editingConditions && <ConditionEditor combatant={c} combat={combat} dispatch={dispatch} />}
+      <div className="row wrap">
+        <ConditionChips combatant={c} dispatch={dispatch} />
+        <ConditionsBoxButton className="small" combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
+          + Condition…
+        </ConditionsBoxButton>
+      </div>
     </div>
   )
 }
@@ -106,6 +102,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
     <>
       <div className="row hp-fields">
         <HpBox tokenId={token.id} name={token.name} dispatch={dispatch} />
+        {!inCombat && <HealthToggle tokenId={token.id} name={token.name} health={token.health} hidden={token.healthHidden} dispatch={dispatch} />}
         {(['current', 'max', 'temp'] as const).map((field) => (
           <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
         ))}
@@ -113,27 +110,19 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
       <div className="token-fields">
         <label className="field">
           <span>Name</span>
-          <input
-            key={`name-${token.name}`}
-            defaultValue={token.name}
-            aria-label="Token name"
-            onBlur={(e) => e.target.value.trim() && e.target.value !== token.name && update({ name: e.target.value })}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-          />
+          <TextField value={token.name} aria-label="Token name" onCommit={(name) => (name.trim() ? void update({ name }) : false)} />
         </label>
         <label className="field" title="The short name players see on the Token">
           <span>Token Label</span>
-          <input
-            key={`label-${token.label}`}
-            defaultValue={token.label}
+          <TextField
+            value={token.label}
             aria-label="Token Label"
             maxLength={6}
-            onBlur={(e) => {
-              const label = e.target.value.trim()
-              if (!label) e.target.value = token.label
-              else if (label !== token.label) update({ label })
+            onCommit={(text) => {
+              const label = text.trim()
+              if (!label) return false
+              if (label !== token.label) update({ label })
             }}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
         </label>
         <label className="field">
@@ -141,10 +130,12 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
           <ColourField value={token.colour} onCommit={(colour) => update({ colour })} />
         </label>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={token.hiddenFromPlayers} onChange={(e) => update({ hiddenFromPlayers: e.target.checked })} />
-        Hidden from players
-      </label>
+      <div className="row">
+        <button className="toggle" aria-pressed={token.hiddenFromPlayers} onClick={() => update({ hiddenFromPlayers: !token.hiddenFromPlayers })}>
+          {token.hiddenFromPlayers ? <EyeOff size={14} /> : <Eye size={14} />}
+          Hidden from players
+        </button>
+      </div>
       {reason && <p className="muted small">{reason}.</p>}
       <div className="row">
         {model.combat && !inCombat && (
@@ -155,6 +146,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
         <button className="danger" onClick={() => dispatch({ type: 'removeToken', tokenId: token.id })}>
           Delete Token
         </button>
+        {model.maps.length > 1 && <MoveToMapButton model={model} tokenId={token.id} dispatch={dispatch} />}
       </div>
       <div className="token-stat-block">
         <SavesLine saves={sixSaves(token.statBlock)} />
@@ -164,17 +156,26 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
   )
 }
 
-/** A PC: a name only, kept in the Project between Combats. */
+/** A PC: a name and its Turn Order Strip colour, kept in the Project between Combats. */
 function PcDetails({ model, pc, inCombat, dispatch }: { model: DmScreenModel; pc: PcView; inCombat: boolean; dispatch: Dispatch }) {
+  const addPcToCombat = useAddPcToCombat(dispatch)
   return (
     <>
-      <label className="field">
-        <span>Name</span>
-        <PcName pc={pc} dispatch={dispatch} />
-      </label>
+      <div className="row">
+        <PcColourMark pc={pc} dispatch={dispatch} />
+        <label className="field">
+          <span>Name</span>
+          <PcName pc={pc} dispatch={dispatch} />
+        </label>
+        {pc.colour && (
+          <button className="small" title="Back to the default PC colour on the Turn Order Strip" onClick={() => dispatch({ type: 'setPcColour', pcId: pc.id, colour: null })}>
+            Default colour
+          </button>
+        )}
+      </div>
       <div className="row">
         {model.combat && !inCombat && (
-          <button className="primary" onClick={() => dispatch({ type: 'addToCombat', pcIds: [pc.id] })}>
+          <button className="primary" onClick={() => addPcToCombat(pc.id)}>
             Add to combat
           </button>
         )}

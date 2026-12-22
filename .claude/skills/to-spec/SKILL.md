@@ -64,6 +64,10 @@ A list of testing decisions that were made. Include:
 - Which modules will be tested
 - Prior art for the tests (i.e. similar types of tests in the codebase)
 
+## Supersedes
+
+Each earlier spec whose behaviour this one changes: `#<issue>: <its line> → <what happens now>`. "None" when there is none. Publishing posts a comment on each (see `docs/agents/issue-tracker.md`).
+
 ## Out of Scope
 
 A description of the things that are out of scope for this spec.

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { addSpell, deleteSpell, parseLibrary, updateSpell, validateSpell } from './library'
+import { fivetools } from './converters/fivetools'
+import { importOpen5eRecords } from './converters/open5e'
+import { addSpell, deleteSpell, importSpells, parseLibrary, updateSpell, validateSpell } from './library'
 
 const library = (extra: object) => JSON.stringify({ schemaVersion: 1, statBlocks: [], ...extra })
 
@@ -108,5 +110,231 @@ describe('editing Library Spells', () => {
   it('checks a Spell the way loading does', () => {
     expect(validateSpell(mist)).toEqual(mist)
     expect(validateSpell({ ...mist, width: 0 })).toMatch(/width/)
+  })
+})
+
+describe("a Spell's source and concentration (#124)", () => {
+  it('reads source and concentration, leaving both out when unset', () => {
+    const parsed = parseLibrary(
+      library({
+        spells: [
+          { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, source: 'XPHB · p. 274' },
+          { id: 'cloudkill', name: 'Cloudkill', shape: 'sphere', size: 20, duration: 'Up to 10 minutes', concentration: true },
+          mist,
+        ],
+      }),
+    )
+
+    expect(parsed.ok && parsed.spells).toEqual([
+      { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, source: 'XPHB · p. 274' },
+      { id: 'cloudkill', name: 'Cloudkill', shape: 'sphere', size: 20, duration: 'Up to 10 minutes', concentration: true },
+      mist,
+    ])
+  })
+
+  it('refuses a source that is not text or a concentration that is not true or false', () => {
+    expect(validateSpell({ ...mist, source: 5 })).toMatch(/source/)
+    expect(validateSpell({ ...mist, concentration: 'yes' })).toMatch(/concentration/)
+  })
+
+  it('lets two Library Spells share a name when their sources differ', () => {
+    const json = library({ spells: [{ id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, source: 'PHB' }] })
+
+    const result = addSpell(json, { name: 'Fireball', shape: 'sphere', size: 20, source: 'XPHB', concentration: false })
+
+    expect(result.id).toBe('fireball-2')
+    expect(spellsOf(result.json)[1]).toEqual({ id: 'fireball-2', name: 'Fireball', shape: 'sphere', size: 20, source: 'XPHB', concentration: false })
+    expect(() => addSpell(json, { name: 'fireball', shape: 'cone', size: 5, source: 'PHB' })).toThrow(/Fireball/)
+  })
+})
+
+describe('importing Spells under the same-name rule (#124)', () => {
+  const xphbFireball = { name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', text: 'A fiery explosion.', source: 'XPHB · p. 274' }
+
+  it('adds a Spell with an id made from its name, keeping its source', () => {
+    const flameOrb = { ...xphbFireball, name: 'Flame Orb' }
+    const { json, outcomes } = importSpells(library({}), [flameOrb])
+    expect(outcomes).toEqual([{ kind: 'added', id: 'flame-orb', name: 'Flame Orb' }])
+    expect(spellsOf(json)).toEqual([{ id: 'flame-orb', ...flameOrb }])
+  })
+
+  it('skips a Spell identical, apart from id and source, to one in the Library or earlier in the import', () => {
+    const json = library({ spells: [{ id: 'mine', ...xphbFireball, source: 'PHB' }] })
+
+    const result = importSpells(json, [{ ...xphbFireball, name: 'FIREBALL ' }, mist, { ...mist, source: 'Homebrew' }])
+
+    expect(result.outcomes).toEqual([
+      { kind: 'already', id: 'mine' },
+      { kind: 'added', id: 'mist', name: 'Mist' },
+      { kind: 'already', id: 'mist' },
+    ])
+    expect(spellsOf(result.json).map((s) => s.id)).toEqual(['mine', 'mist'])
+  })
+
+  it('skips a Spell that places the same area as the built-in SRD 5.1 spell of its name, whatever its text', () => {
+    const srd = { name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', text: 'SRD text.', source: 'SRD 5.1' }
+    const concentration = { name: 'Cloudkill', shape: 'sphere', size: 20, damageType: 'poison', duration: 'Up to 10 minutes', concentration: true }
+
+    const { outcomes } = importSpells(library({}), [srd, concentration])
+
+    expect(outcomes).toEqual([
+      { kind: 'already', id: 'srd:fireball' },
+      { kind: 'already', id: 'srd:cloudkill' },
+    ])
+  })
+
+  it('skips an SRD spell whose duration is worded otherwise than the built-in table, ignoring case and a "Concentration, " lead', () => {
+    const cloudkill = { name: 'Cloudkill', shape: 'sphere', size: 20, damageType: 'poison', concentration: true }
+
+    const { outcomes } = importSpells(library({}), [
+      { ...cloudkill, duration: 'Concentration, up to 10 minutes' },
+      { ...cloudkill, duration: 'up to 10 Minutes' },
+      { ...cloudkill, duration: '10 minutes' },
+      { name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', duration: 'instantaneous' },
+    ])
+
+    expect(outcomes.map((o) => o.kind === 'already' && o.id)).toEqual(['srd:cloudkill', 'srd:cloudkill', 'srd:cloudkill', 'srd:fireball'])
+  })
+
+  it('still adds an SRD-named spell whose duration differs in more than wording', () => {
+    const { outcomes } = importSpells(library({}), [{ name: 'Cloudkill', shape: 'sphere', size: 20, damageType: 'poison', duration: '1 hour', concentration: true }])
+    expect(outcomes[0]!.kind).toBe('added')
+  })
+
+  it('skips the SRD 5.1 Fireball and Moonbeam as 5etools and the Open5e v2 API give them', () => {
+    // As in 5etools' data/spells/spells-phb.json (the SRD 5.1 spells are its PHB ones), trimmed.
+    const fivetoolsFile = JSON.stringify({
+      spell: [
+        {
+          name: 'Fireball',
+          source: 'PHB',
+          page: 241,
+          srd: true,
+          level: 3,
+          school: 'V',
+          time: [{ number: 1, unit: 'action' }],
+          range: { type: 'point', distance: { type: 'feet', amount: 150 } },
+          components: { v: true, s: true, m: 'a tiny ball of bat guano and sulfur' },
+          duration: [{ type: 'instant' }],
+          entries: [
+            'A bright streak flashes from your pointing finger to a point you choose within range and then blossoms with a low roar into an explosion of flame. Each creature in a 20-foot-radius sphere centered on that point must make a Dexterity saving throw. A target takes {@damage 8d6} fire damage on a failed save, or half as much damage on a successful one.',
+          ],
+          entriesHigherLevel: [{ type: 'entries', name: 'At Higher Levels', entries: ['When you cast this spell using a spell slot of 4th level or higher, the damage increases by {@scaledamage 8d6|3-9|1d6} for each slot level above 3rd.'] }],
+          damageInflict: ['fire'],
+          savingThrow: ['dexterity'],
+          areaTags: ['S'],
+        },
+        {
+          name: 'Moonbeam',
+          source: 'PHB',
+          page: 261,
+          srd: true,
+          level: 2,
+          school: 'V',
+          time: [{ number: 1, unit: 'action' }],
+          range: { type: 'point', distance: { type: 'feet', amount: 120 } },
+          duration: [{ type: 'timed', duration: { type: 'minute', amount: 1 }, concentration: true }],
+          entries: [
+            'A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high cylinder centered on a point within range. When a creature enters the spell\'s area for the first time on a turn or starts its turn there, it is engulfed in ghostly flames that cause searing pain, and it must make a Constitution saving throw. It takes {@damage 2d10} radiant damage on a failed save, or half as much damage on a successful one.',
+          ],
+          damageInflict: ['radiant'],
+          savingThrow: ['constitution'],
+          areaTags: ['Y'],
+        },
+      ],
+    })
+    const imported = fivetools.importFile(fivetoolsFile)
+    if (!imported.ok) throw new Error(imported.error)
+
+    // As the Open5e v2 API's /v2/spells/?document__key=srd-2014 gives them, trimmed.
+    const document = { name: 'System Reference Document 5.1', key: 'srd-2014', type: 'SOURCE', display_name: '5e 2014 Rules' }
+    const open5e = importOpen5eRecords([
+      {
+        url: 'https://api.open5e.com/v2/spells/srd-2014_fireball/',
+        key: 'srd-2014_fireball',
+        name: 'Fireball',
+        document,
+        desc: 'A bright streak flashes from your pointing finger to a point you choose within range and then blossoms with a low roar into an explosion of flame. Each creature in a 20-foot-radius sphere centered on that point must make a Dexterity saving throw.',
+        level: 3,
+        school: { name: 'Evocation', key: 'evocation' },
+        higher_level: 'When you cast this spell using a spell slot of 4th level or higher, the damage increases by 1d6 for each slot level above 3rd.',
+        target_type: 'point',
+        range_text: '150 feet',
+        range: 150,
+        ritual: false,
+        casting_time: 'action',
+        verbal: true,
+        somatic: true,
+        material: true,
+        material_specified: 'A tiny ball of bat guano and sulfur.',
+        duration: 'instantaneous',
+        concentration: false,
+        shape_type: 'sphere',
+        shape_size: 20,
+        shape_size_unit: 'feet',
+        damage_roll: '8d6',
+        damage_types: ['fire'],
+      },
+      {
+        url: 'https://api.open5e.com/v2/spells/srd-2014_moonbeam/',
+        key: 'srd-2014_moonbeam',
+        name: 'Moonbeam',
+        document,
+        desc: 'A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high cylinder centered on a point within range.',
+        level: 2,
+        school: { name: 'Evocation', key: 'evocation' },
+        target_type: 'point',
+        range_text: '120 feet',
+        range: 120,
+        casting_time: 'action',
+        duration: '1 minute',
+        concentration: true,
+        shape_type: 'cylinder',
+        shape_size: 5,
+        shape_size_unit: 'feet',
+        damage_roll: '2d10',
+        damage_types: ['radiant'],
+      },
+    ])
+
+    const spells = [...imported.entries, ...open5e].map((e) => e.spell)
+    const { outcomes } = importSpells(library({}), spells)
+    expect(outcomes).toEqual([
+      { kind: 'already', id: 'srd:fireball' },
+      { kind: 'already', id: 'srd:moonbeam' },
+      { kind: 'already', id: 'srd:fireball' },
+      { kind: 'already', id: 'srd:moonbeam' },
+    ])
+  })
+
+  it('adds the same name with different data as its own entry, never replacing the one there', () => {
+    const json = library({ spells: [{ id: 'fireball', ...xphbFireball }] })
+
+    const result = importSpells(json, [
+      { ...xphbFireball, size: 40, source: 'Homebrew' },
+      { ...xphbFireball, shape: 'cube', source: undefined },
+    ])
+
+    expect(result.outcomes).toEqual([
+      { kind: 'added', id: 'fireball-2', name: 'Fireball' },
+      { kind: 'added', id: 'fireball-3', name: 'Fireball' },
+    ])
+    expect(spellsOf(result.json).map((s) => [s.size, s.shape, s.source])).toEqual([
+      [20, 'sphere', 'XPHB · p. 274'],
+      [40, 'sphere', 'Homebrew'],
+      [20, 'cube', undefined],
+    ])
+  })
+
+  it('counts a Line without a width as 5 ft wide, no duration as instantaneous and no concentration as false', () => {
+    const json = library({ spells: [{ id: 'bolt', name: 'Bolt', shape: 'line', size: 60 }] })
+
+    const { outcomes } = importSpells(json, [{ name: 'Bolt', shape: 'line', size: 60, width: 5, duration: 'Instantaneous', concentration: false }])
+
+    expect(outcomes).toEqual([{ kind: 'already', id: 'bolt' }])
+  })
+
+  it('rejects an invalid Spell with the loading message', () => {
+    expect(importSpells(library({}), [{ name: 'Bad', shape: 'blob', size: 5 }]).outcomes).toEqual([{ kind: 'rejected', message: expect.stringMatching(/shape/) }])
   })
 })

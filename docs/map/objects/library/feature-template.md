@@ -1,0 +1,54 @@
+---
+type: object
+cluster: library
+universe: live
+status: verified: 2026-12-21 fe485e2
+title: Feature Template
+entity: src/core/featureTemplates.ts
+description: "A reusable Feature whose numbers scale to the Stat Block (ADR-0019)."
+---
+
+# Feature Template
+
+A Feature's wording with placeholders for numbers that depend on the monster (`FeatureTemplate`), filled from a
+Stat Block's ability scores, challenge and name.
+
+## Why this shape
+
+The same Feature (a bite, a breath weapon) recurs across monsters with different numbers (ADR-0019). Placeholders let
+one template fill in each Stat Block's attack bonus, save DC and damage from its scores and proficiency bonus. A
+Stat Block without scores or a readable challenge cannot scale (`canScale`).
+
+## Shape
+
+- `FeatureTemplate`: `name`, `section`, `template`, `effect?`; stored in `library.json` and edited by list position.
+- `ScalingSource` (`name`, `abilities`, `challenge`); `fillTemplate`, `proficiencyBonus`, `parseFeature`, `templateOf`.
+- Library: `validate`, `read`, `add`, `update`, `deleteFeatureTemplate` (`src/core/libraryFeatureTemplates.ts`).
+- Placeholders: `src/core/templatePlaceholders.ts`; picker: `src/core/featurePicker.ts`.
+
+Citations: `src/core/featureTemplates.ts:11`, `:27`, `:35`, `:163`, `:214`, `:220`; `src/core/libraryFeatureTemplates.ts:11`,
+`:26`, `:44`, `:85`; `src/main/libraryStore.ts:328`.
+
+## Connected to
+
+- **owns:** nothing.
+- **owned-by:** [Library](library.md).
+- **joins:** [Stat Block](stat-block.md) (fills a Feature into it), [Spell area](../effects/spell-area.md) (`effect`).
+- **looks-like-but-is-not:** a `StatBlockFeature`, which is filled text.
+
+## If you change this
+
+- **Hits:** `src/renderer/src/dm/FeatureTemplates.tsx`, `FeaturePicker.tsx`, `src/core/featureTemplates.test.ts`,
+  `src/core/libraryFeatureTemplates.test.ts`.
+- **Does not hit:** Stat Blocks a template was already filled into.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | Feature Templates, Feature picker in the Stat Block editor |
+
+## See
+
+- Source: [`src/core/featureTemplates.ts`](../../../../src/core/featureTemplates.ts)
+- As built: [ADR-0019](../../../adr/0019-feature-templates-scale-to-the-stat-block.md)

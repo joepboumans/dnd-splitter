@@ -1,0 +1,52 @@
+# Tokens travel their Path on Send
+
+_Refines ADR-0010 (Tokens change only on Send). Decided in
+[#167](https://github.com/joepboumans/dnd-splitter/issues/167); built in
+[#168](https://github.com/joepboumans/dnd-splitter/issues/168)._
+
+A Token moved on the DM Screen jumped to its new place on the next Send, so players could not tell which way a monster
+went: around the pillar or through the doorway, past whom. The DM wants to plan a move square by square, have players
+watch it happen on Send, and see during Combat how far each monster has already moved this turn against its speeds.
+
+## Decisions
+
+- **Path**: the DM plans a Token's move with the Path tool (W) as waypoints from where it is. On the Grid they snap to
+  Square centres; an Off-Grid Token takes free points. Enter or a double-click moves the Token to the last waypoint, as
+  one undo step, and the Token keeps the Path. Escape cancels; undo while drawing takes back a waypoint.
+- **Still an Unsent Change** (ADR-0010 holds): the Path and its move are Unsent Changes, even a Path back to where the
+  Token was. Several Tokens can each hold one until Send. A later drag or arrow-key step of the Token, Revert, or the
+  Send itself drops it. The DM Screen draws each unsent Path as a dashed line with waypoint dots.
+- **On Send** each Token whose Send carries a Path glides along its waypoints from where players saw it, at about
+  0.2 s per Square and at most about 2 s, all Paths at the same time. Tokens without a Path still jump, as do Tokens
+  players had not seen and every Token when the Player Screen snaps. Players never see the Path line. The player model
+  carries a Path only as the Sent move's waypoints of a Token players see, so a Token that stays hidden reveals nothing.
+- **Distance rule**: 5 ft per Square, with every second diagonal Square counting 10 ft (5, 10, 5, 10...), measured
+  between Square centres along the shortest Square route. The diagonal parity can be carried on from an earlier move.
+  An Off-Grid move is measured in Squares by Calibration, in a straight line, and rounded to the nearest 5 ft.
+- **Speeds** are read from the Stat Block's speed text ("30 ft., fly 60 ft. (hover)": Walk 30, Fly 60). Text that
+  cannot be read gives no speeds.
+- **Readout** above the selected Token, the one being dragged or the one getting a Path (DM Screen only): line 1 its
+  speeds, each amber once the movement passes it and red past double it; line 2 in Combat "Moved 35 ft", plus "(+20)"
+  for the drag or Path in progress, and outside Combat only the length of the current Path or drag.
+- **Movement this turn** (Combat, monster Combatants only): Paths, drags (the shortest Square route from start to end)
+  and arrow-key steps add to the count of the monster whose turn it is, carrying the diagonal parity on across the
+  turn. Moves in other Combatants' turns don't count. It resets to 0 as its turn starts. During a Group's turn each
+  member counts its own moves, and all of them start afresh together as the Group's turn starts, not at each member's.
+  The count lives in the Combat, so undo takes a move off it, and Previous turn brings back the count it had before its
+  turn started. Players never see it.
+
+## Considered options
+
+- Sending each step of a move on its own: rejected, it is what the DM did before; players see a string of jumps rather
+  than one move, and every step costs a Send.
+- Drawing a Path by dragging: rejected, a drag already moves a Token, and clicked waypoints give exact Squares.
+- Showing players the Path line: rejected, the glide already shows the route, and a line left on the Map after the move
+  would clutter it.
+- Counting every diagonal Square as 5 ft: rejected, a diagonal Square then covers about 40% more ground for the same feet;
+  the 5-10-5 rule keeps distances close to true and is as easy to read.
+
+## Consequences
+
+- The Project file keeps unsent and Sent Paths and the movement this turn (format 14).
+- A move is measured as the Session snaps it, so what the readout shows while dragging is what is counted.
+- Difficult terrain, opportunity attacks, walls, PC movement and a Path of several moves within one Send are left out.

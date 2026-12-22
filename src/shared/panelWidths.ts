@@ -1,30 +1,40 @@
 /** The DM Screen's resizable side panels (ADR-0014, ADR-0015): app settings, not Project data. */
-export type ResizablePanel = 'rightPanel' | 'libraryDrawer' | 'combatTracker' | 'detailWindow'
+export type ResizablePanel = 'rightPanel' | 'libraryDrawer' | 'notesDrawer' | 'combatTracker' | 'detailWindow'
 
-const PANELS: ResizablePanel[] = ['rightPanel', 'libraryDrawer', 'combatTracker', 'detailWindow']
+const PANELS: ResizablePanel[] = ['rightPanel', 'libraryDrawer', 'notesDrawer', 'combatTracker', 'detailWindow']
 
 /** Panels on the right of the Map, whose inner edge is their left one; the others sit left of the Map. */
-const ON_THE_RIGHT: ReadonlySet<ResizablePanel> = new Set(['rightPanel', 'libraryDrawer'])
+const ON_THE_RIGHT: ReadonlySet<ResizablePanel> = new Set(['rightPanel', 'libraryDrawer', 'notesDrawer'])
 
 export type PanelWidths = Record<ResizablePanel, number>
 
 export const MIN_PANEL_WIDTH = 280
 export const MAX_PANEL_WIDTH = 700
+/** The docked Notes drawer is a wide reading pane (#299), about half the screen. */
+const MAX_NOTES_WIDTH = 1600
 
-export const DEFAULT_PANEL_WIDTHS: PanelWidths = { rightPanel: 330, libraryDrawer: 380, combatTracker: 440, detailWindow: 400 }
+/** The Notes drawer's 0: not resized yet, so about half the window (see `notesDrawerWidth`). */
+export const DEFAULT_PANEL_WIDTHS: PanelWidths = { rightPanel: 330, libraryDrawer: 380, notesDrawer: 0, combatTracker: 440, detailWindow: 400 }
 
-/** A panel width the DM can drag to: whole pixels, between about 280 and 700. */
-export function clampPanelWidth(width: number): number {
-  return Math.round(Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, width)))
+/** The docked Notes drawer's width: the one the DM dragged to, or about half a `windowWidth` wide window until then. */
+export const notesDrawerWidth = (saved: number, windowWidth: number): number => saved || clampPanelWidth(windowWidth / 2, 'notesDrawer')
+
+export function maxPanelWidth(panel?: ResizablePanel): number {
+  return panel === 'notesDrawer' ? MAX_NOTES_WIDTH : MAX_PANEL_WIDTH
+}
+
+/** A panel width the DM can drag to: whole pixels, between about 280 and 700 (1600 for the Notes). */
+export function clampPanelWidth(width: number, panel?: ResizablePanel): number {
+  return Math.round(Math.min(maxPanelWidth(panel), Math.max(MIN_PANEL_WIDTH, width)))
 }
 
 /**
  * The width of `panel` after the DM dragged its inner edge `dx` CSS pixels to the right from where it was
- * `startWidth` wide. The right panel's and Library drawer's inner edge is their left one, so they widen when dragged
+ * `startWidth` wide. The right panel's and the drawers' inner edge is their left one, so they widen when dragged
  * left; the Combat Tracker's and detail window's is their right one.
  */
 export function draggedPanelWidth(panel: ResizablePanel, startWidth: number, dx: number): number {
-  return clampPanelWidth(ON_THE_RIGHT.has(panel) ? startWidth - dx : startWidth + dx)
+  return clampPanelWidth(ON_THE_RIGHT.has(panel) ? startWidth - dx : startWidth + dx, panel)
 }
 
 /** Panel widths read back from the settings file: a missing or hand-edited width gets the default or is clamped. */
@@ -32,7 +42,7 @@ export function usablePanelWidths(saved: unknown): PanelWidths {
   const widths = (saved ?? {}) as Partial<Record<ResizablePanel, unknown>>
   const usable = (panel: ResizablePanel) => {
     const width = widths[panel]
-    return typeof width === 'number' && Number.isFinite(width) ? clampPanelWidth(width) : DEFAULT_PANEL_WIDTHS[panel]
+    return typeof width === 'number' && Number.isFinite(width) && width > 0 ? clampPanelWidth(width, panel) : DEFAULT_PANEL_WIDTHS[panel]
   }
   return Object.fromEntries(PANELS.map((panel) => [panel, usable(panel)])) as PanelWidths
 }

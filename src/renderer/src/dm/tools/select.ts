@@ -1,56 +1,88 @@
 import type { Point } from '../../../../core/types'
 import { markerContains } from '../../render/geometry'
 import { areaAt } from '../areaHit'
-import { emptyPreview, type MapTool, type ToolContext } from './context'
+import { emptyPreview, pastDragThreshold, type MapTool, type PointerInput, type ToolContext } from './context'
 import { MarkerDrag } from './markerDrag'
-import { TokenDrag } from './token'
+import { matchPicked, pickAt, type ClickPick, type Picked } from './stackPick'
+import { TokenDrag, tokensAt } from './token'
+
+/** A press on a Token or Effect Marker: dragging the top-most one at once, and what a click there would pick. */
+interface StackPress {
+  dragging: Picked
+  pick: NonNullable<ClickPick>
+  press: PointerInput
+  dragged: boolean
+}
 
 /**
- * Select: a click selects an Area or Effect Marker (Shift adds or removes), a double-click reveals or hides an Area,
- * dragging an Effect Marker moves it, its handles resize and turn it, and dragging anywhere else pans.
+ * Select: a click selects an Area, Token or Effect Marker (Shift adds or removes Areas), a double-click reveals or hides
+ * an Area, dragging a Token or Effect Marker moves it, a selected marker's handles resize and turn it, and dragging
+ * anywhere else pans. Tokens win over Effect Markers; Alt passes over Tokens to the markers under them. A click on
+ * more than one opens the Stack picker (see `pickAt`). A right-click on a Token opens its menu.
  */
 export function selectTool(ctx: ToolContext): MapTool {
   const drag = new MarkerDrag(ctx)
   const tokenDrag = new TokenDrag(ctx)
+  let stack: StackPress | null = null
 
-  /** The top Effect Marker under a point; its Origin dot counts at a constant size on screen. */
-  const markerAt = (p: Point) =>
-    [...ctx.model().effectMarkers].reverse().find((m) => markerContains(m, p, 10 * ctx.screenPx()))?.id ?? null
+  /** Every Effect Marker under a point, top-most first; its Origin dot counts at a constant size on screen. */
+  const markersAt = (p: Point) => [...ctx.model().effectMarkers].reverse().filter((m) => markerContains(m, p, 10 * ctx.screenPx()))
   /** The Area under a point; see `areaAt` in areaHit.ts for which one wins. */
   const areaUnder = (p: Point) => areaAt(ctx.model().areas, p, ctx.selection().areaIds, ctx.model().map)
+  const select = (item: Picked) => matchPicked(item, { token: (id) => ctx.callbacks.onTokenSelect(id), marker: (id) => ctx.callbacks.onMarkerSelect(id) })
 
   return {
     cursor: 'pointer',
     press(input) {
       // A handle wins over the marker body: a cone's or cube's far end is inside its outline.
       if (drag.pressHandle(input)) return true
-      // Tokens sit under Effect Markers on the Map, but a spell's area so often covers them that they win the press.
-      if (tokenDrag.press(input)) return true
-      const marker = markerAt(input.map)
-      if (!marker) return false
-      ctx.callbacks.onMarkerSelect(marker)
-      drag.pressMarker(marker, input)
+      const tokens = tokensAt(ctx, input.map)
+      const markers = markersAt(input.map)
+      const pick = pickAt({ tokens: tokens.map((t) => t.id), markers: markers.map((m) => m.id) }, input.alt)
+      if (!pick) return false
+      // The top-most of the kind clicked for is dragged at once; a lone one is selected at once too.
+      const token = !input.alt ? tokens[0] : undefined
+      const dragging: Picked = token ? { kind: 'token', id: token.id } : { kind: 'marker', id: markers[0].id }
+      if (token) tokenDrag.press(token, input)
+      else drag.pressMarker(dragging.id, input)
+      if ('pick' in pick) select(pick.pick)
+      stack = { dragging, pick, press: input, dragged: false }
       return true
     },
     move(input) {
+      if (stack && !stack.dragged && pastDragThreshold(stack.press.screen, input.screen)) {
+        stack.dragged = true
+        if ('picker' in stack.pick) select(stack.dragging)
+      }
       if (tokenDrag.active) tokenDrag.move(input)
       else drag.move(input)
     },
     release(input) {
       if (tokenDrag.active) tokenDrag.release(input)
       else drag.release(input)
+      const pressed = stack
+      stack = null
+      if (pressed && !pressed.dragged && 'picker' in pressed.pick) ctx.callbacks.onStackPicker(pressed.pick.picker, input.screen)
     },
     click(input) {
       const area = areaUnder(input.map)
       if (area) ctx.callbacks.onAreaClick(area, input.shift)
       else ctx.callbacks.onEmptyClick(input.shift)
     },
+    contextMenu(input) {
+      const token = tokensAt(ctx, input.map)[0]
+      if (!token) return false
+      ctx.callbacks.onTokenSelect(token.id)
+      ctx.callbacks.onTokenMenu(token.id, input.screen)
+      return true
+    },
     doubleClick(p) {
-      if (markerAt(p) || tokenDrag.tokenAt(p)) return
+      if (markersAt(p).length > 0 || tokensAt(ctx, p).length > 0) return
       const area = areaUnder(p)
       if (area) ctx.callbacks.onAreaDoubleClick(area)
     },
     cancel() {
+      stack = null
       drag.cancel()
       tokenDrag.cancel()
     },
@@ -63,5 +95,6 @@ export function selectTool(ctx: ToolContext): MapTool {
       return preview
     },
     draggedMarker: () => drag.inProgress(),
+    movingToken: () => tokenDrag.moving(),
   }
 }

@@ -1,39 +1,58 @@
 {
   "name": "dnd-splitter",
-  "version": "0.1.0",
+  "version": "1.2.0",
   "description": "Two-screen battlemap for in-person D&D",
   "author": "Joep Boumans",
   "license": "MIT",
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "node scripts/run-electron-vite.mjs dev",
     "build": "electron-vite build",
     "start": "node scripts/run-electron-vite.mjs preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
     "test": "vitest run",
-    "test:e2e": "electron-vite build && playwright test",
-    "dist:linux": "electron-vite build && electron-builder --linux AppImage",
-    "dist:win": "electron-vite build && electron-builder --win nsis"
+    "test:e2e": "electron-vite build && sh scripts/playwright.sh test",
+    "test:e2e:hidden": "electron-vite build && E2E_HIDDEN=1 xvfb-run -a -s \"-screen 0 1920x1080x24\" sh scripts/with-window-manager.sh sh scripts/playwright.sh test",
+    "test:e2e:parallel": "sh scripts/e2e-parallel.sh",
+    "arch:module": "node scripts/arch/module.mjs",
+    "dist:linux": "electron-vite build && electron-builder --linux AppImage --publish never",
+    "dist:win": "electron-vite build && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.49.1",
     "@types/node": "^20.19.43",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
+    "dependency-cruiser": "^16.10.4",
     "electron": "^39.8.10",
     "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "jiti": "^2.7.0",
     "lucide-react": "^1.61.0",
+    "marked": "^18.4.2",
     "pixi.js": "^8.22.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^5.4.21",
     "vitest": "^2.1.9"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "fflate": "^0.8.3"
   },
   "build": {
@@ -44,6 +63,7 @@
     },
     "files": [
       "out/**/*",
+      "resources/**",
       "package.json",
       "THIRD_PARTY_NOTICES.md"
     ],
@@ -51,7 +71,8 @@
       "target": [
         "AppImage"
       ],
-      "category": "Game"
+      "category": "Game",
+      "artifactName": "DnD-Splitter-${version}.${ext}"
     },
     "win": {
       "target": [
@@ -60,8 +81,13 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "DnD-Splitter-Setup-${version}.${ext}"
     },
-    "publish": null
+    "publish": {
+      "provider": "github",
+      "owner": "joepboumans",
+      "repo": "dnd-splitter"
+    }
   }
 }

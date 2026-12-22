@@ -21,11 +21,11 @@ export function placeAreaTool(ctx: ToolContext): MapTool {
     return markerFromAreaEffect(placing.effect, placement, caster?.id)
   }
 
-  /** Shows players where it would land; its duration only matters once it is placed. */
+  /** Shows players where it would land; its duration and its caster's Concentrating only matter once it is placed. */
   function show() {
     const m = pointer && marker(pointer)
     if (!m) return live.cancel()
-    const { duration: _duration, ...shape } = m
+    const { duration: _duration, concentration: _concentration, ...shape } = m
     live.show({ marker: shape }, ctx.model().effectMarkers)
   }
 

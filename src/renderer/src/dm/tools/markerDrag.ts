@@ -1,5 +1,5 @@
 import { effectMarkerView, isMarkerChange } from '../../../../core/effectMarkers'
-import { FEET_PER_SQUARE, snapToGrid } from '../../../../core/grid'
+import { FEET_PER_SQUARE, snapToHalfSquare } from '../../../../core/grid'
 import type { EffectKind, EffectMarkerView, InProgressEffectMarker, Point } from '../../../../core/types'
 import { draggedMarkerView, dragMarkerHandle, markerDragLabel, markerFromDrag, markerHandles, type MarkerHandle } from './dragSizing'
 import { LiveMarkerDrag } from './liveMarkerDrag'
@@ -15,9 +15,9 @@ export const DEFAULT_LINE_WIDTH_FT = FEET_PER_SQUARE
  * players see live and which is committed on release; a new kind of drag only needs a case there.
  */
 type Gesture =
-  /** Moving an existing Effect Marker; `origin` snaps to the Grid unless Shift is held (Off-Grid). */
+  /** Moving an existing Effect Marker; `origin` snaps to half-Square points unless Shift is held (Off-Grid). */
   | { kind: 'move'; markerId: string; startOrigin: Point; origin: PointDrag }
-  /** Dragging out a new Effect Marker from its Origin (snapped to a Grid corner, or with Shift where pressed). */
+  /** Dragging out a new Effect Marker from its Origin (snapped to a half-Square point, or with Shift where pressed). */
   | { kind: 'create'; markerKind: EffectKind; origin: Point; offGrid: boolean; startScreen: Point; isClick: boolean; cursor: Point; shift: boolean }
   /** Dragging one of the selected Effect Marker's handles; its Origin stays put. */
   | { kind: 'handle'; markerId: string; handle: MarkerHandle; cursor: Point; shift: boolean }
@@ -58,12 +58,12 @@ export class MarkerDrag {
   /** Starts moving an existing Effect Marker. */
   pressMarker(markerId: string, input: PointerInput) {
     const origin = this.ctx.model().effectMarkers.find((m) => m.id === markerId)!.origin
-    this.gesture = { kind: 'move', markerId, startOrigin: origin, origin: new PointDrag(origin, input) }
+    this.gesture = { kind: 'move', markerId, startOrigin: origin, origin: new PointDrag(origin, input, snapToHalfSquare) }
   }
 
-  /** Starts dragging out a new Effect Marker from the Grid corner nearest the pointer, or with Shift from the pointer. */
+  /** Starts dragging out a new Effect Marker from the half-Square point nearest the pointer, or with Shift from the pointer. */
   pressCreate(markerKind: EffectKind, input: PointerInput) {
-    const origin = input.shift ? input.map : snapToGrid(input.map, this.ctx.model().calibration)
+    const origin = input.shift ? input.map : snapToHalfSquare(input.map, this.ctx.model().calibration)
     this.gesture = { kind: 'create', markerKind, origin, offGrid: input.shift, startScreen: input.screen, isClick: true, cursor: input.map, shift: input.shift }
   }
 
@@ -81,7 +81,10 @@ export class MarkerDrag {
     this.live.show(this.inProgress(), this.ctx.model().effectMarkers)
   }
 
-  /** A click with an Effect Marker Tool places the kind's default size; a drag commits what players were watching. */
+  /**
+   * A click with an Effect Marker Tool places the kind's default size; a drag commits what players were watching. Alt
+   * held at release keeps the Effect Marker Tool (see `onMarkerPlaced`).
+   */
   release(input: PointerInput) {
     const g = this.gesture
     if (!g) return
@@ -93,7 +96,7 @@ export class MarkerDrag {
     this.gesture = null
     if (!placed) return this.live.cancel()
     void this.live.commit(placed).then((id) => {
-      if (id && g.kind === 'create') this.ctx.callbacks.onMarkerPlaced(id)
+      if (id && g.kind === 'create') this.ctx.callbacks.onMarkerPlaced(id, input.alt)
       // Until now the DM Screen kept drawing the dragged marker; draw the model's (the same one, or the old one if
       // the commit was refused).
       this.ctx.refresh()

@@ -2,7 +2,7 @@
 import type { CreatureSize } from '../../../../core/library'
 import { snapTokenCentre, tokenSquares } from '../../../../core/tokens'
 import type { Point, TokenView } from '../../../../core/types'
-import { emptyPreview, offGridFlag, pastDragThreshold, run, type MapTool, type PointerInput, type Preview, type ToolContext } from './context'
+import { emptyPreview, offGridFlag, pastDragThreshold, run, type MapTool, type MovingToken, type PointerInput, type Preview, type ToolContext } from './context'
 
 /** The circle a Token would cover with its centre near `p`: snapped, or exactly at `p` with Shift. */
 function landing(ctx: ToolContext, p: Point, size: CreatureSize, offGrid: boolean): Preview['lines'][number] {
@@ -48,7 +48,14 @@ export function placeTokenTool(ctx: ToolContext): MapTool {
   }
 }
 
-/** Dragging a Token in the Select tool: a press selects it, a drag moves it, and a click leaves it where it is. */
+/** Every Token under a point, top-most first, each at least a few screen pixels wide so a Tiny one is easy to hit. */
+export function tokensAt(ctx: ToolContext, p: Point): TokenView[] {
+  const minRadius = 6 * ctx.screenPx()
+  const tokens = [...(ctx.model().tokens ?? [])].reverse()
+  return tokens.filter((t) => Math.hypot(p.x - t.centre.x, p.y - t.centre.y) <= Math.max(t.diameterPx / 2, minRadius))
+}
+
+/** Dragging a Token in the Select tool: a drag moves it, and a click leaves it where it is. */
 export class TokenDrag {
   private gesture: { token: TokenView; press: PointerInput; at: Point; shift: boolean; dragged: boolean } | null = null
 
@@ -58,20 +65,9 @@ export class TokenDrag {
     return !!this.gesture
   }
 
-  /** The top Token under a point, at least a few screen pixels wide so a Tiny one is still easy to hit. */
-  tokenAt(p: Point): TokenView | null {
-    const minRadius = 6 * this.ctx.screenPx()
-    const tokens = [...(this.ctx.model().tokens ?? [])].reverse()
-    return tokens.find((t) => Math.hypot(p.x - t.centre.x, p.y - t.centre.y) <= Math.max(t.diameterPx / 2, minRadius)) ?? null
-  }
-
-  /** Takes the press when it lands on a Token, selecting it. */
-  press(input: PointerInput): boolean {
-    const token = this.tokenAt(input.map)
-    if (!token) return false
-    this.ctx.callbacks.onTokenSelect(token.id)
+  /** Starts dragging a Token, pressed at `input`. */
+  press(token: TokenView, input: PointerInput) {
     this.gesture = { token, press: input, at: token.centre, shift: input.shift, dragged: false }
-    return true
   }
 
   move(input: PointerInput) {
@@ -92,6 +88,14 @@ export class TokenDrag {
 
   cancel() {
     this.gesture = null
+  }
+
+  /** The Token being dragged and where it would land, snapped as the Session will snap it. */
+  moving(): MovingToken | null {
+    const g = this.gesture
+    if (!g?.dragged) return null
+    const { calibration } = this.ctx.model()
+    return { tokenId: g.token.id, points: [g.token.centre, g.shift ? g.at : snapTokenCentre(g.at, g.token.size, calibration)] }
   }
 
   addPreview(preview: Preview) {

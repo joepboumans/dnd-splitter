@@ -30,6 +30,10 @@ GitHub shares one number space across issues and PRs, so a bare `#42` may be eit
 
 Create a GitHub issue.
 
+## When a spec changes what an earlier spec says
+
+A spec that changes behaviour an open or closed spec describes (a key, a label, what a click opens, where something is shown) lists it under **Supersedes**: the earlier issue and the line it changes, one bullet each. When you publish the spec, post a comment on each listed issue: `**Superseded in part by #<new>:** <the line> → <what happens now>`. A fix commit with no spec that changes such behaviour posts the same comment, naming the commit. The earlier issue's body stays as written; its comments say what changed.
+
 ## When a skill says "fetch the relevant ticket"
 
 Read it as in **Read an issue** above.

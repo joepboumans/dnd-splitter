@@ -4,7 +4,7 @@ import { sixSaves, type Hp, type Save } from '../../../core/combat'
 import type { Dragged, DragRow, Drop } from '../../../core/dragOrder'
 import type { CombatantView, Command, DmScreenModel, GroupView, PcView, TokenView } from '../../../core/types'
 import { clickToSelect, type ClickModifiers } from './multiSelect'
-import { isCombatantSelected, selectCombatant, selectToken, type Selection } from './selectTool'
+import { isCombatantSelected, selectCombatant, selectedTokenIds, selectToken, type Selection } from './selectTool'
 
 /** Whether the Combat Tracker is open, and whether the DM closed it, which keeps it closed until they open it again. */
 export interface TrackerVisibility {
@@ -65,6 +65,8 @@ export interface TrackerRow {
   ac: number | null
   hp: Hp | null
   saves: Save[] | null
+  /** A PC row's PC, for its colour (ADR-0027); null for monsters and the Lair. */
+  pc: PcView | null
 }
 
 /** What the Combat Tracker lists from a DM Screen model. */
@@ -76,8 +78,12 @@ function groupFacts(combatant: CombatantView | null, groups: GroupView[]): Pick<
   return { group, firstInGroup: !!group && group.memberIds[0] === combatant?.id, inActiveTurn: !!combatant?.active || !!group?.active }
 }
 
-/** A row: a monster's (with its Token) or a PC's or the Lair's (`token` null, so no AC, HP or saves). */
-function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<TrackerRow, 'tokenId' | 'pcId'>, token: TokenView | null, combatant: CombatantView | null, groups: GroupView[] = []): TrackerRow {
+/**
+ * A row: a monster's (with its Token, or without when the Token is on another Map: then its HP, AC and saves come from
+ * its Combatant) or a PC's or the Lair's (`token` null, so no AC, HP or saves).
+ */
+function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<TrackerRow, 'tokenId' | 'pcId'>, token: TokenView | null, combatant: CombatantView | null, groups: GroupView[] = [], pc: PcView | null = null): TrackerRow {
+  const statBlock = token?.statBlock ?? combatant?.statBlock ?? null
   return {
     ...groupFacts(combatant, groups),
     key,
@@ -89,9 +95,10 @@ function row(key: string, kind: TrackerRow['kind'], name: string, ids: Pick<Trac
     initiative: combatant?.initiative ?? null,
     active: combatant?.active ?? false,
     dead: combatant?.dead ?? false,
-    ac: token?.statBlock.ac ?? null,
-    hp: token?.hp ?? null,
-    saves: token ? sixSaves(token.statBlock) : null,
+    ac: statBlock?.ac ?? null,
+    hp: token?.hp ?? combatant?.hp ?? null,
+    saves: statBlock ? sixSaves(statBlock) : null,
+    pc,
   }
 }
 
@@ -99,8 +106,8 @@ function tokenRow(token: TokenView, combatant: CombatantView | null, groups: Gro
   return row(`token:${token.id}`, 'monster', token.name, { tokenId: token.id, pcId: null }, token, combatant, groups)
 }
 
-function otherRow(key: string, kind: TrackerRow['kind'], name: string, pcId: string | null, combatant: CombatantView | null): TrackerRow {
-  return row(key, kind, name, { tokenId: null, pcId }, null, combatant)
+function otherRow(key: string, kind: TrackerRow['kind'], name: string, pcId: string | null, combatant: CombatantView | null, pc: PcView | null = null): TrackerRow {
+  return row(key, kind, name, { tokenId: null, pcId }, null, combatant, [], pc)
 }
 
 /**
@@ -108,7 +115,7 @@ function otherRow(key: string, kind: TrackerRow['kind'], name: string, pcId: str
  * turn order, then in `notInCombat` the Tokens and PCs that are not in it.
  */
 export function trackerRows(model: TrackerModel): { rows: TrackerRow[]; notInCombat: TrackerRow[] } {
-  const pcRow = (pc: PcView, combatant: CombatantView | null) => otherRow(`pc:${pc.id}`, 'pc', pc.name, pc.id, combatant)
+  const pcRow = (pc: PcView, combatant: CombatantView | null) => otherRow(`pc:${pc.id}`, 'pc', pc.name, pc.id, combatant, pc)
   const { combat } = model
   if (!combat) return { rows: [...model.tokens.map((t) => tokenRow(t, null)), ...model.pcs.map((p) => pcRow(p, null))], notInCombat: [] }
   const rows = combat.combatants.flatMap((c): TrackerRow[] => {
@@ -118,7 +125,9 @@ export function trackerRows(model: TrackerModel): { rows: TrackerRow[]; notInCom
       return [pc ? pcRow(pc, c) : otherRow(`pc:${c.pcId}`, 'pc', c.name, c.pcId, c)]
     }
     const token = model.tokens.find((t) => t.id === c.tokenId)
-    return token ? [tokenRow(token, c, combat.groups)] : []
+    if (token) return [tokenRow(token, c, combat.groups)]
+    // Its Token is on another Map (ADR-0029): still listed, from its Combatant; choosing it opens that Map.
+    return c.tokenId ? [row(`token:${c.tokenId}`, 'monster', c.name, { tokenId: c.tokenId, pcId: null }, null, c, combat.groups)] : []
   })
   const notInCombat = [...model.tokens.filter((t) => !t.combatantId).map((t) => tokenRow(t, null)), ...model.pcs.filter((p) => !p.inCombat).map((p) => pcRow(p, null))]
   return { rows, notInCombat }
@@ -132,7 +141,7 @@ export function trackerRows(model: TrackerModel): { rows: TrackerRow[]; notInCom
 export function selectRow(row: TrackerRow, selection?: Selection, rows: TrackerRow[] = [], modifiers?: ClickModifiers): Selection {
   const single = selectCombatant({ id: row.combatant?.id ?? '', tokenId: row.tokenId, pcId: row.pcId })
   if (!row.tokenId || !selection || !modifiers || (!modifiers.toggle && !modifiers.range)) return single
-  const before = { keys: selection.tokenIds ?? (selection.tokenId ? [selection.tokenId] : []), anchor: selection.anchorTokenId ?? selection.tokenId ?? null }
+  const before = { keys: selectedTokenIds(selection), anchor: selection.anchorTokenId ?? selection.tokenId ?? null }
   const order = rows.flatMap((r) => (r.tokenId ? [r.tokenId] : []))
   const { keys, anchor } = clickToSelect(before, row.tokenId, order, modifiers)
   const shown = keys.includes(row.tokenId) || keys.length === 0 ? row.tokenId : keys.at(-1)!

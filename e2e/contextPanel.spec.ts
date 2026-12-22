@@ -31,7 +31,7 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await expect(markers.getByRole('button', { name: 'Hide Cone from players' })).toHaveAttribute('title', 'Shown to players: click to hide')
     await markers.getByRole('button', { name: 'Hide Cone from players' }).click()
     await expect(markers.getByRole('button', { name: 'Show Cone to players' })).toHaveAttribute('title', 'Hidden from players: click to show')
-    await expect(region('Selected Effect Marker')).toHaveCount(0)
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toHaveCount(0)
     await expect(markers.getByText('hidden', { exact: true })).toHaveCount(0)
     await dm.getByRole('button', { name: 'Undo', exact: true }).click()
     await expect(markers.getByRole('button', { name: 'Hide Cone from players' })).toBeVisible()
@@ -43,7 +43,11 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await expect(region('Areas')).toHaveCount(0)
     await area.getByRole('button', { name: 'Reveal Crypt' }).click()
     await expect(area.getByRole('button', { name: 'Hide Crypt' })).toBeVisible()
-    await expect(area.getByRole('button', { name: 'Delete Area' })).toBeVisible()
+    // Delete Area asks in the in-app dialog (#139); Cancel keeps the Area.
+    await area.getByRole('button', { name: 'Delete Area' }).click()
+    await expect(dm.getByRole('alertdialog')).toContainText('Delete the Area “Crypt”?')
+    await dm.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(dm.getByRole('alertdialog')).toHaveCount(0)
     await expect(area.getByRole('list', { name: 'Shapes' }).getByRole('listitem')).toHaveCount(1)
     await area.getByRole('button', { name: 'Rename' }).click()
     await area.getByRole('textbox', { name: 'Area name' }).fill('Old crypt')
@@ -64,14 +68,16 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await areas.getByRole('button', { name: 'Clear selection' }).click()
     await expect(region('Areas').getByRole('button', { name: 'Reveal Old crypt' })).toBeVisible()
 
-    // An Effect Marker: its options, delete and a short how-to.
+    // An Effect Marker: its options and delete are in the Map box, the right panel keeps its lists.
     await region('Effect Markers').getByText('Cone · 15 ft').click()
-    const marker = region('Selected Effect Marker')
+    const marker = dm.getByRole('region', { name: 'Selected Effect Marker' })
     await expect(marker.getByRole('spinbutton').first()).toHaveValue('15')
-    await expect(marker.getByText('Hidden from players')).toBeVisible()
-    await expect(marker.getByRole('button', { name: 'Delete Effect Marker' })).toBeVisible()
-    await expect(marker.getByText('R / Shift+R rotates')).toBeVisible()
+    await expect(marker.getByRole('button', { name: 'Shown to players: click to hide' })).toBeVisible()
+    await expect(marker.getByRole('button', { name: /^Delete Effect Marker/ })).toBeVisible()
+    await expect(marker.getByRole('button', { name: /^Rotate 45° left/ })).toHaveAttribute('title', /R \/ Shift\+R/)
+    await expect(region('Areas')).toBeVisible()
     await dm.keyboard.press('Escape')
+    await expect(marker).toHaveCount(0)
     await expect(region('Areas')).toBeVisible()
 
     // Nothing selected in another tool: that tool's options and hint.
@@ -82,14 +88,14 @@ test('the right panel shows the selection, else the tool options, else the Areas
 
     // Typing the battlemap's size in Squares fits the Grid: 700 px over 20 Squares is 35 px per Square.
     const calibrate = region('Calibrate options')
-    await expect(calibrate.getByText('Map is 10 × 10 Squares (700 × 700 px)')).toBeVisible()
+    await expect(calibrate.getByText('Context panel is 10 × 10 Squares (700 × 700 px)')).toBeVisible()
     await calibrate.getByLabel('Map Squares across').fill('20')
     await calibrate.getByLabel('Map Squares down').fill('20')
     await calibrate.getByRole('button', { name: 'Fit Grid' }).click()
-    await expect(calibrate.getByText('Map is 20 × 20 Squares (700 × 700 px)')).toBeVisible()
+    await expect(calibrate.getByText('Context panel is 20 × 20 Squares (700 × 700 px)')).toBeVisible()
     await expect(calibrate.getByLabel('Pixels per Square')).toHaveValue('35')
     await dm.keyboard.press('Control+z')
-    await expect(calibrate.getByText('Map is 10 × 10 Squares (700 × 700 px)')).toBeVisible()
+    await expect(calibrate.getByText('Context panel is 10 × 10 Squares (700 × 700 px)')).toBeVisible()
     await dm.keyboard.press('v')
     await region('Player Viewport options').getByRole('button', { name: '90°' }).click()
     await expect(region('Player Viewport options').getByRole('button', { name: '90°' })).toHaveClass(/active/)

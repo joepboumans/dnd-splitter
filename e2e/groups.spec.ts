@@ -29,7 +29,7 @@ test('Groups: Ctrl-click two monster rows, G groups them under a header; rename 
     await expect(screen).toHaveCount(0)
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
     const row = (name: string) => turnOrder.getByRole('listitem', { name, exact: true }).locator('.row-name')
-    const groupButton = tracker.getByRole('button', { name: 'Group (G)' })
+    const groupButton = tracker.getByRole('button', { name: 'Group', exact: true })
     await expect(groupButton).toBeDisabled()
 
     // Ctrl-click selects a second row; the Group button then joins them.
@@ -43,6 +43,13 @@ test('Groups: Ctrl-click two monster rows, G groups them under a header; rename 
     const names = await turnOrder.getByRole('listitem').evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')))
     const at = names.indexOf('Group Goblins')
     expect(names.slice(at, at + 3)).toEqual(['Group Goblins', 'Goblin 1', 'Goblin 2'])
+
+    // The header's small Friendly button marks the whole Group.
+    const friendly = header.getByRole('button', { name: 'Friendly: Goblins' })
+    await friendly.click()
+    await expect(friendly).toHaveAttribute('aria-pressed', 'true')
+    await friendly.click()
+    await expect(friendly).toHaveAttribute('aria-pressed', 'false')
 
     // Renamed; then Ungroup takes the header away and leaves both rows.
     await header.getByRole('textbox').fill('Ambushers')
