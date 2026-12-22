@@ -18,6 +18,8 @@ import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
+import { useVariant } from './devPanel/look'
+import './devPanel/example.css'
 import { currentTheme } from '../../../shared/theme'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
@@ -282,6 +284,7 @@ export function App() {
   const [mapView, setMapView] = useState<MapView | null>(null)
   const [model, setModel] = useState<DmScreenModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
+  useVariant('Side panels', ['Docked', 'Floating']) // PROTOTYPE (#348): the example variant
   const appearance = appearanceOf(status)
   useEffect(() => applyTheme(currentTheme(appearance)), [appearance])
   const [tool, setTool] = useState<Tool>('select')

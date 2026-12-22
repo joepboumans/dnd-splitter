@@ -18,3 +18,6 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// PROTOTYPE (#348): F9 opens the dev panel. Left out of builds.
+if (import.meta.env.DEV) void import('./devPanel/DevPanel').then((m) => m.startDevPanel())
