@@ -10,12 +10,13 @@ import { polygonTool } from './polygon'
 import { mapPiecesTool } from './mapPieces'
 import { isMarkerTool, type Tool } from './rail'
 import { rectangleTool } from './rectangle'
+import { rulerTool } from './ruler'
 import { selectTool } from './select'
 import { placeTokenTool } from './token'
 import { viewportTool } from './viewport'
 
 export type { MapTool, MapViewCallbacks, MovingToken, Placing, Preview, ToolContext } from './context'
-export { pastDragThreshold } from './context'
+export { pastDragThreshold, run } from './context'
 export { markersAsDragged } from './markerDrag'
 export { pingAt } from './ping'
 
@@ -31,6 +32,8 @@ export function createTool(tool: Tool, ctx: ToolContext): MapTool {
       return pathTool(ctx)
     case 'ping':
       return pingTool(ctx)
+    case 'ruler':
+      return rulerTool(ctx)
     case 'polygon':
       return polygonTool(ctx)
     case 'rectangle':

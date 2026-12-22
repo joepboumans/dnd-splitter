@@ -34,7 +34,7 @@ import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
-import { ensureLibraryFolder, LibraryStore, readConditionIconSource, readPickedFile } from './libraryStore'
+import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
@@ -119,7 +119,7 @@ function broadcast() {
 
 function sendPlayerModel() {
   if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.webContents.send(IPC.playerModel, session.playerModel())
+    playerWindow.webContents.send(IPC.playerModel, session.playerModel(), settings.animations)
   }
 }
 
@@ -150,6 +150,7 @@ function status(): AppStatus {
     appearance: settings.appearance,
     tourSeen: settings.tourSeen,
     checkForUpdates: settings.checkForUpdates,
+    animations: settings.animations,
     updateReady: updates.readyVersion,
   }
 }
@@ -164,7 +165,7 @@ function changed() {
 }
 
 function replaceSession(next: Session, path: string | null) {
-  useLibraryIcons(next)
+  useLibraryArt(next)
   autosaver.flush()
   session = next
   filePath = path
@@ -374,9 +375,9 @@ function registerIpc() {
     try {
       if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Player Screen before Sending')
       const result = session.dispatch(command)
-      // An in-progress Effect Marker only changes what players see: nothing to save, and the DM Screen draws its
+      // An in-progress Effect Marker or Ruler drag only changes what players see: nothing to save, and the DM Screen draws its
       // own, so at pointer rate only the Player Screen is updated.
-      if (command.type === 'showInProgressEffectMarker') sendPlayerModel()
+      if (command.type === 'showInProgressEffectMarker' || (command.type === 'setRuler' && command.dragging)) sendPlayerModel()
       else if (UNSAVED_COMMANDS.has(command.type)) broadcast()
       else changed()
       return { ok: true, result }
@@ -531,6 +532,13 @@ function registerIpc() {
     sendStatus()
   })
 
+  ipcMain.handle(IPC.setAnimations, (_event, on: unknown) => {
+    settings.animations = on === true
+    writeSettings(settingsPath(), settings)
+    sendPlayerModel()
+    sendStatus()
+  })
+
   ipcMain.handle(IPC.setPanelWidth, (_event, panel: ResizablePanel, width: number) => {
     settings.panelWidths = usablePanelWidths({ ...settings.panelWidths, [panel]: width })
     writeSettings(settingsPath(), settings)
@@ -635,7 +643,8 @@ let libraryIntake: LibraryIntake | null = null
  * On opening a Project file (ADR-0025, ADR-0032, ADR-0036), not on starting a new one: its Custom Conditions the
  * Library lacks, with their icons, and its Stat Blocks and lair actions the Library lacks, with their Token Images, are
  * added to the Library without asking, in one write; clashes wait for the DM Screen's Resolve duplicates window. An
- * unusable Library never stops the Project from opening. The caller then lets the Library's Condition Icons win.
+ * unusable Library never stops the Project from opening. The caller then lets the Library's Condition Icons and Marker
+ * Textures win.
  */
 function takeInLibrary(opened: Session) {
   try {
@@ -655,12 +664,25 @@ function sendLibraryIntake() {
   libraryIntake = null
 }
 
-/** The Library's Condition Icons win over the Project's; an unusable Library has none. */
-function useLibraryIcons(target: Session) {
+/** The Library's Condition Icons and Marker Textures win over the Project's; an unusable Library has none. */
+function useLibraryArt(target: Session) {
   try {
     target.useLibraryConditionIcons(libraryStore().conditionIcons())
+    target.useLibraryMarkerTextures(libraryStore().markerTextures())
   } catch {
     target.useLibraryConditionIcons([])
+    target.useLibraryMarkerTextures([])
+  }
+}
+
+/** Lets the DM pick one file to upload into the Library, and reads it with `read`, which refuses an unusable one. */
+async function pickImage(title: string, filter: Electron.FileFilter, read: (path: string) => Uint8Array): Promise<PickedBytesResponse> {
+  try {
+    const picked = await dialog.showOpenDialog(dmWindow!, { title, properties: ['openFile'], filters: [filter] })
+    if (picked.canceled || !picked.filePaths[0]) return { ok: true, bytes: null }
+    return { ok: true, bytes: read(picked.filePaths[0]) }
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
   }
 }
 
@@ -785,7 +807,7 @@ function registerLibraryIpc() {
         ensureLibraryFolder(picked.filePaths[0])
         settings.libraryFolder = picked.filePaths[0]
         writeSettings(settingsPath(), settings)
-        useLibraryIcons(session)
+        useLibraryArt(session)
         changed()
       }
       return { ok: true, library: libraryStore().load() }
@@ -820,6 +842,13 @@ function registerLibraryIpc() {
       return bytes
     }),
   )
+  ipcMain.handle(IPC.markerTexture, (_event, image: string) =>
+    bytesCall(() => {
+      const bytes = session.markerTextureBytes(image)
+      if (!bytes) throw new Error(`No Marker Texture ${image}`)
+      return bytes
+    }),
+  )
   ipcMain.handle(IPC.libraryImageSource, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageSource(statBlockId)))
   ipcMain.handle(IPC.libraryImage, (_event, statBlockId: string) => bytesCall(() => libraryStore().imageBytes(statBlockId)))
   ipcMain.handle(IPC.storeLibraryImage, (_event, statBlockId: string, webp: Uint8Array) =>
@@ -828,34 +857,20 @@ function registerLibraryIpc() {
       return { ok: true, library: libraryStore().load() }
     })(),
   )
-  // Every Library edit (ADR-0011). The open Project follows the two that reach it, live on both screens (ADR-0032).
+  // Every Library edit (ADR-0011). The open Project follows those that change a Condition Icon or a Marker
+  // Texture, live on both screens (ADR-0032, #286).
   ipcMain.handle(IPC.library, (_event, command: LibraryCommand): LibraryResponse | LibraryEditResponse => {
     try {
       const store = libraryStore()
-      const id = store.apply(command)
-      if (command.type === 'deleteCustomCondition') session.forgetCustomCondition(String(command.name))
-      if (command.type === 'setConditionIcon') {
-        session.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
-        changed()
-      }
+      const id = editLibrary(store, session, command)
+      if (['setConditionIcon', 'createSpell', 'updateSpell', 'setMarkerTexture'].includes(command.type)) changed()
       return { ok: true, library: store.load(), ...(id === null ? {} : { id }) }
     } catch (error) {
       return { ok: false, error: (error as Error).message }
     }
   })
-  ipcMain.handle(IPC.pickConditionIcon, async (): Promise<PickedBytesResponse> => {
-    try {
-      const picked = await dialog.showOpenDialog(dmWindow!, {
-        title: 'Choose a Condition Icon',
-        properties: ['openFile'],
-        filters: [{ name: 'Images', extensions: ['png', 'webp', 'jpg', 'jpeg'] }],
-      })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: true, bytes: null }
-      return { ok: true, bytes: readConditionIconSource(picked.filePaths[0]) }
-    } catch (error) {
-      return { ok: false, error: (error as Error).message }
-    }
-  })
+  ipcMain.handle(IPC.pickConditionIcon, () => pickImage('Choose a Condition Icon', { name: 'Images', extensions: ['png', 'webp', 'jpg', 'jpeg'] }, readImageSource))
+  ipcMain.handle(IPC.pickMarkerTexture, () => pickImage('Choose a Marker Texture', { name: 'PNG sprite sheets', extensions: ['png'] }, readMarkerTextureSource))
   ipcMain.handle(IPC.importLibrary, async (event, format: string): Promise<LibraryFilesImportResponse> => {
     try {
       const converter = converterById(format)
@@ -969,7 +984,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
   openLastProject()
-  useLibraryIcons(session)
+  useLibraryArt(session)
   registerIpc()
   registerLibraryIpc()
   registerNotesIpc()

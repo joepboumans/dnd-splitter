@@ -17,7 +17,7 @@ Whether the Player Screen is Hidden (not open, as at startup), Windowed (a norma
 _Avoid_: Open/closed, visible
 
 **Send**:
-Making the Player Screen show the DM Screen's current state. Apart from Effect Markers and Pings, the Player Screen changes at no other time.
+Making the Player Screen show the DM Screen's current state. Apart from Effect Markers, Combat, Pings and the Ruler, the Player Screen changes at no other time.
 _Avoid_: Push, sync, update player view
 
 **Unsent Changes**:
@@ -86,7 +86,7 @@ _Avoid_: Tile, section, map image, layer
 The 5 ft Squares laid over the Map.
 
 **Off-Grid**:
-A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), and a Token to its Squares.
+A Shape corner, Effect Marker Origin, Token or end of the Ruler the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin and an end of the Ruler to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), and a Token to its Squares.
 _Avoid_: Free placement, unsnapped, detached
 
 **Square**:
@@ -155,6 +155,13 @@ _Avoid_: Highlight, flash, beacon
 The route the DM plans for a Token, waypoint by waypoint, measured in feet with every second diagonal Square counting 10 ft. On the next Send, players see the Token travel along it (ADR-0026).
 _Avoid_: Route, trail, movement line
 
+**Ruler**:
+A straight line the DM drags over the Map to measure the distance between two points in feet, with every second
+diagonal Square counting 10 ft, as for a Path, and a started Square counting as a whole one. Each end is at a Square's
+centre, corner or edge midpoint, or Off-Grid. It shows on both screens at once, without Send and over Fog, stays until
+the DM takes it off or measures again, and is never saved.
+_Avoid_: Measure tool, measuring tape, distance line
+
 **Stack picker**:
 The small list that opens on the DM Screen to choose which thing a click meant: when a click lands on more than one Token, or on more than one Effect Marker where it picks markers (an Alt+click, or a click with no Token under it). A click on one Token over Effect Markers selects the Token. It lists every Token and Effect Marker under the click: Tokens first on a plain click, Effect Markers first on an Alt+click.
 _Avoid_: Menu, popup, chooser
@@ -211,10 +218,14 @@ _Avoid_: Custom effect, preset, template
 A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Player Screen as it happens, without a Send, so players can watch it being placed.
 _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 
+**Placer**:
+The ghostly blue shape both screens show in place of a new Effect Marker while the DM aims it or drags it out: its shape, size and place, with a solid blue edge and drifting mist, without its colour or Marker Texture. The mist stands still while Animations are off. On the click or release it goes and the real marker grows in; cancelling just takes it away.
+_Avoid_: Preview, ghost, template
+
 **Marker Texture**:
 The animated texture drawn as an Effect Marker's outline, on both screens, while Animations are on: the one its Spell
 has, else the one for its damage type, else none (a plain line). The DM sets one per damage type in the Library and can
-give a Spell its own. When placed, the marker grows from its origin to full size.
+give a Spell its own. When placed, the marker grows from its Origin to full size.
 _Avoid_: Spell effect, animation, skin
 
 **Origin**:

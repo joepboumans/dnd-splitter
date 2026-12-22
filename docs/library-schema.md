@@ -1,7 +1,7 @@
 # Library Schema
 
 The Library (ADR-0011) is a folder holding `library.json`, an `images/` folder and, once a Condition
-Icon is uploaded, a `condition-icons/` folder. This page describes `library.json`, version 1.
+Icon or a Marker Texture is uploaded, a `condition-icons/` or `marker-textures/` folder. This page describes `library.json`, version 1.
 
 ```json
 {
@@ -116,12 +116,13 @@ show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Libr
 | `duration` | no | Written like a spell's, such as `"Up to 1 minute"`; instantaneous when left out. |
 | `text` | no | Free text shown with the search result. |
 | `concentration` | no | `true` when the Spell needs Concentration; left out means no. |
+| `texture` | no | The Spell's own [Marker Texture](#marker-textures); left out for its damage type's. |
 | `source` | no | Where it came from, book first, such as `"XPHB · p. 274"` or `"SRD 5.2 · CC-BY-4.0, via Open5e"` (ADR-0028); left out for the DM's own. The Spell search matches it too. |
 
-These are the same fields as a feature's `effect`, plus `id`, `name`, `text`, `concentration` and `source`. Both were
+These are the same fields as a feature's `effect`, plus `id`, `name`, `text`, `concentration`, `source` and `texture`. Both were
 added without a schema version change, as optional fields an older app keeps when it rewrites the file. Other fields are kept when the app
 rewrites the file. An Effect Marker placed from a Spell is a copy: editing or deleting the Spell later does not change
-markers already on the Map.
+markers already on the Map, except that they follow the Spell's `texture` when it is edited.
 
 ## Lair Actions
 
@@ -173,6 +174,28 @@ Opening a Project adds each of its Custom Conditions the Library lacks, with its
 has keeps the Library's description and icon, and takes the Project's icon only when it has none. These were added
 without a schema version change; other fields are kept when the app rewrites the file.
 
+## Marker Textures
+
+`library.json` may hold a `markerTextures` map (#286): the DM's own Marker Texture for a damage type, in place of its
+built-in one or its plain line. A Spell may have one of its own in `texture`, which wins over its damage type's. A
+Library without either uses the built-in ones. For example:
+
+```json
+"markerTextures": { "thunder": { "image": "marker-texture-5d1c22e0-48211", "frames": 8, "layout": "row" } }
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `image` | yes | Names the sprite sheet `marker-textures/<image>.png`. The app makes the id from the file's content. |
+| `frames` | yes | How many frames the sheet holds, 1 to 64; 1 is a still. |
+| `layout` | yes | `row` when the frames lie side by side, `column` when they lie under each other. The sheet's width or height must divide evenly by `frames`. |
+
+The app keeps an uploaded PNG as it is. It refuses any other kind of file, one over 25 MB, wider or higher than 8192 px
+or over 16 megapixels. An entry that is not as above, or whose image is missing or does not divide evenly, is ignored.
+The app deletes an image it wrote to `marker-textures/` once no damage type or Spell names it. Exports leave textures
+out and say so. A Project carries a copy of those its Effect Markers use; opening one never adds them to the Library,
+and the Library's own win on this computer. These were added without a schema version change.
+
 ## Editing in the app
 
 The Library drawer creates, edits, duplicates and deletes Stat Blocks. The app writes `library.json` safely (a
@@ -219,7 +242,7 @@ plus notes on what the format cannot hold.
   sphere", "15-foot Emanation", "100-foot-long, 5-foot-wide Line"). A Line's width comes from the text, else 5 ft. The
   damage type comes from 5etools `damageInflict` or Open5e `damage_types` (the first 5e type), else the text; duration
   and concentration from the structured fields. A spell with no area after both is skipped as "No area", and the report
-  lists those apart ("112 skipped: no area"). A Spell identical to a Library Spell apart from `id` and `source` (with a
+  lists those apart ("112 skipped: no area"). A Spell identical to a Library Spell apart from `id`, `source` and `texture` (with a
   Line's missing width as 5, a missing duration as instantaneous and a missing concentration as false), or placing the
   same area as the built-in SRD 5.1 spell of its name whatever its text, is skipped as "Already in the Library"; the
   same name with other data is added as its own entry, never as a copy. Export writes the Library's Spells next to its

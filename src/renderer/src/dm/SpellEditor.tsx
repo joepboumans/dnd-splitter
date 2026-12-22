@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
+import { uploadFromDraft, type SheetDraft } from '../../../core/markerTexture'
 import { blankSpellDraft, draftFromSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { MarkerTexturePreview, PickSheetButton, TextureSheetFields } from './TextureSheet'
+import { useDirty } from './dialogs'
 import { EditorField } from './StatBlockEditor'
 
 /** What `size` means for each shape, shown next to the field. */
@@ -37,19 +40,25 @@ export function SpellEditor({
 }) {
   const [draft, setDraft] = useState<SpellDraft>(() => (spell ? { ...draftFromSpell(spell), ...(builtIn ? { source: '' } : {}) } : blankSpellDraft()))
   const [started] = useState(draft)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(started)
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
+  /** Whether it has its own Marker Texture (#286): the saved one in the draft, or `sheet` once the DM uploads one. */
+  const [own, setOwn] = useState(draft.texture !== null)
+  const [sheet, setSheet] = useState<SheetDraft | null>(null)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(started) || own !== (started.texture !== null) || (own && sheet !== null)
+  useDirty(dirty, onDirtyChange)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<SpellDraft>) => setDraft((d) => ({ ...d, ...patch }))
-  const result = spellFromDraft(draft)
+  const result = spellFromDraft(own ? draft : { ...draft, texture: null })
+  const upload = own && sheet ? uploadFromDraft(sheet) : null
+  const textureReady = !own || (upload ? upload.ok : draft.texture !== null)
 
   const save = async () => {
-    if (!result.ok) return
+    if (!result.ok || !textureReady) return
+    const texture = upload?.ok ? { texture: upload.upload } : {}
     setBusy(true)
     setSaveError(null)
     try {
-      const response = spell && !builtIn ? await api.library({ type: 'updateSpell', spellId: spell.id, spell: result.spell }) : await api.library({ type: 'createSpell', spell: result.spell })
+      const response = spell && !builtIn ? await api.library({ type: 'updateSpell', spellId: spell.id, spell: result.spell, ...texture }) : await api.library({ type: 'createSpell', spell: result.spell, ...texture })
       if (!response.ok) throw new Error(response.error)
       onSaved(response.library, response.id)
     } catch (error) {
@@ -102,6 +111,24 @@ export function SpellEditor({
           ))}
         </select>
       </EditorField>
+      <EditorField label="Texture">
+        <div className="segmented" role="group" aria-label="Texture">
+          {[false, true].map((choice) => (
+            <button key={String(choice)} type="button" aria-pressed={own === choice} className={own === choice ? 'active' : ''} onClick={() => setOwn(choice)}>
+              {choice ? 'Own' : 'From damage type'}
+            </button>
+          ))}
+        </div>
+      </EditorField>
+      {own && (
+        <div className="texture-own">
+          <div className="row">
+            {!sheet && draft.texture && <MarkerTexturePreview label="Its own texture" source={draft.texture} />}
+            <PickSheetButton replace={!!(sheet || draft.texture)} onPicked={setSheet} onError={setSaveError} />
+          </div>
+          {sheet ? <TextureSheetFields sheet={sheet} onChange={setSheet} /> : !draft.texture && <p className="muted small">Upload a PNG, or choose From damage type.</p>}
+        </div>
+      )}
       <EditorField label="Duration">
         <input aria-label="Duration" value={draft.duration} placeholder="Up to 1 minute" onChange={(e) => set({ duration: e.target.value })} />
       </EditorField>
@@ -125,7 +152,7 @@ export function SpellEditor({
       )}
       {saveError && <p className="small error">{saveError}</p>}
       <div className="row">
-        <button type="submit" className="primary" disabled={!result.ok || busy}>
+        <button type="submit" className="primary" disabled={!result.ok || !textureReady || busy}>
           Save
         </button>
         <button type="button" onClick={onCancel}>

@@ -22,9 +22,15 @@ type Gesture =
   /** Dragging one of the selected Effect Marker's handles; its Origin stays put. */
   | { kind: 'handle'; markerId: string; handle: MarkerHandle; cursor: Point; shift: boolean }
 
-/** The DM Screen's Effect Markers with an in-progress change to one of them applied. */
+/** The DM Screen's Effect Markers with an in-progress change to one of them applied, or a new one's placer added last. */
 export function markersAsDragged(markers: EffectMarkerView[], dragged: InProgressEffectMarker | null, pixelsPerSquare: number): EffectMarkerView[] {
-  if (!dragged || !isMarkerChange(dragged)) return markers
+  if (!dragged) return markers
+  if (!isMarkerChange(dragged)) {
+    const { kind, origin, sizeFt, widthFt = DEFAULT_LINE_WIDTH_FT, rotation = 0 } = dragged.marker
+    // No label: the size label beside the mouse says it.
+    const view = effectMarkerView({ id: '', kind, origin, sizeFt, widthFt, rotation, colour: '', label: '', hiddenFromPlayers: false }, pixelsPerSquare)
+    return [...markers, { ...view, placer: true }]
+  }
   return markers.map((m) => (m.id === dragged.markerId ? draggedMarkerView(m, dragged.changes, pixelsPerSquare) : m))
 }
 
@@ -136,21 +142,12 @@ export class MarkerDrag {
     }
   }
 
-  /** Adds the drag's preview: a marker being dragged out, the size label, and the selected marker's handles. */
+  /** Adds the drag's preview: the size label and the selected marker's handles. */
   addPreview(preview: Preview) {
     const g = this.gesture
     const dragged = g?.kind === 'create' ? this.inProgress() : null
     if (g?.kind === 'create' && dragged && !isMarkerChange(dragged)) {
-      const { kind, origin, sizeFt, rotation = 0, widthFt = DEFAULT_LINE_WIDTH_FT } = dragged.marker
-      // Only its shape matters: the preview is drawn in the Tool colour.
-      const view = effectMarkerView(
-        { id: '', kind, origin, sizeFt, widthFt, rotation, colour: '', label: '', hiddenFromPlayers: false },
-        this.ctx.model().calibration.pixelsPerSquare,
-      )
-      preview.lines.push(
-        kind === 'sphere' ? { points: [origin], closed: true, fill: true, radius: view.radiusPx } : { points: view.outline, closed: true, fill: true },
-      )
-      preview.dots.push({ at: origin, radius: 4, style: 'solid' })
+      const { kind, sizeFt, rotation = 0 } = dragged.marker
       preview.label = { text: markerDragLabel(kind, { sizeFt, rotation }), at: g.cursor }
     }
     if (g?.kind === 'handle') {

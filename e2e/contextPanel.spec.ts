@@ -74,15 +74,15 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await expect(marker.getByRole('spinbutton').first()).toHaveValue('15')
     await expect(marker.getByRole('button', { name: 'Shown to players: click to hide' })).toBeVisible()
     await expect(marker.getByRole('button', { name: /^Delete Effect Marker/ })).toBeVisible()
-    await expect(marker.getByRole('button', { name: /^Rotate 45° left/ })).toHaveAttribute('title', /R \/ Shift\+R/)
+    await expect(marker.getByRole('button', { name: /^Rotate 45° left/ })).toHaveAttribute('title', 'Rotate 45° left')
     await expect(region('Areas')).toBeVisible()
     await dm.keyboard.press('Escape')
     await expect(marker).toHaveCount(0)
     await expect(region('Areas')).toBeVisible()
 
     // Nothing selected in another tool: that tool's options and hint.
-    await dm.locator('body').click({ position: { x: 5, y: 5 } })
-    await dm.keyboard.press('c')
+    await dm.getByRole('button', { name: 'Context panel menu' }).click()
+    await dm.getByRole('menuitem', { name: 'Calibrate…' }).click()
     await expect(region('Calibrate options').getByText('Pixels per Square')).toBeVisible()
     await expect(region('Calibrate options').getByText('1. Click a Grid corner on the Map.')).toBeVisible()
 

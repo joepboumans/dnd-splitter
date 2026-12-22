@@ -72,7 +72,7 @@ test('the DM adds, edits and deletes their own Spells in the Library', () =>
     await editor.getByLabel('Size in feet').fill('15')
     await editor.getByLabel('Damage type').selectOption('fire')
     await editor.getByLabel('Duration').fill('Instantaneous')
-    await editor.getByLabel('Text').fill('Dex save, 3d6 fire.')
+    await editor.getByLabel('Text', { exact: true }).fill('Dex save, 3d6 fire.')
     await editor.getByRole('button', { name: 'Save' }).click()
 
     await expect(searingFan).toContainText('Cone · 15 ft · fire')

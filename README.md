@@ -16,11 +16,16 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    file. The app reads the Grid Calibration from a `.dd2vtt` file. Then pick where to save the Project. The app
    autosaves everything to that `.dndsplit` file and reopens the last Project on launch. The dialog also has
    **Open…** and **Save as…**.
-2. Fit the Grid with the **Calibrate** tool (C, at the bottom of the rail). There are three ways to do it:
+2. Fit the Grid: open the ▾ menu on the Map's tab (or right-click the tab) and pick **Calibrate…**. Its options show in
+   the right panel; Esc goes back to Select. There are three ways to do it:
    - Type the battlemap's size in Squares, such as 21 × 27, and press **Fit Grid**. The larger number goes on the
      image's longer side.
    - Type the pixels per Square and the offset in the tool's panel.
    - Click two Grid corners on the Map, enter how many Squares apart they are, and press **Apply**.
+
+   To build a Map from several images, use **Add Map Piece…** in the File dialog, or **Map Pieces…** in the same tab
+   menu. Drag a Map Piece to move it in whole Squares, right-click it to turn it 90° clockwise (while dragging it too),
+   and press Delete to remove it.
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B). **Edit corners** (E) moves the corners of the selected
    Area. Corners snap to the Grid. To place a corner Off-Grid, Shift-click it while drawing a Polygon, or Shift-drag
    it in Edit corners. Right-click or Backspace removes the last Polygon corner. If one Area is selected, new
@@ -47,14 +52,27 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    right panel. You can also:
    - drag it to move it, holding Shift to move it Off-Grid,
    - drag the handle at its far end, or a sphere's edge, to resize it and turn it about its Origin,
-   - press R or Shift+R to rotate it,
+   - turn it with the ↺ and ↻ buttons or the degrees field in its box,
    - press Delete to remove it. Backspace also removes it, unless you are drawing a Polygon.
 
    Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they appear and
-   disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. Turn on
-   **Hidden from players** to prepare a marker out of sight.
-7. In the Player Screen dialog, pick the Player Display or Windowed and press **Show Player Screen**. Then press
-   **Send** whenever players should see your changes. Apart from Effect Markers, the Player Screen changes only on
+   disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. While you aim a
+   new marker, both screens show it as blue mist with a solid blue edge; its own colour comes once you place it. Turn on **Hidden
+   from players** to prepare a marker out of sight.
+
+   A placed marker grows in from its Origin; a line or cube stretches out from that side at full width. One from a spell or
+   action that deals fire, cold, lightning, acid, necrotic or radiant damage has that as its moving outline.
+   **Animations** in the Player Screen dialog turns both off, and stills the blue mist, on both screens at once. To use your own outlines, open the Library's **Textures** tab and press **Upload…** on a
+   damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for a still), type
+   how many frames it has, check the preview and press **Save**; ↺ goes back to the default. A Spell can have its own:
+   edit it and set **Texture** to **Own**. A Project carries the textures it uses to another computer.
+7. Measure a distance with the **Ruler** (R): drag from one point to another. Each end snaps to the nearest Square centre,
+   corner or edge midpoint. Both screens show the line and its length in feet at once, over Fog too, with a bar every
+   15 ft; every second diagonal Square counts 10 ft, and a started Square counts whole. Hold Shift to measure Off-Grid,
+   in a straight line to 0.1 ft. Then you are back in Select: drag an end or the line to change the Ruler, and
+   press Delete, Esc or its ✕ to remove it. There is one at a time, and it is never saved.
+8. In the Player Screen dialog, pick the Player Display or Windowed and press **Show Player Screen**. Then press
+   **Send** whenever players should see your changes. Apart from Effect Markers and the Ruler, the Player Screen changes only on
    Send. It stays black until the first Send, and goes black again when you open a Project or import a Map. Effect
    Markers come back once the next Map is shown. The button reads **Send N changes**, and the Areas list tags Areas
    that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and leaves Effect

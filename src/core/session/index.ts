@@ -21,6 +21,9 @@ import type {
   PlayerViewportView,
   Point,
   Rect,
+  Rotation,
+  RulerInput,
+  RulerView,
   TokenView,
   UnsentChanges,
 } from '../types'
@@ -39,17 +42,21 @@ import {
   type FiveECondition,
   playerCondition,
 } from '../conditions'
+import { isDamageType } from '../areaEffects'
+import type { MarkerTextureTarget, MarkerTextureUpload, TargetedMarkerTexture } from '../markerTexture'
+import { SessionMarkerTextures } from './markerTextures'
 import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from '../playerZoom'
 import { concentrationOf } from '../concentration'
 import { mapImageId } from '../contentId'
 import { snapTokenCentre, tokenClearOfFog, tokenSquares } from '../tokens'
 import { effectMarkerView } from '../effectMarkers'
 import { fromSquares, normaliseCalibration, type SquarePosition, toSquares } from '../grid'
-import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect } from '../mapPieces'
+import { frontPieceAt, mapToPiece, pieceBounds, pieceCentre, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, turnedInPlace, unionRect } from '../mapPieces'
 import { groupMembers } from '../groups'
 import { isWebp, readImageInfo } from '../imageInfo'
 import { parseDd2vtt } from '../dd2vtt'
 import { PingList, pointClearOfFog } from '../ping'
+import { rulerView } from '../ruler'
 import { pixelsPerInch } from '../tableScale'
 import { readProjectFile, writeProjectFile } from '../projectFile'
 import { STRIP_EDGES } from '../turnOrderStrip'
@@ -81,6 +88,7 @@ import {
   type SessionContext,
   statBlockOf,
   type StoredMapImage,
+  storedMarkers,
   type Token,
   tokenHp,
   type ViewportPosition,
@@ -153,6 +161,8 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   removeEffectMarker: { undo: 'itsMap', endsMarkerDrag: true },
   showInProgressEffectMarker: { undo: 'none' },
   ping: { undo: 'none' },
+  setRuler: { undo: 'none' },
+  clearRuler: { undo: 'none' },
   addToken: { undo: 'openMap' },
   moveToken: { undo: 'openMap' },
   moveTokenAlongPath: { undo: 'openMap' },
@@ -295,10 +305,16 @@ export class Session {
   private projectIcons = new Map<string, string>()
   /** Keys of removed Custom Conditions whose chips keep their image until the name is added with none left. */
   private forgottenIcons = new Set<string>()
+  /** The uploaded Marker Textures (#286), the Library's and the opened Project's. */
+  private readonly markerTextures = new SessionMarkerTextures()
   /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
   private recentSpells: string[] = []
+  /** When each Effect Marker was placed, by id, for it to grow in (#285): never undone or saved. */
+  private readonly placedAt = new Map<string, number>()
   /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
   private readonly pings: PingList
+  /** The Ruler on the open Map, kept out of the same; opening another Map takes it off. */
+  private ruler: { mapId: string; ends: RulerInput } | null = null
   /** What each shown Note Pin's Handout shows now, and the Handouts' image bytes (#319). */
   private readonly handouts: Handouts = { content: new Map(), images: new Map() }
 
@@ -382,6 +398,8 @@ export class Session {
     this.keepDeletedShownMarkers(shownBefore)
     this.nudgeRun = run
     if (COMMAND_TRAITS[command.type].endsMarkerDrag) this.drag.shown = null
+    // Another Map opened, or a new Calibration put both ends in one Square: there is nothing left to show or take off.
+    if (this.ruler?.mapId !== this.openMapId || !this.rulerView(this.openMapState.calibration)) this.ruler = null
     this.markShownCards()
     this.followLiveHealth()
     return result
@@ -500,6 +518,7 @@ export class Session {
     const mapLive: Record<string, SavedMapLive> = {}
     for (const map of this.prep.maps) mapLive[map.id] = saved(map.id, map)
     if (this.shownMapId !== null && !mapLive[this.shownMapId]) mapLive[this.shownMapId] = saved(this.shownMapId, undefined)
+    const markerTextures = this.markerTextures.saved(storedMarkers({ prep: this.prep, deletedShownMarkers: this.deletedShownMarkers }))
     const state: SavedState = {
       projectName: this.projectName,
       notesFolder: this.notesFolder,
@@ -514,6 +533,7 @@ export class Session {
       recentSpells: [...this.recentSpells],
       customConditions: this.customConditions(),
       fiveEIcons: {},
+      markerTextures: markerTextures.textures,
       ...(this.deletedShownMarkers ? { deletedShownMarkers: this.deletedShownMarkers } : {}),
     }
     const sents = Object.values(mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
@@ -538,7 +558,7 @@ export class Session {
     }
     const handoutImages: Record<string, Uint8Array> = {}
     for (const id of sents.flatMap((s) => s.handouts ?? []).flatMap((h) => h.images)) handoutImages[id] = this.handouts.images.get(id)!
-    return writeProjectFile(state, mapImages, tokenImages, conditionIcons, handoutImages)
+    return writeProjectFile(state, mapImages, tokenImages, conditionIcons, handoutImages, markerTextures.images)
   }
 
   /** Forgets the Undo and Redo history. */
@@ -556,7 +576,7 @@ export class Session {
   }
 
   static load(bytes: Uint8Array, options: SessionOptions = {}): Session {
-    const { state, mapImages, tokenImages, conditionIcons, handoutImages } = readProjectFile<SavedState>(bytes)
+    const { state, mapImages, tokenImages, conditionIcons, handoutImages, markerTextureImages } = readProjectFile<SavedState>(bytes)
     const session = new Session(options)
     for (const [id, image] of Object.entries(mapImages)) session.mapImages.set(id, { ...readImageInfo(image), bytes: image })
     const sents = Object.values(state.mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
@@ -564,6 +584,8 @@ export class Session {
       if (!session.mapImages.has(piece.imageId)) throw new Error(`Project file is missing the image of Map Piece ${piece.name}`)
     }
     for (const map of [...state.prep.maps, ...sents]) if (map.fogEdge !== undefined) map.fogEdge = storedFogEdge(map.fogEdge)
+    // A hand-edited or damaged file's marker keeps only a damage type there is.
+    for (const m of storedMarkers(state)) if (!isDamageType(m.damageType)) delete m.damageType
     session.projectName = state.projectName
     session.notesFolder = state.notesFolder
     session.prep = state.prep
@@ -593,6 +615,7 @@ export class Session {
       const image = conditionIcons[icon]
       if (image) session.projectIcons.set(conditionIconKey(target), session.keepIconImage(image))
     }
+    session.markerTextures.open(state.markerTextures, markerTextureImages)
     for (const t of [...session.prep.maps.flatMap((m) => m.tokens), ...sents.flatMap((s) => s.tokens)]) {
       if (!session.statBlocks.has(t.statBlockCopyId)) throw new Error(`Project file is missing the Stat Block of ${t.name}`)
       // A Token whose image is missing from the file is drawn as a plain circle.
@@ -716,6 +739,29 @@ export class Session {
       const icon = this.iconOf({ kind: '5e', condition })
       return icon ? [[condition, icon]] : []
     }))
+  }
+
+  /**
+   * Draws an uploaded sprite sheet as a damage type's or a Spell's Marker Texture (#286), on every marker that uses it, on
+   * both screens; null goes back to the default. It is the Library's, as an icon set by `setConditionIcon` is.
+   */
+  setMarkerTexture(target: MarkerTextureTarget, upload: MarkerTextureUpload | null) {
+    this.markerTextures.set(target, upload)
+  }
+
+  /** The Library's Marker Textures, in place of any Library's used before; they win over the opened Project's. */
+  useLibraryMarkerTextures(textures: TargetedMarkerTexture[]) {
+    this.markerTextures.useLibrary(textures)
+  }
+
+  /** A Spell was deleted from the Library: markers already placed with it keep its Marker Texture. */
+  forgetSpell(spellId: string) {
+    this.markerTextures.forgetSpell(spellId)
+  }
+
+  /** An uploaded Marker Texture's PNG bytes, for renderers to load, or null if the Session has none by that id. */
+  markerTextureBytes(image: string): Uint8Array | null {
+    return this.markerTextures.bytes(image)
   }
 
   /** A Token Image's WebP bytes, for renderers to load, or null if the Project has no image with that id. */
@@ -866,16 +912,14 @@ export class Session {
       case 'moveMapPiece': {
         const piece = this.mapPiece(command.mapPieceId)
         if (!Number.isFinite(command.col) || !Number.isFinite(command.row)) throw new Error('A Map Piece goes on a Grid intersection')
+        if (command.rotation !== undefined) piece.rotation = quarterTurn(command.rotation)
         piece.col = Math.round(command.col)
         piece.row = Math.round(command.row)
         return {}
       }
       case 'turnMapPiece': {
         const piece = this.mapPiece(command.mapPieceId)
-        if (![0, 90, 180, 270].includes(command.rotation)) throw new Error('A Map Piece turns in steps of 90°')
-        const centre = this.pieceCentre(piece)
-        piece.rotation = command.rotation
-        Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), this.openMapState.calibration, centre))
+        Object.assign(piece, turnedInPlace(piece, this.imageOf(piece), this.openMapState.calibration, quarterTurn(command.rotation)))
         return {}
       }
       case 'reorderMapPiece': {
@@ -921,7 +965,11 @@ export class Session {
       case 'fogEverything':
       case 'setFogEdge':
         return applyAreas(this.ctx, command)
-      case 'addEffectMarker':
+      case 'addEffectMarker': {
+        const result = applyMarkers(this.ctx, command)
+        this.placedAt.set(result.createdId!, this.now())
+        return result
+      }
       case 'updateEffectMarker':
       case 'removeEffectMarker':
       case 'showInProgressEffectMarker':
@@ -977,6 +1025,15 @@ export class Session {
         return applyCombat(this.ctx, command)
       case 'ping':
         this.ping(command.target)
+        return {}
+      case 'setRuler': {
+        if (command.mapId !== this.openMapId) return {}
+        const ruler = rulerView(command.ruler, this.openMapState.calibration)
+        this.ruler = ruler && { mapId: command.mapId, ends: { a: ruler.a, b: ruler.b } }
+        return {}
+      }
+      case 'clearRuler':
+        this.ruler = null
         return {}
       case 'movePlayerViewport':
         this.moveViewportTo(this.squarePosition(toSquares(command.topLeft, this.openMapState.calibration)))
@@ -1194,10 +1251,13 @@ export class Session {
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
       // Grid and Table Scale players see, so a marker matches the players' Squares and minis.
       effectMarkers: this.markersPlayersSee().map((m) => this.markerView(m, sent.calibration)),
+      markerTextures: this.markerTextures.view(),
       gridOverlay: sent.gridOverlay,
       backdropColour: sent.backdrop?.colour ?? null,
       combat: this.prep.combat && stripView(this.ctx, (target) => this.iconOf(target), this.display, this.prep.combat, sent.tokens),
       pings: this.pingsPlayersSee(),
+      // Live, but measured with the Sent Calibration like the Effect Markers, so it lies on the players' Squares.
+      ruler: this.openMapId === this.shownMapId ? this.rulerView(sent.calibration) : null,
     }
   }
 
@@ -1241,6 +1301,11 @@ export class Session {
     return this.pings.on(this.shownMapId).filter(seen)
   }
 
+  /** The Ruler as a screen with this Calibration shows it. */
+  private rulerView(calibration: Calibration): RulerView | null {
+    return this.ruler && rulerView(this.ruler.ends, calibration)
+  }
+
   dmModel(): DmScreenModel {
     const seen = new Set(this.pingsPlayersSee().map((p) => p.id))
     return {
@@ -1258,6 +1323,7 @@ export class Session {
       notePins: structuredClone(this.openMapState.pins ?? []),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
+      ruler: this.rulerView(this.openMapState.calibration),
       viewport: this.liveViewportView(),
       playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
@@ -1268,6 +1334,7 @@ export class Session {
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
       recentSpells: [...this.recentSpells],
       fiveEIcons: this.fiveEIcons(),
+      markerTextures: this.markerTextures.view(),
       mapPixelsNeeded: [...this.shownImageIds()].filter((id) => !this.mapPixels.has(id)),
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
@@ -1447,12 +1514,6 @@ export class Session {
     return this.mapImages.get(piece.imageId)!
   }
 
-  /** The middle of a Map Piece's image, in Map pixels. */
-  private pieceCentre(piece: MapPiece): Point {
-    const image = this.imageOf(piece)
-    return pieceToMap({ x: image.width / 2, y: image.height / 2 }, piece, this.openMapState.calibration)
-  }
-
   /** The Map Piece a calibration command is for: the one named, else the front one under `at`, else the only one. */
   private pieceToCalibrate(id: string | undefined, at?: Point): MapPiece {
     if (id !== undefined) return this.mapPiece(id)
@@ -1481,7 +1542,7 @@ export class Session {
       piece.calibration = calibration
       this.openMapState.calibration = next
     } else {
-      const centre = this.pieceCentre(piece)
+      const centre = pieceCentre(piece, this.imageOf(piece), grid)
       piece.calibration = calibration
       Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), grid, centre))
     }
@@ -1524,7 +1585,8 @@ export class Session {
   }
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
-    return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}) }
+    const placedAt = this.placedAt.get(m.id)
+    return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}), ...(placedAt !== undefined ? { placedAt } : {}), ...(m.id === this.drag.reservedId ? { placer: true as const } : {}) }
   }
 
   private newId(prefix: string): string {
@@ -1712,6 +1774,11 @@ function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, c
   const diameter = tokenSquares(t.size) * calibration.pixelsPerSquare
   if (t.hiddenFromPlayers) return false
   return tokenClearOfFog(t.centre, diameter, areas.filter((a) => revealed.has(a.id))) || circleOverlapsClearings(t.centre, diameter / 2, clearings)
+}
+
+function quarterTurn(rotation: Rotation): Rotation {
+  if (![0, 90, 180, 270].includes(rotation)) throw new Error('A Map Piece turns in steps of 90°')
+  return rotation
 }
 
 /** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */

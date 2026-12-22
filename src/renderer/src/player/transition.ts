@@ -71,7 +71,7 @@ export const MARKER_FADE_MS = 200
 
 /**
  * Fades Effect Markers in and out as they appear, are hidden from players or are deleted; moved, rotated, resized
- * or restyled markers update in place with no easing (ADR 0008).
+ * or restyled markers update in place with no easing (ADR 0008). A placer comes and goes at once.
  */
 export class MarkerFades {
   private entries: { marker: EffectMarkerView; alpha: number; target: 0 | 1 }[] = []
@@ -86,8 +86,8 @@ export class MarkerFades {
   update(markers: EffectMarkerView[], opts: { snap: boolean }) {
     const before = new Map(this.entries.map((e) => [e.marker.id, e]))
     const ids = new Set(markers.map((m) => m.id))
-    const current = markers.map((marker) => ({ marker, alpha: opts.snap ? 1 : (before.get(marker.id)?.alpha ?? 0), target: 1 as const }))
-    const leaving = opts.snap ? [] : this.entries.filter((e) => !ids.has(e.marker.id)).map((e) => ({ ...e, target: 0 as const }))
+    const current = markers.map((marker) => ({ marker, alpha: opts.snap || marker.placer ? 1 : (before.get(marker.id)?.alpha ?? 0), target: 1 as const }))
+    const leaving = opts.snap ? [] : this.entries.filter((e) => !ids.has(e.marker.id) && !e.marker.placer).map((e) => ({ ...e, target: 0 as const }))
     this.entries = [...current, ...leaving]
   }
 

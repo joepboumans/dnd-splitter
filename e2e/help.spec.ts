@@ -13,7 +13,9 @@ test('the help opens from the rail and with ?, and ? closes it again', () =>
     for (const section of ['Tools', 'General', 'Player Viewport and Player Zoom', 'Areas', 'Effect Markers', 'Tokens', 'Combat', 'View', 'Player Screen']) {
       await expect(help.getByRole('heading', { name: section, exact: true })).toBeVisible()
     }
-    await expect(help.getByRole('row', { name: /^C Calibrate/ })).toBeVisible()
+    await expect(help.getByRole('row', { name: /^▾ or right-click a Map tab .*Map Pieces….*Calibrate…/ })).toBeVisible()
+    await expect(help.getByRole('row', { name: /^Right-click \(Map Pieces\) Turn/ })).toBeVisible()
+    await expect(help.getByRole('row', { name: /^(I|C|R \/ Shift\+R)\b/ })).toHaveCount(0)
     await expect(help.getByRole('row', { name: /^N Next turn/ })).toBeVisible()
     await expect(help.getByRole('row', { name: /^T Open or close the Combat Tracker/ }).first()).toBeVisible()
     await dm.mouse.click(5, 300)

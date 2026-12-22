@@ -1,4 +1,6 @@
 // The Project state Session keeps, shared by its area files (ADR-0034).
+import type { UploadedMarkerTextures } from '../markerTexture'
+import type { DamageType } from '../areaEffects'
 import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, NotePin, Point, Rotation, ShapeInput } from '../types'
 import type { Combat, Hp } from '../combat'
 import type { CreatureSize, StatBlock } from '../library'
@@ -34,6 +36,9 @@ export interface EffectMarker {
   expiry?: EffectMarkerExpiry
   /** The Token whose spell or feature placed it, when its duration named one: offered for removal when its Concentrating ends. */
   casterTokenId?: string
+  /** The Spell it was placed from and the damage it deals (#285); saved Projects from before have neither. */
+  spellId?: string
+  damageType?: DamageType
 }
 
 /** A monster or NPC on the Map (ADR-0010). */
@@ -291,6 +296,8 @@ export interface SavedState {
   customConditions: CustomCondition[]
   /** The uploaded icon id replacing each 5e condition's built-in icon, for those on a Combatant (format 19). */
   fiveEIcons: Partial<Record<FiveECondition, string>>
+  /** The uploaded Marker Textures its Effect Markers use (format 26, #286). */
+  markerTextures: UploadedMarkerTextures
 }
 
 /** Sets an optional list, or unsets it when empty, so "none" is always stored the same way. */
@@ -335,6 +342,11 @@ export interface MarkerDrag {
 /** The Effect Markers on every Map. */
 export function allMarkers(prep: PrepState): EffectMarker[] {
   return prep.maps.flatMap((m) => m.markers)
+}
+
+/** Every Effect Marker a Project file holds: on every Map, those Previous turn can bring back, and a deleted shown Map's. */
+export function storedMarkers({ prep, deletedShownMarkers }: { prep: PrepState; deletedShownMarkers?: EffectMarker[] | null }): EffectMarker[] {
+  return [...allMarkers(prep), ...prep.maps.flatMap((m) => m.endedMarkers ?? []), ...(deletedShownMarkers ?? [])]
 }
 
 /** The Map an Effect Marker is on. */

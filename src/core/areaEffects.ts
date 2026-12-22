@@ -53,6 +53,8 @@ export interface AreaEffect {
   widthFt?: number
   colour: string
   damageType?: DamageType
+  /** Set when it is a Spell's, which may have its own Marker Texture. */
+  spellId?: string
   /**
    * How many Rounds it lasts: null when instantaneous (cleared when the turn moves on), left out when it has no
    * duration in Rounds (such as "Until dispelled"), so it stays until the DM deletes it.
@@ -206,7 +208,7 @@ export function spellCatalogue(librarySpells: readonly Spell[] = []): CatalogueS
 
 /** The area a Spell places, labelled with its name: its shape, size, damage-type colour and duration in Rounds. */
 export function areaEffectOfSpell(spell: Spell): AreaEffect {
-  const area = fromShape(spell.name, spell)
+  const area = { ...fromShape(spell.name, spell), spellId: spell.id }
   if (!spell.concentration) return area
   const inRounds = /\b(?:round|minute)s?\b/i.test(spell.duration ?? '') && typeof area.durationRounds === 'number'
   return { ...area, concentration: inRounds ? { rounds: area.durationRounds! } : {} }
@@ -323,6 +325,8 @@ export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacemen
     rotation: placement.rotation,
     colour: effect.colour,
     label: effect.label,
+    ...(effect.spellId ? { spellId: effect.spellId } : {}),
+    ...(effect.damageType ? { damageType: effect.damageType } : {}),
     ...(duration ? { duration } : {}),
     ...(effect.concentration && casterTokenId ? { concentration: { tokenId: casterTokenId, ...effect.concentration } } : {}),
   }

@@ -11,9 +11,9 @@ import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
-import { isFogTool, toolForKey, type Tool } from './tools/rail'
+import { isFogTool, isMapSetupTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, startNewProject, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, PlayerScreenDialog, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
@@ -22,11 +22,12 @@ import { currentTheme } from '../../../shared/theme'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { formatHelp } from './noteCommands'
-import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectMarker, selectToken, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectRuler, selectMarker, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
 import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, type LibraryRefs, type PlaceEffect, type PlacingEffect } from './placeEffect'
-import { pickSpell, recentSpellCommand, spellCaster, afterEscape } from './spellSearch'
+import { afterEscape, escapeCloses } from './escape'
+import { pickSpell, recentSpellCommand, spellCaster } from './spellSearch'
 import { ContextPanel } from './panels/ContextPanel'
 import { CombatTracker } from './CombatTracker'
 import { FocusInitiativeContext } from './combatControls'
@@ -39,6 +40,7 @@ import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { QuickSearch } from './QuickSearch'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { noteEditors } from './lastNoteEditor'
+import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
@@ -49,7 +51,6 @@ import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
-import { turnedBy } from '../../../core/mapPieces'
 import { stepZoom } from '../../../core/playerZoom'
 import { zoomWarning } from './zoomWarning'
 import { arrowMove } from './arrowKeys'
@@ -75,7 +76,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like Send in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open rail menu (the Effect Markers menu) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping tool, Place Token or Place Area for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker it puts the Effect Marker back on the Player Screen' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu or a Turn box line’s full text) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back on the Player Screen. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
@@ -142,7 +143,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Click a Map tab', action: 'Open that Map: your screen shows and edits it; players keep seeing theirs (the tab with the eye) until you Send' },
       { keys: 'Double-click a Map tab', action: 'Rename the Map; Enter keeps the name, Esc cancels' },
-      { keys: '▾ or right-click a Map tab', action: 'Its menu: Rename, Move left, Move right, Delete (asks first; a Project keeps at least one Map)' },
+      { keys: '▾ or right-click a Map tab', action: 'Its menu: Rename, Map Pieces… and Calibrate… (each opens that Map and shows its options in the right panel; Esc or another tool leaves), Move left, Move right, Delete (asks first; a Project keeps at least one Map)' },
       { keys: '+ (after the tabs), or Import Map', action: 'Add a Map to this Project from an image or .dd2vtt; it opens' },
       { keys: 'Send on another Map', action: 'The Send box says players switch to <Map>; Send shows players the open Map' },
       { keys: 'Click a Combat Tracker row on another Map', action: 'Open the Map its Token is on' },
@@ -152,10 +153,10 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Map Pieces',
     rows: [
-      { keys: 'Add Map Piece (File, or the Map Pieces tool)', action: 'Add another image or .dd2vtt to the Map, just right of it; players see it after Send' },
+      { keys: 'Add Map Piece (File, or Map Pieces… in a Map tab’s menu)', action: 'Add another image or .dd2vtt to the Map, just right of it; players see it after Send' },
       { keys: 'Click (Map Pieces)', action: 'Select a Map Piece; the front one where they overlap' },
       { keys: 'Drag (Map Pieces)', action: 'Move a Map Piece in whole Squares; Areas, Tokens and Effect Markers stay where they are' },
-      { keys: 'R / Shift+R (Map Pieces)', action: 'Turn the selected Map Piece 90° clockwise / anticlockwise' },
+      { keys: 'Right-click (Map Pieces)', action: 'Turn a Map Piece 90° clockwise; while dragging it too, as one undo step with the move. The ↺ and ↻ Turn buttons in the panel turn the selected one either way' },
       { keys: 'Delete / Backspace (Map Pieces)', action: 'Remove the selected Map Piece (a Map keeps at least one)' },
       { keys: 'Click two corners (Calibrate)', action: 'Calibrate the selected Map Piece, else the one under the first corner' },
     ],
@@ -163,7 +164,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Areas',
     rows: [
-      { keys: 'Click (Select)', action: 'Select an Area, Token or Effect Marker' },
+      { keys: 'Click (Select)', action: 'Select an Area, Token, Effect Marker or the Ruler' },
       { keys: 'Click on several Tokens or Effect Markers (Select)', action: 'Stack picker: pick the one you mean from the list (click a row, or ↑/↓ and Enter; Esc closes it). Tokens are listed first. A drag there moves the top-most one' },
       { keys: 'Alt+click (Select)', action: 'Pick the Effect Marker under a Token; Alt+drag moves it' },
       { keys: 'Shift-click (Select)', action: 'Select several Areas' },
@@ -194,14 +195,21 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Alt while placing an Effect Marker', action: 'Keep the tool: held as you let go, the Effect Marker tool stays active to place another' },
       {
         keys: 'Spell search (Library drawer, Spells tab)',
-        action: 'Type in the Spells tab\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then leaves it',
+        action: 'Type in the Spells tab\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Library',
         detail: 'Searches the SRD 5.1 spells with an area plus your Library\'s Spells. Cones and lines start at the selected Token, or in Combat at the Token whose turn it is; otherwise everything follows the mouse.',
       },
       { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Drag end handle / edge', action: 'Resize and turn an Effect Marker (a Sphere by its edge)' },
-      { keys: 'R / Shift+R', action: 'Rotate the selected Effect Marker 15° / -15°' },
       { keys: 'Place (a Token\'s Stat Block)', action: 'Place an action\'s or spell\'s area as a labelled Effect Marker, coloured by damage type. Cones and lines start at the Token and point at the mouse; spheres and cubes follow it. Click drops it, Esc cancels' },
       { keys: 'Delete / Backspace', action: 'Remove the selected Effect Marker (while drawing a Polygon, Backspace takes back a corner instead)' },
+    ],
+  },
+  {
+    title: 'Ruler',
+    rows: [
+      { keys: 'Drag (Ruler)', action: 'Measure a distance; each end snaps to the nearest Square centre, corner or edge midpoint. Every second diagonal Square counts 10 ft, and a started Square counts whole; players see it at once, over Fog too, with a bar every 15 ft. Shift: Off-Grid, in a straight line to 0.1 ft. Then you are back in Select with the Ruler selected; a new one replaces it' },
+      { keys: 'Drag its end / its line (Select)', action: 'Change its length and direction (click the Ruler first to select it) / move all of it in half Squares. Shift: Off-Grid' },
+      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, and an unselected one once it has nothing else to do and no drawer to close; opening another Map also removes it' },
     ],
   },
   {
@@ -261,7 +269,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [],
     notes: [
       'Players never interact with it; everything is done on the DM Screen.',
-      'Apart from Effect Markers, it only changes on Send. Revert puts the DM Screen back to what players see.',
+      'Apart from what is live (Effect Markers, Pings, the Ruler and Combat), it only changes on Send. Revert puts the DM Screen back to what players see.',
       'Esc on a Fullscreen Player Screen drops it to Windowed; pick the Player Display again in the Player Screen dialog to put it back.',
     ],
   },
@@ -374,24 +382,35 @@ export function App() {
       ),
     [switchProject],
   )
-  /** Opens or closes a drawer; leaving the Notes drawer with unsaved edits asks first. */
+  /** The editor open in the Library drawer has unsaved edits. */
+  const libraryUnsaved = useRef(false)
+  const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
+  /** Asks about unsaved edits in the open drawer, before it closes; false when the DM stays in it. */
+  const leaveDrawer = useCallback(async () => {
+    if (libraryUnsaved.current && !(await leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'))) return false
+    return drawerRef.current !== 'notes' || leaveNote()
+  }, [ask, leaveNote])
+  /** Opens or closes a drawer (L, J, the rail, its ✕, Esc); leaving one with unsaved edits asks first. */
   const toggleDrawer = useCallback(
     async (which: 'library' | 'notes') => {
-      if (drawerRef.current === 'notes' && !(await leaveNote())) return
-      setDrawer((open) => (open === which ? null : which))
+      if (await leaveDrawer()) setDrawer((open) => (open === which ? null : which))
     },
-    [leaveNote],
+    [leaveDrawer],
   )
   const noteHistoryRef = useRef(noteNavigation.history)
   noteHistoryRef.current = noteNavigation.history
-  /** Opens `path` in the Notes drawer; the Note already there is kept as it is, unsaved edits and all. */
+  /**
+   * Opens `path` in the Notes drawer; the Note already there is kept as it is, unsaved edits and all. In the Library's
+   * place it asks about unsaved edits there, unless `asked` already.
+   */
   const openNote = useCallback(
-    async (path: string) => {
+    async (path: string, asked = false) => {
+      if (!asked && drawerRef.current === 'library' && !(await leaveDrawer())) return false
       const ok = currentNote(noteHistoryRef.current) === path || (await navigateNotes((h) => openInHistory(h, path)))
       if (ok) setDrawer('notes')
       return ok
     },
-    [navigateNotes],
+    [navigateNotes, leaveDrawer],
   )
   /**
    * Open in drawer from a Note window or pin: asks about the drawer's unsaved edits first, then the Note's window
@@ -400,10 +419,11 @@ export function App() {
   const openInDrawer = useCallback(
     (path: string) =>
       void (async () => {
-        if (currentNote(noteHistoryRef.current) !== path && !(await leaveNote())) return
-        if (await closeNoteWindows(path)) await openNote(path)
+        const overLibrary = drawerRef.current === 'library'
+        if ((overLibrary || currentNote(noteHistoryRef.current) !== path) && !(await leaveDrawer())) return
+        if (await closeNoteWindows(path)) await openNote(path, overLibrary)
       })(),
-    [leaveNote, closeNoteWindows, openNote],
+    [leaveDrawer, closeNoteWindows, openNote],
   )
   /** Show to players closes the Note's window, leaving only its Handout outline (#329). */
   const closeShownNote = useCallback((path: string) => void closeNoteWindows(path), [closeNoteWindows])
@@ -535,6 +555,13 @@ export function App() {
           if (r.result.createdId) setSelection(selectAreas([r.result.createdId]))
         })
       },
+      onRulerPlaced() {
+        setSelection(selectRuler())
+        setTool('select')
+      },
+      onRulerSelect() {
+        setSelection(selectRuler())
+      },
       onMapPieceSelect(mapPieceId) {
         setSelection(selectMapPiece(mapPieceId))
       },
@@ -572,6 +599,7 @@ export function App() {
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
   useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
+  useEffect(() => viewRef.current?.setAnimations(status?.animations ?? true), [status?.animations])
   // Leaving the Place Area tool drops the picked area.
   useEffect(() => {
     if (tool !== 'area') setPlacingEffect(null)
@@ -658,19 +686,39 @@ export function App() {
     if (pruned !== selectionRef.current) setSelection(pruned)
   }, [model, setSelection])
 
+  const notesDocked = drawer === 'notes' && !notesPane.floating
+  /** Closes the drawer in the right panel's place, asking first about unsaved edits in it; false when the DM stays in it. */
+  const showRightPanel = useCallback(async () => {
+    if (!libraryOpen && !notesDocked) return true
+    if (!(await leaveDrawer())) return false
+    setDrawer(null)
+    return true
+  }, [libraryOpen, notesDocked, leaveDrawer])
+  // A drawer in the right panel's place hides the options of Map Pieces and Calibrate, so the DM leaves them.
+  useEffect(() => {
+    if ((libraryOpen || notesDocked) && isMapSetupTool(tool)) setTool('select')
+  }, [libraryOpen, notesDocked, tool])
+
+  /** Map Pieces… or Calibrate… in a Map tab's menu (#345): opens that Map if needed, then the tool with its options. */
+  const setUpMap = async (mapId: string, next: MapSetupTool) => {
+    if (!(await showRightPanel())) return
+    if (mapId !== modelRef.current?.openMapId && !(await dispatch({ type: 'openMap', mapId })).ok) return
+    // Corners clicked on the Map open before are not for this one.
+    viewRef.current?.cancelDraft()
+    setCalibrationPoints([])
+    setTool(next)
+  }
+
   /** Add Map Piece (ADR-0017): picks a file, then selects the new Map Piece in the Map Pieces tool to drag into place. */
-  const addMapPiece = useCallback(
-    () =>
-      api.addMapPiece().then((r) => {
-        report(r)
-        if (r.ok && r.result.createdId) {
-          setTool('pieces')
-          setSelection(selectMapPiece(r.result.createdId))
-        }
-        return r
-      }),
-    [report, setSelection],
-  )
+  const addMapPiece = useCallback(async (): Promise<DispatchResponse> => {
+    if (!(await showRightPanel())) return { ok: true, result: { canceled: true } }
+    const r = report(await api.addMapPiece())
+    if (r.ok && r.result.createdId) {
+      setTool('pieces')
+      setSelection(selectMapPiece(r.result.createdId))
+    }
+    return r
+  }, [report, setSelection, showRightPanel])
 
   const revertToPlayers = useCallback(async () => {
     const unsent = modelRef.current?.unsent
@@ -719,9 +767,13 @@ export function App() {
       const target = e.target as HTMLElement
       // A slider has no use for Ctrl+Z, so undo works right after dragging one.
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
-      const closesFogEdge = e.key === 'Escape' && !!target.closest('.fog-edge-menu')
+      const esc = e.key === 'Escape'
+      const closesFogEdge = esc && !!target.closest('.fog-edge-menu')
+      const inDrawer = esc ? target.closest<HTMLElement>('.library-drawer, .notes-drawer') : null
       // The confirm dialog keeps every key: Ctrl+Space, J or L must not open something over a question.
       if (askingRef.current) return
+      // One press, one thing: something inside a drawer (a completion list, a table cell) took this Esc, or it is held.
+      if (esc && (e.defaultPrevented || e.repeat)) return
       // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
         e.preventDefault()
@@ -735,7 +787,7 @@ export function App() {
         return
       }
       // A contenteditable is the Notes editor (CodeMirror), which keeps its keys.
-      if (target.closest('input, textarea, select, [contenteditable="true"]') && !undoOnSlider && !closesFogEdge) return
+      if (target.closest('input, textarea, select, [contenteditable="true"]') && !undoOnSlider && !closesFogEdge && !inDrawer) return
       // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
       if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
@@ -747,15 +799,32 @@ export function App() {
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         projectUndo('redo')
-      } else if (e.key === 'Escape' && fogEdgeOpenRef.current && m?.map) {
+      } else if (esc && fogEdgeOpenRef.current && m?.map) {
         // Here, not in the menu, so dialogs over it and text fields get their Esc first.
         setFogEdgeOpen(false)
-      } else if (e.key === 'Escape') {
+      } else if (esc) {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
-        const drawingPath = toolRef.current === 'path' && !!viewRef.current?.hasWorkInProgress()
+        const busy = !!viewRef.current?.hasWorkInProgress()
+        const drawingPath = toolRef.current === 'path' && busy
+        const placing = toolRef.current === 'token' || toolRef.current === 'area'
+        // Inside a drawer Esc is about the drawer, unless the DM is placing something picked in it or mid-drag on the Map.
+        if (inDrawer && !busy && !placing) {
+          // A search field with text in it is cleared first, by the browser.
+          if (target.matches('input[type=search]') && (target as HTMLInputElement).value) return
+          if (!closeLinkPreview(inDrawer) && drawerRef.current) void toggleDrawer(drawerRef.current)
+          return
+        }
+        // Placing a Spell found in the Spell search keeps the search, and the next Esc closes the drawer.
+        if (inDrawer) {
+          e.preventDefault()
+          inDrawer.focus()
+        }
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
+        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!drawerRef.current)
+        if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })
+        if (closes === 'drawer' && drawerRef.current) void toggleDrawer(drawerRef.current)
         setTool(after.tool)
         setCalibrationPoints([])
         setSelection(after.selection)
@@ -775,10 +844,6 @@ export function App() {
         send()
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && toolRef.current === 'pieces' && selectionRef.current.mapPieceId) {
         dispatch({ type: 'removeMapPiece', mapPieceId: selectionRef.current.mapPieceId })
-      } else if (e.key.toLowerCase() === 'r' && !ctrl && !e.altKey && toolRef.current === 'pieces' && selectionRef.current.mapPieceId && m?.map) {
-        // This R branch comes before the Effect Marker one below; that is safe because a Selection never holds both.
-        const piece = m.map.pieces.find((p) => p.id === selectionRef.current.mapPieceId)
-        if (piece) dispatch({ type: 'turnMapPiece', mapPieceId: piece.id, rotation: turnedBy(piece.rotation, e.shiftKey ? -90 : 90) })
       } else if (e.key === 'Backspace' && viewRef.current?.takeBack()) {
         // A Polygon being drawn takes Backspace for its last corner, so the selected Effect Marker is kept.
         e.preventDefault()
@@ -786,6 +851,10 @@ export function App() {
         dispatch({ type: 'removeToken', tokenId: selectionRef.current.tokenId })
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {
         dispatch({ type: 'removeEffectMarker', markerId: selectionRef.current.markerId })
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.ruler) {
+        // A drag of it ends first, or its next move would bring the Ruler back.
+        viewRef.current?.cancelDraft()
+        dispatch({ type: 'clearRuler' })
       } else if (arrow && m) {
         e.preventDefault()
         if (arrow.kind === 'playerViewport') {
@@ -793,9 +862,6 @@ export function App() {
           dispatch({ type: 'movePlayerViewport', topLeft: fromSquares({ col: square.col + arrow.by.col, row: square.row + arrow.by.row }, m.calibration) })
         } else if (arrow.kind === 'selection') dispatch({ ...arrow.command, run: nudgeRunRef.current })
         else viewRef.current?.panBySquares(arrow.by)
-      } else if (e.key.toLowerCase() === 'r' && selectionRef.current.markerId && m) {
-        const marker = m.effectMarkers.find((x) => x.id === selectionRef.current.markerId)
-        if (marker) dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { rotation: marker.rotation + (e.shiftKey ? -15 : 15) } })
       } else if ((e.key === '[' || e.key === ']') && !ctrl && !e.altKey && isFogTool(toolRef.current)) {
         setFogBrushFt((ft) => steppedFogBrush(ft, e.key === '[' ? -1 : 1))
       } else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !ctrl && !e.altKey && m?.map) {
@@ -853,7 +919,6 @@ export function App() {
   useEffect(() => {
     if (savedNotesPane) setNotesPane(JSON.parse(savedNotesPane) as NotesPane)
   }, [savedNotesPane])
-  const notesDocked = drawer === 'notes' && !notesPane.floating
   // Follow the width the Map and a docked detail window share, and the Map's right-hand column's (a pill is narrower).
   useEffect(() => {
     const area = mapAreaRef.current
@@ -963,7 +1028,7 @@ export function App() {
           </>
         )}
         <div className="map-area" ref={mapAreaRef}>
-          <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} />
+          <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} onSetUp={(mapId, tool) => void setUpMap(mapId, tool)} />
           {/* The Detail window and the Map side by side; a floating Detail window floats over this row. */}
           <div className="map-row">
           {detail && model && (
@@ -1053,7 +1118,7 @@ export function App() {
           </aside>
           {libraryOpen && (
               <LibraryDrawer
-                onClose={() => setDrawer(null)}
+                onClose={() => void toggleDrawer('library')}
                 tab={libraryTab}
                 onTabChange={setLibraryTab}
                 filters={libraryFilters}
@@ -1065,7 +1130,9 @@ export function App() {
                 onPlaceSpell={placeSpell}
                 dispatch={dispatch}
                 fiveEIcons={model?.fiveEIcons ?? {}}
+                damageTypeTextures={model?.markerTextures.damageTypes ?? {}}
                 onLibraryChange={libraryChanged}
+                onDirtyChange={setLibraryUnsaved}
                 onPlace={(s) => void placeFromLibrary(s)}
                 placingId={placing?.statBlock.id ?? null}
                 reveal={revealed}

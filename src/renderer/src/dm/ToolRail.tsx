@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CircleQuestionMark, CloudFog, Footprints, Images, Crosshair, MapPin, MousePointer2, Pentagon, Radio, Ruler, Scan, Shapes, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { CircleQuestionMark, CloudFog, Footprints, Grid3x3, Images, Crosshair, MapPin, MousePointer2, Pentagon, Radio, Ruler, Scan, Shapes, Square, VectorSquare, type LucideIcon } from 'lucide-react'
 import { isFogTool, isMarkerTool, MARKER_ICONS, MARKER_NAMES, nameWithShortcut, RAIL_GROUPS, type Tool, type ToolInfo } from './tools/rail'
 import { RailMenu } from './RailMenu'
 
@@ -8,13 +8,15 @@ const ICONS: Record<Tool, LucideIcon> = {
   viewport: Scan,
   path: Footprints,
   ping: Radio,
+  ruler: Ruler,
   polygon: Pentagon,
   rectangle: Square,
   corners: VectorSquare,
   fogRectangle: CloudFog,
   fogBrush: CloudFog,
+  // Not on the rail: setting up a Map starts from its Map tab's menu.
   pieces: Images,
-  calibrate: Ruler,
+  calibrate: Grid3x3,
   // Not on the rail: placing Tokens starts from the Library.
   token: MapPin,
   // Not on the rail: placing an area starts from a Token's Stat Block.
@@ -67,7 +69,7 @@ export function ToolRail({ tool, onPick, helpOpen, onHelp, children }: { tool: T
   return (
     <nav className="rail" aria-label="Tools">
       {RAIL_GROUPS.map((group, i) => (
-        <div key={i} className={`rail-group${i === RAIL_GROUPS.length - 1 ? ' bottom' : ''}`}>
+        <div key={i} className="rail-group">
           {isMarkerTool(group[0].tool) ? (
             <EffectMarkerMenu group={group} tool={tool} onPick={onPick} />
           ) : (
@@ -91,7 +93,7 @@ export function ToolRail({ tool, onPick, helpOpen, onHelp, children }: { tool: T
           )}
         </div>
       ))}
-      <div className="rail-group">{children}</div>
+      <div className="rail-group bottom">{children}</div>
       <div className="rail-group">
         <button className={`icon${helpOpen ? ' active' : ''}`} aria-label="Help" aria-pressed={helpOpen} title={`Help (?)\nEvery shortcut and mouse control on the DM Screen`} onClick={onHelp}>
           <CircleQuestionMark size={20} />

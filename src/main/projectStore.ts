@@ -71,10 +71,12 @@ export interface Settings {
   lastNotesFolder: string | null
   /** Whether the Notes drawer is docked or floating, and where it floats (#299). */
   notesPane: NotesPane
+  /** Whether Effect Markers animate, on both screens (#285). */
+  animations: boolean
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: DEFAULT_NOTES_PANE }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: DEFAULT_NOTES_PANE, animations: true }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -95,6 +97,7 @@ export function readSettings(path: string): Settings {
     checkForUpdates: saved.checkForUpdates !== false,
     lastNotesFolder: typeof saved.lastNotesFolder === 'string' && saved.lastNotesFolder ? saved.lastNotesFolder : null,
     notesPane: usableNotesPane(saved.notesPane),
+    animations: saved.animations !== false,
   }
 }
 

@@ -2,7 +2,7 @@
 import { isMarkerChange, normaliseRotation } from '../effectMarkers'
 import { finitePoint } from '../geometry'
 import { snapToHalfSquare } from '../grid'
-import type { Command, CommandResult, EffectDuration, EffectKind, EffectMarkerChanges, EffectMarkerExpiry, InProgressEffectMarker } from '../types'
+import type { Command, CommandResult, EffectDuration, EffectMarkerChanges, EffectMarkerExpiry, EffectMarkerInput, InProgressEffectMarker } from '../types'
 import { combatantOfToken, concentrateOn, turnBoundary } from './combat'
 import { type EffectMarker, mapOfMarker, type SessionContext } from './state'
 
@@ -23,7 +23,7 @@ export type MarkerCommand = Extract<
 export function applyMarkers(ctx: SessionContext, command: MarkerCommand): CommandResult {
   switch (command.type) {
     case 'addEffectMarker': {
-      const marker = newMarker(command.marker.kind)
+      const marker = newMarker(command.marker)
       applyMarkerChanges(ctx, marker, command.marker)
       // Only a marker that can be placed uses up an id.
       marker.id = ctx.drag.reservedId ?? ctx.newId('marker')
@@ -55,9 +55,9 @@ export function markerById(ctx: SessionContext, id: string): EffectMarker {
   return marker
 }
 
-/** A marker with every field at its default and no id yet; the caller gives it one once it is valid. */
-function newMarker(kind: EffectKind): EffectMarker {
-  return { id: '', kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false }
+/** A marker of this kind, Spell and damage type, every other field at its default and no id yet; the caller gives it one once it is valid. */
+function newMarker({ kind, spellId, damageType }: EffectMarkerInput): EffectMarker {
+  return { id: '', kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false, ...(spellId ? { spellId } : {}), ...(damageType ? { damageType } : {}) }
 }
 
 function applyMarkerChanges(ctx: SessionContext, marker: EffectMarker, changes: EffectMarkerChanges) {
@@ -104,7 +104,7 @@ function resolveInProgress(ctx: SessionContext, inProgress: InProgressEffectMark
     applyMarkerChanges(ctx, marker, changes)
     return marker
   }
-  const marker = newMarker(inProgress.marker.kind)
+  const marker = newMarker(inProgress.marker)
   applyMarkerChanges(ctx, marker, inProgress.marker)
   ctx.drag.reservedId ??= ctx.newId('marker')
   marker.id = ctx.drag.reservedId

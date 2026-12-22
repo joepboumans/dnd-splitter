@@ -4,6 +4,7 @@ import { searchLairActions, type LairActions } from '../../../core/libraryLairAc
 import type { Dispatch, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
+import { useDirty } from './dialogs'
 import { EditorField } from './StatBlockEditor'
 
 type Action = LairActions['actions'][number]
@@ -21,6 +22,7 @@ export function LibraryLairActionsTab({
   dispatch,
   onChanged,
   onError,
+  onDirtyChange,
 }: {
   library: LibraryView
   /** Lair Actions a Library reference opened (#327), selected and scrolled to; a new object each time. */
@@ -28,6 +30,7 @@ export function LibraryLairActionsTab({
   dispatch: Dispatch
   onChanged: (library: LibraryView) => void
   onError: (error: string) => void
+  onDirtyChange: (dirty: boolean) => void
 }) {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -62,6 +65,7 @@ export function LibraryLairActionsTab({
           onChanged(changed)
         }}
         onCancel={() => setEditing(null)}
+        onDirtyChange={onDirtyChange}
       />
     )
   }
@@ -156,7 +160,7 @@ export function LairActionsEditor({ entry, onSaved, onCancel, onDirtyChange }: {
   const [actions, setActions] = useState<Action[]>(entry?.actions ?? [{ name: '', text: '' }])
   const [started] = useState(() => JSON.stringify({ name, actions }))
   const dirty = JSON.stringify({ name, actions }) !== started
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
+  useDirty(dirty, onDirtyChange)
   const [saveError, setSaveError] = useState<string | null>(null)
   const problem = !name.trim() ? 'Needs a name' : actions.some((a) => !a.name.trim()) ? 'Each action needs a name' : null
   const setAction = (i: number, patch: Partial<Action>) => setActions((list) => list.map((a, j) => (j === i ? { ...a, ...patch } : a)))

@@ -12,11 +12,13 @@ import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
 import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
+import { setUploadedTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
+import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
 import { emptySelection, type Selection } from './selectTool'
 import type { PlacingEffect } from './placeEffect'
-import { createTool, markersAsDragged, pastDragThreshold, pingAt, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
+import { createTool, markersAsDragged, pastDragThreshold, pingAt, run, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import { FOG_BRUSH_FT } from './tools/fog'
 import type { Tool } from './tools/rail'
 import { keepViewInPlace, type CanvasOrigin } from './stableView'
@@ -70,6 +72,7 @@ export class MapView {
   private highlightRegions = new Map<string, InverseRegion>()
   private markers = new Container()
   private tokens = new TokenLayer()
+  private ruler = new RulerLayer()
   private pings = new PingLayer()
   private viewportG = new Graphics()
   private viewportLabel = new Text({ text: 'Player Viewport', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
@@ -111,6 +114,10 @@ export class MapView {
   private canvasOrigin: CanvasOrigin | null = null
   /** What `drawMarkerLayer` last drew, so pointer moves that change nothing do not rebuild it. */
   private drawnMarkersKey: string | null = null
+  /** Whether Effect Markers animate (#285). */
+  private animations = true
+  /** What `drawMarkers` last returned: an Effect Marker is growing in, or its upload being read (#285, #286). */
+  private markersUnsettled = false
   /** Removes the window and document listeners `init` adds. */
   private readonly listeners = new AbortController()
   /** Told after each pan, zoom or host resize, for what is drawn in HTML over the Map. */
@@ -118,6 +125,8 @@ export class MapView {
   private readonly toolContext: ToolContext
   /** The movement readout above a Token (ADR-0026): HTML over the canvas, so it reads crisply at any zoom. */
   private readonly readout = document.createElement('div')
+  /** The ✕ by the selected Ruler's distance. */
+  private readonly rulerRemove = document.createElement('button')
 
   constructor(
     private readonly host: HTMLElement,
@@ -164,6 +173,14 @@ export class MapView {
     this.readout.setAttribute('aria-label', 'Movement')
     this.readout.hidden = true
     this.host.appendChild(this.readout)
+    this.rulerRemove.className = 'ruler-remove'
+    this.rulerRemove.textContent = '✕'
+    this.rulerRemove.title = 'Remove the Ruler (Delete)'
+    this.rulerRemove.setAttribute('aria-label', 'Remove the Ruler')
+    this.rulerRemove.hidden = true
+    this.rulerRemove.addEventListener('click', () => void run(this.toolContext, { type: 'clearRuler' }))
+    this.rulerRemove.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
+    this.host.appendChild(this.rulerRemove)
     // The host also changes size without the window resizing: the Combat Tracker or a docked detail window opens or
     // closes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.
     this.canvasOrigin = this.hostOrigin()
@@ -172,10 +189,10 @@ export class MapView {
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.viewportLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
-    // clear of Fog, so those Tokens show above the markers; then Pings, and the DM's outlines and previews on top.
+    // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.
     const tokensClearOfFog = this.fog.clearOf(this.tokens.discs)
     this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.pings.view, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -197,6 +214,7 @@ export class MapView {
     this.app.ticker.add((t) => {
       this.fog.tick(t.deltaMS)
       this.tokens.tick(t.deltaMS)
+      if (this.markersUnsettled) this.drawMarkerLayer(true)
       // One more frame after the last Ping ends clears it away.
       if (this.pings.running(Date.now()) || window.__dmPingsDrawn?.length) this.drawPings()
     })
@@ -210,6 +228,7 @@ export class MapView {
     this.resizeObserver?.disconnect()
     this.listeners.abort()
     this.readout.remove()
+    this.rulerRemove.remove()
     this.tool.cancel()
     this.destroyed = true
     for (const region of this.highlightRegions.values()) region.destroy()
@@ -293,6 +312,7 @@ export class MapView {
   /** What the Place Area tool places; null when nothing is picked. */
   setPlacingEffect(placing: PlacingEffect | null) {
     this.placingEffect = placing
+    this.drawMarkerLayer()
     this.drawOverlays()
   }
 
@@ -305,6 +325,12 @@ export class MapView {
   private drawFogEdge() {
     const edge = this.fogEdgePreview ?? this.model?.fogEdge
     if (this.ready && edge) this.fog.setFogEdge(edge)
+  }
+
+  /** Whether Effect Markers grow in and have a Marker Texture (#285). */
+  setAnimations(on: boolean) {
+    this.animations = on
+    this.drawMarkerLayer(true)
   }
 
   setSelection(selection: Selection) {
@@ -465,7 +491,7 @@ export class MapView {
     }
   }
 
-  /** The DM Screen's Effect Markers, with the one being moved or resized drawn as it would be if released now. */
+  /** The DM Screen's Effect Markers, with the one being moved, resized or newly placed drawn as it would be if released now. */
   private drawMarkerLayer(force = false) {
     if (!this.ready || !this.model) return
     const dragged = this.model.map ? (this.tool.draggedMarker?.() ?? null) : null
@@ -473,7 +499,8 @@ export class MapView {
     if (!force && key === this.drawnMarkersKey) return
     this.drawnMarkersKey = key
     const pps = this.model.calibration.pixelsPerSquare
-    drawMarkers(this.markers, markersAsDragged(this.model.effectMarkers, dragged, pps), pps, { selectedId: this.selection.markerId, dm: true })
+    setUploadedTextures(this.model.markerTextures)
+    this.markersUnsettled = drawMarkers(this.markers, markersAsDragged(this.model.effectMarkers, dragged, pps), pps, { animations: this.animations, selectedId: this.selection.markerId, dm: true })
   }
 
   /** Takes in what the DM can see now and the Player Viewport, so the Backdrop reaches as far as the eye. */
@@ -562,8 +589,23 @@ export class MapView {
       ? `Player Viewport · ${zoomLabel(viewport.zoom)}, not Table Scale · top of glass = thick edge`
       : `Player Viewport · top of glass = thick edge`
 
+    this.drawRuler()
     this.drawPreview(px)
     this.drawReadout()
+  }
+
+  /** The Ruler, as dragged while it is; selected in the Select tool and at rest, with a ✕ by its distance. */
+  private drawRuler() {
+    const model = this.model!
+    const dragged = model.map ? (this.tool.draggedRuler?.() ?? null) : null
+    this.ruler.draw(dragged ?? (model.map ? model.ruler : null), model.calibration.pixelsPerSquare)
+    const beside = this.ruler.besideLabel
+    this.rulerRemove.hidden = !beside || !this.selection.ruler || this.toolId !== 'select' || !!dragged
+    if (!beside) return
+    const { x, y } = this.world.toGlobal(beside.at)
+    this.rulerRemove.style.left = `${x}px`
+    this.rulerRemove.style.top = `${y}px`
+    this.rulerRemove.dataset.side = beside.side
   }
 
   /**
@@ -619,7 +661,6 @@ export class MapView {
         d.moveTo(first.x, first.y)
         for (const p of rest) d.lineTo(p.x, p.y)
       }
-      if (line.fill) d.fill({ color: colour, alpha: 0.2 })
       d.stroke({ color: colour, width: 2 * px })
     }
     for (const { at, radius, style } of preview.dots) {
@@ -671,6 +712,9 @@ export class MapView {
     if (!this.model?.map) return
     const input = this.input(e)
     this.lastInput = input
+    // With one mouse button down, another going down or up arrives as a move that names it.
+    if (this.held && e.button === 2 && e.buttons & 2) this.tool.turnDragged?.()
+    if (this.held && e.button === 0 && !(e.buttons & 1)) return this.onPointerUp(e)
     const pan = this.pan
     if (pan) {
       const dx = input.screen.x - pan.startScreen.x
@@ -707,6 +751,7 @@ export class MapView {
     if (!this.model?.map || !this.lastInput || this.lastInput.shift === shift) return
     this.lastInput = { ...this.lastInput, shift }
     this.tool.move(this.lastInput)
+    this.drawMarkerLayer()
     this.drawOverlays()
   }
 

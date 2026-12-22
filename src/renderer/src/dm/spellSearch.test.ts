@@ -3,7 +3,8 @@ import { areaEffectOfSpell, damageColour, spellCatalogue } from '../../../core/a
 import type { CombatantView, CombatView } from '../../../core/types'
 import { emptySelection, selectMarker, selectPc, selectToken } from './selectTool'
 import type { Spell } from '../../../core/library'
-import { pickSpell, recentSpellCommand, spellCaster, spellSummary, afterEscape } from './spellSearch'
+import { afterEscape } from './escape'
+import { pickSpell, recentSpellCommand, spellCaster, spellSummary } from './spellSearch'
 
 const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantView => ({
   id,
@@ -68,7 +69,7 @@ describe('placing a Spell from the Spell search', () => {
 
   it('places the Spell as an area from the caster, remembering the Effect Marker tool it came from', () => {
     expect(pickSpell(burningHands, 'token-mage', 'cone')).toEqual({
-      effect: { label: 'Burning Hands', kind: 'cone', sizeFt: 15, colour: damageColour('fire'), damageType: 'fire', durationRounds: null },
+      effect: { label: 'Burning Hands', kind: 'cone', sizeFt: 15, colour: damageColour('fire'), damageType: 'fire', spellId: burningHands.id, durationRounds: null },
       casterTokenId: 'token-mage',
       spell: { name: 'Burning Hands', returnTo: 'cone' },
     })
@@ -103,25 +104,5 @@ describe('a Spell search result', () => {
   it("gives a line's length and width, 5 ft when left out", () => {
     expect(spellSummary(spell('line', 100))).toBe('Line · 100 × 5 ft')
     expect(spellSummary(spell('line', 60, 10))).toBe('Line · 60 × 10 ft')
-  })
-})
-
-describe('Esc', () => {
-  const fireball = spellCatalogue().find((s) => s.name === 'Fireball')!
-  const caster = selectToken('token-mage')
-
-  it('goes back to the Effect Marker tool while placing a Spell picked in the Spell search, keeping the caster selected', () => {
-    expect(afterEscape('area', pickSpell(fireball, 'token-mage', 'cube'), caster)).toEqual({ tool: 'cube', selection: caster })
-  })
-
-  it('goes to Select and clears the selection while placing an area from a Stat Block', () => {
-    expect(afterEscape('area', { effect: areaEffectOfSpell(fireball), casterTokenId: null }, caster)).toEqual({ tool: 'select', selection: emptySelection })
-  })
-
-  it('leaves an Effect Marker tool, Place Token or the Ping tool for Select, keeps any other tool, and clears the selection', () => {
-    expect(afterEscape('sphere', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
-    expect(afterEscape('ping', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
-    expect(afterEscape('token', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
-    expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
   })
 })

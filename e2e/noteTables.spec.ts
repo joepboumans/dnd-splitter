@@ -50,9 +50,18 @@ test('tables are edited in their cells: typing, Tab, Ctrl+Enter, undo, [[, Bold 
       await dm.keyboard.press('Control+b')
       await expect(cell('Header, column 1')).toHaveValue('**Item**')
 
+      // Esc closes the right-click menu and reaches nothing else, so a Path, a selection or the Ruler stays.
+      await dm.evaluate(() => window.addEventListener('keydown', (e) => e.key === 'Escape' && document.body.classList.add('esc-got-through')))
+      const menu = dm.getByRole('menu', { name: 'Table' })
+      await cell('Header, column 2').click({ button: 'right' })
+      await expect(menu).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+      await expect(dm.locator('body')).not.toHaveClass(/esc-got-through/)
+
       // Right-click, Delete column.
       await cell('Header, column 2').click({ button: 'right' })
-      await dm.getByRole('menu', { name: 'Table' }).getByRole('menuitem', { name: 'Delete column' }).click()
+      await menu.getByRole('menuitem', { name: 'Delete column' }).click()
       await expect(cell('Header, column 2')).toHaveCount(0)
 
       await dm.keyboard.press('Control+s')

@@ -5,6 +5,7 @@
 
 import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect } from './areaEffects'
 import { templateProblem } from './templatePlaceholders'
+import { readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
 import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
 import type { CustomCondition } from './conditions'
@@ -92,6 +93,8 @@ export interface Spell extends FeatureEffect {
   source?: string
   /** Whether it needs Concentration; unset means no. */
   concentration?: boolean
+  /** Its own Marker Texture (#286); unset for its damage type's. */
+  texture?: MarkerTexture
 }
 
 export interface LibraryEntryError {
@@ -296,6 +299,7 @@ function readSpell(entry: unknown): Spell | string {
   if (concentration !== undefined && typeof concentration !== 'boolean') return '"concentration" must be true or false'
   const effect = readEffect(entry)
   if (typeof effect === 'string') return effect
+  const texture = readMarkerTexture(entry.texture)
   return {
     id,
     name,
@@ -303,6 +307,7 @@ function readSpell(entry: unknown): Spell | string {
     ...(text !== undefined ? { text } : {}),
     ...(source !== undefined ? { source } : {}),
     ...(concentration !== undefined ? { concentration } : {}),
+    ...(texture ? { texture } : {}),
   }
 }
 
@@ -946,7 +951,7 @@ export function deleteStatBlock(json: string, id: string): string {
 // nothing is written. Two Library Spells share a name (ignoring case) only when their sources differ (#124), so the
 // Spell search can tell them apart by source.
 
-const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'text', 'source', 'concentration']
+const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'text', 'source', 'concentration', 'texture']
 
 /** Checks one Spell the way loading does: the Spell as the app reads it, or what is wrong with it. */
 export function validateSpell(entry: unknown): Spell | string {
@@ -1025,12 +1030,12 @@ function srdDuration(duration: string): string {
 
 /**
  * The text two Spells share exactly when they are the same Spell under the same-name rule (ADR-0028): every field but
- * `id` and `source`, the name ignoring case, with a Line's missing width as 5, a missing duration as instantaneous and
- * a missing concentration as false. `areaOnly` compares just what the built-in SRD 5.1 table holds, leaving out the
+ * `id`, `source` and `texture` (which no imported file holds), the name ignoring case, with a Line's missing width as 5,
+ * a missing duration as instantaneous and a missing concentration as false. `areaOnly` compares just what the built-in SRD 5.1 table holds, leaving out the
  * text and comparing the duration by `srdDuration`, as other books word it differently.
  */
 function comparableSpell(spell: Spell, areaOnly = false): string {
-  const { id: _id, source: _source, text, ...fields } = spell
+  const { id: _id, source: _source, texture: _texture, text, ...fields } = spell
   const duration = spell.duration ?? 'Instantaneous'
   return canonicalJson({
     ...fields,

@@ -14,11 +14,12 @@ import { rowDragOn } from './rowDrag'
 import { saveStatusText } from './saveStatus'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
-/** Esc closes what is open, without also reaching the DM Screen's own shortcuts. */
-export function useEscape(onClose: () => void) {
+/** Esc closes what is open (`open` false: nothing is yet), without also reaching the DM Screen's own shortcuts. */
+export function useEscape(onClose: () => void, open = true) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
+    if (!open) return
     // Capture phase, so it runs before the shortcuts. During a row drag (ADR-0018) Esc cancels the drag instead.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || rowDragOn()) return
@@ -27,7 +28,7 @@ export function useEscape(onClose: () => void) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
+  }, [open])
 }
 
 /** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
@@ -57,6 +58,14 @@ export async function leaveUnsaved(ask: Ask, question: string, save?: () => Prom
   if (!save) return !!(await ask(question, 'Leave without saving'))
   const answer = await ask(question, 'Save', 'Leave without saving', true)
   return answer === 'other' || (answer === true && save())
+}
+
+/** Tells whoever holds an editor whether its draft has unsaved edits; once it closes it has none. */
+export function useDirty(dirty: boolean, onDirtyChange: ((dirty: boolean) => void) | undefined) {
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
 }
 
 /** The DM Screen's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
@@ -401,6 +410,17 @@ export function PlayerScreenDialog({
         onInput={setIconSize}
         onCommit={setIconSize}
       />
+      <div className="field">
+        <span>Effect Markers</span>
+        <button
+          className="toggle"
+          aria-pressed={status?.animations ?? true}
+          title="Effect Markers grow in when placed, and their outline moves like their damage: fire flickers, lightning jumps. Both screens follow at once, without Send."
+          onClick={() => void api.setAnimations(!(status?.animations ?? true))}
+        >
+          Animations
+        </button>
+      </div>
       <div className="field">
         <span>Grid</span>
         {(

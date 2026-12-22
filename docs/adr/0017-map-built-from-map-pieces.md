@@ -2,6 +2,9 @@
 
 _Amends ADR-0005 (the Project file holds every Map Piece's image) and ADR-0006 (Map Pieces change only on Send)._
 
+_Amended by [#345](https://github.com/joepboumans/dnd-splitter/issues/345): Map Pieces and Calibrate are setup, so they
+are off the Tool Rail and have no key; both open from the ▾ menu on a Map's tab. A right-click turns a Map Piece, not R._
+
 A battlemap often comes as several exports, such as a town and a building interior, or two halves of a dungeon made
 at different grid sizes. A Map is now made of one or more Map Pieces. Each Map Piece keeps its own Calibration, read
 from its `.dd2vtt` or set by the DM, and the app scales it so its Squares match the one shared Grid. The DM places a
@@ -46,7 +49,8 @@ Table Scale and the Grid stay exact and lining up two exports is one drag.
 - Turning a Map Piece keeps its middle in place, to whole Squares.
 - Map Pieces added, moved, turned, reordered or removed count as one Unsent Change; a Map Piece's Calibration counts as
   calibration. A Map keeps at least one Map Piece.
-- The DM works on Map Pieces with a Map Pieces tool (I): click to select, drag to move, R to turn, Delete to remove;
+- The DM works on Map Pieces with the Map Pieces tool: click to select, drag to move, right-click to turn 90° clockwise
+  (during a drag too, one undo step with the move), Delete to remove;
   its panel has Add Map Piece, Bring to front and Send to back. Add Map Piece is also in the File dialog.
 - Gaps inside the Map edge are filled with the Backdrop colour under the Map Pieces, so the Grid and Fog draw over them
   as over any part of the Map.

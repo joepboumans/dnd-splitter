@@ -1,4 +1,3 @@
-import { EditorView, closeHoverTooltips, hasHoverTooltips } from '@codemirror/view'
 import { ArrowLeft, ArrowRight, GripHorizontal, PanelRight, Pencil, Save, X } from 'lucide-react'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
 import { spellCatalogue } from '../../../core/areaEffects'
@@ -18,6 +17,7 @@ import { leaveUnsaved, type Ask } from './dialogs'
 import { back, currentNote, forward, openInHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
 import { closeNoteWindow, focusNoteWindow, openNoteWindow, stepNoteWindow, type LibraryItem, type NoteWindow, type NoteTarget } from './noteWindowList'
+import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
@@ -202,10 +202,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
         if (e.key !== 'Escape' || e.defaultPrevented) return
         e.stopPropagation()
-        const editor = box.current?.querySelector<HTMLElement>('.cm-editor')
-        const view = editor && EditorView.findFromDOM(editor)
-        if (view && hasHoverTooltips(view.state)) view.dispatch({ effects: closeHoverTooltips })
-        else void close()
+        if (!closeLinkPreview(e.currentTarget)) void close()
       }}
       {...historyInput}
     >

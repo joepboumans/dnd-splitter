@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-21 411320d
+status: verified: 2026-12-22 3b2d4e4
 title: Player Screen
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -10,14 +10,14 @@ description: "The display-only window the players see."
 
 # Player Screen
 
-The display-only window the players see: the Shown Map as last Sent, under Fog, plus live Effect Markers, Pings,
+The display-only window the players see: the Shown Map as last Sent, under Fog, plus live Effect Markers, Pings, the Ruler,
 Handouts and the Turn Order Strip (`src/renderer/src/player/main.ts`, loaded from `player.html`).
 
 ## Why this shape
 
 Players must never see something the DM has not chosen to show. So it draws only `playerModel()`, built from the
-last Send (`SentState`), not from the DM's working state; a null model keeps it black. Effect Markers, combat and
-Pings are the exception: live by design (ADR-0008, ADR-0013).
+last Send (`SentState`), not from the DM's working state; a null model keeps it black. Effect Markers, combat,
+Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 
 ## Shape
 
@@ -26,8 +26,8 @@ Pings are the exception: live by design (ADR-0008, ADR-0013).
   `src/renderer/src/player/`.
 - `PlayerScreenModel` is the whole contract.
 
-Citations: `src/renderer/src/player/main.ts:153`; `src/core/types.ts:824`; `src/core/session/index.ts:1167`;
-`src/core/session/state.ts:218`.
+Citations: `src/renderer/src/player/main.ts:161`; `src/core/types.ts:861`; `src/core/session/index.ts:1224`;
+`src/core/session/state.ts:223`.
 
 ## Connected to
 
