@@ -155,6 +155,12 @@ _Avoid_: Highlight, flash, beacon
 The route the DM plans for a Token, waypoint by waypoint, measured in feet with every second diagonal Square counting 10 ft. On the next Send, players see the Token travel along it (ADR-0026).
 _Avoid_: Route, trail, movement line
 
+**Ruler**:
+A straight line the DM drags over the Map to measure the distance between two Squares in feet, with every second
+diagonal Square counting 10 ft, as for a Path. It shows on both screens at once, without Send and over Fog, stays until
+the DM takes it off or measures again, and is never saved.
+_Avoid_: Measure tool, measuring tape, distance line
+
 **Stack picker**:
 The small list that opens on the DM Screen to choose which thing a click meant: when a click lands on more than one Token, or on more than one Effect Marker where it picks markers (an Alt+click, or a click with no Token under it). A click on one Token over Effect Markers selects the Token. It lists every Token and Effect Marker under the click: Tokens first on a plain click, Effect Markers first on an Alt+click.
 _Avoid_: Menu, popup, chooser
