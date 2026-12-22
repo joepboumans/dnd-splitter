@@ -498,7 +498,7 @@ export interface EffectMarkerView {
   expiry?: EffectMarkerExpiry
   /** The wall-clock time in ms (`Date.now()`) it was placed, for it to grow in; unset for one the Project was opened with. */
   placedAt?: number
-  /** A new one still being aimed or dragged out: both screens draw the neutral placer instead of its own look (ADR-0008). */
+  /** A new one still being aimed or dragged out: both screens draw the blue placer instead of its own look (ADR-0008). */
   placer?: true
   /** What picks its Marker Texture: see `EffectMarkerInput.spellId`. */
   spellId?: string

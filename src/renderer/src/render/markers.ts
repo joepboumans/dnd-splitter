@@ -1,20 +1,21 @@
 import { Container, Graphics, Text } from 'pixi.js'
 import { growthOf, grownMarker } from '../../../core/effectMarkers'
-import type { EffectMarkerView, Point } from '../../../core/types'
-import { dashSegments } from './geometry'
+import type { EffectMarkerView } from '../../../core/types'
 import { markerTextureBand } from './markerTextures'
+import { drawPlacer } from './placer'
 
 /**
  * Draws Effect Markers in Map pixels: translucent fill, solid edge, a clear Origin dot and an optional label. With
  * `animations`, one just placed is drawn as far as it has grown, and its Marker Texture, if any, replaces the edge
- * (#285). A placer has none of that, only its own neutral look (ADR-0008). Returns whether any is still growing, or its upload being read (#286), and so has to be drawn again next frame.
+ * (#285). A placer has none of that, only its own look (ADR-0008). Returns whether any is still growing, or its upload
+ * being read (#286), and so has to be drawn again next frame.
  */
 export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixelsPerSquare: number, opts: { animations: boolean; selectedId?: string | null; dm?: boolean }): boolean {
   for (const child of layer.removeChildren()) child.destroy({ children: true })
   let again = false
   for (const full of markers) {
     if (full.placer) {
-      layer.addChild(placerShape(full, pixelsPerSquare))
+      drawPlacer(layer, full, pixelsPerSquare, opts.animations)
       drawLabel(layer, full, pixelsPerSquare)
       continue
     }
@@ -47,23 +48,6 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
     drawLabel(layer, marker, pixelsPerSquare)
   }
   return again
-}
-
-/** A placer: a dashed white outline on a dark one, so it reads on light Maps too, a faint white fill and a white Origin dot. */
-function placerShape(marker: EffectMarkerView, pixelsPerSquare: number): Graphics {
-  const { origin, radiusPx = 0 } = marker
-  const outline: Point[] =
-    marker.kind === 'sphere'
-      ? Array.from({ length: 128 }, (_, i) => ({ x: origin.x + Math.cos((i / 64) * Math.PI) * radiusPx, y: origin.y + Math.sin((i / 64) * Math.PI) * radiusPx }))
-      : marker.outline
-  const width = Math.max(3, pixelsPerSquare * 0.05)
-  const g = new Graphics()
-  g.poly(outline.flatMap((p) => [p.x, p.y])).fill({ color: 0xffffff, alpha: 0.15 }).stroke({ color: 0x000000, width: width * 2, alpha: 0.65 })
-  g.beginPath()
-  for (const [a, b] of dashSegments(outline, pixelsPerSquare * 0.3, pixelsPerSquare * 0.2)) g.moveTo(a.x, a.y).lineTo(b.x, b.y)
-  g.stroke({ color: 0xffffff, width })
-  const r = pixelsPerSquare * 0.12
-  return g.beginPath().circle(origin.x, origin.y, r).fill({ color: 0xffffff }).stroke({ color: 0x000000, width: r * 0.45, alpha: 0.65 })
 }
 
 function drawLabel(layer: Container, marker: EffectMarkerView, pixelsPerSquare: number) {
