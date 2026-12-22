@@ -6,6 +6,7 @@ import { uploadFromDraft, type MarkerTextureUpload, type SheetDraft } from '../.
 import type { DmScreenModel } from '../../../core/types'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { useDirty } from './dialogs'
 import { MarkerTexturePreview, PickSheetButton, TextureSheetFields } from './TextureSheet'
 
 /**
@@ -16,14 +17,17 @@ export function LibraryTexturesTab({
   textures,
   onChanged,
   onError,
+  onDirtyChange,
 }: {
   /** The damage types' uploads, by the Library or the open Project. */
   textures: DmScreenModel['markerTextures']['damageTypes']
   onChanged: (library: LibraryView) => void
   /** Shows what went wrong; null takes it away again. */
   onError: (error: string | null) => void
+  onDirtyChange: (dirty: boolean) => void
 }) {
   const [picked, setPicked] = useState<{ type: DamageType; sheet: SheetDraft } | null>(null)
+  useDirty(picked !== null, onDirtyChange)
   const draft = picked && uploadFromDraft(picked.sheet)
 
   const save = async (damageType: DamageType, upload: MarkerTextureUpload | null) => {

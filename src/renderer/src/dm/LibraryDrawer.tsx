@@ -53,6 +53,7 @@ export function LibraryDrawer({
   damageTypeTextures,
   onPlace,
   onLibraryChange,
+  onDirtyChange,
   placingId,
   width,
   reveal,
@@ -76,6 +77,8 @@ export function LibraryDrawer({
   onFiltersChange: (filters: LibraryFilters) => void
   /** Each Library the drawer loads or changes, so Spells added, edited or deleted here are searched at once (ADR-0022). */
   onLibraryChange: (library: LibraryView) => void
+  /** Whether the editor open in the drawer has unsaved edits, which closing the drawer would lose. */
+  onDirtyChange: (dirty: boolean) => void
   onPlace: (statBlock: LibraryStatBlockView) => void
   placingId: string | null
   /** How wide the DM dragged the drawer (ADR-0014). */
@@ -183,6 +186,7 @@ export function LibraryDrawer({
             onLibraryChange={(changed) => show({ ok: true, library: changed })}
             onSaved={afterEdit}
             onCancel={() => setEditing(null)}
+            onDirtyChange={onDirtyChange}
           />
         </div>
       </aside>
@@ -240,16 +244,17 @@ export function LibraryDrawer({
             onPlace={onPlaceSpell}
             onChanged={(changed) => show({ ok: true, library: changed })}
             onError={setError}
+            onDirtyChange={onDirtyChange}
             reveal={reveal?.kind === 'Spell' ? reveal : null}
           />
         )}
         {library && !library.error && tab === 'lairActions' && (
-          <LibraryLairActionsTab library={library} reveal={reveal?.kind === 'Lair Actions' ? reveal : null} dispatch={dispatch} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
+          <LibraryLairActionsTab library={library} reveal={reveal?.kind === 'Lair Actions' ? reveal : null} dispatch={dispatch} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
         )}
         {library && !library.error && tab === 'conditions' && (
           <LibraryConditionsTab library={library} reveal={reveal?.kind === 'Condition' ? reveal : null} fiveEIcons={fiveEIcons} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
         )}
-        {library && !library.error && tab === 'textures' && <LibraryTexturesTab textures={damageTypeTextures} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />}
+        {library && !library.error && tab === 'textures' && <LibraryTexturesTab textures={damageTypeTextures} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />}
         {library && !library.error && tab === 'statBlocks' && (
           <>
             <input type="search" placeholder="Search by name or type" aria-label="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -304,7 +309,7 @@ export function LibraryDrawer({
               })}
             </ul>
             <LibraryTransfer onImported={(view) => show({ ok: true, library: view })} chosen={chosen} onChoose={setChosen} shownIds={statBlocks.map((s) => s.id)} />
-            <FeatureTemplatesSection library={library} onChanged={(changed) => show({ ok: true, library: changed })} />
+            <FeatureTemplatesSection library={library} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} />
           </>
         )}
         {library && tab === 'statBlocks' && library.entryErrors.length > 0 && (

@@ -60,6 +60,14 @@ export async function leaveUnsaved(ask: Ask, question: string, save?: () => Prom
   return answer === 'other' || (answer === true && save())
 }
 
+/** Tells whoever holds an editor whether its draft has unsaved edits; once it closes it has none. */
+export function useDirty(dirty: boolean, onDirtyChange: ((dirty: boolean) => void) | undefined) {
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
+}
+
 /** The DM Screen's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
 export const AskContext = createContext<Ask>(() => Promise.resolve(false))
 export const useAsk = () => useContext(AskContext)

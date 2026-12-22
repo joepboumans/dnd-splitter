@@ -92,6 +92,11 @@ export const MAP_SETUP_TOOLS = [
 
 export type MapSetupTool = (typeof MAP_SETUP_TOOLS)[number]['tool']
 
+/** Whether the tool sets up a Map, which it does with its options in the right panel. */
+export function isMapSetupTool(tool: Tool): tool is MapSetupTool {
+  return MAP_SETUP_TOOLS.some((t) => t.tool === tool)
+}
+
 const OFF_RAIL: ToolInfo[] = [PLACE_TOKEN, PLACE_AREA, ...MAP_SETUP_TOOLS]
 
 /** What a tool is called and how to use it, on the rail or not. */

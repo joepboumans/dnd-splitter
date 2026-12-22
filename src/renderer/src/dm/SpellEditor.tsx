@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import { uploadFromDraft, type SheetDraft } from '../../../core/markerTexture'
@@ -6,6 +6,7 @@ import { blankSpellDraft, draftFromSpell, spellFromDraft, type SpellDraft } from
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { MarkerTexturePreview, PickSheetButton, TextureSheetFields } from './TextureSheet'
+import { useDirty } from './dialogs'
 import { EditorField } from './StatBlockEditor'
 
 /** What `size` means for each shape, shown next to the field. */
@@ -43,7 +44,7 @@ export function SpellEditor({
   const [own, setOwn] = useState(draft.texture !== null)
   const [sheet, setSheet] = useState<SheetDraft | null>(null)
   const dirty = JSON.stringify(draft) !== JSON.stringify(started) || own !== (started.texture !== null) || (own && sheet !== null)
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
+  useDirty(dirty, onDirtyChange)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<SpellDraft>) => setDraft((d) => ({ ...d, ...patch }))

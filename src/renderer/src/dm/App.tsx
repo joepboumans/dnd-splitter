@@ -11,9 +11,9 @@ import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
-import { isFogTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
+import { isFogTool, isMapSetupTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, PlayerScreenDialog, startNewProject, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, PlayerScreenDialog, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
@@ -673,12 +673,20 @@ export function App() {
   }, [model, setSelection])
 
   const notesDocked = drawer === 'notes' && !notesPane.floating
-  /** Closes the drawer in the right panel's place, asking first about unsaved Note edits; false when the DM stays in it. */
+  /** The editor open in the Library drawer has unsaved edits. */
+  const libraryUnsaved = useRef(false)
+  const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
+  /** Closes the drawer in the right panel's place, asking first about unsaved edits in it; false when the DM stays in it. */
   const showRightPanel = useCallback(async () => {
+    if (libraryUnsaved.current && !(await leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'))) return false
     if (notesDocked && !(await leaveNote())) return false
     if (libraryOpen || notesDocked) setDrawer(null)
     return true
-  }, [libraryOpen, notesDocked, leaveNote])
+  }, [ask, libraryOpen, notesDocked, leaveNote])
+  // A drawer in the right panel's place hides the options of Map Pieces and Calibrate, so the DM leaves them.
+  useEffect(() => {
+    if ((libraryOpen || notesDocked) && isMapSetupTool(tool)) setTool('select')
+  }, [libraryOpen, notesDocked, tool])
 
   /** Map Pieces… or Calibrate… in a Map tab's menu (#345): opens that Map if needed, then the tool with its options. */
   const setUpMap = async (mapId: string, next: MapSetupTool) => {
@@ -691,19 +699,15 @@ export function App() {
   }
 
   /** Add Map Piece (ADR-0017): picks a file, then selects the new Map Piece in the Map Pieces tool to drag into place. */
-  const addMapPiece = useCallback(
-    () =>
-      api.addMapPiece().then(async (r) => {
-        report(r)
-        if (r.ok && r.result.createdId) {
-          await showRightPanel()
-          setTool('pieces')
-          setSelection(selectMapPiece(r.result.createdId))
-        }
-        return r
-      }),
-    [report, setSelection, showRightPanel],
-  )
+  const addMapPiece = useCallback(async (): Promise<DispatchResponse> => {
+    if (!(await showRightPanel())) return { ok: true, result: { canceled: true } }
+    const r = report(await api.addMapPiece())
+    if (r.ok && r.result.createdId) {
+      setTool('pieces')
+      setSelection(selectMapPiece(r.result.createdId))
+    }
+    return r
+  }, [report, setSelection, showRightPanel])
 
   const revertToPlayers = useCallback(async () => {
     const unsent = modelRef.current?.unsent
@@ -1098,6 +1102,7 @@ export function App() {
                 fiveEIcons={model?.fiveEIcons ?? {}}
                 damageTypeTextures={model?.markerTextures.damageTypes ?? {}}
                 onLibraryChange={libraryChanged}
+                onDirtyChange={setLibraryUnsaved}
                 onPlace={(s) => void placeFromLibrary(s)}
                 placingId={placing?.statBlock.id ?? null}
                 reveal={revealed}
