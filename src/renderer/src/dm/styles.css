@@ -169,7 +169,9 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .token-readout .speed.amber { color: var(--amber); }
 .token-readout .speed.red { color: var(--danger); }
 .token-readout .moved { color: var(--muted); }
-.ruler-remove { position: absolute; z-index: 1; width: 24px; height: 24px; padding: 0; margin: 0 6px; border-radius: 50%; line-height: 1; transform: translateY(-50%); }
+/* Above the Note Pins: under them it splits the pins, Turn box and Send box into other compositor layers, the likely cause of
+   a black box over the Map on Linux (not reproduced). */
+.ruler-remove { position: absolute; z-index: 5; width: 24px; height: 24px; padding: 0; margin: 0 6px; border-radius: 50%; line-height: 1; transform: translateY(-50%); }
 .ruler-remove[data-side='left'] { transform: translate(calc(-100% - 12px), -50%); }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
 .sidebar { width: 330px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
