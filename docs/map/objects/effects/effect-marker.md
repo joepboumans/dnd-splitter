@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-22 ee17e24
+status: verified: 2026-12-22 b87ffdd
 title: Effect Marker
 entity: src/core/session/markers.ts
 description: "A spell or effect shape on the Map, live on the Player Screen (ADR-0008)."
@@ -32,8 +32,8 @@ outside `PrepState` and the saved file; it reserves the id the placed marker the
 - Expired markers move to `MapState.endedMarkers` so Previous turn can bring them back.
 
 Citations: `src/core/session/state.ts:25`, `:158`, `:331`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
-`src/core/effectMarkers.ts:9`, `:68`; `src/core/types.ts:71`, `:109`; `src/core/session/index.ts:154`, `:379`, `:578`,
-`:1250`; `src/main/index.ts:380`.
+`src/core/effectMarkers.ts:9`, `:68`; `src/core/types.ts:71`, `:109`; `src/core/session/index.ts:155`, `:380`, `:578`,
+`:1249`; `src/main/index.ts:380`.
 
 ## Connected to
 

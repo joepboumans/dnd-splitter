@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-22 ee17e24
+status: verified: 2026-12-22 b87ffdd
 title: Spell area
 entity: src/core/areaEffects.ts
 description: "The area a Spell or Stat Block feature covers, read from its text, ready to place."
@@ -32,7 +32,7 @@ marks its caster Concentrating.
 - Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
 
 Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:92`, `:119`, `:134`, `:184`, `:201`, `:210`, `:227`, `:265`,
-`:311`; `src/core/session/index.ts:304`, `:522`, `:1086`; `src/core/spells.ts:13`.
+`:311`; `src/core/session/index.ts:305`, `:523`, `:1085`; `src/core/spells.ts:13`.
 
 ## Connected to
 
