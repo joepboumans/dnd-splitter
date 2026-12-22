@@ -13,6 +13,8 @@ import { readMapPixels } from '../render/mapImage'
 import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setUploadedTextures } from '../render/markerTextures'
+import { asNumber, colour, INK, inked, labelFont, lookId, onMapLook, strokeInked } from '../render/mapLook'
+import { edgeWidth, markRings } from '../render/concentrationRing'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
@@ -34,16 +36,26 @@ declare global {
   }
 }
 
-const SELECTED_COLOUR = 0xffd34d
-/** What the active Tool previews in. */
-const TOOL_COLOUR = 0xffd34d
 /** What the Fog tool previews in while Shift brushes Fog back. */
 const FOG_BACK_COLOUR = 0xff8a65
 const CALIBRATION_COLOUR = 0xff4df0
-/** Unsent Paths (ADR-0026). */
-const PATH_COLOUR = 0x7fd4ff
 /** Largest side of the texture a selected Inverse Area's highlight is drawn into. */
 const MAX_HIGHLIGHT_SIZE = 2048
+
+/** Ticks `length` long, `every` apart, from a polygon's edges inward (outward for an Inverse Area). */
+function hachures(points: Point[], every: number, length: number, outward: boolean): [Point, Point][] {
+  const edges = points.map((a, i) => [a, points[(i + 1) % points.length]] as const)
+  const clockwise = edges.reduce((sum, [a, b]) => sum + (b.x - a.x) * (b.y + a.y), 0) < 0
+  const side = (clockwise ? 1 : -1) * (outward ? -1 : 1)
+  return edges.flatMap(([a, b]) => {
+    const long = Math.hypot(b.x - a.x, b.y - a.y)
+    const u = { x: (b.x - a.x) / long, y: (b.y - a.y) / long }
+    return Array.from({ length: Math.max(0, Math.floor(long / every) - 1) }, (_, i): [Point, Point] => {
+      const p = { x: a.x + u.x * (i + 1) * every, y: a.y + u.y * (i + 1) * every }
+      return [p, { x: p.x - u.y * length * side, y: p.y + u.x * length * side }]
+    })
+  })
+}
 
 /** Panning the DM's own view: a right-drag anywhere, or a left-drag the active Tool declined. */
 interface Pan {
@@ -220,6 +232,12 @@ export class MapView {
     })
     window.__tokenLayer = this.tokens
     this.ready = true
+    const stop = onMapLook(() => {
+      this.viewportLabel.style.fontFamily = this.dragLabel.style.fontFamily = labelFont()
+      this.redraw()
+    })
+    signal.addEventListener('abort', stop)
+    this.viewportLabel.style.fontFamily = this.dragLabel.style.fontFamily = labelFont()
     this.app.canvas.style.setProperty('cursor', this.tool.cursor)
     this.redraw()
   }
@@ -482,7 +500,7 @@ export class MapView {
       let region = this.highlightRegions.get(id)
       if (!region) {
         region = new InverseRegion(this.app.renderer)
-        region.sprite.tint = SELECTED_COLOUR
+        region.sprite.tint = asNumber(colour('selection'))
         region.sprite.alpha = 0.18
         this.inverseHighlights.addChild(region.sprite)
         this.highlightRegions.set(id, region)
@@ -542,52 +560,103 @@ export class MapView {
     this.outlines.clear()
     for (const area of areas) {
       const selected = this.selection.areaIds.includes(area.id)
-      const stroke = { color: selected ? SELECTED_COLOUR : area.revealed ? 0x55d68a : 0xe0605a, width: (selected ? 3 : 1.5) * px }
+      const stroke = { color: selected ? colour('selection') : colour(area.revealed ? 'revealed' : 'hidden'), width: (selected ? 3 : inked() ? 2 : 1.5) * px }
       for (const shape of area.shapes) {
         if (shape.points.length < 2) continue
-        if (area.inverse) {
-          // Dashed, so the DM can tell the Shapes are what an Inverse Area leaves out.
-          for (const [a, b] of dashSegments(shape.points, 10 * px, 6 * px)) this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)
-        } else this.outlines.poly(shape.points.flatMap((p) => [p.x, p.y]))
-        this.outlines.stroke(stroke)
+        const outline = () => {
+          if (area.inverse) {
+            // Dashed, so the DM can tell the Shapes are what an Inverse Area leaves out.
+            for (const [a, b] of dashSegments(shape.points, 10 * px, 6 * px)) this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)
+          } else this.outlines.poly(shape.points.flatMap((p) => [p.x, p.y]))
+        }
+        strokeInked(this.outlines, outline, stroke, 1.25 * px)
+        // C: short ticks into a hidden Area, as a cliff on a paper map, so hidden and revealed differ by shape too.
+        if (lookId() === 'c' && !area.revealed) {
+          const ticks = hachures(shape.points, 14 * px, 7 * px, area.inverse)
+          strokeInked(this.outlines, () => ticks.forEach(([a, b]) => this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)), { ...stroke, width: 1.5 * px }, 1 * px)
+        }
       }
     }
 
     // The selected Map Piece, while a tool that acts on Map Pieces is active (ADR-0017).
     const piece = this.toolId === 'pieces' || this.toolId === 'calibrate' ? this.model.map?.pieces.find((p) => p.id === this.selection.mapPieceId) : undefined
-    if (piece) this.outlines.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height).stroke({ color: SELECTED_COLOUR, width: 3 * px })
+    if (piece) this.outlines.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height).stroke({ color: colour('selection'), width: 3 * px })
 
     const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
-    if (token) this.outlines.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: SELECTED_COLOUR, width: 3 * px })
+    if (token) {
+      const r = token.diameterPx / 2
+      const { x, y } = token.centre
+      if (!inked()) this.outlines.circle(x, y, r + 3 * px).stroke({ color: colour('selection'), width: 3 * px })
+      else {
+        // Outside every mark, where today's ring runs over the HP ring.
+        const marks = token.marks
+        const rings = marks && markRings(r, { hpRing: 'hp' in marks, concentrating: !!marks.concentrating })
+        const outer = !rings ? r + edgeWidth(r) / 2 : marks.active ? rings.halo.at + rings.halo.width : rings.concentration ? rings.concentration.at + rings.concentration.outline / 2 : rings.hp ? rings.hp.at + rings.hp.width / 2 : r
+        const at = outer + 5 * px
+        const g = this.outlines
+        const stroke = { color: colour('selection'), width: 3 * px, cap: 'round', join: 'round' } as const
+        if (lookId() === 'b') strokeInked(g, () => g.circle(x, y, at), stroke, 1.5 * px)
+        else {
+          const arm = Math.max(8 * px, at * 0.35)
+          const corners = () => [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => g.moveTo(x + sx * (at - arm), y + sy * at).lineTo(x + sx * at, y + sy * at).lineTo(x + sx * at, y + sy * (at - arm)))
+          strokeInked(g, corners, stroke, 1.5 * px)
+        }
+      }
+    }
 
     // Each unsent Path (ADR-0026): a dashed line with a dot at each waypoint.
     for (const t of this.model.tokens) {
       if (!t.path) continue
-      for (const [a, b] of dashSegments(t.path, 10 * px, 6 * px, false)) this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)
-      this.outlines.stroke({ color: PATH_COLOUR, width: 2 * px })
-      for (const p of t.path.slice(1)) this.outlines.circle(p.x, p.y, 4 * px)
-      this.outlines.fill(PATH_COLOUR)
+      const path = t.path
+      const g = this.outlines
+      strokeInked(g, () => dashSegments(path, 10 * px, 6 * px, false).forEach(([a, b]) => g.moveTo(a.x, a.y).lineTo(b.x, b.y)), { color: colour('path'), width: (inked() ? 3 : 2) * px }, 1.5 * px)
+      const forged = lookId() === 'c'
+      const stops = forged ? path.slice(1, -1) : path.slice(1)
+      if (inked()) for (const p of stops) g.circle(p.x, p.y, 6 * px).fill(INK)
+      for (const p of stops) g.circle(p.x, p.y, 4 * px).fill(colour('path'))
+      // C: an arrowhead where it ends, so the direction shows.
+      if (forged && path.length > 1) {
+        const [from, to] = path.slice(-2)
+        const a = Math.atan2(to.y - from.y, to.x - from.x)
+        const end = { x: to.x - Math.cos(a) * (t.diameterPx / 2 + 4 * px), y: to.y - Math.sin(a) * (t.diameterPx / 2 + 4 * px) }
+        const wing = (turn: number) => [end.x - Math.cos(a + turn) * 16 * px, end.y - Math.sin(a + turn) * 16 * px]
+        g.poly([end.x, end.y, ...wing(0.5), ...wing(-0.5)]).fill(colour('path')).stroke({ color: INK, width: 1.5 * px, join: 'round' })
+      }
     }
 
     // The Player Viewport, with the edge that is the top of the glass drawn thicker; amber when not at Table Scale.
     const r = viewport.mapRect
     const zoomed = !isTableScale(viewport.zoom)
-    const colour = zoomed ? 0xffb347 : 0x5ee0ff
+    const edge = colour(zoomed ? 'viewportZoomed' : 'viewport')
     this.viewportG.clear()
-    this.viewportG.rect(r.x, r.y, r.width, r.height).stroke({ color: colour, width: 2 * px })
+    strokeInked(this.viewportG, () => this.viewportG.rect(r.x, r.y, r.width, r.height), { color: edge, width: 2 * px }, 1.5 * px)
     const top: [number, number, number, number] = {
       0: [r.x, r.y, r.x + r.width, r.y],
       90: [r.x, r.y + r.height, r.x, r.y],
       180: [r.x + r.width, r.y + r.height, r.x, r.y + r.height],
       270: [r.x + r.width, r.y, r.x + r.width, r.y + r.height],
     }[viewport.rotation] as [number, number, number, number]
-    this.viewportG.moveTo(top[0], top[1]).lineTo(top[2], top[3]).stroke({ color: colour, width: 6 * px })
+    strokeInked(this.viewportG, () => this.viewportG.moveTo(top[0], top[1]).lineTo(top[2], top[3]), { color: edge, width: 6 * px }, 1.5 * px)
+    if (lookId() === 'c') {
+      // Heavy corners, as a camera frame, so it is not taken for an Area.
+      const arm = Math.min(28 * px, r.width / 4, r.height / 4)
+      const [l, t, rr, b] = [r.x, r.y, r.x + r.width, r.y + r.height]
+      const corners = () => ([[l, t, 1, 1], [rr, t, -1, 1], [rr, b, -1, -1], [l, b, 1, -1]] as const).forEach(([x, y, sx, sy]) => this.viewportG.moveTo(x + sx * arm, y).lineTo(x, y).lineTo(x, y + sy * arm))
+      strokeInked(this.viewportG, corners, { color: edge, width: 6 * px, cap: 'round', join: 'round' }, 1.5 * px)
+    }
     this.viewportLabel.scale.set(px)
     this.viewportLabel.position.set(r.x + 4 * px, r.y - 6 * px)
-    this.viewportLabel.style.fill = colour
+    this.viewportLabel.style.fill = lookId() === 'c' ? INK : edge
+    this.viewportLabel.style.stroke = lookId() === 'b' ? { color: INK, width: 4, join: 'round' } : { width: 0 }
+    const name = lookId() === 'today' ? 'Player Viewport' : 'Table view'
     this.viewportLabel.text = zoomed
-      ? `Player Viewport · ${zoomLabel(viewport.zoom)}, not Table Scale · top of glass = thick edge`
-      : `Player Viewport · top of glass = thick edge`
+      ? `${name} · ${zoomLabel(viewport.zoom)}, not Table Scale · top of glass = thick edge`
+      : `${name} · top of glass = thick edge`
+    if (lookId() === 'c') {
+      // A tab on the frame.
+      this.viewportLabel.position.set(r.x + 8 * px, r.y - 5 * px)
+      this.viewportG.roundRect(r.x - 3 * px, r.y - 26 * px, this.viewportLabel.width + 22 * px, 24 * px, 4 * px).fill(edge).stroke({ color: INK, width: 1.5 * px })
+    }
 
     this.drawRuler()
     this.drawPreview(px)
@@ -650,24 +719,26 @@ export class MapView {
     const preview = this.model?.map ? this.tool.preview() : null
     this.dragLabel.visible = !!preview?.label
     if (!preview) return
-    const colour = preview.fogBack ? FOG_BACK_COLOUR : TOOL_COLOUR
+    const toolColour = preview.fogBack ? FOG_BACK_COLOUR : colour('selection')
     for (const line of preview.lines) {
       const [first, ...rest] = line.points
       if (!first) continue
-      if (line.radius !== undefined) d.circle(first.x, first.y, line.radius)
-      else if (line.dashed) for (const [a, b] of dashSegments(line.points, 10 * px, 6 * px, false)) d.moveTo(a.x, a.y).lineTo(b.x, b.y)
-      else if (line.closed) d.poly(line.points.flatMap((p) => [p.x, p.y]))
-      else {
-        d.moveTo(first.x, first.y)
-        for (const p of rest) d.lineTo(p.x, p.y)
+      const draw = () => {
+        if (line.radius !== undefined) d.circle(first.x, first.y, line.radius)
+        else if (line.dashed) for (const [a, b] of dashSegments(line.points, 10 * px, 6 * px, false)) d.moveTo(a.x, a.y).lineTo(b.x, b.y)
+        else if (line.closed) d.poly(line.points.flatMap((p) => [p.x, p.y]))
+        else {
+          d.moveTo(first.x, first.y)
+          for (const p of rest) d.lineTo(p.x, p.y)
+        }
       }
-      d.stroke({ color: colour, width: 2 * px })
+      strokeInked(d, draw, { color: toolColour, width: 2 * px }, 1.25 * px)
     }
     for (const { at, radius, style } of preview.dots) {
       d.circle(at.x, at.y, radius * px)
-      if (style === 'ring') d.stroke({ color: TOOL_COLOUR, width: 1.5 * px })
-      else if (style === 'faint') d.fill({ color: TOOL_COLOUR, alpha: 0.65 })
-      else d.fill(TOOL_COLOUR)
+      if (style === 'ring') d.stroke({ color: colour('selection'), width: 1.5 * px })
+      else if (style === 'faint') d.fill({ color: colour('selection'), alpha: 0.65 })
+      else d.fill(colour('selection'))
       if (style === 'handle') d.stroke({ color: 0x000000, width: 1.5 * px })
     }
     if (preview.crosses.length > 0) {

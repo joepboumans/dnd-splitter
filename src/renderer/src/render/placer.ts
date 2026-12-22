@@ -1,9 +1,8 @@
 import { Color, Graphics, Mesh, MeshGeometry, Shader, UniformGroup, type Container } from 'pixi.js'
 import type { EffectMarkerView, Point } from '../../../core/types'
+import { colour as mapColour, INK, inked } from './mapLook'
 import { noiseGlsl } from './noise'
 
-/** A magic blue, away from the cold texture, the cyan accent and the white selection line. */
-const BLUE = 0x4070ff
 /** The lightest wisps of the mist. */
 const PALE = 0xc6ceff
 
@@ -48,7 +47,7 @@ void main() {
 `
 
 const rgb = (colour: number) => ({ value: new Float32Array(new Color(colour).toRgbArray()), type: 'vec3<f32>' as const })
-const uniforms = new UniformGroup({ uSquare: { value: 1, type: 'f32' }, uTime: { value: 0, type: 'f32' }, uBlue: rgb(BLUE), uPale: rgb(PALE) })
+const uniforms = new UniformGroup({ uSquare: { value: 1, type: 'f32' }, uTime: { value: 0, type: 'f32' }, uBlue: rgb(0x4070ff), uPale: rgb(PALE) })
 /** One for every placer: it is drawn anew on each pointer move. */
 let shader: Shader | null = null
 const loadedAt = Date.now()
@@ -66,6 +65,7 @@ function mist(outline: Point[], pixelsPerSquare: number, animations: boolean): M
   })
   uniforms.uniforms.uSquare = pixelsPerSquare
   uniforms.uniforms.uTime = 0
+  uniforms.uniforms.uBlue = rgb(new Color(mapColour('placer')).toNumber()).value
   const mesh = new Mesh({ geometry, shader })
   // Runs with each frame drawn, so it costs nothing without a placer.
   if (animations) mesh.onRender = () => (uniforms.uniforms.uTime = (Date.now() - loadedAt) / 1000)
@@ -84,10 +84,12 @@ export function drawPlacer(layer: Container, { kind, origin, outline: corners, r
       ? Array.from({ length: 128 }, (_, i) => ({ x: origin.x + Math.cos((i / 64) * Math.PI) * radiusPx, y: origin.y + Math.sin((i / 64) * Math.PI) * radiusPx }))
       : corners
   const width = Math.max(3, pixelsPerSquare * 0.05)
+  const BLUE = mapColour('placer')
   const g = new Graphics()
   const line = () => g.beginPath().poly(outline.flatMap((p) => [p.x, p.y]))
   // The glow: strokes on top of each other, so it is strongest at the edge.
   for (let i = 8; i > 0; i--) line().stroke({ color: BLUE, width: width * (1.6 + i * 0.9), alpha: 0.07, join: 'round' })
+  if (inked()) line().stroke({ color: INK, width: width * 2, alpha: 0.85, join: 'round' })
   line().stroke({ color: BLUE, width, join: 'round' })
   g.beginPath().circle(origin.x, origin.y, pixelsPerSquare * 0.12).fill({ color: BLUE })
   layer.addChild(mist(outline, pixelsPerSquare, animations), g)

@@ -158,3 +158,6 @@ docs/architecture/generated/
 
 # graphify: rebuilt locally (--code-only) for the system map, never committed
 graphify-out/
+
+# PROTOTYPE (#352): the demo's own user data
+.proto-data/

@@ -66,7 +66,8 @@ export const PRESETS: Record<string, Look> = {
 const KEY = 'devPanel'
 interface State { look: Look; open: boolean; showToday: boolean }
 const saved = import.meta.env.DEV ? sessionStorage.getItem(KEY) : null
-let state: State = { look: TODAY, open: false, showToday: false, ...(saved ? JSON.parse(saved) : {}) }
+// PROTOTYPE (#352): starts in the new style, so the Map is judged beside it.
+let state: State = { look: TABLETOP_FORGE, open: false, showToday: false, ...(saved ? JSON.parse(saved) : {}) }
 let variants: Record<string, readonly string[]> = {}
 const listeners = new Set<() => void>()
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f))
@@ -190,7 +191,7 @@ const done = new WeakSet<CSSStyleSheet>()
 /** The app's style sheets that are new, or that a save under `npm run dev` just replaced. */
 function rewriteSheets() {
   for (const s of document.styleSheets) {
-    if (done.has(s) || !(s.ownerNode instanceof HTMLElement) || !s.ownerNode.dataset.viteDevId) continue
+    if (done.has(s) || !(s.ownerNode instanceof HTMLElement) || (import.meta.env.DEV && !s.ownerNode.dataset.viteDevId)) continue
     done.add(s)
     rewrite(s.cssRules)
   }

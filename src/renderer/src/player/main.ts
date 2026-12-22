@@ -13,6 +13,7 @@ import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setUploadedTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
+import { onMapLook, startMapLook } from '../render/mapLook'
 import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
 import { handoutLayer } from './handouts'
@@ -224,6 +225,8 @@ async function start() {
     drawStrip()
   })
   api.ready()
+  onMapLook(render)
+  void startMapLook()
 }
 
 start()

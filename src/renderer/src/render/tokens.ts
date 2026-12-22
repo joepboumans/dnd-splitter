@@ -3,10 +3,11 @@ import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMa
 import type { FiveECondition } from '../../../core/conditions'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
 import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords } from './concentrationRing'
+import { colour, INK, inked, labelFont, lookId, numberFont, onMapLook, plate, tokenColour } from './mapLook'
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
 import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX, type IconRound } from './conditionIconLayout'
-import { BADGE_FILL, BADGE_INK, BUILT_IN_ICON_BOX, BUILT_IN_ICONS, CUSTOM_ICON_DISC, customLetters, ICON_BORDER_SHARE, ICON_DISC } from './conditionIcons'
+import { BADGE_FILL, BADGE_INK, BUILT_IN_ICON_BOX, BUILT_IN_ICONS, customLetters, ICON_BORDER_SHARE } from './conditionIcons'
 
 declare global {
   interface Window {
@@ -20,7 +21,6 @@ declare global {
 /** A Token as drawn; the DM Screen fades the ones players cannot see, and adds the HP ring to its marks. */
 export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; marks?: TokenMarks | DmTokenMarks }
 
-const TURN_GOLD = 0xffc83d
 const BLOOD_RED = 0xc81e1e
 /** The most screen pixels across a Token's Wounds are baked at. */
 const MAX_WOUNDS_PX = 256
@@ -228,14 +228,18 @@ export class TokenLayer {
     group.alpha = token.faded ? 0.45 : 1
     const texture = token.imageId ? this.texture(token.imageId) : null
     const ring = edgeWidth(r)
-    const disc = new Graphics().circle(0, 0, r).fill({ color: token.colour })
+    const own = tokenColour(token.colour)
+    const forged = lookId() === 'c'
+    // C: a dark body, its colour in a band along the edge.
+    const band = forged ? Math.max(2, r * 0.17) : ring
+    const disc = new Graphics().circle(0, 0, r).fill({ color: forged ? 0x1e1e2e : own })
     group.addChild(disc)
     if (texture) {
       const sprite = new Sprite(texture)
       sprite.anchor.set(0.5)
       const scale = (2 * r) / Math.min(texture.width, texture.height)
       sprite.scale.set(scale)
-      const mask = new Graphics().circle(0, 0, r - ring / 2).fill(0xffffff)
+      const mask = new Graphics().circle(0, 0, forged ? r - band : r - ring / 2).fill(0xffffff)
       sprite.mask = mask
       group.addChild(sprite, mask)
     }
@@ -247,9 +251,24 @@ export class TokenLayer {
       wounds.setSize(2 * r)
       group.addChild(wounds)
     }
-    group.addChild(new Graphics().circle(0, 0, r).stroke({ color: texture ? token.colour : 0xffffff, width: ring, alpha: 0.95 }))
+    if (forged) {
+      group.addChild(
+        new Graphics()
+          .circle(0, 0, r - band / 2).stroke({ color: own, width: band })
+          .circle(0, 0, r - band).stroke({ color: INK, width: ring * 0.5 })
+          .circle(0, 0, r).stroke({ color: INK, width: ring * 0.9 }),
+      )
+    } else if (inked()) {
+      group.addChild(
+        new Graphics()
+          .circle(0, 0, r - ring * 0.5).stroke({ color: texture ? own : 0xffffff, width: ring * 1.1 })
+          .circle(0, 0, r + ring * 0.25).stroke({ color: INK, width: ring * 0.7 }),
+      )
+      if (texture) group.addChild(new Graphics().circle(0, 0, r - ring * 1.15).stroke({ color: INK, width: ring * 0.4 }))
+    } else group.addChild(new Graphics().circle(0, 0, r).stroke({ color: texture ? own : 0xffffff, width: ring, alpha: 0.95 }))
     if (token.marks) {
-      const concentration = drawMarks(group, token.marks, r, labelRotation, {
+      // PROTOTYPE: only one Combatant has the turn; a Token labelled "Turn" shows the ring as well.
+      const concentration = drawMarks(group, token.label === 'Turn' ? { ...token.marks, active: true } : token.marks, r, labelRotation, {
         viewScale: this.iconScale,
         ...this.last.iconSize,
         upload: (id) => this.texture(id, conditionIconBlob),
@@ -265,13 +284,15 @@ export class TokenLayer {
       const fontSize = Math.max(6, Math.min(r * (texture ? 0.55 : 0.8), r * 1.6 / Math.max(1, token.label.length * 0.6)))
       const text = new Text({
         text: token.label,
-        style: { fill: 0xffffff, fontSize, fontFamily: 'system-ui, sans-serif', fontWeight: '700', stroke: { color: 0x000000, width: fontSize * 0.18 } },
+        style: { fill: 0xffffff, fontSize, fontFamily: labelFont(), fontWeight: '700', stroke: { color: inked() ? INK : 0x000000, width: forged ? 0 : fontSize * (inked() ? 0.26 : 0.18), join: 'round' } },
       })
       text.anchor.set(0.5)
       const holder = new Container({ label: 'label' })
       holder.rotation = labelRotation
-      text.position.set(0, texture ? r * 0.55 : 0)
-      holder.addChild(text)
+      // C: on a picture, a nameplate across the lower edge.
+      const written = forged && texture ? plate(text, own, fontSize) : text
+      written.position.set(0, texture ? r * (forged ? 0.72 : 0.55) : 0)
+      holder.addChild(written)
       group.addChild(holder)
     }
     return group
@@ -319,7 +340,24 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
   const concentration = rings.concentration ? concentrationRing(rings.concentration) : null
   if (concentration) group.addChild(concentration)
   if (marks.active) {
-    group.addChild(new Graphics({ label: 'turn' }).circle(0, 0, rings.halo.at).stroke({ color: TURN_GOLD, width: rings.halo.width }))
+    const { at, width } = rings.halo
+    const turn = new Graphics({ label: 'turn' })
+    if (inked()) turn.circle(0, 0, at).stroke({ color: INK, width: width * 1.9 })
+    turn.circle(0, 0, at).stroke({ color: colour('turn'), width })
+    if (lookId() === 'c') {
+      // Four points outward on the diagonals: the turn reads by shape, not only by colour.
+      for (const a of [1, 3, 5, 7].map((n) => (n * Math.PI) / 4)) {
+        const out = at + width / 2 + r * 0.3
+        const base = at + width * 0.2
+        const half = (r * 0.2) / base
+        turn
+          .poly([Math.cos(a) * out, Math.sin(a) * out, Math.cos(a + half) * base, Math.sin(a + half) * base, Math.cos(a - half) * base, Math.sin(a - half) * base])
+          .fill({ color: colour('turn') })
+          .stroke({ color: INK, width: width * 0.45, alignment: 0, join: 'round' })
+      }
+      turn.circle(0, 0, at).stroke({ color: colour('turn'), width })
+    }
+    group.addChild(turn)
   }
   const turned = new Container({ label: 'marks' })
   turned.rotation = labelRotation
@@ -384,12 +422,15 @@ function conditionIcon(c: TokenConditionMark, d: number, icons: IconSource): Con
   const picture = c.icon ? 'upload' : c.kind === '5e' ? 'built-in' : 'letters'
   const name = c.kind === '5e' ? c.condition : c.name
   const icon = new Container({ label: `conditionIcon:${name}:${picture}${c.turnsLeft !== null ? `:${c.turnsLeft}` : ''}` })
-  icon.addChild(new Graphics().circle(0, 0, rr).fill({ color: c.kind === 'custom' && !c.icon ? CUSTOM_ICON_DISC : ICON_DISC }))
+  // C: a square tile, so an icon is never taken for a small Token.
+  const outline = (g: Graphics, grow = 0) => (lookId() === 'c' ? g.roundRect(-rr * 0.92 - grow, -rr * 0.92 - grow, rr * 1.84 + 2 * grow, rr * 1.84 + 2 * grow, rr * 0.4 + grow) : g.circle(0, 0, rr + grow))
+  icon.addChild(outline(new Graphics()).fill({ color: colour(c.kind === 'custom' && !c.icon ? 'customDisc' : 'iconDisc') }))
+  if (inked()) icon.addChild(outline(new Graphics(), d * ICON_BORDER_SHARE * 0.7).stroke({ color: INK, width: d * ICON_BORDER_SHARE }))
   if (upload) {
     const sprite = new Sprite(upload)
     sprite.anchor.set(0.5)
     sprite.setSize(d)
-    const mask = new Graphics().circle(0, 0, rr).fill(0xffffff)
+    const mask = outline(new Graphics()).fill(0xffffff)
     sprite.mask = mask
     icon.addChild(sprite, mask)
   } else if (c.kind === '5e') {
@@ -406,7 +447,7 @@ function conditionIcon(c: TokenConditionMark, d: number, icons: IconSource): Con
     letters.position.set(0, d * 0.03)
     icon.addChild(letters)
   }
-  icon.addChild(new Graphics().circle(0, 0, rr).stroke({ color: 0xffffff, width: d * ICON_BORDER_SHARE }))
+  icon.addChild(outline(new Graphics()).stroke({ color: 0xffffff, width: d * ICON_BORDER_SHARE * (lookId() === 'c' ? 0.75 : 1) }))
   if (c.turnsLeft !== null) {
     const b = d * 0.27
     const at = rr * 0.72
@@ -427,6 +468,11 @@ const LETTER_PX = 32
 const LETTER_STYLE = new TextStyle({ fill: 0xffffff, fontSize: LETTER_PX, fontFamily: 'system-ui, sans-serif', fontWeight: '700' })
 const BADGE_STYLE = new TextStyle({ fill: BADGE_INK, fontSize: LETTER_PX, fontFamily: 'system-ui, sans-serif', fontWeight: '800' })
 let measuredWidths: number[] | undefined
+onMapLook(() => {
+  LETTER_STYLE.fontFamily = labelFont()
+  BADGE_STYLE.fontFamily = numberFont()
+  measuredWidths = undefined
+})
 /** Each letter's width at LETTER_PX, with a little spacing, measured once. */
 const letterWidths = () => (measuredWidths ??= [...CONCENTRATION_WORD].map((ch) => CanvasTextMetrics.measureText(ch, LETTER_STYLE).width + LETTER_PX * 0.08))
 
@@ -436,6 +482,7 @@ const letterWidths = () => (measuredWidths ??= [...CONCENTRATION_WORD].map((ch) 
  */
 function concentrationRing({ at, width, outline }: { at: number; width: number; outline: number }): Container {
   const ring = new Container({ label: 'concentrating' })
+  if (inked()) ring.addChild(new Graphics().circle(0, 0, at).stroke({ color: INK, width: outline + (outline - width) * 1.6 }))
   ring.addChild(new Graphics().circle(0, 0, at).stroke({ color: 0xffffff, width: outline, alpha: 0.9 }).circle(0, 0, at).stroke({ color: CONCENTRATION_BLUE, width }))
   const scale = (width * 0.72) / LETTER_PX
   const words = new Container({ label: 'words' })

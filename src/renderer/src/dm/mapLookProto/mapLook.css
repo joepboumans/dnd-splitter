@@ -1,0 +1,22 @@
+/* PROTOTYPE (#352) */
+.map-look-bar { position: absolute; z-index: 50; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px 8px; border: 2px solid #f0f; border-radius: 8px; background: #000; color: #eee; font: 12px system-ui, sans-serif; }
+.map-look-row { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.map-look-bar button { font: inherit; padding: 3px 8px; border: 1px solid #666; border-radius: 4px; background: #222; color: #eee; }
+.map-look-bar button[aria-pressed='true'] { background: #f9f; color: #000; }
+.map-look-bar i { width: 1px; height: 18px; background: #666; }
+.map-look-colours { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 14px; margin-bottom: 8px; }
+.map-look-colours label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.map-look-colours input { width: 30px; height: 20px; padding: 0; }
+
+/* Note Pins read the Theme's own colours. The demo's Note does not exist, so "missing" is drawn as a normal pin here. */
+:root[data-map-look] .note-pin.missing .pin-dot { border-style: solid; }
+:root[data-map-look='today'] .note-pin .pin-dot { border-color: #ffd27a; color: #ffd27a; }
+:root:is([data-map-look='a'], [data-map-look='b'], [data-map-look='c']) .note-pin .pin-dot { background: var(--panel); border-color: var(--gold); color: var(--gold); }
+:root[data-map-look] .note-pin .pin-label { color: #fff; font-style: normal; }
+:root:is([data-map-look='a'], [data-map-look='b'], [data-map-look='c']) .note-pin .pin-label { font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; background: color-mix(in srgb, var(--input-bg) 88%, transparent); }
+:root:is([data-map-look='b'], [data-map-look='c']) .note-pin .pin-dot { box-shadow: 0 0 0 2px var(--input-bg), 0 2px 8px #000a; }
+/* C: a slip of paper with a folded corner, not a drop: nothing else on the Map has this shape. */
+:root[data-map-look='c'] .note-pin .pin-dot { transform: none; border-radius: 4px; width: 26px; height: 30px; background: var(--gold); border-color: var(--input-bg); color: var(--input-bg); clip-path: polygon(0 0, 68% 0, 100% 26%, 100% 100%, 0 100%); box-shadow: none; }
+:root[data-map-look='c'] .note-pin .pin-dot svg { transform: translateY(2px); }
+:root[data-map-look='c'] .note-pin { filter: drop-shadow(0 0 1px #11111b) drop-shadow(0 0 1px #11111b) drop-shadow(0 2px 4px #000a); }
+:root[data-map-look='c'] .note-pin .pin-label { border: 1px solid var(--gold); background: var(--input-bg); }

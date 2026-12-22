@@ -1,6 +1,7 @@
 import { Container, Graphics } from 'pixi.js'
 import { rulerBars } from '../../../core/ruler'
 import type { Point, RulerView } from '../../../core/types'
+import { lookId } from './mapLook'
 import { mapLabel } from './markers'
 
 /** Sizes in Squares, so the Ruler grows with the Map as Effect Markers do. */
@@ -16,7 +17,7 @@ export class RulerLayer {
   private drawnKey = ''
 
   draw(ruler: RulerView | null, pixelsPerSquare: number) {
-    const key = JSON.stringify([ruler, pixelsPerSquare])
+    const key = JSON.stringify([ruler, pixelsPerSquare, lookId(), document.fonts.size])
     if (key === this.drawnKey) return
     this.drawnKey = key
     for (const child of this.view.removeChildren()) child.destroy()

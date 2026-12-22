@@ -2,10 +2,9 @@
 import { Container, Graphics, Text } from 'pixi.js'
 import { PING_MS } from '../../../core/ping'
 import type { Point } from '../../../core/types'
+import { colour as mapColour, INK, inked, labelFont } from './mapLook'
 import { pingRings } from './pingRings'
 
-/** Brighter and more orange than the turn highlight's #ffc83d, so a Ping on the active Token stands out from it. */
-export const PING_GOLD = 0xff9d1a
 /** A Ping players cannot see, on the DM Screen only. */
 const PING_GREY = 0xcfcfcf
 
@@ -47,10 +46,13 @@ export class PingLayer {
     for (const child of this.captions.removeChildren()) child.destroy()
     for (const ping of pings) {
       const elapsed = now - ping.startedAt
-      const colour = ping.hidden ? PING_GREY : PING_GOLD
+      const colour = ping.hidden ? PING_GREY : mapColour('ping')
       for (const ring of pingRings(elapsed, ping.radius)) {
         if (ping.hidden) dashedCircle(this.rings, ping.centre, ring.radius, ring.width * 3)
-        else this.rings.circle(ping.centre.x, ping.centre.y, ring.radius)
+        else {
+          if (inked()) this.rings.circle(ping.centre.x, ping.centre.y, ring.radius).stroke({ color: INK, alpha: ring.alpha * 0.7, width: ring.width * 1.8 })
+          this.rings.circle(ping.centre.x, ping.centre.y, ring.radius)
+        }
         this.rings.stroke({ color: colour, alpha: ring.alpha, width: ring.width })
       }
       if (elapsed < 0 || elapsed >= PING_MS) continue
@@ -73,7 +75,7 @@ export class PingLayer {
 function caption(ping: DrawnPing, alpha: number, rotation: number): Text {
   const text = new Text({
     text: CAPTION,
-    style: { fontFamily: 'system-ui, sans-serif', fontWeight: '600', fontSize: Math.max(10, ping.radius * 0.6), fill: 0xffffff, stroke: { color: 0x000000, width: 3, alpha: 0.8 } },
+    style: { fontFamily: labelFont(), fontWeight: '600', fontSize: Math.max(10, ping.radius * 0.6), fill: 0xffffff, stroke: { color: 0x000000, width: 3, alpha: 0.8 } },
   })
   text.label = 'ping-caption'
   text.anchor.set(0.5, 0)

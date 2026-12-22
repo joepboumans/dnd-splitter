@@ -7,6 +7,8 @@ import { CONCENTRATION_BLUE_CSS } from '../render/concentrationRing'
 import { App } from './App'
 import { applyTheme } from './Appearance'
 import './styles.css'
+import { startLook } from './devPanel/look'
+import { startMapLook } from '../render/mapLook'
 
 // Before the first render, so the DM Screen never shows another Theme first (#177).
 applyTheme(currentTheme(api.initialAppearance))
@@ -21,3 +23,5 @@ createRoot(document.getElementById('root')!).render(
 
 // PROTOTYPE (#348): F9 opens the dev panel. Left out of builds.
 if (import.meta.env.DEV) void import('./devPanel/DevPanel').then((m) => m.startDevPanel())
+else startLook()
+void startMapLook()
