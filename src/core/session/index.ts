@@ -1567,7 +1567,7 @@ export class Session {
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
     const placedAt = this.placedAt.get(m.id)
-    return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}), ...(placedAt !== undefined ? { placedAt } : {}) }
+    return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}), ...(placedAt !== undefined ? { placedAt } : {}), ...(m.id === this.drag.reservedId ? { placer: true as const } : {}) }
   }
 
   private newId(prefix: string): string {

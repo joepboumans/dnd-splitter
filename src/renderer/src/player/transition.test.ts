@@ -127,6 +127,20 @@ describe('Effect Markers fading on the Player Screen', () => {
     expect(f.shown()).toEqual([{ marker: moved, alpha: 1 }])
   })
 
+  it('shows a placer at once, hands over to the marker placed from it without a fade, and drops it at once when cancelled', () => {
+    const f = new MarkerFades()
+    f.update([], { snap: true })
+    const placer = { ...marker('a'), placer: true as const }
+    f.update([placer], { snap: false })
+    expect(f.shown()).toEqual([{ marker: placer, alpha: 1 }])
+    f.update([marker('a')], { snap: false })
+    expect(f.shown()).toEqual([{ marker: marker('a'), alpha: 1 }])
+
+    f.update([marker('a'), { ...marker('b'), placer: true }], { snap: false })
+    f.update([marker('a')], { snap: false })
+    expect(shown(f)).toEqual([{ id: 'a', label: '', alpha: 1 }])
+  })
+
   it('fades a marker back in from where it was if it returns while fading out', () => {
     const f = new MarkerFades()
     f.update([marker('a')], { snap: true })

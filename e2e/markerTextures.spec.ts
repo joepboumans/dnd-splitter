@@ -4,7 +4,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { mapFit, playerScreenSettings, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, pickEffectMarkerTool, playerScreenSettings, showPlayerScreen, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 import type { EffectMarkerInput, Point } from '../src/core/types'
@@ -16,7 +16,7 @@ const MAP = [60, 90, 60]
 const SQUARE = 70
 
 /** A Map of 1120 x 630 px (16 x 9 Squares), all revealed and Sent, that fills the 16:9 Player Screen. */
-async function arena(app: ElectronApplication, dm: Page) {
+async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   await dm.evaluate(
     async ({ bytes, square }) => {
@@ -31,7 +31,7 @@ async function arena(app: ElectronApplication, dm: Page) {
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
       await api.dispatch({ type: 'movePlayerViewport', topLeft: { x: 0, y: 0 } })
     },
-    { bytes: [...solidPng(1120, 630, MAP as [number, number, number])], square: SQUARE },
+    { bytes: [...solidPng(1120, 630, map as [number, number, number])], square: SQUARE },
   )
   await showPlayerScreen(dm)
   const player = await windowFor(app, 'player.html')
@@ -62,7 +62,7 @@ const ring = (centre: Point, radius: number, count = 24) =>
 
 const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
 /** How much of what is at these points is not the bare Map, 0 to 1. */
-const drawn = (pixels: number[][]) => pixels.filter((p) => apart(p, MAP) > 25).length / pixels.length
+const drawn = (pixels: number[][], map = MAP) => pixels.filter((p) => apart(p, map) > 25).length / pixels.length
 
 /** Stops the clock Effect Markers grow by at `at`, in each of these windows; null lets it run again. */
 async function growthClock(windows: Page[], at: number | null) {
@@ -187,6 +187,130 @@ test('a newly placed Effect Marker grows in on both screens, a sphere and a cube
     await dm.evaluate(async (id) => window.dndSplitter.dispatch({ type: 'updateEffectMarker', markerId: id, changes: { label: 'Boom' } }), await player.evaluate(() => window.__playerModel!.effectMarkers[0].id))
     await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers[0].label)).toBe('Boom')
     expect(drawn((await onBoth(ring(centre, RADIUS))).player)).toBeGreaterThan(0.9)
+  }))
+
+/** How far the most colourful of these is from grey: about 0 for a placer (ADR-0008) on a grey Map. */
+const colourfulness = (pixels: number[][]) => Math.max(...pixels.map((p) => Math.max(...p) - Math.min(...p)))
+const lit = (pixels: number[][]) => pixels.filter((p) => Math.min(...p) > 200).length / pixels.length
+const dark = (pixels: number[][]) => pixels.filter((p) => Math.max(...p) < 130).length / pixels.length
+const screens = ['dm', 'player'] as const
+
+for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]]] as const) {
+  test(`a Spell is aimed as a neutral dashed placer on both screens, and only the click grows the real marker in: ${name} Map`, () =>
+    withApp(async (app, dm) => {
+      const { player, onPage, onBoth } = await arena(app, dm, [...map])
+      const shoot = async (step: string) => {
+        if (!shots) return
+        await dm.screenshot({ path: `${shots}/placer-${name}-${step}-dm.png` })
+        await player.screenshot({ path: `${shots}/placer-${name}-${step}-player.png` })
+      }
+      const markers = () => player.evaluate(() => window.__playerModel!.effectMarkers.map((m) => ({ label: m.label, placed: m.placedAt !== undefined })))
+      const aimFireball = async () => {
+        const library = dm.getByRole('complementary', { name: 'Library' })
+        if (!(await library.isVisible())) await dm.getByRole('button', { name: 'Library', exact: true }).click()
+        await library.getByRole('tab', { name: 'Spells' }).click()
+        await library.getByRole('searchbox', { name: 'Spell search' }).fill('Fireball')
+        await library.getByRole('button', { name: 'Place Fireball', exact: true }).click()
+        const at = onPage(490, 315)
+        await dm.mouse.move(at.x, at.y, { steps: 3 })
+        await expect.poll(markers).toContainEqual({ label: 'Fireball', placed: false })
+      }
+      const aimed = { x: 490, y: 315 }
+      const outline = ring(aimed, 4 * SQUARE, 180)
+      const beside = ring(aimed, 4 * SQUARE + 7)
+      const expectPlacer = async () => {
+        await expect.poll(async () => lit((await onBoth(outline)).player)).toBeGreaterThan(0.3)
+        const [on, out, fill] = [await onBoth(outline), await onBoth(beside), await onBoth(ring(aimed, 2 * SQUARE))]
+        for (const screen of screens) {
+          expect(colourfulness([...on[screen], ...out[screen], ...fill[screen]]), `no colour, ${screen}`).toBeLessThan(12)
+          expect(lit(on[screen]), `white dashes, ${screen}`).toBeGreaterThan(0.3)
+          expect(dark(on[screen]), `dark between them, ${screen}`).toBeGreaterThan(0.15)
+          expect(drawn(out[screen], [...map]), `no texture beside it, ${screen}`).toBe(0)
+        }
+      }
+
+      // Esc: gone from both screens at once, with nothing placed.
+      await aimFireball()
+      await expectPlacer()
+      await shoot('1-aiming')
+      await dm.keyboard.press('Escape')
+      await expect.poll(markers).toEqual([])
+      for (const screen of screens) await expect.poll(async () => drawn((await onBoth(outline))[screen], [...map])).toBe(0)
+
+      // The click, on a stopped clock: the placer is gone, and nothing of the real marker is at full size.
+      await aimFireball()
+      const start = await dm.evaluate(() => Date.now())
+      await growthClock([dm, player], start)
+      await dm.mouse.down()
+      await dm.mouse.up()
+      // A hand never holds still: the mouse goes on, and must not bring the placer back.
+      await dm.mouse.move(onPage(500, 320).x, onPage(500, 320).y, { steps: 8 })
+      await expect.poll(markers).toEqual([{ label: 'Fireball', placed: true }])
+      await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
+      expect(await markers()).toEqual([{ label: 'Fireball', placed: true }])
+      const none = await onBoth(ring(aimed, 3 * SQUARE))
+      for (const screen of screens) expect(drawn(none[screen], [...map]), `not at full size, ${screen}`).toBe(0)
+
+      const placedAt = (await player.evaluate(() => window.__playerModel!.effectMarkers[0].placedAt))!
+      await growthClock([dm, player], placedAt + HALF_MS)
+      const [half, full] = [await onBoth(ring(aimed, 2 * SQUARE - 5)), await onBoth(ring(aimed, 3 * SQUARE))]
+      for (const screen of screens) {
+        expect(drawn(half[screen], [...map]), `half grown, ${screen}`).toBe(1)
+        expect(colourfulness(half[screen]), `in its colour, ${screen}`).toBeGreaterThan(60)
+        expect(drawn(full[screen], [...map]), `not further, ${screen}`).toBe(0)
+      }
+      await shoot('2-growing')
+
+      await growthClock([dm, player], null)
+      const redBeside = async (screen: (typeof screens)[number], centre = aimed) =>
+        (await onBoth(ring(centre, 4 * SQUARE + 5)))[screen].filter(([r, , b]) => r > b + 40).length
+      for (const screen of screens) await expect.poll(() => redBeside(screen), 'its texture').toBeGreaterThan(16)
+      await shoot('3-placed')
+
+      // Moving it: it keeps its texture, full size, while the mouse is still down.
+      const to = { x: 630, y: 315 }
+      await dm.mouse.move(onPage(490, 385).x, onPage(490, 385).y)
+      await dm.mouse.down()
+      await dm.mouse.move(onPage(630, 385).x, onPage(630, 385).y, { steps: 4 })
+      await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers[0].origin.x)).toBe(to.x)
+      for (const screen of screens) await expect.poll(() => redBeside(screen, to), 'its texture while moved').toBeGreaterThan(16)
+      await shoot('4-moving')
+      await dm.mouse.up()
+    }))
+}
+
+test('a marker dragged out by hand is a placer until released; with Animations off the full marker then takes its place at once', () =>
+  withApp(async (app, dm) => {
+    const map = [45, 45, 45]
+    const { player, onPage, onBoth } = await arena(app, dm, map)
+    await dm.evaluate(() => window.dndSplitter.setAnimations(false))
+    await pickEffectMarkerTool(dm, 'Cube')
+    await dm.mouse.move(onPage(280, 315).x, onPage(280, 315).y)
+    await dm.mouse.down()
+    await dm.mouse.move(onPage(560, 315).x, onPage(560, 315).y, { steps: 4 })
+    await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers.map((m) => m.sizeFt))).toEqual([20])
+
+    // Along its near side, off the corners and the Origin's dot.
+    const side = Array.from({ length: 80 }, (_, i) => ({ x: 280, y: 180 + i }))
+    const inside = [{ x: 420, y: 250 }]
+    await expect.poll(async () => lit((await onBoth(side)).player)).toBeGreaterThan(0.3)
+    const aiming = await onBoth([...side, ...inside])
+    for (const screen of screens) {
+      expect(colourfulness(aiming[screen]), `no colour, ${screen}`).toBeLessThan(12)
+      expect(lit(aiming[screen]), `white dashes, ${screen}`).toBeGreaterThan(0.3)
+      expect(dark(aiming[screen]), `dark between them, ${screen}`).toBeGreaterThan(0.15)
+    }
+    if (shots) await dm.screenshot({ path: `${shots}/placer-cube-dm.png` })
+
+    await dm.mouse.up()
+    await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers[0].placedAt)).toBeDefined()
+    const placed = await onBoth([...side, ...inside])
+    expect(Math.min(...placed.player.map((p) => p[0] - p[2])), 'its colour, whole at once').toBeGreaterThan(50)
+    if (shots) await player.screenshot({ path: `${shots}/placer-cube-placed-player.png` })
+
+    // Undo takes the marker off, and never brings the placer back.
+    await dm.keyboard.press('Control+z')
+    for (const screen of screens) await expect.poll(async () => drawn((await onBoth(side))[screen], map)).toBe(0)
   }))
 
 test('on the DM Screen a selected textured marker has a white line over its band, and one hidden from players a paler band', () =>

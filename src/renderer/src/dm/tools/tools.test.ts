@@ -520,6 +520,20 @@ describe('Place Area', () => {
     ])
   })
 
+  it('ignores the mouse once clicked, so no second placer shows and a double-click places one marker', async () => {
+    const { tool, sent } = setUp('area', { model: withCaster(), placingEffect: { effect: fireball, casterTokenId: 'token-1' } })
+    tool.move(at(300, 300))
+    expect(tool.draggedMarker!()).toMatchObject({ marker: { kind: 'sphere', origin: { x: 300, y: 300 } } })
+    tool.click!(at(300, 300))
+    tool.move(at(400, 300))
+    tool.click!(at(400, 300))
+    expect(tool.draggedMarker!()).toBeNull()
+    await settle()
+    tool.move(at(500, 300))
+
+    expect(sent.map((c) => c.type)).toEqual(['showInProgressEffectMarker', 'addEffectMarker'])
+  })
+
   it('stops showing players the marker on Esc, and lets the DM pan by dragging', () => {
     const { tool, sent } = setUp('area', { model: withCaster(), placingEffect: { effect: fireball, casterTokenId: 'token-1' } })
     expect(tool.press(at(120, 130))).toBe(false)

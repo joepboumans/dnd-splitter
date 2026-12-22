@@ -74,10 +74,10 @@ export interface PointerInput {
 /** What a Tool shows while it works, in Map pixels; MapView draws it in the Tool colour at a constant screen size. */
 export interface Preview {
   /**
-   * 2 px lines; `fill` adds a translucent fill. A closed one with a `radius` is a circle around `points[0]`. `dashed`
-   * draws an open one dashed, as a Path.
+   * 2 px lines. A closed one with a `radius` is a circle around `points[0]`. `dashed` draws an open one dashed, as a
+   * Path.
    */
-  lines: { points: Point[]; closed: boolean; fill?: boolean; radius?: number; dashed?: true }[]
+  lines: { points: Point[]; closed: boolean; radius?: number; dashed?: true }[]
   /** Dots whose `radius` is in screen pixels. `handle` is a draggable handle; `ring` an unfilled circle. */
   dots: { at: Point; radius: number; style: 'solid' | 'faint' | 'ring' | 'handle' }[]
   /** Grid calibration clicks, drawn as crosses in their own colour. */
@@ -129,7 +129,10 @@ export interface MapTool {
   /** A new model arrived. */
   modelChanged?(): void
   preview(): Preview
-  /** An Effect Marker being moved or resized, so the marker layer draws it as it would be if released now. */
+  /**
+   * An Effect Marker being moved, resized or newly placed, so the marker layer draws it as it would be if released now:
+   * a new one as its placer.
+   */
   draggedMarker?(): InProgressEffectMarker | null
   /**
    * The Token being dragged or given a Path, and the route it would take if let go or finished now, from where it is,

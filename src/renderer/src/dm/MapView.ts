@@ -299,6 +299,7 @@ export class MapView {
   /** What the Place Area tool places; null when nothing is picked. */
   setPlacingEffect(placing: PlacingEffect | null) {
     this.placingEffect = placing
+    this.drawMarkerLayer()
     this.drawOverlays()
   }
 
@@ -477,7 +478,7 @@ export class MapView {
     }
   }
 
-  /** The DM Screen's Effect Markers, with the one being moved or resized drawn as it would be if released now. */
+  /** The DM Screen's Effect Markers, with the one being moved, resized or newly placed drawn as it would be if released now. */
   private drawMarkerLayer(force = false) {
     if (!this.ready || !this.model) return
     const dragged = this.model.map ? (this.tool.draggedMarker?.() ?? null) : null
@@ -632,7 +633,6 @@ export class MapView {
         d.moveTo(first.x, first.y)
         for (const p of rest) d.lineTo(p.x, p.y)
       }
-      if (line.fill) d.fill({ color: colour, alpha: 0.2 })
       d.stroke({ color: colour, width: 2 * px })
     }
     for (const { at, radius, style } of preview.dots) {
@@ -720,6 +720,7 @@ export class MapView {
     if (!this.model?.map || !this.lastInput || this.lastInput.shift === shift) return
     this.lastInput = { ...this.lastInput, shift }
     this.tool.move(this.lastInput)
+    this.drawMarkerLayer()
     this.drawOverlays()
   }
 

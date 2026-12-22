@@ -76,6 +76,32 @@ describe('the Spell and damage type of an Effect Marker', () => {
   })
 })
 
+describe('the placer players see in place of a new Effect Marker being aimed (ADR-0008)', () => {
+  it('is told apart from the marker that lands, whose id it has, and is never on the DM Screen model or saved', () => {
+    const { session } = arena()
+    session.dispatch({ type: 'showInProgressEffectMarker', inProgress: { marker: fireball } })
+    expect(seen(session)).toMatchObject([{ placer: true }])
+    expect(strFromU8(unzipSync(session.save())['project.json'])).not.toContain('placer')
+
+    const { id } = seen(session)[0]
+    expect(place(session, fireball)).toBe(id)
+    expect(seen(session)[0]).not.toHaveProperty('placer')
+    session.dispatch({ type: 'undo' })
+    expect(seen(session)).toEqual([])
+    session.dispatch({ type: 'redo' })
+    expect(seen(session)[0]).not.toHaveProperty('placer')
+    expect(session.dmModel().effectMarkers[0]).not.toHaveProperty('placer')
+  })
+
+  it('is not used for a marker already placed, which keeps its look while dragged', () => {
+    const { session } = arena()
+    const id = place(session, fireball)
+    session.dispatch({ type: 'showInProgressEffectMarker', inProgress: { markerId: id, changes: { origin: { x: 200, y: 200 } } } })
+    expect(seen(session)).toHaveLength(1)
+    expect(seen(session)[0]).not.toHaveProperty('placer')
+  })
+})
+
 describe('when an Effect Marker was placed', () => {
   it('is told to both screens once it is placed, not while it is being aimed', () => {
     const { session, clock } = arena()
