@@ -51,7 +51,7 @@ import { mapImageId } from '../contentId'
 import { snapTokenCentre, tokenClearOfFog, tokenSquares } from '../tokens'
 import { effectMarkerView } from '../effectMarkers'
 import { fromSquares, normaliseCalibration, type SquarePosition, toSquares } from '../grid'
-import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, turnedInPlace, unionRect } from '../mapPieces'
+import { frontPieceAt, mapToPiece, pieceBounds, pieceCentre, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, turnedInPlace, unionRect } from '../mapPieces'
 import { groupMembers } from '../groups'
 import { isWebp, readImageInfo } from '../imageInfo'
 import { parseDd2vtt } from '../dd2vtt'
@@ -1514,12 +1514,6 @@ export class Session {
     return this.mapImages.get(piece.imageId)!
   }
 
-  /** The middle of a Map Piece's image, in Map pixels. */
-  private pieceCentre(piece: MapPiece): Point {
-    const image = this.imageOf(piece)
-    return pieceToMap({ x: image.width / 2, y: image.height / 2 }, piece, this.openMapState.calibration)
-  }
-
   /** The Map Piece a calibration command is for: the one named, else the front one under `at`, else the only one. */
   private pieceToCalibrate(id: string | undefined, at?: Point): MapPiece {
     if (id !== undefined) return this.mapPiece(id)
@@ -1548,7 +1542,7 @@ export class Session {
       piece.calibration = calibration
       this.openMapState.calibration = next
     } else {
-      const centre = this.pieceCentre(piece)
+      const centre = pieceCentre(piece, this.imageOf(piece), grid)
       piece.calibration = calibration
       Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), grid, centre))
     }
@@ -1782,12 +1776,12 @@ function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, c
   return tokenClearOfFog(t.centre, diameter, areas.filter((a) => revealed.has(a.id))) || circleOverlapsClearings(t.centre, diameter / 2, clearings)
 }
 
-/** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
 function quarterTurn(rotation: Rotation): Rotation {
   if (![0, 90, 180, 270].includes(rotation)) throw new Error('A Map Piece turns in steps of 90°')
   return rotation
 }
 
+/** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
