@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-22 9a16c38
+status: verified: 2026-12-22 7549508
 title: Effect Marker
 entity: src/core/session/markers.ts
 description: "A spell or effect shape on the Map, live on the Player Screen (ADR-0008)."
@@ -18,8 +18,9 @@ Effect Markers are live (ADR-0008): players see a change at once, without Send, 
 must show now. So they are never Unsent Changes, Revert keeps them, and the Player Screen reads the Shown Map's
 current markers, not `SentState`. While the DM drags one on the Shown Map, players see the drag (`MarkerDrag`), kept
 outside `PrepState` and the saved file; it reserves the id the placed marker then gets, so it does not flicker.
-A new one being aimed is a placer (`EffectMarkerView.placer`, never on a placed marker): `drawMarkers` draws it neutral
-on both screens (`markersAsDragged` on the DM Screen), and `MarkerFades` never fades it.
+A new one being aimed is a placer (`EffectMarkerView.placer`, never on a placed marker): `drawMarkers` has
+`drawPlacer` draw it on both screens (`markersAsDragged` on the DM Screen): one blue, with mist from a shader shared by
+every placer, fixed to the Map and still while Animations are off. `MarkerFades` never fades it.
 
 ## Shape
 
@@ -35,7 +36,8 @@ on both screens (`markersAsDragged` on the DM Screen), and `MarkerFades` never f
 
 Citations: `src/core/session/state.ts:25`, `:158`, `:331`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
 `src/core/effectMarkers.ts:9`, `:68`; `src/core/types.ts:71`, `:109`; `src/core/session/index.ts:155`, `:380`, `:578`,
-`:1249`, `:1570`; `src/main/index.ts:380`; `src/renderer/src/render/markers.ts:12`, `:53`;
+`:1249`, `:1570`; `src/main/index.ts:380`; `src/renderer/src/render/markers.ts:13`;
+`src/renderer/src/render/placer.ts:82`;
 `src/renderer/src/dm/tools/markerDrag.ts:26`; `src/renderer/src/player/transition.ts:76`.
 
 ## Connected to

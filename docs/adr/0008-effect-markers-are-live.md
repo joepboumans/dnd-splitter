@@ -1,7 +1,8 @@
 # Effect Markers reach the Player Screen live, without Send
 
 _Amended for [#285](https://github.com/joepboumans/dnd-splitter/issues/285): while a new Effect Marker is aimed or
-dragged out, both screens draw its placer: its shape, size and place, neutral, without its colour or Marker Texture.
+dragged out, both screens draw its placer: its shape, size and place in one magic blue with drifting mist, without its
+own colour or Marker Texture. With Animations off the mist stands still.
 The click or release takes the placer away at once and the real marker grows in, so placing it looks different from
 aiming it. An Effect Marker already placed keeps its look while it is moved, resized or turned._
 
