@@ -79,6 +79,12 @@ export function placeCentredAt(piece: Omit<PiecePlacement, 'col' | 'row'>, size:
   }
 }
 
+/** Where the piece lies once turned to `rotation`, its middle kept in place as near as whole Squares allow. */
+export function turnedInPlace(piece: PiecePlacement, size: ImageSize, grid: Calibration, rotation: Rotation): Pick<PiecePlacement, 'col' | 'row' | 'rotation'> {
+  const centre = pieceToMap({ x: size.width / 2, y: size.height / 2 }, piece, grid)
+  return { rotation, ...placeCentredAt({ calibration: piece.calibration, rotation }, size, grid, centre) }
+}
+
 /**
  * Where a new piece goes: just right of the Map edge, on whole Squares. Unturned, its left edge is on the first Grid
  * line at or past the Map's right edge, and its top edge on the last Grid line at or above the Map's top: level with

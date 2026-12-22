@@ -684,6 +684,9 @@ export class MapView {
     if (!this.model?.map) return
     const input = this.input(e)
     this.lastInput = input
+    // With one mouse button down, another going down or up arrives as a move that names it.
+    if (this.held && e.button === 2 && e.buttons & 2) this.tool.turnDragged?.()
+    if (this.held && e.button === 0 && !(e.buttons & 1)) return this.onPointerUp(e)
     const pan = this.pan
     if (pan) {
       const dx = input.screen.x - pan.startScreen.x

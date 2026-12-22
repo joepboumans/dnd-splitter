@@ -107,8 +107,13 @@ export interface MapTool {
   doubleClick?(map: Point): void
   /** Right-click (no drag) or Backspace: takes back the last thing clicked out. Returns whether it did. */
   takeBack?(): boolean
-  /** A right-click (no drag) that took nothing back: opens the menu of what is under it. Returns whether it did. */
+  /**
+   * A right-click (no drag) that took nothing back: opens the menu of what is under it, or turns the Map Piece there.
+   * Returns whether it did.
+   */
   contextMenu?(input: PointerInput): boolean
+  /** The right button pressed while dragging: turns what is dragged. */
+  turnDragged?(): void
   /** Ctrl+Z: takes back the last step of what is being drawn instead of undoing in the Session. Returns whether it did. */
   undoDraft?(): boolean
   /** The mouse wheel over the Map. Returns true when the Tool used it, so the DM's view does not zoom. */

@@ -21,6 +21,7 @@ import type {
   PlayerViewportView,
   Point,
   Rect,
+  Rotation,
   TokenView,
   UnsentChanges,
 } from '../types'
@@ -48,7 +49,7 @@ import { mapImageId } from '../contentId'
 import { snapTokenCentre, tokenClearOfFog, tokenSquares } from '../tokens'
 import { effectMarkerView } from '../effectMarkers'
 import { fromSquares, normaliseCalibration, type SquarePosition, toSquares } from '../grid'
-import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, unionRect } from '../mapPieces'
+import { frontPieceAt, mapToPiece, pieceBounds, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, turnedInPlace, unionRect } from '../mapPieces'
 import { groupMembers } from '../groups'
 import { isWebp, readImageInfo } from '../imageInfo'
 import { parseDd2vtt } from '../dd2vtt'
@@ -902,16 +903,14 @@ export class Session {
       case 'moveMapPiece': {
         const piece = this.mapPiece(command.mapPieceId)
         if (!Number.isFinite(command.col) || !Number.isFinite(command.row)) throw new Error('A Map Piece goes on a Grid intersection')
+        if (command.rotation !== undefined) piece.rotation = quarterTurn(command.rotation)
         piece.col = Math.round(command.col)
         piece.row = Math.round(command.row)
         return {}
       }
       case 'turnMapPiece': {
         const piece = this.mapPiece(command.mapPieceId)
-        if (![0, 90, 180, 270].includes(command.rotation)) throw new Error('A Map Piece turns in steps of 90°')
-        const centre = this.pieceCentre(piece)
-        piece.rotation = command.rotation
-        Object.assign(piece, placeCentredAt(piece, this.imageOf(piece), this.openMapState.calibration, centre))
+        Object.assign(piece, turnedInPlace(piece, this.imageOf(piece), this.openMapState.calibration, quarterTurn(command.rotation)))
         return {}
       }
       case 'reorderMapPiece': {
@@ -1758,6 +1757,11 @@ function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, c
 }
 
 /** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
+function quarterTurn(rotation: Rotation): Rotation {
+  if (![0, 90, 180, 270].includes(rotation)) throw new Error('A Map Piece turns in steps of 90°')
+  return rotation
+}
+
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }

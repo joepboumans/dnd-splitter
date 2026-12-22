@@ -211,8 +211,11 @@ export type Command =
    * the Grid's pixels per Square until calibrated; a `.dd2vtt` brings its own Calibration. Returns its id.
    */
   | { type: 'addMapPiece'; bytes: Uint8Array; format: 'image' | 'dd2vtt'; name?: string }
-  /** Moves a Map Piece so its Calibration offset lands on Grid intersection (col, row): whole Squares. */
-  | { type: 'moveMapPiece'; mapPieceId: string; col: number; row: number }
+  /**
+   * Moves a Map Piece so its Calibration offset lands on Grid intersection (col, row): whole Squares. `rotation` turns
+   * it about that point too, as one step.
+   */
+  | { type: 'moveMapPiece'; mapPieceId: string; col: number; row: number; rotation?: Rotation }
   /** Turns a Map Piece to a rotation, keeping its middle in place as near as whole Squares allow. */
   | { type: 'turnMapPiece'; mapPieceId: string; rotation: Rotation }
   /** Bring to front or Send to back: the front Map Piece is drawn over the others. */

@@ -699,6 +699,68 @@ describe('Map Pieces', () => {
     expect(tool.press(at(1200, 900))).toBe(false)
     expect(calls).toEqual([])
   })
+
+  it('a right-click turns the front Map Piece under the pointer 90° clockwise and selects it', async () => {
+    const { tool, sent, calls } = setUp('pieces', { model: withPieces })
+    expect(tool.contextMenu!(at(1100, 100))).toBe(true)
+    await settle()
+    expect(calls).toEqual([['onMapPieceSelect', 'tower']])
+    expect(sent).toEqual([{ type: 'turnMapPiece', mapPieceId: 'tower', rotation: 90 }])
+  })
+
+  it('a right-click outside every Map Piece turns nothing', () => {
+    const { tool, sent, calls } = setUp('pieces', { model: withPieces })
+    expect(tool.contextMenu!(at(1200, 900))).toBe(false)
+    expect(sent).toEqual([])
+    expect(calls).toEqual([])
+  })
+
+  it('a right-click during a drag turns the preview at once; the release moves and turns in one command', async () => {
+    const { tool, sent } = setUp('pieces', { model: withPieces })
+    tool.press(at(1100, 100))
+    tool.move(at(1200, 100))
+    tool.turnDragged!()
+    expect(sent).toEqual([])
+    // The 8 × 12 Square tower turned about its middle (1200, 300) is 12 × 8, then 2 Squares to the right.
+    expect(tool.preview().lines).toEqual([
+      { points: [{ x: 1000, y: 100 }, { x: 1600, y: 100 }, { x: 1600, y: 500 }, { x: 1000, y: 500 }], closed: true },
+    ])
+    expect(tool.preview().label?.text).toBe('90°')
+
+    tool.move(at(1250, 100))
+    tool.release(at(1250, 100))
+    await settle()
+    // Turned 90°, the image's top-left corner is the top-right one on the Map: 1650, 100.
+    expect(sent).toEqual([{ type: 'moveMapPiece', mapPieceId: 'tower', col: 33, row: 2, rotation: 90 }])
+  })
+
+  it('a right-click before the pressed Map Piece has moved still turns it on release', async () => {
+    const { tool, sent } = setUp('pieces', { model: withPieces })
+    tool.press(at(1100, 100))
+    tool.turnDragged!()
+    tool.release(at(1100, 100))
+    await settle()
+    expect(sent).toEqual([{ type: 'moveMapPiece', mapPieceId: 'tower', col: 30, row: 2, rotation: 90 }])
+  })
+
+  it('four turns in one drag put the Map Piece back as it was', () => {
+    const { tool, sent } = setUp('pieces', { model: withPieces })
+    tool.press(at(1100, 100))
+    for (let i = 0; i < 4; i++) tool.turnDragged!()
+    tool.release(at(1100, 100))
+    expect(sent).toEqual([])
+  })
+
+  it('Escape during a drag drops the move and the turn', () => {
+    const { tool, sent } = setUp('pieces', { model: withPieces })
+    tool.press(at(1100, 100))
+    tool.move(at(1200, 100))
+    tool.turnDragged!()
+    tool.cancel()
+    expect(tool.preview().lines).toEqual([])
+    tool.release(at(1200, 100))
+    expect(sent).toEqual([])
+  })
 })
 
 describe('Path', () => {
