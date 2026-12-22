@@ -49,10 +49,10 @@ async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
     onPage,
     place: (marker: EffectMarkerInput) => dm.evaluate((marker) => window.dndSplitter.dispatch({ type: 'addEffectMarker', marker }), marker),
     /** The colours of Map points on each screen. */
-    onBoth: async (points: Point[]) => ({
-      dm: await pixelsAt(dm, dm, points.map((p) => onPage(p.x, p.y))),
-      player: await pixelsAt(player, dm, points.map(toPlayer)),
-    }),
+    onBoth: async (points: Point[]) => {
+      const [onDm, onPlayer] = await Promise.all([pixelsAt(dm, dm, points.map((p) => onPage(p.x, p.y))), pixelsAt(player, dm, points.map(toPlayer))])
+      return { dm: onDm, player: onPlayer }
+    },
   }
 }
 
@@ -201,9 +201,10 @@ test('a newly placed Effect Marker grows in on both screens, a sphere and a cube
     expect(drawn((await onBoth(ring(centre, RADIUS))).player)).toBeGreaterThan(0.9)
   }))
 
-/** How much of these is a placer's pale-blue dashes, and its dark line between them (ADR-0008). */
-const dashes = (pixels: number[][]) => pixels.filter(([r, , b]) => b > 225 && r > 140 && b > r + 15).length / pixels.length
-const dark = (pixels: number[][]) => pixels.filter((p) => Math.max(...p) < 135).length / pixels.length
+/** How much of these is a placer's solid blue line or dot: nothing pale, dark or see-through (ADR-0008). */
+const solid = (pixels: number[][]) => pixels.filter(([r, g, b]) => b > 225 && r < 110 && g < 125).length / pixels.length
+/** Whether any of these is darker than the Map, or paler than both the Map and the placer's blue: a second line. */
+const edged = (pixels: number[][], map: readonly number[]) => pixels.some(([r, g, b]) => b < map[2] - 3 || r > Math.max(map[0], 110) || g > Math.max(map[1], 125))
 /** How blue the least blue of these is, and how unlike the bare Map: above 0 where a placer's fill or glow shows. */
 const blue = (pixels: number[][], map: readonly number[]) => Math.min(...pixels.map((p) => Math.min(p[2] - Math.max(p[0], p[1]), apart(p, [...map]))))
 /** How much these points changed between two moments, on average. */
@@ -214,6 +215,11 @@ const touched = (pixels: number[][], map: readonly number[]) => pixels.some((p) 
 const grid = (x: number, y: number, width: number, height: number) =>
   Array.from({ length: Math.floor(width / 12) * Math.floor(height / 12) }, (_, i) => ({ x: x + (i % Math.floor(width / 12)) * 12, y: y + Math.floor(i / Math.floor(width / 12)) * 12 }))
 const screens = ['dm', 'player'] as const
+/** Splits what one read of `parts.flat()` gave back into those parts. */
+const split = (pixels: number[][], parts: Point[][]) => {
+  let at = 0
+  return parts.map((part) => pixels.slice(at, (at += part.length)))
+}
 
 for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], ['water', [40, 95, 150]]] as const) {
   test(`a Spell is aimed as a blue placer with drifting mist on both screens, and only the click grows the real marker in: ${name} Map`, () =>
@@ -242,33 +248,42 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
       const mist = grid(400, 380, 180, 120)
       // Not where the DM Screen puts the placed marker's handle.
       const everywhere = [...outline, ...beside, ...mist].filter((p) => Math.abs(p.y - aimed.y) > 20)
+      // Across the line and the Origin's dot, whose radius is 8.4 px, and just past them.
+      const across = [-4, -3, -2, 2, 3, 4].flatMap((off) => ring(aimed, 4 * SQUARE + off, 90))
+      const dot = [0, 3, 6].flatMap((radius) => ring(aimed, radius, 12))
+      const aroundDot = [7, 8, 9, 10, 11].flatMap((radius) => ring(aimed, radius))
+      const parts = [outline, beside, ring(aimed, 4 * SQUARE + 30), mist, across, dot, aroundDot]
+      /** Checks the placer's look on both screens, and gives the colours of its mist. */
       const expectPlacer = async () => {
-        await expect.poll(async () => dashes((await onBoth(outline)).player)).toBeGreaterThan(0.3)
-        const [on, out, past, fill] = [await onBoth(outline), await onBoth(beside), await onBoth(ring(aimed, 4 * SQUARE + 30)), await onBoth(mist)]
+        await expect.poll(async () => solid((await onBoth(outline)).player), 'one solid blue line all the way round').toBe(1)
+        const all = await onBoth(parts.flat())
         for (const screen of screens) {
-          expect(dashes(on[screen]), `pale-blue dashes, ${screen}`).toBeGreaterThan(0.3)
-          expect(dark(on[screen]), `dark between them, ${screen}`).toBeGreaterThan(0.15)
-          expect(blue(out[screen], map), `a glow beside it, ${screen}`).toBeGreaterThan(3)
-          expect(drawn(past[screen], [...map]), `and nothing past that, ${screen}`).toBe(0)
-          expect(blue(fill[screen], map), `a blue fill, ${screen}`).toBeGreaterThan(5)
+          const [on, out, past, fill, over, origin, besideOrigin] = split(all[screen], parts)
+          expect(solid(on), `one solid blue line all the way round, ${screen}`).toBe(1)
+          expect(edged(over, map), `no dark or pale line along it, ${screen}`).toBe(false)
+          expect(solid(origin), `a solid blue Origin dot, ${screen}`).toBe(1)
+          expect(edged(besideOrigin, map), `no dark or pale ring around it, ${screen}`).toBe(false)
+          expect(blue(out, map), `a glow beside it, ${screen}`).toBeGreaterThan(3)
+          expect(drawn(past, [...map]), `and nothing past that, ${screen}`).toBe(0)
+          expect(blue(fill, map), `a blue fill, ${screen}`).toBeGreaterThan(5)
           // Faint: the Map stays readable through it.
-          expect(Math.max(...fill[screen].map((p) => apart(p, [...map]))), `faint, ${screen}`).toBeLessThan(110)
+          expect(Math.max(...fill.map((p) => apart(p, [...map]))), `faint, ${screen}`).toBeLessThan(110)
         }
+        return { dm: split(all.dm, parts)[3], player: split(all.player, parts)[3] }
       }
 
       // Esc: gone from both screens at once, with nothing placed.
       await aimFireball()
-      await expectPlacer()
+      const before = await expectPlacer()
       await shoot('1-aiming')
       // The mouse rests, and the mist drifts on.
-      const before = await onBoth(mist)
       await dm.waitForTimeout(1500)
       const after = await onBoth(mist)
       for (const screen of screens) expect(changed(before[screen], after[screen]), `the mist drifts, ${screen}`).toBeGreaterThan(1.5)
       await shoot('1-aiming-later')
       await dm.keyboard.press('Escape')
       await expect.poll(markers).toEqual([])
-      for (const screen of screens) await expect.poll(async () => touched((await onBoth(everywhere))[screen], map)).toBe(false)
+      await expect.poll(async () => Object.values(await onBoth(everywhere)).some((pixels) => touched(pixels, map))).toBe(false)
 
       // The click, on a stopped clock: the placer is gone, and nothing of the real marker is at full size.
       await aimFireball()
@@ -286,11 +301,13 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
 
       const placedAt = (await player.evaluate(() => window.__playerModel!.effectMarkers[0].placedAt))!
       await growthClock([dm, player], placedAt + HALF_MS)
-      const [half, full] = [await onBoth(ring(aimed, 2 * SQUARE - 5)), await onBoth(ring(aimed, 3 * SQUARE))]
+      const rings = [ring(aimed, 2 * SQUARE - 5), ring(aimed, 3 * SQUARE)]
+      const growing = await onBoth(rings.flat())
       for (const screen of screens) {
-        expect(drawn(half[screen], [...map]), `half grown, ${screen}`).toBe(1)
-        expect(Math.min(...half[screen].map(([r, , b]) => r - b)) - (map[0] - map[2]), `in its red, ${screen}`).toBeGreaterThan(30)
-        expect(drawn(full[screen], [...map]), `not further, ${screen}`).toBe(0)
+        const [half, full] = split(growing[screen], rings)
+        expect(drawn(half, [...map]), `half grown, ${screen}`).toBe(1)
+        expect(Math.min(...half.map(([r, , b]) => r - b)) - (map[0] - map[2]), `in its red, ${screen}`).toBeGreaterThan(30)
+        expect(drawn(full, [...map]), `not further, ${screen}`).toBe(0)
       }
       await shoot('2-growing')
 
@@ -326,11 +343,10 @@ test('a marker dragged out by hand is a placer until released; with Animations o
     // Along its near side, off the corners and the Origin's dot.
     const side = Array.from({ length: 80 }, (_, i) => ({ x: 280, y: 180 + i }))
     const inside = grid(320, 220, 200, 200)
-    await expect.poll(async () => dashes((await onBoth(side)).player)).toBeGreaterThan(0.3)
+    await expect.poll(async () => solid((await onBoth(side)).player)).toBe(1)
     const aiming = await onBoth([...side, ...inside])
     for (const screen of screens) {
-      expect(dashes(aiming[screen].slice(0, side.length)), `pale-blue dashes, ${screen}`).toBeGreaterThan(0.3)
-      expect(dark(aiming[screen].slice(0, side.length)), `dark between them, ${screen}`).toBeGreaterThan(0.15)
+      expect(solid(aiming[screen].slice(0, side.length)), `one solid blue line, ${screen}`).toBe(1)
       expect(blue(aiming[screen].slice(side.length), map), `a blue fill, ${screen}`).toBeGreaterThan(5)
     }
     await dm.waitForTimeout(1500)

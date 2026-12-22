@@ -1,12 +1,11 @@
 import { Color, Graphics, Mesh, MeshGeometry, Shader, UniformGroup, type Container } from 'pixi.js'
 import type { EffectMarkerView, Point } from '../../../core/types'
-import { dashSegments } from './geometry'
 import { noiseGlsl } from './noise'
 
-/** A magic blue leaning to indigo, away from the cold texture, the cyan accent and the white selection line. */
-const BLUE = 0x6f82ff
+/** A magic blue, away from the cold texture, the cyan accent and the white selection line. */
+const BLUE = 0x4070ff
+/** The lightest wisps of the mist. */
 const PALE = 0xc6ceff
-const DARK = 0x0c1030
 
 const vertex = /* glsl */ `
 in vec2 aPosition;
@@ -76,8 +75,8 @@ function mist(outline: Point[], pixelsPerSquare: number, animations: boolean): M
 }
 
 /**
- * Draws a placer (ADR-0008): blue mist in the shape of the marker that will land, a soft glow, and pale-blue dashes on a
- * dark line that mark its exact edge on light Maps too.
+ * Draws a placer (ADR-0008): blue mist in the shape of the marker that will land, a soft glow, and a solid line of the
+ * same blue on its exact edge.
  */
 export function drawPlacer(layer: Container, { kind, origin, outline: corners, radiusPx = 0 }: EffectMarkerView, pixelsPerSquare: number, animations: boolean) {
   const outline =
@@ -89,11 +88,7 @@ export function drawPlacer(layer: Container, { kind, origin, outline: corners, r
   const line = () => g.beginPath().poly(outline.flatMap((p) => [p.x, p.y]))
   // The glow: strokes on top of each other, so it is strongest at the edge.
   for (let i = 8; i > 0; i--) line().stroke({ color: BLUE, width: width * (1.6 + i * 0.9), alpha: 0.07, join: 'round' })
-  line().stroke({ color: DARK, width: width * 1.6, alpha: 0.7 })
-  g.beginPath()
-  for (const [a, b] of dashSegments(outline, pixelsPerSquare * 0.3, pixelsPerSquare * 0.2)) g.moveTo(a.x, a.y).lineTo(b.x, b.y)
-  g.stroke({ color: PALE, width })
-  const r = pixelsPerSquare * 0.12
-  g.beginPath().circle(origin.x, origin.y, r).fill({ color: PALE }).stroke({ color: DARK, width: r * 0.45, alpha: 0.7 })
+  line().stroke({ color: BLUE, width, join: 'round' })
+  g.beginPath().circle(origin.x, origin.y, pixelsPerSquare * 0.12).fill({ color: BLUE })
   layer.addChild(mist(outline, pixelsPerSquare, animations), g)
 }
