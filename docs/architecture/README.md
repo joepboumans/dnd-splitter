@@ -343,7 +343,7 @@ sequenceDiagram
   Preload->>Main: IPC dm:dispatch
   Main->>Session: dispatch(...)
   Main-->>Player: model:player only
-  Note over Main: No autosave and no DM model:<br/>the DM Screen draws its own drag preview.<br/>A drag on a Map that is not shown never reaches players.
+  Note over Main: No autosave and no DM model:<br/>the DM Screen draws the drag itself.<br/>Both draw a new marker as its placer.<br/>A drag on a Map that is not shown never reaches players.
   DM->>Preload: dispatch(addEffectMarker / updateEffectMarker / removeEffectMarker)
   Main->>Session: apply and record undo history
   Main->>Main: changed(): autosave.schedule() and broadcast()
@@ -744,7 +744,7 @@ Pixi layers both screens compose: Map Pieces, Fog, Grid, Tokens, Effect Markers,
 helpers. No UI state, tools or commands. A Token's Wounds are baked from art bundled with the app
 (`src/renderer/src/assets/wounds/`), not fetched over IPC. The built-in Condition Icons (`conditionIcons.ts`, art in
 `src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and the Turn Order Strip; uploaded
-ones load over IPC like Token Images. `drawMarkers` grows a newly placed Effect Marker in and, for one with a Marker
+ones load over IPC like Token Images. `drawMarkers` draws a new Effect Marker being aimed as its placer, grows a newly placed Effect Marker in and, for one with a Marker
 Texture, draws the texture on a band along its outline (`markerTextures.ts`, on the geometry of `markerBand.ts`);
 an uploaded one loads over IPC and is cut into frames there.
 

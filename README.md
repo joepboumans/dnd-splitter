@@ -51,8 +51,9 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    - press Delete to remove it. Backspace also removes it, unless you are drawing a Polygon.
 
    Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they appear and
-   disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. Turn on
-   **Hidden from players** to prepare a marker out of sight.
+   disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. While you aim a
+   new marker, both screens show a white dashed outline of it; its colour comes once you place it. Turn on **Hidden
+   from players** to prepare a marker out of sight.
 
    A placed marker grows in: a sphere or cube from its middle, a cone or line from its Origin. One from a spell or
    action that deals fire, cold, lightning, acid, necrotic or radiant damage has that as its moving outline. **Animations** in the Player Screen dialog turns both off,

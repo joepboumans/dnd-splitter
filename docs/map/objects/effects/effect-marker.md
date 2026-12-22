@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-22 b87ffdd
+status: verified: 2026-12-22 9a16c38
 title: Effect Marker
 entity: src/core/session/markers.ts
 description: "A spell or effect shape on the Map, live on the Player Screen (ADR-0008)."
@@ -18,6 +18,8 @@ Effect Markers are live (ADR-0008): players see a change at once, without Send, 
 must show now. So they are never Unsent Changes, Revert keeps them, and the Player Screen reads the Shown Map's
 current markers, not `SentState`. While the DM drags one on the Shown Map, players see the drag (`MarkerDrag`), kept
 outside `PrepState` and the saved file; it reserves the id the placed marker then gets, so it does not flicker.
+A new one being aimed is a placer (`EffectMarkerView.placer`, never on a placed marker): `drawMarkers` draws it neutral
+on both screens (`markersAsDragged` on the DM Screen), and `MarkerFades` never fades it.
 
 ## Shape
 
@@ -33,7 +35,8 @@ outside `PrepState` and the saved file; it reserves the id the placed marker the
 
 Citations: `src/core/session/state.ts:25`, `:158`, `:331`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
 `src/core/effectMarkers.ts:9`, `:68`; `src/core/types.ts:71`, `:109`; `src/core/session/index.ts:155`, `:380`, `:578`,
-`:1249`; `src/main/index.ts:380`.
+`:1249`, `:1570`; `src/main/index.ts:380`; `src/renderer/src/render/markers.ts:12`, `:53`;
+`src/renderer/src/dm/tools/markerDrag.ts:26`; `src/renderer/src/player/transition.ts:76`.
 
 ## Connected to
 
@@ -47,7 +50,7 @@ Citations: `src/core/session/state.ts:25`, `:158`, `:331`; `src/core/session/mar
 
 - **Hits:** `markerView` in both models, `src/renderer/src/render/markers.ts`, the marker tools and
   `src/renderer/src/dm/EffectMarkerBox.tsx`, Combat expiry in `src/core/session/combat.ts`, `e2e/effectMarkers.spec.ts`,
-  `e2e/liveMarkerDrag.spec.ts`.
+  `e2e/liveMarkerDrag.spec.ts`, `e2e/markerTextures.spec.ts` (the placer).
 - **Does not hit:** [Unsent Changes](../screens/unsent-changes.md) or `SentState`.
 
 ## Surfaces
