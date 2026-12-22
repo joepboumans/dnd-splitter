@@ -125,7 +125,11 @@ export function DescriptionField({ condition: s, onSaved }: { condition: CustomC
       onBlur={save}
       onKeyDown={(e) => {
         if (e.key === 'Enter') save()
-        if (e.key === 'Escape') setDraft(s.description ?? '')
+        if (e.key === 'Escape' && draft !== (s.description ?? '')) {
+          // Taken here, so the drawer or window it is in stays open.
+          e.preventDefault()
+          setDraft(s.description ?? '')
+        }
       }}
     />
   )

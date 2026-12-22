@@ -252,6 +252,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .project-name { margin: 0; font-weight: 600; }
 .map-size span, .map-size button { white-space: nowrap; }
 .map-size input { min-width: 0; flex: 1; }
+/* It takes the focus so Esc closes it. */
+.library-drawer:focus { outline: none; }
 .library-drawer { width: 380px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
 .library-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 .library-folder { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

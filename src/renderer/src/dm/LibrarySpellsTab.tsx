@@ -81,10 +81,6 @@ export function LibrarySpellsTab({
             if (e.key === 'Enter' && results[0]) {
               e.preventDefault()
               onPlace(results[0])
-            } else if (e.key === 'Escape') {
-              // Clears the field first; Esc on an empty field leaves it, so the next Esc reaches the DM Screen.
-              if (query) setQuery('')
-              else e.currentTarget.blur()
             }
           }}
         />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { areaEffectOfSpell, spellCatalogue } from '../../../core/areaEffects'
-import { afterEscape, escapeClearsRuler } from './escape'
+import { afterEscape, escapeCloses } from './escape'
 import { emptySelection, selectAreas, selectMarker, selectPc, selectRuler, selectToken } from './selectTool'
 import { pickSpell } from './spellSearch'
 
@@ -26,16 +26,20 @@ describe('Esc', () => {
     expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
   })
 
-  it('takes the Ruler off when it is selected or Esc has nothing else to do', () => {
-    expect(escapeClearsRuler('select', 'select', selectRuler())).toBe(true)
-    expect(escapeClearsRuler('select', 'select', emptySelection)).toBe(true)
-    expect(escapeClearsRuler('polygon', 'polygon', emptySelection)).toBe(true)
+  it('takes the selected Ruler off first, then closes the open drawer, then takes the unselected Ruler off', () => {
+    for (const drawerOpen of [true, false]) expect(escapeCloses('select', 'select', selectRuler(), drawerOpen)).toBe('ruler')
+    for (const tool of ['select', 'polygon'] as const) {
+      expect(escapeCloses(tool, tool, emptySelection, true)).toBe('drawer')
+      expect(escapeCloses(tool, tool, emptySelection, false)).toBe('ruler')
+    }
   })
 
-  it('leaves the Ruler while Esc leaves a tool or clears another selection', () => {
-    expect(escapeClearsRuler('area', 'select', emptySelection)).toBe(false)
-    expect(escapeClearsRuler('area', 'select', selectRuler())).toBe(false)
-    expect(escapeClearsRuler('ruler', 'select', emptySelection)).toBe(false)
-    for (const selection of [caster, selectMarker('m1'), selectAreas(['a1']), selectPc('p1'), { ...emptySelection, tokenIds: ['t1', 't2'] }]) expect(escapeClearsRuler('select', 'select', selection)).toBe(false)
+  it('leaves the drawer and the Ruler while Esc leaves a tool or clears another selection', () => {
+    for (const drawerOpen of [true, false]) {
+      expect(escapeCloses('area', 'select', emptySelection, drawerOpen)).toBeNull()
+      expect(escapeCloses('area', 'select', selectRuler(), drawerOpen)).toBeNull()
+      expect(escapeCloses('ruler', 'select', emptySelection, drawerOpen)).toBeNull()
+      for (const selection of [caster, selectMarker('m1'), selectAreas(['a1']), selectPc('p1'), { ...emptySelection, tokenIds: ['t1', 't2'] }]) expect(escapeCloses('select', 'select', selection, drawerOpen)).toBeNull()
+    }
   })
 })

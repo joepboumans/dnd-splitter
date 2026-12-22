@@ -26,7 +26,7 @@ import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
 import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, type LibraryRefs, type PlaceEffect, type PlacingEffect } from './placeEffect'
-import { afterEscape, escapeClearsRuler } from './escape'
+import { afterEscape, escapeCloses } from './escape'
 import { pickSpell, recentSpellCommand, spellCaster } from './spellSearch'
 import { ContextPanel } from './panels/ContextPanel'
 import { CombatTracker } from './CombatTracker'
@@ -40,6 +40,7 @@ import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { QuickSearch } from './QuickSearch'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { noteEditors } from './lastNoteEditor'
+import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
@@ -75,7 +76,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like Send in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu or a Turn box line’s full text) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back on the Player Screen. With the Ruler selected, or nothing else to do, it removes the Ruler' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu or a Turn box line’s full text) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back on the Player Screen. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
@@ -194,7 +195,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Alt while placing an Effect Marker', action: 'Keep the tool: held as you let go, the Effect Marker tool stays active to place another' },
       {
         keys: 'Spell search (Library drawer, Spells tab)',
-        action: 'Type in the Spells tab\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then leaves it',
+        action: 'Type in the Spells tab\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Library',
         detail: 'Searches the SRD 5.1 spells with an area plus your Library\'s Spells. Cones and lines start at the selected Token, or in Combat at the Token whose turn it is; otherwise everything follows the mouse.',
       },
       { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
@@ -208,7 +209,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Drag (Ruler)', action: 'Measure a distance; each end snaps to the nearest Square centre, corner or edge midpoint. Every second diagonal Square counts 10 ft, and a started Square counts whole; players see it at once, over Fog too, with a bar every 15 ft. Shift: Off-Grid, in a straight line. Then you are back in Select with the Ruler selected; a new one replaces it' },
       { keys: 'Drag its end / its line (Select)', action: 'Change its length and direction (click the Ruler first to select it) / move all of it in half Squares. Shift: Off-Grid' },
-      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, once it has nothing else to do; opening another Map also removes it' },
+      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, and an unselected one once it has nothing else to do and no drawer to close; opening another Map also removes it' },
     ],
   },
   {
@@ -381,24 +382,35 @@ export function App() {
       ),
     [switchProject],
   )
-  /** Opens or closes a drawer; leaving the Notes drawer with unsaved edits asks first. */
+  /** The editor open in the Library drawer has unsaved edits. */
+  const libraryUnsaved = useRef(false)
+  const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
+  /** Asks about unsaved edits in the open drawer, before it closes; false when the DM stays in it. */
+  const leaveDrawer = useCallback(async () => {
+    if (libraryUnsaved.current && !(await leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'))) return false
+    return drawerRef.current !== 'notes' || leaveNote()
+  }, [ask, leaveNote])
+  /** Opens or closes a drawer (L, J, the rail, its ✕, Esc); leaving one with unsaved edits asks first. */
   const toggleDrawer = useCallback(
     async (which: 'library' | 'notes') => {
-      if (drawerRef.current === 'notes' && !(await leaveNote())) return
-      setDrawer((open) => (open === which ? null : which))
+      if (await leaveDrawer()) setDrawer((open) => (open === which ? null : which))
     },
-    [leaveNote],
+    [leaveDrawer],
   )
   const noteHistoryRef = useRef(noteNavigation.history)
   noteHistoryRef.current = noteNavigation.history
-  /** Opens `path` in the Notes drawer; the Note already there is kept as it is, unsaved edits and all. */
+  /**
+   * Opens `path` in the Notes drawer; the Note already there is kept as it is, unsaved edits and all. In the Library's
+   * place it asks about unsaved edits there, unless `asked` already.
+   */
   const openNote = useCallback(
-    async (path: string) => {
+    async (path: string, asked = false) => {
+      if (!asked && drawerRef.current === 'library' && !(await leaveDrawer())) return false
       const ok = currentNote(noteHistoryRef.current) === path || (await navigateNotes((h) => openInHistory(h, path)))
       if (ok) setDrawer('notes')
       return ok
     },
-    [navigateNotes],
+    [navigateNotes, leaveDrawer],
   )
   /**
    * Open in drawer from a Note window or pin: asks about the drawer's unsaved edits first, then the Note's window
@@ -407,10 +419,11 @@ export function App() {
   const openInDrawer = useCallback(
     (path: string) =>
       void (async () => {
-        if (currentNote(noteHistoryRef.current) !== path && !(await leaveNote())) return
-        if (await closeNoteWindows(path)) await openNote(path)
+        const overLibrary = drawerRef.current === 'library'
+        if ((overLibrary || currentNote(noteHistoryRef.current) !== path) && !(await leaveDrawer())) return
+        if (await closeNoteWindows(path)) await openNote(path, overLibrary)
       })(),
-    [leaveNote, closeNoteWindows, openNote],
+    [leaveDrawer, closeNoteWindows, openNote],
   )
   /** Show to players closes the Note's window, leaving only its Handout outline (#329). */
   const closeShownNote = useCallback((path: string) => void closeNoteWindows(path), [closeNoteWindows])
@@ -674,16 +687,13 @@ export function App() {
   }, [model, setSelection])
 
   const notesDocked = drawer === 'notes' && !notesPane.floating
-  /** The editor open in the Library drawer has unsaved edits. */
-  const libraryUnsaved = useRef(false)
-  const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
   /** Closes the drawer in the right panel's place, asking first about unsaved edits in it; false when the DM stays in it. */
   const showRightPanel = useCallback(async () => {
-    if (libraryUnsaved.current && !(await leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'))) return false
-    if (notesDocked && !(await leaveNote())) return false
-    if (libraryOpen || notesDocked) setDrawer(null)
+    if (!libraryOpen && !notesDocked) return true
+    if (!(await leaveDrawer())) return false
+    setDrawer(null)
     return true
-  }, [ask, libraryOpen, notesDocked, leaveNote])
+  }, [libraryOpen, notesDocked, leaveDrawer])
   // A drawer in the right panel's place hides the options of Map Pieces and Calibrate, so the DM leaves them.
   useEffect(() => {
     if ((libraryOpen || notesDocked) && isMapSetupTool(tool)) setTool('select')
@@ -757,9 +767,13 @@ export function App() {
       const target = e.target as HTMLElement
       // A slider has no use for Ctrl+Z, so undo works right after dragging one.
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
-      const closesFogEdge = e.key === 'Escape' && !!target.closest('.fog-edge-menu')
+      const esc = e.key === 'Escape'
+      const closesFogEdge = esc && !!target.closest('.fog-edge-menu')
+      const inDrawer = esc ? target.closest<HTMLElement>('.library-drawer, .notes-drawer') : null
       // The confirm dialog keeps every key: Ctrl+Space, J or L must not open something over a question.
       if (askingRef.current) return
+      // One press, one thing: something inside a drawer (a completion list, a table cell) took this Esc, or it is held.
+      if (esc && (e.defaultPrevented || e.repeat)) return
       // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
         e.preventDefault()
@@ -773,7 +787,7 @@ export function App() {
         return
       }
       // A contenteditable is the Notes editor (CodeMirror), which keeps its keys.
-      if (target.closest('input, textarea, select, [contenteditable="true"]') && !undoOnSlider && !closesFogEdge) return
+      if (target.closest('input, textarea, select, [contenteditable="true"]') && !undoOnSlider && !closesFogEdge && !inDrawer) return
       // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
       if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
@@ -785,17 +799,32 @@ export function App() {
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         projectUndo('redo')
-      } else if (e.key === 'Escape' && fogEdgeOpenRef.current && m?.map) {
+      } else if (esc && fogEdgeOpenRef.current && m?.map) {
         // Here, not in the menu, so dialogs over it and text fields get their Esc first.
         setFogEdgeOpen(false)
-      } else if (e.key === 'Escape') {
+      } else if (esc) {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const busy = !!viewRef.current?.hasWorkInProgress()
         const drawingPath = toolRef.current === 'path' && busy
+        const placing = toolRef.current === 'token' || toolRef.current === 'area'
+        // Inside a drawer Esc is about the drawer, unless the DM is placing something picked in it or mid-drag on the Map.
+        if (inDrawer && !busy && !placing) {
+          // A search field with text in it is cleared first, by the browser.
+          if (target.matches('input[type=search]') && (target as HTMLInputElement).value) return
+          if (!closeLinkPreview(inDrawer) && drawerRef.current) void toggleDrawer(drawerRef.current)
+          return
+        }
+        // Placing a Spell found in the Spell search keeps the search, and the next Esc closes the drawer.
+        if (inDrawer) {
+          e.preventDefault()
+          inDrawer.focus()
+        }
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
-        if (m?.ruler && !busy && escapeClearsRuler(toolRef.current, after.tool, selectionRef.current)) dispatch({ type: 'clearRuler' })
+        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!drawerRef.current)
+        if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })
+        if (closes === 'drawer' && drawerRef.current) void toggleDrawer(drawerRef.current)
         setTool(after.tool)
         setCalibrationPoints([])
         setSelection(after.selection)
@@ -1089,7 +1118,7 @@ export function App() {
           </aside>
           {libraryOpen && (
               <LibraryDrawer
-                onClose={() => setDrawer(null)}
+                onClose={() => void toggleDrawer('library')}
                 tab={libraryTab}
                 onTabChange={setLibraryTab}
                 filters={libraryFilters}

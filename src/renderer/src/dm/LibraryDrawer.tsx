@@ -171,7 +171,7 @@ export function LibraryDrawer({
   if (library && !library.error && editing) {
     const statBlock = editing !== 'new' ? (library.statBlocks.find((s) => s.id === editing) ?? null) : null
     return (
-      <aside className="library-drawer" aria-label="Library" style={{ width }}>
+      <aside className="library-drawer" tabIndex={-1} aria-label="Library" style={{ width }}>
         <header className="panel-title">
           <h2>Library</h2>
           <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
@@ -194,7 +194,7 @@ export function LibraryDrawer({
   }
 
   return (
-    <aside className="library-drawer" aria-label="Library" style={{ width }}>
+    <aside className="library-drawer" tabIndex={-1} aria-label="Library" style={{ width }}>
       <header className="panel-title">
         <h2>{`Library${library ? ` (${library.statBlocks.length})` : ''}`}</h2>
         <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
