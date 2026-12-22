@@ -52,7 +52,7 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
 
    Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they appear and
    disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. While you aim a
-   new marker, both screens show it as blue mist with a dashed edge; its own colour comes once you place it. Turn on **Hidden
+   new marker, both screens show it as blue mist with a solid blue edge; its own colour comes once you place it. Turn on **Hidden
    from players** to prepare a marker out of sight.
 
    A placed marker grows in: a sphere or cube from its middle, a cone or line from its Origin. One from a spell or

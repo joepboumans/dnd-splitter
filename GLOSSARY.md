@@ -212,7 +212,7 @@ A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, s
 _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 
 **Placer**:
-The ghostly blue shape both screens show in place of a new Effect Marker while the DM aims it or drags it out: its shape, size and place, with a dashed edge and drifting mist, without its colour or Marker Texture. The mist stands still while Animations are off. On the click or release it goes and the real marker grows in; cancelling just takes it away.
+The ghostly blue shape both screens show in place of a new Effect Marker while the DM aims it or drags it out: its shape, size and place, with a solid blue edge and drifting mist, without its colour or Marker Texture. The mist stands still while Animations are off. On the click or release it goes and the real marker grows in; cancelling just takes it away.
 _Avoid_: Preview, ghost, template
 
 **Marker Texture**:
