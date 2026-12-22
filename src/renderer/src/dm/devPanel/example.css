@@ -1,0 +1,4 @@
+/* PROTOTYPE (#348): the example layout variant, CSS only. The panels stand apart from the window's edges and each other. */
+[data-side-panels='Floating'] .workspace { gap: 10px; padding: 10px; }
+[data-side-panels='Floating'] :is(.rail, .combat-tracker, .right-side, .map-area) { border: 1px solid var(--line); border-radius: 10px; overflow: hidden auto; box-shadow: 0 8px 28px var(--shadow); }
+[data-side-panels='Floating'] :is(.map-area, .right-side) { overflow: hidden; }
