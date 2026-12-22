@@ -47,6 +47,17 @@ for (const name of ['Today', 'A Recoloured', 'B Inked', 'C Forged'])
         await dm.mouse.click(box.x + ogre.x, box.y + ogre.y)
         await dm.waitForTimeout(500)
         await dm.screenshot({ path: join(shots, `${id}-dm-${ground}.png`) })
+        if (process.env.E2E_MORE) {
+          // Silence's edge at its top, for the selected Effect Marker.
+          await dm.keyboard.press('Escape')
+          const edge = await dm.evaluate((zone) => {
+            const p = window.__tokenLayer!.view.toGlobal({ x: (zone * 16 + 12) * 70, y: 6 * 70 })
+            return { x: p.x, y: p.y }
+          }, zone)
+          await dm.mouse.click(box.x + edge.x, box.y + edge.y)
+          await dm.waitForTimeout(400)
+          await dm.screenshot({ path: join(shots, `${id}-marker-${ground}.png`) })
+        }
         await dm.keyboard.press('Escape')
         await settled(player)
         await player.waitForTimeout(700)

@@ -3,11 +3,12 @@
  * 13 Map colours of #349, beside today's:
  *  A Recoloured: today's shapes, only the new colours and fonts.
  *  B Inked: every line and disc gets a dark ink edge, so pastels hold on a light Map.
- *  C Forged: shapes carry the meaning too: dark Token bodies with a coloured band, nameplates, a pointed turn ring,
- *    corner brackets for selection, square Condition Icons, hatching inside hidden Areas.
+ *  C Forged (chosen by the DM, 2026-12-23): shapes carry the meaning too: dark Token bodies with a coloured band, a
+ *    pointed turn ring, corner brackets for selection, square Condition Icons, hatching inside hidden Areas. Its first
+ *    version also had text on dark plates and an ink edge on Tokens and Effect Markers; the DM had both removed.
  * Kept in localStorage, which both windows share.
  */
-import { Color, Container, Graphics, type Text, type StrokeStyle } from 'pixi.js'
+import { Color, type Graphics, type StrokeStyle } from 'pixi.js'
 import { DEFAULT_TOKEN_COLOUR } from '../../../core/tokens'
 import { NO_DAMAGE_COLOUR } from '../../../core/areaEffects'
 import grotesk from '../dm/devPanel/fonts/SpaceGrotesk.woff2?url'
@@ -75,6 +76,8 @@ const SYSTEM = 'system-ui, sans-serif'
 export const labelFont = () => (state.look === 'today' ? SYSTEM : `'Space Grotesk', ${SYSTEM}`)
 export const numberFont = () => (state.look === 'today' ? SYSTEM : `'Space Mono', ${SYSTEM}`)
 export const inked = () => state.look === 'b' || state.look === 'c'
+/** Tokens and Effect Markers themselves have the ink edge only in B. */
+export const inkedBody = () => state.look === 'b'
 
 /** Strokes the path `draw` puts on `g`, first with ink under it in B and C. `edge`: how far the ink shows on each side. */
 export function strokeInked(g: Graphics, draw: () => unknown, style: StrokeStyle & { width: number }, edge: number) {
@@ -85,15 +88,6 @@ export function strokeInked(g: Graphics, draw: () => unknown, style: StrokeStyle
   }
   draw()
   g.stroke(style)
-}
-
-/** `text` on a dark plate with a coloured edge, centred on its own position (C). */
-export function plate(text: Text, edge: string | number, fontSize: number): Container {
-  const holder = new Container()
-  const w = text.width + fontSize * 0.7
-  const h = fontSize * 1.32
-  holder.addChild(new Graphics().roundRect(-w / 2, -h / 2, w, h, fontSize * 0.22).fill({ color: INK, alpha: 0.92 }).stroke({ color: edge, width: Math.max(1, fontSize * 0.08) }), text)
-  return holder
 }
 
 /** A colour as Pixi's number, for tints. */

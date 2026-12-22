@@ -3,7 +3,7 @@ import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMa
 import type { FiveECondition } from '../../../core/conditions'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
 import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords } from './concentrationRing'
-import { colour, INK, inked, labelFont, lookId, numberFont, onMapLook, plate, tokenColour } from './mapLook'
+import { colour, INK, inked, inkedBody, labelFont, lookId, numberFont, onMapLook, tokenColour } from './mapLook'
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
 import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX, type IconRound } from './conditionIconLayout'
@@ -252,13 +252,8 @@ export class TokenLayer {
       group.addChild(wounds)
     }
     if (forged) {
-      group.addChild(
-        new Graphics()
-          .circle(0, 0, r - band / 2).stroke({ color: own, width: band })
-          .circle(0, 0, r - band).stroke({ color: INK, width: ring * 0.5 })
-          .circle(0, 0, r).stroke({ color: INK, width: ring * 0.9 }),
-      )
-    } else if (inked()) {
+      group.addChild(new Graphics().circle(0, 0, r - band / 2).stroke({ color: own, width: band }))
+    } else if (inkedBody()) {
       group.addChild(
         new Graphics()
           .circle(0, 0, r - ring * 0.5).stroke({ color: texture ? own : 0xffffff, width: ring * 1.1 })
@@ -284,15 +279,13 @@ export class TokenLayer {
       const fontSize = Math.max(6, Math.min(r * (texture ? 0.55 : 0.8), r * 1.6 / Math.max(1, token.label.length * 0.6)))
       const text = new Text({
         text: token.label,
-        style: { fill: 0xffffff, fontSize, fontFamily: labelFont(), fontWeight: '700', stroke: { color: inked() ? INK : 0x000000, width: forged ? 0 : fontSize * (inked() ? 0.26 : 0.18), join: 'round' } },
+        style: { fill: 0xffffff, fontSize, fontFamily: labelFont(), fontWeight: '700', stroke: { color: inkedBody() ? INK : 0x000000, width: fontSize * (inkedBody() ? 0.26 : 0.18), join: 'round' } },
       })
       text.anchor.set(0.5)
       const holder = new Container({ label: 'label' })
       holder.rotation = labelRotation
-      // C: on a picture, a nameplate across the lower edge.
-      const written = forged && texture ? plate(text, own, fontSize) : text
-      written.position.set(0, texture ? r * (forged ? 0.72 : 0.55) : 0)
-      holder.addChild(written)
+      text.position.set(0, texture ? r * 0.55 : 0)
+      holder.addChild(text)
       group.addChild(holder)
     }
     return group
@@ -482,7 +475,7 @@ const letterWidths = () => (measuredWidths ??= [...CONCENTRATION_WORD].map((ch) 
  */
 function concentrationRing({ at, width, outline }: { at: number; width: number; outline: number }): Container {
   const ring = new Container({ label: 'concentrating' })
-  if (inked()) ring.addChild(new Graphics().circle(0, 0, at).stroke({ color: INK, width: outline + (outline - width) * 1.6 }))
+  if (inkedBody()) ring.addChild(new Graphics().circle(0, 0, at).stroke({ color: INK, width: outline + (outline - width) * 1.6 }))
   ring.addChild(new Graphics().circle(0, 0, at).stroke({ color: 0xffffff, width: outline, alpha: 0.9 }).circle(0, 0, at).stroke({ color: CONCENTRATION_BLUE, width }))
   const scale = (width * 0.72) / LETTER_PX
   const words = new Container({ label: 'words' })

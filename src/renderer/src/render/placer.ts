@@ -1,6 +1,6 @@
 import { Color, Graphics, Mesh, MeshGeometry, Shader, UniformGroup, type Container } from 'pixi.js'
 import type { EffectMarkerView, Point } from '../../../core/types'
-import { colour as mapColour, INK, inked } from './mapLook'
+import { colour as mapColour, INK, inkedBody } from './mapLook'
 import { noiseGlsl } from './noise'
 
 /** The lightest wisps of the mist. */
@@ -89,7 +89,7 @@ export function drawPlacer(layer: Container, { kind, origin, outline: corners, r
   const line = () => g.beginPath().poly(outline.flatMap((p) => [p.x, p.y]))
   // The glow: strokes on top of each other, so it is strongest at the edge.
   for (let i = 8; i > 0; i--) line().stroke({ color: BLUE, width: width * (1.6 + i * 0.9), alpha: 0.07, join: 'round' })
-  if (inked()) line().stroke({ color: INK, width: width * 2, alpha: 0.85, join: 'round' })
+  if (inkedBody()) line().stroke({ color: INK, width: width * 2, alpha: 0.85, join: 'round' })
   line().stroke({ color: BLUE, width, join: 'round' })
   g.beginPath().circle(origin.x, origin.y, pixelsPerSquare * 0.12).fill({ color: BLUE })
   layer.addChild(mist(outline, pixelsPerSquare, animations), g)

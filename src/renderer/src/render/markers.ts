@@ -1,7 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js'
 import { growthOf, grownMarker } from '../../../core/effectMarkers'
 import type { EffectMarkerView } from '../../../core/types'
-import { colour as mapColour, INK, inked, labelFont, lookId, markerColour, plate, strokeInked } from './mapLook'
+import { colour as mapColour, INK, inked, inkedBody, labelFont, lookId, markerColour, strokeInked } from './mapLook'
 import { markerTextureBand } from './markerTextures'
 import { drawPlacer } from './placer'
 
@@ -53,7 +53,7 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
       layer.addChild(g)
     }
     if (band) {
-      if (inked()) layer.addChild(outlined().stroke({ color: INK, width: pixelsPerSquare * 0.3, alpha: faded ? 0.25 : 0.55 }))
+      if (inkedBody()) layer.addChild(outlined().stroke({ color: INK, width: pixelsPerSquare * 0.3, alpha: faded ? 0.25 : 0.55 }))
       band.alpha = faded ? 0.5 : 1
       g = outlined()
       layer.addChild(band, g)
@@ -63,34 +63,35 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
       const again = () => (marker.kind === 'sphere' ? g.circle(marker.origin.x, marker.origin.y, marker.radiusPx ?? 0) : g.poly(marker.outline.flatMap((p) => [p.x, p.y])))
       g = new Graphics()
       layer.addChild(g)
-      strokeInked(g, again, { color: selected ? (inked() ? mapColour('selection') : 0xffffff) : colour, width: line * (selected && inked() ? 1.5 : 1), alpha: faded ? 0.5 : 0.95 }, line * 0.6)
+      const style = { color: selected ? (inked() ? mapColour('selection') : 0xffffff) : colour, width: line * (selected && inked() ? 1.5 : 1), alpha: faded ? 0.5 : 0.95 }
+      // The selection line keeps its ink edge in C; the marker's own line has none.
+      if (selected || inkedBody()) strokeInked(g, again, style, line * 0.6)
+      else again().stroke(style)
     }
     // Origin: a ringed dot so everyone sees where the effect is measured from.
     const r = pixelsPerSquare * 0.12
-    if (inked()) g.beginPath().circle(marker.origin.x, marker.origin.y, r * 1.45).fill({ color: INK })
+    if (inkedBody()) g.beginPath().circle(marker.origin.x, marker.origin.y, r * 1.45).fill({ color: INK })
     g.beginPath().circle(marker.origin.x, marker.origin.y, r).fill({ color: colour }).stroke({ color: 0xffffff, width: r * 0.45 })
-    drawLabel(layer, marker, pixelsPerSquare, colour)
+    drawLabel(layer, marker, pixelsPerSquare)
   }
   return again
 }
 
-function drawLabel(layer: Container, marker: EffectMarkerView, pixelsPerSquare: number, edge: string = mapColour('placer')) {
+function drawLabel(layer: Container, marker: EffectMarkerView, pixelsPerSquare: number) {
   if (!marker.label) return
-  const text = mapLabel(marker.label, pixelsPerSquare * 0.32, edge)
+  const text = mapLabel(marker.label, pixelsPerSquare * 0.32)
   const at = labelPosition(marker)
   text.position.set(at.x, at.y)
   layer.addChild(text)
 }
 
 /** Text on the Map as Effect Marker names are written, centred on its position. */
-export function mapLabel(text: string, fontSize: number, edge: string | number = 0xffffff): Container {
-  const forged = lookId() === 'c'
-  const written = new Text({
+export function mapLabel(text: string, fontSize: number): Text {
+  return new Text({
     text,
     anchor: 0.5,
-    style: { fill: 0xffffff, fontSize, fontFamily: labelFont(), fontWeight: '600', stroke: { color: inked() ? INK : 0x000000, width: forged ? 0 : fontSize * (inked() ? 0.26 : 0.1875), join: 'round' } },
+    style: { fill: 0xffffff, fontSize, fontFamily: labelFont(), fontWeight: '600', stroke: { color: inkedBody() ? INK : 0x000000, width: fontSize * (inkedBody() ? 0.26 : 0.1875), join: 'round' } },
   })
-  return forged ? plate(written, edge, fontSize) : written
 }
 
 function labelPosition(marker: EffectMarkerView) {
