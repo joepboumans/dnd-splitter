@@ -880,7 +880,7 @@ describe('Ruler', () => {
     expect(calls).toEqual([['onRulerPlaced']])
   })
 
-  it('takes free points while Shift is held', async () => {
+  it('measures Off-Grid while Shift is held', async () => {
     const { tool, sent } = setUp('ruler')
     tool.press(at(110, 140, true))
     tool.move(at(233, 140, true))

@@ -67,7 +67,7 @@ export class RulerDrag {
     if (!g) return
     if (pastDragThreshold(g.press.screen, input.screen)) g.dragged = true
     if (!g.dragged) return
-    g.now = rulerView(this.dragged(g, input), this.ctx.model().calibration)
+    g.now = rulerView(this.rulerAt(g, input), this.ctx.model().calibration)
     if (g.now || this.lastKey) this.show(g.now ? { ...setRuler(g.mapId, g.now), dragging: true } : restored(g))
   }
 
@@ -80,7 +80,7 @@ export class RulerDrag {
       return !!g?.dragged
     }
     const settled = (this.settling = g.now)
-    this.gesture = this.next = this.lastKey = null
+    this.end()
     void run(this.ctx, setRuler(g.mapId, settled)).then(() => {
       if (this.settling === settled) this.settling = null
       if (g.kind === 'create') this.ctx.callbacks.onRulerPlaced()
@@ -94,18 +94,23 @@ export class RulerDrag {
     const g = this.gesture
     // The Session answers in order, so with nothing left to send this is the last word.
     if (g && this.lastKey) void this.ctx.dispatch(restored(g))
-    this.gesture = this.next = this.lastKey = null
+    this.end()
   }
 
   /** Another Map opened mid-drag (such as by an Undo): its Ruler is gone, so there is nothing to put back. */
   modelChanged() {
-    if (this.gesture && this.ctx.model().map?.id !== this.gesture.mapId) this.gesture = this.next = this.lastKey = null
+    if (this.gesture && this.ctx.model().map?.id !== this.gesture.mapId) this.end()
   }
 
   /** Adds the selected Ruler's handles, following it while it is dragged. */
   addPreview(preview: Preview) {
     const ruler = this.ctx.selection().ruler ? (this.view ?? this.current()) : null
     if (ruler) for (const { x, y } of [ruler.a, ruler.b]) preview.dots.push({ at: { x, y }, radius: 6, style: 'handle' })
+  }
+
+  /** The drag is over, and nothing more is sent for it. */
+  private end() {
+    this.gesture = this.next = this.lastKey = null
   }
 
   private current(): RulerView | null {
@@ -116,12 +121,12 @@ export class RulerDrag {
     this.gesture = { kind, press, mapId: this.ctx.model().map.id, before: this.current(), dragged: false, now: null }
   }
 
-  /** The Ruler with the pointer at `input`. Shift frees what is dragged; an end not dragged stays as it is. */
-  private dragged({ kind, press, before }: Gesture, input: PointerInput): RulerInput {
+  /** The Ruler with the pointer at `input`. Shift takes what is dragged Off-Grid; an end not dragged stays as it is. */
+  private rulerAt({ kind, press, before }: Gesture, input: PointerInput): RulerInput {
     if (kind === 'create' || !before) return { a: { ...press.map, ...offGridFlag(press.shift) }, b: { ...input.map, ...offGridFlag(input.shift) } }
     const by = { x: input.map.x - press.map.x, y: input.map.y - press.map.y }
     if (kind !== 'line') return { ...before, [kind]: { x: before[kind].x + by.x, y: before[kind].y + by.y, ...offGridFlag(input.shift) } }
-    // Whole Squares keep each end as it is, on its Square or free, so the distance stays the same.
+    // Whole Squares keep each end as it is, on its Square or Off-Grid, so the distance stays the same.
     const { pixelsPerSquare } = this.ctx.model().calibration
     const step = (v: number) => (input.shift ? v : Math.round(v / pixelsPerSquare) * pixelsPerSquare)
     const moved = (p: RulerPoint): RulerPoint => ({ x: p.x + step(by.x), y: p.y + step(by.y), ...offGridFlag(input.shift || !!p.offGrid) })
