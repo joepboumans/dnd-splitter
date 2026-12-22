@@ -23,7 +23,8 @@ as Session so they match what is stored. No top bar (ADR-0033): tools sit on the
 
 - `App` holds the model (`useState<DmScreenModel>`) and subscribes with `api.onDmModel`.
 - Keyboard handler in `App.tsx`; its help overlay list is `src/renderer/src/dm/help.ts`.
-- Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`.
+- Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`. Map Pieces and Calibrate
+  (`MAP_SETUP_TOOLS`) are off the rail, in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
 - Theme applied from settings (`applyTheme`).
 
 Citations: `src/renderer/src/dm/App.tsx:275`, `:278`, `:546`, `:825`; `src/renderer/src/dm/tools/rail.ts:40`;

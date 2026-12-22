@@ -726,7 +726,8 @@ Condition), its Textures tab (`LibraryTexturesTab.tsx`) and the Spell editor (Ma
   `NoteWindows.tsx` (Note windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`; or
   one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`),
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
-  `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`).
+  `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and
+  `MAP_SETUP_TOOLS` for Map Pieces and Calibrate, which open from the Map tab's menu).
 - **Imports:** core, shared (types), renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 
 ### renderer-player (`src/renderer/src/player`)

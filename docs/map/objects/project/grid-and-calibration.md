@@ -47,7 +47,7 @@ Citations: `src/core/types.ts:25`; `src/core/grid.ts:8`, `:11`, `:19`, `:26`, `:
 
 | Surface | Role |
 |---|---|
-| DM Screen | calibrates, toggles the grid overlay |
+| DM Screen | calibrates (Calibrate… in the Map tab's menu), toggles the grid overlay |
 | Player Screen | draws the overlay if Sent with it |
 
 ## See

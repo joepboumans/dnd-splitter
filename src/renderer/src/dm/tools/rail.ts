@@ -33,10 +33,7 @@ const FOG_INFO: ToolInfo = {
   hint: 'Drag to clear Fog without an Area; Shift+drag brushes Fog back over Clearings (never over a revealed Area). Press F again to switch between Fog rectangle (snaps to the Grid) and Fog brush (a click clears one circle; [ and ] change its size).',
 }
 
-/**
- * The rail's tools top to bottom, in groups. The Map's own tools, Map Pieces and Calibrate, are the last group and sit
- * apart at the bottom, above the help button.
- */
+/** The rail's tools top to bottom, in groups: what the DM uses during play (ADR-0033). */
 export const RAIL_GROUPS: ToolInfo[][] = [
   [
     { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area, Token or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag a Token or Effect Marker to move it (Shift: Off-Grid). A click on several Tokens or Effect Markers opens the Stack picker; Alt+click picks the Effect Marker under a Token.' },
@@ -56,15 +53,6 @@ export const RAIL_GROUPS: ToolInfo[][] = [
   [FOG_INFO],
   [{ tool: 'ping', name: 'Ping', key: 'k', hint: 'Click a Token or the Map to Ping it; players see it at once. Ctrl+click pings from any tool.' }],
   MARKER_TOOLS.map((kind) => ({ tool: kind, name: MARKER_NAMES[kind], key: 'm', hint: MARKER_HINT })),
-  [
-    {
-      tool: 'pieces',
-      name: 'Map Pieces',
-      key: 'i',
-      hint: 'Click a Map Piece to select it; drag it to move it in whole Squares. R / Shift+R turns the selected Map Piece 90°, Delete removes it. Add Map Piece puts another image or .dd2vtt just right of the Map.',
-    },
-    { tool: 'calibrate', name: 'Calibrate', key: 'c', hint: 'Click two Grid corners on a Map Piece, then enter how many Squares apart they are.' },
-  ],
 ]
 
 const ALL_TOOLS = RAIL_GROUPS.flat()
@@ -88,10 +76,25 @@ const PLACE_AREA: ToolInfo = {
   hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels, back to the tool you were using when it started from the Spell search.',
 }
 
+/** Setting up a Map is not on the rail: both start from the ▾ menu on its Map tab, and Esc ends them (#345). */
+export const MAP_SETUP_TOOLS = [
+  {
+    tool: 'pieces',
+    name: 'Map Pieces',
+    key: '',
+    hint: 'Click a Map Piece to select it; drag it to move it in whole Squares. Right-click turns it 90° clockwise, while you drag it too. Delete removes the selected one. Add Map Piece puts another image or .dd2vtt just right of the Map. Esc returns to Select.',
+  },
+  { tool: 'calibrate', name: 'Calibrate', key: '', hint: 'Click two Grid corners on a Map Piece, then enter how many Squares apart they are. Esc returns to Select.' },
+] as const satisfies ToolInfo[]
+
+export type MapSetupTool = (typeof MAP_SETUP_TOOLS)[number]['tool']
+
+const OFF_RAIL: ToolInfo[] = [PLACE_TOKEN, PLACE_AREA, ...MAP_SETUP_TOOLS]
+
+/** What a tool is called and how to use it, on the rail or not. */
 export function railToolInfo(tool: Tool): ToolInfo {
   if (isFogTool(tool)) return FOG_INFO
-  if (tool === 'area') return PLACE_AREA
-  return tool === 'token' ? PLACE_TOKEN : ALL_TOOLS.find((t) => t.tool === tool)!
+  return [...ALL_TOOLS, ...OFF_RAIL].find((t) => t.tool === tool)!
 }
 
 /** The tool's name with its shortcut key, e.g. "Rectangle (B)". */

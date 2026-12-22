@@ -44,7 +44,7 @@ Citations: `src/core/session/state.ts:93`; `src/core/mapPieces.ts:22`, `:46`, `:
 
 | Surface | Role |
 |---|---|
-| DM Screen | adds, moves, turns, reorders pieces |
+| DM Screen | adds, moves, turns, reorders pieces, with Map Pieces… in the Map tab's menu |
 | Player Screen | draws them |
 
 ## See

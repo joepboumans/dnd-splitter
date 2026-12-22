@@ -4,13 +4,14 @@ import type { DmScreenModel, MapTabView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { useAsk } from './dialogs'
 import { deleteMapQuestion, moveMapCommand } from './mapTabRules'
+import { MAP_SETUP_TOOLS, type MapSetupTool } from './tools/rail'
 
 /**
  * The Map tabs above the Map (ADR-0029): one tab per Map of the Project, in order, with an eye on the shown Map's.
- * A click opens a Map, a double-click renames it, and its menu (▾ or right-click) moves or deletes it. + adds a Map
- * from an image file. The row is always there, so the Map below never changes height when the first Map arrives.
+ * A click opens a Map, a double-click renames it, and its menu (▾ or right-click) sets it up (Map Pieces, Calibrate),
+ * moves or deletes it. + adds a Map from an image file. The row is always there, so the Map below never changes height when the first Map arrives.
  */
-export function MapTabs({ model, dispatch, onAddMap }: { model: DmScreenModel | null; dispatch: Dispatch; onAddMap: () => void }) {
+export function MapTabs({ model, dispatch, onAddMap, onSetUp }: { model: DmScreenModel | null; dispatch: Dispatch; onAddMap: () => void; onSetUp: (mapId: string, tool: MapSetupTool) => void }) {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const maps = model?.maps ?? []
@@ -37,6 +38,7 @@ export function MapTabs({ model, dispatch, onAddMap }: { model: DmScreenModel | 
               maps={maps}
               dispatch={dispatch}
               onRename={() => setRenaming(tab.id)}
+              onSetUp={(tool) => onSetUp(tab.id, tool)}
               onClose={() => setMenu(null)}
             />
           }
@@ -131,7 +133,7 @@ function RenameBox({ name, onDone }: { name: string; onDone: (name: string | nul
   return <input className="map-tab-rename" aria-label="Map name" autoFocus value={value} onFocus={(e) => e.target.select()} onChange={(e) => setValue(e.target.value)} onKeyDown={onKeyDown} onBlur={() => finish(value)} />
 }
 
-function MapTabMenu({ tab, maps, dispatch, onRename, onClose }: { tab: MapTabView; maps: MapTabView[]; dispatch: Dispatch; onRename: () => void; onClose: () => void }) {
+function MapTabMenu({ tab, maps, dispatch, onRename, onSetUp, onClose }: { tab: MapTabView; maps: MapTabView[]; dispatch: Dispatch; onRename: () => void; onSetUp: (tool: MapSetupTool) => void; onClose: () => void }) {
   const left = moveMapCommand(maps, tab.id, -1)
   const right = moveMapCommand(maps, tab.id, 1)
   const ask = useAsk()
@@ -144,6 +146,11 @@ function MapTabMenu({ tab, maps, dispatch, onRename, onClose }: { tab: MapTabVie
       <button role="menuitem" onClick={run(onRename)}>
         Rename
       </button>
+      {MAP_SETUP_TOOLS.map(({ tool, name, hint }) => (
+        <button key={tool} role="menuitem" title={hint} onClick={run(() => onSetUp(tool))}>
+          {name}…
+        </button>
+      ))}
       <button role="menuitem" disabled={!left} onClick={run(() => left && void dispatch(left))}>
         Move left
       </button>

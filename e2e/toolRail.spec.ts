@@ -9,7 +9,7 @@ test('the tool rail shows each tool with a tooltip, and M cycles the Effect Mark
 
     // Sphere, Cone, Line and Cube are one button; under the tools sit the Combat Tracker, Library, Notes, Player Screen and
     // File, then Help (ADR-0033). None of these is a tool.
-    const order = ['Select', 'Player Viewport', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Effect Markers', 'Map Pieces', 'Calibrate', 'Combat Tracker', 'Library', 'Notes', 'Player Screen', 'File', 'Help']
+    const order = ['Select', 'Player Viewport', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Effect Markers', 'Combat Tracker', 'Library', 'Notes', 'Player Screen', 'File', 'Help']
     await expect(rail.getByRole('button')).toHaveCount(order.length)
     expect(await rail.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')))).toEqual(order)
     await expect(tool('Rectangle')).toHaveAttribute('title', /^Rectangle \(B\)/)

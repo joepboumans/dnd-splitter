@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nameWithShortcut, railToolInfo, toolForKey } from './rail'
+import { nameWithShortcut, RAIL_GROUPS, railToolInfo, toolForKey } from './rail'
 
 describe('tool shortcuts', () => {
   it('M picks Sphere from any other tool', () => {
@@ -20,8 +20,6 @@ describe('tool shortcuts', () => {
     expect(toolForKey('p', 'select')).toBe('polygon')
     expect(toolForKey('b', 'select')).toBe('rectangle')
     expect(toolForKey('e', 'select')).toBe('corners')
-    expect(toolForKey('c', 'select')).toBe('calibrate')
-    expect(toolForKey('i', 'select')).toBe('pieces')
     expect(toolForKey('w', 'select')).toBe('path')
   })
 
@@ -32,9 +30,27 @@ describe('tool shortcuts', () => {
     expect(nameWithShortcut(railToolInfo('fogBrush'))).toBe('Fog (F)')
   })
 
+  it('I, C and R pick no tool', () => {
+    for (const key of ['i', 'c', 'r', 'I', 'C', 'R']) expect(toolForKey(key, 'select')).toBeNull()
+  })
+
   it('other keys are not tool shortcuts', () => {
     expect(toolForKey('x', 'select')).toBeNull()
     expect(toolForKey('Shift', 'select')).toBeNull()
+  })
+})
+
+describe('the rail', () => {
+  it('holds only the tools for play: Map Pieces and Calibrate are on the Map tab menu', () => {
+    expect(RAIL_GROUPS.map((group) => group.map((t) => t.name))).toEqual([
+      ['Select', 'Player Viewport', 'Path'],
+      ['Polygon', 'Rectangle', 'Edit corners'],
+      ['Fog'],
+      ['Ping'],
+      ['Sphere', 'Cone', 'Line', 'Cube'],
+    ])
+    expect(railToolInfo('pieces').name).toBe('Map Pieces')
+    expect(railToolInfo('calibrate').name).toBe('Calibrate')
   })
 })
 

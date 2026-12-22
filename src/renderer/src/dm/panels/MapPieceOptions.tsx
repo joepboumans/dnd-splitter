@@ -58,10 +58,10 @@ function SelectedMapPiece({ piece, pieces, dispatch }: { piece: MapPieceView; pi
   return (
     <>
       <div className="row wrap" aria-label={`${piece.name} actions`}>
-        <button onClick={() => turn(-90)} title="Turn 90° anticlockwise (Shift+R)">
+        <button onClick={() => turn(-90)} title="Turn 90° anticlockwise">
           ↺ Turn
         </button>
-        <button onClick={() => turn(90)} title="Turn 90° clockwise (R)">
+        <button onClick={() => turn(90)} title="Turn 90° clockwise (right-click)">
           ↻ Turn
         </button>
         <button disabled={pieces[pieces.length - 1] === piece} onClick={() => dispatch({ type: 'reorderMapPiece', mapPieceId: piece.id, to: 'front' })} title="Draw it over the other Map Pieces">

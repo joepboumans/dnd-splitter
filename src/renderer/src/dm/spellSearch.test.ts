@@ -118,10 +118,12 @@ describe('Esc', () => {
     expect(afterEscape('area', { effect: areaEffectOfSpell(fireball), casterTokenId: null }, caster)).toEqual({ tool: 'select', selection: emptySelection })
   })
 
-  it('leaves an Effect Marker tool, Place Token or the Ping tool for Select, keeps any other tool, and clears the selection', () => {
+  it('leaves an Effect Marker tool, Place Token, Map Pieces, Calibrate or the Ping tool for Select, keeps any other tool, and clears the selection', () => {
     expect(afterEscape('sphere', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('ping', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('token', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
+    expect(afterEscape('pieces', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
+    expect(afterEscape('calibrate', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
   })
 })
