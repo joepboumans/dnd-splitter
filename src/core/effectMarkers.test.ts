@@ -18,9 +18,9 @@ describe('the outline of an Effect Marker growing in', () => {
     ])
   })
 
-  it('a cube grows from its middle, not from the face its Origin is on', () => {
-    expect(outline('cube', 0)).toEqual([[200, 100], [200, 100], [200, 100], [200, 100]])
-    expect(outline('cube', 0.5)).toEqual([[150, 50], [250, 50], [250, 150], [150, 150]])
+  it('a cube stretches from the face its Origin is on, at full width', () => {
+    expect(outline('cube', 0)).toEqual([[100, 0], [100, 0], [100, 200], [100, 200]])
+    expect(outline('cube', 0.5)).toEqual([[100, 0], [200, 0], [200, 200], [100, 200]])
     expect(outline('cube', 1)).toEqual([[100, 0], [300, 0], [300, 200], [100, 200]])
   })
 

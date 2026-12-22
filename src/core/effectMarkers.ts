@@ -37,8 +37,8 @@ export function growthOf({ placedAt }: Pick<EffectMarkerView, 'placedAt'>, now: 
 }
 
 /**
- * An Effect Marker at `u` (0 to 1) of its full size: a sphere and a cube grow from their middle, a cone from its tip,
- * and a line lengthens from its Origin at full width.
+ * An Effect Marker at `u` (0 to 1) of its full size, growing from its Origin: a sphere from its centre, a cone from its
+ * tip, and a line or cube stretching from its Origin's side at full width.
  */
 export function grownMarker(marker: EffectMarkerView, u: number): EffectMarkerView {
   const { kind, outline, radiusPx } = marker
@@ -49,11 +49,8 @@ export function grownMarker(marker: EffectMarkerView, u: number): EffectMarkerVi
     case 'cone':
       return { ...marker, outline: outline.map((p) => towards(outline[0], p)) }
     case 'line':
+    case 'cube':
       return { ...marker, outline: [outline[0], towards(outline[0], outline[1]), towards(outline[3], outline[2]), outline[3]] }
-    case 'cube': {
-      const middle = { x: (outline[0].x + outline[2].x) / 2, y: (outline[0].y + outline[2].y) / 2 }
-      return { ...marker, outline: outline.map((p) => towards(middle, p)) }
-    }
   }
 }
 

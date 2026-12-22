@@ -164,7 +164,7 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
     await expect.poll(async () => drawn((await onBoth(ring({ x: 840, y: 315 }, RADIUS))).player)).toBe(1)
   }))
 
-test('a newly placed Effect Marker grows in on both screens, a sphere and a cube from the middle, a cone and a line from the Origin, and only once', () =>
+test('a newly placed Effect Marker grows in on both screens, each from its Origin, and only once', () =>
   withApp(async (app, dm) => {
     const { player, place, onBoth } = await arena(app, dm)
     const start = await dm.evaluate(() => Date.now())
@@ -184,6 +184,16 @@ test('a newly placed Effect Marker grows in on both screens, a sphere and a cube
     for (const screen of ['dm', 'player'] as const) {
       expect(drawn(half[screen]), `half-size outline, ${screen}`).toBeGreaterThan(0.9)
       expect(drawn(full[screen]), `full outline not there yet, ${screen}`).toBe(0)
+    }
+    // The cube stretches from the face its Origin is on: that face is there at full width, the far one is not yet.
+    const cubeAt = (await player.evaluate(() => window.__playerModel!.effectMarkers[2].placedAt))!
+    await growthClock([dm, player], cubeAt + HALF_MS)
+    await dm.waitForTimeout(400)
+    const near = await onBoth([225, 335].flatMap((y) => [{ x: 595, y }, { x: 665, y }]))
+    const far = await onBoth([225, 280, 335].map((y) => ({ x: 735, y })))
+    for (const screen of ['dm', 'player'] as const) {
+      expect(drawn(near[screen]), `the cube's Origin face and half its length, ${screen}`).toBe(1)
+      expect(drawn(far[screen]), `the cube's far face not there yet, ${screen}`).toBe(0)
     }
     if (shots) await player.screenshot({ path: `${shots}/marker-grow-half-player.png` })
 
