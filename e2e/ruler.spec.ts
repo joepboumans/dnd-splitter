@@ -257,7 +257,9 @@ test('Ruler: dragging an end or the line changes it for players live; Delete, Es
     const offGrid = (await playersSee())!
     expect(Math.abs(offGrid.b.x - 500)).toBeLessThan(3)
     expect(Math.abs(offGrid.b.y - 400)).toBeLessThan(3)
-    expect(offGrid.feet).toBe(25)
+    // The straight line to 0.1 ft: about 25.7, where the Squares give 30.
+    expect(offGrid.feet).toBe(Math.round((Math.hypot(offGrid.b.x - offGrid.a.x, offGrid.b.y - offGrid.a.y) / 70) * 50) / 10)
+    expect(Math.abs(offGrid.feet - 25.7)).toBeLessThan(0.4)
     await shot('off-grid-end')
 
     // Delete mid-drag removes it for good: the moves still to come do not bring it back.

@@ -43,7 +43,8 @@ export class RulerLayer {
     for (const edge of [0.12, 0.08, 0.04]) lines().stroke({ color: 0x000000, alpha: 0.3, width: (LINE + edge) * pixelsPerSquare, cap: 'round' })
     lines().stroke({ color: 0xffffff, width: LINE * pixelsPerSquare, cap: 'round' })
 
-    const text = mapLabel(`${feet} ft`, LABEL * pixelsPerSquare)
+    // Off-Grid always with its decimal, so the text does not change width at whole feet during a drag.
+    const text = mapLabel(`${a.offGrid || b.offGrid ? feet.toFixed(1) : feet} ft`, LABEL * pixelsPerSquare)
     // Far enough that no corner of the text reaches the bars.
     const away = bar + 0.12 * pixelsPerSquare + (Math.abs(across.x) * text.width + Math.abs(across.y) * text.height) / 2
     text.position.set((a.x + b.x) / 2 + across.x * away, (a.y + b.y) / 2 + across.y * away)

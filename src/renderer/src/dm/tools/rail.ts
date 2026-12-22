@@ -53,7 +53,7 @@ export const RAIL_GROUPS: ToolInfo[][] = [
   [FOG_INFO],
   [
     { tool: 'ping', name: 'Ping', key: 'k', hint: 'Click a Token or the Map to Ping it; players see it at once. Ctrl+click pings from any tool.' },
-    { tool: 'ruler', name: 'Ruler', key: 'r', hint: 'Drag to measure a distance between Square centres, corners or edge midpoints, every second diagonal counting 10 ft (Shift: Off-Grid, in a straight line); players see it at once, over Fog too. Then it is back to Select with the Ruler selected: drag an end or its line to change it; Delete, Esc or its ✕ removes it.' },
+    { tool: 'ruler', name: 'Ruler', key: 'r', hint: 'Drag to measure a distance between Square centres, corners or edge midpoints, every second diagonal counting 10 ft (Shift: Off-Grid, in a straight line to 0.1 ft); players see it at once, over Fog too. Then it is back to Select with the Ruler selected: drag an end or its line to change it; Delete, Esc or its ✕ removes it.' },
   ],
   MARKER_TOOLS.map((kind) => ({ tool: kind, name: MARKER_NAMES[kind], key: 'm', hint: MARKER_HINT })),
 ]

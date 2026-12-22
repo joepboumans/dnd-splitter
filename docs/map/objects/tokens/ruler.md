@@ -17,12 +17,13 @@ A straight line between two points of the open Map with its length in feet, live
 It answers "is that in range?" for the whole table, so it is live like a [Ping](ping.md) and shows over Fog, and it must
 leave no trace: one field of Session outside `PrepState`, undo and the saved file. It measures places, not Tokens, so
 it stays put when they move. Distance is the Path's rule (`pathDistance`, ADR-0026), not a second one; it gets whole
-Squares, a started one rounded up, so `pathDistance` itself knows nothing of half Squares.
+Squares, a started one rounded up, so `pathDistance` itself knows nothing of half Squares. An Off-Grid Ruler does not
+use it: a Token's Off-Grid move is rounded to 5 ft, the Ruler shows 0.1 ft.
 
 ## Shape
 
 - `rulerView` snaps each end to the nearest half-Square point (`snapToHalfSquare`) unless `offGrid`, and measures: along the Squares, or in a straight
-  line when an end is Off-Grid; null when both ends are one point. Session and the DM Screen's drag both use it.
+  line to 0.1 ft when an end is Off-Grid; null when both ends are one point. Session and the DM Screen's drag both use it.
   `rulerBars`: where the bars go.
 - The DM Screen's is measured with the open Map's Calibration, the players' with the Sent one, as for Effect Markers.
 - Commands `setRuler` and `clearRuler`: `undo: 'none'` and in `UNSAVED_COMMANDS`. `setRuler` names its Map and is
@@ -36,7 +37,7 @@ Squares, a started one rounded up, so `pathDistance` itself knows nothing of hal
 - `Selection.ruler`: selected alone. Under Tokens and over Effect Markers for a click. Esc removes it when selected, and
   otherwise only when Esc has nothing else to do and no drawer to close (`escapeCloses`).
 
-Citations: `src/core/ruler.ts:15`, `:27`; `src/core/types.ts:148`, `:272`; `src/core/session/index.ts:317`, `:402`, `:1029`,
+Citations: `src/core/ruler.ts:15`, `:30`; `src/core/types.ts:148`, `:272`; `src/core/session/index.ts:317`, `:402`, `:1029`,
 `:1305`; `src/main/index.ts:380`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
 `src/renderer/src/dm/escape.ts:24`; `src/renderer/src/render/ruler.ts:12`.
 

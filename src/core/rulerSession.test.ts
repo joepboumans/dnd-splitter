@@ -71,17 +71,17 @@ describe('Ruler', () => {
     expect(session.dmModel().ruler!.feet).toBe(30)
   })
 
-  it('leaves an Off-Grid end where it is and then measures the straight line, rounded to 5 ft', () => {
+  it('leaves an Off-Grid end where it is and then measures the straight line, to 0.1 ft', () => {
     const session = arena()
     // 2.6 Squares.
     measure(session, { x: 130, y: 130 }, { x: 410, y: 150, offGrid: true })
-    expect(session.dmModel().ruler).toEqual({ a: { x: 150, y: 150 }, b: { x: 410, y: 150, offGrid: true }, feet: 15 })
+    expect(session.dmModel().ruler).toEqual({ a: { x: 150, y: 150 }, b: { x: 410, y: 150, offGrid: true }, feet: 13 })
     measure(session, { x: 50, y: 50, offGrid: true }, { x: 350, y: 350 })
-    expect(session.dmModel().ruler!.feet).toBe(20)
+    expect(session.dmModel().ruler!.feet).toBe(21.2)
     measure(session, { x: 50, y: 50, offGrid: true }, { x: 250, y: 250 })
-    expect(session.dmModel().ruler!.feet).toBe(15)
+    expect(session.dmModel().ruler!.feet).toBe(14.1)
     measure(session, { x: 50, y: 50, offGrid: true }, { x: 850, y: 850 })
-    expect(session.dmModel().ruler!.feet).toBe(55) // 11.3 Squares; along the Squares it is 60
+    expect(session.dmModel().ruler!.feet).toBe(56.6) // along the Squares it is 60
   })
 
   it('is one at a time, and goes when taken off', () => {
