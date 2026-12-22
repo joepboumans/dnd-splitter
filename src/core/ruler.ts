@@ -8,12 +8,14 @@ import type { Calibration, RulerInput, RulerPoint, RulerView } from './types'
 const BAR_FT = 15
 
 /**
- * A Ruler as both screens draw it: each end at its Square's centre unless it is free, and the distance (ADR-0026),
- * along the shortest Square route, or in a straight line when an end is free.
+ * A Ruler as both screens draw it: each end at its Square's centre unless it is Off-Grid, and the distance (ADR-0026),
+ * along the shortest Square route, or in a straight line when an end is Off-Grid. Null when both ends are one point.
  */
-export function rulerView({ a, b }: RulerInput, c: Calibration): RulerView {
+export function rulerView({ a, b }: RulerInput, c: Calibration): RulerView | null {
+  // A Medium Token covers one Square, so it snaps to a Square's centre.
   const end = (p: RulerPoint): RulerPoint => (p.offGrid ? { ...finitePoint(p), offGrid: true } : snapTokenCentre(finitePoint(p), 'medium', c))
   const ends = { a: end(a), b: end(b) }
+  if (ends.a.x === ends.b.x && ends.a.y === ends.b.y) return null
   return { ...ends, feet: pathDistance([ends.a, ends.b], c, { offGrid: !!(a.offGrid || b.offGrid) }).feet }
 }
 

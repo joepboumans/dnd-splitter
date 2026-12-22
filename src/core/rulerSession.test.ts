@@ -43,7 +43,7 @@ describe('Ruler', () => {
     expect(session.dmModel().ruler!.feet).toBe(30)
   })
 
-  it('leaves a free end where it is and then measures the straight line, rounded to 5 ft', () => {
+  it('leaves an Off-Grid end where it is and then measures the straight line, rounded to 5 ft', () => {
     const session = arena()
     // 2.6 Squares.
     measure(session, { x: 120, y: 120 }, { x: 410, y: 150, offGrid: true })
@@ -86,6 +86,33 @@ describe('Ruler', () => {
     expect(playerRuler(session)).toBeNull()
     session.dispatch({ type: 'send' })
     expect(playerRuler(session)!.feet).toBe(10)
+  })
+
+  it('lies on the Squares each screen shows while a new Calibration waits for Send, as Effect Markers do', () => {
+    const session = arena()
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
+    measure(session, { x: 20, y: 20 }, { x: 320, y: 20 })
+    const live = { a: { x: 25, y: 25 }, b: { x: 325, y: 25 }, feet: 30 }
+    expect(session.dmModel().ruler).toEqual(live)
+    expect(playerRuler(session)).toEqual({ a: { x: 50, y: 50 }, b: { x: 350, y: 50 }, feet: 15 })
+    session.dispatch({ type: 'send' })
+    expect(playerRuler(session)).toEqual(live)
+  })
+
+  it('goes when a new Calibration puts both ends in one Square', () => {
+    const session = arena()
+    measure(session, { x: 50, y: 50 }, { x: 150, y: 50 })
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 400, offsetX: 0, offsetY: 0 } })
+    expect(session.dmModel().ruler).toBeNull()
+    expect(playerRuler(session)).toBeNull()
+  })
+
+  it("is not on the Player Screen while both ends are in one of the players' Squares", () => {
+    const session = arena()
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 25, offsetX: 0, offsetY: 0 } })
+    measure(session, { x: 10, y: 10 }, { x: 60, y: 10 })
+    expect(session.dmModel().ruler!.feet).toBe(10)
+    expect(playerRuler(session)).toBeNull()
   })
 
   it('is not saved, not an Undo step and not an Unsent Change, and Undo and Revert leave it', () => {

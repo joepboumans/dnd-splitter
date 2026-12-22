@@ -138,6 +138,6 @@ describe('Esc', () => {
     expect(escapeClearsRuler('area', 'select', emptySelection)).toBe(false)
     expect(escapeClearsRuler('area', 'select', selectRuler())).toBe(false)
     expect(escapeClearsRuler('ruler', 'select', emptySelection)).toBe(false)
-    for (const selection of [caster, selectMarker('m1'), selectAreas(['a1']), selectPc('p1')]) expect(escapeClearsRuler('select', 'select', selection)).toBe(false)
+    for (const selection of [caster, selectMarker('m1'), selectAreas(['a1']), selectPc('p1'), { ...emptySelection, tokenIds: ['t1', 't2'] }]) expect(escapeClearsRuler('select', 'select', selection)).toBe(false)
   })
 })

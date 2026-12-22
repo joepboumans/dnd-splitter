@@ -2,7 +2,7 @@
 import { distanceToSegment } from '../../../../core/geometry'
 import { rulerView } from '../../../../core/ruler'
 import type { Command, Point, RulerInput, RulerPoint, RulerView } from '../../../../core/types'
-import { emptyPreview, offGridFlag, pastDragThreshold, run, samePoint, type MapTool, type PointerInput, type Preview, type ToolContext } from './context'
+import { emptyPreview, offGridFlag, pastDragThreshold, run, type MapTool, type PointerInput, type Preview, type ToolContext } from './context'
 
 interface Gesture {
   /** Dragging a new one out, one of its ends, or its line, which moves all of it. */
@@ -67,8 +67,7 @@ export class RulerDrag {
     if (!g) return
     if (pastDragThreshold(g.press.screen, input.screen)) g.dragged = true
     if (!g.dragged) return
-    const view = rulerView(this.dragged(g, input), this.ctx.model().calibration)
-    g.now = samePoint(view.a, view.b) ? null : view
+    g.now = rulerView(this.dragged(g, input), this.ctx.model().calibration)
     if (g.now || this.lastKey) this.show(g.now ? { ...setRuler(g.mapId, g.now), dragging: true } : restored(g))
   }
 

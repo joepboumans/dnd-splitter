@@ -853,7 +853,7 @@ export interface RulerInput {
   b: RulerPoint
 }
 
-/** The Ruler as both screens show it: its ends snapped, and the distance between them. */
+/** The Ruler as a screen shows it: its ends snapped to that screen's Squares, and the distance between them. */
 export interface RulerView extends RulerInput {
   feet: number
 }

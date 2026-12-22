@@ -4,7 +4,7 @@ import { areaEffectOfSpell } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import type { Command, CombatView } from '../../../core/types'
 import type { PlacingEffect } from './placeEffect'
-import { emptySelection, type Selection } from './selectTool'
+import { emptySelection, selectedTokenIds, type Selection } from './selectTool'
 import { isMarkerTool, type Tool } from './tools/rail'
 
 /**
@@ -52,6 +52,7 @@ export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection
  * Whether Esc, going from tool `from` to `to` with nothing in progress, takes the Ruler off: only when it leaves no tool
  * and clears no other selection. A Map Piece does not count: outside its own tools its selection does not show.
  */
-export function escapeClearsRuler(from: Tool, to: Tool, { areaIds, markerId, tokenId, pcId, combatantId }: Selection): boolean {
-  return from === to && !(areaIds.length || markerId || tokenId || pcId || combatantId)
+export function escapeClearsRuler(from: Tool, to: Tool, selection: Selection): boolean {
+  const { areaIds, markerId, pcId, combatantId } = selection
+  return from === to && !(areaIds.length || markerId || selectedTokenIds(selection).length || pcId || combatantId)
 }

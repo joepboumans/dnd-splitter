@@ -398,7 +398,8 @@ export class Session {
     this.keepDeletedShownMarkers(shownBefore)
     this.nudgeRun = run
     if (COMMAND_TRAITS[command.type].endsMarkerDrag) this.drag.shown = null
-    if (this.ruler?.mapId !== this.openMapId) this.ruler = null
+    // Another Map opened, or a new Calibration put both ends in one Square: there is nothing left to show or take off.
+    if (this.ruler?.mapId !== this.openMapId || !this.rulerView(this.openMapState.calibration)) this.ruler = null
     this.markShownCards()
     this.followLiveHealth()
     return result
@@ -1027,8 +1028,8 @@ export class Session {
         return {}
       case 'setRuler': {
         if (command.mapId !== this.openMapId) return {}
-        const { a, b } = rulerView(command.ruler, this.openMapState.calibration)
-        this.ruler = { mapId: command.mapId, ends: { a, b } }
+        const ruler = rulerView(command.ruler, this.openMapState.calibration)
+        this.ruler = ruler && { mapId: command.mapId, ends: { a: ruler.a, b: ruler.b } }
         return {}
       }
       case 'clearRuler':
@@ -1255,7 +1256,8 @@ export class Session {
       backdropColour: sent.backdrop?.colour ?? null,
       combat: this.prep.combat && stripView(this.ctx, (target) => this.iconOf(target), this.display, this.prep.combat, sent.tokens),
       pings: this.pingsPlayersSee(),
-      ruler: this.openMapId === this.shownMapId ? this.rulerView() : null,
+      // Live, but measured with the Sent Calibration like the Effect Markers, so it lies on the players' Squares.
+      ruler: this.openMapId === this.shownMapId ? this.rulerView(sent.calibration) : null,
     }
   }
 
@@ -1299,9 +1301,9 @@ export class Session {
     return this.pings.on(this.shownMapId).filter(seen)
   }
 
-  /** Snapped and measured by the open Map's Calibration for both screens, so they agree and follow a new Calibration. */
-  private rulerView(): RulerView | null {
-    return this.ruler && rulerView(this.ruler.ends, this.openMapState.calibration)
+  /** The Ruler as a screen with this Calibration shows it. */
+  private rulerView(calibration: Calibration): RulerView | null {
+    return this.ruler && rulerView(this.ruler.ends, calibration)
   }
 
   dmModel(): DmScreenModel {
@@ -1321,7 +1323,7 @@ export class Session {
       notePins: structuredClone(this.openMapState.pins ?? []),
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
-      ruler: this.rulerView(),
+      ruler: this.rulerView(this.openMapState.calibration),
       viewport: this.liveViewportView(),
       playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
