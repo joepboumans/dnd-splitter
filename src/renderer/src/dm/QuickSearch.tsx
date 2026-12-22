@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { firstHits, headingsOf, hitKind, searchNotes, type SearchHit, type SearchableNote } from './noteMatch'
+import { useEscape } from './dialogs'
 import { LibraryRefsContext } from './placeEffect'
 import type { NoteTarget } from './noteWindowList'
 
@@ -21,6 +22,7 @@ export function QuickSearch({ onPickNote, onClose }: {
   onClose: () => void
 }) {
   const library = useContext(LibraryRefsContext)
+  useEscape(onClose)
   const [paths, setPaths] = useState<readonly string[]>([])
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
@@ -71,7 +73,7 @@ export function QuickSearch({ onPickNote, onClose }: {
     } else if (e.key === 'Tab') {
       e.preventDefault()
       setMode(!inText)
-    } else if (e.key === 'Escape') onClose()
+    }
   }
 
   return (

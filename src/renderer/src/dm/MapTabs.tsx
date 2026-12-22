@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { ChevronDown, Eye, Plus } from 'lucide-react'
 import type { DmScreenModel, MapTabView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { useAsk } from './dialogs'
+import { useAsk, useEscape } from './dialogs'
 import { deleteMapQuestion, moveMapCommand } from './mapTabRules'
 import { MAP_SETUP_TOOLS, type MapSetupTool } from './tools/rail'
 
@@ -137,6 +137,7 @@ function MapTabMenu({ tab, maps, dispatch, onRename, onSetUp, onClose }: { tab: 
   const left = moveMapCommand(maps, tab.id, -1)
   const right = moveMapCommand(maps, tab.id, 1)
   const ask = useAsk()
+  useEscape(onClose)
   const run = (action: () => void) => () => {
     onClose()
     action()

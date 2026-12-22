@@ -160,7 +160,13 @@ function openMenu(view: EditorView, field: HTMLInputElement, x: number, y: numbe
       restructure(view, dom, at, change, to)
     }
   }
-  menu.onkeydown = (e) => e.key === 'Escape' && (close(), field.focus())
+  menu.onkeydown = (e) => {
+    if (e.key !== 'Escape') return
+    // Not on to the DM Screen's own shortcuts.
+    e.stopPropagation()
+    close()
+    field.focus()
+  }
   document.body.appendChild(menu)
   document.addEventListener('mousedown', outside, true)
   menuOpen = { dom, close }

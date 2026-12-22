@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, pickEffectMarkerTool, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { effectMarkersButton, mapFit, openNarrowCombatTracker, pickEffectMarkerTool, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -119,9 +119,28 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     const box = (await remove.boundingBox())!
     expect(box.width).toBe(24)
     expect(box.height).toBe(24)
+    const theme = (name: string) =>
+      dm.evaluate((name) => {
+        const probe = document.body.appendChild(document.createElement('i'))
+        probe.style.color = `var(${name})`
+        const { color } = getComputedStyle(probe)
+        probe.remove()
+        return color
+      }, name)
+    await expect(remove).toHaveCSS('background-color', await theme('--panel-2'))
+    await expect(remove).toHaveCSS('color', await theme('--text'))
     expect(box.x).toBeGreaterThan(onPage(325, 455).x)
     expect(box.x).toBeLessThan(onPage(420, 455).x)
     expect(box.y + box.height).toBeLessThan(onPage(420, 443).y)
+
+    // The wheel over it zooms the Map about the pointer, as anywhere on the Map.
+    const pointer = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const end = onPage(525, 455)
+    const zoom = Math.exp(-240 * 0.0015)
+    const zoomed = { x: pointer.x + (end.x - pointer.x) * zoom, y: pointer.y + (end.y - pointer.y) * zoom }
+    await dm.mouse.move(pointer.x, pointer.y)
+    await dm.mouse.wheel(0, 240)
+    await expect.poll(() => pixelsAt(dm, dm, [zoomed])).toEqual([[0xff, 0xd3, 0x4d]])
     await remove.click()
     await expect.poll(playersSee).toBeNull()
     await expect(remove).toBeHidden()
@@ -208,16 +227,16 @@ test('Ruler: dragging an end or the line changes it for players live; Delete, Es
     await dm.keyboard.press('ArrowLeft')
     expect(await playersSee()).toEqual(ruler(175, 245, 595, 245, 30))
 
-    // A free end with Shift.
+    // An Off-Grid end with Shift.
     await dm.keyboard.down('Shift')
     await drag([595, 245], [500, 400])
     await dm.keyboard.up('Shift')
     await expect.poll(async () => (await playersSee())!.b.offGrid).toBe(true)
-    const free = (await playersSee())!
-    expect(Math.abs(free.b.x - 500)).toBeLessThan(3)
-    expect(Math.abs(free.b.y - 400)).toBeLessThan(3)
-    expect(free.feet).toBe(25)
-    await shot('free-end')
+    const offGrid = (await playersSee())!
+    expect(Math.abs(offGrid.b.x - 500)).toBeLessThan(3)
+    expect(Math.abs(offGrid.b.y - 400)).toBeLessThan(3)
+    expect(offGrid.feet).toBe(25)
+    await shot('off-grid-end')
 
     // Delete mid-drag removes it for good: the moves still to come do not bring it back.
     await moveTo(500, 400)
@@ -324,4 +343,46 @@ test('Ruler: over the demo Map and its Tokens, at each angle', () =>
       expect(isWhite((await both([[b.x, b.y]]))[1][0])).toBe(true)
       await shot(name)
     }
+  }))
+
+test('Ruler: Esc closes an open menu or pop-over and nothing else, so the Ruler stays until the next Esc', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const tracker = await openNarrowCombatTracker(dm)
+    const { drag, playersSee, onPage, remove } = await arena(app, dm)
+    await dm.evaluate(async () => {
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 8, speed: '30 ft.', actions: [{ name: 'Scimitar', text: 'Hit: 5 slashing damage.' }] } as const
+      await window.dndSplitter.dispatch({ type: 'addToken', statBlock: { ...goblin, actions: [...goblin.actions] }, at: { x: 105, y: 595 } })
+    })
+    await startCombat(dm)
+    await dm.keyboard.press('r')
+    await drag([105, 105], [385, 105])
+    // A click beside the Map selects nothing, so an Esc that gets through would remove the Ruler.
+    await expect(remove).toBeVisible()
+    await dm.mouse.click(onPage(-10, 385).x, onPage(-10, 385).y)
+    await expect(remove).toBeHidden()
+
+    const menu = (name: string) => dm.getByRole('menu', { name })
+    const search = dm.getByRole('dialog', { name: 'Search all' })
+    const steps: [string, () => Promise<void>, Locator][] = [
+      ['the Map tab menu', () => dm.getByRole('button', { name: 'Arena menu' }).click(), menu('Arena menu')],
+      ['the Effect Markers menu', () => effectMarkersButton(dm).click(), menu('Effect Markers')],
+      ['Add PC', () => tracker.locator('summary[aria-label="Add PC"]').click(), tracker.getByRole('textbox', { name: 'New PC name' })],
+      ['Lair actions', () => tracker.locator('summary[aria-label="Lair actions"]').click(), tracker.locator('.tracker-menu[open]')],
+      ["the Turn box's full text", () => dm.getByRole('region', { name: 'Turn box' }).getByRole('button', { name: /^Scimitar/ }).click(), dm.getByRole('dialog', { name: 'Scimitar' })],
+      ['Search all, its box without the cursor', async () => {
+        await dm.keyboard.press('Control+Space')
+        await search.getByRole('heading', { name: 'Search all' }).click()
+      }, search],
+    ]
+    for (const [what, open, opened] of steps) {
+      await open()
+      await expect(opened, what).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(opened, what).toBeHidden()
+      await dm.waitForTimeout(100)
+      expect(await playersSee(), what).not.toBeNull()
+    }
+    await dm.keyboard.press('Escape')
+    await expect.poll(playersSee).toBeNull()
   }))

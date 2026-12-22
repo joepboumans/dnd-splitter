@@ -10,7 +10,7 @@ import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, 
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
 import { ConditionsBoxButton } from './ConditionsBox'
-import { useAsk } from './dialogs'
+import { useAsk, useEscape } from './dialogs'
 import { DragGrip } from './DragGrip'
 import { useRowDrag, type LineProps } from './rowDrag'
 import { mapToOpen, type Selection } from './selectTool'
@@ -193,19 +193,30 @@ function TrackerFoot({ onTurn }: Pick<CombatTrackerProps, 'onTurn'>) {
   )
 }
 
-/** A header icon that drops a menu over the rows, across the tracker's width; a click anywhere else closes it. */
+/** A header icon that drops a menu over the rows, across the tracker's width; a click anywhere else or Esc closes it. */
 function TrackerMenu({ summary, label, title, children }: { summary: ReactNode; label: string; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null)
+  const [open, setOpen] = useState(false)
+  useEscape(() => setOpen(false), open)
   useEffect(() => {
     const close = (e: PointerEvent) => {
-      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
   }, [])
   return (
-    <details className="tracker-menu" ref={ref}>
-      <summary className="button" aria-label={label} title={title}>
+    <details className="tracker-menu" ref={ref} open={open}>
+      <summary
+        className="button"
+        aria-label={label}
+        title={title}
+        // React holds whether it is open, so the browser does not toggle it too.
+        onClick={(e) => {
+          e.preventDefault()
+          setOpen(!open)
+        }}
+      >
         {summary}
       </summary>
       <div className="tracker-menu-body">{children}</div>

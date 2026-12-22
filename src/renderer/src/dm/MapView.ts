@@ -179,6 +179,7 @@ export class MapView {
     this.rulerRemove.setAttribute('aria-label', 'Remove the Ruler')
     this.rulerRemove.hidden = true
     this.rulerRemove.addEventListener('click', () => void run(this.toolContext, { type: 'clearRuler' }))
+    this.rulerRemove.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
     this.host.appendChild(this.rulerRemove)
     // The host also changes size without the window resizing: the Combat Tracker or a docked detail window opens or
     // closes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.

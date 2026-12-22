@@ -14,11 +14,12 @@ import { rowDragOn } from './rowDrag'
 import { saveStatusText } from './saveStatus'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
-/** Esc closes what is open, without also reaching the DM Screen's own shortcuts. */
-export function useEscape(onClose: () => void) {
+/** Esc closes what is open (`open` false: nothing is yet), without also reaching the DM Screen's own shortcuts. */
+export function useEscape(onClose: () => void, open = true) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
+    if (!open) return
     // Capture phase, so it runs before the shortcuts. During a row drag (ADR-0018) Esc cancels the drag instead.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || rowDragOn()) return
@@ -27,7 +28,7 @@ export function useEscape(onClose: () => void) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
+  }, [open])
 }
 
 /** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
