@@ -153,6 +153,39 @@ test('an unsaved Library draft is asked about by Esc, L, J, the rail and the ✕
     await expect(question).toHaveCount(0)
   }))
 
+test('opening a Note over an unsaved Library draft asks once: Cancel keeps both the draft and the Note window', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-drawer-esc-e2e-'))
+  writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
+  try {
+    await withApp(async (_app, dm) => {
+      await arena(dm)
+      await dm.evaluate(async (path) => {
+        await window.dndSplitter.dispatch({ type: 'setNotesFolder', path })
+        await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Cave.md', x: 350, y: 350 })
+      }, folder)
+      const { library, notes, question } = drawers(dm)
+      const cave = dm.getByRole('dialog', { name: 'Note window Cave' })
+      await dm.keyboard.press('l')
+      await library.getByRole('button', { name: 'New Stat Block' }).click()
+      await library.getByRole('textbox', { name: 'Name', exact: true }).fill('Bugbear')
+      await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
+      await cave.getByRole('button', { name: 'Open in drawer' }).click()
+      await question.getByRole('button', { name: 'Cancel' }).click()
+      await expect(cave).toBeVisible()
+      await expect(library.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Bugbear')
+
+      await cave.getByRole('button', { name: 'Open in drawer' }).click()
+      await question.getByRole('button', { name: 'Leave without saving' }).click()
+      await expect(notes.getByRole('heading', { name: 'The Cave' })).toBeVisible()
+      await expect(question).toHaveCount(0)
+      await expect(cave).toBeHidden()
+      await expect(library).toBeHidden()
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
 test('Esc closes the Notes drawer, docked or floating, after what is open in it, asking first about an unsaved Note', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-drawer-esc-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n\nSee [[Bob]].\n')
