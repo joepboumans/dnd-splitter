@@ -35,7 +35,7 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:400`–`:404`).
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
    `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:380`–`:382`, `:112`, `:162`).
-7. Renderers redraw from `dm:model` / `player:model` (`src/renderer/src/dm/App.tsx:560`).
+7. Renderers redraw from `dm:model` / `player:model` (`src/renderer/src/dm/App.tsx:573`).
 
 ## If you change this
 

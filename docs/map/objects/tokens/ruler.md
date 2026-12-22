@@ -2,10 +2,10 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-22 3b2d4e4
+status: verified: 2026-12-22 205b9da
 title: Ruler
 entity: src/core/ruler.ts
-description: "A distance in feet the DM measures between two Squares; live, over Fog, and never saved."
+description: "A distance in feet the DM measures between two points; live, over Fog, and never saved."
 ---
 
 # Ruler
@@ -16,26 +16,29 @@ A straight line between two points of the open Map with its length in feet, live
 
 It answers "is that in range?" for the whole table, so it is live like a [Ping](ping.md) and shows over Fog, and it must
 leave no trace: one field of Session outside `PrepState`, undo and the saved file. It measures places, not Tokens, so
-it stays put when they move. Distance is the Path's rule (`pathDistance`, ADR-0026), not a second one.
+it stays put when they move. Distance is the Path's rule (`pathDistance`, ADR-0026), not a second one; it gets whole
+Squares, a started one rounded up, so `pathDistance` itself knows nothing of half Squares.
 
 ## Shape
 
-- `rulerView` snaps each end to its Square's centre unless `offGrid`, and measures: along the Squares, or in a straight
+- `rulerView` snaps each end to the nearest half-Square point (`snapToHalfSquare`) unless `offGrid`, and measures: along the Squares, or in a straight
   line when an end is Off-Grid; null when both ends are one point. Session and the DM Screen's drag both use it.
   `rulerBars`: where the bars go.
 - The DM Screen's is measured with the open Map's Calibration, the players' with the Sent one, as for Effect Markers.
 - Commands `setRuler` and `clearRuler`: `undo: 'none'` and in `UNSAVED_COMMANDS`. `setRuler` names its Map and is
   ignored once another is open, so a late update never brings a Ruler back. With `dragging`, main sends only the player
   model.
-- Opening another Map, or a Calibration that puts both ends in one Square, drops it, by any Command, Undo included
+- Opening another Map, or a Calibration that snaps both ends to one point, drops it, by any Command, Undo included
   (`Session.dispatch`).
 - `RulerDrag` sends one update at a time, the latest next; Esc mid-drag puts the Ruler before it back.
-- `Selection.ruler`: selected alone. Under Tokens and over Effect Markers for a click. Esc removes it only when Esc has
-  nothing else to do (`escapeClearsRuler`).
+- The ✕ is HTML over the canvas, with a `z-index` above the Note Pins: under them it splits the HTML over the Map into other
+  compositor layers (the suspected, unreproduced cause of a black box seen on Linux).
+- `Selection.ruler`: selected alone. Under Tokens and over Effect Markers for a click. Esc removes it when selected, and
+  otherwise only when Esc has nothing else to do and no drawer to close (`escapeCloses`).
 
-Citations: `src/core/ruler.ts:14`, `:23`; `src/core/types.ts:148`, `:272`; `src/core/session/index.ts:317`, `:402`, `:1029`,
+Citations: `src/core/ruler.ts:15`, `:27`; `src/core/types.ts:148`, `:272`; `src/core/session/index.ts:317`, `:402`, `:1029`,
 `:1305`; `src/main/index.ts:380`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
-`src/renderer/src/dm/escape.ts:23`; `src/renderer/src/render/ruler.ts:12`.
+`src/renderer/src/dm/escape.ts:24`; `src/renderer/src/render/ruler.ts:12`.
 
 ## Connected to
 

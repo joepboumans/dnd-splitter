@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-22 3b2d4e4
+status: verified: 2026-12-22 205b9da
 title: Grid and Calibration
 entity: src/core/grid.ts
 description: "Squares, Off-Grid and how a Map is calibrated to them."
@@ -21,7 +21,7 @@ the DM Screen's drag previews both use it, so what the DM sees mid-drag is what 
 ## Shape
 
 - `Calibration`: `pixelsPerSquare`, `offsetX`, `offsetY`.
-- `FEET_PER_SQUARE = 5`; `snapToGrid`, `snapToHalfSquare` (Effect Marker Origins), `toSquares`, `fromSquares`,
+- `FEET_PER_SQUARE = 5`; `snapToGrid`, `snapToHalfSquare` (Effect Marker Origins, Ruler ends), `toSquares`, `fromSquares`,
   `normaliseCalibration` (throws on a non-positive size).
 - Off-Grid: anything placed while holding Shift keeps its exact point (`src/renderer/src/dm/tools/context.ts:229`).
 - Calibrating: `setCalibration`, `calibrateFromCorners`, `calibrateFromMapSize` (`src/core/mapSize.ts`).
