@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-21 2a4e3f7
+status: verified: 2026-12-22 3b2d4e4
 title: Ping
 entity: src/core/ping.ts
 description: "A short animation the DM sets off on a Token or point; live and never saved."
@@ -26,8 +26,8 @@ Pings are dropped whenever the list is read, so no timer runs. Players see one o
   (`pingsPlayersSee`, `pointClearOfFog`).
 - Session takes a `now` clock so tests can drive time.
 
-Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:143`; `src/core/session/index.ts:155`, `:226`, `:978`,
-`:1218`; `src/main/index.ts:380`; `src/renderer/src/player/main.ts:141`.
+Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:148`; `src/core/session/index.ts:163`, `:236`, `:1026`,
+`:1278`; `src/main/index.ts:381`; `src/renderer/src/player/main.ts:149`.
 
 ## Connected to
 

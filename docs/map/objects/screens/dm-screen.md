@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-21 411320d
+status: verified: 2026-12-22 3b2d4e4
 title: DM Screen
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -25,16 +25,19 @@ as Session so they match what is stored. No top bar (ADR-0033): tools sit on the
 - Keyboard handler in `App.tsx`; its help overlay list is `src/renderer/src/dm/help.ts`.
 - Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`. Map Pieces and Calibrate
   (`MAP_SETUP_TOOLS`) are off the rail, in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
+- Those two are only used with their options in view: a drawer opening in the right panel's place goes back to Select,
+  and picking them asks first when the drawer it closes has unsaved edits (`showRightPanel`).
+- Esc closes an open menu or pop-over and nothing else (`useEscape`); then `src/renderer/src/dm/escape.ts` says what it does.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:275`, `:278`, `:546`, `:825`; `src/renderer/src/dm/tools/rail.ts:40`;
-`src/core/types.ts:895`.
+Citations: `src/renderer/src/dm/App.tsx:282`, `:285`, `:560`, `:862`; `src/renderer/src/dm/tools/rail.ts:37`;
+`src/core/types.ts:936`.
 
 ## Connected to
 
 - **owns:** panels, drawers, tools, local drag previews.
 - **owned-by:** main (the DM window).
-- **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:194`); [Theme](theme.md).
+- **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:203`); [Theme](theme.md).
 - **looks-like-but-is-not:** the [Player Screen](player-screen.md), which draws from a different model.
 
 ## If you change this
