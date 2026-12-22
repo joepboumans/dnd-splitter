@@ -115,7 +115,7 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     await expect(panel('Map Pieces').getByRole('button', { name: '↻ Turn' })).toBeVisible()
   }))
 
-test('a right-click turns a Map Piece, during a drag too as one undo step; a right-drag pans; I, C and R do nothing (#345)', () =>
+test('a right-click turns a Map Piece, during a drag too as one undo step; a right-drag pans; I and C do nothing (#345)', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const { pieces, markerRotations } = await watchModel(dm)
@@ -134,7 +134,7 @@ test('a right-click turns a Map Piece, during a drag too as one undo step; a rig
     await dm.getByRole('region', { name: 'Effect Markers' }).getByText('Cone · 15 ft').click()
     const box = dm.getByRole('region', { name: 'Selected Effect Marker' })
     await expect(box.getByRole('button', { name: 'Rotate 45° right', exact: true })).toBeVisible()
-    for (const key of ['r', 'Shift+R', 'i', 'c']) await dm.keyboard.press(key)
+    for (const key of ['r', 'Shift+R', 'i', 'c', 's']) await dm.keyboard.press(key)
     await box.getByRole('button', { name: 'Rotate 45° right', exact: true }).click()
     await expect.poll(markerRotations).toEqual([45])
     await expect(lit).toHaveAttribute('aria-label', 'Select')
@@ -153,7 +153,7 @@ test('a right-click turns a Map Piece, during a drag too as one undo step; a rig
     await expect.poll(pieces).toEqual(hall({ col: 8, row: -2, rotation: 90 }))
     await expect(dm.getByRole('menu')).toHaveCount(0)
     await expect(options.getByRole('button', { name: '↻ Turn' })).toHaveAttribute('title', 'Turn 90° clockwise (right-click)')
-    for (const key of ['r', 'Shift+R', 'i', 'c']) await dm.keyboard.press(key)
+    for (const key of ['i', 'c']) await dm.keyboard.press(key)
     await expect(options).toBeVisible()
     await options.getByRole('button', { name: '↺ Turn' }).click()
     await expect.poll(pieces).toEqual(hall())
