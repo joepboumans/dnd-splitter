@@ -865,11 +865,11 @@ describe('Ruler', () => {
 
   it('drags from Square to Square, players watching each change, then is done with the Ruler selected', async () => {
     const { tool, sent, calls } = setUp('ruler')
-    expect(tool.press(at(110, 140))).toBe(true)
-    tool.move(at(210, 140))
+    expect(tool.press(at(115, 135))).toBe(true)
+    tool.move(at(215, 135))
     expect(tool.draggedRuler!()).toEqual({ a: { x: 125, y: 125 }, b: { x: 225, y: 125 }, feet: 10 })
     await settle()
-    tool.move(at(230, 130)) // the same Square: nothing new to send
+    tool.move(at(230, 130)) // the same Square centre: nothing new to send
     await settle()
     tool.move(at(230, 230))
     await settle()
@@ -878,6 +878,13 @@ describe('Ruler', () => {
     await settle()
     expect(sent).toEqual([set({ x: 125, y: 125 }, { x: 225, y: 125 }, true), set({ x: 125, y: 125 }, { x: 225, y: 225 }, true), set({ x: 125, y: 125 }, { x: 225, y: 225 })])
     expect(calls).toEqual([['onRulerPlaced']])
+  })
+
+  it('snaps to a corner and an edge midpoint too', () => {
+    const { tool } = setUp('ruler')
+    tool.press(at(103, 98))
+    tool.move(at(222, 153))
+    expect(tool.draggedRuler!()).toEqual({ a: { x: 100, y: 100 }, b: { x: 225, y: 150 }, feet: 15 })
   })
 
   it('measures Off-Grid while Shift is held', async () => {
@@ -889,7 +896,7 @@ describe('Ruler', () => {
     expect(sent[sent.length - 1]).toEqual(set({ x: 110, y: 140, offGrid: true }, { x: 233, y: 140, offGrid: true }))
   })
 
-  it('places nothing on a click, or a drag that ends in the Square it started in, and leaves the Ruler there is', async () => {
+  it('places nothing on a click, or a drag that ends at the point it started at, and leaves the Ruler there is', async () => {
     const { tool, sent, calls } = setUp('ruler', { model: measured() })
     tool.press(at(510, 510))
     tool.move(at(512, 511))
@@ -897,9 +904,9 @@ describe('Ruler', () => {
     expect(sent).toEqual([])
     tool.press(at(510, 510))
     tool.move(at(610, 510))
-    tool.move(at(515, 515))
+    tool.move(at(505, 511))
     expect(tool.draggedRuler!()).toBeNull()
-    tool.release(at(515, 515))
+    tool.release(at(505, 511))
     await settle()
     expect(sent[sent.length - 1]).toEqual(set(ruler.a, ruler.b))
     expect(calls).toEqual([])
@@ -963,7 +970,7 @@ describe('Ruler', () => {
     expect(calls).toEqual([])
   })
 
-  it('Select: a click on its line selects it, and dragging the line moves the whole Ruler in whole Squares', async () => {
+  it('Select: a click on its line selects it, and dragging the line moves the whole Ruler in half Squares', async () => {
     const { tool, sent, calls } = setUp('select', { model: measured() })
     expect(tool.preview().dots).toEqual([])
     expect(tool.press(at(200, 130))).toBe(true)
@@ -971,10 +978,11 @@ describe('Ruler', () => {
     expect(calls).toEqual([['onRulerSelect']])
     expect(sent).toEqual([])
     tool.press(at(200, 130))
-    tool.move(at(255, 180))
-    tool.release(at(255, 180))
+    tool.move(at(228, 185))
+    expect(tool.draggedRuler!()!.feet).toBe(15)
+    tool.release(at(228, 185))
     await settle()
-    expect(sent[sent.length - 1]).toEqual(set({ x: 175, y: 175 }, { x: 325, y: 175 }))
+    expect(sent[sent.length - 1]).toEqual(set({ x: 150, y: 175 }, { x: 300, y: 175 }))
     tool.press(at(200, 130))
     tool.move(at(210, 130, true))
     tool.release(at(210, 130, true))

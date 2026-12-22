@@ -844,7 +844,7 @@ export interface PingView {
   startedAt: number
 }
 
-/** An end of the Ruler in Map pixels: at its Square's centre, or with `offGrid` left where the DM put it. */
+/** An end of the Ruler in Map pixels: at a half-Square point (a Square's centre, corner or edge midpoint), or with `offGrid` left where the DM put it. */
 export type RulerPoint = Point & { offGrid?: true }
 
 /** The Ruler as the DM drags it, from `a` to `b`. */

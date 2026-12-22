@@ -278,7 +278,7 @@ Each kind of command takes its own path:
 | Live Effect Marker | `showInProgressEffectMarker` | Player model only, at pointer rate | Neither saved nor undoable while dragging. |
 | Committed Effect Marker | `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` | Immediate, through `broadcast`, for markers on the shown Map only | Autosaved and undoable. |
 | Ping | `ping` | Immediate, through `broadcast`, where players could see a Token there | Neither saved nor undoable; it runs out after 2.5 s. |
-| Ruler | `setRuler`, `clearRuler` | Immediate, over Fog too, while the open Map is the shown one, on the Squares of the Sent Calibration; the player model only while `dragging`, else through `broadcast` | Neither saved nor undoable; gone when another Map opens, or when a new Calibration puts both ends in one Square. |
+| Ruler | `setRuler`, `clearRuler` | Immediate, over Fog too, while the open Map is the shown one, on the Squares of the Sent Calibration; the player model only while `dragging`, else through `broadcast` | Neither saved nor undoable; gone when another Map opens, or when a new Calibration snaps both ends to one point. |
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Player Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
 | Handout | `showHandout`, `hideHandout` (a Note Pin's card, its width); `setHandoutContent` (what it shows now) | Unchanged until `send`, like prep; its images fetched by `handout:image` | Show and Hide autosaved and undoable; `setHandoutContent` neither. |
@@ -371,7 +371,7 @@ sequenceDiagram
 
   Note over DM,Player: Ruler
   DM->>Preload: dispatch({ type: 'setRuler', mapId, ruler, dragging })
-  Main->>Session: dispatch(setRuler): snap both ends
+  Main->>Session: dispatch(setRuler): snap both ends to half Squares
   Main-->>Player: model:player only, one update at a time
   DM->>Preload: dispatch(setRuler) on release, or clearRuler
   Main->>Main: broadcast() only, no autosave

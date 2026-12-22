@@ -206,8 +206,8 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Ruler',
     rows: [
-      { keys: 'Drag (Ruler)', action: 'Measure from one Square to another, every second diagonal Square counting 10 ft; players see it at once, over Fog too, with a bar every 15 ft. Shift: Off-Grid, in a straight line. Then you are back in Select with the Ruler selected; a new one replaces it' },
-      { keys: 'Drag its end / its line (Select)', action: 'Change its length and direction (click the Ruler first to select it) / move all of it in whole Squares. Shift: Off-Grid' },
+      { keys: 'Drag (Ruler)', action: 'Measure a distance; each end snaps to the nearest Square centre, corner or edge midpoint. Every second diagonal Square counts 10 ft, and a started Square counts whole; players see it at once, over Fog too, with a bar every 15 ft. Shift: Off-Grid, in a straight line. Then you are back in Select with the Ruler selected; a new one replaces it' },
+      { keys: 'Drag its end / its line (Select)', action: 'Change its length and direction (click the Ruler first to select it) / move all of it in half Squares. Shift: Off-Grid' },
       { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, once it has nothing else to do; opening another Map also removes it' },
     ],
   },

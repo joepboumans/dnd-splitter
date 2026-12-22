@@ -92,7 +92,7 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     await dm.mouse.down()
     await moveTo(230, 460)
     await expect.poll(playersSee).toEqual(ruler(105, 455, 245, 455, 10))
-    await moveTo(500, 470)
+    await moveTo(520, 470)
     await expect.poll(playersSee).toEqual(ruler(105, 455, 525, 455, 30))
     // Between the bars at 0, 15 and 30 ft, and beside the line there.
     const between: [number, number][] = [[210, 455], [420, 455]]
@@ -100,7 +100,7 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     await shot('fog-mid-drag')
     await expect(remove).toBeHidden()
     // A screenshot sends the page a move from the hidden screen's own cursor, so put the mouse back.
-    await moveTo(500, 470)
+    await moveTo(520, 470)
     await dm.mouse.up()
 
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
@@ -145,6 +145,28 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     await expect.poll(playersSee).toBeNull()
     await expect(remove).toBeHidden()
     for (const screen of await both(between)) for (const c of screen) expect(isWhite(c)).toBe(false)
+  }))
+
+test('Ruler: each end snaps to a corner, an edge midpoint or a centre, whichever is nearest, on both screens', () =>
+  withApp(async (app, dm) => {
+    const { drag, both, playersSee, remove, shot } = await arena(app, dm)
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'setGridOverlay', screen: 'dm', visible: true }))
+    for (const [name, from, to, a, b, feet] of [
+      ['corner-to-centre', [145, 134], [390, 180], [140, 140], [385, 175], 20],
+      ['centre-to-corner', [390, 180], [145, 134], [385, 175], [140, 140], 20],
+      ['midpoint-to-midpoint', [134, 250], [390, 414], [140, 245], [385, 420], 25],
+      ['centre-to-centre', [180, 170], [380, 390], [175, 175], [385, 385], 20],
+      ['half-a-square', [276, 284], [320, 276], [280, 280], [315, 280], 5],
+    ] as [string, [number, number], [number, number], [number, number], [number, number], number][]) {
+      await dm.keyboard.press('r')
+      await drag(from, to)
+      await expect.poll(playersSee, name).toEqual(ruler(...a, ...b, feet))
+      await expect(remove).toBeVisible()
+      const [handles, players] = await both([a, b])
+      for (const c of handles) expect(c, name).toEqual([0xff, 0xd3, 0x4d])
+      for (const c of players) expect(isWhite(c), name).toBe(true)
+      await shot(`snap-${name}`)
+    }
   }))
 
 for (const [name, colour] of [['dark', [15, 15, 25]], ['light', [250, 250, 245]]] as [string, Rgb][])

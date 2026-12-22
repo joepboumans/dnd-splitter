@@ -66,9 +66,10 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for a still), type
    how many frames it has, check the preview and press **Save**; ↺ goes back to the default. A Spell can have its own:
    edit it and set **Texture** to **Own**. A Project carries the textures it uses to another computer.
-7. Measure a distance with the **Ruler** (R): drag from one Square to another. Both screens show the line and its length
-   in feet at once, over Fog too, with a bar every 15 ft; every second diagonal Square counts 10 ft. Hold Shift to
-   measure Off-Grid, in a straight line. Then you are back in Select: drag an end or the line to change the Ruler, and
+7. Measure a distance with the **Ruler** (R): drag from one point to another. Each end snaps to the nearest Square centre,
+   corner or edge midpoint. Both screens show the line and its length in feet at once, over Fog too, with a bar every
+   15 ft; every second diagonal Square counts 10 ft, and a started Square counts whole. Hold Shift to measure Off-Grid,
+   in a straight line. Then you are back in Select: drag an end or the line to change the Ruler, and
    press Delete, Esc or its ✕ to remove it. There is one at a time, and it is never saved.
 8. In the Player Screen dialog, pick the Player Display or Windowed and press **Show Player Screen**. Then press
    **Send** whenever players should see your changes. Apart from Effect Markers and the Ruler, the Player Screen changes only on

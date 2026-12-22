@@ -19,16 +19,44 @@ const measure = (session: Session, a: RulerInput['a'], b: RulerInput['b'], mapId
 const playerRuler = (session: Session) => session.playerModel()!.ruler
 
 describe('Ruler', () => {
-  it('snaps both ends to Square centres and shows on both screens at once, over Fog, without Send', () => {
+  it('snaps both ends to the nearest Square centre, corner or edge midpoint and shows on both screens at once, over Fog, without Send', () => {
     const session = arena()
     expect(session.dmModel().ruler).toBeNull()
     expect(playerRuler(session)).toBeNull()
 
-    measure(session, { x: 120, y: 190 }, { x: 430, y: 110 })
+    measure(session, { x: 130, y: 170 }, { x: 430, y: 130 })
 
     const ruler = { a: { x: 150, y: 150 }, b: { x: 450, y: 150 }, feet: 15 }
     expect(session.dmModel().ruler).toEqual(ruler)
     expect(playerRuler(session)).toEqual(ruler)
+
+    for (const [p, x, y] of [[{ x: 110, y: 190 }, 100, 200], [{ x: 160, y: 80 }, 150, 100], [{ x: 220, y: 140 }, 200, 150]] as const) {
+      measure(session, p, { x: 850, y: 850 })
+      expect(session.dmModel().ruler!.a).toEqual({ x, y })
+    }
+  })
+
+  it('counts a started Square as a whole one, the same in both directions, on any Grid', () => {
+    for (const [pixelsPerSquare, offset] of [[100, 0], [70.1, 13.37], [33.333333, -7.7]]) {
+      const session = arena()
+      session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare, offsetX: offset, offsetY: offset } })
+      const at = (col: number, row: number) => ({ x: offset + col * pixelsPerSquare, y: offset + row * pixelsPerSquare })
+      for (const [a, b, feet] of [
+        [[2, 2], [5.5, 2.5], 20], // a corner to the centre of the 4th Square
+        [[2, 2], [5.5, 5.5], 30], // the same diagonally
+        [[2, 2.5], [5.5, 2.5], 20], // an edge midpoint
+        [[2, 2], [2.5, 2], 5],
+        [[2, 2], [2.5, 2.5], 5],
+        [[2, 2], [6, 2], 20], // corner to corner
+        [[2, 2], [4, 5], 20],
+        [[2.5, 2.5], [5.5, 2.5], 15], // centre to centre
+      ] as [number[], number[], number][]) {
+        measure(session, at(a[0], a[1]), at(b[0], b[1]))
+        expect(session.dmModel().ruler!.feet, `${a} to ${b}`).toBe(feet)
+        measure(session, at(b[0], b[1]), at(a[0], a[1]))
+        expect(session.dmModel().ruler!.feet, `${b} to ${a}`).toBe(feet)
+      }
+    }
   })
 
   it('counts every second diagonal Square as 10 ft', () => {
@@ -46,7 +74,7 @@ describe('Ruler', () => {
   it('leaves an Off-Grid end where it is and then measures the straight line, rounded to 5 ft', () => {
     const session = arena()
     // 2.6 Squares.
-    measure(session, { x: 120, y: 120 }, { x: 410, y: 150, offGrid: true })
+    measure(session, { x: 130, y: 130 }, { x: 410, y: 150, offGrid: true })
     expect(session.dmModel().ruler).toEqual({ a: { x: 150, y: 150 }, b: { x: 410, y: 150, offGrid: true }, feet: 15 })
     measure(session, { x: 50, y: 50, offGrid: true }, { x: 350, y: 350 })
     expect(session.dmModel().ruler!.feet).toBe(20)
@@ -99,19 +127,19 @@ describe('Ruler', () => {
     expect(playerRuler(session)).toEqual(live)
   })
 
-  it('goes when a new Calibration puts both ends in one Square', () => {
+  it('goes when a new Calibration snaps both ends to one point', () => {
     const session = arena()
     measure(session, { x: 50, y: 50 }, { x: 150, y: 50 })
-    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 400, offsetX: 0, offsetY: 0 } })
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 800, offsetX: 0, offsetY: 0 } })
     expect(session.dmModel().ruler).toBeNull()
     expect(playerRuler(session)).toBeNull()
   })
 
-  it("is not on the Player Screen while both ends are in one of the players' Squares", () => {
+  it("is not on the Player Screen while both ends snap to one point of the players' Grid", () => {
     const session = arena()
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 25, offsetX: 0, offsetY: 0 } })
-    measure(session, { x: 10, y: 10 }, { x: 60, y: 10 })
-    expect(session.dmModel().ruler!.feet).toBe(10)
+    measure(session, { x: 0, y: 0 }, { x: 12, y: 0 })
+    expect(session.dmModel().ruler!.feet).toBe(5)
     expect(playerRuler(session)).toBeNull()
   })
 

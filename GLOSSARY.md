@@ -86,7 +86,7 @@ _Avoid_: Tile, section, map image, layer
 The 5 ft Squares laid over the Map.
 
 **Off-Grid**:
-A Shape corner, Effect Marker Origin, Token or end of the Ruler the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), a Token to its Squares, and an end of the Ruler to a Square centre.
+A Shape corner, Effect Marker Origin, Token or end of the Ruler the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin and an end of the Ruler to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), and a Token to its Squares.
 _Avoid_: Free placement, unsnapped, detached
 
 **Square**:
@@ -156,8 +156,9 @@ The route the DM plans for a Token, waypoint by waypoint, measured in feet with 
 _Avoid_: Route, trail, movement line
 
 **Ruler**:
-A straight line the DM drags over the Map to measure the distance between two Squares in feet, with every second
-diagonal Square counting 10 ft, as for a Path. It shows on both screens at once, without Send and over Fog, stays until
+A straight line the DM drags over the Map to measure the distance between two points in feet, with every second
+diagonal Square counting 10 ft, as for a Path, and a started Square counting as a whole one. Each end is at a Square's
+centre, corner or edge midpoint, or Off-Grid. It shows on both screens at once, without Send and over Fog, stays until
 the DM takes it off or measures again, and is never saved.
 _Avoid_: Measure tool, measuring tape, distance line
 

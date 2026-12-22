@@ -126,9 +126,9 @@ export class RulerDrag {
     if (kind === 'create' || !before) return { a: { ...press.map, ...offGridFlag(press.shift) }, b: { ...input.map, ...offGridFlag(input.shift) } }
     const by = { x: input.map.x - press.map.x, y: input.map.y - press.map.y }
     if (kind !== 'line') return { ...before, [kind]: { x: before[kind].x + by.x, y: before[kind].y + by.y, ...offGridFlag(input.shift) } }
-    // Whole Squares keep each end as it is, on its Square or Off-Grid, so the distance stays the same.
-    const { pixelsPerSquare } = this.ctx.model().calibration
-    const step = (v: number) => (input.shift ? v : Math.round(v / pixelsPerSquare) * pixelsPerSquare)
+    // Half Squares keep each end as it is, snapped or Off-Grid, so the distance stays the same.
+    const half = this.ctx.model().calibration.pixelsPerSquare / 2
+    const step = (v: number) => (input.shift ? v : Math.round(v / half) * half)
     const moved = (p: RulerPoint): RulerPoint => ({ x: p.x + step(by.x), y: p.y + step(by.y), ...offGridFlag(input.shift || !!p.offGrid) })
     return { a: moved(before.a), b: moved(before.b) }
   }
@@ -161,7 +161,7 @@ function restored({ mapId, before }: Gesture): Command {
   return before ? setRuler(mapId, before) : { type: 'clearRuler' }
 }
 
-/** The Ruler tool: drag from one Square to another; a click measures nothing. Then it is back to Select. */
+/** The Ruler tool: drag from one point to another; a click measures nothing. Then it is back to Select. */
 export function rulerTool(ctx: ToolContext): MapTool {
   const drag = new RulerDrag(ctx)
   return {
