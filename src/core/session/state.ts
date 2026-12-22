@@ -344,6 +344,11 @@ export function allMarkers(prep: PrepState): EffectMarker[] {
   return prep.maps.flatMap((m) => m.markers)
 }
 
+/** Every Effect Marker a Project file holds: on every Map, those Previous turn can bring back, and a deleted shown Map's. */
+export function storedMarkers({ prep, deletedShownMarkers }: { prep: PrepState; deletedShownMarkers?: EffectMarker[] | null }): EffectMarker[] {
+  return [...allMarkers(prep), ...prep.maps.flatMap((m) => m.endedMarkers ?? []), ...(deletedShownMarkers ?? [])]
+}
+
 /** The Map an Effect Marker is on. */
 export function mapOfMarker(prep: PrepState, id: string): MapState | undefined {
   return prep.maps.find((m) => m.markers.some((x) => x.id === id))

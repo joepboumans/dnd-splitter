@@ -72,7 +72,7 @@ export class SessionMarkerTextures {
     return this.all().stored()
   }
 
-  /** What a Project with these Effect Markers carries: only the textures drawn on one, and their images. */
+  /** What a Project with these Effect Markers carries: only the textures one is drawn with, and their images. */
   saved(markers: EffectMarker[]): { textures: UploadedMarkerTextures; images: Record<string, Uint8Array> } {
     const all = this.all()
     const used = new Textures()

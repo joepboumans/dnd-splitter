@@ -84,6 +84,7 @@ import {
   type SessionContext,
   statBlockOf,
   type StoredMapImage,
+  storedMarkers,
   type Token,
   tokenHp,
   type ViewportPosition,
@@ -507,7 +508,7 @@ export class Session {
     const mapLive: Record<string, SavedMapLive> = {}
     for (const map of this.prep.maps) mapLive[map.id] = saved(map.id, map)
     if (this.shownMapId !== null && !mapLive[this.shownMapId]) mapLive[this.shownMapId] = saved(this.shownMapId, undefined)
-    const markerTextures = this.markerTextures.saved([...this.prep.maps.flatMap((m) => m.markers), ...(this.deletedShownMarkers ?? [])])
+    const markerTextures = this.markerTextures.saved(storedMarkers({ prep: this.prep, deletedShownMarkers: this.deletedShownMarkers }))
     const state: SavedState = {
       projectName: this.projectName,
       notesFolder: this.notesFolder,
@@ -574,9 +575,7 @@ export class Session {
     }
     for (const map of [...state.prep.maps, ...sents]) if (map.fogEdge !== undefined) map.fogEdge = storedFogEdge(map.fogEdge)
     // A hand-edited or damaged file's marker keeps only a damage type there is.
-    for (const m of [...state.prep.maps.flatMap((map) => [...map.markers, ...(map.endedMarkers ?? [])]), ...(state.deletedShownMarkers ?? [])]) {
-      if (!isDamageType(m.damageType)) delete m.damageType
-    }
+    for (const m of storedMarkers(state)) if (!isDamageType(m.damageType)) delete m.damageType
     session.projectName = state.projectName
     session.notesFolder = state.notesFolder
     session.prep = state.prep

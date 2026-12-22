@@ -167,6 +167,34 @@ describe('uploaded Marker Textures (#286)', () => {
     expect(textureFiles(session.save())).toHaveLength(1)
   })
 
+  it('go with the markers of every Map that ended in Combat, so Previous turn brings them back with theirs', () => {
+    const { session } = arena()
+    session.setMarkerTexture(mine, OWN)
+    session.setMarkerTexture(fire, FIRE)
+    const goblin = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.' }
+    for (const x of [150, 250]) session.dispatch({ type: 'addToken', statBlock: goblin, at: { x, y: 150 } })
+    session.dispatch({ type: 'startCombat' })
+    place(session, { ...fireball, duration: 'instantaneous' })
+    const arenaId = session.dmModel().openMapId!
+    session.dispatch({ type: 'addMap', bytes: fakePng(500, 500), name: 'Crypt' })
+    place(session, { ...breath, duration: 'instantaneous' })
+    session.dispatch({ type: 'nextTurn' })
+    expect(session.dmModel().effectMarkers).toEqual([])
+
+    const opened = Session.load(session.save())
+    opened.useLibraryMarkerTextures([])
+    opened.dispatch({ type: 'previousTurn' })
+    expect(opened.dmModel().effectMarkers).toMatchObject([{ damageType: 'fire' }])
+    opened.dispatch({ type: 'openMap', mapId: arenaId })
+    expect(opened.dmModel().effectMarkers).toMatchObject([{ spellId: 'my-fireball' }])
+    expect(opened.dmModel().markerTextures).toEqual({ spells: { 'my-fireball': checkMarkerTexture(OWN) }, damageTypes: { fire: checkMarkerTexture(FIRE) } })
+    expect(opened.markerTextureBytes(checkMarkerTexture(OWN).image)).toEqual(OWN.png)
+
+    // Ending the Combat drops the ended ones for good, and their textures with them.
+    session.dispatch({ type: 'endCombat' })
+    expect(textureFiles(session.save())).toEqual([])
+  })
+
   it("give way to the Library's on this computer, and come back with a Library that has none", () => {
     const { session } = arena()
     session.setMarkerTexture(fire, FIRE)
