@@ -75,6 +75,18 @@ async function growthClock(windows: Page[], at: number | null) {
     await w.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   }
 }
+/**
+ * Stops the clock Marker Textures cycle by at `at` ms (each frame shows 250), in each of these windows; null lets it run
+ * again. Reading a running one can keep catching the same frame, as a reading takes about as long as a cycle.
+ */
+async function textureClock(windows: Page[], at: number | null) {
+  for (const w of windows) {
+    await w.evaluate((at) => {
+      if (at === null) delete (performance as { now?: () => number }).now
+      else performance.now = () => at
+    }, at)
+  }
+}
 /** 1 - 0.7937³ = 0.5: when a marker has grown to half its size. */
 const HALF_MS = 206.3
 
@@ -510,10 +522,16 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     const preview = box.getByRole('img', { name: 'Preview' })
     await expect(preview).toBeVisible()
     await expect(box.getByRole('button', { name: 'A row' })).toHaveAttribute('aria-pressed', 'true')
-    await expect.poll(() => previewColours(preview)).toEqual(['0,255,0', '255,0,255'])
-    // Cut as a column, each frame has both colours side by side, so the middle never changes.
+    const showsInTurn = async (preview: Locator, colours: number[][]) => {
+      for (const [i, colour] of colours.entries()) {
+        await textureClock([dm], i * 250)
+        await expect.poll(() => previewColour(preview)).toEqual(colour)
+      }
+    }
+    await showsInTurn(preview, [MAGENTA, GREEN])
+    // Cut as a column, each frame has both colours side by side, so its second frame is magenta in the middle too.
     await box.getByRole('button', { name: 'A column' }).click()
-    await expect.poll(async () => (await previewColours(preview)).length).toBe(1)
+    await expect.poll(() => previewColour(preview)).toEqual(MAGENTA)
     await box.getByRole('button', { name: 'A row' }).click()
     const boxAt = (await box.boundingBox())!
     expect(boxAt.x + boxAt.width).toBeLessThanOrEqual(around.x + around.width)
@@ -523,11 +541,13 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await save.click()
     await expect(box).toBeHidden()
     await expect(table.getByRole('button', { name: 'Replace the texture for Thunder' })).toBeVisible()
-    await expect.poll(() => previewColours(thunder)).toEqual(['0,255,0', '255,0,255'])
+    await showsInTurn(thunder, [MAGENTA, GREEN])
     // Without Send, both frames show in turn along the outline of the marker already placed, on each screen.
-    for (const screen of [0, 1]) {
-      for (const colour of [MAGENTA, GREEN]) await expect.poll(async () => (await outline())[screen].filter((p) => near(p, colour)).length, { intervals: [60] }).toBeGreaterThan(20)
+    for (const [at, colour] of [[0, MAGENTA], [250, GREEN]] as const) {
+      await textureClock([dm, player], at)
+      for (const screen of [0, 1]) await expect.poll(async () => (await outline())[screen].filter((p) => near(p, colour)).length).toBeGreaterThan(20)
     }
+    await textureClock([dm, player], null)
     if (shots) {
       await player.screenshot({ path: `${shots}/textures-own-player.png` })
       await dm.screenshot({ path: `${shots}/textures-own-dm.png` })
