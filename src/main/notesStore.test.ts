@@ -256,7 +256,8 @@ describe('adding a dropped or pasted file (#326)', () => {
     const outside = mkdtempSync(join(tmpdir(), 'dnd-splitter-outside-'))
     try {
       writeFileSync(join(outside, 'secret.pdf'), 'x')
-      symlinkSync(outside, join(folder, 'link'), 'dir')
+      // A junction: Windows lets any account make one, a symlink needs Developer Mode. Elsewhere the type is ignored.
+      symlinkSync(outside, join(folder, 'link'), 'junction')
       expect(() => store.openablePath('link/secret.pdf')).toThrow(/outside/)
       expect(() => store.addFile('link', 'x.pdf', bytes('x'))).toThrow(/outside/)
       expect(existsSync(join(outside, 'x.pdf'))).toBe(false)
