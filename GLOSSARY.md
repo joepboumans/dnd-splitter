@@ -162,11 +162,19 @@ _Avoid_: Measure tool, measuring tape, distance line
 The small list that opens on the DM View to choose which thing a click meant: when a click lands on more than one Token, or on more than one Effect Marker where it picks markers (an Alt+click, or a click with no Token under it). A click on one Token over Effect Markers selects the Token. It lists every Token and Effect Marker under the click: Tokens first on a plain click, Effect Markers first on an Alt+click.
 _Avoid_: Menu, popup, chooser
 
+## Vault
+
+**Vault**:
+Everything the DM keeps, in one place in the app: the Library, shared by all Projects, and the Notes of the open
+Project's Notes folder. It is not a folder of its own: the two stay separate on disk. Without a Notes folder it still
+holds the Library.
+_Avoid_: Library (which is only the shared part), Obsidian vault (which can be a Notes folder), compendium
+
 ## Library
 
 **Library**:
-The DM's collection of Stat Blocks, Spells, Lair Actions, Custom Conditions and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
-_Avoid_: Bestiary, compendium, database, monster list
+The DM's collection of Stat Blocks, Spells, Lair Actions, Custom Conditions, Feature Templates and Marker Textures, the shared part of the Vault, kept in one folder outside any Project: a `library.json` in the Library Schema plus its images. It is shared by all Projects, and the app remembers where it is.
+_Avoid_: Vault (which also holds the Notes), bestiary, compendium, database, monster list
 
 **Library Schema**:
 DnD Splitter's own versioned JSON format for the Library. Other formats, such as 5etools, Open5e and Improved Initiative, are converted to and from it.
@@ -360,8 +368,8 @@ _Avoid_: Drag handle, handle
 
 **Notes folder**:
 The folder of Markdown files, with any subfolders, that a Project keeps its Notes in. Each Project remembers its own; a
-new Project starts with the last one used. An Obsidian vault works as a Notes folder as it is.
-_Avoid_: Vault (unless it is an Obsidian one), notebook, wiki
+new Project starts with the last one used. An Obsidian vault can be a Notes folder.
+_Avoid_: Vault (which also holds the Library), notebook, wiki
 
 **Note**:
 One Markdown file in the Notes folder. Notes link to each other by name; renaming or moving a Note in the app updates
