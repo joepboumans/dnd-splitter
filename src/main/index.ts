@@ -36,6 +36,7 @@ import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from '.
 import { identifyDisplays } from './identify'
 import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
+import { importNotionExport } from './notionImport'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
@@ -713,7 +714,7 @@ function watchNotes(paths: string[]) {
 }
 
 /** The calls that add, move or delete files, after which the DM Screen lists the Notes folder again. */
-const LIST_CHANGING: readonly string[] = [IPC.createNote, IPC.addNoteFile, IPC.pickNoteFiles, IPC.moveNote, IPC.trashNote]
+const LIST_CHANGING: readonly string[] = [IPC.createNote, IPC.addNoteFile, IPC.pickNoteFiles, IPC.importNotion, IPC.moveNote, IPC.trashNote]
 
 function registerNotesIpc() {
   const handle = <A extends unknown[], T>(channel: string, run: (...args: A) => T | Promise<T>) =>
@@ -762,6 +763,11 @@ function registerNotesIpc() {
   handle(IPC.pickNoteFiles, async (folder: string) => {
     const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Add files to the Notes folder', properties: ['openFile', 'multiSelections'] })
     return picked.canceled ? { added: [], failed: [] } : notesStore().copyFiles(folder, picked.filePaths)
+  })
+  handle(IPC.importNotion, async () => {
+    const store = notesStore()
+    const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Pick the zip Notion exported', properties: ['openFile'], filters: [{ name: 'Notion export', extensions: ['zip'] }] })
+    return picked.canceled ? null : importNotionExport(store, picked.filePaths[0])
   })
   handle(IPC.openNoteFile, async (path: string) => {
     const error = await shell.openPath(notesStore().openablePath(path))

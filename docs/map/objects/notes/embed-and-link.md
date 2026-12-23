@@ -34,7 +34,7 @@ Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:99`, `:128`; `src/core/not
 - **owns:** nothing.
 - **owned-by:** [Note](note.md) text.
 - **joins:** [Library](../library/library.md) entries, other Notes, [Note and Notes folder](note.md) moves.
-- **looks-like-but-is-not:** [Notion import](notion-import.md), which is done outside the app.
+- **looks-like-but-is-not:** [Notion import](notion-import.md), which makes Notes from an export.
 
 ## If you change this
 

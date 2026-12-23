@@ -6,6 +6,7 @@ import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
 import { useCloseOutside } from './MoveToMap'
+import { NotionImportDialog } from './NotionImportDialog'
 import { dirOf, dropFolder, joinPath, movedInto, nameOf, pushUndo, shownName, type UndoStep } from './noteFiles'
 
 const depthOf = (path: string) => path.split('/').length - 1
@@ -14,13 +15,14 @@ const depthOf = (path: string) => path.split('/').length - 1
 type Naming = { kind: 'note' | 'folder'; parent: string } | { kind: 'rename'; path: string } | null
 
 /** The tree's right-click menu, at the pointer. `path` null: the empty part of the tree, the Notes folder itself. */
-function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onFixName, onMove, onDelete, onClose }: {
+function TreeMenu({ at, path, where, onNew, onAddFiles, onImportNotion, onRename, onFixName, onMove, onDelete, onClose }: {
   at: { x: number; y: number }
   path: string | null
   /** The folder New Note here makes the Note in, for the hint. */
   where: string
   onNew: (kind: 'note' | 'folder') => void
   onAddFiles: () => void
+  onImportNotion: () => void
   onRename: () => void
   /** Rename to fix links (#333), for a name with `[ ] # ^ |` in it. */
   onFixName: () => void
@@ -41,6 +43,7 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onFixName, onM
       {item('New Note here', () => onNew('note'), false, `In ${where || 'the Notes folder'}`)}
       {item('New folder here', () => onNew('folder'), false, `In ${where || 'the Notes folder'}`)}
       {item('Add files here…', onAddFiles, false, `Pick files on the computer to copy into ${where || 'the Notes folder'}`)}
+      {item('Import from Notion…', onImportNotion, false, 'Copy the pages of a Notion export into a new folder in the Notes folder')}
       {path && (
         <>
           <hr />
@@ -132,6 +135,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   }
   const [menu, setMenu] = useState<{ x: number; y: number; path: string | null } | null>(null)
   const [moving, setMoving] = useState<string | null>(null)
+  const [importingNotion, setImportingNotion] = useState(false)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const dragged = useRef<string | null>(null)
   const [undos, setUndos] = useState<UndoStep[]>([])
@@ -446,6 +450,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           onClose={() => setMenu(null)}
           onNew={(kind) => startNew(kind, folderFor(menu.path))}
           onAddFiles={() => void pickInto(folderFor(menu.path))}
+          onImportNotion={() => setImportingNotion(true)}
           onRename={() => menu.path && setNaming({ kind: 'rename', path: menu.path })}
           onFixName={() => {
             if (!menu.path) return
@@ -456,6 +461,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           onDelete={() => menu.path && void remove(menu.path, `Deleted ${shownName(menu.path)}`)}
         />
       )}
+      {importingNotion && <NotionImportDialog onImported={() => void refresh()} onClose={() => setImportingNotion(false)} />}
       {moving && (
         <MovePicker
           path={moving}

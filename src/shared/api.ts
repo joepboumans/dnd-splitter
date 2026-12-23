@@ -20,6 +20,14 @@ export interface NoteEntry {
   folder: boolean
 }
 
+/** What a Notion import (#289) did. */
+export interface NotionImportSummary {
+  /** The folder of the Notes folder it wrote to. */
+  folder: string
+  /** How many Notes are new. */
+  added: number
+}
+
 /** A Notes call's answer: its value, or why it failed. */
 export type NotesResponse<T = null> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -304,6 +312,11 @@ export interface DndSplitterApi {
    * the paths added (none when cancelled) and a message for each file it could not copy.
    */
   pickNoteFiles(folder: string): Promise<NotesResponse<{ added: string[]; failed: string[] }>>
+  /**
+   * Import from Notion… (#289): main asks for the zip of a "Markdown & CSV" export and copies its pages into a new folder
+   * of the Notes folder, as Notes. Null when the DM cancels; writes nothing when it fails.
+   */
+  importNotion(): Promise<NotesResponse<NotionImportSummary | null>>
   /** Opens a file in the Notes folder in the computer's default app, for a link to something neither a Note nor an image (#326). */
   openNoteFile(path: string): Promise<NotesResponse>
   /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
@@ -392,6 +405,7 @@ export const IPC = {
   createNoteFolder: 'notes:create-folder',
   addNoteFile: 'notes:add-file',
   pickNoteFiles: 'notes:pick-files',
+  importNotion: 'notes:import-notion',
   openNoteFile: 'notes:open-file',
   moveNote: 'notes:move',
   trashNote: 'notes:trash',

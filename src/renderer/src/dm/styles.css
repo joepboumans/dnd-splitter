@@ -599,6 +599,11 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-move-picker .list { max-height: 40vh; overflow-y: auto; }
 .note-move-picker li { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .notes-missing { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.modal.notion-import { width: 460px; max-width: 92vw; }
+.modal.notion-import .modal-body > * { margin: 0; }
+.modal.notion-import ol { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.modal.notion-import p { overflow-wrap: anywhere; }
+
 /* The search (Ctrl+Space, #330): floats in the middle of the DM Screen, under the modals (100). */
 .note-search-backdrop { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-start; justify-content: center; padding-top: 18vh; }
 .note-search { display: flex; flex-direction: column; gap: 4px; width: min(640px, 90vw); padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 40px #0008; }
