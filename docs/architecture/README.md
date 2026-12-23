@@ -694,7 +694,7 @@ only stateful object.
   `session/combatViews.ts`; `session/markerTextures.ts` keeps the uploaded Marker Textures; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
-  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteLinks`, `open5eWeb` and `tableScale` directly; renderers
+  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb` and `tableScale` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -705,8 +705,8 @@ place that constructs a `Session`. It marshals between core and the renderers th
 
 - **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions, Marker Textures),
-  `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts`, delete into the folder's `.trash`, watching a Note),
-  `notionImport/` (Notion import, one step per file: `readExport.ts` the zip into entries, a piece at a time through `zipFile.ts`, with attachments kept in temporary files, `planNotes.ts` page id to Note path and where files go, `matchNotes.ts` and `matchFiles.ts` each page and file to the DM's own and its final path, `linkTargets.ts` what a link to each is written as, `convertNotes.ts` what each Note says, from `convertPage.ts` a page's text and `readDatabase.ts` a database's rows and their properties out of its table (`readCsv.ts`) and row pages, `pageSource.ts` what it says in Notion whatever the DM moved, `stamp.ts` its front matter, `compareNotes.ts` which side changed, `writeNotes.ts` all or nothing through `NotesStore`, `takeTurns.ts` keeps the app responsive; `index.ts` runs them),
+  `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts` (an imported Note keeps counting as unedited, through `notionImport/stamp.ts`), delete into the folder's `.trash`, watching a Note),
+  `notionImport/` (Notion import, one step per file: `readExport.ts` the zip into entries, a piece at a time through `zipFile.ts`, with attachments kept in temporary files, `planNotes.ts` page id to Note path and where files go, `importFolder.ts` which folder an earlier import is in, `matchNotes.ts` and `matchFiles.ts` each page and file to the DM's own and its final path, `linkTargets.ts` what a link to each is written as, `convertNotes.ts` what each Note says, from `convertPage.ts` a page's text and `readDatabase.ts` a database's rows and their properties out of its table (`readCsv.ts`) and row pages, `pageSource.ts` what it says in Notion whatever the DM moved, `stamp.ts` its front matter, `compareNotes.ts` which side changed, `keepLinks.ts` older links stay on the Note they opened, `writeNotes.ts` all or nothing: Notes and files through `NotesStore`, its backup and putting back directly on disk, `takeTurns.ts` keeps the app responsive and lets it stop the import; `index.ts` runs them),
   `displays.ts`, `identify.ts` and `updates.ts` (electron-updater behind a small seam).
 - **Imports:** core, shared. **Imported by:** nothing.
 

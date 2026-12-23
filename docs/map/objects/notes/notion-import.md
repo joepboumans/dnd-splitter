@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-23 8b38e88
+status: verified: 2026-12-23 8df2b76
 title: Notion import
 entity: src/main/notionImport/index.ts
 description: "Copies a Notion Markdown & CSV export into a folder of the Notes folder, as Notes with working links, images and callouts, databases as tables, and updates them on the next import (#289)."
@@ -11,7 +11,7 @@ description: "Copies a Notion Markdown & CSV export into a folder of the Notes f
 # Notion import
 
 The DM picks the zip Notion exported; its pages become Notes in a folder of the Notes folder, named after the export's
-top page (`Notion` when there are several). Importing again updates that folder, and asks only about Notes changed on both
+top page (`Notion` when there are several). Importing again updates that folder, also when the DM renamed or moved it, and asks only about Notes changed on both
 sides. Spec: #289.
 
 ## Why this shape
@@ -33,6 +33,15 @@ each Note is checked once more right before it is written (the DM can go on edit
 all back and removes only what the import made. If a Note can't be put back, that folder stays and the error names it.
 No image or attachment is ever overwritten. A folder of the same name without imported Notes is refused.
 
+Quitting, and restarting to update, stops a running import, which puts everything back before the app closes. A crash, a
+power cut or Windows shutting down can't be undone: the Notes written so far stay, the old ones are in the
+`.notion-import-…` folder, and importing again brings in the missing Notes. It does not bring in an image missing from a
+Note that is there, as it can't tell that from one the DM deleted.
+
+A new page can have the title of an older one, and a link by name then opens whichever Note is nearer. So an import that
+adds such a name puts the folder in front of the older links to it, in the imported Notes whose text stays the DM's; the
+rest of the Note stays byte for byte. The DM's own Notes, without `notion-id`, are never written.
+
 A database is a table (CSV) and a folder with a page per row, and the table's rows carry no ids. So a row finds its page by
 name, and rows of one name by their other properties. A row page's `Key: value` lines count as properties only under its
 heading, for a column of the database in which that row has a value: anything else is the page's own text.
@@ -42,9 +51,13 @@ heading, for a column of the database in which that row has a value: anything el
 - `importNotionExport` runs the steps and reports progress. It answers a summary, or the conflicts with `resolve` and
   `cancel`; its temporary folder stays until one of those.
 - `readExport`: every file of the export, all `Part-N` zips as one. Pages and database tables are in memory; any other
-  file's `bytes` is read from the temporary folder each time it is asked for.
+  file is only on disk (`ExportFile`), and is hashed and copied a piece at a time. A gap in the part numbers is refused,
+  naming the part; a missing last part can't be noticed.
 - `listZip`, `storedZip`, `unpack`: a zip on disk, Zip64 included. Why finding the files is not left to fflate's `Unzip`
   is written in `zipFile.ts`.
+- `importFolder`: the folder with the Note of the export's top page, by `notion-id`; else the one with its name. As the DM
+  may have moved that one Note, it is the folder that holds most of the export's pages. A sub-page exported on its own
+  gets a folder of its own.
 - `matchNotes`: each page's final path, by `notion-id` anywhere in the import's folder, and the Notes whose page is gone.
   A new page goes beside its parent. A page whose Note the DM deleted or moved out of the folder is new again.
 - `matchFiles`: a file with the same content is used where it is; one the DM replaced stays while the page's files are
@@ -61,7 +74,9 @@ heading, for a column of the database in which that row has a value: anything el
 - `pageSource`: the `notion-source` stamp, a hash of the page and one of its files' contents.
 - `noteHash`: the Note's text without its `notion-hash` and `notion-source` lines; equal to `notion-hash` while nobody
   changed the Note.
-- `compareNotes`: which side changed. Links the app rewrote after a move don't count as the DM's change. Keep mine and Keep
+- `relinked`: the new `notion-hash` when the app (`NotesStore.move`) or an import (`keepLinks`) rewrites links in a Note
+  nobody edited, so that doesn't count as the DM's change. Links another program rewrote after a rename can.
+- `compareNotes`: which side changed. Keep mine and Keep
   both give the DM's Note Notion's stamps, so the same export does not ask again; Keep both's `Title (Notion).md` has no
   `notion-id`: it is the DM's own Note.
 - Images and attachments go in the page's folder, beside its sub-pages.
@@ -69,16 +84,18 @@ heading, for a column of the database in which that row has a value: anything el
 - Channel `notes:import-notion` answers a `NotionImportResult`; main shows the file dialog and keeps a waiting import,
   which `notes:resolve-notion-import` finishes or drops. Channel `notes:notion-progress` tells the import box how far it is.
 
-Citations: `src/main/notionImport/readExport.ts:27`, `zipFile.ts:56`, `planNotes.ts:41`, `matchNotes.ts:51`,
-`matchFiles.ts:34`, `linkTargets.ts:17`, `convertNotes.ts:15`, `convertPage.ts:11`, `readDatabase.ts:30`,
-`pageSource.ts:19`, `stamp.ts:11`, `:28`, `:37`, `:55`, `:66`,
-`compareNotes.ts:30`, `writeNotes.ts:25`, `names.ts:4`, `:10`, `:13`, `:20`; `src/main/index.ts:780`, `:793`;
+Citations: `src/main/notionImport/index.ts:49`, `readExport.ts:37`, `zipFile.ts:56`, `planNotes.ts:51`,
+`importFolder.ts:9`, `matchNotes.ts:43`, `matchFiles.ts:26`, `linkTargets.ts:17`, `convertNotes.ts:15`,
+`convertPage.ts:11`, `readDatabase.ts:30`, `pageSource.ts:18`, `stamp.ts:13`, `:37`, `:46`, `:58`, `:73`, `:79`,
+`compareNotes.ts:44`, `keepLinks.ts:13`, `writeNotes.ts:29`, `names.ts:4`, `:18`, `:21`, `:38`; `src/main/index.ts:747`,
+`:810`, `:824`, `:1074`;
 `src/shared/api.ts:341`, `:346`, `:437`, `:439`.
 
 ## Connected to
 
 - **owns:** the front matter `notion-id`, `notion-hash` and `notion-source` of the Notes it writes.
-- **owned-by:** [Note and Notes folder](note.md): it writes only through `NotesStore`.
+- **owned-by:** [Note and Notes folder](note.md): it writes Notes and files through `NotesStore`; only the backup, and
+  putting things back after a failure, go straight to disk (`writeNotes.ts`).
 - **joins:** nothing.
 - **looks-like-but-is-not:** a live link to Notion; the [Library import](../../processes/library-import.md).
 
@@ -87,7 +104,7 @@ Citations: `src/main/notionImport/readExport.ts:27`, `zipFile.ts:56`, `planNotes
 - **Hits:** `src/main/notionImport/notionImport.test.ts`, `databases.test.ts`, `reimport.test.ts`, `readExport.test.ts`,
   `src/renderer/src/dm/NotionImportDialog.tsx`, `NotionConflicts.tsx` (the conflict list), `src/renderer/src/dm/App.tsx` (holds the box),
   `src/renderer/src/dm/NotesTree.tsx` (its menu), `src/renderer/src/dm/livePreview.ts` (shows `![[file.pdf]]` as a link),
-  `e2e/notionImport.spec.ts`, `e2e/notionReimport.spec.ts`. A change to what `noteHash` covers makes every Note imported
+  `e2e/notionImport.spec.ts`, `e2e/notionReimport.spec.ts`, `NotesStore.move` (`relinked`). A change to what `noteHash` covers makes every Note imported
   before look changed by the DM; one to what `noteConverter` makes of a page makes it look changed in Notion.
 - **Does not hit:** the Project file; Notes the import did not write.
 
