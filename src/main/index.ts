@@ -24,7 +24,7 @@ import {
   type ThemeImportResponse,
 } from '../shared/api'
 import { converterById } from '../core/converters'
-import { pdfName } from '../core/characterSheet'
+import { pdfName, type SheetChange } from '../core/characterSheet'
 import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
@@ -961,9 +961,9 @@ function registerCharacterSheetIpc() {
     })(),
   )
 
-  ipcMain.handle(IPC.characterSheetChanged, async (_event, pcId: unknown): Promise<boolean> => {
+  ipcMain.handle(IPC.characterSheetChanged, async (_event, pcId: unknown): Promise<SheetChange> => {
     const sheet = pcNamed(pcId)?.sheet
-    return !!sheet && sheetChanged(sheet)
+    return sheet ? sheetChanged(sheet) : 'no-change-seen'
   })
 }
 

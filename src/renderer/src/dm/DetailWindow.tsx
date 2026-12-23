@@ -2,7 +2,7 @@
 // Which one, and whether it floats over the Map, is decided in combatTracker.ts; this only draws it.
 import { useEffect, useState } from 'react'
 import { Eye, EyeOff, FileUp, RefreshCw, X } from 'lucide-react'
-import { pdfName } from '../../../core/characterSheet'
+import { pdfName, type SheetChange } from '../../../core/characterSheet'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch, DispatchResponse } from '../../../shared/api'
@@ -53,7 +53,7 @@ export function DetailWindow({ model, view, dispatch, importSheet, onClose }: De
       {view.kind === 'pc' && (
         <>
           <PcDetails model={model} pc={view.pc} inCombat={!!combatant} dispatch={dispatch} />
-          <PcSheet pc={view.pc} importSheet={importSheet} />
+          <PcCharacterSheet pc={view.pc} importSheet={importSheet} />
         </>
       )}
       {view.kind === 'lair' && view.combatant.lair && <LairList lair={view.combatant.lair} />}
@@ -169,29 +169,30 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
 }
 
 /** Whether the PDF of a PC's Character Sheet changed since the import; looked up when its Detail window opens and after each import. */
-function useSheetChanged({ id, sheet }: PcView): boolean {
-  const [changed, setChanged] = useState(false)
+function useSheetChange({ id, sheet }: PcView): SheetChange {
+  const [change, setChange] = useState<SheetChange>('no-change-seen')
   const from = sheet && `${sheet.importedAt} ${sheet.pdfPath}`
   useEffect(() => {
     let current = true
-    setChanged(false)
-    if (from !== null) void api.characterSheetChanged(id).then((answer) => current && setChanged(answer))
+    setChange('no-change-seen')
+    if (from !== null) void api.characterSheetChanged(id).then((answer) => current && setChange(answer))
     return () => {
       current = false
     }
   }, [id, from])
-  return changed
+  return change
 }
 
 /** A PC's Character Sheet (#277), read-only, with the buttons that import it; players never see it. */
-function PcSheet({ pc, importSheet }: { pc: PcView } & Pick<DetailWindowProps, 'importSheet'>) {
+function PcCharacterSheet({ pc, importSheet }: { pc: PcView } & Pick<DetailWindowProps, 'importSheet'>) {
   const { sheet } = pc
-  const changed = useSheetChanged(pc)
+  const change = useSheetChange(pc)
+  const changed = change === 'changed'
   const [busy, run] = useBusy()
   const pick = () => run(() => importSheet(() => api.importCharacterSheet(pc.id)))
   if (!sheet) {
     return (
-      <div className="pc-sheet">
+      <div className="pc-character-sheet">
         <button className="sheet-button" disabled={busy} onClick={pick} title="Read this PC's More Purple More Better character sheet (PDF) into its Character Sheet; players never see it">
           <FileUp size={14} /> {busy ? 'Reading the sheet…' : 'Import sheet…'}
         </button>
@@ -200,7 +201,7 @@ function PcSheet({ pc, importSheet }: { pc: PcView } & Pick<DetailWindowProps, '
   }
   const file = pdfName(sheet)
   return (
-    <div className="pc-sheet">
+    <div className="pc-character-sheet">
       {changed && (
         <p className="ended-notice" role="status">
           {file} changed since this import. Re-import to read it again.
@@ -219,6 +220,11 @@ function PcSheet({ pc, importSheet }: { pc: PcView } & Pick<DetailWindowProps, '
         {sheet.importedAt > 0 && `, imported ${new Date(sheet.importedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}`}
         {sheet.sheetVersion && ` (sheet version ${sheet.sheetVersion})`}
       </p>
+      {change === 'not-followed' && (
+        <p className="muted small sheet-source" role="status">
+          Changes to {file || 'this PDF'} can’t be checked: the app only looks at PDFs on this computer by itself. Re-import asks for the file.
+        </p>
+      )}
       <CharacterSheetView pcName={pc.name} sheet={sheet} />
     </div>
   )

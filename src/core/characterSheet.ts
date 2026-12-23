@@ -117,6 +117,12 @@ export interface CharacterSheet extends CharacterSheetReading {
   importedAt: number
 }
 
+/**
+ * Whether a sheet's PDF was modified after the import. `no-change-seen` also stands for a PDF that is gone;
+ * `not-followed` for one the app does not look at by itself, such as a PDF on another computer.
+ */
+export type SheetChange = 'changed' | 'no-change-seen' | 'not-followed'
+
 /** What a PC made from a sheet is called: the sheet's character, or the PDF's file name when the sheet has no name. */
 export function characterName(sheet: CharacterSheet): string {
   return sheet.data.header.name?.trim() || pdfName(sheet).replace(/\.pdf$/i, '').trim() || 'PC'

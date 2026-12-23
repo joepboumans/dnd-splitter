@@ -342,10 +342,10 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .token-stat-block { border-top: 1px solid var(--line); padding-top: 8px; }
 
 /* A PC's Character Sheet (#277) in the Detail window: a Stat Block's look, fitting its narrowest width. */
-.pc-sheet { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.pc-character-sheet { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .sheet-button, .pc-from-sheet { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
 .pc-from-sheet { margin-top: 6px; }
-.pc-sheet .ended-notice { margin: 0; }
+.pc-character-sheet .ended-notice { margin: 0; }
 .sheet-source, .character-sheet { overflow-wrap: anywhere; }
 /* A long sheet's scrollbar narrows the window: the PC's name box gives way instead of sticking out. */
 .pc-details > .field { min-width: 0; }

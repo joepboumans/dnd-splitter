@@ -45,24 +45,24 @@ describe('sheetChanged', () => {
   it('tells a PDF modified after the import from one that was not', async () => {
     const path = await sheetFile()
     const sheet = await importSheetFile(path)
-    expect(await sheetChanged(sheet)).toBe(false)
+    expect(await sheetChanged(sheet)).toBe('no-change-seen')
     const later = sheet.importedAt / 1000 + 60
     utimesSync(path, later, later)
-    expect(await sheetChanged(sheet)).toBe(true)
+    expect(await sheetChanged(sheet)).toBe('changed')
   })
 
   it('settles after a Re-import, even when the file’s clock runs ahead', async () => {
     const path = await sheetFile()
     const ahead = Date.now() / 1000 + 3600
     utimesSync(path, ahead, ahead)
-    expect(await sheetChanged(await importSheetFile(path))).toBe(false)
+    expect(await sheetChanged(await importSheetFile(path))).toBe('no-change-seen')
   })
 
   it('says nothing of a PDF that is gone', async () => {
     const path = await sheetFile()
     const sheet = await importSheetFile(path)
     rmSync(path)
-    expect(await sheetChanged(sheet)).toBe(false)
+    expect(await sheetChanged(sheet)).toBe('no-change-seen')
   })
 })
 
@@ -87,15 +87,15 @@ describe('storedPdfPath', () => {
 
   // Only looking at a file on another computer sends that computer the DM's Windows login.
   it.each(['\\\\evil.example\\share\\sheet.pdf', '//evil.example/share/sheet.pdf', '\\\\?\\UNC\\evil.example\\share\\sheet.pdf', '\\\\.\\pipe\\sheet.pdf', '/\\evil.example\\share\\sheet.pdf'])(
-    'never reaches out to %s',
+    'never reaches out to %s, and says it cannot check that PDF',
     async (path) => {
       let looked = false
       const look = async () => {
         looked = true
-        return { isFile: () => true, mtimeMs: 0, size: 0 }
+        return { isFile: () => true, mtimeMs: 0 }
       }
       expect(await storedPdfPath({ pdfPath: path }, look)).toBeNull()
-      expect(await sheetChanged({ pdfPath: path, importedAt: -1 }, look)).toBe(false)
+      expect(await sheetChanged({ pdfPath: path, importedAt: -1 }, look)).toBe('not-followed')
       expect(looked).toBe(false)
     },
   )

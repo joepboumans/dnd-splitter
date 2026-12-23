@@ -2,6 +2,7 @@ import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { NotesPane } from './notesPane'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { Appearance, Theme } from './theme'
+import type { SheetChange } from '../core/characterSheet'
 import type { ClashChoice, LibraryClash, LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { DamageType } from '../core/areaEffects'
@@ -292,8 +293,8 @@ export interface DndSplitterApi {
   importCharacterSheet(pcId: string | null): Promise<DispatchResponse>
   /** Reads a PC's sheet again from the PDF it came from, or, when that has moved, from the one the DM then picks. */
   reimportCharacterSheet(pcId: string): Promise<DispatchResponse>
-  /** Whether the PDF of a PC's sheet was modified after the import; false when the PDF is gone. */
-  characterSheetChanged(pcId: string): Promise<boolean>
+  /** Whether the PDF of a PC's sheet was modified after the import, or that main does not follow its path. */
+  characterSheetChanged(pcId: string): Promise<SheetChange>
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   // Notes (#272): paths are inside the Project's Notes folder (`DmScreenModel.notesFolder`), with `/`; others are refused.
   /** Lets the DM pick the Project's Notes folder, which new Projects then start with. The path, or null when cancelled. */
