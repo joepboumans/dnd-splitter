@@ -82,7 +82,7 @@ describe('readCharacterSheet: files that are no sheet', () => {
   ])('says it cannot read a file that is %s', async (_, bytes) => {
     const error = await failure(bytes)
     expect(error).toBeInstanceOf(CharacterSheetError)
-    expect(error).toMatchObject({ reason: 'unreadable-pdf' })
+    expect(error).toMatchObject({ message: expect.stringContaining('could not be read') })
   })
 
   it('says a sheet cut off halfway cannot be read', async () => {
@@ -93,16 +93,16 @@ describe('readCharacterSheet: files that are no sheet', () => {
   it('says a PDF without form fields is no MPMB sheet', async () => {
     const pdf = await PDFDocument.create()
     pdf.addPage()
-    expect(await failure(await pdf.save())).toMatchObject({ reason: 'not-an-mpmb-sheet' })
+    expect(await failure(await pdf.save())).toMatchObject({ message: 'This PDF is not a More Purple More Better character sheet.' })
   })
 
   it('says a sheet printed to PDF lost its fields', async () => {
-    expect(await failure(await characterSheetPdf({ omit: [/./] }))).toMatchObject({ reason: 'not-an-mpmb-sheet', message: expect.stringContaining('printed') })
+    expect(await failure(await characterSheetPdf({ omit: [/./] }))).toMatchObject({ message: expect.stringContaining('printed') })
   })
 
   it('says another form is no MPMB sheet, even with a field or two of the same name', async () => {
     const bytes = await characterSheetPdf({ omit: [/./], fields: { AC: '15', Race: 'Elf', CharacterName: 'Someone' }, info: null })
-    expect(await failure(bytes)).toMatchObject({ reason: 'not-an-mpmb-sheet' })
+    expect(await failure(bytes)).toMatchObject({ message: 'This PDF is not a More Purple More Better character sheet.' })
   })
 
   it('still reads a sheet that lost its document info', async () => {
@@ -242,18 +242,18 @@ describe('readCharacterSheet: spells', () => {
   it('puts what a prepared caster always has apart from the class list to prepare from', async () => {
     const { known, canPrepare, unreadFields } = await spellsOf({})
     expect(known).toEqual([
-      { name: 'Guidance', level: 0, source: 'Cleric (Light Domain)', group: 'cantrip' },
-      { name: 'Sacred Flame', level: 0, source: 'Cleric (Light Domain)', group: 'cantrip' },
-      { name: 'Burning Hands', level: 1, source: 'Cleric (Light Domain)', group: 'always-prepared' },
-      { name: 'Fireball', level: 3, source: 'Cleric (Light Domain)', group: 'always-prepared' },
-      { name: 'Thaumaturgy', level: 0, source: 'Tiefling', group: 'race' },
-      { name: 'Hellish Rebuke', level: 1, source: 'Tiefling', group: 'race' },
+      { name: 'Guidance', level: 0, group: 'cantrip' },
+      { name: 'Sacred Flame', level: 0, group: 'cantrip' },
+      { name: 'Burning Hands', level: 1, group: 'always-prepared' },
+      { name: 'Fireball', level: 3, group: 'always-prepared' },
+      { name: 'Thaumaturgy', level: 0, group: 'race' },
+      { name: 'Hellish Rebuke', level: 1, group: 'race' },
     ])
     expect(canPrepare).toEqual([
-      { name: 'Detect Magic (R)', level: 1, source: 'Cleric (Light Domain)' },
-      { name: 'Prot. from Evil/Good', level: 1, source: 'Cleric (Light Domain)' },
-      { name: 'Shield of Faith', level: 1, source: 'Cleric (Light Domain)' },
-      { name: 'Spirit Guardians', level: 3, source: 'Cleric (Light Domain)' },
+      { name: 'Detect Magic (R)', level: 1 },
+      { name: 'Prot. from Evil/Good', level: 1 },
+      { name: 'Shield of Faith', level: 1 },
+      { name: 'Spirit Guardians', level: 3 },
     ])
     expect(unreadFields).toEqual([])
   })
@@ -281,9 +281,9 @@ describe('readCharacterSheet: spells', () => {
       },
     })
     expect(known).toEqual([
-      { name: 'Fire Bolt', level: 0, source: 'Sorcerer', group: 'cantrip' },
-      { name: 'Shield', level: 1, source: 'Sorcerer', group: 'known' },
-      { name: 'Light', level: 0, source: 'Magic Initiate', group: 'feat' },
+      { name: 'Fire Bolt', level: 0, group: 'cantrip' },
+      { name: 'Shield', level: 1, group: 'known' },
+      { name: 'Light', level: 0, group: 'feat' },
     ])
     expect(canPrepare).toEqual([])
   })
@@ -392,13 +392,13 @@ describe('readCharacterSheet: spells', () => {
   it('takes the chosen spells from the sheet memory when it has no spell pages, and says levels are missing', async () => {
     const { known, canPrepare, unreadFields } = await spellsOf({ omit: [NO_ROWS] })
     expect(known).toEqual([
-      { name: 'Guidance', level: 0, source: 'Cleric (Light Domain)', group: 'cantrip' },
-      { name: 'Sacred Flame', level: 0, source: 'Cleric (Light Domain)', group: 'cantrip' },
-      { name: 'Burning Hands', level: null, source: 'Cleric (Light Domain)', group: 'always-prepared' },
-      { name: 'Fireball', level: null, source: 'Cleric (Light Domain)', group: 'always-prepared' },
-      { name: 'Flame Strike', level: null, source: 'Cleric (Light Domain)', group: 'always-prepared' },
-      { name: 'Thaumaturgy', level: null, source: 'Tiefling', group: 'race' },
-      { name: 'Hellish Rebuke', level: null, source: 'Tiefling', group: 'race' },
+      { name: 'Guidance', level: 0, group: 'cantrip' },
+      { name: 'Sacred Flame', level: 0, group: 'cantrip' },
+      { name: 'Burning Hands', level: null, group: 'always-prepared' },
+      { name: 'Fireball', level: null, group: 'always-prepared' },
+      { name: 'Flame Strike', level: null, group: 'always-prepared' },
+      { name: 'Thaumaturgy', level: null, group: 'race' },
+      { name: 'Hellish Rebuke', level: null, group: 'race' },
     ])
     expect(canPrepare).toEqual([])
     expect(unreadFields).toEqual(['PN.SSfront.spells.name.N'])
@@ -406,7 +406,7 @@ describe('readCharacterSheet: spells', () => {
 
   it('sorts the rows by their own notes when the sheet memory cannot be read', async () => {
     const { known, canPrepare, unreadFields } = await spellsOf({ fields: { 'CurrentSpells.Stringified': '({cleric:#1={name:' } })
-    expect(known).toContainEqual({ name: 'Burning Hands', level: 1, source: null, group: 'always-prepared' })
+    expect(known).toContainEqual({ name: 'Burning Hands', level: 1, group: 'always-prepared' })
     expect(names(known)).toEqual(['Guidance', 'Sacred Flame', 'Burning Hands', 'Fireball', 'Thaumaturgy', 'Hellish Rebuke'])
     expect(names(canPrepare)).toEqual(['Detect Magic (R)', 'Prot. from Evil/Good', 'Shield of Faith', 'Spirit Guardians'])
     expect(unreadFields).toEqual(['CurrentSpells.Stringified'])
@@ -415,7 +415,7 @@ describe('readCharacterSheet: spells', () => {
   it('goes by the spell names when the rows lost their notes', async () => {
     const { known, canPrepare, unreadFields } = await spellsOf({ omit: [/spells\.remember/] })
     expect(names(known)).toEqual(['Guidance', 'Sacred Flame', 'Burning Hands', 'Fireball', 'Thaumaturgy', 'Hellish Rebuke'])
-    expect(canPrepare).toContainEqual({ name: 'Prot. from Evil/Good', level: null, source: null })
+    expect(canPrepare).toContainEqual({ name: 'Prot. from Evil/Good', level: null })
     expect(unreadFields).toEqual(['PN.SSfront.spells.remember.N'])
   })
 
@@ -425,9 +425,9 @@ describe('readCharacterSheet: spells', () => {
   })
 
   it('reads a memory with JavaScript\'s own word for nothing in it', async () => {
-    const source = '{cleric:{name:"Ask (void 0)", level:1, typeSp:"list", maxSpell:(void 0), known:{prepared:true}, selectCa:["light"]}}'
+    const source = '{cleric:{name:"Cleric", level:1, typeSp:"list", maxSpell:(void 0), known:{prepared:true}, selectCa:["ask (void 0)"]}}'
     const { known, unreadFields } = await spellsOf({ omit: [NO_ROWS], fields: { 'CurrentSpells.Stringified': stringifiedSpells(source) } })
-    expect(known).toEqual([{ name: 'Light', level: 0, source: 'Ask (void 0)', group: 'cantrip' }])
+    expect(known).toEqual([{ name: 'Ask (void 0)', level: 0, group: 'cantrip' }])
     expect(unreadFields).toEqual(['PN.SSfront.spells.name.N'])
   })
 })
@@ -455,8 +455,8 @@ describe('readCharacterSheet: a sheet that means harm', () => {
     const { data } = await readCharacterSheet(bytes)
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
     expect(data.spells.known).toEqual([
-      { name: 'Shield', level: null, source: null, group: 'known' },
-      { name: 'Light', level: null, source: 'Odd', group: 'race' },
+      { name: 'Shield', level: null, group: 'known' },
+      { name: 'Light', level: null, group: 'race' },
     ])
   })
 

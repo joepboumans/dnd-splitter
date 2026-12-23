@@ -1,22 +1,13 @@
 // Reads a player's More Purple More Better (MPMB) sheet into a Character Sheet (#277). It reads what it can: a field
 // that is missing or holds something unexpected goes on the list of unread fields, and the rest is still read.
-import type { AbilityKey, CharacterSheetData, CharacterSheetReading, SheetAbility, SheetAttack, SheetFeat, SheetHeader, SheetLimitedFeature, SheetSkill, SheetSpellSlots } from '../core/characterSheet'
+import { ABILITY_KEYS, type AbilityKey, type CharacterSheetData, type CharacterSheetReading, type SheetAbility, type SheetAttack, type SheetFeat, type SheetHeader, type SheetLimitedFeature, type SheetSkill, type SheetSpellSlots } from '../core/characterSheet'
 import { readSpells } from './characterSheetSpells'
 import { FieldReader, readPdfForm, type PdfForm } from './pdfFields'
 
-export type CharacterSheetFailure = 'unreadable-pdf' | 'not-an-mpmb-sheet'
 
 /** Why nothing could be read; the message is meant for the DM. */
 export class CharacterSheetError extends Error {
   override readonly name = 'CharacterSheetError'
-
-  constructor(
-    readonly reason: CharacterSheetFailure,
-    message: string,
-    options?: ErrorOptions,
-  ) {
-    super(message, options)
-  }
 }
 
 /** Throws a `CharacterSheetError` when the bytes are no readable PDF, or a PDF that is no MPMB sheet. */
@@ -25,7 +16,7 @@ export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSh
   try {
     form = await readPdfForm(bytes)
   } catch (cause) {
-    throw new CharacterSheetError('unreadable-pdf', 'This file could not be read. It is not a PDF, or it is damaged or locked with a password.', { cause })
+    throw new CharacterSheetError('This file could not be read. It is not a PDF, or it is damaged or locked with a password.', { cause })
   }
   checkIsSheet(form)
   const reader = new FieldReader(form)
@@ -48,9 +39,9 @@ const TELLTALE_FIELDS = ['Class and Levels', 'Character Level', 'HP Max', 'Wis S
 function checkIsSheet({ fields, info }: PdfForm) {
   if (TELLTALE_FIELDS.filter((name) => fields.has(name)).length >= 3) return
   if (info('SheetVersion') && fields.size === 0) {
-    throw new CharacterSheetError('not-an-mpmb-sheet', 'This More Purple More Better sheet has lost its form fields, as happens when it is printed to PDF. Use the original file.')
+    throw new CharacterSheetError('This More Purple More Better sheet has lost its form fields, as happens when it is printed to PDF. Use the original file.')
   }
-  throw new CharacterSheetError('not-an-mpmb-sheet', 'This PDF is not a More Purple More Better character sheet.')
+  throw new CharacterSheetError('This PDF is not a More Purple More Better character sheet.')
 }
 
 function sheetVersion({ info }: PdfForm): string | null {
@@ -75,10 +66,9 @@ function readHeader(reader: FieldReader): SheetHeader {
   }
 }
 
-const ABILITIES: AbilityKey[] = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']
 
 function readAbilities(reader: FieldReader): SheetAbility[] {
-  return ABILITIES.map((ability) => ({
+  return ABILITY_KEYS.map((ability) => ({
     ability,
     score: reader.number(ability),
     modifier: reader.number(`${ability} Mod`),
@@ -129,7 +119,7 @@ function skillOrder(reader: FieldReader) {
   const listed = SKILLS.map((skill) => ({ skill, at: list.indexOf(skill.name) })).sort((a, b) => a.at - b.at)
   if (listed.every(({ at }) => at >= 0)) return listed.map(({ skill }) => skill)
   const tooltip = reader.tooltip('Text.SkillsNames')
-  if (tooltip === 'abilities') return ABILITIES.flatMap((ability) => SKILLS.filter((skill) => skill.ability === ability))
+  if (tooltip === 'abilities') return ABILITY_KEYS.flatMap((ability) => SKILLS.filter((skill) => skill.ability === ability))
   if (tooltip !== 'alphabeta') reader.unread.add('Text.SkillsNames')
   return SKILLS
 }

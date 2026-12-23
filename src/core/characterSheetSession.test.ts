@@ -20,8 +20,8 @@ const sheet = (changes: Partial<CharacterSheet> = {}): CharacterSheet => ({
     limitedFeatures: [{ name: 'Turn Undead', uses: '2', recovery: 'short rest' }],
     spells: {
       slots: [{ level: 1, total: 4 }],
-      known: [{ name: 'Guidance', level: 0, source: 'Cleric', group: 'cantrip' }],
-      canPrepare: [{ name: 'Bless', level: 1, source: 'Cleric' }],
+      known: [{ name: 'Guidance', level: 0, group: 'cantrip' }],
+      canPrepare: [{ name: 'Bless', level: 1 }],
     },
   },
   ...changes,
@@ -141,7 +141,7 @@ describe('saving a Character Sheet with the Project', () => {
       abilities: [{ ability: 'Str', score: null, modifier: null, save: null, saveProficient: false }],
       skills: [],
       attacks: [{ name: 'Bow', toHit: null, damage: null, damageType: null, range: null, description: null }],
-      spells: { known: [{ name: 'Light', level: null, source: null, group: 'known' }], slots: [{ level: 2, total: 3 }], canPrepare: [] },
+      spells: { known: [{ name: 'Light', level: null, group: 'known' }], slots: [{ level: 2, total: 3 }], canPrepare: [] },
     })
   })
 })

@@ -2,6 +2,7 @@
 // `CurrentSpells.Stringified`, the sheet's own memory of where each spell comes from. Neither is complete alone.
 import JSON5 from 'json5'
 import type { KnownSheetSpell, SheetSpell, SheetSpellGroup } from '../core/characterSheet'
+import { isRecord } from '../core/library'
 import type { FieldReader } from './pdfFields'
 
 /** Which spells the player chose to print: the usual ones, only those prepared, or the class list with the PC's ticked. */
@@ -12,7 +13,6 @@ type Mark = 'none' | 'box' | 'ticked-box' | 'always-prepared-box' | 'other'
 
 /** One class, race, feat or item that gives spells. Spells are named by key: their full name in lower case. */
 interface SpellSource {
-  name: string | null
   /** Set for a source that is no class. */
   kind: 'race' | 'feat' | 'item' | null
   prepares: boolean
@@ -51,7 +51,7 @@ export function readSpells(reader: FieldReader): { known: KnownSheetSpell[]; can
   const canPrepare: SheetSpell[] = []
   for (const row of spells) {
     const source = row.source === null ? undefined : sources.get(row.source)
-    const spell = { name: row.name, level: row.level, source: source?.name ?? null }
+    const spell = { name: row.name, level: row.level }
     const group = source ? groupInSource(row, source) : groupByNotes(row, row.source === null && anyPrepares)
     if (group === null) continue
     if (group === 'can-prepare') canPrepare.push(spell)
@@ -208,9 +208,7 @@ function sourceOf(value: Record<string, unknown>): SpellSource {
   // `extra` is given outright to a caster with a whole class list, but only widens the choice of the others;
   // `extraSpecial` turns that around.
   const extraIsGiven = (picksFrom === 'list') !== Boolean(own('extraSpecial'))
-  const name = own('name')
   return {
-    name: typeof name === 'string' ? name.trim() || null : null,
     kind: (kind as SpellSource['kind']) ?? null,
     prepares,
     preparesCantrips: Boolean(own('preparedCantrips')),
@@ -223,9 +221,6 @@ function sourceOf(value: Record<string, unknown>): SpellSource {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item !== '') : []

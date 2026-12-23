@@ -1,7 +1,10 @@
 // The Character Sheet: what a player's More Purple More Better (MPMB) sheet holds, copied for the DM to read (#277).
 // Plain JSON only, since the Project keeps it. `null` means the sheet leaves that field blank or it could not be read.
+import { isRecord } from './library'
 
-export type AbilityKey = 'Str' | 'Dex' | 'Con' | 'Int' | 'Wis' | 'Cha'
+/** In the order the sheet and the DM's view have them. */
+export const ABILITY_KEYS = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'] as const
+export type AbilityKey = (typeof ABILITY_KEYS)[number]
 
 export interface SheetHeader {
   name: string | null
@@ -71,8 +74,6 @@ export interface SheetSpell {
   name: string
   /** 0 for a cantrip. */
   level: number | null
-  /** The class, race or feat the spell comes from. */
-  source: string | null
 }
 
 export interface KnownSheetSpell extends SheetSpell {
@@ -176,17 +177,17 @@ export function storedCharacterSheet(stored: unknown): CharacterSheet | null {
 
 type Stored = Record<string, unknown>
 
-const ABILITY_KEYS: readonly AbilityKey[] = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']
+
 /** In the order the DM reads them. */
 export const SPELL_GROUPS: readonly SheetSpellGroup[] = ['cantrip', 'always-prepared', 'race', 'feat', 'item', 'known']
 
-const isRecord = (v: unknown): v is Stored => typeof v === 'object' && v !== null && !Array.isArray(v)
+
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isAbility = (v: unknown): v is AbilityKey => ABILITY_KEYS.includes(v as AbilityKey)
 const text = (v: unknown) => (typeof v === 'string' ? v : null)
 const number = (v: unknown) => (isNumber(v) ? v : null)
 const named = <T>(row: Stored, read: (name: string) => T): T | false => typeof row.name === 'string' && read(row.name)
-const spell = (name: string, row: Stored): SheetSpell => ({ name, level: number(row.level), source: text(row.source) })
+const spell = (name: string, row: Stored): SheetSpell => ({ name, level: number(row.level) })
 
 /** The rows `read` can make something of. */
 function rows<T>(list: unknown, read: (row: Stored) => T | false): T[] {
