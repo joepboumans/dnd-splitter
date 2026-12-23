@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-22 205b9da
+status: verified: 2026-12-23 d59f1e8
 title: DM Screen
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -29,11 +29,14 @@ as Session so they match what is stored. No top bar (ADR-0033): tools sit on the
   and picking them asks first when the drawer it closes has unsaved edits (`showRightPanel`).
 - Esc closes an open menu or pop-over and nothing else (`useEscape`); then `src/renderer/src/dm/escape.ts` says what it does,
   and with focus in a drawer it closes the drawer. Every way to leave a drawer asks through `leaveDrawer`.
-- When a panel changes the Map's column, `MapView` (`onHostResize`, `stableView.ts`) fits the Map again until the DM
-  pans or zooms; then the view keeps its place in the column. A drag on the Map is finished first (#216).
+- When a panel or a resize of the window changes the Map's column, `MapView` (`onHostResize`) fits the Map again until
+  the DM pans or zooms; then the view keeps its place in the column (`src/renderer/src/dm/stableView.ts`). A press on
+  the Map holds it still until the drag ends, or after a click until `DOUBLE_CLICK_MS` has passed (`settleView`, #216).
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:283`, `:286`, `:573`, `:891`; `src/renderer/src/dm/tools/rail.ts:37`;
+Citations: `src/renderer/src/dm/App.tsx:283`, `:286`, `:389`, `:573`, `:691`, `:891`;
+`src/renderer/src/dm/MapView.ts:54`, `:408`, `:438`, `:453`, `:496`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
+`:32`; `src/renderer/src/dm/tools/rail.ts:37`, `:83`;
 `src/core/types.ts:936`.
 
 ## Connected to

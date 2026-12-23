@@ -14,9 +14,10 @@ Library drawer opens in the right panel's place, not over it._
 _Amended by [#158](https://github.com/joepboumans/dnd-splitter/issues/158): in the `-7`/`+5` HP box a plain number or `-5` damages and only `+5` heals._
 
 _Amended by [#216](https://github.com/joepboumans/dnd-splitter/issues/216): the Map follows its column as the tracker, the
-docked Detail window or another panel changes it. Until the DM pans or zooms, the whole Map is fitted again; after that
-the view keeps its distance from the column's left edge. Before, the Map kept its place on the screen and the tracker
-covered its left part._
+docked Detail window, another panel or a resize of the window changes it. Until the DM pans or zooms, the whole Map is
+fitted again; after that the view keeps its distance from the column's left edge. A press on the Map holds it still
+until the drag ends or a double-click is no longer possible, so the second click lands on what the first did.
+Before, the Map kept its place on the screen and the tracker covered its left part._
 
 The Tracker Bar made the DM Screen tidy, but it showed too little in play: no initiative, no saves, and the DM had to
 open each monster to see anything. The DM needs to see whose turn it is, the turn order and every monster's key numbers
