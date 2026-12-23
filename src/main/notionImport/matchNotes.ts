@@ -1,5 +1,6 @@
 import { parseFrontMatter, type FrontMatter } from '../../core/noteEmbeds'
 import type { NotesStore } from '../notesStore'
+import { freeName, nameKey } from './names'
 import type { PlannedNote } from './planNotes'
 
 /** A page with the path its Note has from now on. */
@@ -22,7 +23,7 @@ export interface Matches {
   gone: string[]
   /** Where a folder planned inside the import's folder is, both with their last `/`. */
   folderOf: (planned: string) => string
-  /** The `pathKey` of every path in the import's folder that is in use or given to a new Note. */
+  /** The `nameKey` of every path in the import's folder that is in use or given to a new Note. */
   taken: Set<string>
 }
 
@@ -30,17 +31,6 @@ export interface Matches {
 export function noteProperty(front: FrontMatter | null, key: string): string {
   const value = front?.properties.find((p) => p.key === key)?.value
   return typeof value === 'string' ? value : ''
-}
-
-/** Windows and macOS see `Goblin` and `goblin` as one file, and macOS both ways to write `é`. */
-export const pathKey = (path: string) => path.normalize('NFC').toLowerCase()
-
-/** `stem` + `ext`, or `stem (2)` + `ext`… when `taken` has it; takes it. */
-export function freePath(stem: string, ext: string, taken: Set<string>): string {
-  let path = stem + ext
-  for (let n = 2; taken.has(pathKey(path)); n++) path = `${stem} (${n})${ext}`
-  taken.add(pathKey(path))
-  return path
 }
 
 /**
@@ -51,7 +41,7 @@ export function freePath(stem: string, ext: string, taken: Set<string>): string 
 export function matchNotes(store: NotesStore, name: string, planned: PlannedNote[]): Matches {
   const all = store.list()
   const top = all.filter((e) => !e.path.includes('/'))
-  const there = top.find((e) => e.path === name) ?? top.find((e) => pathKey(e.path) === pathKey(name))
+  const there = top.find((e) => e.path === name) ?? top.find((e) => nameKey(e.path) === nameKey(name))
   const folder = there?.path ?? name
   const inside = all.filter((e) => e.path.startsWith(`${folder}/`))
 
@@ -68,8 +58,8 @@ export function matchNotes(store: NotesStore, name: string, planned: PlannedNote
     throw new Error(`The Notes folder already has a “${folder}” that is not from Notion. Rename it or move it away, then import again; nothing was imported.`)
   }
 
-  const folders = new Set(inside.filter((e) => e.folder).map((e) => pathKey(e.path)))
-  const taken = new Set(inside.map((e) => pathKey(e.path)))
+  const folders = new Set(inside.filter((e) => e.folder).map((e) => nameKey(e.path)))
+  const taken = new Set(inside.map((e) => nameKey(e.path)))
   const byPath = new Map(planned.map((note) => [note.path, note]))
   const settled = new Map<string, string>()
 
@@ -80,8 +70,8 @@ export function matchNotes(store: NotesStore, name: string, planned: PlannedNote
     const found = mine.get(note.id)
     const slash = note.path.lastIndexOf('/') + 1
     const path = found
-      ? (found.find((p) => pathKey(p) === pathKey(`${folder}/${note.path}`)) ?? found[0])
-      : freePath(folderOf(note.path.slice(0, slash)) + note.path.slice(slash, -'.md'.length), '.md', taken)
+      ? (found.find((p) => nameKey(p) === nameKey(`${folder}/${note.path}`)) ?? found[0])
+      : freeName(folderOf(note.path.slice(0, slash)) + note.path.slice(slash, -'.md'.length), '.md', taken)
     settled.set(note.id, path)
     return path
   }
@@ -95,7 +85,7 @@ export function matchNotes(store: NotesStore, name: string, planned: PlannedNote
     const parent = byPath.get(`${bare}.md`)
     if (!parent) return `${usual}/`
     const beside = pathOf(parent).slice(0, -'.md'.length)
-    return `${mine.has(parent.id) && !folders.has(pathKey(beside)) && folders.has(pathKey(usual)) ? usual : beside}/`
+    return `${mine.has(parent.id) && !folders.has(nameKey(beside)) && folders.has(nameKey(usual)) ? usual : beside}/`
   }
 
   const notes = [...new Map(planned.map((note) => [note.id, note])).values()].map((note) => ({

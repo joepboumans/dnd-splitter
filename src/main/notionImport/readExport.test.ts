@@ -2,10 +2,22 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { strFromU8, strToU8, zipSync, type Zippable } from 'fflate'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotesStore } from '../notesStore'
 import { importNotionExport } from './index'
 import { readExport } from './readExport'
+
+/** The size of every file read in one go: such a read blocks the app, and fails over 2 GiB. */
+const wholeReads = vi.hoisted((): number[] => [])
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>()
+  const readFileSync = (...args: Parameters<typeof fs.readFileSync>) => {
+    const read = fs.readFileSync(...args)
+    wholeReads.push(read.length)
+    return read
+  }
+  return { ...fs, readFileSync }
+})
 
 const UUID = '0b8f1c2e-1111-4222-8333-444455556666'
 const A = 'a'.repeat(32)
@@ -42,10 +54,9 @@ const noise = (length: number) => {
 /** The export's files, those that are images and attachments (kept on disk) apart. */
 async function read(zipPath: string) {
   const all = await readExport(zipPath, work)
-  const onDisk = (e: object) => !!Object.getOwnPropertyDescriptor(e, 'bytes')?.get
   return {
-    entries: Object.fromEntries(all.filter((e) => !onDisk(e)).map((e) => [e.path, strFromU8(e.bytes)])),
-    attachments: Object.fromEntries(all.filter(onDisk).map((e) => [e.path, new Uint8Array(e.bytes)])),
+    entries: Object.fromEntries(all.flatMap((e) => ('bytes' in e ? [[e.path, strFromU8(e.bytes)]] : []))),
+    attachments: Object.fromEntries(all.flatMap((e) => ('file' in e ? [[e.path, new Uint8Array(readFileSync(e.file))]] : []))),
   }
 }
 
@@ -155,6 +166,22 @@ describe('importing a damaged export', () => {
   })
 })
 
+describe('importing a big attachment', () => {
+  it('never reads it whole, first when it copies it, then when it compares it, so its size does not matter', async () => {
+    const map = noise(5_000_000)
+    const zip = save(part({ [`Top ${A}.md`]: `![](Top%20${A}/map.png)`, [`Top ${A}/map.png`]: map }))
+    const store = new NotesStore(folder)
+    wholeReads.length = 0
+
+    await importNotionExport(store, zip, { work })
+    expect(await importNotionExport(store, zip, { work })).toMatchObject({ summary: { added: 0, updated: 0 } })
+
+    expect(Math.max(0, ...wholeReads)).toBeLessThan(100_000)
+    expect(readdirSync(join(folder, 'Top/Top'))).toEqual(['map.png'])
+    expect(Buffer.compare(readFileSync(join(folder, 'Top/Top/map.png')), map)).toBe(0)
+  })
+})
+
 describe('the progress of an import', () => {
   it('climbs from 0 to 1 while other work gets its turn, and cleans up its temporary files', async () => {
     const pages = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`Top ${A}/Page ${i.toString(16).padStart(32, '0')}.md`, `# ${i}`]))
@@ -168,6 +195,7 @@ describe('the progress of an import', () => {
 
     await importNotionExport(new NotesStore(folder), zip, { work, onProgress: (fraction) => seen.push(fraction) })
     clearImmediate(other)
+  console.log("TURNS", turns)
 
     expect(readFileSync(join(folder, 'Top/Top/map.png'))).toHaveLength(700_000)
 

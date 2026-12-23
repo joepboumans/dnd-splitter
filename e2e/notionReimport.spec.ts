@@ -1,20 +1,15 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 import { settled, withApp } from './electronApp'
+import { pickFile, themeColour } from './notionExport'
 
 const shots = process.env.E2E_SHOTS
 
 const ROOT = 'Export-0b8f1c2e-1111-4222-8333-444455556666'
 const [A, B, C, D, E] = ['a', 'b', 'c', 'd', 'e'].map((digit) => digit.repeat(32))
-
-/** What main's file dialog answers from now on: the picked file, or null for Cancel. */
-const pickFile = (app: ElectronApplication, path: string | null) =>
-  app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = (async () => ({ canceled: !path, filePaths: path ? [path] : [] })) as typeof dialog.showOpenDialog
-  }, path)
 
 test('importing again lists only the Notes changed on both sides, and writes nothing until the DM chose (#371)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
@@ -28,14 +23,7 @@ test('importing again lists only the Notes changed on both sides, and writes not
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const theme = (name: string) =>
-        dm.evaluate((name) => {
-          const probe = document.body.appendChild(document.createElement('i'))
-          probe.style.color = `var(${name})`
-          const colour = getComputedStyle(probe).color
-          probe.remove()
-          return colour
-        }, name)
+      const theme = (name: string) => themeColour(dm, name)
       await dm.getByRole('button', { name: 'Notes', exact: true }).click()
       const tree = dm.getByRole('complementary', { name: 'Notes' }).getByRole('list', { name: 'Notes folder' })
       const box = dm.getByRole('dialog', { name: 'Import from Notion' })

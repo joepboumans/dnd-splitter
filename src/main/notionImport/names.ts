@@ -6,12 +6,30 @@ export function splitId(name: string): { title: string; id: string | null } {
   return match ? { title: match[1] ?? '', id: match[2] } : { title: name, id: null }
 }
 
+/** The pattern of what follows `Title <id>` in the name of a page's or database's file. */
+export const FILE_SUFFIX = String.raw`(?:\.md|(?:_all)?\.csv)`
+const SUFFIX_AT_END = new RegExp(`${FILE_SUFFIX}$`)
+export const withoutSuffix = (name: string) => name.replace(SUFFIX_AT_END, '')
+
+/** The title and id of the page or database an export's file is of. */
+export const splitPath = (path: string) => splitId(withoutSuffix(path.slice(path.lastIndexOf('/') + 1)))
+
 /** The id of the page an export's file holds, or null when it is not a page. */
-export const pageId = (path: string): string | null => (path.endsWith('.md') ? splitId(path.slice(path.lastIndexOf('/') + 1, -'.md'.length)).id : null)
+export const pageId = (path: string): string | null => (path.endsWith('.md') ? splitPath(path).id : null)
 
 /** The id of the database whose table an export's file is, `Title <id>.csv` (its current view) or `Title <id>_all.csv`; else null. */
-export const databaseId = (path: string): string | null =>
-  path.endsWith('.csv') ? splitId(path.slice(path.lastIndexOf('/') + 1).replace(/(?:_all)?\.csv$/, '')).id : null
+export const databaseId = (path: string): string | null => (path.endsWith('.csv') ? splitPath(path).id : null)
+
+/** Windows and macOS see `Goblin` and `goblin` as one file, and macOS both ways to write `é`. */
+export const nameKey = (name: string) => name.normalize('NFC').toLowerCase()
+
+/** `stem` + `ext`, or `stem (2)` + `ext`… when `taken`, which holds each name's `nameKey`, has it; takes it. */
+export function freeName(stem: string, ext: string, taken: Set<string>): string {
+  let name = stem + ext
+  for (let n = 2; taken.has(nameKey(name)); n++) name = `${stem} (${n})${ext}`
+  taken.add(nameKey(name))
+  return name
+}
 
 /**
  * A title as a name a `[[link]]` and every computer can hold: Notion's percent-encoded non-ASCII letters decoded,

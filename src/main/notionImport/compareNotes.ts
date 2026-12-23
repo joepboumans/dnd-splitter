@@ -2,7 +2,8 @@ import { parseFrontMatter } from '../../core/noteEmbeds'
 import { rewriteLinks } from '../../core/noteLinks'
 import type { NotionChoice, NotionConflict } from '../../shared/api'
 import type { NotesStore } from '../notesStore'
-import { freePath, noteProperty, pathKey, type MatchedNote, type Matches } from './matchNotes'
+import { noteProperty, type MatchedNote, type Matches } from './matchNotes'
+import { freeName, nameKey } from './names'
 import type { PageSource } from './pageSource'
 import { noteHash, restamp, unstamp } from './stamp'
 import { takeTurns } from './takeTurns'
@@ -10,6 +11,18 @@ import type { NoteChange } from './writeNotes'
 
 /** The bytes of each Note the DM was asked about, by page id, as they were when the list was made. */
 export type Seen = ReadonlyMap<string, Buffer>
+
+/** The export's side: each page as its Note, linking to where Notes are now, and its `pageSource` by id. */
+export interface Pages {
+  textOf: (note: MatchedNote) => string
+  sources: ReadonlyMap<string, PageSource>
+}
+
+/** What the DM chose, by page id, and the list they chose from; null before any list. */
+export interface Answers {
+  choices: Readonly<Record<string, NotionChoice>>
+  asked: Seen | null
+}
 
 export interface Comparison {
   changes: NoteChange[]
@@ -24,19 +37,11 @@ export interface Comparison {
 
 /**
  * Compares each Note with its page and says what to write. Notion changed it when its source is not `notion-source`, the
- * DM when its text is not `notion-hash`. `textOf` gives a page as its Note, linking to where Notes are now. A choice
- * counts only while the Note is as it was in `asked`, the list the DM chose from; null before any list.
+ * DM when its text is not `notion-hash`. A choice counts only while the Note is as it was in the list.
  */
-export async function compareNotes(
-  store: NotesStore,
-  { notes }: Matches,
-  textOf: (note: MatchedNote) => string,
-  sources: ReadonlyMap<string, PageSource>,
-  choices: Readonly<Record<string, NotionChoice>>,
-  asked: Seen | null,
-): Promise<Comparison> {
+export async function compareNotes(store: NotesStore, { notes }: Matches, { textOf, sources }: Pages, { choices, asked }: Answers): Promise<Comparison> {
   const files = store.list().filter((e) => !e.folder).map((e) => e.path)
-  const taken = new Set([...files, ...notes.map((n) => n.path)].map(pathKey))
+  const taken = new Set([...files, ...notes.map((n) => n.path)].map(nameKey))
   const paths = [...new Set([...files, ...notes.map((n) => n.path)])]
   const moved = new Map(notes.filter((n) => n.path !== n.plannedPath).map((n) => [n.path, n.plannedPath]))
   /** Whether `text` is what the import wrote when it left `hash`, if need be with the links as before the DM moved Notes. */
@@ -73,7 +78,7 @@ export async function compareNotes(
       const choice = same ? choices[id] : undefined
       if (choice === 'mine') result.changes.push(keep)
       else if (choice === 'notion') result.changes.push(take)
-      else if (choice === 'both') result.changes.push(keep, { path: freePath(`${path.slice(0, -'.md'.length)} (Notion)`, '.md', taken), before: null, after: unstamp(theirs) })
+      else if (choice === 'both') result.changes.push(keep, { path: freeName(`${path.slice(0, -'.md'.length)} (Notion)`, '.md', taken), before: null, after: unstamp(theirs) })
       else result.waiting = true
       if (choice === 'notion' || choice === 'both') result.written.add(id)
       result.conflicts.push({ id, path, editedSince: !!asked && !same })

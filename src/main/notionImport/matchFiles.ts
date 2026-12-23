@@ -3,18 +3,11 @@ import { extname, join } from 'node:path'
 import { parseLinks, resolveLink } from '../../core/noteLinks'
 import type { NotesStore } from '../notesStore'
 import { fileKey } from './linkTargets'
-import { freePath, pathKey, type Matches } from './matchNotes'
-import { splitId } from './names'
+import type { Matches } from './matchNotes'
+import { freeName, nameKey, splitId } from './names'
 import { sameFiles, type PageSource } from './pageSource'
 import type { PlannedFile } from './planNotes'
-import { shortHash } from './stamp'
-
-/** What tells two files' contents apart. */
-export interface FileContent {
-  /** Its `shortHash`. */
-  hash: string
-  size: number
-}
+import { fileHash } from './stamp'
 
 /** An image or attachment of the export, and the file in the Notes folder that shows it. */
 export interface MatchedFile {
@@ -29,11 +22,10 @@ export interface MatchedFile {
 /**
  * Finds the DM's file for each file on a page. No file is ever overwritten: one with the same content is used where it
  * is; one the DM put in its place stays, as long as the page's files did not change in Notion; else it gets a free name.
- * `contents` has the content of each file of the export by `fileKey`.
  */
-export function matchFiles(store: NotesStore, { folder, notes, folderOf, taken }: Matches, files: PlannedFile[], contents: ReadonlyMap<string, FileContent>, sources: ReadonlyMap<string, PageSource>): MatchedFile[] {
+export async function matchFiles(store: NotesStore, { folder, notes, folderOf, taken }: Matches, files: PlannedFile[], sources: ReadonlyMap<string, PageSource>): Promise<MatchedFile[]> {
   const all = store.list().filter((e) => !e.folder).map((e) => e.path)
-  const onDisk = new Map(all.filter((path) => path.startsWith(`${folder}/`)).map((path) => [pathKey(path), path]))
+  const onDisk = new Map(all.filter((path) => path.startsWith(`${folder}/`)).map((path) => [nameKey(path), path]))
   const bySize = new Map<number, string[]>()
   for (const path of files.length ? onDisk.values() : []) {
     const size = statSync(join(store.folder, path)).size
@@ -43,18 +35,26 @@ export function matchFiles(store: NotesStore, { folder, notes, folderOf, taken }
   const linkedBy = new Map<string, string[]>()
   for (const [id, { files }] of sources) for (const key of files) linkedBy.set(key, [...(linkedBy.get(key) ?? []), id])
 
-  return files.map((file) => {
+  const hashes = new Map<string, Promise<string>>()
+  /** The hash of the DM's file at `path`; '' when it is gone since, or can't be read. */
+  const hashOf = (path: string) => {
+    const known = hashes.get(path) ?? fileHash(join(store.folder, path)).catch(() => '')
+    hashes.set(path, known)
+    return known
+  }
+
+  async function match(file: PlannedFile): Promise<MatchedFile> {
     const key = fileKey(file.entry.path)
     const linking = linkedBy.get(key)
     const owner = splitId(key.split('/').at(-2) ?? '').id
     const pages = linking ?? (owner && noteOf.has(owner) ? [owner] : [])
     const slash = file.path.lastIndexOf('/') + 1
     const planned = folderOf(file.path.slice(0, slash)) + file.path.slice(slash)
-    const there = onDisk.get(pathKey(planned))
+    const there = onDisk.get(nameKey(planned))
     const used = (path: string) => ({ file, path, isNew: false, pages })
 
-    const { hash, size } = contents.get(key)!
-    const same = (bySize.get(size) ?? []).filter((path) => shortHash(store.readBytes(path)) === hash)
+    const same: string[] = []
+    for (const path of bySize.get(file.entry.size) ?? []) if ((await hashOf(path)) === file.entry.hash) same.push(path)
     if (same.length) return used(same.find((path) => path === there) ?? same.find((path) => path.startsWith(planned.slice(0, planned.lastIndexOf('/') + 1))) ?? same[0])
 
     const ext = extname(planned)
@@ -68,6 +68,10 @@ export function matchFiles(store: NotesStore, { folder, notes, folderOf, taken }
       if (mine) return used(mine)
     }
     if (there && !linking) return used(there)
-    return { file, path: freePath(stem, ext, taken), isNew: true, pages }
-  })
+    return { file, path: freeName(stem, ext, taken), isNew: true, pages }
+  }
+
+  const matched: MatchedFile[] = []
+  for (const file of files) matched.push(await match(file))
+  return matched
 }

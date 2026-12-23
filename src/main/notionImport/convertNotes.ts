@@ -2,7 +2,7 @@ import { posix } from 'node:path'
 import { strFromU8 } from 'fflate'
 import { convertPage, convertValue } from './convertPage'
 import type { LinkTargets } from './linkTargets'
-import { cleanName, decodeLetters, splitId } from './names'
+import { cleanName, decodeLetters, splitPath } from './names'
 import type { PlannedNote } from './planNotes'
 import { oneLine, readDatabase, type Database } from './readDatabase'
 import type { ExportEntry } from './readExport'
@@ -42,7 +42,7 @@ export function noteConverter(notes: readonly PlannedNote[]): (note: PlannedNote
   }
 }
 
-const exportTitle = (path: string) => decodeLetters(splitId(posix.basename(path).replace(/(?:\.md|(?:_all)?\.csv)$/, '')).title) || 'Untitled'
+const exportTitle = (path: string) => decodeLetters(splitPath(path).title) || 'Untitled'
 
 /** A database as a Markdown table, each name a link to its row's Note; '' without columns. */
 function tableText({ columns, nameColumn, rows }: Database, folder: string, targets: LinkTargets): string {

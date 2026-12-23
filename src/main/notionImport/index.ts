@@ -4,23 +4,27 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { NotionChoice, NotionConflict, NotionImportSummary } from '../../shared/api'
 import type { NotesStore } from '../notesStore'
-import { compareNotes, type Seen } from './compareNotes'
+import { compareNotes, type Answers } from './compareNotes'
 import { noteConverter } from './convertNotes'
 import { fileKey, linkTargets } from './linkTargets'
-import { matchFiles, type FileContent } from './matchFiles'
+import { matchFiles } from './matchFiles'
 import { matchNotes, type MatchedNote } from './matchNotes'
 import { pageSource, type PageSource } from './pageSource'
 import { planNotes } from './planNotes'
 import { readExport } from './readExport'
-import { shortHash, stampNote } from './stamp'
+import { stampNote } from './stamp'
 import { takeTurns } from './takeTurns'
 import { writeNotes } from './writeNotes'
+
+export { NotPutBackError } from './writeNotes'
 
 export interface NotionImportOptions {
   /** A folder of the import's own for temporary files, which can be GBs. Emptied first and removed after. */
   work?: string
   /** How far the import is, from 0 to 1: at most one call per percent. */
   onProgress?: (fraction: number) => void
+  /** Stops the import, which puts everything back as it was and fails with the signal's reason. */
+  signal?: AbortSignal
 }
 
 /**
@@ -29,7 +33,12 @@ export interface NotionImportOptions {
  */
 export type NotionImportStep =
   | { summary: NotionImportSummary }
-  | { conflicts: NotionConflict[]; resolve: (choices: Readonly<Record<string, NotionChoice>>) => Promise<NotionImportStep>; cancel: () => Promise<void> }
+  | {
+      conflicts: NotionConflict[]
+      /** `signal` is as in `NotionImportOptions`. */
+      resolve: (choices: Readonly<Record<string, NotionChoice>>, signal?: AbortSignal) => Promise<NotionImportStep>
+      cancel: () => Promise<void>
+    }
 
 /**
  * Notion import (#289): copies the "Markdown & CSV" export in the zip at `zipPath` into a folder of the Notes folder, or
@@ -39,7 +48,7 @@ export type NotionImportStep =
 export async function importNotionExport(
   store: NotesStore,
   zipPath: string,
-  { work = join(tmpdir(), `dnd-splitter-notion-${randomUUID()}`), onProgress = () => {} }: NotionImportOptions = {},
+  { work = join(tmpdir(), `dnd-splitter-notion-${randomUUID()}`), onProgress = () => {}, signal }: NotionImportOptions = {},
 ): Promise<NotionImportStep> {
   let percent = -1
   const report = (fraction: number) => {
@@ -64,26 +73,25 @@ export async function importNotionExport(
     await cancel()
     await mkdir(work, { recursive: true })
     // Reading is the first half of the progress, writing the second.
-    const { folder, notes, files } = planNotes(await readExport(zipPath, work, (fraction) => report(fraction / 2)))
-    const turn = takeTurns()
-    const contents = new Map<string, FileContent>()
-    for (const { entry } of files) {
-      const bytes = entry.bytes
-      contents.set(fileKey(entry.path), { hash: shortHash(bytes), size: bytes.length })
-      await turn()
+    const read = (fraction: number) => {
+      signal?.throwIfAborted()
+      report(fraction / 2)
     }
+    const { folder, notes, files } = planNotes(await readExport(zipPath, work, read))
+    const turn = takeTurns(signal)
+    const hashes = new Map(files.map(({ entry }) => [fileKey(entry.path), entry.hash]))
     const ids = new Set(notes.map((note) => note.id))
     const sources = new Map<string, PageSource>()
     const convert = noteConverter(notes)
     for (const note of notes) {
-      sources.set(note.id, pageSource((targets) => convert(note, targets), ids, contents))
+      sources.set(note.id, pageSource((targets) => convert(note, targets), ids, hashes))
       await turn()
     }
 
     /** Looks at the Notes folder afresh each time: the DM may have edited Notes while choosing. */
-    async function attempt(choices: Readonly<Record<string, NotionChoice>>, asked: Seen | null): Promise<NotionImportStep> {
+    async function attempt(answers: Answers, signal?: AbortSignal): Promise<NotionImportStep> {
       const matches = matchNotes(store, folder, notes)
-      const matchedFiles = matchFiles(store, matches, files, contents, sources)
+      const matchedFiles = await matchFiles(store, matches, files, sources)
       // Where every Note and file is, is known before the first page is converted.
       const targets = linkTargets({
         notes: new Map(matches.notes.map(({ id, path }) => [id, path])),
@@ -91,14 +99,15 @@ export async function importNotionExport(
         all: store.list().flatMap((e) => (e.folder ? [] : [e.path])),
       })
       const textOf = (note: MatchedNote) => stampNote(note.id, convert(note, targets), sources.get(note.id)!.stamp)
-      const { changes, written, updated, conflicts, waiting, seen } = await compareNotes(store, matches, textOf, sources, choices, asked)
-      if (waiting) return { conflicts, resolve: (next) => step(() => attempt(next, seen)), cancel }
+      const { changes, written, updated, conflicts, waiting, seen } = await compareNotes(store, matches, { textOf, sources }, answers)
+      signal?.throwIfAborted()
+      if (waiting) return { conflicts, resolve: (choices, signal) => step(() => attempt({ choices, asked: seen }, signal)), cancel }
       const wanted = matchedFiles.filter(({ isNew, pages }) => isNew && (!pages.length || pages.some((id) => written.has(id))))
       const total = changes.length + wanted.length
-      await writeNotes(store, changes, wanted.map(({ path, file }) => ({ path, bytes: () => file.entry.bytes })), (count) => report(0.5 + count / total / 2))
+      await writeNotes(store, changes, wanted.map(({ path, file }) => ({ path, from: file.entry.file })), { onWritten: (count) => report(0.5 + count / total / 2), signal })
       report(1)
       return { summary: { folder: matches.folder, added: matches.notes.filter((n) => n.isNew).length, updated, conflicts: conflicts.length, gone: matches.gone } }
     }
-    return attempt({}, null)
+    return attempt({ choices: {}, asked: null }, signal)
   })
 }

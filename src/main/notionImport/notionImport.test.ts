@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
@@ -152,6 +152,20 @@ describe('importing a Notion export', () => {
     expect(readdirSync(around).sort()).toEqual(['Notes', 'export.zip'])
     expect(readdirSync(folder)).toEqual(['Notion'])
     expect(notes()).toHaveLength(7)
+  })
+
+  it('writes nothing through a folder link the DM made in the import’s folder that leads out of the Notes folder', async () => {
+    await importNotionExport(store, notionZip({ [`Campaign ${id('a')}.md`]: '# Campaign' }))
+    const outside = join(around, 'Elsewhere')
+    mkdirSync(outside)
+    // A junction: Windows lets any account make one. Elsewhere the type is ignored.
+    symlinkSync(outside, join(folder, 'Campaign/Campaign'), 'junction')
+
+    for (const more of [{ [`Campaign ${id('a')}/Bob ${id('b')}.md`]: '# Bob' }, { [`Campaign ${id('a')}.md`]: `![](Campaign%20${id('a')}/map.png)`, [`Campaign ${id('a')}/map.png`]: 'map' }]) {
+      await expect(importNotionExport(store, notionZip({ [`Campaign ${id('a')}.md`]: '# Campaign', ...more }))).rejects.toThrow(/outside the Notes folder; nothing was imported/)
+    }
+
+    expect(readdirSync(outside)).toEqual([])
   })
 
   it('refuses when the DM has a folder of that name that is not from Notion, and leaves it as it was', async () => {

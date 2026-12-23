@@ -16,10 +16,10 @@ let folder: string
 let store: NotesStore
 
 /** Imports an export with these pages: Notion's path without the root folder, to its text. */
-function run(pages: Record<string, string>): Promise<NotionImportStep> {
+function run(pages: Record<string, string>, signal?: AbortSignal): Promise<NotionImportStep> {
   const zip = zipSync(Object.fromEntries(Object.entries(pages).map(([path, text]) => [`Export-${UUID}/${path}`, strToU8(text)])))
   writeFileSync(join(around, 'export.zip'), zip)
-  return importNotionExport(store, join(around, 'export.zip'), { work: join(around, 'work') })
+  return importNotionExport(store, join(around, 'export.zip'), { work: join(around, 'work'), signal })
 }
 const campaign = (goblin: string, more: Record<string, string> = {}) => ({
   [`Campaign ${TOP}.md`]: '# Campaign',
@@ -400,6 +400,40 @@ describe('a Note changed on both sides', () => {
 
     expect(everything()).toEqual(before)
     expect(existsSync(at('Campaign/Campaign/New'))).toBe(false)
+  })
+
+  it.each([
+    ['a Note was updated', 'write'],
+    ['a Note was added', 'createNote'],
+    ['a file is half copied', 'createCopy'],
+  ] as const)('puts everything back when the import is stopped, as on quitting, right after %s', async (_what, call) => {
+    const stop = new AbortController()
+    const page = `Polite. ![x](Goblin%20${GOBLIN}/map.png)`
+    const step = asked(await run(campaign(page, { [`Campaign ${TOP}/Orc ${ORC}.md`]: 'Huge.', [`Campaign ${TOP}/New ${BOB}.md`]: 'x', [`Campaign ${TOP}/Goblin ${GOBLIN}/map.png`]: 'map'.repeat(100_000) })))
+    const before = everything()
+    const original = store[call].bind(store) as (...args: unknown[]) => unknown
+    Object.assign(store, {
+      [call]: (...args: unknown[]) => {
+        const done = original(...args)
+        stop.abort(new Error('The app was closed'))
+        return done
+      },
+    })
+
+    await expect(step.resolve({ [GOBLIN]: 'notion' }, stop.signal)).rejects.toThrow('The app was closed; nothing was imported.')
+
+    expect(everything()).toEqual(before)
+    expect(readdirSync(at('Campaign/Campaign')).sort()).toEqual(['Goblin.md', 'Orc.md'])
+    expect(existsSync(join(around, 'work'))).toBe(false)
+  })
+
+  it('stops while it still reads the export, or compares it with the Notes', async () => {
+    const before = everything()
+
+    await expect(run(campaign('Polite.'), AbortSignal.abort(new Error('The app was closed')))).rejects.toThrow('The app was closed')
+
+    expect(everything()).toEqual(before)
+    expect(existsSync(join(around, 'work'))).toBe(false)
   })
 
   it('leaves what the DM saves during the import, and still puts the rest back', async () => {

@@ -1,15 +1,25 @@
-import { readFileSync } from 'node:fs'
 import { open, readdir, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { databaseId, pageId } from './names'
+import { fileHash } from './stamp'
 import { listZip, storedZip, unpack, type ZipEntry, type ZipSource } from './zipFile'
 
-/** A file of a Notion export. */
+/** A page or database table of a Notion export. */
 export interface ExportEntry {
   /** As Notion wrote it: with `/`, ids still in the names. */
   path: string
-  /** Of an image or attachment, read from its temporary file each time: ask for it once, when it is needed. */
-  readonly bytes: Uint8Array
+  bytes: Uint8Array
+}
+
+/** An image or other file of a Notion export: only on disk, as it can be GBs. */
+export interface ExportFile {
+  /** As Notion wrote it. */
+  path: string
+  /** The temporary file it is in. */
+  file: string
+  size: number
+  /** Its `fileHash`: with its size, what tells two files' contents apart. */
+  hash: string
 }
 
 /** The folder Notion puts a whole export in. Its uuid has dashes; it is not a page. */
@@ -28,7 +38,7 @@ export async function readExport(
   zipPath: string,
   work: string,
   onRead: (fraction: number) => void = () => {},
-): Promise<ExportEntry[]> {
+): Promise<(ExportEntry | ExportFile)[]> {
   const files: FileHandle[] = []
   let made = 0
   let done = 0
@@ -85,7 +95,7 @@ export async function readExport(
       if (!all.some((f) => databaseId(f.path))) throw new Error('This is not a Notion “Markdown & CSV” export, so nothing was imported.')
     }
 
-    const entries: ExportEntry[] = []
+    const entries: (ExportEntry | ExportFile)[] = []
     for (const { zip, entry, path } of all) {
       if (pageId(path) || databaseId(path)) {
         const pieces: Uint8Array[] = []
@@ -93,12 +103,7 @@ export async function readExport(
         entries.push({ path, bytes: Buffer.concat(pieces) })
       } else {
         const file = await toDisk(zip, entry)
-        entries.push({
-          path,
-          get bytes() {
-            return readFileSync(file)
-          },
-        })
+        entries.push({ path, file, size: entry.size, hash: await fileHash(file) })
       }
     }
     onRead(1)

@@ -1,6 +1,6 @@
 import { extname } from 'node:path'
-import { cleanName, databaseId, pageId, splitId } from './names'
-import type { ExportEntry } from './readExport'
+import { cleanName, databaseId, freeName, nameKey, splitId, withoutSuffix } from './names'
+import type { ExportEntry, ExportFile } from './readExport'
 
 /** A page or database and the Note it becomes. */
 export interface PlannedNote {
@@ -20,7 +20,7 @@ export interface PlannedNote {
 export interface PlannedFile {
   /** The copy's path inside the import's folder. */
   path: string
-  entry: ExportEntry
+  entry: ExportFile
 }
 
 /** A page with its sub-pages, a database with its rows, or a folder that is neither. */
@@ -31,26 +31,25 @@ interface Branch {
   table?: ExportEntry
   children: Map<string, Branch>
   /** The files in its folder. */
-  files: ExportEntry[]
+  files: ExportFile[]
 }
 
 /**
  * Step 2: the import's folder, the Note each page and database becomes (`Parent.md`, with its sub-pages or rows in
  * `Parent/`), and where each image and attachment goes. Looks only at paths, never at an entry's bytes.
  */
-export function planNotes(entries: ExportEntry[]): { folder: string; notes: PlannedNote[]; files: PlannedFile[] } {
+export function planNotes(entries: (ExportEntry | ExportFile)[]): { folder: string; notes: PlannedNote[]; files: PlannedFile[] } {
   const root: Branch = { id: null, title: '', children: new Map(), files: [] }
   /** The titles of the export's top pages, by id. */
   const tops = new Map<string, string>()
   for (const entry of entries) {
-    const isPage = !!pageId(entry.path)
-    const isTable = !!databaseId(entry.path)
     if (/(?:^|\/)\.DS_Store$/.test(entry.path)) continue
     const segments = entry.path.split('/').filter((s) => s && s !== '.' && s !== '..')
-    if (isPage || isTable) segments.push(segments.pop()!.replace(/(?:\.md|(?:_all)?\.csv)$/, ''))
-    else segments.pop()
+    const last = segments.pop()!
+    const isFile = 'file' in entry
+    if (!isFile) segments.push(withoutSuffix(last))
     const top = segments.map(splitId).find((s) => s.id)
-    if ((isPage || isTable) && top?.id) tops.set(top.id, top.title)
+    if (!isFile && top?.id) tops.set(top.id, top.title)
     let branch = root
     for (const segment of segments) {
       const { id, title } = splitId(segment)
@@ -59,8 +58,8 @@ export function planNotes(entries: ExportEntry[]): { folder: string; notes: Plan
       branch.children.set(key, child)
       branch = child
     }
-    if (isPage) branch.entry ??= entry
-    else if (!isTable) branch.files.push(entry)
+    if (isFile) branch.files.push(entry)
+    else if (!databaseId(entry.path)) branch.entry ??= entry
     // `X.csv` holds only the current view's columns, so it counts only when it is all there is.
     else if (!branch.table || entry.path.endsWith('_all.csv')) branch.table = entry
   }
@@ -75,12 +74,11 @@ export function planNotes(entries: ExportEntry[]): { folder: string; notes: Plan
 function plannedIn(branch: Branch, prefix: string): { notes: PlannedNote[]; files: PlannedFile[] } {
   const notes: PlannedNote[] = []
   const files: PlannedFile[] = []
-  // Lower case, as Windows and macOS see `Goblin` and `goblin` as one file.
   const taken = new Set<string>()
   const order = (b: Branch) => b.id ?? `~${b.title}`
   for (const child of sorted([...branch.children.values()], order)) {
     const name = freeName(cleanName(child.title), '', taken)
-    taken.add(`${name}.md`.toLowerCase())
+    taken.add(nameKey(`${name}.md`))
     const path = prefix + name
     const entry = child.entry ?? child.table
     if (child.id && entry) {
@@ -99,11 +97,3 @@ function plannedIn(branch: Branch, prefix: string): { notes: PlannedNote[]; file
 }
 
 const sorted = <T>(items: T[], key: (item: T) => string) => items.sort((a, b) => (key(a) < key(b) ? -1 : 1))
-
-/** `stem` + `ext`, numbered when `taken` has it already, and takes it. */
-function freeName(stem: string, ext: string, taken: Set<string>): string {
-  let free = stem + ext
-  for (let n = 2; taken.has(free.toLowerCase()); n++) free = `${stem} (${n})${ext}`
-  taken.add(free.toLowerCase())
-  return free
-}

@@ -1,7 +1,7 @@
 import { posix } from 'node:path'
 import { isImagePath } from '../../core/noteLinks'
 import type { LinkTargets } from './linkTargets'
-import { cleanName, splitId } from './names'
+import { cleanName, FILE_SUFFIX, splitId } from './names'
 
 /**
  * Step 3: the Markdown of the page at `exportPath`, as Notion exported it, as the text of its Note. Links to pages and
@@ -134,7 +134,7 @@ function convertLinks(line: string, folder: string, targets: LinkTargets, inTabl
 }
 
 /** How Notion writes a relation or page mention outside a page's text: this after the page's title. */
-const MENTION = / \((\S*[0-9a-f]{32}(?:\.md|(?:_all)?\.csv)?(?:\?[^\s)]*)?)\)/g
+const MENTION = new RegExp(String.raw` \((\S*[0-9a-f]{32}${FILE_SUFFIX}?(?:\?[^\s)]*)?)\)`, 'g')
 
 /**
  * A database property's value, on one line, with its links converted: Markdown links, `Title (address)` for a relation,
@@ -173,7 +173,7 @@ type Target = { name: string; embed: boolean } | 'keep' | null
 const WEB = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
 const NOTION = /^https?:\/\/(?:[\w-]+\.)*notion\.(?:so|site|com)\//i
 /** The id a page's or database's address ends in: `Title <id>.md`, `Title <id>_all.csv`, or `Title-<id>` on the web. */
-const PAGE_ID = /(?:^|[ /-])([0-9a-f]{32})(?:\.md|(?:_all)?\.csv)?(?:[?#].*)?$/
+const PAGE_ID = new RegExp(String.raw`(?:^|[ /-])([0-9a-f]{32})${FILE_SUFFIX}?(?:[?#].*)?$`)
 
 function findTarget(href: string, image: boolean, folder: string, targets: LinkTargets): Target {
   const web = WEB.test(href)

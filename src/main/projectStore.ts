@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { usableAppearance, type Appearance } from '../shared/theme'
 import { DEFAULT_NOTES_PANE, usableNotesPane, type NotesPane } from '../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, usablePanelWidths, type PanelWidths } from '../shared/panelWidths'
@@ -7,8 +7,13 @@ import { usableResolution, type DiagonalUnit, type Resolution } from '../core/ta
 /** Writes via a temp file and rename, so a crash mid-save never leaves a half-written Project. */
 export function writeFileAtomic(path: string, bytes: Uint8Array) {
   const temp = `${path}.saving`
-  writeFileSync(temp, bytes)
-  renameSync(temp, path)
+  try {
+    writeFileSync(temp, bytes)
+    renameSync(temp, path)
+  } catch (error) {
+    rmSync(temp, { force: true })
+    throw error
+  }
 }
 
 export function readFileIfExists(path: string): Uint8Array | null {

@@ -1,5 +1,4 @@
 import { fileKey, type LinkTargets } from './linkTargets'
-import type { FileContent } from './matchFiles'
 import { splitId } from './names'
 import { shortHash, type NoteContent } from './stamp'
 
@@ -14,9 +13,9 @@ export interface PageSource {
 /**
  * Runs `convert`, a page's or database's conversion, with every link by its target's own id, not by where the DM's Note
  * of it is, so the result changes only when Notion's side does: its text, a page it links to coming or going, or the
- * content of a file on it. `files` has each file's content by `fileKey`.
+ * content of a file on it. `files` has each file's hash by `fileKey`.
  */
-export function pageSource(convert: (targets: LinkTargets) => NoteContent, pages: ReadonlySet<string>, files: ReadonlyMap<string, FileContent>): PageSource {
+export function pageSource(convert: (targets: LinkTargets) => NoteContent, pages: ReadonlySet<string>, files: ReadonlyMap<string, string>): PageSource {
   const linked = new Set<string>()
   const targets: LinkTargets = {
     note: (id) => (pages.has(id) ? id : undefined),
@@ -29,7 +28,7 @@ export function pageSource(convert: (targets: LinkTargets) => NoteContent, pages
   }
   const { properties, body } = convert(targets)
   const text = shortHash(properties + body)
-  const contents = [...linked].map((key) => `${idPath(key)} ${files.get(key)!.hash}`).sort()
+  const contents = [...linked].map((key) => `${idPath(key)} ${files.get(key)!}`).sort()
   return { stamp: contents.length ? `${text}-${shortHash(contents.join('\n'))}` : text, files: linked }
 }
 

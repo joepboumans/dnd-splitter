@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { freeName } from './names'
 
 /** The `notion-hash` and `notion-source` lines of a Note's front matter: what this import knows, not what the Note says. */
 const STAMPS = /^notion-(?:hash|source):.*\n/gm
@@ -12,8 +14,15 @@ export function noteHash(note: string): string {
   return hash(note.replaceAll('\r\n', '\n').replace(FRONT_MATTER, (lines) => lines.replace(STAMPS, '')))
 }
 
-const hash = (content: string | Uint8Array) => createHash('sha256').update(content).digest('hex').slice(0, 32)
-export const shortHash = (content: string | Uint8Array) => hash(content).slice(0, 16)
+const hash = (content: string) => createHash('sha256').update(content).digest('hex').slice(0, 32)
+export const shortHash = (content: string) => hash(content).slice(0, 16)
+
+/** The `shortHash` of a file's bytes, or of its first `size` ones, read a piece at a time. */
+export async function fileHash(path: string, size = Infinity): Promise<string> {
+  const sum = createHash('sha256')
+  if (size) for await (const piece of createReadStream(path, { end: size - 1 })) sum.update(piece as Buffer)
+  return sum.digest('hex').slice(0, 16)
+}
 
 /** What a page's Note says: the front matter lines of its own properties (`propertyLines`), and its text. */
 export interface NoteContent {
@@ -36,13 +45,7 @@ export function stampNote(id: string, { properties, body }: NoteContent, source:
  */
 export function propertyLines(properties: readonly (readonly [key: string, value: string])[]): string {
   const taken = new Set(['notion-id', 'notion-hash', 'notion-source'])
-  const lines = properties.map(([key, value]) => {
-    let free = key
-    for (let n = 2; taken.has(free.toLowerCase()); n++) free = `${key} (${n})`
-    taken.add(free.toLowerCase())
-    return `${yamlText(free, /^[\p{L}\p{N}][^:"]*$/u)}: ${yamlText(value, /^[\p{L}\p{N}]/u)}\n`
-  })
-  return lines.join('')
+  return properties.map(([key, value]) => `${yamlText(freeName(key, '', taken), /^[\p{L}\p{N}][^:"]*$/u)}: ${yamlText(value, /^[\p{L}\p{N}]/u)}\n`).join('')
 }
 
 /** `text` as YAML: as it is when it is `plain` and has nothing YAML reads as its own, else in quotes. */

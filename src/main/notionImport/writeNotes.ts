@@ -1,7 +1,11 @@
-import { existsSync, mkdtempSync, rmdirSync, rmSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmdirSync, rmSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { NotesStore } from '../notesStore'
+import { fileHash } from './stamp'
 import { takeTurns } from './takeTurns'
+
+/** The import failed and the DM has to get a Note back themselves: they must read its message. */
+export class NotPutBackError extends Error {}
 
 /** A Note to write: a new one, or one that is still `before`. */
 export interface NoteChange {
@@ -10,27 +14,27 @@ export interface NoteChange {
   after: string | Buffer
 }
 
-/** An image or attachment to add; its bytes are read only when its turn comes. */
+/** An image or attachment to add: a copy of the file `from`, anywhere on the computer. */
 export interface NewFile {
   path: string
-  bytes: () => Uint8Array
+  from: string
 }
 
 /**
- * The last step: writes the Notes and adds the files, all or nothing. A Note that is no longer `before` stops it. When it
- * stops, every Note is put back as it was; the old Notes wait in a hidden folder until then, which stays (and the error
+ * The last step: writes the Notes and adds the files, all or nothing. A Note that is no longer `before`, or `signal`,
+ * stops it. When it stops, every Note is put back as it was; the old Notes wait in a hidden folder until then, which stays (and the error
  * names it) if one can't be. The app gets its turns meanwhile, so the DM can edit Notes. `onWritten` gets how many are
  * written.
  */
-export async function writeNotes(store: NotesStore, changes: NoteChange[], files: NewFile[], onWritten: (count: number) => void = () => {}) {
-  const turn = takeTurns()
+export async function writeNotes(store: NotesStore, changes: NoteChange[], files: NewFile[], { onWritten = () => {}, signal }: { onWritten?: (count: number) => void; signal?: AbortSignal } = {}) {
+  const turn = takeTurns(signal)
   let count = 0
-  const news: NewFile[] = [...changes.filter((c) => !c.before).map(({ path, after }) => ({ path, bytes: () => Buffer.from(after) })), ...files]
+  const news: (NoteChange | NewFile)[] = [...changes.filter((c) => !c.before), ...files]
   const updates = changes.flatMap(({ before, ...c }, i) => (before ? [{ ...c, before, old: `${i} ${basename(c.path)}` }] : []))
   const isNow = (path: string, bytes: Buffer) => Buffer.from(store.readBytes(path)).equals(bytes)
   let backup: string | null = null
   const madeFolders: string[] = []
-  const made: NewFile[] = []
+  const made: typeof news = []
   const written: typeof updates = []
   try {
     if (updates.length) {
@@ -44,7 +48,8 @@ export async function writeNotes(store: NotesStore, changes: NoteChange[], files
       for (let folder = dirname(note.path), at = madeFolders.length; folder !== '.' && !existsSync(join(store.folder, folder)); folder = dirname(folder)) madeFolders.splice(at, 0, folder)
       if (existsSync(join(store.folder, note.path))) throw new Error(`${note.path} already exists`)
       made.push(note)
-      store.createNote(note.path, note.bytes())
+      if ('from' in note) await store.createCopy(note.path, note.from, signal)
+      else store.createNote(note.path, note.after)
       onWritten(++count)
       await turn()
     }
@@ -67,11 +72,10 @@ export async function writeNotes(store: NotesStore, changes: NoteChange[], files
         lost = true
       }
     }
-    for (const { path, bytes } of made) {
+    for (const note of made) {
       try {
-        // A full disk leaves the start of a Note. Anything else there is the DM's.
-        const now = Buffer.from(store.readBytes(path))
-        if (Buffer.from(bytes()).subarray(0, now.length).equals(now)) rmSync(join(store.folder, path))
+        // A full disk leaves the start of a Note or file. Anything else there is the DM's.
+        if ('from' in note ? await isStartOf(join(store.folder, note.path), note.from) : isStart(store.readBytes(note.path), note.after)) rmSync(join(store.folder, note.path))
       } catch {
         // It was never made.
       }
@@ -84,11 +88,15 @@ export async function writeNotes(store: NotesStore, changes: NoteChange[], files
       }
     }
     if (backup && !lost) removeBackup(backup)
-    const why = (error as Error).message
-    throw new Error(lost ? `${why}. Not every Note could be put back; as they were before the import, they are in ${backup}.` : `${why}; nothing was imported.`, { cause: error })
+    const why = ((signal?.aborted ? signal.reason : error) as Error).message
+    if (lost) throw new NotPutBackError(`${why}. Not every Note could be put back; as they were before the import, they are in ${backup}.`, { cause: error })
+    throw new Error(`${why}; nothing was imported.`, { cause: error })
   }
   if (backup) removeBackup(backup)
 }
+
+const isStart = (start: Uint8Array, whole: string | Buffer) => Buffer.from(whole).subarray(0, start.length).equals(start)
+const isStartOf = async (path: string, whole: string) => (await fileHash(path)) === (await fileHash(whole, statSync(path).size))
 
 /** The Notes are as they should be, so a leftover copy is no reason to fail. */
 function removeBackup(folder: string) {

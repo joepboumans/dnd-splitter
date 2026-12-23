@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 import { settled, withApp } from './electronApp'
+import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -22,12 +23,6 @@ const EXPORT = zipSync({
   }),
 })
 
-/** What main's file dialog answers from now on: the picked file, or null for Cancel. */
-const pickFile = (app: ElectronApplication, path: string | null) =>
-  app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = (async () => ({ canceled: !path, filePaths: path ? [path] : [] })) as typeof dialog.showOpenDialog
-  }, path)
-
 test('the DM imports a Notion export from the Notes tree’s menu, and a wrong file writes nothing (#368)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
   const computer = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-e2e-'))
@@ -38,14 +33,7 @@ test('the DM imports a Notion export from the Notes tree’s menu, and a wrong f
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const theme = (name: string) =>
-        dm.evaluate((name) => {
-          const probe = document.body.appendChild(document.createElement('i'))
-          probe.style.color = `var(${name})`
-          const colour = getComputedStyle(probe).color
-          probe.remove()
-          return colour
-        }, name)
+      const theme = (name: string) => themeColour(dm, name)
       await dm.getByRole('button', { name: 'Notes', exact: true }).click()
       const drawer = dm.getByRole('complementary', { name: 'Notes' })
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
@@ -299,14 +287,7 @@ test('while an export imports the box shows how far it is, out of the way, and t
       expect(boxBox.y).toBeGreaterThan(view.height * 0.7)
       expect(boxBox.y + boxBox.height).toBeLessThan(view.height)
       expect(boxBox.width).toBeLessThanOrEqual(480)
-      const theme = await dm.evaluate(() => {
-        const probe = document.body.appendChild(document.createElement('i'))
-        probe.style.color = 'var(--panel)'
-        const colour = getComputedStyle(probe).color
-        probe.remove()
-        return colour
-      })
-      await expect(box).toHaveCSS('background-color', theme)
+      await expect(box).toHaveCSS('background-color', await themeColour(dm, '--panel'))
       if (shots) await dm.screenshot({ path: `${shots}/progress.png` })
 
       // The DM Screen works meanwhile: clicks and Esc reach it, and closing the Notes drawer keeps the import.
@@ -336,6 +317,64 @@ test('while an export imports the box shows how far it is, out of the way, and t
   } finally {
     rmSync(folder, { recursive: true, force: true })
     rmSync(computer, { recursive: true, force: true })
+  }
+})
+
+/** Makes main's copying of attachments wait until the returned function is called, to quit half way through one. */
+async function holdCopies(app: ElectronApplication): Promise<() => Promise<void>> {
+  await app.evaluate(() => {
+    const fs = process.getBuiltinModule('node:fs/promises')
+    const open = fs.open
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    Object.assign(globalThis, { releaseCopies: release })
+    fs.open = async (...args: Parameters<typeof open>) => {
+      const file = await open(...args)
+      if (args[1] !== 'a') return file
+      const append = file.appendFile.bind(file)
+      return Object.assign(file, { appendFile: async (...piece: Parameters<typeof append>) => (await append(...piece), await released) })
+    }
+    process.getBuiltinModule('node:module').syncBuiltinESMExports()
+  })
+  return () => app.evaluate(() => (globalThis as unknown as { releaseCopies: () => void }).releaseCopies())
+}
+
+test('closing the app during an import first puts the Notes folder back as it was, then quits (#372)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  const computer = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-e2e-'))
+  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
+  writeFileSync(join(folder, 'Mine.md'), 'mine')
+  writeFileSync(
+    join(computer, 'export.zip'),
+    zipSync({ [`${ROOT}/Campaign ${A}.md`]: strToU8(`![](Campaign%20${A}/map.png)`), [`${ROOT}/Campaign ${A}/map.png`]: randomBytes(300_000) }),
+  )
+  const map = join(folder, 'Campaign', 'Campaign', 'map.png')
+  try {
+    await withApp(async (app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const tree = dm.getByRole('complementary', { name: 'Notes' }).getByRole('list', { name: 'Notes folder' })
+      await tree.click({ button: 'right', position: { x: 40, y: 200 } })
+      await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
+      await pickFile(app, join(computer, 'export.zip'))
+      const release = await holdCopies(app)
+      await dm.getByRole('dialog', { name: 'Import from Notion' }).getByRole('button', { name: 'Pick the zip…' }).click()
+      await expect.poll(() => existsSync(map) && statSync(map).size).toBeGreaterThan(0)
+
+      let closed = false
+      const gone = new Promise<void>((resolve) => app.once('close', () => ((closed = true), resolve())))
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.close()))
+      await expect.poll(() => app.windows().length).toBe(0)
+      expect(closed).toBe(false)
+      expect(existsSync(map)).toBe(true)
+
+      await release()
+      await gone
+      expect(readdirSync(folder)).toEqual(['Mine.md'])
+      expect(existsSync(join(userData, 'notion-import'))).toBe(false)
+    }, userData)
+  } finally {
+    for (const path of [folder, computer, userData]) rmSync(path, { recursive: true, force: true })
   }
 })
 
@@ -384,13 +423,7 @@ test('an imported database is a table whose links open the rows’ Notes, each w
       await settled(dm)
 
       // Looks: names as links like any other, not as [[…]], inside their own cells; the rows below each other in the drawer.
-      const gold = await dm.evaluate(() => {
-        const probe = document.body.appendChild(document.createElement('i'))
-        probe.style.color = 'var(--gold)'
-        const colour = getComputedStyle(probe).color
-        probe.remove()
-        return colour
-      })
+      const gold = await themeColour(dm, '--gold')
       await expect(links.first()).toHaveCSS('color', gold)
       await expect(cell(1, 1)).toHaveCSS('opacity', '0')
       await expect(cell(1, 2)).toHaveCSS('opacity', '1')
