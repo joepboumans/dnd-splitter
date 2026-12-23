@@ -20,8 +20,9 @@ import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
 import { LAYOUTS, LayoutBar, ZoomControl } from './layoutProto/LayoutBar'
 import { useVariant } from './devPanel/look'
-import { cssVars, FloatFrame, SHELF_WIDTH, TabWindow, VaultBrowser, VaultShelf, WINDOWS, type Tab } from './windowsProto/WindowsProto'
+import { cssVars, FloatFrame, SHELF_WIDTH, TabWindow, VaultBrowser, VaultList2, VaultShelf, WINDOWS, type Tab } from './windowsProto/WindowsProto'
 import { DRAG_STAT_BLOCK, useVaultState, type VaultItem } from './windowsProto/Vault'
+import { windowBox } from './windowsProto/spot'
 import { DockPopover, SettingsPages, type SettingsPage } from './windowsProto/Settings'
 import { panelView } from './contextPanel'
 import './mapLookProto/mapLook.css'
@@ -385,6 +386,7 @@ export function App() {
   const windowsRef = useRef(noteWindows.windows)
   windowsRef.current = noteWindows.windows
   const closeWindow = (w: NoteWindow | undefined) => void (w && (w.item ? noteWindows.closeItem(w.item) : noteWindows.closeNote(currentNote(w.history)!)))
+  noteWindows.arranging.current = win === 'Both'
   const closeWindowRef = useRef(closeWindow)
   closeWindowRef.current = closeWindow
   const { setSection } = vault
@@ -889,7 +891,7 @@ export function App() {
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
         // PROTOTYPE (#355): in B, Esc on the Map takes the newest window first, then the Vault.
-        const topWindow = winRef.current === 'Shelf' ? topNoteWindow(windowsRef.current) : undefined
+        const topWindow = winRef.current === 'Shelf' ? topNoteWindow(windowsRef.current) : winRef.current === 'Both' ? windowsRef.current.find((w) => w.reader) : undefined
         const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!drawerRef.current || !!topWindow)
         if (closes === 'drawer' && topWindow) return closeWindowRef.current(topWindow)
         if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })
@@ -1042,10 +1044,29 @@ export function App() {
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
 
   // PROTOTYPE (#355)
-  const rightWidth = !proto || !drawer || win === 'Browser' ? 0 : win === 'Shelf' ? SHELF_WIDTH : tabsWidth
+  const rightWidth = !proto || !drawer || win === 'Browser' ? 0 : win === 'Shelf' || win === 'Both' ? SHELF_WIDTH : tabsWidth
   const placingNow = tool === 'token' || tool === 'area'
+  /** D: in the reading window, unless it is pinned, being edited, or the item is already open; then in one of its own. */
+  const read = (item: VaultItem, inNew: boolean) => {
+    vault.setSelected(`${item.kind}:${item.id}`)
+    const target = item.kind === 'Note' ? null : { kind: item.kind, id: item.id }
+    setNoteWindows((ws) => {
+      const shown = ws.find((w) => (target ? w.item?.kind === target.kind && w.item.id === target.id : !w.item && currentNote(w.history) === item.id))
+      if (shown) return focusNoteWindow(ws, shown.id)
+      const reader = ws.find((w) => w.reader && !noteWindows.dirty.current.has(w.id))
+      if (reader && !inNew) {
+        const box = windowBox(reader.id)
+        const size = box ? { w: box.w, h: box.h } : reader.size
+        return focusNoteWindow(ws, reader.id).map((w) => (w.id === reader.id ? { ...w, size, item: target ?? undefined, heading: undefined, history: target ? EMPTY_HISTORY : openInHistory(w.item ? EMPTY_HISTORY : w.history, item.id) } : w))
+      }
+      const next = target ? openLibraryWindow(ws, target, { x: 370, y: 80 }) : openNoteWindow(ws, item.id, { x: 370, y: 80 })
+      const id = next[next.length - 1].id
+      return next.map((w) => (w.id === id ? { ...w, reader: !inNew } : w.reader ? { ...w, reader: inNew } : w))
+    })
+  }
   /** B: beside the Vault, stepping left and down past the windows already there. A: right of the Combat column. */
-  const popOut = (item: VaultItem) => {
+  const popOut = (item: VaultItem, inNew = false) => {
+    if (win === 'Both') return read(item, inNew)
     const open = windowsRef.current
     const host = hostRef.current!
     const n = open.length % 6
@@ -1281,11 +1302,12 @@ export function App() {
             </PlaceEffectContext.Provider>
           </aside>
           {vaultProps && drawer && win === 'Browser' && <VaultBrowser {...vaultProps} away={placingNow} onPopOut={(item) => (popOut(item), void toggleDrawer(drawer))} onClose={() => void toggleDrawer(drawer)} />}
+          {vaultProps && drawer && win === 'Both' && <VaultList2 {...vaultProps} onClose={() => void toggleDrawer(drawer)} />}
           {vaultProps && drawer && win === 'Shelf' && <VaultShelf {...vaultProps} onClose={() => void toggleDrawer(drawer)} />}
           {vaultProps && drawer && win === 'Tabs' && (
             <TabWindow {...vaultProps} tab={tab} setTab={setTab} width={tabsWidth} setWidth={setTabsWidth} windows={noteWindows.windows} settings={settingsOpen ? settingsPages('row') : null} onCloseSettings={closeSettings} onShowItem={(w) => (setNoteWindows((ws) => focusNoteWindow(ws, w.id)), setTab('item'))} onCloseItem={closeWindow} onClose={() => void toggleDrawer(drawer)} />
           )}
-          {settingsOpen && win === 'Browser' && <DockPopover label="Settings" right={10} onClose={closeSettings}>{settingsPages('side')}</DockPopover>}
+          {settingsOpen && (win === 'Browser' || win === 'Both') && <DockPopover label="Settings" right={10} onClose={closeSettings}>{settingsPages('side')}</DockPopover>}
           {settingsOpen && win === 'Shelf' && <FloatFrame id="Settings" title="Settings" className="settings-window" first={() => ({ x: innerWidth - Math.max(rightWidth, 10) - 460, y: 62, w: 440, h: Math.min(innerHeight - 200, 620) })} onClose={closeSettings}>{settingsPages('long')}</FloatFrame>}
           {fileOpen && (
             <DockPopover label="File" right={10} onClose={() => setFileOpen(false)}>

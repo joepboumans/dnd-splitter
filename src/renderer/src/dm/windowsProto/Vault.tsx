@@ -77,7 +77,7 @@ export interface VaultProps {
   onFiltersChange: (f: LibraryFilters) => void
   placingId: string | null
   /** Opens an item where this layout opens items: the preview, a window or a tab. */
-  onOpen: (item: VaultItem) => void
+  onOpen: (item: VaultItem, inNew?: boolean) => void
   onPlace: (s: LibraryStatBlockView) => void
   onPlaceSpell: (s: Spell) => void
   dispatch: Dispatch
@@ -235,7 +235,7 @@ function Row({ item, state, placingId, onOpen, onPlace, onPlaceSpell, dispatch, 
   return (
     <li className={state.selected === itemKey(item) ? 'selected' : undefined} draggable={draggable} onDragStart={drag} onDragEnd={() => document.documentElement.removeAttribute('data-vault-drag')}>
       <Icon size={14} className="muted" />
-      <button className="vault-row" title={`Open ${item.name}${draggable ? `\nOr drag it onto the Map to ${item.kind === 'Note' ? 'pin it' : 'place one'}` : ''}`} onClick={() => onOpen(item)}>
+      <button className="vault-row" title={`Open ${item.name}${draggable ? `\nOr drag it onto the Map to ${item.kind === 'Note' ? 'pin it' : 'place one'}` : ''}`} onClick={(e) => onOpen(item, e.ctrlKey || e.metaKey)}>
         <span className="name">{item.name}</span>
         <span className="muted small">{item.meta}</span>
       </button>

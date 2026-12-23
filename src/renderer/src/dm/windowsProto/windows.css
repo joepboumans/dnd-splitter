@@ -59,6 +59,12 @@
 .vault-shelf { z-index: 15; top: 62px; right: 10px; bottom: 122px; }
 :root[data-windows='Shelf'] .note-windows { z-index: 16; }
 
+/* D Both */
+.vault-float { z-index: 17; min-width: 300px; }
+:root[data-windows='Both'] .note-windows { z-index: 16; }
+:root[data-windows='Both'] .note-window[data-reader='true'] { border-color: var(--accent); }
+:root:not([data-windows='Both']) .note-window [aria-label='Keep open'] { display: none; }
+
 /* C Tabs */
 .tab-window { z-index: 15; top: 62px; right: 10px; bottom: 122px; }
 .tab-window-edge { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }

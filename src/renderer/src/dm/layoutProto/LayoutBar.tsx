@@ -18,7 +18,7 @@ import './layout.css'
 
 export const LAYOUTS = ['Today', 'Corners', 'Hotbar', 'Column', 'Mix'] as const
 export type Layout = (typeof LAYOUTS)[number]
-const WIN_NAMES: Record<Windows, string> = { Today: 'As #354', Browser: 'A Browser', Shelf: 'B Shelf', Tabs: 'C Tabs' }
+const WIN_NAMES: Record<Windows, string> = { Today: 'As #354', Browser: 'A Browser', Shelf: 'B Shelf', Tabs: 'C Tabs', Both: 'D Both' }
 const pick = (win: Windows) => edit({ variants: { ...getState().look.variants, Layout: 'Mix', Windows: win } })
 
 export function LayoutBar({ model, win }: { model: DmScreenModel | null; win: Windows }) {

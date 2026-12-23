@@ -8,7 +8,7 @@ import { prepare } from '../scripts/protoData.mjs'
 import { browserWindowShowing, withApp } from './electronApp'
 
 for (const [w, h] of [[1280, 800], [1920, 1080]])
-  for (const name of ['A Browser', 'B Shelf', 'C Tabs'])
+  for (const name of ['A Browser', 'B Shelf', 'C Tabs', 'D Both'])
     test(`${name} at ${w}×${h}`, async () => {
       test.skip(!process.env.E2E_SHOTS, 'needs E2E_SHOTS')
       test.setTimeout(120_000)
@@ -44,6 +44,70 @@ for (const [w, h] of [[1280, 800], [1920, 1080]])
         const open = (item: string) => vault.locator('.vault-row', { hasText: item }).first().click()
         await dock.getByRole('button', { name: 'Vault' }).click()
         await shoot('1-vault')
+        if (name[0] === 'D') {
+          const windows = dm.locator('.note-window')
+          const overlaps = () => dm.evaluate(() => {
+            const els = [...document.querySelectorAll('.note-window, .vault, .combat-column, .rail, .dock, .map-tabs, .send-box')]
+            const r = els.map((e) => [e.getAttribute('aria-label') ?? e.className, e.getBoundingClientRect()] as const)
+            return r.flatMap(([a, x], i) => r.slice(i + 1).filter(([, y]) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1).map(([b]) => `${a} × ${b}`))
+          })
+          await section('Stat Blocks').click()
+          await open('Goblin')
+          await expect(windows).toHaveCount(1)
+          await shoot('2-first-item')
+          // The next item takes its place, at the same spot.
+          const at = await windows.boundingBox()
+          await open('Ogre')
+          await expect(windows).toHaveCount(1)
+          await expect(dm.getByRole('dialog', { name: 'Note window Ogre' })).toBeVisible()
+          expect(await windows.boundingBox()).toEqual(at)
+          await shoot('3-replaced')
+          // Pinned, it stays, and the next one opens beside it.
+          await windows.getByRole('button', { name: 'Keep open' }).click()
+          await section('Notes').click()
+          await vault.locator('.notes-entry', { hasText: 'The Ruined Hall' }).click()
+          await expect(windows).toHaveCount(2)
+          await shoot('4-pinned')
+          expect(await overlaps()).toEqual([])
+          await vault.locator('.notes-entry', { hasText: 'Cellar' }).click()
+          await expect(windows).toHaveCount(2)
+          await expect(dm.getByRole('dialog', { name: 'Note window Cellar' })).toBeVisible()
+          await section('Spells').click()
+          await vault.locator('.vault-row', { hasText: 'Fireball' }).first().click({ modifiers: ['Control'] })
+          await expect(windows).toHaveCount(3)
+          await shoot('5-third')
+          console.log(`${w} D third window overlaps:`, await overlaps())
+          await dm.getByRole('dialog', { name: /Fireball/ }).getByRole('button', { name: 'Close' }).click()
+          // The Vault moves.
+          const head = (await vault.locator('header').boundingBox())!
+          await dm.mouse.move(head.x + 120, head.y + 15)
+          await dm.mouse.down()
+          await dm.mouse.move(head.x - 200, head.y + 95, { steps: 5 })
+          await dm.mouse.up()
+          expect((await vault.boundingBox())!.x).toBeLessThan(head.x - 200)
+          await shoot('6-vault-moved')
+          await section('Stat Blocks').click()
+          await vault.getByRole('button', { name: 'Place Ogre' }).click()
+          await dm.mouse.move(430, 330)
+          await shoot('7-placing')
+          const rows = await dm.locator('.tracker-row').count()
+          await dm.mouse.click(430, 330)
+          await expect.poll(() => dm.locator('.tracker-row').count()).toBe(rows + 1)
+          await dm.keyboard.press('Escape')
+          await dock.getByRole('button', { name: 'Settings' }).click()
+          await shoot('8-settings')
+          await dm.keyboard.press('Escape')
+          await dm.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+          const left: string[] = []
+          for (let i = 0; i < 4; i++) {
+            left.push(`vault ${await vault.count()}, windows ${await windows.count()}`)
+            await dm.keyboard.press('Escape')
+            await dm.waitForTimeout(150)
+          }
+          console.log(`${w} ${name} Esc:`, left.join(' → '))
+          expect(errors).toEqual([])
+          return
+        }
         await section('Stat Blocks').click()
         await open('Goblin')
         await shoot('2-stat-block')

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, GripHorizontal, PanelRight, Pencil, Save, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, GripHorizontal, PanelRight, Pencil, Pin, Save, X } from 'lucide-react'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
 import { spellCatalogue } from '../../../core/areaEffects'
 import { libraryEntries } from '../../../core/libraryRefs'
@@ -21,6 +21,7 @@ import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
+import { arrange } from './windowsProto/spot'
 
 const UNSAVED = 'This Note has edits you have not saved.'
 const unsavedItem = (kind: string) => `This ${kind} has edits you have not saved. Leave it without saving?`
@@ -39,7 +40,13 @@ function saveAll(saves: ((() => Promise<boolean>) | null)[]) {
 
 /** The DM Screen's Note windows (#318), and a check before a switch of Project or Notes folder drops their unsaved edits. */
 export function useNoteWindows(ask: Ask) {
-  const [windows, setWindows] = useState<NoteWindow[]>([])
+  const [windows, setRaw] = useState<NoteWindow[]>([])
+  /** PROTOTYPE (#355), D: finds each new window a free spot, however it was opened. */
+  const arranging = useRef(false)
+  const setWindows = useCallback<Dispatch<SetStateAction<NoteWindow[]>>>((next) => setRaw((ws) => {
+    const after = typeof next === 'function' ? next(ws) : next
+    return arranging.current ? arrange(ws, after) : after
+  }), [])
   const dirty = useRef<Unsaved>(new Map())
   const leave = useCallback(async () => {
     if (dirty.current.size && !(await leaveUnsaved(ask, UNSAVED, saveAll([...dirty.current.values()])))) return false
@@ -57,7 +64,7 @@ export function useNoteWindows(ask: Ask) {
       setWindows((ws) => ws.filter((w) => !ids.includes(w.id)))
       return true
     },
-    [ask],
+    [ask, setWindows],
   )
   /** Closes the windows showing `path` (#329), so a Note opened in the drawer is not shown twice. */
   const closeNote = useCallback((path: string) => closeWhere((w) => !w.item && currentNote(w.history) === path, UNSAVED), [closeWhere])
@@ -66,7 +73,7 @@ export function useNoteWindows(ask: Ask) {
     (item: LibraryItem) => closeWhere((w) => w.item?.kind === item.kind && w.item.id === item.id, unsavedItem(item.kind)),
     [closeWhere],
   )
-  return { windows, setWindows, dirty, leave, closeNote, closeItem }
+  return { arranging, windows, setWindows, dirty, leave, closeNote, closeItem }
 }
 
 /** Focus moves into a Note window when it opens or comes to the front (Map Pin, Search all), so Esc reaches it. */
@@ -150,6 +157,16 @@ export function NoteWindows({ state, folder, library, onLibraryChange, ask, onOp
   )
 }
 
+/** PROTOTYPE (#355), D: pins the reading window, so the next item opens beside it instead of in it. */
+function PinButton({ win, setWindows }: { win: NoteWindow; setWindows: Dispatch<SetStateAction<NoteWindow[]>> }) {
+  if (win.reader === undefined) return null
+  return (
+    <button className={`icon${win.reader ? '' : ' active'}`} aria-label="Keep open" aria-pressed={!win.reader} title={win.reader ? 'Keep open\nThe next item then opens beside it, instead of in it' : 'Kept open. Click to let the next item replace it'} onClick={() => setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, reader: !win.reader } : win.reader || w.reader === undefined ? w : { ...w, reader: false })))}>
+      <Pin size={16} />
+    </button>
+  )
+}
+
 function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInDrawer, onError, onCreated, onFilesAdded, headerActions }: {
   win: NoteWindow
   folder: string | null
@@ -196,7 +213,9 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
       tabIndex={-1}
       role="dialog"
       aria-label={`Note window ${name}`}
-      style={{ left: win.at.x, top: win.at.y, zIndex: win.z }}
+      data-win={win.id}
+      data-reader={!!win.reader}
+      style={{ left: win.at.x, top: win.at.y, zIndex: win.z, ...(win.size && { width: win.size.w, height: win.size.h }) }}
       onPointerDownCapture={() => setWindows((ws) => focusNoteWindow(ws, win.id))}
       onKeyDown={(e) => {
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
@@ -228,6 +247,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
         <button className="icon" aria-label="Open in drawer" title="Open in drawer" onClick={() => onOpenInDrawer(current)}>
           <PanelRight size={16} />
         </button>
+        <PinButton win={win} setWindows={setWindows} />
         <button className="icon" aria-label="Close" title="Close" onClick={() => void close()}>
           <X size={16} />
         </button>
@@ -356,7 +376,9 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
       tabIndex={-1}
       role="dialog"
       aria-label={`Note window ${name}`}
-      style={{ left: win.at.x, top: win.at.y, zIndex: win.z }}
+      data-win={win.id}
+      data-reader={!!win.reader}
+      style={{ left: win.at.x, top: win.at.y, zIndex: win.z, ...(win.size && { width: win.size.w, height: win.size.h }) }}
       onPointerDownCapture={() => setWindows((ws) => focusNoteWindow(ws, win.id))}
       onKeyDown={(e) => {
         // Esc: in Edit, back to the card; on the card, close as the X does.
@@ -379,6 +401,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
             <PanelRight size={16} />
           </button>
         )}
+        <PinButton win={win} setWindows={setWindows} />
         <button className="icon" aria-label="Close" title="Close" onClick={() => void close()}>
           <X size={16} />
         </button>

@@ -27,6 +27,9 @@ export interface NoteWindow {
   at: Point
   /** Stacking order: the highest is on top. Kept apart from the list's order so a window's DOM never moves (that would drop the editor's focus). */
   z: number
+  /** PROTOTYPE (#355), D: the one window the next item replaces, until it is pinned; and the size it opens at. */
+  reader?: boolean
+  size?: { w: number; h: number }
   /** The heading the link that opened it names, or the line (from 1) the search found, to scroll to: a new object each time. */
   heading?: NoteTarget
 }

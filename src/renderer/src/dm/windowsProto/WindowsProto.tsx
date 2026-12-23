@@ -3,6 +3,7 @@
  * A Browser: a wide Vault with a preview, as the design draws it; it steps aside while you place. Items pop out.
  * B Shelf: a narrow Vault that stays under the dock; everything you open gets a window of its own beside it.
  * C Tabs: one window on the right, never two on top of each other; the Vault, Settings and each open item are tabs.
+ * D Both: B's narrow Vault, which moves like A's; items show in one reading window until it is pinned (spot.ts).
  * Never merged.
  */
 import { GripHorizontal, Settings as Gear, Vault as VaultIcon, X } from 'lucide-react'
@@ -14,7 +15,7 @@ import { topNoteWindow, type NoteWindow } from '../noteWindowList'
 import { CloseButton, iconOf, itemKey, useNoteEntries, useVaultItems, VaultList, VaultNav, VaultPreview, type VaultItem, type VaultProps } from './Vault'
 import './windows.css'
 
-export const WINDOWS = ['Today', 'Browser', 'Shelf', 'Tabs'] as const
+export const WINDOWS = ['Today', 'Browser', 'Shelf', 'Tabs', 'Both'] as const
 export type Windows = (typeof WINDOWS)[number]
 export const SHELF_WIDTH = 330
 
@@ -94,6 +95,17 @@ export function VaultShelf({ onClose, ...p }: VaultProps & { onClose: () => void
       <VaultNav state={p.state} counts={v.counts} labels={false} />
       <VaultList {...p} {...v} />
     </aside>
+  )
+}
+
+/** D */
+export function VaultList2({ onClose, ...p }: VaultProps & { onClose: () => void }) {
+  const v = useVault(p)
+  return (
+    <FloatFrame id="Vault list" className="vault vault-float" first={() => ({ x: innerWidth - SHELF_WIDTH - 10, y: 62, w: SHELF_WIDTH, h: innerHeight - 62 - 122 })} title="Vault" onClose={onClose}>
+      <VaultNav state={p.state} counts={v.counts} labels={false} />
+      <VaultList {...p} {...v} />
+    </FloatFrame>
   )
 }
 
