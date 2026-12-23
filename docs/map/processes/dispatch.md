@@ -27,7 +27,8 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 ## Steps
 
 1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:345`).
-2. Main refuses a Send while the Player Screen is hidden (`src/main/index.ts:376`).
+2. Main refuses a Send while the Player Screen is hidden, and `MAIN_ONLY_COMMANDS` always: main sends those itself
+   (`src/main/index.ts:378`, `src/core/types.ts:155`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
    of `prep` before, restored on a throw (`src/core/session/index.ts:392`, `:409`, `:122`).
 4. `apply` switches on the type, handing area Commands to `src/core/session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,

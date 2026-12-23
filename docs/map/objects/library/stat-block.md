@@ -40,7 +40,7 @@ Citations: `src/core/library.ts:24`, `:34`, `:50`, `:377`, `:554`, `:606`, `:681
 - **owned-by:** [Library](library.md).
 - **joins:** [Token](../tokens/token.md) (copy on place), [Converter](converter.md), [Feature Template](feature-template.md),
   [Lair Actions](../combat/lair-actions.md), [Health and Wounds](../combat/health-and-wounds.md) (max HP).
-- **looks-like-but-is-not:** `ProjectStatBlock`, the frozen copy in a Project; a PC's Character Sheet (ghost).
+- **looks-like-but-is-not:** `ProjectStatBlock`, the frozen copy in a Project; a PC's [Character Sheet](../combat/character-sheet.md).
 
 ## If you change this
 

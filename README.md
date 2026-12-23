@@ -89,6 +89,11 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    Combatant's Tags; type to filter it. Text that matches none is offered as a Tag (DM only) first, then as a new
    Custom Condition, which the Library keeps with its optional description. Pick how long it lasts, then press
    **Put on** or Enter. Choosing one already on takes it off; choosing Concentrating again replaces its mark.
+10. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
+    sheet…** in its detail window, or press **PC from sheet…** under Add PC to make a PC from the PDF. The detail window
+    then shows the PC's Character Sheet: stats, saves, skills, attacks, features and spells. The Project keeps this
+    copy, so it works without the PDF. When the PDF changed since, the window says so; **Re-import** reads it again.
+    Players never see it.
 
 **Enter** Sends, the same as the Send button, unless you are typing in a field or a dialog is open. While you draw a
 Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also does nothing
