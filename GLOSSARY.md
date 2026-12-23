@@ -37,7 +37,7 @@ The box that floats in the Map's bottom-right corner on the DM Screen: how many 
 _Avoid_: Send bar, top bar, toolbar, status box
 
 **Theme**:
-The colours of the DM Screen's own controls: its panels, text, buttons and accents. It never colours the Map, the Fog, the Player Screen, or colours that carry meaning, such as health, damage types, PC colours, Conditions and Tokens. Each computer keeps its own Theme. The DM picks a ready-made Theme (Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
+The colours of the app: the DM Screen's panels, text, buttons and accents, and what either screen draws on the Map, such as Area outlines, the Path, the turn ring, Condition Icons, and Tokens and Effect Markers whose colour nobody picked. A picked colour always wins, a Stat Block's included. It never colours the Fog, the Backdrop, the Grid, or colours that carry meaning, such as health, damage types, PC colours and Concentration, and fonts and shapes are the same in every Theme. Each computer keeps its own Theme, and a change shows on both screens at once, without Send. The DM picks a ready-made Theme (Default, Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
 _Avoid_: Skin, colour scheme, style, background
 
 **Player Display**:
@@ -219,7 +219,7 @@ A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, s
 _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 
 **Placer**:
-The ghostly blue shape both screens show in place of a new Effect Marker while the DM aims it or drags it out: its shape, size and place, with a solid blue edge and drifting mist, without its colour or Marker Texture. The mist stands still while Animations are off. On the click or release it goes and the real marker grows in; cancelling just takes it away.
+The ghostly shape both screens show in place of a new Effect Marker while the DM aims it or drags it out: its shape, size and place, with a solid edge and drifting mist in the Theme's colour for it, without the marker's own colour or Marker Texture. The mist stands still while Animations are off. On the click or release it goes and the real marker grows in; cancelling just takes it away.
 _Avoid_: Preview, ghost, template
 
 **Marker Texture**:

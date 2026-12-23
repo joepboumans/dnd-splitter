@@ -1,0 +1,24 @@
+# Themes colour the Map, on both screens
+
+_Amends ADR-0008 (the placer's "magic blue") and ADR-0010 (Tokens change on the Player Screen only on Send). Decided in
+[Which colours, fonts and shapes make up a Theme?](https://github.com/joepboumans/dnd-splitter/issues/349)._
+
+A Theme used to stop at the DM Screen's own controls, so that a Project looked the same on any computer. It now also
+colours what is drawn on the Map: Area outlines, the Path, the turn ring, Condition Icons and so on, plus every Token and
+Effect Marker whose colour nobody picked. Those hold no colour of their own and follow the Theme of the computer that
+shows them, on both screens at once and without Send, because a colour change reveals nothing. A picked colour, a Stat
+Block's included, always wins.
+
+## Considered options
+
+- Saving the Theme's colour into each Token when it is placed, as before: rejected, one Map would mix the colours of
+  every Theme used on it, and a new Theme would not reach what is already placed.
+- Keeping the Theme in the Project: rejected, it is the DM's taste and eyesight, not part of the adventure.
+- A Theme's own shades for damage types: rejected, players learn that a colour means poison or fire.
+
+## Consequences
+
+- The same Project can look different on another computer. A DM who wants a fixed colour picks one.
+- Earlier Projects saved the default colours like picked ones. A Token or Effect Marker with exactly the old default
+  counts as not picked, so one that was given that very colour by hand follows the Theme too.
+- Health, damage types, PC and side colours and the Concentration blue are the same in every Theme.
