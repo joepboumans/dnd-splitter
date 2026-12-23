@@ -5,4 +5,4 @@
 - [Handout](handout.md) - A Note Pin's card shown to players through Send (#319). (verified: 2026-12-21 2ef0fcd)
 - [Note Pin](note-pin.md) - A Note pinned to a spot on the Map; DM-only unless shown as a Handout (#317). (verified: 2026-12-21 2ef0fcd)
 - [Note and Notes folder](note.md) - Markdown files in the DM's Notes folder, read and watched on disk. (verified: 2026-12-21 2ef0fcd)
-- [Notion import](notion-import.md) - Done by Obsidian's importer, outside the app; the app only reads its front matter (src/core/noteEmbeds.ts:55). (stub)
+- [Notion import](notion-import.md) - Copies a Notion Markdown & CSV export into a new folder of the Notes folder, as Notes (#289). (verified: 2026-12-23 cb96754)
