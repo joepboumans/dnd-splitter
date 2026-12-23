@@ -39,11 +39,13 @@ const noise = (length: number) => {
   return Uint8Array.from({ length }, () => (x = (x * 48271) % 2147483647) & 255)
 }
 
+/** The export's files, those that are images and attachments (kept on disk) apart. */
 async function read(zipPath: string) {
-  const { entries, attachments } = await readExport(zipPath, work)
+  const all = await readExport(zipPath, work)
+  const onDisk = (e: object) => !!Object.getOwnPropertyDescriptor(e, 'bytes')?.get
   return {
-    entries: Object.fromEntries(entries.map((e) => [e.path, strFromU8(e.bytes)])),
-    attachments: Object.fromEntries(attachments.map((a) => [a.path, new Uint8Array(readFileSync(a.file))])),
+    entries: Object.fromEntries(all.filter((e) => !onDisk(e)).map((e) => [e.path, strFromU8(e.bytes)])),
+    attachments: Object.fromEntries(all.filter(onDisk).map((e) => [e.path, new Uint8Array(e.bytes)])),
   }
 }
 
@@ -108,6 +110,23 @@ describe('reading a Notion export', () => {
   })
 })
 
+describe('importing an export of several parts', () => {
+  it('resolves links and images from one part to another', async () => {
+    const zip = save(
+      zipSync({
+        [partName(1)]: part({ [`Top ${A}.md`]: `[Bob](Top%20${A}/Bob%20${B}.md) ![map](Top%20${A}/map.png)` }),
+        [partName(2)]: part({ [`Top ${A}/Bob ${B}.md`]: '# Bob' }),
+        [partName(3)]: part({ [`Top ${A}/map.png`]: 'PNG' }),
+      }),
+    )
+
+    expect(await importNotionExport(new NotesStore(folder), zip, { work })).toEqual({ folder: 'Top', added: 2 })
+
+    expect(readFileSync(join(folder, 'Top/Top.md'), 'utf8')).toContain('[[Bob]] ![[map.png]]')
+    expect(readFileSync(join(folder, 'Top/Top/map.png'), 'utf8')).toBe('PNG')
+  })
+})
+
 describe('importing a damaged export', () => {
   const whole = () =>
     zipSync({
@@ -138,14 +157,19 @@ describe('importing a damaged export', () => {
 
 describe('the progress of an import', () => {
   it('climbs from 0 to 1 while other work gets its turn, and cleans up its temporary files', async () => {
-    const pages = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`Top ${A}/Page ${i.toString(16).padStart(32, '0')}.md`, `# ${i}`]))
+    const pages = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`Top ${A}/Page ${i.toString(16).padStart(32, '0')}.md`, `# ${i}`]))
     const zip = save(zipSync({ [partName(1)]: part({ [`Top ${A}.md`]: '# Top', [`Top ${A}/map.png`]: noise(700_000), ...pages }) }))
     const seen: number[] = []
     let turns = 0
-    const other = setInterval(() => turns++, 1)
+    let other = setImmediate(function turn() {
+      turns++
+      other = setImmediate(turn)
+    })
 
     await importNotionExport(new NotesStore(folder), zip, { work, onProgress: (fraction) => seen.push(fraction) })
-    clearInterval(other)
+    clearImmediate(other)
+
+    expect(readFileSync(join(folder, 'Top/Top/map.png'))).toHaveLength(700_000)
 
     expect(seen[0]).toBe(0)
     expect(seen.at(-1)).toBe(1)

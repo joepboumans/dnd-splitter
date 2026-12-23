@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 import { settled, withApp } from './electronApp'
+import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
 
@@ -143,6 +144,94 @@ test('the DM imports a Notion export from the Notes tree’s menu, and a wrong f
       await expect(box).toHaveCount(0)
       expect(readFileSync(join(folder, 'Campaign', 'Campaign', 'Goblin (2).md'), 'utf8')).toBe('mine')
       expect(readdirSync(folder).sort()).toEqual(['Campaign', 'NPCs'])
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+    rmSync(computer, { recursive: true, force: true })
+  }
+})
+
+test('an imported Note reads as in Notion: its link opens the other Note, its image shows, its attachment opens and its callout is a callout (#369)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  const computer = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-e2e-'))
+  const page = [
+    '# Campaign',
+    `Rude: [Goblin King](Campaign%20${A}/Goblin%20King%20${B}.md).`,
+    `![Lair map.png](Campaign%20${A}/Lair%20map.png)`,
+    `Read the [rules](Campaign%20${A}/rules.pdf) first.`,
+    '<aside>\n💡 Bring dice.\n\n</aside>',
+    'The end.',
+  ].join('\n\n')
+  writeFileSync(
+    join(computer, 'export.zip'),
+    zipSync({
+      [`${ROOT}-Part-1.zip`]: zipSync({
+        [`${ROOT}/Campaign ${A}.md`]: strToU8(page),
+        [`${ROOT}/Campaign ${A}/Goblin King ${B}.md`]: strToU8('# Goblin King\n\nHe spits.'),
+        [`${ROOT}/Campaign ${A}/Lair map.png`]: new Uint8Array(solidPng(120, 80, [200, 30, 30])),
+        [`${ROOT}/Campaign ${A}/rules.pdf`]: strToU8('%PDF-1.4'),
+      }),
+    }),
+  )
+  try {
+    await withApp(async (app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      await app.evaluate(({ shell }) => {
+        const opened: string[] = ((globalThis as { opened?: string[] }).opened = [])
+        shell.openPath = async (path: string) => (opened.push(path), '')
+      })
+      await pickFile(app, join(computer, 'export.zip'))
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+      await tree.click({ button: 'right', position: { x: 40, y: 200 } })
+      await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
+      const box = dm.getByRole('dialog', { name: 'Import from Notion' })
+      await box.getByRole('button', { name: 'Pick the zip…' }).click()
+      await expect(box.getByRole('status')).toHaveText('2 new Notes in Campaign.')
+      await box.getByRole('button', { name: 'Close' }).click()
+      await tree.locator('button:not([aria-expanded])').filter({ hasText: /^Campaign$/ }).click()
+
+      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const link = editor.getByRole('link', { name: 'Goblin King', exact: true })
+      const file = editor.getByRole('link', { name: 'rules', exact: true })
+      await expect(link).toBeVisible()
+      // The attachment is not shown as a missing image.
+      await expect(editor).not.toContainText('Missing image')
+      await expect(file).toBeVisible()
+      // The image itself, at its own shape, between the lines around it and inside the drawer.
+      const image = editor.locator('img.cm-lp-image')
+      await expect(image).toHaveCount(1)
+      await expect.poll(() => image.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([120, 80])
+      await settled(dm)
+      const at = async (l: typeof link) => (await l.boundingBox())!
+      const [linkBox, imageBox, fileBox, drawerBox] = [await at(link), await at(image), await at(file), await at(drawer)]
+      expect(imageBox.width / imageBox.height).toBeCloseTo(1.5, 1)
+      expect(imageBox.width).toBeGreaterThan(50)
+      expect(imageBox.y).toBeGreaterThanOrEqual(linkBox.y + linkBox.height)
+      expect(fileBox.y).toBeGreaterThanOrEqual(imageBox.y + imageBox.height)
+      expect(imageBox.x + imageBox.width).toBeLessThan(drawerBox.x + drawerBox.width)
+      // The attachment is a link like the other.
+      expect(fileBox.height).toBe(linkBox.height)
+      expect(await file.evaluate((el) => getComputedStyle(el).color)).toBe(await link.evaluate((el) => getComputedStyle(el).color))
+      // The callout: its emoji as the title, the text under it in the same frame, and the next line outside it.
+      const callout = editor.locator('.cm-lp-callout-note')
+      await expect(callout).toHaveText(['💡', 'Bring dice.'])
+      await expect(callout.first()).toHaveClass(/cm-lp-callout-title/)
+      const [title, body, end] = [await at(callout.nth(0)), await at(callout.nth(1)), await at(editor.locator('.cm-line', { hasText: 'The end.' }))]
+      expect(title.y).toBeGreaterThanOrEqual(fileBox.y + fileBox.height)
+      expect(Math.abs(body.y - (title.y + title.height))).toBeLessThan(2)
+      expect(end.y).toBeGreaterThanOrEqual(body.y + body.height)
+      const background = (l: typeof link) => l.evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(await background(callout.nth(1))).toBe(await background(callout.nth(0)))
+      expect(await background(callout.nth(0))).not.toBe(await background(editor.locator('.cm-line', { hasText: 'The end.' })))
+      if (shots) await dm.screenshot({ path: `${shots}/imported-note.png` })
+
+      await file.click()
+      await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual([join(folder, 'Campaign', 'Campaign', 'rules.pdf')])
+      await link.click()
+      await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Goblin King.md' })).toBeVisible()
+      await expect(editor).toContainText('He spits.')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

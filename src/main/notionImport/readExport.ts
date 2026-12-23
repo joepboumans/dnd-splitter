@@ -1,30 +1,26 @@
+import { readFileSync } from 'node:fs'
 import { open, readdir, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { pageId } from './names'
+import { isDatabase, pageId } from './names'
 import { listZip, storedZip, unpack, type ZipEntry, type ZipSource } from './zipFile'
 
-/** A page or database table of a Notion export: its path as Notion wrote it (with `/`, ids still in the names), and its bytes. */
+/** A file of a Notion export. */
 export interface ExportEntry {
+  /** As Notion wrote it: with `/`, ids still in the names. */
   path: string
-  bytes: Uint8Array
-}
-
-/** Any other file of an export, such as an image on a page: its path as Notion wrote it, and the temporary file that holds it. */
-export interface ExportAttachment {
-  path: string
-  file: string
+  /** Of an image or attachment, read from its temporary file each time: ask for it once, when it is needed. */
+  readonly bytes: Uint8Array
 }
 
 /** The folder Notion puts a whole export in. Its uuid has dashes; it is not a page. */
 const EXPORT_ROOT = /^Export-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\//i
 const PART = /^(Export-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-Part-)\d+\.zip$/i
-/** A database's table: `Title <id>.csv`, or `Title <id>_all.csv` with every property. */
-const TABLE = /[0-9a-f]{32}(?:_all)?\.csv$/
 
 /**
  * Step 1: the files of a "Markdown & CSV" export, from the zip the DM downloaded. That zip holds one zip per part
  * (`Export-<uuid>-Part-N.zip`), read as one; a part on its own is read too, with the other parts beside it. Pages and
- * tables come in memory; attachments, which can be GBs, are unpacked into `work`, an existing folder the caller removes.
+ * tables come in memory; other files, which can be GBs, are unpacked into `work`, an existing folder the caller removes
+ * once it is done with the entries.
  * Every file is checked before this returns, so a damaged zip never gets as far as writing Notes. Throws, for the DM to
  * read, when it can't be read. `onRead` gets how far it is, from 0 to 1.
  */
@@ -32,7 +28,7 @@ export async function readExport(
   zipPath: string,
   work: string,
   onRead: (fraction: number) => void = () => {},
-): Promise<{ entries: ExportEntry[]; attachments: ExportAttachment[] }> {
+): Promise<ExportEntry[]> {
   const files: FileHandle[] = []
   let made = 0
   let done = 0
@@ -92,16 +88,23 @@ export async function readExport(
     }
 
     const entries: ExportEntry[] = []
-    const attachments: ExportAttachment[] = []
     for (const { zip, entry, path } of all) {
-      if (pageId(path) || TABLE.test(path)) {
+      if (pageId(path) || isDatabase(path)) {
         const pieces: Uint8Array[] = []
         for await (const piece of unpack(zip, entry, read)) pieces.push(piece)
         entries.push({ path, bytes: Buffer.concat(pieces) })
-      } else attachments.push({ path, file: await toDisk(zip, entry) })
+      } else {
+        const file = await toDisk(zip, entry)
+        entries.push({
+          path,
+          get bytes() {
+            return readFileSync(file)
+          },
+        })
+      }
     }
     onRead(1)
-    return { entries, attachments }
+    return entries
   } finally {
     for (const file of files) await file.close()
   }
