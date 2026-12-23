@@ -78,6 +78,8 @@ export interface VaultProps {
   placingId: string | null
   /** Opens an item where this layout opens items: the preview, a window or a tab. */
   onOpen: (item: VaultItem, inNew?: boolean) => void
+  /** D: a double click opens an item and keeps it open. */
+  onKeep: (key: string) => void
   onPlace: (s: LibraryStatBlockView) => void
   onPlaceSpell: (s: Spell) => void
   dispatch: Dispatch
@@ -188,7 +190,7 @@ export function VaultList({ items, notes, refreshNotes, ...p }: VaultProps & { i
             })
           : section === 'Note' && !words.length
             ? p.model.notesFolder
-              ? <NotesTree
+              ? <div className="vault-tree" onDoubleClick={(e) => (e.target as HTMLElement).closest('.notes-entry[aria-current]') && state.selected && p.onKeep(state.selected)}><NotesTree
                   key={p.model.notesFolder}
                   folder={p.model.notesFolder}
                   entries={notes}
@@ -204,7 +206,7 @@ export function VaultList({ items, notes, refreshNotes, ...p }: VaultProps & { i
                   filesAdded={p.filesAdded}
                   beforeMove={async () => true}
                   afterMove={p.onNoteMoved}
-                />
+                /></div>
               : <div className="notes-missing"><p>This Project has no Notes folder yet.</p><button className="primary" onClick={p.onChooseNotesFolder}>Choose Notes folder</button></div>
             : section === 'Condition' && !words.length
               ? <LibraryConditionsTab library={library} reveal={null} fiveEIcons={p.model.fiveEIcons} onChanged={p.onLibraryChange} onError={p.onError} />
@@ -221,7 +223,7 @@ export function VaultList({ items, notes, refreshNotes, ...p }: VaultProps & { i
   )
 }
 
-function Row({ item, state, placingId, onOpen, onPlace, onPlaceSpell, dispatch, onError, library }: VaultProps & { item: VaultItem }) {
+function Row({ item, state, placingId, onOpen, onKeep, onPlace, onPlaceSpell, dispatch, onError, library }: VaultProps & { item: VaultItem }) {
   const Icon = iconOf(item.kind)
   const place = placeAction(item, { library, onPlace, onPlaceSpell, dispatch, onError })
   const drag = (e: DragEvent) => {
@@ -235,7 +237,7 @@ function Row({ item, state, placingId, onOpen, onPlace, onPlaceSpell, dispatch, 
   return (
     <li className={state.selected === itemKey(item) ? 'selected' : undefined} draggable={draggable} onDragStart={drag} onDragEnd={() => document.documentElement.removeAttribute('data-vault-drag')}>
       <Icon size={14} className="muted" />
-      <button className="vault-row" title={`Open ${item.name}${draggable ? `\nOr drag it onto the Map to ${item.kind === 'Note' ? 'pin it' : 'place one'}` : ''}`} onClick={(e) => onOpen(item, e.ctrlKey || e.metaKey)}>
+      <button className="vault-row" title={`Open ${item.name}${draggable ? `\nOr drag it onto the Map to ${item.kind === 'Note' ? 'pin it' : 'place one'}` : ''}`} onClick={(e) => onOpen(item, e.ctrlKey || e.metaKey)} onDoubleClick={() => onKeep(itemKey(item))}>
         <span className="name">{item.name}</span>
         <span className="muted small">{item.meta}</span>
       </button>

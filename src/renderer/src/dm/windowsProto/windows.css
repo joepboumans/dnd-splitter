@@ -117,3 +117,4 @@
 .dock-popover[aria-label='File'] .settings-part .row button { text-align: left; background: none; border-color: transparent; }
 .dock-popover[aria-label='File'] .settings-part .row button:hover:not(:disabled) { background: var(--panel-2); }
 .dock-popover[aria-label='File'] p { margin: 0; overflow-wrap: anywhere; }
+.vault-tree { display: contents; }

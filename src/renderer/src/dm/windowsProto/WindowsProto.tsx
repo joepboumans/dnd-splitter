@@ -20,8 +20,8 @@ export type Windows = (typeof WINDOWS)[number]
 export const SHELF_WIDTH = 330
 
 interface Rect { x: number; y: number; w: number; h: number }
-/** Where each window was left, for as long as the app runs (the build keeps it in the settings). */
-const places = new Map<string, Rect>()
+/** Where each window was left; saved.ts keeps it over a restart. */
+export const places = new Map<string, Rect>()
 
 /** A window that moves by its header, resizes by its corner, stays on screen, and opens where it was left. */
 export function FloatFrame({ id, first, title, className, onClose, children }: { id: string; first: () => Rect; title: ReactNode; className?: string; onClose: () => void; children: ReactNode }) {
@@ -44,7 +44,7 @@ export function FloatFrame({ id, first, title, className, onClose, children }: {
     onPointerDown: (e: PointerEvent) => {
       if (e.button || (e.target as HTMLElement).closest('button, input')) return
       e.currentTarget.setPointerCapture(e.pointerId)
-      drag.current = { dx: e.clientX - rect.x, dy: e.clientY - rect.y }
+      drag.current = { dx: e.clientX - box.current!.offsetLeft, dy: e.clientY - box.current!.offsetTop }
     },
     onPointerMove: (e: PointerEvent) => {
       const d = drag.current
@@ -53,7 +53,7 @@ export function FloatFrame({ id, first, title, className, onClose, children }: {
     onLostPointerCapture: () => void (drag.current = null),
   }
   return (
-    <section ref={box} tabIndex={-1} className={`float-frame ${className ?? ''}`} role="dialog" aria-label={id} style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}>
+    <section ref={box} tabIndex={-1} className={`float-frame ${className ?? ''}`} role="dialog" aria-label={id} style={{ left: `max(0px, min(${rect.x}px, 100vw - ${rect.w}px))`, top: `max(0px, min(${rect.y}px, 100vh - 60px))`, width: rect.w, height: rect.h }}>
       <header title="Drag to move" {...header}>
         <GripHorizontal size={16} className="muted" />
         <h2>{title}</h2>

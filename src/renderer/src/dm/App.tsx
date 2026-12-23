@@ -52,7 +52,8 @@ import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
-import { NOTE_WINDOW_ROOM, type NoteWindow, topNoteWindow, focusNoteWindow, moveInNoteWindows, openLibraryWindow, openNoteWindow, type NoteTarget } from './noteWindowList'
+import { useSavedWindows } from './windowsProto/saved'
+import { NOTE_WINDOW_ROOM, type NoteWindow, topNoteWindow, focusNoteWindow, keepNoteWindow, moveInNoteWindows, openLibraryWindow, openNoteWindow, type NoteTarget } from './noteWindowList'
 import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
@@ -879,7 +880,11 @@ export function App() {
         if (inDrawer && !busy && !placing) {
           // A search field with text in it is cleared first, by the browser.
           if (target.matches('input[type=search]') && (target as HTMLInputElement).value) return
-          if (!closeLinkPreview(inDrawer) && drawerRef.current) void toggleDrawer(drawerRef.current)
+          if (closeLinkPreview(inDrawer)) return
+          // PROTOTYPE (#355): in D the windows go first, the last touched before the others; the Vault goes last.
+          const last = winRef.current === 'Both' ? topNoteWindow(windowsRef.current) : undefined
+          if (last) closeWindowRef.current(last)
+          else if (drawerRef.current) void toggleDrawer(drawerRef.current)
           return
         }
         // Placing a Spell found in the Spell search keeps the search, and the next Esc closes the drawer.
@@ -890,8 +895,8 @@ export function App() {
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
-        // PROTOTYPE (#355): in B, Esc on the Map takes the newest window first, then the Vault.
-        const topWindow = winRef.current === 'Shelf' ? topNoteWindow(windowsRef.current) : winRef.current === 'Both' ? windowsRef.current.find((w) => w.reader) : undefined
+        // PROTOTYPE (#355): in B and D, Esc on the Map takes the last touched window first, then the Vault.
+        const topWindow = winRef.current === 'Shelf' || winRef.current === 'Both' ? topNoteWindow(windowsRef.current) : undefined
         const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!drawerRef.current || !!topWindow)
         if (closes === 'drawer' && topWindow) return closeWindowRef.current(topWindow)
         if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })
@@ -1064,6 +1069,13 @@ export function App() {
       return next.map((w) => (w.id === id ? { ...w, reader: !inNew } : w.reader ? { ...w, reader: inNew } : w))
     })
   }
+  const showing = (w: NoteWindow) => (w.item ? `${w.item.kind}:${w.item.id}` : `Note:${currentNote(w.history)}`)
+  const keep = (key: string) => win === 'Both' && setNoteWindows((ws) => keepNoteWindow(ws, ws.find((w) => showing(w) === key)?.id))
+  useSavedWindows(win === 'Both', model?.notesFolder ?? null, projectSwitches, { windows: noteWindows.windows, vaultOpen: !!drawer, section: vault.section }, (s) => {
+    setNoteWindows(s.windows)
+    vault.setSection(s.section)
+    setDrawer(s.vaultOpen ? 'library' : null)
+  })
   /** B: beside the Vault, stepping left and down past the windows already there. A: right of the Combat column. */
   const popOut = (item: VaultItem, inNew = false) => {
     if (win === 'Both') return read(item, inNew)
@@ -1077,7 +1089,7 @@ export function App() {
   }
   const vaultProps = proto && model && library && {
     state: vault, model, library, entries: libraryRefs.entries, filters: libraryFilters, onFiltersChange: setLibraryFilters, placingId: placing?.statBlock.id ?? null,
-    onOpen: popOut, onPlace: (s: LibraryStatBlockView) => void placeFromLibrary(s), onPlaceSpell: placeSpell, dispatch, onLibraryChange: libraryChanged, onDirtyChange: setLibraryUnsaved, onError: setError, ask,
+    onOpen: popOut, onKeep: keep, onPlace: (s: LibraryStatBlockView) => void placeFromLibrary(s), onPlaceSpell: placeSpell, dispatch, onLibraryChange: libraryChanged, onDirtyChange: setLibraryUnsaved, onError: setError, ask,
     onChooseNotesFolder: () => void chooseNotesFolder(), onNoteMoved: (from: string, to: string) => (void dispatch({ type: 'moveNotePins', from, to }), setNoteWindows((ws) => moveInNoteWindows(ws, from, to))), filesAdded: notesFilesAdded, onSearchAll: () => setNoteSearch((n) => n + 1),
   }
   const settingsPages = (shape: 'side' | 'row' | 'long') => model && (

@@ -68,6 +68,9 @@ export function openLibraryWindow(ws: NoteWindow[], item: LibraryItem, at: Point
   return [...ws, { id, history: EMPTY_HISTORY, item, at: cascade(ws, at), z: topZ(ws) + 1 }]
 }
 
+/** PROTOTYPE (#355), D: pins window `id`: the next item no longer replaces it. */
+export const keepNoteWindow = (ws: NoteWindow[], id: number | undefined): NoteWindow[] => ws.map((w) => (w.id === id && w.reader ? { ...w, reader: false } : w))
+
 export const closeNoteWindow = (ws: NoteWindow[], id: number): NoteWindow[] => ws.filter((w) => w.id !== id)
 
 /** Moves one window through its history (a link followed, Back, Forward). */

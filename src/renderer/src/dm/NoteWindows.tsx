@@ -16,7 +16,7 @@ import { StatBlockEditor } from './StatBlockEditor'
 import { leaveUnsaved, type Ask } from './dialogs'
 import { back, currentNote, forward, openInHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
-import { closeNoteWindow, focusNoteWindow, openNoteWindow, stepNoteWindow, type LibraryItem, type NoteWindow, type NoteTarget } from './noteWindowList'
+import { closeNoteWindow, focusNoteWindow, keepNoteWindow, openNoteWindow, stepNoteWindow, type LibraryItem, type NoteWindow, type NoteTarget } from './noteWindowList'
 import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
@@ -89,8 +89,10 @@ function dragWindow(e: ReactPointerEvent, win: NoteWindow, setWindows: Dispatch<
   if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
   const el = e.currentTarget as HTMLElement
   el.setPointerCapture(e.pointerId)
-  const dx = e.clientX - win.at.x
-  const dy = e.clientY - win.at.y
+  // From where it is drawn, which is not `at` when the app window became too small for it.
+  const box = el.closest<HTMLElement>('.note-window')!
+  const dx = e.clientX - box.offsetLeft
+  const dy = e.clientY - box.offsetTop
   const move = (ev: PointerEvent) => setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, at: { x: ev.clientX - dx, y: ev.clientY - dy } } : w)))
   // Fired after pointerup and pointercancel alike, since the header holds the pointer.
   const end = () => {
@@ -157,11 +159,19 @@ export function NoteWindows({ state, folder, library, onLibraryChange, ask, onOp
   )
 }
 
+/** Drawn inside the app window, however small it is now; `at` keeps the place it was given. */
+const placeOf = ({ at, size, z }: NoteWindow) => ({
+  left: `max(0px, min(${at.x}px, 100vw - ${size?.w ?? 440}px))`,
+  top: `max(0px, min(${at.y}px, 100vh - ${size?.h ?? 360}px))`,
+  zIndex: z,
+  ...(size && { width: size.w, height: size.h }),
+})
+
 /** PROTOTYPE (#355), D: pins the reading window, so the next item opens beside it instead of in it. */
 function PinButton({ win, setWindows }: { win: NoteWindow; setWindows: Dispatch<SetStateAction<NoteWindow[]>> }) {
   if (win.reader === undefined) return null
   return (
-    <button className={`icon${win.reader ? '' : ' active'}`} aria-label="Keep open" aria-pressed={!win.reader} title={win.reader ? 'Keep open\nThe next item then opens beside it, instead of in it' : 'Kept open. Click to let the next item replace it'} onClick={() => setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, reader: !win.reader } : win.reader || w.reader === undefined ? w : { ...w, reader: false })))}>
+    <button className={`icon${win.reader ? '' : ' active'}`} aria-label="Keep open" aria-pressed={!win.reader} title={win.reader ? 'Keep open (or double-click the bar)\nThe next item then opens beside it, instead of in it' : 'Kept open. Click to let the next item replace it'} onClick={() => setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, reader: !win.reader } : win.reader || w.reader === undefined ? w : { ...w, reader: false })))}>
       <Pin size={16} />
     </button>
   )
@@ -215,7 +225,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
       aria-label={`Note window ${name}`}
       data-win={win.id}
       data-reader={!!win.reader}
-      style={{ left: win.at.x, top: win.at.y, zIndex: win.z, ...(win.size && { width: win.size.w, height: win.size.h }) }}
+      style={placeOf(win)}
       onPointerDownCapture={() => setWindows((ws) => focusNoteWindow(ws, win.id))}
       onKeyDown={(e) => {
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
@@ -225,7 +235,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
       }}
       {...historyInput}
     >
-      <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>
+      <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)} onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && setWindows((ws) => keepNoteWindow(ws, win.id))}>
         <GripHorizontal size={16} className="muted" />
         <button className="icon" aria-label="Back" disabled={win.history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
           <ArrowLeft size={16} />
@@ -378,7 +388,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
       aria-label={`Note window ${name}`}
       data-win={win.id}
       data-reader={!!win.reader}
-      style={{ left: win.at.x, top: win.at.y, zIndex: win.z, ...(win.size && { width: win.size.w, height: win.size.h }) }}
+      style={placeOf(win)}
       onPointerDownCapture={() => setWindows((ws) => focusNoteWindow(ws, win.id))}
       onKeyDown={(e) => {
         // Esc: in Edit, back to the card; on the card, close as the X does.
@@ -388,7 +398,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
         else void close()
       }}
     >
-      <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>
+      <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)} onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && setWindows((ws) => keepNoteWindow(ws, win.id))}>
         <GripHorizontal size={16} className="muted" />
         <strong className="note-window-title" title={`${name} (${item.kind})`}>
           {name}

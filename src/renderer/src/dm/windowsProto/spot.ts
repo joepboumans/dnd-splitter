@@ -42,6 +42,8 @@ export function arrange(before: NoteWindow[], after: NoteWindow[]): NoteWindow[]
   return after.map((w) => {
     if (before.some((b) => b.id === w.id) || w.size) return w
     const s = freeSpot(after.filter((o) => o.id !== w.id))
+    // Opened by a link, a pin or the search, it is kept open, as with Ctrl+click.
+    w = { ...w, reader: w.reader ?? false }
     return s ? { ...w, at: { x: s.x, y: s.y }, size: { w: s.w, h: s.h } } : w
   })
 }
