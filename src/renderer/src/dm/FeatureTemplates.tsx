@@ -6,6 +6,7 @@ import { validateFeatureTemplate, type LibraryFeatureTemplate } from '../../../c
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
+import { useDirty } from './dialogs'
 import { EditorField, SECTION_LABELS } from './StatBlockEditor'
 
 /** The monster a template is previewed on while it is written, as it is not added to one yet. */
@@ -16,7 +17,7 @@ const EXAMPLE_NOTE = 'Example: CR 2, Str 16, Dex 14, Con 14, Int 10, Wis 12, Cha
  * The Library drawer's part for the DM's own Feature Templates (ADR-0019): create, edit and delete them. Editing or
  * deleting one never changes monsters that already used it; each keeps its own copy.
  */
-export function FeatureTemplatesSection({ library, onChanged }: { library: LibraryView; onChanged: (library: LibraryView) => void }) {
+export function FeatureTemplatesSection({ library, onChanged, onDirtyChange }: { library: LibraryView; onChanged: (library: LibraryView) => void; onDirtyChange: (dirty: boolean) => void }) {
   const [selected, setSelected] = useState<number | null>(null)
   /** The template being edited, 'new' while creating one, or null. */
   const [editing, setEditing] = useState<number | 'new' | null>(null)
@@ -48,6 +49,7 @@ export function FeatureTemplatesSection({ library, onChanged }: { library: Libra
             onChanged(changed)
           }}
           onCancel={() => setEditing(null)}
+          onDirtyChange={onDirtyChange}
         />
       ) : (
         <>
@@ -100,10 +102,12 @@ export function FeatureTemplatesSection({ library, onChanged }: { library: Libra
   )
 }
 
-function FeatureTemplateEditor({ template, onSaved, onCancel }: { template: LibraryFeatureTemplate | null; onSaved: (library: LibraryView) => void; onCancel: () => void }) {
+function FeatureTemplateEditor({ template, onSaved, onCancel, onDirtyChange }: { template: LibraryFeatureTemplate | null; onSaved: (library: LibraryView) => void; onCancel: () => void; onDirtyChange: (dirty: boolean) => void }) {
   const [name, setName] = useState(template?.name ?? '')
   const [section, setSection] = useState<FeatureSection>(template?.section ?? 'actions')
   const [text, setText] = useState(template?.template ?? '')
+  const [started] = useState({ name, section, text })
+  useDirty(name !== started.name || section !== started.section || text !== started.text, onDirtyChange)
   const [saveError, setSaveError] = useState<string | null>(null)
   const fields = { name, section, template: text, ...(template?.effect ? { effect: template.effect } : {}) }
   const checked = validateFeatureTemplate(fields)

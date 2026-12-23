@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-21 fe485e2
+status: verified: 2026-12-22 2394e88
 title: Library
 entity: src/main/libraryStore.ts
 description: "The DM's app-wide store of Stat Blocks, Spells, Lair Actions and more (ADR-0011)."
@@ -10,7 +10,8 @@ description: "The DM's app-wide store of Stat Blocks, Spells, Lair Actions and m
 
 # Library
 
-The DM's app-wide store, outside any Project: a folder holding `library.json`, `images/` and `condition-icons/`.
+The DM's app-wide store, outside any Project: a folder holding `library.json`, `images/`, `condition-icons/` and
+`marker-textures/`.
 Read and written by `LibraryStore` in main; the file's rules live in `src/core/library.ts` and its siblings.
 
 ## Why this shape
@@ -23,21 +24,21 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
 ## Shape
 
 - `library.json`: `schemaVersion` (1), `statBlocks`, `spells`, `lairActions`, `featureTemplates`, `customConditions`,
-  `fiveEIcons` (full format: [`docs/library-schema.md`](../../../library-schema.md)).
+  `fiveEIcons`, `markerTextures` (full format: [`docs/library-schema.md`](../../../library-schema.md)).
 - `parseLibrary` → statBlocks, spells and per-entry errors, or one whole-file error.
 - `LibraryStore`: `load`, `apply(command)`, add / update / delete per kind, `importFiles`, `exportFile`,
-  `takeInProject` and `resolveClashes` (Project intake), images and Condition Icons.
+  `takeInProject` and `resolveClashes` (Project intake), images, Condition Icons and Marker Textures.
 - Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`.
 - Import cycle: `library.ts` ↔ `libraryLairActions.ts`.
 - Filters and search: `searchStatBlocks`, `filterStatBlocks`, `LibraryFilters` (ADR-0023).
 
-Citations: `src/core/library.ts:12`, `:13`, `:105`, `:126`, `:477`, `:523`, `:781`; `src/main/libraryStore.ts:71`, `:78`,
-`:92`, `:202`, `:365`, `:403`, `:482`; `src/main/index.ts:611`, `:616`, `:643`, `:832`.
+Citations: `src/core/library.ts:13`, `:14`, `:108`, `:129`, `:482`, `:528`, `:786`; `src/main/libraryStore.ts:81`, `:88`,
+`:102`, `:212`, `:383`, `:421`, `:539`; `src/main/index.ts:616`, `:619`, `:651`, `:871`.
 
 ## Connected to
 
 - **owns:** [Stat Block](stat-block.md)s, [Spell](spell.md)s, [Feature Template](feature-template.md)s, Lair Actions lists,
-  [Custom Condition](../combat/custom-condition.md)s, [Condition Icon](condition-icon.md)s.
+  [Custom Condition](../combat/custom-condition.md)s, [Condition Icon](condition-icon.md)s, [Marker Texture](../effects/marker-texture.md) uploads.
 - **owned-by:** the DM's computer (settings), not a Project.
 - **joins:** [Converter](converter.md) (imports, exports), [Project](../project/project.md) (intake on open, copies on place).
 - **looks-like-but-is-not:** a [Project file](../project/project-file.md).
@@ -48,7 +49,7 @@ Citations: `src/core/library.ts:12`, `:13`, `:105`, `:126`, `:477`, `:523`, `:78
   `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, `src/core/library.test.ts`,
   `src/main/libraryStore.test.ts`.
 - **Does not hit:** placed Tokens, which keep their own Stat Block copies. It does reach open Projects through
-  Condition Icons: the Library's win over the Project's (`useLibraryIcons`, `src/main/index.ts:659`).
+  Condition Icons and Marker Textures: the Library's win over the Project's (`useLibraryArt`, `src/main/index.ts:670`).
 
 ## Surfaces
 

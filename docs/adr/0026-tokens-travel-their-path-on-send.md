@@ -23,6 +23,7 @@ watch it happen on Send, and see during Combat how far each monster has already 
 - **Distance rule**: 5 ft per Square, with every second diagonal Square counting 10 ft (5, 10, 5, 10...), measured
   between Square centres along the shortest Square route. The diagonal parity can be carried on from an earlier move.
   An Off-Grid move is measured in Squares by Calibration, in a straight line, and rounded to the nearest 5 ft.
+  The Ruler ([#346](https://github.com/joepboumans/dnd-splitter/issues/346)) also measures from corners and edge midpoints: a started Square then counts as a whole one. Off-Grid it shows the straight line to 0.1 ft.
 - **Speeds** are read from the Stat Block's speed text ("30 ft., fly 60 ft. (hover)": Walk 30, Fly 60). Text that
   cannot be read gives no speeds.
 - **Readout** above the selected Token, the one being dragged or the one getting a Path (DM Screen only): line 1 its

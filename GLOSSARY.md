@@ -4,74 +4,70 @@ A two-screen battlemap for in-person D&D. The DM controls the map on one screen,
 
 ## Screens
 
-**DM Screen**:
+**DM View**:
 The window the DM works in. It shows the whole Map, hidden Areas included, and holds every control.
-_Avoid_: Admin view, GM view, main window
+_Avoid_: DM Screen (its old name), admin view, GM view, main window
 
-**Player Screen**:
-The display-only window that shows players the Map through the Player Viewport with Fog over hidden Areas. Players never interact with it.
-_Avoid_: Player view, second screen, TV view
+**Table View**:
+What players see of the Map. On the DM View it is a rectangle, positioned by the DM and sized by Table Scale and the Table Zoom; on the table it is a display-only window showing the Map inside that rectangle, with Fog over hidden Areas. Moving the rectangle is an Unsent Change, so until the next Send the window still shows the old place. Where either could be meant, say "the Table View rectangle" or "the Table View window". Players never interact with it.
+_Avoid_: Player Screen, Player Viewport (its old names), player view, second screen, TV view, camera
 
-**Player Screen Mode**:
-Whether the Player Screen is Hidden (not open, as at startup), Windowed (a normal window the DM can move, resize, minimise, maximise or close, next to the DM Screen) or Fullscreen (filling the Player Display).
+**Table View Mode**:
+Whether the Table View window is Hidden (not open, as at startup), Windowed (a normal window the DM can move, resize, minimise, maximise or close, next to the DM View) or Fullscreen (filling the Table Display).
 _Avoid_: Open/closed, visible
 
 **Send**:
-Making the Player Screen show the DM Screen's current state. Apart from Effect Markers and Pings, the Player Screen changes at no other time.
+Making the Table View window show the DM View's current state. Its button reads "Send to table"; everywhere else it is just Send. Apart from Effect Markers, Combat, Pings and the Ruler, the window changes at no other time.
 _Avoid_: Push, sync, update player view
 
 **Unsent Changes**:
-Edits on the DM Screen that players cannot see yet because the DM has not Sent them. Effect Markers never have Unsent Changes.
+Edits on the DM View that players cannot see yet because the DM has not Sent them. Effect Markers never have Unsent Changes.
 _Avoid_: Pending, draft, dirty
 
 **Revert**:
-Discarding all Unsent Changes so the DM Screen matches what players see again. Revert leaves Effect Markers as they are.
+Discarding all Unsent Changes so the DM View matches what players see again. Revert leaves Effect Markers as they are.
 _Avoid_: Reset, discard, rollback
 
 **Map box**:
-A small box that floats centred at the bottom of the Map on the DM Screen, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it beside the Send box, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
+A small box that floats centred at the bottom of the Map on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it beside the Send box, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
 _Avoid_: Popup, toolbar, HUD, floating panel, bar
 
 **Send box**:
-The box that floats in the Map's bottom-right corner on the DM Screen: how many Unsent Changes there are and what they are, with Send, Revert, Undo and Redo, or why Send can't be used. It shrinks to a small pill when players see everything (ADR-0033). Players never see it.
+The box that floats in the Map's bottom-right corner on the DM View: how many Unsent Changes there are and what they are, with Send, Revert, Undo and Redo, or why Send can't be used. It shrinks to a small pill when players see everything (ADR-0033). Players never see it.
 _Avoid_: Send bar, top bar, toolbar, status box
 
 **Theme**:
-The colours of the DM Screen's own controls: its panels, text, buttons and accents. It never colours the Map, the Fog, the Player Screen, or colours that carry meaning, such as health, damage types, PC colours, Conditions and Tokens. Each computer keeps its own Theme. The DM picks a ready-made Theme (Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
+The colours of the app: the DM View's panels, text, buttons and accents, and what either screen draws on the Map, such as Area outlines, the Path, the turn ring, Condition Icons, and Tokens and Effect Markers whose colour nobody picked. A picked colour always wins, a Stat Block's included. It never colours the Fog, the Backdrop, the Grid, or colours that carry meaning, such as health, damage types, PC colours and Concentration, and fonts and shapes are the same in every Theme. Each computer keeps its own Theme, and a change shows on both screens at once, without Send. The DM picks a ready-made Theme (Default, Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
 _Avoid_: Skin, colour scheme, style, background
 
-**Player Display**:
-The physical monitor, laid flat on the table, that the Player Screen runs Fullscreen on. The DM picks it in the Player Screen settings, and it is remembered.
-_Avoid_: Second monitor, table screen
+**Table Display**:
+The physical monitor, laid flat on the table, that the Table View window runs Fullscreen on. The DM picks it in the Table View settings, and it is remembered.
+_Avoid_: Player Display (its old name), second monitor, table screen
 
 **Identify**:
-Briefly showing a large number in the top-left corner of every connected monitor so the DM can tell which one is which when picking the Player Display.
+Briefly showing a large number in the top-left corner of every connected monitor so the DM can tell which one is which when picking the Table Display.
 _Avoid_: Highlight, test pattern
 
-**Player Viewport**:
-The rectangle of the Map currently shown on the Player Screen, sized by Table Scale and the Player Zoom and positioned by the DM.
-_Avoid_: Camera, player window
-
 **Table Scale**:
-The rule that one Square measures one inch on the Player Display's glass. The app works it out from the display's diagonal and resolution, and detects the resolution from the Player Display unless the DM overrides it. Table Scale is the default and the combat mode. Only a Player Zoom other than 1× departs from it.
-_Avoid_: Zoom, real scale
+The rule that one Square measures one inch on the Table Display's glass. The app works it out from the display's diagonal and resolution, and detects the resolution from the Table Display unless the DM overrides it. Table Scale is the default and the combat mode. Only a Table Zoom other than 1× departs from it.
+_Avoid_: Display scale (the operating system's own setting), zoom, real scale
 
-**Player Zoom**:
+**Table Zoom**:
 An explicit override of Table Scale for showing off the Map. 1× is Table Scale, and ½× shows twice as many Squares each way. It snaps to notches from 2× down to ⅛×, and Fit Map sets the zoom that shows the whole Map.
-_Avoid_: Zoom (alone), scale
+_Avoid_: Player Zoom (its old name), zoom (alone), scale
 
 ## Map
 
 **Project**:
-One saved file holding one or more Maps, plus what they share: the PCs, the lair actions, Combat and the Player Display settings.
+One saved file holding one or more Maps, plus what they share: the PCs, the lair actions, Combat and the Table Display settings.
 _Avoid_: Scene, encounter, save, campaign
 
 **Map**:
-One named battlemap in a Project, made of one or more Map Pieces laid on one Grid, with its own Areas, Reveal State, Effect Markers, Tokens and Player Viewport. Its edge is the bounding rectangle of its Map Pieces. The DM works on the open Map; players see the Map last Sent.
+One named battlemap in a Project, made of one or more Map Pieces laid on one Grid, with its own Areas, Reveal State, Effect Markers, Tokens and Table View. Its edge is the bounding rectangle of its Map Pieces. The DM works on the open Map; players see the Map last Sent.
 _Avoid_: Battlemap, background, level, floor, scene
 
 **Open Map**:
-The Map the DM Screen shows and edits. Opening another Map is not an edit: it is never undone and never an Unsent Change.
+The Map the DM View shows and edits. Opening another Map is not an edit: it is never undone and never an Unsent Change.
 _Avoid_: Current map, active map, selected map
 
 **Shown Map**:
@@ -86,7 +82,7 @@ _Avoid_: Tile, section, map image, layer
 The 5 ft Squares laid over the Map.
 
 **Off-Grid**:
-A Shape corner, Effect Marker Origin or Token the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), and a Token to its Squares.
+A Shape corner, Effect Marker Origin, Token or end of the Ruler the DM placed or moved with Shift, kept exactly where it was put instead of snapping. Otherwise a Shape corner snaps to the nearest Grid intersection, an Origin and an end of the Ruler to the nearest half-Square point (a Grid intersection, the midpoint of a Square edge or a Square centre), and a Token to its Squares.
 _Avoid_: Free placement, unsnapped, detached
 
 **Square**:
@@ -124,7 +120,7 @@ A part of the Map the DM has cleared of Fog by hand with the Fog tool (a Grid-sn
 _Avoid_: Hole, painted fog, explored area, revealed patch
 
 **Fog**:
-The animated dark mist covering every part of the Map that is in neither a revealed Area nor a Clearing. It is opaque on the Player Screen and a translucent tint on the DM Screen.
+The animated dark mist covering every part of the Map that is in neither a revealed Area nor a Clearing. It is opaque on the Table View window and a translucent tint on the DM View.
 _Avoid_: Fog of war, mask, black-out
 
 **Fog Edge**:
@@ -155,15 +151,30 @@ _Avoid_: Highlight, flash, beacon
 The route the DM plans for a Token, waypoint by waypoint, measured in feet with every second diagonal Square counting 10 ft. On the next Send, players see the Token travel along it (ADR-0026).
 _Avoid_: Route, trail, movement line
 
+**Ruler**:
+A straight line the DM drags over the Map to measure the distance between two points in feet, with every second
+diagonal Square counting 10 ft, as for a Path, and a started Square counting as a whole one. Each end is at a Square's
+centre, corner or edge midpoint, or Off-Grid. It shows on both screens at once, without Send and over Fog, stays until
+the DM takes it off or measures again, and is never saved.
+_Avoid_: Measure tool, measuring tape, distance line
+
 **Stack picker**:
-The small list that opens on the DM Screen to choose which thing a click meant: when a click lands on more than one Token, or on more than one Effect Marker where it picks markers (an Alt+click, or a click with no Token under it). A click on one Token over Effect Markers selects the Token. It lists every Token and Effect Marker under the click: Tokens first on a plain click, Effect Markers first on an Alt+click.
+The small list that opens on the DM View to choose which thing a click meant: when a click lands on more than one Token, or on more than one Effect Marker where it picks markers (an Alt+click, or a click with no Token under it). A click on one Token over Effect Markers selects the Token. It lists every Token and Effect Marker under the click: Tokens first on a plain click, Effect Markers first on an Alt+click.
 _Avoid_: Menu, popup, chooser
+
+## Vault
+
+**Vault**:
+Everything the DM keeps, in one place in the app: the Library, shared by all Projects, and the Notes of the open
+Project's Notes folder. It is not a folder of its own: the two stay separate on disk. Without a Notes folder it still
+holds the Library.
+_Avoid_: Library (which is only the shared part), Obsidian vault (which can be a Notes folder), compendium
 
 ## Library
 
 **Library**:
-The DM's collection of Stat Blocks, Spells, Lair Actions, Custom Conditions and Feature Templates, kept in one folder outside any Project: a `library.json` in the Library Schema plus an `images/` folder. It is shared by all Projects, and the app remembers where it is.
-_Avoid_: Bestiary, compendium, database, monster list
+The DM's collection of Stat Blocks, Spells, Lair Actions, Custom Conditions, Feature Templates and Marker Textures, the shared part of the Vault, kept in one folder outside any Project: a `library.json` in the Library Schema plus its images. It is shared by all Projects, and the app remembers where it is.
+_Avoid_: Vault (which also holds the Notes), bestiary, compendium, database, monster list
 
 **Library Schema**:
 DnD Splitter's own versioned JSON format for the Library. Other formats, such as 5etools, Open5e and Improved Initiative, are converted to and from it.
@@ -208,13 +219,17 @@ _Avoid_: Custom effect, preset, template
 ## Effects
 
 **Effect Marker**:
-A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Player Screen as it happens, without a Send, so players can watch it being placed.
+A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Table View window as it happens, without a Send, so players can watch it being placed.
 _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
+
+**Placer**:
+The ghostly shape both screens show in place of a new Effect Marker while the DM aims it or drags it out: its shape, size and place, with a solid edge and drifting mist in the Theme's colour for it, without the marker's own colour or Marker Texture. The mist stands still while Animations are off. On the click or release it goes and the real marker grows in; cancelling just takes it away.
+_Avoid_: Preview, ghost, template
 
 **Marker Texture**:
 The animated texture drawn as an Effect Marker's outline, on both screens, while Animations are on: the one its Spell
 has, else the one for its damage type, else none (a plain line). The DM sets one per damage type in the Library and can
-give a Spell its own. When placed, the marker grows from its origin to full size.
+give a Spell its own. When placed, the marker grows from its Origin to full size.
 _Avoid_: Spell effect, animation, skin
 
 **Origin**:
@@ -233,7 +248,7 @@ _Avoid_: History, favourites
 
 **Combat**:
 The stretch between Start combat and End combat, while the Combat Tracker shows the turn order and the Turn Order Strip
-is on the Player Screen. Tracker changes reach players live, without Send (ADR-0013, ADR-0015).
+is on the Table View window. Tracker changes reach players live, without Send (ADR-0013, ADR-0015).
 _Avoid_: Encounter, fight mode
 
 **Combatant**:
@@ -304,12 +319,12 @@ Its Token shows it as a ring around the Token on both screens.
 _Avoid_: Concentration condition
 
 **Turn Order Strip**:
-The hand of cards on one physical edge of the Player Display, picked by the DM, that shows the turn order, Health
+The hand of cards on one physical edge of the Table Display, picked by the DM, that shows the turn order, Health
 Descriptions and the Conditions players see while Combat is active. Each card's colour band tells PCs (each in its PC
 colour, which the DM picks, else blue), enemies and Friendly monsters apart, and a monster's card is filled with its
 Health Description's colour (ADR-0027). Cards sit half off the screen and the active one slides out; its text can
 be flipped to face the other side of the table, and its Strip size draws it up to 3× bigger on top of Table Scale. It
-stays on that edge when the Player Viewport rotates.
+stays on that edge when the Table View rotates.
 _Avoid_: Initiative bar, sidebar
 
 **Friendly**:
@@ -318,7 +333,7 @@ Strip.
 _Avoid_: Ally, neutral, companion
 
 **Combat Tracker**:
-The list on the left of the DM Screen with a row for every Token and PC, at all times. During Combat it is the turn
+The list on the left of the DM View with a row for every Token and PC, at all times. During Combat it is the turn
 order, with the Round in its header and Previous and Next turn at its foot (ADR-0015, ADR-0033).
 _Avoid_: Tracker Bar, initiative list, Tokens list
 
@@ -328,7 +343,7 @@ controls a row has no room for.
 _Avoid_: Combatant panel, expanded row
 
 **Turn box**:
-The box that floats in the Map's top-right corner on the DM Screen during Combat and shows what the DM can do this turn:
+The box that floats in the Map's top-right corner on the DM View during Combat and shows what the DM can do this turn:
 the active Combatant, its Actions and Traits, and every Legendary and Lair action, one line each. A turn change shows it
 instead of opening the Detail window (ADR-0024, ADR-0033).
 _Avoid_: Turn banner, turn card, action bar
@@ -353,8 +368,8 @@ _Avoid_: Drag handle, handle
 
 **Notes folder**:
 The folder of Markdown files, with any subfolders, that a Project keeps its Notes in. Each Project remembers its own; a
-new Project starts with the last one used. An Obsidian vault works as a Notes folder as it is.
-_Avoid_: Vault (unless it is an Obsidian one), notebook, wiki
+new Project starts with the last one used. An Obsidian vault can be a Notes folder.
+_Avoid_: Vault (which also holds the Library), notebook, wiki
 
 **Note**:
 One Markdown file in the Notes folder. Notes link to each other by name; renaming or moving a Note in the app updates
@@ -362,8 +377,8 @@ those links. Players never see a Note unless the DM shows it as a Handout.
 _Avoid_: Page, document, entry
 
 **Notes drawer**:
-The drawer on the DM Screen for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
-over the whole DM Screen, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. It sits docked at the side of the Map, or floats over the Map where the DM drags it. The open Note
+The drawer on the DM View for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
+over the whole DM View, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. It sits docked at the side of the Map, or floats over the Map where the DM drags it. The open Note
 is one live view: it reads rendered and the DM edits it in place.
 _Avoid_: Notes panel, sidebar, journal
 
@@ -395,7 +410,7 @@ Note or item.
 _Avoid_: Popup, Notes drawer (which is the side pane)
 
 **Handout**:
-What the players see of a Note Pin the DM shows: a card with the Note or image on the Player Screen, at its own spot
+What the players see of a Note Pin the DM shows: a card with the Note or image on the Table View window, at its own spot
 on the Map, starting at its pin, turned like the Token Labels. It changes through Send and is saved with the Project.
 _Avoid_: Reveal (which is for Areas), share, popup
 

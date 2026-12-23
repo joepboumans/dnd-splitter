@@ -171,6 +171,6 @@ test('dragging rows by their grip on the Start combat screen and in the tracker 
 
     // In the tracker too: Goblin 2 dragged above Goblin 1 keeps its 10.
     await turnOrder.getByRole('button', { name: 'Drag Goblin 2' }).dragTo(turnOrder.getByRole('listitem', { name: 'Goblin 1', exact: true }))
-    expect(await order()).toEqual(['Aria', 'Goblin 2', 'Goblin 1'])
+    await expect.poll(order).toEqual(['Aria', 'Goblin 2', 'Goblin 1'])
     await expect(turnOrder.getByRole('listitem', { name: 'Goblin 2', exact: true }).locator('.row-init')).toHaveText('10')
   }))

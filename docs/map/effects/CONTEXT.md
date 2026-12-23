@@ -14,7 +14,7 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | Maps or Map Pieces | [Map](../objects/project/map.md), [Map Piece](../objects/project/map-piece.md) |
 | Fog, Areas or Clearings | [Area](../objects/visibility/area.md), [Clearing](../objects/visibility/clearing.md), [Fog and Fog Edge](../objects/visibility/fog-and-fog-edge.md), [Token](../objects/tokens/token.md) (visibility) |
 | Tokens or their movement | [Token](../objects/tokens/token.md), [Combat and Combatant](../objects/combat/combat-and-combatant.md) |
-| something live on the Player Screen | [Effect Marker](../objects/effects/effect-marker.md), [Ping](../objects/tokens/ping.md), [Combat Tracker and Turn Order Strip](../objects/combat/tracker-views.md) |
+| something live on the Player Screen | [Effect Marker](../objects/effects/effect-marker.md), [Ping](../objects/tokens/ping.md), [Ruler](../objects/tokens/ruler.md), [Combat Tracker and Turn Order Strip](../objects/combat/tracker-views.md) |
 | placing an area from a Stat Block or Spell | [Spell area](../objects/effects/spell-area.md), [Spell](../objects/library/spell.md) |
 | turns, durations, Concentration | [Combat turn](../processes/combat-turn.md), [Concentration](../objects/combat/concentration.md), [Condition](../objects/combat/condition.md) |
 | HP or what players see of it | [Health and Wounds](../objects/combat/health-and-wounds.md) |
@@ -27,7 +27,8 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | a DM Screen shortcut or control | [DM Screen](../objects/screens/dm-screen.md) (and `docs/agents/conventions.md`) |
 | colours of the DM Screen | [Theme](../objects/screens/theme.md) |
 | updates or releases | [App update](../processes/app-update.md) |
-| a ghost (Character Sheet, Marker Texture, Notion import) | its card, then its spec issue; never the card alone |
+| how an Effect Marker's outline looks or moves, or its uploads | [Marker Texture](../objects/effects/marker-texture.md) |
+| a ghost (Character Sheet, Notion import) | its card, then its spec issue; never the card alone |
 
 ## What points in from outside
 
@@ -36,8 +37,8 @@ Nothing in the tree names these, so a change can break them silently. Each is al
 | Outside | Points at | Card |
 |---|---|---|
 | GitHub Releases and `.github/workflows/release.yml` | the update feed in `package.json` `build.publish` | [App update](../processes/app-update.md) |
-| `settings.json` in user data | Library folder, Notes folder, Player Display, Theme, last Project, update setting | [Save and Load](../processes/save-and-load.md) |
-| the Library folder (may be edited by hand) | `library.json`, `images/`, `condition-icons/` | [Library](../objects/library/library.md) |
+| `settings.json` in user data | Library folder, Notes folder, Player Display, Theme, last Project, update setting, Animations | [Save and Load](../processes/save-and-load.md) |
+| the Library folder (may be edited by hand) | `library.json`, `images/`, `condition-icons/`, `marker-textures/` | [Library](../objects/library/library.md) |
 | `userData/unsaved/` | recovery files of unsaved Projects | [Save and Load](../processes/save-and-load.md) |
 | Obsidian and other editors | the Notes folder's files and link syntax | [Note and Notes folder](../objects/notes/note.md) |
 | `.dndsplit` files on any machine | `FORMAT_VERSION` and `MIGRATIONS` | [Project file](../objects/project/project-file.md) |

@@ -23,6 +23,7 @@ export function LibrarySpellsTab({
   onPlace,
   onChanged,
   onError,
+  onDirtyChange,
   reveal,
 }: {
   library: LibraryView
@@ -39,6 +40,7 @@ export function LibrarySpellsTab({
   /** The Library after a Spell change. */
   onChanged: (library: LibraryView) => void
   onError: (error: string) => void
+  onDirtyChange: (dirty: boolean) => void
 }) {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -63,7 +65,7 @@ export function LibrarySpellsTab({
 
   if (editing) {
     const spell = editing === 'new' ? null : (catalogue.find((s) => s.id === editing) ?? null)
-    return <SpellEditor key={editing} spell={spell} builtIn={spell?.kind === 'srd'} onSaved={afterEdit} onCancel={() => setEditing(null)} />
+    return <SpellEditor key={editing} spell={spell} builtIn={spell?.kind === 'srd'} onSaved={afterEdit} onCancel={() => setEditing(null)} onDirtyChange={onDirtyChange} />
   }
 
   return (
@@ -79,10 +81,6 @@ export function LibrarySpellsTab({
             if (e.key === 'Enter' && results[0]) {
               e.preventDefault()
               onPlace(results[0])
-            } else if (e.key === 'Escape') {
-              // Clears the field first; Esc on an empty field leaves it, so the next Esc reaches the DM Screen.
-              if (query) setQuery('')
-              else e.currentTarget.blur()
             }
           }}
         />

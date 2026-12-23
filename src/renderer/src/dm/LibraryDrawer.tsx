@@ -9,6 +9,7 @@ import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { LibraryConditionsTab } from './LibraryConditionsTab'
 import { LibraryLairActionsTab } from './LibraryLairActionsTab'
 import { LibrarySpellsTab } from './LibrarySpellsTab'
+import { LibraryTexturesTab } from './LibraryTexturesTab'
 import { StatBlockEditor } from './StatBlockEditor'
 import { FeatureTemplatesSection } from './FeatureTemplates'
 import { LibraryFiltersPanel } from './LibraryFiltersPanel'
@@ -20,19 +21,21 @@ import { IconTick } from './IconTick'
 const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
 /** The Library drawer's tabs (ADR-0031); it reopens on the last one used until the app restarts. */
-export type LibraryTab = 'statBlocks' | 'spells' | 'lairActions' | 'conditions'
+export type LibraryTab = 'statBlocks' | 'spells' | 'lairActions' | 'conditions' | 'textures'
 const TABS: { tab: LibraryTab; label: string }[] = [
   { tab: 'statBlocks', label: 'Stat Blocks' },
   { tab: 'spells', label: 'Spells' },
   { tab: 'lairActions', label: 'Lair Actions' },
   { tab: 'conditions', label: 'Conditions' },
+  { tab: 'textures', label: 'Textures' },
 ]
 
 /**
  * The Library (ADR-0011) in a drawer on the right of the DM Screen, over the right panel (ADR-0015), so placed Tokens
  * show up in the Combat Tracker as they land, with Reload and the choice of folder. Its tabs (ADR-0031): the Stat
- * Blocks, where Place starts placing Tokens of one on the Map; every Spell, where Place starts placing one; and the
- * Lair Actions, which Add to Lair copies into the Project; and the Conditions, with their Condition Icons (ADR-0032).
+ * Blocks, where Place starts placing Tokens of one on the Map; every Spell, where Place starts placing one; the Lair
+ * Actions, which Add to Lair copies into the Project; the Conditions, with their Condition Icons (ADR-0032); and the
+ * damage types' Marker Textures (#286).
  */
 export function LibraryDrawer({
   onClose,
@@ -47,8 +50,10 @@ export function LibraryDrawer({
   onPlaceSpell,
   dispatch,
   fiveEIcons,
+  damageTypeTextures,
   onPlace,
   onLibraryChange,
+  onDirtyChange,
   placingId,
   width,
   reveal,
@@ -66,11 +71,14 @@ export function LibraryDrawer({
   onPlaceSpell: (spell: Spell) => void
   dispatch: Dispatch
   fiveEIcons: DmScreenModel['fiveEIcons']
+  damageTypeTextures: DmScreenModel['markerTextures']['damageTypes']
   /** The Library filters, held by the DM Screen so they survive closing the drawer (ADR-0023). */
   filters: LibraryFilters
   onFiltersChange: (filters: LibraryFilters) => void
   /** Each Library the drawer loads or changes, so Spells added, edited or deleted here are searched at once (ADR-0022). */
   onLibraryChange: (library: LibraryView) => void
+  /** Whether the editor open in the drawer has unsaved edits, which closing the drawer would lose. */
+  onDirtyChange: (dirty: boolean) => void
   onPlace: (statBlock: LibraryStatBlockView) => void
   placingId: string | null
   /** How wide the DM dragged the drawer (ADR-0014). */
@@ -163,7 +171,7 @@ export function LibraryDrawer({
   if (library && !library.error && editing) {
     const statBlock = editing !== 'new' ? (library.statBlocks.find((s) => s.id === editing) ?? null) : null
     return (
-      <aside className="library-drawer" aria-label="Library" style={{ width }}>
+      <aside className="library-drawer" tabIndex={-1} aria-label="Library" style={{ width }}>
         <header className="panel-title">
           <h2>Library</h2>
           <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
@@ -178,6 +186,7 @@ export function LibraryDrawer({
             onLibraryChange={(changed) => show({ ok: true, library: changed })}
             onSaved={afterEdit}
             onCancel={() => setEditing(null)}
+            onDirtyChange={onDirtyChange}
           />
         </div>
       </aside>
@@ -185,7 +194,7 @@ export function LibraryDrawer({
   }
 
   return (
-    <aside className="library-drawer" aria-label="Library" style={{ width }}>
+    <aside className="library-drawer" tabIndex={-1} aria-label="Library" style={{ width }}>
       <header className="panel-title">
         <h2>{`Library${library ? ` (${library.statBlocks.length})` : ''}`}</h2>
         <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
@@ -235,15 +244,17 @@ export function LibraryDrawer({
             onPlace={onPlaceSpell}
             onChanged={(changed) => show({ ok: true, library: changed })}
             onError={setError}
+            onDirtyChange={onDirtyChange}
             reveal={reveal?.kind === 'Spell' ? reveal : null}
           />
         )}
         {library && !library.error && tab === 'lairActions' && (
-          <LibraryLairActionsTab library={library} reveal={reveal?.kind === 'Lair Actions' ? reveal : null} dispatch={dispatch} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
+          <LibraryLairActionsTab library={library} reveal={reveal?.kind === 'Lair Actions' ? reveal : null} dispatch={dispatch} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
         )}
         {library && !library.error && tab === 'conditions' && (
           <LibraryConditionsTab library={library} reveal={reveal?.kind === 'Condition' ? reveal : null} fiveEIcons={fiveEIcons} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
         )}
+        {library && !library.error && tab === 'textures' && <LibraryTexturesTab textures={damageTypeTextures} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />}
         {library && !library.error && tab === 'statBlocks' && (
           <>
             <input type="search" placeholder="Search by name or type" aria-label="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -298,7 +309,7 @@ export function LibraryDrawer({
               })}
             </ul>
             <LibraryTransfer onImported={(view) => show({ ok: true, library: view })} chosen={chosen} onChoose={setChosen} shownIds={statBlocks.map((s) => s.id)} />
-            <FeatureTemplatesSection library={library} onChanged={(changed) => show({ ok: true, library: changed })} />
+            <FeatureTemplatesSection library={library} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} />
           </>
         )}
         {library && tab === 'statBlocks' && library.entryErrors.length > 0 && (

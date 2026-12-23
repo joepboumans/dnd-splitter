@@ -37,7 +37,7 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 
 - **Hits:** `src/main/libraryStore.ts`, the duplicate rule (`sameStatBlock`, `sameSpell`), `ImportReport`,
   `src/renderer/src/dm/LibraryTransfer.tsx`, `ResolveDuplicates.tsx`, `src/core/libraryIntake.test.ts`.
-- **Does not hit:** the opened Project's state; only its Condition Icons give way to the Library's afterwards.
+- **Does not hit:** the opened Project's state; only its Condition Icons and Marker Textures give way to the Library's afterwards.
 
 ## Surfaces
 

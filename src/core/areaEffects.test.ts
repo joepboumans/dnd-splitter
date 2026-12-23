@@ -51,7 +51,7 @@ describe('areaEffectsOf', () => {
     }
     const effects = areaEffectsOf(spellcasting)
     expect(effects.map((e) => e.label)).toEqual(['Fireball', 'Ice Storm', 'Cone of Cold'])
-    expect(effects[0]).toEqual({ label: 'Fireball', kind: 'sphere', sizeFt: 20, colour: '#e8452c', damageType: 'fire', durationRounds: null })
+    expect(effects[0]).toEqual({ label: 'Fireball', kind: 'sphere', sizeFt: 20, colour: '#e8452c', damageType: 'fire', spellId: 'srd:fireball', durationRounds: null })
     // A cylinder draws as a circle.
     expect(effects[1]).toMatchObject({ kind: 'sphere', sizeFt: 20, damageType: 'bludgeoning' })
     expect(effects[2]).toMatchObject({ kind: 'cone', sizeFt: 60, colour: '#3d8bfd' })

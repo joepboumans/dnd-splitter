@@ -4,6 +4,7 @@
  */
 import type { AreaShape, DamageType } from './areaEffects'
 import { validateSpell, type Spell } from './library'
+import type { MarkerTexture } from './markerTexture'
 
 /** A Spell's own fields: everything but the id, which the Library gives it. */
 export type SpellFields = Omit<Spell, 'id'>
@@ -21,10 +22,12 @@ export interface SpellDraft {
   text: string
   /** Where it came from (#124); '' for the DM's own. */
   source: string
+  /** Its own Marker Texture as saved (#286); null for its damage type's. A new upload is not part of the draft. */
+  texture: MarkerTexture | null
 }
 
 export function blankSpellDraft(): SpellDraft {
-  return { name: '', shape: 'sphere', size: '', width: '', damageType: '', duration: '', concentration: false, text: '', source: '' }
+  return { name: '', shape: 'sphere', size: '', width: '', damageType: '', duration: '', concentration: false, text: '', source: '', texture: null }
 }
 
 export function draftFromSpell(spell: SpellFields): SpellDraft {
@@ -38,6 +41,7 @@ export function draftFromSpell(spell: SpellFields): SpellDraft {
     concentration: spell.concentration === true,
     text: spell.text ?? '',
     source: spell.source ?? '',
+    texture: spell.texture ?? null,
   }
 }
 
@@ -55,6 +59,7 @@ export function spellFromDraft(draft: SpellDraft): SpellDraftResult {
   if (draft.concentration) entry.concentration = true
   if (draft.text.trim()) entry.text = draft.text.trim()
   if (draft.source.trim()) entry.source = draft.source.trim()
+  if (draft.texture) entry.texture = draft.texture
 
   const checked = validateSpell(entry)
   if (typeof checked === 'string') return { ok: false, error: checked }

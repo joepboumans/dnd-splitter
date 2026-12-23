@@ -1,5 +1,5 @@
 import { Prec, StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
-import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip, keymap, type DecorationSet } from '@codemirror/view'
+import { Decoration, EditorView, ViewPlugin, WidgetType, closeHoverTooltips, hasHoverTooltips, hoverTooltip, keymap, type DecorationSet } from '@codemirror/view'
 import { noteSection, parseFrontMatter } from '../../../core/noteEmbeds'
 import { resolveLibraryRef, type LibraryEntry } from '../../../core/libraryRefs'
 import { isImagePath, parseLinks, resolveLink } from '../../../core/noteLinks'
@@ -29,6 +29,15 @@ export interface NoteEmbedsHost {
   library: () => readonly LibraryEntry[]
   /** Opens a Library reference's item in the Library drawer, from a link inside an Embed. */
   openLibrary: (entry: LibraryEntry) => void
+}
+
+/** Closes the Link preview shown in the Note in `box`; false when there is none. */
+export function closeLinkPreview(box: HTMLElement): boolean {
+  const editor = box.querySelector<HTMLElement>('.cm-editor')
+  const view = editor && EditorView.findFromDOM(editor)
+  if (!view || !hasHoverTooltips(view.state)) return false
+  view.dispatch({ effects: closeHoverTooltips })
+  return true
 }
 
 const setFocus = StateEffect.define<boolean>()

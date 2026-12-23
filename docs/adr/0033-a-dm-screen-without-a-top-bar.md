@@ -6,6 +6,10 @@ Turn box). Decided in the wayfinder map
 branches `prototype/send-placement`, `prototype/turn-banner-box`, `prototype/tracker-header` and
 `prototype/rail-height`._
 
+_Amended by [#345](https://github.com/joepboumans/dnd-splitter/issues/345): the rail holds only the tools the DM uses
+during play. Map Pieces and Calibrate moved to the ▾ menu on each Map's tab, and the bottom group follows the Effect
+Markers button._
+
 The top bar held a handful of icons on the right and Send, and was otherwise empty, yet it pushed the Map down by a full
 row; during Combat the Turn banner pushed it down by about another 100 px, and the Combat Tracker's header wrapped onto
 four rows. The Map is what the DM looks at, so the DM Screen gives it back its height: the top bar goes, the Map tabs row

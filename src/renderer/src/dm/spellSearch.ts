@@ -1,11 +1,11 @@
-// The Spell search in the Library drawer's Spells tab (ADR-0022, ADR-0031): who casts the Spell picked, what placing it
-// does and what Esc does meanwhile. Pure; the tab itself is LibrarySpellsTab.
+// The Spell search in the Library drawer's Spells tab (ADR-0022, ADR-0031): who casts the Spell picked and what placing
+// it does. Pure; the tab itself is LibrarySpellsTab.
 import { areaEffectOfSpell } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import type { Command, CombatView } from '../../../core/types'
 import type { PlacingEffect } from './placeEffect'
-import { emptySelection, type Selection } from './selectTool'
-import { isMarkerTool, type Tool } from './tools/rail'
+import type { Selection } from './selectTool'
+import type { Tool } from './tools/rail'
 
 /**
  * The Token a Spell picked in the Spell search is cast from: the selected Token if exactly one is selected, else in
@@ -36,13 +36,4 @@ export function spellSummary(spell: Spell): string {
   const radius = spell.shape === 'sphere' || spell.shape === 'cylinder' ? ' radius' : ''
   const size = spell.shape === 'line' ? `${spell.size} × ${spell.width ?? 5} ft` : `${spell.size} ft${radius}`
   return [shape, size, spell.damageType].filter(Boolean).join(' · ')
-}
-
-/**
- * What Esc leaves: back to the tool a Spell was picked in, keeping the selection (the caster); else Select
- * from an Effect Marker tool, Place Token, Place Area or the Ping tool, any other tool staying, with nothing selected.
- */
-export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection: Selection): { tool: Tool; selection: Selection } {
-  if (tool === 'area' && placing?.spell) return { tool: placing.spell.returnTo, selection }
-  return { tool: isMarkerTool(tool) || tool === 'token' || tool === 'area' || tool === 'ping' ? 'select' : tool, selection: emptySelection }
 }

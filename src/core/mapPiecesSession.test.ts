@@ -115,6 +115,18 @@ describe('Map Pieces (ADR-0017)', () => {
     expect(() => session.dispatch({ type: 'turnMapPiece', mapPieceId: tower, rotation: 45 as 90 })).toThrow(/90°/)
   })
 
+  it('moves and turns a Map Piece in one undo step, landing where it is told', () => {
+    const session = cryptWith100pxGrid()
+    const tower = session.dispatch({ type: 'addMapPiece', format: 'dd2vtt', bytes: towerDd2vtt(), name: 'Tower' }).createdId!
+
+    session.dispatch({ type: 'moveMapPiece', mapPieceId: tower, col: 40, row: 6, rotation: 90 })
+    expect(session.dmModel().map!.pieces[1]).toMatchObject({ rotation: 90, col: 40, row: 6, bounds: { x: 2000, y: 600, width: 2000, height: 1000 } })
+
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().map!.pieces[1]).toMatchObject({ rotation: 0, col: 20, row: 0 })
+    expect(() => session.dispatch({ type: 'moveMapPiece', mapPieceId: tower, col: 0, row: 0, rotation: 45 as 90 })).toThrow(/90°/)
+  })
+
   it('draws the newest Map Piece on top until the DM brings another to the front or sends it to the back', () => {
     const session = cryptWith100pxGrid()
     session.dispatch({ type: 'send' })

@@ -1,6 +1,7 @@
 import type { LibraryCommand } from '../shared/api'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { basename, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import {
   addFromProject,
   type ClashChoice,
@@ -44,6 +45,10 @@ import {
 } from '../core/libraryCustomConditions'
 import { CONDITION_ICONS_DIR, conditionIconId, conditionIconTargets, type ConditionIconTarget, type CustomCondition } from '../core/conditions'
 import { isWebp } from '../core/imageInfo'
+import { libraryMarkerTextures, setDamageTypeTexture } from '../core/libraryMarkerTextures'
+import { checkMarkerTexture, MARKER_TEXTURES_DIR, type MarkerTexture, type MarkerTextureTarget, type MarkerTextureUpload, sheetSize, type TargetedMarkerTexture } from '../core/markerTexture'
+import type { DamageType } from '../core/areaEffects'
+import type { Session } from '../core/session'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
 import { downloadOpen5e, type FetchImpl, listOpen5eDocuments, type Open5eContent, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
@@ -59,12 +64,19 @@ const DOWNLOAD_TIMEOUT_MS = 15_000
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
 
 /**
- * Reads a picked PNG, WebP or JPEG to upload as a Condition Icon, before the DM Screen crops and shrinks it to 128 px
- * WebP (as Token Images, ADR-0012). Sources over 25 MB are refused unread.
+ * Reads a picked image to upload: as a Condition Icon, which the DM Screen then crops and shrinks to 128 px WebP (as
+ * Token Images, ADR-0012), or as a Marker Texture. Sources over 25 MB are refused unread.
  */
-export function readConditionIconSource(path: string): Uint8Array {
+export function readImageSource(path: string): Uint8Array {
   if (statSync(path).size > MAX_SOURCE_BYTES) throw new Error(`${basename(path)} is over 25 MB`)
   return new Uint8Array(readFileSync(path))
+}
+
+/** Reads a picked PNG sprite sheet to upload as a Marker Texture (#286). Refuses any other file, and one too large to draw. */
+export function readMarkerTextureSource(path: string): Uint8Array {
+  const png = readImageSource(path)
+  sheetSize(png)
+  return png
 }
 
 /** Makes `folder` a Library: creates it and an empty `library.json` (or `seed`) when they are missing. */
@@ -74,7 +86,7 @@ export function ensureLibraryFolder(folder: string, seed: string = emptyLibraryJ
   if (!existsSync(file)) writeFileAtomic(file, new TextEncoder().encode(seed))
 }
 
-/** The Library folder on disk (ADR-0011): `library.json` plus `images/` and `condition-icons/` (ADR-0032). */
+/** The Library folder on disk (ADR-0011): `library.json` plus `images/`, `condition-icons/` (ADR-0032) and `marker-textures/` (#286). */
 export class LibraryStore {
   constructor(
     readonly folder: string,
@@ -216,9 +228,9 @@ export class LibraryStore {
         this.deleteStatBlock(command.statBlockId)
         return null
       case 'createSpell':
-        return this.addSpell(command.spell)
+        return this.addSpell(command.spell, command.texture)
       case 'updateSpell':
-        this.updateSpell(command.spellId, command.spell)
+        this.updateSpell(command.spellId, command.spell, command.texture)
         return command.spellId
       case 'deleteSpell':
         this.deleteSpell(command.spellId)
@@ -248,6 +260,9 @@ export class LibraryStore {
         return null
       case 'setConditionIcon':
         this.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
+        return null
+      case 'setMarkerTexture':
+        this.setMarkerTexture(command.damageType, command.upload)
         return null
       default:
         throw new Error(`Unknown Library edit: ${String((command as { type?: unknown } | null)?.type)}`)
@@ -290,21 +305,26 @@ export class LibraryStore {
     this.dropIfUnused(image)
   }
 
-  /** Adds one of the DM's own Spells (ADR-0022) and returns its id; throws, writing nothing, when it is invalid or its name is taken. */
-  addSpell(fields: unknown): string {
-    const { json, id } = addSpell(this.readJson(), fields)
+  /** Adds one of the DM's own Spells (ADR-0022), with a new upload as its own Marker Texture if given, and returns its id; throws, writing nothing, when it is invalid or its name is taken. */
+  addSpell(fields: unknown, texture?: MarkerTextureUpload): string {
+    const { json, id } = addSpell(this.readJson(), withTexture(fields, texture))
+    if (texture) this.writeMarkerTexture(texture)
     this.writeJson(json)
     return id
   }
 
-  /** Replaces a Spell with an edited one, keeping its id and unknown fields; throws, writing nothing, when it is invalid. */
-  updateSpell(spellId: string, edited: unknown) {
-    this.writeJson(updateSpell(this.readJson(), spellId, edited))
+  /** Replaces a Spell with an edited one, and its own Marker Texture with a new upload if given, keeping its id and unknown fields; throws, writing nothing, when it is invalid. */
+  updateSpell(spellId: string, edited: unknown, texture?: MarkerTextureUpload) {
+    const json = updateSpell(this.readJson(), spellId, withTexture(edited, texture))
+    if (texture) this.writeMarkerTexture(texture)
+    this.writeJson(json)
+    this.dropUnusedMarkerTextures()
   }
 
   /** Removes a Spell; Effect Markers already placed with it keep their own copy. */
   deleteSpell(spellId: string) {
     this.writeJson(deleteSpell(this.readJson(), spellId))
+    this.dropUnusedMarkerTextures()
   }
 
   /** Adds Lair Actions (ADR-0031) and returns their id; throws, writing nothing, when they are invalid. */
@@ -426,9 +446,7 @@ export class LibraryStore {
 
   /** Copies a Project's Token Image into `images/` under its content id, unless it is there already. */
   private writeTokenImage(path: string, webp: Uint8Array) {
-    mkdirSync(join(this.folder, LIBRARY_IMAGES_DIR), { recursive: true })
-    const full = this.inside(path)
-    if (!existsSync(full)) writeFileAtomic(full, webp)
+    this.writeUpload(this.inside(path), webp)
   }
 
   /**
@@ -458,19 +476,79 @@ export class LibraryStore {
   }
 
   private writeConditionIcon(webp: Uint8Array) {
-    mkdirSync(this.inside(CONDITION_ICONS_DIR), { recursive: true })
-    const path = this.conditionIconPath(conditionIconId(webp))
-    if (!existsSync(path)) writeFileAtomic(path, webp)
+    this.writeUpload(this.conditionIconPath(conditionIconId(webp)), webp)
   }
 
   /** Deletes the icon images in `condition-icons/` that no Custom Condition or 5e replacement names. */
   private dropUnusedConditionIcons() {
-    const dir = this.inside(CONDITION_ICONS_DIR)
-    if (!existsSync(dir)) return
-    const used = conditionIconsInUse(this.readJson())
-    for (const file of readdirSync(dir)) {
-      if (file.endsWith('.webp') && !used.has(file.slice(0, -'.webp'.length))) rmSync(join(dir, file), { force: true })
+    this.dropUnusedUploads(CONDITION_ICONS_DIR, /\.webp$/, new Set([...conditionIconsInUse(this.readJson())].map((icon) => `${icon}.webp`)))
+  }
+
+  /** Uploads a sprite sheet as a damage type's Marker Texture (#286), or with null goes back to the built-in one. */
+  setMarkerTexture(damageType: DamageType, upload: MarkerTextureUpload | null) {
+    const json = setDamageTypeTexture(this.readJson(), damageType, upload && checkMarkerTexture(upload))
+    if (upload) this.writeMarkerTexture(upload)
+    this.writeJson(json)
+    this.dropUnusedMarkerTextures()
+  }
+
+  /** Every uploaded Marker Texture the Library names, for the Session to draw. A missing or unfit image is skipped. */
+  markerTextures(): TargetedMarkerTexture[] {
+    return libraryMarkerTextures(this.readJson()).flatMap(({ target, texture }) => {
+      const upload = this.readMarkerTexture(texture)
+      return upload ? [{ target, ...upload }] : []
+    })
+  }
+
+  /** One target's uploaded Marker Texture; null without one, or when its image is missing or unfit. */
+  markerTexture(target: MarkerTextureTarget): MarkerTextureUpload | null {
+    const texture = this.markerTextureNamed(target)
+    return texture ? this.readMarkerTexture(texture) : null
+  }
+
+  /** Whether `library.json` gives this target an uploaded Marker Texture, even one whose image is missing. */
+  namesMarkerTexture(target: MarkerTextureTarget): boolean {
+    return !!this.markerTextureNamed(target)
+  }
+
+  private markerTextureNamed(target: MarkerTextureTarget): MarkerTexture | undefined {
+    return libraryMarkerTextures(this.readJson()).find((t) => isDeepStrictEqual(t.target, target))?.texture
+  }
+
+  private readMarkerTexture({ image, frames, layout }: MarkerTexture): MarkerTextureUpload | null {
+    try {
+      const upload = { png: new Uint8Array(readFileSync(this.markerTexturePath(image))), frames, layout }
+      checkMarkerTexture(upload)
+      return upload
+    } catch {
+      return null
     }
+  }
+
+  private markerTexturePath(image: string): string {
+    return this.inside(`${MARKER_TEXTURES_DIR}/${image}.png`)
+  }
+
+  private writeMarkerTexture(upload: MarkerTextureUpload) {
+    this.writeUpload(this.markerTexturePath(checkMarkerTexture(upload).image), upload.png)
+  }
+
+  /** Deletes the uploads in `marker-textures/` that `library.json` no longer names; other files there are the DM's own. */
+  private dropUnusedMarkerTextures() {
+    this.dropUnusedUploads(MARKER_TEXTURES_DIR, /^marker-texture-.*\.png$/, new Set(libraryMarkerTextures(this.readJson()).map(({ texture }) => `${texture.image}.png`)))
+  }
+
+  /** Writes an uploaded image, whose name is made from its content, unless it is there already. */
+  private writeUpload(path: string, bytes: Uint8Array) {
+    mkdirSync(dirname(path), { recursive: true })
+    if (!existsSync(path)) writeFileAtomic(path, bytes)
+  }
+
+  /** Deletes a folder's files that are `uploads` by name and not `used`. */
+  private dropUnusedUploads(folder: string, uploads: RegExp, used: Set<string>) {
+    const dir = this.inside(folder)
+    if (!existsSync(dir)) return
+    for (const file of readdirSync(dir)) if (uploads.test(file) && !used.has(file)) rmSync(join(dir, file), { force: true })
   }
 
   /**
@@ -546,7 +624,9 @@ export class LibraryStore {
     const parsed = parseLibrary(this.readJson())
     if (!parsed.ok) throw new Error(parsed.error)
     if (ids) return converter.exportFile(parsed.statBlocks.filter((s) => ids.includes(s.id)))
-    return converter.exportFile(parsed.statBlocks, parsed.spells)
+    const { text, notes } = converter.exportFile(parsed.statBlocks, parsed.spells)
+    const textured = parsed.spells.filter((s) => s.texture)
+    return { text, notes: [...notes, ...textured.map((s) => ({ label: s.name, message: 'Its own Marker Texture is left out' }))] }
   }
 
   /** A ready Token Image's bytes, for showing it on the DM Screen. */
@@ -555,6 +635,24 @@ export class LibraryStore {
     if (imageNeedsPreparing(image)) throw new Error(`The image of "${statBlockId}" is not ready yet`)
     return new Uint8Array(readFileSync(this.inside(image)))
   }
+}
+
+/** Makes one Library edit, which the open Project follows where it changes a Condition Icon or a Marker Texture. Returns what `apply` does. */
+export function editLibrary(store: LibraryStore, session: Session, command: LibraryCommand): string | null {
+  const hadOwn = command?.type === 'updateSpell' && store.namesMarkerTexture({ spellId: command.spellId })
+  const id = store.apply(command)
+  if (command.type === 'deleteCustomCondition') session.forgetCustomCondition(String(command.name))
+  if (command.type === 'setConditionIcon') session.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
+  if (command.type === 'deleteSpell') session.forgetSpell(String(command.spellId))
+  if (command.type === 'createSpell' || command.type === 'updateSpell') {
+    const target = { spellId: id! }
+    const texture = store.markerTexture(target)
+    // No texture here takes the Project's own copy off too, so only when this edit is what took the Spell's off.
+    if (texture || (hadOwn && !store.namesMarkerTexture(target))) session.setMarkerTexture(target, texture)
+  }
+  // Always the DM's own choice: Back to default is offered for a texture only the Project has as well.
+  if (command.type === 'setMarkerTexture') session.setMarkerTexture({ damageType: command.damageType }, command.upload)
+  return id
 }
 
 /** Name order as a file dialog shows it: ignoring case, and numbers by value ("part 2" before "part 10"). */
@@ -602,6 +700,9 @@ function addConverted(before: string, entries: ConvertedEntry[]): { json: string
   report.skipped.sort((a, b) => a.index - b.index)
   return { json: withSpells.json, report }
 }
+
+/** A Spell's fields from the editor, with a new upload, if any, as its own Marker Texture. */
+const withTexture = (fields: unknown, upload: MarkerTextureUpload | undefined) => (upload ? { ...(fields as object), texture: checkMarkerTexture(upload) } : fields)
 
 const withoutId = ({ id: _id, ...fields }: StatBlock) => fields
 

@@ -99,6 +99,7 @@ describe('areaEffectOfSpell', () => {
       widthFt: 5,
       colour: '#a3c814',
       damageType: 'acid',
+      spellId: 'w',
       durationRounds: 10,
     })
     expect(areaEffectOfSpell({ id: 'c', name: 'Column', shape: 'cylinder', size: 10 })).toMatchObject({ kind: 'sphere', durationRounds: null })

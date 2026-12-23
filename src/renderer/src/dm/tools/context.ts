@@ -3,7 +3,7 @@
 // touch pixi, so they are tested with a fake context.
 import { snapToGrid } from '../../../../core/grid'
 import type { StatBlock } from '../../../../core/library'
-import type { Calibration, ClearingStroke, Command, DmScreenModel, InProgressEffectMarker, Point, ShapeInput } from '../../../../core/types'
+import type { Calibration, ClearingStroke, Command, DmScreenModel, InProgressEffectMarker, Point, RulerView, ShapeInput } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import type { PlacingEffect } from '../placeEffect'
 import type { Selection } from '../selectTool'
@@ -31,6 +31,10 @@ export interface MapViewCallbacks {
   onMarkerPlaced(markerId: string, keepTool: boolean): void
   /** The Place Area tool dropped its Effect Marker. */
   onAreaPlaced(markerId: string): void
+  /** The Ruler tool measured a distance. */
+  onRulerPlaced(): void
+  /** A press on the Ruler in the Select tool. */
+  onRulerSelect(): void
   /** A press on a Map Piece in the Map Pieces tool. */
   onMapPieceSelect(mapPieceId: string): void
   onCalibrationPoints(points: Point[]): void
@@ -74,10 +78,10 @@ export interface PointerInput {
 /** What a Tool shows while it works, in Map pixels; MapView draws it in the Tool colour at a constant screen size. */
 export interface Preview {
   /**
-   * 2 px lines; `fill` adds a translucent fill. A closed one with a `radius` is a circle around `points[0]`. `dashed`
-   * draws an open one dashed, as a Path.
+   * 2 px lines. A closed one with a `radius` is a circle around `points[0]`. `dashed` draws an open one dashed, as a
+   * Path.
    */
-  lines: { points: Point[]; closed: boolean; fill?: boolean; radius?: number; dashed?: true }[]
+  lines: { points: Point[]; closed: boolean; radius?: number; dashed?: true }[]
   /** Dots whose `radius` is in screen pixels. `handle` is a draggable handle; `ring` an unfilled circle. */
   dots: { at: Point; radius: number; style: 'solid' | 'faint' | 'ring' | 'handle' }[]
   /** Grid calibration clicks, drawn as crosses in their own colour. */
@@ -107,8 +111,13 @@ export interface MapTool {
   doubleClick?(map: Point): void
   /** Right-click (no drag) or Backspace: takes back the last thing clicked out. Returns whether it did. */
   takeBack?(): boolean
-  /** A right-click (no drag) that took nothing back: opens the menu of what is under it. Returns whether it did. */
+  /**
+   * A right-click (no drag) that took nothing back: opens the menu of what is under it, or turns the Map Piece there.
+   * Returns whether it did.
+   */
   contextMenu?(input: PointerInput): boolean
+  /** The right button pressed while dragging: turns what is dragged. */
+  turnDragged?(): void
   /** Ctrl+Z: takes back the last step of what is being drawn instead of undoing in the Session. Returns whether it did. */
   undoDraft?(): boolean
   /** The mouse wheel over the Map. Returns true when the Tool used it, so the DM's view does not zoom. */
@@ -129,8 +138,13 @@ export interface MapTool {
   /** A new model arrived. */
   modelChanged?(): void
   preview(): Preview
-  /** An Effect Marker being moved or resized, so the marker layer draws it as it would be if released now. */
+  /**
+   * An Effect Marker being moved, resized or newly placed, so the marker layer draws it as it would be if released now:
+   * a new one as its placer.
+   */
   draggedMarker?(): InProgressEffectMarker | null
+  /** The Ruler being dragged, drawn instead of the model's. Null when none is. */
+  draggedRuler?(): RulerView | null
   /**
    * The Token being dragged or given a Path, and the route it would take if let go or finished now, from where it is,
    * so the movement readout can measure it (ADR-0026). Null when none is.

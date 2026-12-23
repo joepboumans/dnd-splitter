@@ -11,7 +11,6 @@ import { roundsUntil, wholeRounds } from './TurnDurationFields'
 
 const SIZE_LABEL = { sphere: 'Radius', cone: 'Length', line: 'Length', cube: 'Side' } as const
 const ORIGIN = { sphere: 'centre', cone: 'tip', line: 'start', cube: 'centre of one face' } as const
-const ROTATE_HINT = 'R / Shift+R rotates 15°'
 
 export function EffectMarkerBox({ marker: m, combat, docked, dispatch, onClose }: { marker: EffectMarkerView; combat: CombatView | null; docked: boolean; dispatch: Dispatch; onClose: () => void }) {
   const update = (changes: EffectMarkerChanges) => dispatch({ type: 'updateEffectMarker', markerId: m.id, changes })
@@ -42,11 +41,11 @@ export function EffectMarkerBox({ marker: m, combat, docked, dispatch, onClose }
         {m.kind === 'line' && <NumberField label="Width" suffix="ft" value={m.widthFt} step={5} min={5} onCommit={(widthFt) => update({ widthFt })} />}
         {m.kind !== 'sphere' && (
           <span className="row">
-            <button className="icon" title={`Rotate 45° left (${ROTATE_HINT})`} onClick={() => update({ rotation: m.rotation - 45 })}>
+            <button className="icon" title="Rotate 45° left" onClick={() => update({ rotation: m.rotation - 45 })}>
               <RotateCcw size={14} />
             </button>
             <NumberField label="" suffix="°" value={m.rotation} step={15} onCommit={(rotation) => update({ rotation })} />
-            <button className="icon" title={`Rotate 45° right (${ROTATE_HINT})`} onClick={() => update({ rotation: m.rotation + 45 })}>
+            <button className="icon" title="Rotate 45° right" onClick={() => update({ rotation: m.rotation + 45 })}>
               <RotateCw size={14} />
             </button>
           </span>

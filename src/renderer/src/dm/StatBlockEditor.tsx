@@ -1,5 +1,5 @@
 import { ImagePlus, Library, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FeaturePicker, SCALE_HINT } from './FeaturePicker'
 import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
 import { rescaleDraft, scalingSourceOfDraft } from '../../../core/featureTemplateDraft'
@@ -7,6 +7,7 @@ import { canScale, templateOf, type ScalingSource } from '../../../core/featureT
 import { blankDraft, draftFromStatBlock, statBlockFromDraft, type StatBlockDraft } from '../../../core/statBlockDraft'
 import type { LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { useDirty } from './dialogs'
 import { SIZE_NAMES } from './StatBlockView'
 import { prepareTokenImage } from './tokenImage'
 
@@ -62,7 +63,7 @@ export function StatBlockEditor({
   const [picked, setPicked] = useState<PickedImage | null>(null)
   const [started] = useState(draft)
   const dirty = picked !== null || JSON.stringify(draft) !== JSON.stringify(started)
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
+  useDirty(dirty, onDirtyChange)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   /** The section "Add from Library…" was opened from, or null. */

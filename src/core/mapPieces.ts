@@ -50,6 +50,11 @@ export function pieceToMap(p: Point, piece: PiecePlacement, grid: Calibration): 
   return { x: o.x + s * v.x, y: o.y + s * v.y }
 }
 
+/** The middle of the piece's image, in Map pixels. */
+export function pieceCentre(piece: PiecePlacement, size: ImageSize, grid: Calibration): Point {
+  return pieceToMap({ x: size.width / 2, y: size.height / 2 }, piece, grid)
+}
+
 /** Which pixel of the piece's image lies at a Map point (it may be outside the image). */
 export function mapToPiece(p: Point, piece: PiecePlacement, grid: Calibration): Point {
   const s = pieceScale(piece, grid)
@@ -77,6 +82,11 @@ export function placeCentredAt(piece: Omit<PiecePlacement, 'col' | 'row'>, size:
     col: Math.round((centre.x - s * v.x - grid.offsetX) / grid.pixelsPerSquare),
     row: Math.round((centre.y - s * v.y - grid.offsetY) / grid.pixelsPerSquare),
   }
+}
+
+/** Where the piece lies once turned to `rotation`, its middle kept in place as near as whole Squares allow. */
+export function turnedInPlace(piece: PiecePlacement, size: ImageSize, grid: Calibration, rotation: Rotation): Pick<PiecePlacement, 'col' | 'row' | 'rotation'> {
+  return { rotation, ...placeCentredAt({ calibration: piece.calibration, rotation }, size, grid, pieceCentre(piece, size, grid)) }
 }
 
 /**

@@ -1,7 +1,7 @@
 import { strFromU8, unzipSync, zipSync, strToU8 } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
-import type { InProgressEffectMarker, PlayerScreenModel } from './types'
+import type { EffectMarkerView, InProgressEffectMarker, PlayerScreenModel } from './types'
 import { fakeDd2vtt, fakeJpeg, fakePng, format11Files } from './testing'
 
 /** Sends, then returns what the Player Screen shows. */
@@ -807,13 +807,17 @@ describe('saving and loading a .dndsplit Project', () => {
     return { session, hall }
   }
 
+  /** A model as a reopened Project gives it: when its Effect Markers were placed is not kept, so they do not grow in again. */
+  const reopened = <M extends { effectMarkers: EffectMarkerView[] } | null>(model: M): M =>
+    model && { ...model, effectMarkers: model.effectMarkers.map(({ placedAt: _placedAt, ...m }) => m) }
+
   it('reopens a Project exactly as it was left, Reveal State included', () => {
     const { session } = preppedSession()
 
     const loaded = Session.load(session.save())
 
-    expect(playerSees(loaded)).toEqual(playerSees(session))
-    expect({ ...loaded.dmModel(), canUndo: false }).toEqual({ ...session.dmModel(), canUndo: false })
+    expect(playerSees(loaded)).toEqual(reopened(playerSees(session)))
+    expect({ ...loaded.dmModel(), canUndo: false }).toEqual({ ...reopened(session.dmModel()), canUndo: false })
     expect(loaded.dmModel().projectName).toBe('Sunken temple')
   })
 
@@ -832,7 +836,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(25)
+    expect(json.formatVersion).toBe(26)
     expect(Object.keys(files)).toContain(`map-images/${session.dmModel().map!.pieces[0].imageId}.png`)
   })
 
@@ -868,7 +872,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const loaded = Session.load(session.save())
 
-    expect(loaded.playerModel()).toEqual(sent)
+    expect(loaded.playerModel()).toEqual(reopened(sent))
     expect(loaded.dmModel().unsent).toEqual(session.dmModel().unsent)
     expect(loaded.dmModel().unsent).toMatchObject({ count: 3, areaIds: [hall], playerViewport: true, gridOverlay: true })
   })

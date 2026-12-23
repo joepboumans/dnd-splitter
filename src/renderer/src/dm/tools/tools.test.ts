@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { AreaEffect } from '../../../../core/areaEffects'
 import { effectMarkerView } from '../../../../core/effectMarkers'
 import type { StatBlock } from '../../../../core/library'
-import type { AreaView, Command, DmScreenModel, EffectMarkerView, MapPieceView, Point, TokenView } from '../../../../core/types'
+import type { AreaView, Command, DmScreenModel, EffectMarkerView, MapPieceView, Point, RulerView, TokenView } from '../../../../core/types'
 import type { PlacingEffect } from '../placeEffect'
-import { emptySelection, type Selection } from '../selectTool'
+import { emptySelection, selectRuler, type Selection } from '../selectTool'
 import type { MapViewCallbacks, Placing, PointerInput, ToolContext } from './context'
 import { createTool } from './index'
 import type { Tool } from './rail'
@@ -45,7 +45,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
 }
 
 /** A Tool with a fake context that records the commands it dispatches and the callbacks it makes. */
-function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing; placingEffect?: PlacingEffect; fogBrushFt?: number } = {}) {
+function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing; placingEffect?: PlacingEffect; fogBrushFt?: number; waitFor?: Promise<void> } = {}) {
   const sent: Command[] = []
   const calls: [string, ...unknown[]][] = []
   const callbacks = new Proxy({} as MapViewCallbacks, {
@@ -60,6 +60,7 @@ function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel;
     fogBrushFt: () => opts.fogBrushFt ?? 5,
     dispatch: async (command) => {
       sent.push(command)
+      await opts.waitFor
       return { ok: true, result: command.type === 'addEffectMarker' ? { createdId: 'marker-9' } : {} }
     },
     callbacks,
@@ -502,7 +503,7 @@ describe('Place Area', () => {
     tool.click!(at(310, 290))
     await settle()
 
-    const shape = { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20, rotation: 0, colour: '#e8452c', label: 'Fireball' }
+    const shape = { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20, rotation: 0, colour: '#e8452c', label: 'Fireball', damageType: 'fire' }
     expect(sent).toEqual([
       // Its duration only counts once it is placed.
       { type: 'showInProgressEffectMarker', inProgress: { marker: shape } },
@@ -518,6 +519,20 @@ describe('Place Area', () => {
     expect(sent).toEqual([
       { type: 'showInProgressEffectMarker', inProgress: { marker: expect.objectContaining({ kind: 'cone', origin: { x: 125, y: 150 }, offGrid: true, rotation: 90 }) } },
     ])
+  })
+
+  it('ignores the mouse once clicked, so no second placer shows and a double-click places one marker', async () => {
+    const { tool, sent } = setUp('area', { model: withCaster(), placingEffect: { effect: fireball, casterTokenId: 'token-1' } })
+    tool.move(at(300, 300))
+    expect(tool.draggedMarker!()).toMatchObject({ marker: { kind: 'sphere', origin: { x: 300, y: 300 } } })
+    tool.click!(at(300, 300))
+    tool.move(at(400, 300))
+    tool.click!(at(400, 300))
+    expect(tool.draggedMarker!()).toBeNull()
+    await settle()
+    tool.move(at(500, 300))
+
+    expect(sent.map((c) => c.type)).toEqual(['showInProgressEffectMarker', 'addEffectMarker'])
   })
 
   it('stops showing players the marker on Esc, and lets the DM pan by dragging', () => {
@@ -685,6 +700,68 @@ describe('Map Pieces', () => {
     expect(tool.press(at(1200, 900))).toBe(false)
     expect(calls).toEqual([])
   })
+
+  it('a right-click turns the front Map Piece under the pointer 90° clockwise and selects it', async () => {
+    const { tool, sent, calls } = setUp('pieces', { model: withPieces })
+    expect(tool.contextMenu!(at(1100, 100))).toBe(true)
+    await settle()
+    expect(calls).toEqual([['onMapPieceSelect', 'tower']])
+    expect(sent).toEqual([{ type: 'turnMapPiece', mapPieceId: 'tower', rotation: 90 }])
+  })
+
+  it('a right-click outside every Map Piece turns nothing', () => {
+    const { tool, sent, calls } = setUp('pieces', { model: withPieces })
+    expect(tool.contextMenu!(at(1200, 900))).toBe(false)
+    expect(sent).toEqual([])
+    expect(calls).toEqual([])
+  })
+
+  it('a right-click during a drag turns the preview at once; the release moves and turns in one command', async () => {
+    const { tool, sent } = setUp('pieces', { model: withPieces })
+    tool.press(at(1100, 100))
+    tool.move(at(1200, 100))
+    tool.turnDragged!()
+    expect(sent).toEqual([])
+    // The 8 × 12 Square tower turned about its middle (1200, 300) is 12 × 8, then 2 Squares to the right.
+    expect(tool.preview().lines).toEqual([
+      { points: [{ x: 1000, y: 100 }, { x: 1600, y: 100 }, { x: 1600, y: 500 }, { x: 1000, y: 500 }], closed: true },
+    ])
+    expect(tool.preview().label?.text).toBe('90°')
+
+    tool.move(at(1250, 100))
+    tool.release(at(1250, 100))
+    await settle()
+    // Turned 90°, the image's top-left corner is the top-right one on the Map: 1650, 100.
+    expect(sent).toEqual([{ type: 'moveMapPiece', mapPieceId: 'tower', col: 33, row: 2, rotation: 90 }])
+  })
+
+  it('a right-click before the pressed Map Piece has moved still turns it on release', async () => {
+    const { tool, sent } = setUp('pieces', { model: withPieces })
+    tool.press(at(1100, 100))
+    tool.turnDragged!()
+    tool.release(at(1100, 100))
+    await settle()
+    expect(sent).toEqual([{ type: 'moveMapPiece', mapPieceId: 'tower', col: 30, row: 2, rotation: 90 }])
+  })
+
+  it('four turns in one drag put the Map Piece back as it was', () => {
+    const { tool, sent } = setUp('pieces', { model: withPieces })
+    tool.press(at(1100, 100))
+    for (let i = 0; i < 4; i++) tool.turnDragged!()
+    tool.release(at(1100, 100))
+    expect(sent).toEqual([])
+  })
+
+  it('Escape during a drag drops the move and the turn', () => {
+    const { tool, sent } = setUp('pieces', { model: withPieces })
+    tool.press(at(1100, 100))
+    tool.move(at(1200, 100))
+    tool.turnDragged!()
+    tool.cancel()
+    expect(tool.preview().lines).toEqual([])
+    tool.release(at(1200, 100))
+    expect(sent).toEqual([])
+  })
 })
 
 describe('Path', () => {
@@ -777,5 +854,167 @@ describe('Select: the Token being dragged', () => {
     expect(tool.movingToken!()).toBeNull()
     tool.move(at(330, 225))
     expect(tool.movingToken!()).toEqual({ tokenId: 'token-1', points: [{ x: 125, y: 125 }, { x: 325, y: 225 }] })
+  })
+})
+
+describe('Ruler', () => {
+  /** A Ruler from the Square at (100, 100) to the one 3 Squares right of it: 15 ft. */
+  const ruler: RulerView = { a: { x: 125, y: 125 }, b: { x: 275, y: 125 }, feet: 15 }
+  const measured = (over: Partial<DmScreenModel> = {}) => model({ ruler, effectMarkers: [], ...over })
+  const set = (a: RulerView['a'], b: RulerView['b'], dragging?: true) => ({ type: 'setRuler', mapId: 'map-1', ruler: { a, b }, ...(dragging ? { dragging } : {}) })
+
+  it('drags from Square to Square, players watching each change, then is done with the Ruler selected', async () => {
+    const { tool, sent, calls } = setUp('ruler')
+    expect(tool.press(at(115, 135))).toBe(true)
+    tool.move(at(215, 135))
+    expect(tool.draggedRuler!()).toEqual({ a: { x: 125, y: 125 }, b: { x: 225, y: 125 }, feet: 10 })
+    await settle()
+    tool.move(at(230, 130)) // the same Square centre: nothing new to send
+    await settle()
+    tool.move(at(230, 230))
+    await settle()
+    tool.release(at(230, 230))
+    expect(calls).toEqual([])
+    await settle()
+    expect(sent).toEqual([set({ x: 125, y: 125 }, { x: 225, y: 125 }, true), set({ x: 125, y: 125 }, { x: 225, y: 225 }, true), set({ x: 125, y: 125 }, { x: 225, y: 225 })])
+    expect(calls).toEqual([['onRulerPlaced']])
+  })
+
+  it('snaps to a corner and an edge midpoint too', () => {
+    const { tool } = setUp('ruler')
+    tool.press(at(103, 98))
+    tool.move(at(222, 153))
+    expect(tool.draggedRuler!()).toEqual({ a: { x: 100, y: 100 }, b: { x: 225, y: 150 }, feet: 15 })
+  })
+
+  it('measures Off-Grid while Shift is held', async () => {
+    const { tool, sent } = setUp('ruler')
+    tool.press(at(110, 140, true))
+    tool.move(at(233, 140, true))
+    tool.release(at(233, 140, true))
+    await settle()
+    expect(sent[sent.length - 1]).toEqual(set({ x: 110, y: 140, offGrid: true }, { x: 233, y: 140, offGrid: true }))
+  })
+
+  it('places nothing on a click, or a drag that ends at the point it started at, and leaves the Ruler there is', async () => {
+    const { tool, sent, calls } = setUp('ruler', { model: measured() })
+    tool.press(at(510, 510))
+    tool.move(at(512, 511))
+    tool.release(at(512, 511))
+    expect(sent).toEqual([])
+    tool.press(at(510, 510))
+    tool.move(at(610, 510))
+    tool.move(at(505, 511))
+    expect(tool.draggedRuler!()).toBeNull()
+    tool.release(at(505, 511))
+    await settle()
+    expect(sent[sent.length - 1]).toEqual(set(ruler.a, ruler.b))
+    expect(calls).toEqual([])
+  })
+
+  it('sends one update at a time while dragging, the latest one next, and none after Esc', async () => {
+    let answer = () => {}
+    const waitFor = new Promise<void>((resolve) => (answer = resolve))
+    const { tool, sent } = setUp('ruler', { waitFor })
+    tool.press(at(125, 125))
+    for (const x of [225, 275, 325]) tool.move(at(x, 125))
+    expect(sent).toEqual([set({ x: 125, y: 125 }, { x: 225, y: 125 }, true)])
+    tool.cancel()
+    answer()
+    await settle()
+    expect(sent.slice(1)).toEqual([{ type: 'clearRuler' }])
+    tool.move(at(425, 125))
+    tool.release(at(425, 125))
+    await settle()
+    expect(sent).toHaveLength(2)
+  })
+
+  it('Esc mid-drag puts back the Ruler there was', async () => {
+    const { tool, sent } = setUp('select', { model: measured(), selection: selectRuler() })
+    tool.press(at(275, 125))
+    tool.move(at(375, 125))
+    await settle()
+    tool.cancel()
+    expect(sent[1]).toEqual(set(ruler.a, ruler.b))
+    expect(tool.busy()).toBe(false)
+  })
+
+  it('stops, and puts nothing back, once another Map opens mid-drag', async () => {
+    const opts = { model: measured(), selection: selectRuler() }
+    const { tool, sent } = setUp('select', opts)
+    tool.press(at(275, 125))
+    tool.move(at(375, 125))
+    await settle()
+    opts.model = model({ map: { ...model().map, id: 'map-2' }, ruler: null })
+    tool.modelChanged!()
+    tool.move(at(425, 125))
+    tool.release(at(425, 125))
+    await settle()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('Select: the selected one is dragged by either end, which snaps, or with Shift goes anywhere', async () => {
+    const { tool, sent, calls } = setUp('select', { model: measured(), selection: selectRuler() })
+    expect(tool.preview().dots.map((d) => [d.at, d.style])).toEqual([[ruler.a, 'handle'], [ruler.b, 'handle']])
+    tool.press(at(277, 125))
+    tool.move(at(277, 235))
+    expect(tool.preview().dots[1].at).toEqual({ x: 275, y: 225 })
+    tool.release(at(277, 235))
+    await settle()
+    expect(sent[sent.length - 1]).toEqual(set(ruler.a, { x: 275, y: 225 }))
+    tool.press(at(125, 125))
+    tool.move(at(140, 60, true))
+    tool.release(at(140, 60, true))
+    await settle()
+    expect(sent[sent.length - 1]).toEqual(set({ x: 140, y: 60, offGrid: true }, ruler.b))
+    expect(calls).toEqual([])
+  })
+
+  it('Select: a click on its line selects it, and dragging the line moves the whole Ruler in half Squares', async () => {
+    const { tool, sent, calls } = setUp('select', { model: measured() })
+    expect(tool.preview().dots).toEqual([])
+    expect(tool.press(at(200, 130))).toBe(true)
+    tool.release(at(200, 130))
+    expect(calls).toEqual([['onRulerSelect']])
+    expect(sent).toEqual([])
+    tool.press(at(200, 130))
+    tool.move(at(228, 185))
+    expect(tool.draggedRuler!()!.feet).toBe(15)
+    tool.release(at(228, 185))
+    await settle()
+    expect(sent[sent.length - 1]).toEqual(set({ x: 150, y: 175 }, { x: 300, y: 175 }))
+    tool.press(at(200, 130))
+    tool.move(at(210, 130, true))
+    tool.release(at(210, 130, true))
+    await settle()
+    expect(sent[sent.length - 1]).toEqual(set({ x: 135, y: 125, offGrid: true }, { x: 285, y: 125, offGrid: true }))
+  })
+
+  it('Select: a Token wins over the Ruler, which wins over an Effect Marker and an Area', async () => {
+    const crowd = measured({ tokens: [token('token-1', { x: 125, y: 125 })], effectMarkers: [marker('marker-1', { x: 200, y: 125 })] })
+    const { tool, calls, sent } = setUp('select', { model: crowd })
+    tool.press(at(125, 125))
+    tool.release(at(125, 125))
+    tool.press(at(200, 125))
+    tool.release(at(200, 125))
+    expect(calls).toEqual([['onTokenSelect', 'token-1'], ['onRulerSelect']])
+
+    // Selected, its end over the Token is still a handle to drag, but a click there picks the Token.
+    const again = setUp('select', { model: crowd, selection: selectRuler() })
+    again.tool.press(at(125, 125))
+    again.tool.release(at(125, 125))
+    expect(again.calls).toEqual([['onTokenSelect', 'token-1']])
+    again.tool.press(at(125, 125))
+    again.tool.move(at(125, 225))
+    again.tool.release(at(125, 225))
+    await settle()
+    expect(again.sent[again.sent.length - 1]).toEqual(set({ x: 125, y: 225 }, ruler.b))
+    expect(sent).toEqual([])
+  })
+
+  it('Select: a double-click on it does not reveal the Area under it', () => {
+    const { tool, calls } = setUp('select', { model: measured({ ruler: { a: { x: 525, y: 525 }, b: { x: 675, y: 525 }, feet: 15 } }) })
+    tool.doubleClick!({ x: 600, y: 525 })
+    expect(calls).toEqual([])
   })
 })
