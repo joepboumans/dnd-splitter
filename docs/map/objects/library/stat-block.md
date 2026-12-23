@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-21 fe485e2
+status: verified: 2026-12-23 bcde957
 title: Stat Block
 entity: src/core/library.ts
 description: "A creature's numbers and Features; Tokens are placed from one."
@@ -31,8 +31,8 @@ missing `source` (ADR-0020, ADR-0023).
 - Image: downloaded, shrunk to 512 px WebP into `images/` (ADR-0012).
 - Editor draft: `src/core/statBlockDraft.ts`.
 
-Citations: `src/core/library.ts:24`, `:34`, `:50`, `:377`, `:554`, `:606`, `:681`, `:686`, `:705`, `:914`;
-`src/core/session/state.ts:67`; `src/main/libraryStore.ts:142`, `:160`.
+Citations: `src/core/library.ts:25`, `:35`, `:51`, `:382`, `:559`, `:611`, `:686`, `:691`, `:710`, `:919`;
+`src/core/session/state.ts:73`; `src/main/libraryStore.ts:154`, `:172`.
 
 ## Connected to
 

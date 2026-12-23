@@ -93,6 +93,8 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
     sheet…** in its detail window, or press **PC from sheet…** under Add PC to make a PC from the PDF. The detail window
     then shows the PC's Character Sheet: stats, saves, skills, attacks, features and spells. The Project keeps this
     copy, so it works without the PDF. When the PDF changed since, the window says so; **Re-import** reads it again.
+    A PDF on another computer is not checked for changes: the window says that too, and Re-import asks for the file.
+    A PC made from a sheet during Combat joins it, with the cursor in its initiative box.
     Players never see it.
 
 **Enter** Sends, the same as the Send button, unless you are typing in a field or a dialog is open. While you draw a

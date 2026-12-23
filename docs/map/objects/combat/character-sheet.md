@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-23 f7b2c6e
+status: verified: 2026-12-23 bcde957
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features and spells, imported from an MPMB PDF for the DM to read (#277)."
@@ -25,13 +25,18 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - `CharacterSheet`: `data` (header, abilities, skills, attacks, features, feats, limited features, spells), `sheetVersion`,
   `unreadFields`, `pdfPath`, `importedAt`. `null` in it means blank or unread.
 - Command `importCharacterSheet` (`pcId`, or null for a new PC named by `characterName`): replaces the sheet, one undo step.
-- `importSheetFile`, `sheetChanged` (modified time after `importedAt`; false when the PDF is gone), `storedPdfPath`.
+  A PC made this way joins a running [Combat](combat-and-combatant.md), as Add PC does (`addPc`), and App puts the cursor
+  in its initiative box.
+- `importSheetFile`, `storedPdfPath`, `sheetChanged` (`SheetChange`: `changed`, `no-change-seen`, also when the PDF is
+  gone, or `not-followed`, which the Detail window tells the DM).
+- `readSpells`: `known`, or `canPrepare` for a prepared caster; what a full class list only prints for others is left out.
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:113`, `:120`, `:133`; `src/core/types.ts:155`; `src/core/session/combat.ts:274`;
-`src/core/session/index.ts:593`; `src/main/characterSheetFiles.ts:14`, `:36`, `:42`, `:50`;
-`src/main/characterSheetReader.ts:23`; `src/main/index.ts:378`, `:945`.
+Citations: `src/core/characterSheet.ts:124`, `:127`, `:132`, `:140`; `src/core/types.ts:155`;
+`src/core/session/combat.ts:274`, `:713`; `src/core/session/index.ts:593`; `src/main/characterSheetFiles.ts:14`, `:36`,
+`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`; `src/main/characterSheetSpells.ts:42`, `:64`;
+`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:497`; `src/renderer/src/dm/DetailWindow.tsx:187`.
 
 ## Connected to
 
@@ -42,11 +47,20 @@ Citations: `src/core/characterSheet.ts:113`, `:120`, `:133`; `src/core/types.ts:
 
 ## If you change this
 
-- **Hits:** `storedCharacterSheet` (a new field must be read there or loading drops it), `FORMAT_VERSION`,
-  `src/main/characterSheetReader.ts` and `characterSheetSpells.ts`, `src/renderer/src/dm/CharacterSheetView.tsx`,
-  `src/core/characterSheetSession.test.ts`, `src/main/characterSheetReader.test.ts`, `src/main/characterSheetFiles.test.ts`,
-  `e2e/characterSheet.spec.ts`.
-- **Does not hit:** the Player Screen, the Turn Order Strip, [Combat](combat-and-combatant.md) or the Library.
+- **Hits, what a sheet holds:** `storedCharacterSheet` (a new field must be read there or loading drops it),
+  `FORMAT_VERSION` and `MIGRATIONS` in `src/core/projectFile.ts`, `src/main/characterSheetReader.ts`,
+  `characterSheetSpells.ts` and `pdfFields.ts`, `src/renderer/src/dm/CharacterSheetView.tsx` and `styles.css`.
+- **Hits, how it is imported:** `importCharacterSheet` in `src/core/types.ts` (with `MAIN_ONLY_COMMANDS`),
+  `COMMAND_TRAITS` and `load` in `src/core/session/index.ts`, `Pc` in `src/core/session/state.ts`,
+  `src/core/session/combat.ts`, `src/main/characterSheetFiles.ts`, `registerCharacterSheetIpc` in `src/main/index.ts`,
+  `src/shared/api.ts`, `src/preload/index.ts`, `docs/architecture/README.md`.
+- **Hits, where the DM does it:** `PcCharacterSheet` in `src/renderer/src/dm/DetailWindow.tsx`, `PcFromSheet` in
+  `CombatTracker.tsx`, `importSheet` and the help overlay's list in `App.tsx`, `README.md`.
+- **Hits, tests:** `src/main/characterSheetFixtures.ts`, `src/core/characterSheetSession.test.ts`,
+  `src/main/characterSheetReader.test.ts`, `src/main/characterSheetFiles.test.ts`, `e2e/characterSheet.spec.ts`; a change
+  to `PcView.sheet` also hits `combatTrackerRules.test.ts` and `trackerGroups.test.ts`.
+- **Does not hit:** what players see (a PC on the Turn Order Strip is still a name and a colour), the turn order's rules, or
+  the Library.
 
 ## Surfaces
 

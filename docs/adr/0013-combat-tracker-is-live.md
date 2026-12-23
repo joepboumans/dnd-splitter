@@ -16,6 +16,8 @@ _Amended by [#269](https://github.com/joepboumans/dnd-splitter/issues/269): a mo
 
 _Amended by [#192](https://github.com/joepboumans/dnd-splitter/issues/192): a Concentrating Combatant's Token shows the Concentration ring on both screens ("Token marks" below)._
 
+_Amended by [#277](https://github.com/joepboumans/dnd-splitter/issues/277): a PC is a name and, if the DM imports one, a Character Sheet that only the DM sees; players still track their own HP ("Combatants" below)._
+
 The combat tracker lives in the DM Screen's right panel while combat is active, and every tracker change reaches the
 Player Screen at once, without Send: the Turn Order Strip, whose turn it is, Health Descriptions, Conditions and Effect
 Markers placed from a Stat Block. Combat moves fast and players watch the strip to know when they're up, so a Send after

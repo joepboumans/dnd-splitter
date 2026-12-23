@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-22 3b2d4e4
+status: verified: 2026-12-23 bcde957
 title: Dispatch
 description: "A Command from the DM Screen through Session to both screens, then autosave."
 consumes: [../objects/project/session.md]
@@ -26,17 +26,17 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 
 ## Steps
 
-1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:345`).
+1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:357`).
 2. Main refuses a Send while the Player Screen is hidden, and `MAIN_ONLY_COMMANDS` always: main sends those itself
-   (`src/main/index.ts:378`, `src/core/types.ts:155`).
+   (`src/main/index.ts:378`, `:379`, `src/core/types.ts:155`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
-   of `prep` before, restored on a throw (`src/core/session/index.ts:392`, `:409`, `:122`).
+   of `prep` before, restored on a throw (`src/core/session/index.ts:394`, `:411`, `:123`, `:424`, `:432`).
 4. `apply` switches on the type, handing area Commands to `src/core/session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,
-   `handouts.ts` (`src/core/session/index.ts:833`).
-5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:400`–`:404`).
+   `handouts.ts` (`src/core/session/index.ts:841`).
+5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:402`–`:406`).
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
-   `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:380`–`:382`, `:112`, `:162`).
-7. Renderers redraw from `dm:model` / `player:model` (`src/renderer/src/dm/App.tsx:573`).
+   `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:383`–`:385`, `:114`, `:164`).
+7. Renderers redraw from `dm:model` / `player:model` (`src/renderer/src/dm/App.tsx:587`).
 
 ## If you change this
 

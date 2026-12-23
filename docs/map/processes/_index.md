@@ -3,7 +3,7 @@
 
 - [App update](app-update.md) - Checks GitHub Releases at start, downloads in the background, installs on quit or Restart now. (verified: 2026-12-21 adeeda0)
 - [Combat turn](combat-turn.md) - Next and Previous turn: refresh, movement, and durations ending or coming back. (verified: 2026-12-21 adeeda0)
-- [Dispatch](dispatch.md) - A Command from the DM Screen through Session to both screens, then autosave. (verified: 2026-12-22 3b2d4e4)
+- [Dispatch](dispatch.md) - A Command from the DM Screen through Session to both screens, then autosave. (verified: 2026-12-23 bcde957)
 - [Library import](library-import.md) - Stat Blocks and Spells into the Library: from files, from Open5e, and from an opened Project. (verified: 2026-12-21 adeeda0)
 - [Notes watch and move](notes-watch-and-move.md) - Open Notes follow edits on disk; moving a Note rewrites links and moves its pins. (verified: 2026-12-21 adeeda0)
 - [Player Display placement](player-display-placement.md) - Where the Player Screen opens, and keeping Table Scale in step with the display. (verified: 2026-12-21 adeeda0)
