@@ -232,6 +232,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .tour-bubble p { color: var(--muted); }
 .tour-skip { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; background: var(--backdrop); display: flex; align-items: center; justify-content: center; }
+.modal-backdrop.aside { top: auto; bottom: 16px; z-index: 90; background: none; pointer-events: none; }
+.modal-backdrop.aside .modal { pointer-events: auto; box-shadow: 0 6px 24px var(--shadow); }
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; max-width: 480px; }
 .modal h2 { margin-top: 0; font-size: 18px; }
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
@@ -603,6 +605,8 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .modal.notion-import .modal-body > * { margin: 0; }
 .modal.notion-import ol { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
 .modal.notion-import p { overflow-wrap: anywhere; }
+.notion-progress { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.notion-progress progress { width: 100%; }
 
 /* The search (Ctrl+Space, #330): floats in the middle of the DM Screen, under the modals (100). */
 .note-search-backdrop { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-start; justify-content: center; padding-top: 18vh; }

@@ -317,6 +317,8 @@ export interface DndSplitterApi {
    * of the Notes folder, as Notes. Null when the DM cancels; writes nothing when it fails.
    */
   importNotion(): Promise<NotesResponse<NotionImportSummary | null>>
+  /** How far the running Notion import is, from 0 to 1; the first comes once the DM has picked the zip (#372). */
+  onNotionProgress(listener: (fraction: number) => void): () => void
   /** Opens a file in the Notes folder in the computer's default app, for a link to something neither a Note nor an image (#326). */
   openNoteFile(path: string): Promise<NotesResponse>
   /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
@@ -406,6 +408,7 @@ export const IPC = {
   addNoteFile: 'notes:add-file',
   pickNoteFiles: 'notes:pick-files',
   importNotion: 'notes:import-notion',
+  notionProgress: 'notes:notion-progress',
   openNoteFile: 'notes:open-file',
   moveNote: 'notes:move',
   trashNote: 'notes:trash',

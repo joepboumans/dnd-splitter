@@ -6,7 +6,6 @@ import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
 import { useCloseOutside } from './MoveToMap'
-import { NotionImportDialog } from './NotionImportDialog'
 import { dirOf, dropFolder, joinPath, movedInto, nameOf, pushUndo, shownName, type UndoStep } from './noteFiles'
 
 const depthOf = (path: string) => path.split('/').length - 1
@@ -99,7 +98,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
  * named in place, drag and drop onto folders (files from the computer too, #326), Move to…, F2 and Del, and Undo (Ctrl+Z in the tree) for create, rename,
  * move and delete. Delete moves to `.trash` in the Notes folder, after asking.
  */
-export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, ask, onError, refresh, filesAdded, beforeMove, afterMove }: {
+export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, onImportNotion, ask, onError, refresh, filesAdded, beforeMove, afterMove }: {
   /** The Project's Notes folder, for its name. */
   folder: string | null
   entries: NoteEntry[] | null
@@ -112,6 +111,8 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   onOpen: (path: string) => Promise<boolean>
   onSearch: () => void
   onChooseFolder: () => void
+  /** Opens the import box of Import from Notion…. */
+  onImportNotion: () => void
   ask: Ask
   onError: (message: string) => void
   /** Lists the Notes folder again. */
@@ -135,7 +136,6 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   }
   const [menu, setMenu] = useState<{ x: number; y: number; path: string | null } | null>(null)
   const [moving, setMoving] = useState<string | null>(null)
-  const [importingNotion, setImportingNotion] = useState(false)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const dragged = useRef<string | null>(null)
   const [undos, setUndos] = useState<UndoStep[]>([])
@@ -450,7 +450,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           onClose={() => setMenu(null)}
           onNew={(kind) => startNew(kind, folderFor(menu.path))}
           onAddFiles={() => void pickInto(folderFor(menu.path))}
-          onImportNotion={() => setImportingNotion(true)}
+          onImportNotion={onImportNotion}
           onRename={() => menu.path && setNaming({ kind: 'rename', path: menu.path })}
           onFixName={() => {
             if (!menu.path) return
@@ -461,7 +461,6 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           onDelete={() => menu.path && void remove(menu.path, `Deleted ${shownName(menu.path)}`)}
         />
       )}
-      {importingNotion && <NotionImportDialog onImported={() => void refresh()} onClose={() => setImportingNotion(false)} />}
       {moving && (
         <MovePicker
           path={moving}
