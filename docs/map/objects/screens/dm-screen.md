@@ -29,6 +29,8 @@ as Session so they match what is stored. No top bar (ADR-0033): tools sit on the
   and picking them asks first when the drawer it closes has unsaved edits (`showRightPanel`).
 - Esc closes an open menu or pop-over and nothing else (`useEscape`); then `src/renderer/src/dm/escape.ts` says what it does,
   and with focus in a drawer it closes the drawer. Every way to leave a drawer asks through `leaveDrawer`.
+- When a panel changes the Map's column, `MapView` (`onHostResize`, `stableView.ts`) fits the Map again until the DM
+  pans or zooms; then the view keeps its place in the column. A drag on the Map is finished first (#216).
 - Theme applied from settings (`applyTheme`).
 
 Citations: `src/renderer/src/dm/App.tsx:283`, `:286`, `:573`, `:891`; `src/renderer/src/dm/tools/rail.ts:37`;

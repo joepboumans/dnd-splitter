@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapFit, showPlayerScreen, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
+import { browserWindowShowing, mapPoint, showPlayerScreen, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
 import { dmPixel, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -9,8 +9,8 @@ const isBlue = (rgb: number[]) => rgb.every((v, i) => Math.abs(v - BLUE[i]) <= 3
 /**
  * A 700 x 700 Map of 70 px Squares, revealed where `revealed` says, with a 20 ft Fireball centred on the first Goblin
  * (or (350, 350) with none) and
- * Large blue Goblins placed Off-Grid at `goblins`, in that order (so the last is top-most). Returns the Map's page
- * points, measured before the Combat Tracker opens beside the Map (the Map stays where it is on the page).
+ * Large blue Goblins placed Off-Grid at `goblins`, in that order (so the last is top-most). Returns where a
+ * Map point is on the page now: the Map is fitted again as the Combat Tracker or the detail window opens beside it.
  */
 async function crowd(app: Parameters<Parameters<typeof withApp>[0]>[0], dm: Page, goblins: { x: number; y: number }[], revealed = { from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }) {
   const dmWindow = await browserWindowShowing(app, 'dm.html')
@@ -29,7 +29,6 @@ async function crowd(app: Parameters<Parameters<typeof withApp>[0]>[0], dm: Page
     { bytes: png, revealed },
   )
   await dm.waitForTimeout(300)
-  const { onPage } = await mapFit(dm)
   await dm.evaluate(async (goblins) => {
     const api = window.dndSplitter
     await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: goblins[0] ?? { x: 350, y: 350 }, sizeFt: 20, colour: '#ff7a1a', label: 'Fireball' } })
@@ -37,7 +36,7 @@ async function crowd(app: Parameters<Parameters<typeof withApp>[0]>[0], dm: Page
     for (const at of goblins) await api.dispatch({ type: 'addToken', statBlock: goblin, at, offGrid: true })
   }, goblins)
   if (goblins.length > 0) await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeVisible()
-  return onPage
+  return (x: number, y: number) => mapPoint(dm, x, y)
 }
 
 test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt+click reaches the Effect Marker; Tokens are drawn above it', () =>
@@ -47,7 +46,7 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
     const detail = dm.getByRole('region', { name: 'Detail window' })
     const picker = dm.getByRole('listbox', { name: 'Stack picker' })
     const click = async (x: number, y: number, alt = false) => {
-      const p = onPage(x, y)
+      const p = await onPage(x, y)
       await dm.mouse.move(p.x, p.y)
       if (alt) await dm.keyboard.down('Alt')
       await dm.mouse.down()
@@ -77,8 +76,8 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
 
     // A drag on the same spot moves the top-most Token, Goblin 2, two Squares right.
-    const from = onPage(530, 350)
-    const to = onPage(670, 350)
+    const from = await onPage(530, 350)
+    const to = await onPage(670, 350)
     await dm.mouse.move(from.x, from.y)
     await dm.mouse.down()
     await dm.mouse.move(to.x, to.y, { steps: 6 })
@@ -96,7 +95,7 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
 
     // Goblin 1 is drawn above the Fireball: below its label it shows its own blue, not tinted by the marker.
     await dm.keyboard.press('Escape')
-    await expect.poll(async () => isBlue(await dmPixel(dm, onPage(520, 350 + 52)))).toBe(true)
+    await expect.poll(async () => isBlue(await dmPixel(dm, await onPage(520, 350 + 52)))).toBe(true)
   }))
 
 test('drawing a Sphere returns to Select with it selected; with Alt held at release the Sphere tool stays', () =>
@@ -106,14 +105,14 @@ test('drawing a Sphere returns to Select with it selected; with Alt held at rele
     const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
 
     await pickEffectMarkerTool(dm, 'Sphere')
-    const a = onPage(140, 140)
+    const a = await onPage(140, 140)
     await dm.mouse.click(a.x, a.y)
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
     await expect(selected).toBeVisible()
 
     await pickEffectMarkerTool(dm, 'Sphere')
-    const b = onPage(560, 560)
-    const c = onPage(560 + 140, 560)
+    const b = await onPage(560, 560)
+    const c = await onPage(560 + 140, 560)
     await dm.mouse.move(b.x, b.y)
     await dm.mouse.down()
     await dm.mouse.move(c.x, c.y, { steps: 4 })

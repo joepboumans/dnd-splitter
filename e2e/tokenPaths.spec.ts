@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mapFit, mapFollowed, openNarrowCombatTracker, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { mapPoint, openNarrowCombatTracker, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map with 70 px Squares, a revealed Area over all of it and a Goblin Token centred at (245, 245). */
@@ -16,22 +16,23 @@ async function mapWithGoblin(dm: Page) {
     await api.dispatch({ type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }, at: { x: 245, y: 245 } })
   }, png)
   await showPlayerScreen(dm)
-  return mapFit(dm)
 }
 
 test('a Path planned for a Goblin shows its feet, and on Send players see the Goblin travel it', () =>
   withApp(async (app, dm) => {
-    const { onPage } = await mapWithGoblin(dm)
+    await mapWithGoblin(dm)
     const player = await windowFor(app, 'player.html')
     const send = dm.getByRole('button', { name: /^Send/ })
     await send.click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens[0]?.centre ?? null)).toEqual({ x: 245, y: 245 })
 
     // Select the Goblin, then the Path tool.
-    const click = (x: number, y: number) => dm.mouse.click(onPage(x, y).x, onPage(x, y).y)
+    const click = async (x: number, y: number) => {
+      const at = await mapPoint(dm, x, y)
+      await dm.mouse.click(at.x, at.y)
+    }
     await click(245, 245)
     await expect(dm.getByRole('region', { name: 'Detail window' })).toContainText('Goblin 1')
-    await mapFollowed(dm)
     await dm.keyboard.press('w')
     await expect(dm.getByRole('button', { name: 'Path' })).toHaveAttribute('aria-pressed', 'true')
 

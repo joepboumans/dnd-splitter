@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { mapFit, mapPoint, openNarrowCombatTracker, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('a Token placed from the Library in a hidden Area reaches the Player Screen only after reveal and Send', () =>
@@ -82,8 +82,12 @@ test('a Token placed from a new Stat Block keeps its copy when the Stat Block is
     // Place a Token from it.
     await library.getByRole('searchbox', { name: 'Search the Library' }).fill('troll')
     await library.getByRole('button', { name: 'Place Cave Troll', exact: true }).click()
-    const { onPage } = await mapFit(dm)
-    await dm.mouse.click(onPage(210, 210).x, onPage(210, 210).y)
+    /** Where the DM sees the Map point now: placing or selecting a Token narrows the Map's column. */
+    const clickMap = async (x: number, y: number) => {
+      const at = await mapPoint(dm, x, y)
+      await dm.mouse.click(at.x, at.y)
+    }
+    await clickMap(210, 210)
     await dm.keyboard.press('Escape')
     const tokens = tracker.getByRole('list', { name: 'Tokens and PCs' })
     const row = (name: string) => tokens.getByRole('listitem', { name, exact: true })
@@ -96,7 +100,7 @@ test('a Token placed from a new Stat Block keeps its copy when the Stat Block is
     await edit.getByRole('button', { name: 'Save' }).click()
     await expect(library.getByLabel('Cave Troll Stat Block')).toContainText('Hit Points100')
     await library.getByRole('button', { name: 'Place Cave Troll', exact: true }).click()
-    await dm.mouse.click(onPage(490, 490).x, onPage(490, 490).y)
+    await clickMap(490, 490)
     await dm.keyboard.press('Escape')
     await expect(row('Cave Troll 2')).toBeVisible()
 
@@ -104,7 +108,7 @@ test('a Token placed from a new Stat Block keeps its copy when the Stat Block is
     const selected = dm.getByRole('region', { name: 'Detail window' })
     await row('Cave Troll 1').locator('.row-name').click()
     await expect(selected).toContainText('Hit Points84')
-    await dm.mouse.click(onPage(490, 490).x, onPage(490, 490).y)
+    await clickMap(490, 490)
     await expect(selected).toContainText('Cave Troll 2')
     await expect(selected).toContainText('Hit Points100')
   }))

@@ -108,8 +108,8 @@ export async function showPlayerScreen(dm: Page, on = 'Windowed'): Promise<void>
 
 /**
  * Opens the Combat Tracker (ADR-0015), with it and the detail window at their narrowest, before a Map arrives: the Map
- * is then fitted to a canvas that placing or selecting a Token no longer narrows by the tracker's width, and the detail
- * window docks beside the Map instead of floating over it. Call it before `mapFit`.
+ * is then fitted to a canvas that placing a Token no longer narrows by the tracker's width, and the detail window docks
+ * beside the Map instead of floating over it. Call it before `mapFit`.
  */
 export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
   await dm.evaluate(async () => {
@@ -135,8 +135,9 @@ export async function startCombat(dm: Page): Promise<void> {
 
 /**
  * Where points of a `width` x `height` Map are on the DM Screen while the Map is fitted to the view (at 95%, centred),
- * as it is once it arrives: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
- * coordinates (`dm.mouse`). Measured once, when called.
+ * as it stays until the DM pans or zooms: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
+ * coordinates (`dm.mouse`). Measured once, when called: the Map is fitted again when a panel or the detail window opens
+ * or closes (#216), so measure again after one does, or use `mapPoint`.
  */
 export async function mapFit(dm: Page, width = 700, height = 700) {
   const fit = await dm.evaluate(
@@ -150,6 +151,12 @@ export async function mapFit(dm: Page, width = 700, height = 700) {
   const onCanvas = (x: number, y: number) => ({ x: fit.x0 + x * fit.zoom, y: fit.y0 + y * fit.zoom })
   const onPage = (x: number, y: number) => ({ x: fit.left + onCanvas(x, y).x, y: fit.top + onCanvas(x, y).y })
   return { onCanvas, onPage }
+}
+
+/** Where a Map point is on the page now, while the Map is fitted (see `mapFit`). */
+export async function mapPoint(dm: Page, x: number, y: number, width = 700, height = 700) {
+  await mapFollowed(dm)
+  return (await mapFit(dm, width, height)).onPage(x, y)
 }
 
 /**

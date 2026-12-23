@@ -1,0 +1,228 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { mapFollowed, withApp } from './electronApp'
+import { pixelsAt } from './pixels'
+import { solidPng } from './pngFixture'
+
+const shots = process.env.E2E_SHOTS
+
+/** The demo Map's size, in one colour no panel has; a Square is 50 px. */
+const MAP = { width: 1200, height: 800, colour: [60, 90, 60] }
+const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' } as const
+
+/**
+ * A 1600 x 1000 window with the demo-size Map, revealed as two Areas: West (0-600) and East (600-1200).
+ * The detail window is narrow enough to dock beside the Map with the Combat Tracker open, not float over it.
+ */
+async function openMap(app: ElectronApplication, dm: Page) {
+  await expect(dm.locator('.map-host canvas')).toBeVisible()
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
+    win.unmaximize()
+    win.setFullScreen(false)
+    win.setSize(1600, 1000)
+  })
+  await expect.poll(() => dm.evaluate(() => [window.outerWidth, window.outerHeight])).toEqual([1600, 1000])
+  // The canvas has caught up with the window.
+  await expect.poll(() => dm.evaluate(() => {
+    const [host, canvas] = ['.map-host', '.map-host canvas'].map((s) => document.querySelector(s)!.getBoundingClientRect())
+    return Math.abs(host.width - canvas.width) + Math.abs(host.height - canvas.height)
+  })).toBeLessThan(2)
+  await dm.evaluate(async ({ bytes, width, height }) => {
+    const api = window.dndSplitter
+    await api.setPanelWidth('detailWindow', 280)
+    await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Demo' })
+    await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
+    // No Grid lines over the Map's colour, which the pixels are read for.
+    await api.dispatch({ type: 'setGridOverlay', screen: 'dm', visible: false })
+    for (const [name, left] of [['West', 0], ['East', width / 2]] as const) {
+      const area = await api.dispatch({ type: 'addArea', name, shapes: [{ kind: 'rectangle', from: { x: left, y: 0 }, to: { x: left + width / 2, y: height } }] })
+      if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+    }
+  }, { bytes: [...solidPng(MAP.width, MAP.height, MAP.colour as [number, number, number])], width: MAP.width, height: MAP.height })
+  await expect.poll(async () => (await mapOnPage(dm)) !== null).toBe(true)
+}
+
+/** The Map's column on the page. */
+const column = async (dm: Page) => (await dm.locator('.map-host').boundingBox())!
+
+/**
+ * Where the DM sees the Map, read from the window's pixels: its left and right edge along a line at 40% of the
+ * column's height, clear of the boxes in its corners, and its top and bottom edge down the middle of what is seen.
+ * Null while no Map shows.
+ */
+async function mapOnPage(dm: Page) {
+  const col = await column(dm)
+  const isMap = ([r, g, b]: number[]) => Math.abs(r - MAP.colour[0]) < 4 && Math.abs(g - MAP.colour[1]) < 4 && Math.abs(b - MAP.colour[2]) < 4
+  const ends = async (points: { x: number; y: number }[]) => {
+    const on = (await pixelsAt(dm, dm, points)).map(isMap)
+    return on.includes(true) ? [on.indexOf(true), on.lastIndexOf(true) + 1] : null
+  }
+  const y = col.y + col.height * 0.4
+  const across = await ends(Array.from({ length: Math.floor(col.width) }, (_, i) => ({ x: col.x + i, y })))
+  if (!across) return null
+  const x = col.x + across[0] + (across[1] - across[0]) * 0.45
+  const down = await ends(Array.from({ length: Math.floor(col.height) }, (_, i) => ({ x, y: col.y + i })))
+  if (!down) return null
+  return { left: col.x + across[0], right: col.x + across[1], top: col.y + down[0], bottom: col.y + down[1] }
+}
+
+/** The Map as the DM sees it, once two looks in a row agree. */
+async function settledMap(dm: Page) {
+  let last = ''
+  await expect.poll(async () => {
+    const before = last
+    last = JSON.stringify([await mapOnPage(dm), await column(dm)])
+    return last === before
+    // Reading the window's pixels is slow while the suite's other shards run.
+  }, { timeout: 15_000 }).toBe(true)
+  return (await mapOnPage(dm))!
+}
+
+/** The page point of a Map point while the Map is whole in view, as `map` was measured. */
+const pageAt = (map: { left: number; right: number; top: number }, x: number, y: number) => {
+  const zoom = (map.right - map.left) / MAP.width
+  return { x: map.left + x * zoom, y: map.top + y * zoom }
+}
+
+/** The Map is whole, centred in its column and as large as fits (95% of it). */
+async function expectFitted(dm: Page) {
+  const map = await settledMap(dm)
+  const col = await column(dm)
+  const zoom = Math.min(col.width / MAP.width, col.height / MAP.height) * 0.95
+  expect(Math.abs(map.right - map.left - MAP.width * zoom), 'width').toBeLessThanOrEqual(5)
+  expect(Math.abs(map.bottom - map.top - MAP.height * zoom), 'height').toBeLessThanOrEqual(5)
+  expect(Math.abs((map.left + map.right) / 2 - (col.x + col.width / 2)), 'centred across').toBeLessThanOrEqual(5)
+  expect(Math.abs((map.top + map.bottom) / 2 - (col.y + col.height / 2)), 'centred down').toBeLessThanOrEqual(5)
+}
+
+const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
+const detail = (dm: Page) => dm.getByRole('region', { name: 'Detail window' })
+
+const addGoblin = (dm: Page, x: number, y: number) =>
+  dm.evaluate(({ statBlock, at }) => window.dndSplitter.dispatch({ type: 'addToken', statBlock, at }), { statBlock: goblin, at: { x, y } })
+
+test('placing the first Token opens the Combat Tracker, and the whole Map stays in view beside it; closing it gives the Map its size back (#216)', () =>
+  withApp(async (app, dm) => {
+    await openMap(app, dm)
+    await expect(tracker(dm)).toHaveCount(0)
+    const before = await settledMap(dm)
+
+    // Three Tokens near the Map's left edge, where the tracker used to hide them.
+    await addGoblin(dm, 75, 125)
+    await expect(tracker(dm)).toBeVisible()
+    await addGoblin(dm, 175, 225)
+    await addGoblin(dm, 325, 625)
+    await settledMap(dm)
+    if (shots) await dm.screenshot({ path: `${shots}/tracker-open-fitted.png` })
+    const beside = await settledMap(dm)
+    const col = await column(dm)
+    // Background shows on both sides of the Map: no part of it is under the tracker or the right panel.
+    expect(beside.left, 'clear of the tracker').toBeGreaterThan(col.x + 5)
+    expect(beside.right, 'clear of the right panel').toBeLessThan(col.x + col.width - 5)
+    await expectFitted(dm)
+
+    // The leftmost Token can be clicked where it is drawn; its detail window narrows the column again.
+    const token = pageAt(beside, 75, 125)
+    await dm.mouse.click(token.x, token.y)
+    await expect(detail(dm)).toContainText('Goblin 1')
+    await expectFitted(dm)
+    await dm.keyboard.press('Escape')
+    await expect(detail(dm)).toHaveCount(0)
+    expect(await settledMap(dm)).toEqual(beside)
+
+    await dm.keyboard.press('t')
+    await expect(tracker(dm)).toHaveCount(0)
+    expect(await settledMap(dm)).toEqual(before)
+    await expectFitted(dm)
+  }))
+
+const movedViews: [string, (dm: Page, from: { x: number; y: number }) => Promise<void>][] = [
+  ['zoomed', (dm) => dm.mouse.wheel(0, 300)],
+  ['dragged', async (dm, from) => {
+    await dm.mouse.down()
+    await dm.mouse.move(from.x + 45, from.y + 30, { steps: 5 })
+    await dm.mouse.up()
+  }],
+  ['moved by the arrow keys', (dm) => dm.keyboard.press('ArrowLeft')],
+]
+for (const [how, change] of movedViews)
+  test(`a view the DM ${how} keeps its place in the column as the Combat Tracker opens, and comes back exactly as it closes (#216)`, () =>
+    withApp(async (app, dm) => {
+      await openMap(app, dm)
+      const fitted = await settledMap(dm)
+      const from = pageAt(fitted, 300, 300)
+      await dm.mouse.move(from.x, from.y)
+      await change(dm, from)
+      await expect.poll(() => mapOnPage(dm)).not.toEqual(fitted)
+
+      const map = await settledMap(dm)
+      const col = await column(dm)
+      expect(map.left).toBeGreaterThan(col.x + 5)
+      await dm.keyboard.press('t')
+      await expect(tracker(dm)).toBeVisible()
+      const beside = await settledMap(dm)
+      if (shots) await dm.screenshot({ path: `${shots}/tracker-open-${how.split(' ')[0]}.png` })
+      const narrower = await column(dm)
+      expect(narrower.x).toBeGreaterThan(col.x + 200)
+      expect(beside.left - narrower.x).toBeCloseTo(map.left - col.x, 0)
+      expect([beside.top, beside.bottom]).toEqual([map.top, map.bottom])
+
+      await dm.keyboard.press('t')
+      await expect(tracker(dm)).toHaveCount(0)
+      expect(await settledMap(dm)).toEqual(map)
+    }))
+
+test('a Token dragged as its detail window opens stays under the pointer, and the Map is fitted again once it is let go (#216)', () =>
+  withApp(async (app, dm) => {
+    await openMap(app, dm)
+    await addGoblin(dm, 325, 225)
+    await expect(tracker(dm)).toBeVisible()
+    const map = await settledMap(dm)
+    const from = pageAt(map, 325, 225)
+    const to = pageAt(map, 475, 325)
+    // The press selects the Token, which docks its detail window beside the Map.
+    await dm.mouse.move(from.x, from.y)
+    await dm.mouse.down()
+    await expect(detail(dm)).toContainText('Goblin 1')
+    await mapFollowed(dm)
+    await dm.mouse.move(to.x, to.y, { steps: 6 })
+    await dm.mouse.up()
+
+    // Three Squares right and two down, as far as the pointer went on the Map it saw.
+    await settledMap(dm)
+    if (shots) await dm.screenshot({ path: `${shots}/token-dragged.png` })
+    await expectFitted(dm)
+    await dm.keyboard.press('Escape')
+    await expect(detail(dm)).toHaveCount(0)
+    const after = await settledMap(dm)
+    const left = pageAt(after, 325, 225)
+    await dm.mouse.click(left.x, left.y)
+    await mapFollowed(dm)
+    await expect(detail(dm)).toHaveCount(0)
+    const landed = pageAt(after, 475, 325)
+    await dm.mouse.click(landed.x, landed.y)
+    await expect(detail(dm)).toContainText('Goblin 1')
+  }))
+
+test('a double-click hides the revealed Area it is on, though its first click closes the detail window and moves the Map (#216)', () =>
+  withApp(async (app, dm) => {
+    await openMap(app, dm)
+    await addGoblin(dm, 75, 125)
+    await expect(tracker(dm)).toBeVisible()
+    const token = pageAt(await settledMap(dm), 75, 125)
+    await dm.mouse.click(token.x, token.y)
+    await expect(detail(dm)).toBeVisible()
+    // Just inside West; once the column is wide again, that place in the window is over East.
+    const west = pageAt(await settledMap(dm), 575, 325)
+    await dm.mouse.move(west.x, west.y)
+    await dm.mouse.down()
+    await dm.mouse.up()
+    await expect(detail(dm)).toHaveCount(0)
+    await mapFollowed(dm)
+    await dm.mouse.down({ clickCount: 2 })
+    await dm.mouse.up({ clickCount: 2 })
+    await settledMap(dm)
+    if (shots) await dm.screenshot({ path: `${shots}/double-click.png` })
+    await expect(dm.getByRole('button', { name: 'Reveal West' })).toBeVisible()
+    await expect(dm.getByRole('button', { name: 'Reveal East' })).toHaveCount(0)
+  }))

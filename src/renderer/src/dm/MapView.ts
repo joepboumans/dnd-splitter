@@ -21,7 +21,7 @@ import type { PlacingEffect } from './placeEffect'
 import { createTool, markersAsDragged, pastDragThreshold, pingAt, run, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import { FOG_BRUSH_FT } from './tools/fog'
 import type { Tool } from './tools/rail'
-import { keepViewInPlace, type CanvasOrigin } from './stableView'
+import { keepViewInColumn, keepViewOnPage, type CanvasOrigin } from './stableView'
 import { movementReadout } from './movementReadout'
 import { selectedTokenIds } from './selectTool'
 
@@ -110,8 +110,14 @@ export class MapView {
   private ready = false
   private destroyed = false
   private resizeObserver: ResizeObserver | null = null
-  /** Where the canvas was on the page at the last resize, to keep the Map in place when it moves. */
+  /** Where the canvas was on the page at the last resize, to keep the DM's view when it moves. */
   private canvasOrigin: CanvasOrigin | null = null
+  /** True from fitting the Map until the DM pans or zooms: the view then follows the size of the Map's column (#216). */
+  private fitted = false
+  /** The canvas's left edge before it moved or changed size under a drag; the view takes that up once the drag ends. */
+  private leftBeforeDrag: number | null = null
+  /** The Map points of the last two left presses: a double-click is on the first, though the view may move after it. */
+  private pressed: Point[] = []
   /** What `drawMarkerLayer` last drew, so pointer moves that change nothing do not rebuild it. */
   private drawnMarkersKey: string | null = null
   /** Whether Effect Markers animate (#285). */
@@ -182,7 +188,7 @@ export class MapView {
     this.rulerRemove.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
     this.host.appendChild(this.rulerRemove)
     // The host also changes size without the window resizing: the Combat Tracker or a docked detail window opens or
-    // closes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.
+    // closes, or the DM drags a panel's edge.
     this.canvasOrigin = this.hostOrigin()
     this.resizeObserver = new ResizeObserver(() => this.onHostResize())
     this.resizeObserver.observe(this.host)
@@ -290,6 +296,7 @@ export class MapView {
     this.tool.cancel()
     this.held = false
     this.pan = null
+    this.dragEnded()
     this.toolId = tool
     this.tool = createTool(tool, this.toolContext)
     if (!this.ready) return
@@ -344,6 +351,7 @@ export class MapView {
     this.tool.cancel()
     this.drawMarkerLayer()
     this.drawOverlays()
+    this.dragEnded()
   }
 
   /** Enter: finishes what the active Tool is drawing (a Polygon with 3 or more corners). Returns whether it did. */
@@ -377,14 +385,33 @@ export class MapView {
     return { left, top }
   }
 
+  /**
+   * The Map's column moved or changed size: a Map still fitted is fitted again, and a view the DM panned or zoomed to
+   * keeps its place in the column. During a drag the Map stays under the pointer until `dragEnded`.
+   */
   private onHostResize() {
-    const origin = this.hostOrigin()
-    if (this.canvasOrigin) {
-      const { x, y } = keepViewInPlace(this.world.position, this.canvasOrigin, origin)
+    const from = this.canvasOrigin
+    const to = this.hostOrigin()
+    this.canvasOrigin = to
+    this.app.resize()
+    const dragging = this.held || !!this.pan
+    if (from) {
+      if (dragging) this.leftBeforeDrag ??= from.left
+      const { x, y } = (dragging ? keepViewOnPage : keepViewInColumn)(this.world.position, from, to)
       this.world.position.set(x, y)
     }
-    this.canvasOrigin = origin
-    this.app.resize()
+    if (this.fitted && !dragging) return this.fitMap()
+    this.drawOverlays()
+    this.viewChanged()
+  }
+
+  /** After a drag on the Map: the view takes up what the column did meanwhile, as `onHostResize` does at once. */
+  private dragEnded() {
+    if (this.leftBeforeDrag === null || !this.canvasOrigin || this.held || this.pan) return
+    const moved = this.canvasOrigin.left - this.leftBeforeDrag
+    this.leftBeforeDrag = null
+    if (this.fitted) return this.fitMap()
+    this.world.position.x += moved
     this.drawOverlays()
     this.viewChanged()
   }
@@ -415,13 +442,17 @@ export class MapView {
     if (!this.model?.map || !this.ready) return
     const step = this.model.calibration.pixelsPerSquare * this.world.scale.x
     this.world.position.set(this.world.position.x - by.col * step, this.world.position.y - by.row * step)
+    this.fitted = false
     this.drawOverlays()
     this.viewChanged()
   }
 
-  fitMap() {
+  private fitMap() {
     const map = this.model?.map
     if (!map || !this.ready) return
+    this.fitted = true
+    // Panels at their widest can leave the Map no room at all; it is fitted once it has some again.
+    if (this.host.clientWidth === 0 || this.host.clientHeight === 0) return
     const zoom = Math.min(this.app.screen.width / map.width, this.app.screen.height / map.height) * 0.95
     this.world.scale.set(zoom)
     this.world.position.set((this.app.screen.width - map.width * zoom) / 2 - map.x * zoom, (this.app.screen.height - map.height * zoom) / 2 - map.y * zoom)
@@ -697,6 +728,7 @@ export class MapView {
   private onPointerDown(e: FederatedPointerEvent) {
     if (!this.model?.map) return
     const input = this.input(e)
+    if (e.button === 0) this.pressed = [...this.pressed.slice(-1), input.map]
     // Ctrl+click (Cmd+click on macOS) pings in any Tool, and does nothing else: no select, place or drag.
     if (e.button === 0 && (e.ctrlKey || e.metaKey)) {
       pingAt(this.toolContext, input.map)
@@ -722,6 +754,7 @@ export class MapView {
       if (pastDragThreshold(pan.startScreen, input.screen)) pan.click = null
       if (!pan.click) {
         this.world.position.set(pan.startPos.x + dx, pan.startPos.y + dy)
+        this.fitted = false
         this.viewChanged()
       }
     }
@@ -733,7 +766,7 @@ export class MapView {
   private onPointerUp(e: FederatedPointerEvent) {
     const pan = this.pan
     this.pan = null
-    if (!this.model?.map) return
+    if (!this.model?.map) return this.dragEnded()
     const input = this.input(e)
     if (pan?.click === 'primary') this.tool.click?.({ ...input, map: pan.mapPoint, shift: pan.shift || e.shiftKey, alt: pan.alt || e.altKey })
     else if (pan?.click === 'secondary') {
@@ -744,6 +777,7 @@ export class MapView {
       this.tool.release(input)
     }
     this.drawOverlays()
+    this.dragEnded()
   }
 
   /** Shift pressed or let go: the Tool sees it as a move where the pointer is, e.g. the Fog tool's outline colour. */
@@ -758,19 +792,20 @@ export class MapView {
   /** The release may never come (focus lost, pointer cancelled): end the pan and the Tool's drag without committing. */
   private pointerLost() {
     this.pan = null
-    if (!this.held) return
+    if (!this.held) return this.dragEnded()
     this.held = false
     if (this.tool.endDrag) this.tool.endDrag()
     else this.tool.cancel()
     this.drawMarkerLayer()
     this.drawOverlays()
+    this.dragEnded()
   }
 
   private onDoubleClick(e: MouseEvent) {
     // Two quick Ctrl+clicks are two Pings, not a double-click for the Tool.
     if (!this.model?.map || e.button !== 0 || e.ctrlKey || e.metaKey) return
-    const rect = this.app.canvas.getBoundingClientRect()
-    this.tool.doubleClick?.(this.world.toLocal({ x: e.clientX - rect.left, y: e.clientY - rect.top }))
+    // The first click may have closed the detail window, which moves the Map from under the second.
+    if (this.pressed[0]) this.tool.doubleClick?.(this.pressed[0])
     this.drawOverlays()
   }
 
@@ -782,6 +817,7 @@ export class MapView {
     const before = this.world.toLocal(screen)
     if (this.model?.map && this.tool.wheel?.(before, { x: e.deltaX, y: e.deltaY }, e.shiftKey)) return
     const zoom = Math.min(8, Math.max(0.02, this.world.scale.x * Math.exp(-e.deltaY * 0.0015)))
+    if (zoom !== this.world.scale.x) this.fitted = false
     this.world.scale.set(zoom)
     this.world.position.set(screen.x - before.x * zoom, screen.y - before.y * zoom)
     this.tokens.zoomed()

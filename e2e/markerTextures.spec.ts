@@ -4,7 +4,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { mapFit, pickEffectMarkerTool, playerScreenSettings, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, mapFollowed, mapPoint, pickEffectMarkerTool, playerScreenSettings, showPlayerScreen, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 import type { EffectMarkerInput, Point } from '../src/core/types'
@@ -37,7 +37,8 @@ async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(1120)
-  const { onPage } = await mapFit(dm, 1120, 630)
+  /** Where a Map point is on the DM Screen now: a drawer, or the box of a selected marker, changes how the Map is fitted. */
+  const onPage = (x: number, y: number) => mapPoint(dm, x, y, 1120, 630)
   const onPlayer = await player.evaluate(() => {
     const { mapRect } = window.__playerModel!.viewport
     const fit = Math.min(innerWidth / mapRect.width, innerHeight / mapRect.height)
@@ -47,9 +48,15 @@ async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
   return {
     player,
     onPage,
+    moveTo: async (x: number, y: number, steps = 1) => {
+      const at = await onPage(x, y)
+      await dm.mouse.move(at.x, at.y, { steps })
+    },
     place: (marker: EffectMarkerInput) => dm.evaluate((marker) => window.dndSplitter.dispatch({ type: 'addEffectMarker', marker }), marker),
     /** The colours of Map points on each screen. */
     onBoth: async (points: Point[]) => {
+      await mapFollowed(dm)
+      const { onPage } = await mapFit(dm, 1120, 630)
       const [onDm, onPlayer] = await Promise.all([pixelsAt(dm, dm, points.map((p) => onPage(p.x, p.y))), pixelsAt(player, dm, points.map(toPlayer))])
       return { dm: onDm, player: onPlayer }
     },
@@ -234,7 +241,7 @@ const split = (pixels: number[][], parts: Point[][]) => {
 for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], ['water', [40, 95, 150]]] as const) {
   test(`a Spell is aimed as a blue placer with drifting mist on both screens, and only the click grows the real marker in: ${name} Map`, () =>
     withApp(async (app, dm) => {
-      const { player, onPage, onBoth } = await arena(app, dm, [...map])
+      const { player, onPage, moveTo, onBoth } = await arena(app, dm, [...map])
       const shoot = async (step: string) => {
         if (!shots) return
         await dm.screenshot({ path: `${shots}/placer-${name}-${step}-dm.png` })
@@ -247,7 +254,7 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
         await library.getByRole('tab', { name: 'Spells' }).click()
         await library.getByRole('searchbox', { name: 'Spell search' }).fill('Fireball')
         await library.getByRole('button', { name: 'Place Fireball', exact: true }).click()
-        const at = onPage(490, 315)
+        const at = await onPage(490, 315)
         await dm.mouse.move(at.x, at.y, { steps: 3 })
         await expect.poll(markers).toContainEqual({ label: 'Fireball', placed: false })
       }
@@ -302,7 +309,7 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
       await dm.mouse.down()
       await dm.mouse.up()
       // A hand never holds still: the mouse goes on, and must not bring the placer back.
-      await dm.mouse.move(onPage(500, 320).x, onPage(500, 320).y, { steps: 8 })
+      await moveTo(500, 320, 8)
       await expect.poll(markers).toEqual([{ label: 'Fireball', placed: true }])
       await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
       expect(await markers()).toEqual([{ label: 'Fireball', placed: true }])
@@ -329,9 +336,9 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
 
       // Moving it: it keeps its texture, full size, while the mouse is still down.
       const to = { x: 630, y: 315 }
-      await dm.mouse.move(onPage(490, 385).x, onPage(490, 385).y)
+      await moveTo(490, 385)
       await dm.mouse.down()
-      await dm.mouse.move(onPage(630, 385).x, onPage(630, 385).y, { steps: 4 })
+      await moveTo(630, 385, 4)
       await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers[0].origin.x)).toBe(to.x)
       for (const screen of screens) await expect.poll(() => redBeside(screen, to), 'its texture while moved').toBeGreaterThan(16)
       await shoot('4-moving')
@@ -342,12 +349,12 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
 test('a marker dragged out by hand is a placer until released; with Animations off the full marker then takes its place at once', () =>
   withApp(async (app, dm) => {
     const map = [45, 45, 45]
-    const { player, onPage, onBoth } = await arena(app, dm, map)
+    const { player, moveTo, onBoth } = await arena(app, dm, map)
     await dm.evaluate(() => window.dndSplitter.setAnimations(false))
     await pickEffectMarkerTool(dm, 'Cube')
-    await dm.mouse.move(onPage(280, 315).x, onPage(280, 315).y)
+    await moveTo(280, 315)
     await dm.mouse.down()
-    await dm.mouse.move(onPage(560, 315).x, onPage(560, 315).y, { steps: 4 })
+    await moveTo(560, 315, 4)
     await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers.map((m) => m.sizeFt))).toEqual([20])
 
     // Along its near side, off the corners and the Origin's dot.
@@ -378,16 +385,16 @@ test('a marker dragged out by hand is a placer until released; with Animations o
 test("a Cone's mist stays put on the Map as the placer grows, and is clipped to it; the release leaves none of it", () =>
   withApp(async (app, dm) => {
     const map = [45, 45, 45]
-    const { player, onPage, onBoth } = await arena(app, dm, map)
+    const { player, onPage, moveTo, onBoth } = await arena(app, dm, map)
     await growthClock([dm, player], await dm.evaluate(() => Date.now()))
     await pickEffectMarkerTool(dm, 'Cone')
     const drag = async (squares: number) => {
-      const to = onPage(280 + squares * SQUARE, 315)
+      const to = await onPage(280 + squares * SQUARE, 315)
       await dm.mouse.move(to.x, to.y, { steps: 3 })
       await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers.map((m) => m.sizeFt))).toEqual([squares * 5])
       await dm.waitForTimeout(200)
     }
-    await dm.mouse.move(onPage(280, 315).x, onPage(280, 315).y)
+    await moveTo(280, 315)
     await dm.mouse.down()
     await drag(3)
     // Inside a 15 ft cone from the Origin, on a stopped clock: growing it to 25 ft shifts none of its mist.
@@ -436,7 +443,7 @@ test('on the DM Screen a selected textured marker has a white line over its band
     const white = (pixels: number[][]) => pixels.filter((p) => Math.min(...p) > 200).length / pixels.length
     const outline = ring(centre, RADIUS)
     expect(white((await onBoth(outline)).dm)).toBe(0)
-    const inside = onPage(centre.x + 100, centre.y + 100)
+    const inside = await onPage(centre.x + 100, centre.y + 100)
     await dm.mouse.click(inside.x, inside.y)
     await expect.poll(async () => white((await onBoth(outline)).dm), 'white line once selected').toBeGreaterThan(0.9)
     const selected = await onBoth([...outline, ...shown])

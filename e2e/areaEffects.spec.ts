@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { mapFit, mapPoint, openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 import type { StatBlock } from '../src/core/library'
 
@@ -36,14 +36,13 @@ async function placeFireBreath(app: ElectronApplication, dm: Page) {
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
   const playersSee = () => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, kind: m.kind, sizeFt: m.sizeFt, rotation: m.rotation, colour: m.colour })))
-  const { onPage } = await mapFit(dm)
 
   await startCombat(dm)
   await tracker.getByRole('listitem', { name: 'Adult Red Dragon 1', exact: true }).locator('.row-name').click()
   await dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Place Fire Breath' }).click()
 
   // Straight above the dragon: the cone points up, and players watch it before it is dropped.
-  const above = onPage(385, 100)
+  const above = await mapPoint(dm, 385, 100)
   await dm.mouse.move(above.x, above.y, { steps: 2 })
   const cone = { label: 'Fire Breath', kind: 'cone', sizeFt: 60, rotation: 270, colour: '#e8452c' }
   await expect.poll(playersSee).toEqual([cone])
