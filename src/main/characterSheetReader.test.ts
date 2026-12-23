@@ -277,6 +277,74 @@ describe('readCharacterSheet: spells', () => {
     expect(names(canPrepare)).toEqual(['Shield', 'Sleep'])
   })
 
+  // With "full class list" chosen, MPMB prints every spell of the class and ticks the ones the PC has.
+  const fullList = (source: string, key: string) => ({
+    omit: [NO_ROWS],
+    fields: {
+      'CurrentSpells.Stringified': stringifiedSpells(source),
+      ...spellRows('P4.SSfront', [
+        ['', 'setdivider##0##0'],
+        ['Guidance', `guidance##checkedbox##${key}`],
+        ['Light', `light##checkbox##${key}`],
+        ['', 'setdivider##1##1'],
+        ['Bless', `bless##checkedbox##${key}`],
+        ['Burning Hands', `burning hands##markedbox##${key}`],
+        ['Shield', `shield##checkbox##${key}`],
+        ['Sleep', `sleep##checkbox##${key}`],
+      ]),
+    },
+  })
+
+  it('takes unticked rows of a cleric\'s full class list as spells to prepare, not as known', async () => {
+    const cleric = '{cleric:{name:"Cleric", level:1, typeSp:"list", typeList:4, known:{cantrips:3, spells:"list", prepared:true}, selectCa:["guidance"], extra:["burning hands"], selectBo:["sleep"], selectSp:[]}}'
+    const { known, canPrepare } = await spellsOf(fullList(cleric, 'cleric'))
+    expect(known).toMatchObject([
+      { name: 'Guidance', group: 'cantrip' },
+      { name: 'Burning Hands', group: 'always-prepared' },
+      { name: 'Sleep', group: 'known' },
+    ])
+    expect(names(canPrepare)).toEqual(['Light', 'Bless', 'Shield'])
+  })
+
+  it('leaves unticked rows of a sorcerer\'s full class list out', async () => {
+    const sorcerer = '{sorcerer:{name:"Sorcerer", level:1, typeSp:"known", typeList:4, known:{cantrips:4, spells:[2]}, selectCa:["guidance"], selectSp:["bless", "sleep"], extra:["burning hands"], extraSpecial:true}}'
+    const { known, canPrepare } = await spellsOf(fullList(sorcerer, 'sorcerer'))
+    expect(names(known)).toEqual(['Guidance', 'Bless', 'Burning Hands', 'Sleep'])
+    expect(canPrepare).toEqual([])
+  })
+
+  // With "only prepared spells" chosen, MPMB prints `selectPrep` and leaves the rest of the spellbook off the page.
+  it('has a wizard who prints only prepared spells know those, and prepare from the rest of the spellbook', async () => {
+    const { known, canPrepare } = await spellsOf({
+      omit: [NO_ROWS],
+      fields: {
+        'CurrentSpells.Stringified': stringifiedSpells(
+          '{wizard:{name:"Wizard", level:5, typeSp:"book", typeList:3, known:{cantrips:3, spells:"book", prepared:true}, selectCa:["light"], selectSp:["shield", "sleep", "fly"], selectPrep:["shield"]}}',
+        ),
+        ...spellRows('P4.SSfront', [
+          ['', 'setdivider##0##0'],
+          ['Light', 'light####wizard'],
+          ['', 'setdivider##1##1'],
+          ['Shield', 'shield####wizard'],
+        ]),
+      },
+    })
+    expect(known).toMatchObject([{ name: 'Light', group: 'cantrip' }, { name: 'Shield', group: 'known' }])
+    expect(names(canPrepare)).toEqual(['Sleep', 'Fly'])
+  })
+
+  it('finds a wizard\'s spells past the twentieth, which the sheet keeps apart', async () => {
+    const { canPrepare } = await spellsOf({
+      omit: [NO_ROWS],
+      fields: {
+        'CurrentSpells.Stringified': stringifiedSpells(
+          '{wizard:{name:"Wizard", level:9, typeSp:"book", known:{cantrips:4, spells:"book", prepared:true}, selectCa:[], selectSp:["shield"], selectSpSB:["wall of force"]}}',
+        ),
+      },
+    })
+    expect(names(canPrepare)).toEqual(['Shield', 'Wall of Force'])
+  })
+
   it('writes the newer ritual sign as (R), and skips blank lines and headers', async () => {
     const { canPrepare } = await spellsOf({
       omit: [NO_ROWS],

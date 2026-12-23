@@ -4,6 +4,12 @@ import JSON5 from 'json5'
 import type { KnownSheetSpell, SheetSpell, SheetSpellGroup } from '../core/characterSheet'
 import type { FieldReader } from './pdfFields'
 
+/** Which spells the player chose to print: the usual ones, only those prepared, or the class list with the PC's ticked. */
+type Printed = 'usual' | 'prepared-only' | 'full-list'
+
+/** What the sheet draws before a spell's name; `other` is any mark that says nothing here, such as "at will". */
+type Mark = 'none' | 'box' | 'ticked-box' | 'always-prepared-box' | 'other'
+
 /** One class, race, feat or item that gives spells. Spells are named by key: their full name in lower case. */
 interface SpellSource {
   name: string | null
@@ -12,8 +18,7 @@ interface SpellSource {
   prepares: boolean
   /** Cantrips are picked from the whole list each day too, as the 2024 rules have for some classes. */
   preparesCantrips: boolean
-  /** The player chose to print only the spells prepared, not the class list. */
-  printsPreparedOnly: boolean
+  prints: Printed
   cantrips: string[]
   /** Given on top of what the player picks, such as a domain's spells. */
   given: string[]
@@ -27,8 +32,9 @@ interface SpellRow {
   level: number | null
   /** The key of its source; null when the row has no note of it. */
   source: string | null
-  /** What the sheet draws before the name: "atwill", "markedbox" (always prepared), "checkbox", ... */
-  mark: string
+  mark: Mark
+  /** Whether it is on a spell page, not only in the sheet's memory. */
+  printed: boolean
   /** Whether the column of marks is headed for preparing, or for a spellbook. */
   underPrepare: boolean
 }
@@ -47,13 +53,16 @@ export function readSpells(reader: FieldReader): { known: KnownSheetSpell[]; can
     const source = row.source === null ? undefined : sources.get(row.source)
     const spell = { name: row.name, level: row.level, source: source?.name ?? null }
     const group = source ? groupInSource(row, source) : groupByNotes(row, row.source === null && anyPrepares)
+    if (group === null) continue
     if (group === 'can-prepare') canPrepare.push(spell)
     else known.push({ ...spell, group })
   }
   return { known, canPrepare }
 }
 
-function groupInSource({ key, level, mark }: SpellRow, source: SpellSource): SheetSpellGroup | 'can-prepare' {
+/** Null for a spell that is only printed: the PC does not have it, nor prepares from a list. */
+function groupInSource({ key, level, mark, printed }: SpellRow, source: SpellSource): SheetSpellGroup | 'can-prepare' | null {
+  if (source.prints === 'full-list' && (mark === 'box' || mark === 'none') && !lists(source, key)) return source.prepares ? 'can-prepare' : null
   if (source.kind) return source.kind
   const isGiven = source.given.includes(key)
   const isBonus = source.bonus.includes(key)
@@ -61,16 +70,29 @@ function groupInSource({ key, level, mark }: SpellRow, source: SpellSource): She
     return source.preparesCantrips && !isGiven && !isBonus && !source.cantrips.includes(key) ? 'can-prepare' : 'cantrip'
   }
   if (!source.prepares) return 'known'
-  if (isGiven || mark === 'markedbox') return 'always-prepared'
-  return isBonus || source.printsPreparedOnly ? 'known' : 'can-prepare'
+  if (isGiven || mark === 'always-prepared-box') return 'always-prepared'
+  return isBonus || (source.prints === 'prepared-only' && printed) ? 'known' : 'can-prepare'
 }
 
 /** For a spell whose source is unknown: what the row itself shows. */
 function groupByNotes({ level, mark, underPrepare }: SpellRow, sheetPrepares: boolean): SheetSpellGroup | 'can-prepare' {
   if (level === 0) return 'cantrip'
-  if (mark === 'markedbox') return 'always-prepared'
-  return (underPrepare || sheetPrepares) && /^(|checkbox|checkedbox)$/.test(mark) ? 'can-prepare' : 'known'
+  if (mark === 'always-prepared-box') return 'always-prepared'
+  return (underPrepare || sheetPrepares) && mark !== 'other' ? 'can-prepare' : 'known'
 }
+
+/** The sheet's own words for its marks. */
+const MARKS = new Map<string, Mark>([
+  ['', 'none'],
+  ['checkbox', 'box'],
+  ['checkedbox', 'ticked-box'],
+  ['markedbox', 'always-prepared-box'],
+])
+/** The sheet's own numbers (`typeList`) for what to print; any other prints the usual. */
+const PRINTED = new Map<unknown, Printed>([
+  [3, 'prepared-only'],
+  [4, 'full-list'],
+])
 
 const ROW_NAME = /^P(\d+)\.SS(?:front|more)\.spells\.name\.(\d+)$/
 const HEADER_ROW = /^(SPELL|PSIONIC POWER|_+)$/
@@ -98,7 +120,7 @@ function readRows(reader: FieldReader): SpellRow[] {
     const name = reader.text(field)?.replace('\u00AE', '(R)')
     if (!name || HEADER_ROW.test(name) || /^(set(header|divider|glossary)|\w*setcaptions|hidethisline)$/.test(key)) continue
     if (!hasNote) reader.unread.add('PN.SSfront.spells.remember.N')
-    rows.push({ name, key: key || keyOf(name), level, source: source || null, mark, underPrepare })
+    rows.push({ name, key: key || keyOf(name), level, source: source || null, mark: MARKS.get(mark) ?? 'other', printed: true, underPrepare })
   }
   return rows
 }
@@ -109,10 +131,13 @@ function keyOf(name: string): string {
 }
 
 function sourceListing(key: string, sources: Map<string, SpellSource>): string | null {
-  for (const [name, source] of sources) {
-    if ([source.cantrips, source.given, source.bonus, source.chosen].some((list) => list.includes(key))) return name
-  }
+  for (const [name, source] of sources) if (lists(source, key)) return name
   return null
+}
+
+/** Whether the sheet's memory has the spell as one this source gives, or the player picked. */
+function lists({ cantrips, given, bonus, chosen }: SpellSource, key: string): boolean {
+  return [cantrips, given, bonus, chosen].some((list) => list.includes(key))
 }
 
 /** The spells a source gives that are on no spell page, for example because the player never made those pages. */
@@ -128,7 +153,8 @@ function unprinted(sources: Map<string, SpellSource>, rows: SpellRow[]): SpellRo
         key: spell,
         level: source.kind === null && source.cantrips.includes(spell) ? 0 : null,
         source: key,
-        mark: '',
+        mark: 'none' as const,
+        printed: false,
         underPrepare: false,
       }))
   })
@@ -188,11 +214,12 @@ function sourceOf(value: Record<string, unknown>): SpellSource {
     kind: (kind as SpellSource['kind']) ?? null,
     prepares,
     preparesCantrips: Boolean(own('preparedCantrips')),
-    printsPreparedOnly: own('typeList') === 3,
+    prints: PRINTED.get(own('typeList')) ?? 'usual',
     cantrips: strings(own('selectCa')),
     given: extraIsGiven ? strings(own('extra')) : [],
     bonus: strings(own('selectBo')),
-    chosen: strings(own('selectSp')),
+    // A spellbook's spells past the twentieth are in a list of their own.
+    chosen: [...strings(own('selectSp')), ...strings(own('selectSpSB'))],
   }
 }
 
