@@ -17,6 +17,8 @@ import {
   type LibraryIntake,
   type LibraryResponse,
   type NotesResponse,
+  type NotionChoice,
+  type NotionImportResult,
   type Open5eDocumentsResponse,
   type Open5eProgressEvent,
   type PickedBytesResponse,
@@ -36,7 +38,7 @@ import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from '.
 import { identifyDisplays } from './identify'
 import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
-import { importNotionExport } from './notionImport'
+import { importNotionExport, type NotionImportStep } from './notionImport'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
@@ -714,7 +716,7 @@ function watchNotes(paths: string[]) {
 }
 
 /** The calls that add, move or delete files, after which the DM Screen lists the Notes folder again. */
-const LIST_CHANGING: readonly string[] = [IPC.createNote, IPC.addNoteFile, IPC.pickNoteFiles, IPC.importNotion, IPC.moveNote, IPC.trashNote]
+const LIST_CHANGING: readonly string[] = [IPC.createNote, IPC.addNoteFile, IPC.pickNoteFiles, IPC.importNotion, IPC.resolveNotionImport, IPC.moveNote, IPC.trashNote]
 
 function registerNotesIpc() {
   const handle = <A extends unknown[], T>(channel: string, run: (...args: A) => T | Promise<T>) =>
@@ -727,6 +729,12 @@ function registerNotesIpc() {
         return { ok: false, error: (error as Error).message }
       }
     })
+  /** Finishes the Notion import that waits for the DM's choices; the renderer only gets the list. */
+  let waitingImport: Extract<NotionImportStep, { conflicts: unknown }>['resolve'] | null = null
+  const answerImport = (step: NotionImportStep): NotionImportResult => {
+    waitingImport = 'conflicts' in step ? step.resolve : null
+    return 'conflicts' in step ? { conflicts: step.conflicts } : step
+  }
   handle(IPC.chooseNotesFolder, async () => {
     const picked = await dialog.showOpenDialog(dmWindow!, {
       title: 'Choose Notes folder',
@@ -767,7 +775,14 @@ function registerNotesIpc() {
   handle(IPC.importNotion, async () => {
     const store = notesStore()
     const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Pick the zip Notion exported', properties: ['openFile'], filters: [{ name: 'Notion export', extensions: ['zip'] }] })
-    return picked.canceled ? null : importNotionExport(store, picked.filePaths[0])
+    return picked.canceled ? null : answerImport(await importNotionExport(store, picked.filePaths[0]))
+  })
+  handle(IPC.resolveNotionImport, async (choices: Record<string, NotionChoice> | null) => {
+    const waiting = waitingImport
+    waitingImport = null
+    if (!choices) return null
+    if (!waiting) throw new Error('That import is no longer open. Pick the zip again; nothing was imported.')
+    return answerImport(await waiting(choices))
   })
   handle(IPC.openNoteFile, async (path: string) => {
     const error = await shell.openPath(notesStore().openablePath(path))

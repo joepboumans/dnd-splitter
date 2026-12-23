@@ -26,7 +26,7 @@ const pickFile = (app: ElectronApplication, path: string | null) =>
     dialog.showOpenDialog = (async () => ({ canceled: !path, filePaths: path ? [path] : [] })) as typeof dialog.showOpenDialog
   }, path)
 
-test('the DM imports a Notion export from the Notes tree’s menu, and a wrong file or a second import writes nothing (#368)', async () => {
+test('the DM imports a Notion export from the Notes tree’s menu, and a wrong file writes nothing (#368)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
   const computer = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-e2e-'))
   mkdirSync(join(folder, 'NPCs'))
@@ -116,7 +116,7 @@ test('the DM imports a Notion export from the Notes tree’s menu, and a wrong f
       // The export: a summary in place of the steps, and the Notes in the tree behind it.
       await pickFile(app, join(computer, 'export.zip'))
       await pick.click()
-      await expect(box.getByRole('status')).toHaveText('3 new Notes in Campaign.')
+      await expect(box.getByRole('status')).toHaveText('Campaign: 3 new, 0 updated, 0 conflicts, 0 no longer in Notion.')
       await expect(box.getByRole('alert')).toHaveCount(0)
       await expect(steps).toHaveCount(0)
       await expect(box.getByRole('status')).toHaveCSS('color', await theme('--text'))
@@ -130,18 +130,6 @@ test('the DM imports a Notion export from the Notes tree’s menu, and a wrong f
       if (shots) await dm.screenshot({ path: `${shots}/note.png` })
       const written = readFileSync(join(folder, 'Campaign', 'Campaign', 'Goblin (2).md'), 'utf8')
       expect(written).toContain(`notion-id: ${C}`)
-
-      // Again: refused, and nothing changes.
-      writeFileSync(join(folder, 'Campaign', 'Campaign', 'Goblin (2).md'), 'mine')
-      await tree.getByRole('button', { name: 'Bob' }).click({ button: 'right' })
-      await item.click()
-      await pick.click()
-      await expect(alert).toContainText('already has a folder “Campaign”')
-      await looks()
-      await dm.keyboard.press('Escape')
-      await expect(box).toHaveCount(0)
-      expect(readFileSync(join(folder, 'Campaign', 'Campaign', 'Goblin (2).md'), 'utf8')).toBe('mine')
-      expect(readdirSync(folder).sort()).toEqual(['Campaign', 'NPCs'])
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

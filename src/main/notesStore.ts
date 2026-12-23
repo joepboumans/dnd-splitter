@@ -61,8 +61,8 @@ export class NotesStore {
     return new Uint8Array(readFileSync(this.inside(path)))
   }
 
-  write(path: string, text: string) {
-    writeFileAtomic(this.inside(path), new TextEncoder().encode(text))
+  write(path: string, content: string | Uint8Array) {
+    writeFileAtomic(this.inside(path), typeof content === 'string' ? new TextEncoder().encode(content) : content)
   }
 
   createNote(path: string, text = '') {

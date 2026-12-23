@@ -1,20 +1,82 @@
-import { existsSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdtempSync, rmdirSync, rmSync, renameSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import type { NotesStore } from '../notesStore'
 
+/** A Note to write: a new one, or one that is still `before`. */
+export interface NoteChange {
+  path: string
+  before: Buffer | null
+  after: string | Buffer
+}
+
 /**
- * Step 4: writes the Notes into `folder`, a new folder of the Notes folder. All or nothing: refuses when the DM already
- * has that folder, so none of their Notes is overwritten, and takes the folder away again when a Note can't be written.
+ * Step 6: writes the Notes, all or nothing. A Note that is no longer `before` stops it. When it stops, every Note is put
+ * back as it was; the old Notes wait in a hidden folder until then, which stays (and the error names it) if one can't be.
  */
-export function writeNotes(store: NotesStore, folder: string, notes: { path: string; text: string }[]) {
-  if (existsSync(join(store.folder, folder))) {
-    throw new Error(`The Notes folder already has a folder “${folder}”. Rename it or move it away, then import again; nothing was imported.`)
-  }
-  store.createFolder(folder)
+export function writeNotes(store: NotesStore, changes: NoteChange[]) {
+  const news = changes.filter((c) => !c.before)
+  const updates = changes.flatMap(({ before, ...c }, i) => (before ? [{ ...c, before, old: `${i} ${basename(c.path)}` }] : []))
+  const isNow = (path: string, bytes: Buffer) => Buffer.from(store.readBytes(path)).equals(bytes)
+  let backup: string | null = null
+  const madeFolders: string[] = []
+  const madeNotes: NoteChange[] = []
+  const written: typeof updates = []
   try {
-    for (const note of notes) store.createNote(`${folder}/${note.path}`, note.text)
+    if (updates.length) {
+      const folder = (backup = mkdtempSync(join(store.folder, '.notion-import-')))
+      for (const { old, before } of updates) writeFileSync(join(folder, old), before)
+    }
+    for (const note of news) {
+      for (let folder = dirname(note.path), at = madeFolders.length; folder !== '.' && !existsSync(join(store.folder, folder)); folder = dirname(folder)) madeFolders.splice(at, 0, folder)
+      if (existsSync(join(store.folder, note.path))) throw new Error(`${note.path} already exists`)
+      madeNotes.push(note)
+      store.createNote(note.path, note.after.toString())
+    }
+    for (const note of updates) {
+      if (!isNow(note.path, note.before)) throw new Error(`${note.path} was changed during the import`)
+      written.push(note)
+      store.write(note.path, note.after)
+    }
   } catch (error) {
-    rmSync(join(store.folder, folder), { recursive: true, force: true })
-    throw error
+    let lost = false
+    for (const { path, before, after, old } of written) {
+      try {
+        if (isNow(path, before)) continue
+        // Changed again since: that is the DM's too, so both stay.
+        if (!isNow(path, Buffer.from(after))) lost = true
+        else renameSync(join(backup!, old), join(store.folder, path))
+      } catch {
+        lost = true
+      }
+    }
+    for (const { path, after } of madeNotes) {
+      try {
+        // A full disk leaves the start of a Note. Anything else there is the DM's.
+        const now = Buffer.from(store.readBytes(path))
+        if (Buffer.from(after).subarray(0, now.length).equals(now)) rmSync(join(store.folder, path))
+      } catch {
+        // It was never made.
+      }
+    }
+    for (const folder of madeFolders.reverse()) {
+      try {
+        rmdirSync(join(store.folder, folder))
+      } catch {
+        // Never made, or the DM put something in it.
+      }
+    }
+    if (backup && !lost) removeBackup(backup)
+    const why = (error as Error).message
+    throw new Error(lost ? `${why}. Not every Note could be put back; as they were before the import, they are in ${backup}.` : `${why}; nothing was imported.`, { cause: error })
+  }
+  if (backup) removeBackup(backup)
+}
+
+/** The Notes are as they should be, so a leftover copy is no reason to fail. */
+function removeBackup(folder: string) {
+  try {
+    rmSync(folder, { recursive: true, force: true })
+  } catch {
+    // Held open by another program.
   }
 }

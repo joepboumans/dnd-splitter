@@ -5,7 +5,7 @@ import { strToU8, zipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parseFrontMatter } from '../../core/noteEmbeds'
 import { NotesStore } from '../notesStore'
-import { importNotionExport } from './index'
+import { importNotionExport as run } from './index'
 import { noteHash } from './stamp'
 
 const UUID = '0b8f1c2e-1111-4222-8333-444455556666'
@@ -17,6 +17,12 @@ let folder: string
 let store: NotesStore
 
 type Files = Record<string, string>
+/** Imports into a folder without earlier Notes, so there is nothing to ask. */
+async function importNotionExport(...args: Parameters<typeof run>) {
+  const step = await run(...args)
+  if (!('summary' in step)) throw new Error('asks about a Note')
+  return step.summary
+}
 const zipped = (files: Files) => zipSync(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, strToU8(text)])))
 /** Notion's download: a zip that holds one zip per part, each with everything under `Export-<uuid>/`. */
 function notionZip(...parts: Files[]): string {
@@ -54,7 +60,7 @@ describe('importing a Notion export', () => {
 
     const summary = await importNotionExport(store, zip)
 
-    expect(summary).toEqual({ folder: 'Campaign', added: 3 })
+    expect(summary).toEqual({ folder: 'Campaign', added: 3, updated: 0, conflicts: 0, gone: [] })
     expect(notes().sort()).toEqual(['Campaign/Campaign.md', 'Campaign/Campaign/Goblin King.md', 'Campaign/Campaign/Goblin King/Lair.md'])
     expect(text('Campaign/Campaign/Goblin King.md')).toContain('# Goblin King\n\nRude.')
   })
@@ -62,7 +68,7 @@ describe('importing a Notion export', () => {
   it('reads every part of an export as one', async () => {
     const zip = notionZip({ [`Campaign ${id('a')}.md`]: '# Campaign' }, { [`Campaign ${id('a')}/Bob ${id('b')}.md`]: '# Bob' })
 
-    expect(await importNotionExport(store, zip)).toEqual({ folder: 'Campaign', added: 2 })
+    expect(await importNotionExport(store, zip)).toMatchObject({ folder: 'Campaign', added: 2 })
     expect(notes()).toEqual(['Campaign/Campaign/Bob.md', 'Campaign/Campaign.md'])
   })
 
@@ -142,10 +148,10 @@ describe('importing a Notion export', () => {
     expect(notes()).toHaveLength(5)
   })
 
-  it('refuses when the DM already has a folder of that name, as after an earlier import, and leaves it as it was', async () => {
+  it('refuses when the DM has a folder of that name that is not from Notion, and leaves it as it was', async () => {
     put('Campaign/Campaign.md', 'mine')
 
-    await expect(importNotionExport(store, notionZip({ [`Campaign ${id('a')}.md`]: 'theirs' }))).rejects.toThrow(/already has a folder “Campaign”.*nothing was imported/i)
+    await expect(importNotionExport(store, notionZip({ [`Campaign ${id('a')}.md`]: 'theirs' }))).rejects.toThrow(/already has a “Campaign” that is not from Notion.*nothing was imported/)
 
     expect(notes()).toEqual(['Campaign/Campaign.md'])
     expect(text('Campaign/Campaign.md')).toBe('mine')
