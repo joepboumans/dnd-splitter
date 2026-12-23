@@ -881,8 +881,8 @@ export function App() {
           // A search field with text in it is cleared first, by the browser.
           if (target.matches('input[type=search]') && (target as HTMLInputElement).value) return
           if (closeLinkPreview(inDrawer)) return
-          // PROTOTYPE (#355): in D the windows go first, the last touched before the others; the Vault goes last.
-          const last = winRef.current === 'Both' ? topNoteWindow(windowsRef.current) : undefined
+          // PROTOTYPE (#355): in D the reading window goes first, then the Vault; a pinned one only by Esc inside it.
+          const last = winRef.current === 'Both' ? windowsRef.current.find((w) => w.reader) : undefined
           if (last) closeWindowRef.current(last)
           else if (drawerRef.current) void toggleDrawer(drawerRef.current)
           return
@@ -895,8 +895,8 @@ export function App() {
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
-        // PROTOTYPE (#355): in B and D, Esc on the Map takes the last touched window first, then the Vault.
-        const topWindow = winRef.current === 'Shelf' || winRef.current === 'Both' ? topNoteWindow(windowsRef.current) : undefined
+        // PROTOTYPE (#355): Esc on the Map takes the newest window (B) or the reading window (D) first, then the Vault.
+        const topWindow = winRef.current === 'Shelf' ? topNoteWindow(windowsRef.current) : winRef.current === 'Both' ? windowsRef.current.find((w) => w.reader) : undefined
         const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!drawerRef.current || !!topWindow)
         if (closes === 'drawer' && topWindow) return closeWindowRef.current(topWindow)
         if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })

@@ -77,11 +77,11 @@ export function useNoteWindows(ask: Ask) {
 }
 
 /** Focus moves into a Note window when it opens or comes to the front (Map Pin, Search all), so Esc reaches it. */
-function useFocusOnTop(box: RefObject<HTMLElement | null>, z: number) {
+function useFocusOnTop(box: RefObject<HTMLElement | null>, { z, restoredZ }: NoteWindow) {
   useEffect(() => {
     const el = box.current
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
-  }, [box, z])
+    if (z !== restoredZ && el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
+  }, [box, z, restoredZ])
 }
 
 /** Moves a Note window by its header, from a pointer down there. */
@@ -214,7 +214,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   const historyInput = useHistoryInput(box, navigate)
   const name = noteName(current)
   const onEditorFocus = useLastNoteEditor(save)
-  useFocusOnTop(box, win.z)
+  useFocusOnTop(box, win)
 
   return (
     <section
@@ -332,7 +332,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
   const name = entry?.name ?? item.id
   const edit = () => setEditing(true)
   const itemBox = useRef<HTMLElement>(null)
-  useFocusOnTop(itemBox, win.z)
+  useFocusOnTop(itemBox, win)
 
   let body: ReactNode = <p className="muted small">Not in the Library any more.</p>
   if (library && entry?.kind === 'Stat Block') {

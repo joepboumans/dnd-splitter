@@ -30,6 +30,8 @@ export interface NoteWindow {
   /** PROTOTYPE (#355), D: the one window the next item replaces, until it is pinned; and the size it opens at. */
   reader?: boolean
   size?: { w: number; h: number }
+  /** Its `z` when it came back after a restart: until it is touched it does not take the focus, so Esc cannot close it. */
+  restoredZ?: number
   /** The heading the link that opened it names, or the line (from 1) the search found, to scroll to: a new object each time. */
   heading?: NoteTarget
 }

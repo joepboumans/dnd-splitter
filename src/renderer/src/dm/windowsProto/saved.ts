@@ -28,8 +28,7 @@ export function useSavedWindows(on: boolean, folder: string | null, switches: nu
         if (stopped) return
         const there = r.ok ? new Set(r.value.map((e) => e.path)) : null
         for (const [id, at] of saved.places) places.set(id, at)
-        // Topmost last: the last one drawn takes the focus, so Esc starts with it.
-        const windows = saved.windows.filter((w) => w.item || !there || there.has(currentNote(w.history)!)).sort((a, b) => a.z - b.z)
+        const windows = saved.windows.filter((w) => w.item || !there || there.has(currentNote(w.history)!)).map((w) => ({ ...w, restoredZ: w.z }))
         latest.current.restore({ ...saved, windows })
       }
       ready.current = folder

@@ -106,6 +106,7 @@ for (const [w, h] of [[1280, 800], [1920, 1080]])
           // A double click opens and keeps: in the list, in the Notes tree, and on a window's own bar.
           const names = () => windows.evaluateAll((els) => els.map((e) => `${e.getAttribute('aria-label')!.slice(12)}${(e as HTMLElement).dataset.reader === 'true' ? ' (reading)' : ''}`).sort())
           for (let i = await windows.count(); i > 0; i--) {
+            await windows.first().focus()
             await dm.keyboard.press('Escape')
             await expect(windows).toHaveCount(i - 1)
           }
@@ -202,16 +203,22 @@ for (const [w, h] of [[1280, 800], [1920, 1080]])
         await expect.poll(() => boxes(dm)).toEqual(prepared!.boxes)
         await dm.waitForTimeout(500)
         await dm.screenshot({ path: join(shots, `${w}-D-10-after-restart.png`) })
-        // Esc: the last touched first, pinned or not, the Vault last; from the Map and from the Vault alike.
-        await dm.getByRole('dialog', { name: 'Note window Cellar' }).locator('.note-window-title').click()
+        // Esc: the reading window, then the Vault, from the Map and the Vault alike; a pinned window only from inside it.
         const open = () => dm.locator('.note-window, .vault').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.replace('Note window ', '')).sort())
-        const seen = [await open()]
-        for (let i = 0; i < 4; i++) {
-          if (i === 1) await dm.locator('.vault').evaluate((e) => (e as HTMLElement).focus())
+        const esc = async () => {
           await dm.keyboard.press('Escape')
           await dm.waitForTimeout(200)
-          seen.push(await open())
+          return open()
         }
-        expect(seen).toEqual([['Cellar', 'Ogre', 'The Ruined Hall', 'Vault list'], ['Ogre', 'The Ruined Hall', 'Vault list'], ['The Ruined Hall', 'Vault list'], ['Vault list'], []])
+        expect(await dm.evaluate(() => !!document.activeElement?.closest('.note-window'))).toBe(false)
+        expect(await open()).toEqual(['Cellar', 'Ogre', 'The Ruined Hall', 'Vault list'])
+        await dm.locator('.vault').evaluate((e) => (e as HTMLElement).focus())
+        expect(await esc()).toEqual(['Cellar', 'Ogre', 'Vault list'])
+        await dm.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        expect(await esc()).toEqual(['Cellar', 'Ogre'])
+        expect(await esc()).toEqual(['Cellar', 'Ogre'])
+        await dm.getByRole('dialog', { name: 'Note window Cellar' }).locator('.note-window-title').click()
+        expect(await esc()).toEqual(['Ogre'])
+        expect(await esc()).toEqual(['Ogre'])
       }, data)
     })
