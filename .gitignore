@@ -160,4 +160,4 @@ docs/architecture/generated/
 graphify-out/
 
 # PROTOTYPE (#352): the demo's own user data
-.proto-data/
+.proto-*/

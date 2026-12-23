@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Check, Monitor, Redo2, RotateCcw, Send, Undo2 } from 'lucide-react'
 import type { DmScreenModel } from '../../../core/types'
 import type { AppStatus } from '../../../shared/api'
@@ -18,7 +19,9 @@ export function SendBox({
   onRedo,
   onShowPlayerScreen,
   onTableScale,
+  zoomControl,
 }: {
+  zoomControl?: ReactNode
   model: DmScreenModel
   status: AppStatus | null
   zoomWarning: string | null
@@ -31,11 +34,11 @@ export function SendBox({
 }) {
   const state = sendBoxState(model, status)
   if (!state) return null
-  const zoom = zoomWarning && (
+  const zoom = zoomControl ?? (zoomWarning && (
     <button className="zoom-badge" onClick={onTableScale} title="The Player Screen is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
       {zoomWarning}
     </button>
-  )
+  ))
   const undoRedo = (
     <>
       <button className="icon" aria-label="Undo" disabled={!model.canUndo} onClick={onUndo} title="Undo (Ctrl+Z)">
@@ -59,7 +62,7 @@ export function SendBox({
   return (
     <section className="send-box" aria-label="Send box">
       {zoom}
-      <strong>{state.heading}</strong>
+      <strong title={state.detail}>{state.heading}</strong>
       <span className="muted small">{state.detail}</span>
       <div className="send-box-actions">
         {undoRedo}
@@ -69,11 +72,11 @@ export function SendBox({
         </button>
         {state.kind === 'hidden' ? (
           <button className="primary" onClick={onShowPlayerScreen}>
-            <Monitor size={14} /> Show Player Screen
+            <Monitor size={14} /> Show {zoomControl ? 'Table View' : 'Player Screen'}
           </button>
         ) : (
           <button className="primary" onClick={onSend} title={`Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.`}>
-            <Send size={14} /> Send
+            <Send size={14} /> Send{zoomControl ? ' to table' : ''}
           </button>
         )}
       </div>

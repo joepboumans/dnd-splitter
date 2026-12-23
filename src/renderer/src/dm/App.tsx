@@ -6,7 +6,7 @@ import type { Command, DmScreenModel, FogEdge, NotePin, Point, ShapeInput } from
 import { isImagePath } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, ListOrdered, Monitor, NotebookText } from 'lucide-react'
+import { BookOpen, Folder, Layers, ListOrdered, Monitor, NotebookText, Redo2, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -18,7 +18,10 @@ import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
-import { MapLookBar } from './mapLookProto/MapLookBar'
+import { LAYOUTS, LayoutBar, ZoomControl } from './layoutProto/LayoutBar'
+import { useVariant } from './devPanel/look'
+import { panelView } from './contextPanel'
+import './mapLookProto/mapLook.css'
 import { currentTheme } from '../../../shared/theme'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
@@ -958,6 +961,14 @@ export function App() {
   const selectedMarker = model?.effectMarkers.find((m) => m.id === selection.markerId)
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
   const casterName = caster ? caster.name || caster.label : null
+  // PROTOTYPE (#354)
+  const layout = useVariant('Layout', LAYOUTS)
+  const floating = layout !== 'Today'
+  const [listsOpen, setListsOpen] = useState(false)
+  const contextKind = model ? panelView(model, selection, tool).kind : 'lists'
+  /** What the one window on the right shows (A); closing it uncovers the next. */
+  const slot = fogEdgeOpen ? 'fogEdge' : libraryOpen ? 'library' : notesDocked ? 'notes' : contextKind === 'area' || contextKind === 'areas' ? 'context' : detail ? 'detail' : listsOpen && contextKind === 'lists' ? 'lists' : model?.combat ? 'turn' : 'none'
+  const word = floating ? 'Table View' : 'Player Screen'
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
   /** Start combat, from the Combat Tracker's header: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
@@ -973,8 +984,26 @@ export function App() {
     <div className="app">
       <LibrarySpellsContext.Provider value={librarySpells}>
       <LibraryRefsContext.Provider value={libraryRefs}>
-      <main className="workspace">
-        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
+      <main className="workspace" data-slot={slot} data-turn={!!model?.combat} data-detail={!!detail} data-tracker={tracker.open} data-context={contextKind}>
+        <LayoutBar model={model} layout={layout} />
+        <ToolRail
+          tool={tool}
+          onPick={setTool}
+          helpOpen={openDialog === 'help'}
+          onHelp={toggleHelp}
+          floating={floating}
+          before={layout === 'Hotbar' && (
+            <div className="rail-group">
+              <button className="icon" aria-label="Undo" disabled={!model?.canUndo} onClick={() => void dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)"><Undo2 size={20} /></button>
+              <button className="icon" aria-label="Redo" disabled={!model?.canRedo} onClick={() => void dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)"><Redo2 size={20} /></button>
+            </div>
+          )}
+        >
+          {floating && (
+            <button className={`icon${listsOpen ? ' active' : ''}`} aria-label="On this Map" aria-pressed={listsOpen} disabled={!model} onClick={() => setListsOpen(!listsOpen)} title={`On this Map\nIts Areas and Effect Markers: reveal, hide and select them`}>
+              <Layers size={20} />
+            </button>
+          )}
           <button
             className={`icon${tracker.open ? ' active' : ''}`}
             aria-label="Combat Tracker"
@@ -1003,7 +1032,7 @@ export function App() {
           >
             <NotebookText size={20} />
           </button>
-          <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
+          <button className="icon" aria-label={word} disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`${word}\n${word} settings: show/hide, Player Display, grid overlays`}>
             <Monitor size={20} />
           </button>
           <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as, Appearance\n${saveStatusText(status)}`}>
@@ -1049,7 +1078,6 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            <MapLookBar model={model} />
             {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
             {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
@@ -1065,6 +1093,7 @@ export function App() {
                     model={model}
                     status={status}
                     zoomWarning={warning}
+                    zoomControl={floating ? <ZoomControl model={model} dispatch={dispatch} /> : undefined}
                     onSend={send}
                     onRevert={() => void revertToPlayers()}
                     onUndo={() => dispatch({ type: 'undo' })}
@@ -1087,13 +1116,13 @@ export function App() {
           </div>
           </div>
           {selectedMarker && model && (
-            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
+            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={!floating && mapBoxDocks(mapAreaWidth, cornerWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
           )}
         </div>
         {resizer(libraryOpen ? 'libraryDrawer' : notesDocked ? 'notesDrawer' : 'rightPanel')}
         {/* One right panel: the Library takes the right panel's place while open, so the Map and its boxes make room (ADR-0033). */}
         <div className="right-side">
-          <aside className="sidebar" hidden={libraryOpen || notesDocked} style={{ width: panelWidths.rightPanel }}>
+          <aside className="sidebar" data-kind={contextKind} hidden={floating ? contextKind === 'lists' && !listsOpen : libraryOpen || notesDocked} style={{ width: panelWidths.rightPanel }}>
             <PlaceEffectContext.Provider value={placeEffect}>
               {model && (
                 <ContextPanel

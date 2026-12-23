@@ -40,7 +40,12 @@ export function RailMenu({
         aria-haspopup="menu"
         aria-expanded={!!at}
         title={title}
-        onClick={(e) => setAt(at ? null : menuPlacement(e.currentTarget.getBoundingClientRect(), innerHeight))}
+        onClick={(e) => {
+          // PROTOTYPE (#354): away from the edge the tools sit on.
+          const b = e.currentTarget.getBoundingClientRect()
+          const layout = document.documentElement.dataset.layout
+          setAt(at ? null : layout === 'Hotbar' ? { bottom: innerHeight - b.top + 10, left: b.left - 4 } : layout === 'Column' ? { top: b.top, right: innerWidth - b.left + 10 } : menuPlacement(b, innerHeight))
+        }}
       >
         {icon}
         <span className="rail-menu-corner" />

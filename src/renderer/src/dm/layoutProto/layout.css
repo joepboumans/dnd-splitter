@@ -1,0 +1,151 @@
+/* PROTOTYPE (#354). Everything hangs off [data-layout] on <html>; 'Today' matches none of it but the bar. */
+.layout-bar { position: fixed; z-index: 80; left: 50%; top: 0; transform: translateX(-50%); display: flex; gap: 3px; align-items: center; padding: 2px 6px 3px; border: 2px solid #f0f; border-top: 0; border-radius: 0 0 8px 8px; background: #000; color: #aaa; font: 11px system-ui, sans-serif; white-space: nowrap; opacity: 0.85; }
+.layout-bar button { font: inherit; padding: 1px 7px; border: 1px solid #666; border-radius: 4px; background: #222; color: #eee; }
+.layout-bar button[aria-pressed='true'] { background: #f9f; color: #000; }
+.library-tabs button, .panel-title h2 { min-width: 0; }
+
+:root:not([data-layout='Today']) {
+  --edge: 10px;
+  --float: 1px solid var(--line);
+  --lift: 0 12px 32px var(--shadow);
+
+  & .workspace { position: relative; }
+  & .workspace * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  & .panel-resizer { display: none; }
+  & .map-area { position: absolute; inset: 0; }
+  & .map-row { position: absolute; inset: 0; }
+  & .map-host { position: absolute; inset: 0; }
+  & .right-side { display: contents; }
+
+  /* Bars: 8px corners. Windows: 12px. */
+  & :is(.rail, .dock, .map-tabs) { position: absolute; z-index: 20; display: flex; width: auto; min-height: 0; padding: 4px; gap: 4px; background: var(--panel); border: var(--float); border-radius: 8px; box-shadow: var(--lift); }
+  & .dock .rail-group { margin: 0; }
+  & .dock button.icon { position: relative; width: 36px; height: 36px; }
+  & :is(.rail, .dock) button.icon:not(.active) { background: transparent; border-color: transparent; }
+  & :is(.rail, .dock) button.icon:hover:not(:disabled, .active) { background: var(--panel-2); }
+  & :is(.combat-tracker, .sidebar, .library-drawer, .notes-drawer.docked, .detail-dock, .fog-edge-menu, .turn-box) { position: absolute; z-index: 15; min-height: 0; border: var(--float); border-radius: 12px; box-shadow: var(--lift); background: var(--panel); }
+  & .combat-tracker { width: 340px !important; }
+  & .sidebar { overflow-y: auto; width: 300px !important; }
+  & :is(.library-drawer, .notes-drawer.docked) { overflow: hidden; }
+  & .detail-dock { overflow: hidden; top: auto; left: auto; bottom: auto; }
+  & .detail-window { width: 100% !important; border: 0; }
+  & .turn-box { background: var(--banner); border-color: var(--accent); overflow: hidden; }
+  & .turn-lines { overflow-y: auto; }
+  & .fog-edge-menu { z-index: 25; }
+
+  /* Map tabs: a capsule. */
+  & .map-tabs { flex-wrap: nowrap; max-width: 44vw; }
+  & .map-tab { border: 0; border-radius: 4px; background: transparent; }
+  & .map-tab button { border-radius: 4px; }
+  & .map-tab.open { background: var(--panel-2); }
+  & .map-tab-add { margin: 0; }
+  & .map-tab-menu { top: calc(100% + 8px); border-radius: 8px; }
+
+  /* The Map's own boxes: each stands on its own, not in one column. */
+  & .map-corner { position: static; }
+  & .send-box-slot { position: absolute; z-index: 20; }
+  & .send-box { border-radius: 8px; box-shadow: var(--lift); }
+  & .map-box { border-radius: 12px; box-shadow: var(--lift); }
+  & .toast { bottom: auto; top: 58px; z-index: 70; }
+  & .update-notice { bottom: 76px; }
+
+  & .zoom-control { display: inline-flex; align-items: center; gap: 1px; color: var(--muted); }
+  & .zoom-control button { padding: 2px 4px; border-color: transparent; background: transparent; }
+  & .zoom-control .zoom-now { min-width: 3.2em; font-family: 'Space Mono', monospace; font-size: 12px; }
+  & .zoom-control.off-scale .zoom-now { background: var(--notice-bg); border-color: var(--amber); color: var(--amber); }
+
+  /* Send in one line: the count, and what it is on hover. */
+  &:is([data-layout='Corners'], [data-layout='Column']) .send-box { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 4px 6px 4px 10px; white-space: nowrap;
+    & > .muted.small { display: none; }
+    & .send-box-actions { margin: 0; flex-wrap: nowrap; }
+    & .send-box-gap { display: none; }
+    & .zoom-control { padding-right: 8px; border-right: 1px solid var(--line); }
+  }
+}
+
+/* ---------------------------------------------------------------- A Corners */
+:root[data-layout='Corners'] {
+  & .map-tabs { top: var(--edge); left: var(--edge); }
+  & .rail { top: 58px; left: var(--edge); flex-direction: column; }
+  & .dock { left: var(--edge); bottom: var(--edge); }
+  & .dock .rail-group { flex-direction: row; border: 0; padding: 0; }
+  & .dock button.icon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: auto; min-width: 46px; height: 42px; padding: 2px 5px; }
+  & .dock button.icon::after { content: attr(aria-label); font-size: 10px; line-height: 12px; white-space: nowrap; }
+  & .dock button[aria-label='Combat Tracker']::after { content: 'Combat'; }
+  & .dock button[aria-label='On this Map']::after { content: 'Areas'; }
+  & .combat-tracker { top: 58px; left: 66px; max-height: calc(100% - 58px - 72px); }
+  & .send-box-slot { right: var(--edge); bottom: var(--edge); }
+  & .map-box-dock { bottom: 68px; }
+  /* A tool's options open beside the tools, not in the window. */
+  & .sidebar[data-kind='tool'] { top: 58px; left: 66px; max-height: calc(100% - 130px); }
+  & .workspace[data-tracker='true'] .sidebar[data-kind='tool'] { left: 414px; }
+
+  /* The one window: only what `slot` names is there. */
+  & :is(.sidebar:not([data-kind='tool']), .library-drawer, .notes-drawer.docked, .detail-dock, .fog-edge-menu, .turn-box) { top: var(--edge); right: var(--edge); bottom: auto; width: 340px !important; max-height: calc(100% - 78px); }
+  & :is(.library-drawer, .notes-drawer.docked) { bottom: 68px; }
+  & .library-drawer { width: 380px !important; }
+  & .notes-drawer.docked { width: 520px !important; }
+  & .workspace:not([data-slot='turn']) .turn-box { display: none; }
+  & .workspace:not([data-slot='detail']) .detail-dock { display: none; }
+  & .workspace:not([data-slot='lists'], [data-slot='context']) .sidebar:not([data-kind='tool']) { display: none; }
+}
+
+/* ---------------------------------------------------------------- B Hotbar */
+:root[data-layout='Hotbar'] {
+  & .rail { left: 50%; bottom: var(--edge); transform: translateX(-50%); flex-direction: row; }
+  & .rail .rail-group { flex-direction: row; }
+  & .rail .rail-group + .rail-group { border-top: 0; padding-top: 0; border-left: 1px solid var(--line); padding-left: 4px; }
+  /* What is in hand opens right above the tools: a tool's options, or the selected Effect Marker's. */
+  & .sidebar[data-kind='tool'] { left: 50%; transform: translateX(-50%); bottom: 64px; width: 420px !important; max-height: 50%; }
+  & .map-box-dock { bottom: 64px; }
+
+  & .combat-tracker { top: var(--edge); left: var(--edge); max-height: calc(100% - 20px); }
+  & .detail-dock { top: 58px; left: 358px; width: 340px; max-height: calc(100% - 58px - 74px); }
+  & .map-tabs { top: 24px; left: 358px; max-width: 34vw; }
+  & .workspace[data-tracker='false'] .map-tabs { left: var(--edge); top: var(--edge); }
+  & .workspace[data-tracker='false'] .detail-dock { left: var(--edge); }
+  & .detail-dock { top: 72px; }
+
+  & .dock { top: var(--edge); right: var(--edge); }
+  & .dock .rail-group { flex-direction: row; border: 0; padding: 0; }
+  /* Areas and Effect Markers drop down from their button. */
+  & .sidebar:not([data-kind='tool']) { top: 62px; right: 298px; max-height: calc(100% - 140px); z-index: 18; }
+
+  & .turn-box { top: 62px; right: var(--edge); width: 280px; max-height: calc(100% - 62px - 152px); }
+  & .send-box-slot { right: var(--edge); bottom: var(--edge); }
+  & .send-box :is([aria-label='Undo'], [aria-label='Redo']) { display: none; }
+  /* The Library and Notes open under whose turn it is, which folds to its top. */
+  & :is(.library-drawer, .notes-drawer.docked) { top: 62px; right: var(--edge); bottom: 152px; width: 380px !important; }
+  & .notes-drawer.docked { width: 520px !important; }
+  & .workspace:is([data-slot='library'], [data-slot='notes'])[data-turn='true'] {
+    & .turn-lines { display: none; }
+    & .turn-box { width: 380px; max-height: 124px; }
+    & :is(.library-drawer, .notes-drawer.docked) { top: 194px; }
+    & .sidebar:not([data-kind='tool']) { right: 398px; }
+  }
+  & .fog-edge-menu { top: 62px; right: 298px; }
+}
+
+/* --------------------------------------------------------------- C Combat column */
+:root[data-layout='Column'] {
+  /* One column: the turn order above, the turn (or whoever is selected) below. */
+  & .combat-tracker { top: var(--edge); left: var(--edge); width: 340px !important; max-height: calc(100% - 20px); }
+  & .workspace[data-tracker='true']:is([data-turn='true'], [data-detail='true']) .combat-tracker { height: 46%; border-radius: 12px 12px 0 0; }
+  & :is(.turn-box, .detail-dock) { top: var(--edge); left: var(--edge); width: 340px; max-height: calc(100% - 20px); }
+  & .workspace[data-tracker='true'] :is(.turn-box, .detail-dock) { top: calc(46% + 9px); bottom: var(--edge); max-height: none; border-radius: 0 0 12px 12px; }
+  & .workspace[data-detail='true'] .turn-box { display: none; }
+  & .detail-window { height: 100%; }
+
+  & .map-tabs { top: 24px; left: 360px; max-width: 34vw; }
+  & .workspace[data-tracker='false'][data-turn='false'][data-detail='false'] .map-tabs { left: var(--edge); }
+  & .dock { top: var(--edge); right: var(--edge); }
+  & .dock .rail-group { flex-direction: row; border: 0; padding: 0; }
+  & .rail { top: 66px; right: var(--edge); flex-direction: column; }
+  & .send-box-slot { left: calc(50% + 175px); transform: translateX(-50%); bottom: var(--edge); }
+  & .map-box-dock { left: 350px; bottom: 62px; }
+  /* Everything that is not Combat opens on the right, against the tools. */
+  & :is(.sidebar, .library-drawer, .notes-drawer.docked, .fog-edge-menu) { top: 66px; right: 66px; max-height: calc(100% - 76px); }
+  & :is(.library-drawer, .notes-drawer.docked) { bottom: 62px; width: 380px !important; }
+  & .notes-drawer.docked { width: 520px !important; }
+  & .workspace:is([data-slot='library'], [data-slot='notes']) .sidebar { right: 456px; }
+}

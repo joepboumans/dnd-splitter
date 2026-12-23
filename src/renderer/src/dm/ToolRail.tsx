@@ -65,9 +65,22 @@ function EffectMarkerMenu({ group, tool, onPick }: { group: ToolInfo[]; tool: To
  * buttons passed as children (ADR-0033: the Combat Tracker, Library, Player Screen and File), then Help; they are not
  * tools.
  */
-export function ToolRail({ tool, onPick, helpOpen, onHelp, children }: { tool: Tool; onPick: (tool: Tool) => void; helpOpen: boolean; onHelp: () => void; children: ReactNode }) {
+export function ToolRail({ tool, onPick, helpOpen, onHelp, children, floating, before }: { floating: boolean; before?: ReactNode; tool: Tool; onPick: (tool: Tool) => void; helpOpen: boolean; onHelp: () => void; children: ReactNode }) {
+  // PROTOTYPE (#354): floating, what is not a tool gets a dock of its own.
+  const dock = (
+    <>
+      <div className="rail-group bottom">{children}</div>
+      <div className="rail-group">
+        <button className={`icon${helpOpen ? ' active' : ''}`} aria-label="Help" aria-pressed={helpOpen} title={`Help (?)\nEvery shortcut and mouse control on the DM Screen`} onClick={onHelp}>
+          <CircleQuestionMark size={20} />
+        </button>
+      </div>
+    </>
+  )
   return (
+    <>
     <nav className="rail" aria-label="Tools">
+      {before}
       {RAIL_GROUPS.map((group, i) => (
         <div key={i} className="rail-group">
           {isMarkerTool(group[0].tool) ? (
@@ -93,12 +106,9 @@ export function ToolRail({ tool, onPick, helpOpen, onHelp, children }: { tool: T
           )}
         </div>
       ))}
-      <div className="rail-group bottom">{children}</div>
-      <div className="rail-group">
-        <button className={`icon${helpOpen ? ' active' : ''}`} aria-label="Help" aria-pressed={helpOpen} title={`Help (?)\nEvery shortcut and mouse control on the DM Screen`} onClick={onHelp}>
-          <CircleQuestionMark size={20} />
-        </button>
-      </div>
+      {!floating && dock}
     </nav>
+    {floating && <nav className="dock" aria-label="Windows and settings">{dock}</nav>}
+    </>
   )
 }
