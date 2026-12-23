@@ -1,7 +1,8 @@
 // Reads a player's More Purple More Better (MPMB) sheet into a Character Sheet (#277). It reads what it can: a field
 // that is missing or holds something unexpected goes on the list of unread fields, and the rest is still read.
 import type { AbilityKey, CharacterSheetData, CharacterSheetReading, SheetAbility, SheetAttack, SheetFeat, SheetHeader, SheetLimitedFeature, SheetSkill, SheetSpellSlots } from '../core/characterSheet'
-import { readPdfForm, type PdfForm } from './pdfFields'
+import { readSpells } from './characterSheetSpells'
+import { FieldReader, readPdfForm, type PdfForm } from './pdfFields'
 
 export type CharacterSheetFailure = 'unreadable-pdf' | 'not-an-mpmb-sheet'
 
@@ -36,7 +37,7 @@ export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSh
     classFeatures: reader.text('Class Features'),
     feats: readFeats(reader),
     limitedFeatures: readLimitedFeatures(reader),
-    spells: { slots: readSlots(reader), known: [], canPrepare: [] },
+    spells: { slots: readSlots(reader), ...readSpells(reader) },
   }
   return { data, sheetVersion: sheetVersion(form), unreadFields: [...reader.unread] }
 }
@@ -57,67 +58,6 @@ function sheetVersion({ info }: PdfForm): string | null {
   if (!version) return null
   const [type, build] = [info('SheetVersionType'), info('SheetVersionBuild')]
   return version + (type ? `-${type}` : '') + (build ? `+${build}` : '')
-}
-
-/** Reads fields by name and remembers which could not be read. A blank field is read: the player left it empty. */
-class FieldReader {
-  readonly unread = new Set<string>()
-
-  constructor(private readonly form: PdfForm) {}
-
-  text(name: string): string | null {
-    const field = this.form.fields.get(name)
-    if (!field) this.unread.add(name)
-    return field ? clean(field.value) : null
-  }
-
-  number(name: string): number | null {
-    const text = this.text(name)
-    if (text === null) return null
-    const number = toNumber(text)
-    if (number === null) this.unread.add(name)
-    return number
-  }
-
-  checked(name: string): boolean {
-    const text = this.text(name)
-    return text !== null && text !== 'Off'
-  }
-
-  tooltip(name: string): string {
-    return this.form.fields.get(name)?.tooltip ?? ''
-  }
-
-  names(): string[] {
-    return [...this.form.fields.keys()]
-  }
-
-  /**
-   * The filled-in rows of a numbered list, in order. `before` and `after` are what stands around the number in the field
-   * with the row's name; a sheet without any such field has the whole list unread.
-   */
-  rows<T>(before: string, after: string, readRow: (name: string, n: number) => T): T[] {
-    const numbers = this.names()
-      .filter((field) => field.startsWith(before) && field.endsWith(after))
-      .map((field) => field.slice(before.length, field.length - after.length))
-      .filter((n) => /^\d+$/.test(n))
-      .map(Number)
-      .sort((a, b) => a - b)
-    if (numbers.length === 0) this.unread.add(`${before}N${after}`)
-    return numbers.flatMap((n) => {
-      const name = this.text(`${before}${n}${after}`)
-      return name === null ? [] : [readRow(name, n)]
-    })
-  }
-}
-
-function clean(value: string): string | null {
-  return value.replace(/\r\n?/g, '\n').trim() || null
-}
-
-function toNumber(text: string): number | null {
-  const plain = text.replace('\u2212', '-')
-  return /^[+-]?\d+(\.\d+)?$/.test(plain) ? Number(plain) : null
 }
 
 function readHeader(reader: FieldReader): SheetHeader {

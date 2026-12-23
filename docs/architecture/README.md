@@ -89,6 +89,7 @@ flowchart TB
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
     libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions,<br/>a Project's Stat Blocks on open"]
     notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>delete to .trash, watch the open Notes"]
+    sheetReader["characterSheetReader.ts<br/>Reads an MPMB sheet's PDF into a Character Sheet,<br/>with characterSheetSpells.ts and pdfFields.ts<br/>(no caller yet, #277)"]
     displayParts["displays.ts, identify.ts<br/>Player Display choice, physical resolution"]
     updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
   end
@@ -128,7 +129,7 @@ flowchart TB
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas,<br/>handouts handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, ruler, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, ruler, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs,<br/>characterSheet (types)"]
   end
 
   dmMain --> dmMap
@@ -170,6 +171,7 @@ flowchart TB
   notesStore --> domain
   notesStore --> api
   notesStore --> projectStore
+  sheetReader --> domain
   displayParts --> domain
 
   dmMain --> types
@@ -689,7 +691,7 @@ only stateful object.
   `session/combatViews.ts`; `session/markerTextures.ts` keeps the uploaded Marker Textures; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
-  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteLinks`, `open5eWeb` and `tableScale` directly; renderers
+  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteLinks`, `open5eWeb`, `tableScale` and the types in `characterSheet` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -701,6 +703,9 @@ place that constructs a `Session`. It marshals between core and the renderers th
 - **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions, Marker Textures),
   `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts`, delete into the folder's `.trash`, watching a Note),
+  `characterSheetReader.ts` (`readCharacterSheet`: a More Purple More Better sheet's PDF bytes to a Character Sheet reading;
+  `characterSheetSpells.ts` for its spells, `pdfFields.ts` for the form fields through pdf-lib; the PDF is untrusted, so
+  the sheet's JavaScript is only parsed, with JSON5),
   `displays.ts`, `identify.ts` and `updates.ts` (electron-updater behind a small seam).
 - **Imports:** core, shared. **Imported by:** nothing.
 

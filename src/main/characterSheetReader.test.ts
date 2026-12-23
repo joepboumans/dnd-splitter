@@ -1,6 +1,6 @@
-import { PDFDocument } from 'pdf-lib'
+import { PDFArray, PDFDict, PDFDocument, PDFName } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { characterSheetPdf } from './characterSheetFixtures'
+import { characterSheetPdf, spellRows, stringifiedSpells } from './characterSheetFixtures'
 import { CharacterSheetError, readCharacterSheet } from './characterSheetReader'
 
 describe('readCharacterSheet: the header', () => {
@@ -197,5 +197,187 @@ describe('readCharacterSheet: spell slots', () => {
     const { data, unreadFields } = await readCharacterSheet(await characterSheetPdf({ omit: [/^SpellSlots/] }))
     expect(data.spells.slots).toEqual([])
     expect(unreadFields).toEqual(['SpellSlots.CheckboxesSet.lvlN'])
+  })
+})
+
+describe('readCharacterSheet: spells', () => {
+  const spellsOf = async (options: Parameters<typeof characterSheetPdf>[0]) => {
+    const { data, unreadFields } = await readCharacterSheet(await characterSheetPdf(options))
+    return { ...data.spells, unreadFields }
+  }
+  const names = (spells: { name: string }[]) => spells.map((spell) => spell.name)
+  const NO_ROWS = /^P\d+\.SS/
+
+  it('puts what a prepared caster always has apart from the class list to prepare from', async () => {
+    const { known, canPrepare, unreadFields } = await spellsOf({})
+    expect(known).toEqual([
+      { name: 'Guidance', level: 0, source: 'Cleric (Light Domain)', group: 'cantrip' },
+      { name: 'Sacred Flame', level: 0, source: 'Cleric (Light Domain)', group: 'cantrip' },
+      { name: 'Burning Hands', level: 1, source: 'Cleric (Light Domain)', group: 'always-prepared' },
+      { name: 'Fireball', level: 3, source: 'Cleric (Light Domain)', group: 'always-prepared' },
+      { name: 'Thaumaturgy', level: 0, source: 'Tiefling', group: 'race' },
+      { name: 'Hellish Rebuke', level: 1, source: 'Tiefling', group: 'race' },
+    ])
+    expect(canPrepare).toEqual([
+      { name: 'Detect Magic (R)', level: 1, source: 'Cleric (Light Domain)' },
+      { name: 'Prot. from Evil/Good', level: 1, source: 'Cleric (Light Domain)' },
+      { name: 'Shield of Faith', level: 1, source: 'Cleric (Light Domain)' },
+      { name: 'Spirit Guardians', level: 3, source: 'Cleric (Light Domain)' },
+    ])
+    expect(unreadFields).toEqual([])
+  })
+
+  it('gives a caster who does not prepare all their spells as known', async () => {
+    const { known, canPrepare } = await spellsOf({
+      omit: [NO_ROWS],
+      fields: {
+        'CurrentSpells.Stringified': stringifiedSpells(
+          '{sorcerer:{name:"Sorcerer", level:3, typeSp:"known", known:{cantrips:4, spells:[2, 3, 4]}, selectCa:["fire bolt"], selectSp:["shield"]},' +
+            '"magic initiate":{name:"Magic Initiate", typeSp:"feat", selectCa:["light"]}}',
+        ),
+        ...spellRows('P4.SSfront', [
+          ['', 'setheader##sorcerer##0'],
+          ['', 'setdivider##0##0'],
+          ['SPELL', 'setcaptions##'],
+          ['Fire Bolt', 'fire bolt####sorcerer'],
+          ['', 'setdivider##1##1'],
+          ['SPELL', 'setcaptions##'],
+          ['Shield', 'shield####sorcerer'],
+          ['', 'setheader##magic initiate##1'],
+          ['', 'setdivider##0##2'],
+          ['Light', 'light##atwill##magic initiate'],
+        ]),
+      },
+    })
+    expect(known).toEqual([
+      { name: 'Fire Bolt', level: 0, source: 'Sorcerer', group: 'cantrip' },
+      { name: 'Shield', level: 1, source: 'Sorcerer', group: 'known' },
+      { name: 'Light', level: 0, source: 'Magic Initiate', group: 'feat' },
+    ])
+    expect(canPrepare).toEqual([])
+  })
+
+  it('lets a wizard prepare from the spellbook, extra spells included', async () => {
+    const { known, canPrepare } = await spellsOf({
+      omit: [NO_ROWS],
+      fields: {
+        'CurrentSpells.Stringified': stringifiedSpells(
+          '{wizard:{name:"Wizard", level:1, typeSp:"book", known:{cantrips:3, spells:"book", prepared:true}, selectCa:["light"], selectSp:["shield"], extra:["sleep"]}}',
+        ),
+        ...spellRows('P4.SSfront', [
+          ['', 'setdivider##0##0'],
+          ['Light', 'light##atwill##wizard'],
+          ['', 'setdivider##1##1'],
+          ['Shield', 'shield##checkbox##wizard'],
+          ['Sleep', 'sleep##checkbox##wizard'],
+        ]),
+      },
+    })
+    expect(names(known)).toEqual(['Light'])
+    expect(names(canPrepare)).toEqual(['Shield', 'Sleep'])
+  })
+
+  it('writes the newer ritual sign as (R), and skips blank lines and headers', async () => {
+    const { canPrepare } = await spellsOf({
+      omit: [NO_ROWS],
+      fields: spellRows('P6.SSfront', [
+        ['', 'setdivider##1##0'],
+        ['    SPELL', 'setcaptions##pr'],
+        ['Detect Magic \u00AE', 'detect magic##checkbox##cleric'],
+        ['______', '___'],
+      ]),
+    })
+    expect(names(canPrepare)).toEqual(['Detect Magic (R)'])
+  })
+
+  it('takes the chosen spells from the sheet memory when it has no spell pages, and says levels are missing', async () => {
+    const { known, canPrepare, unreadFields } = await spellsOf({ omit: [NO_ROWS] })
+    expect(known).toEqual([
+      { name: 'Guidance', level: 0, source: 'Cleric (Light Domain)', group: 'cantrip' },
+      { name: 'Sacred Flame', level: 0, source: 'Cleric (Light Domain)', group: 'cantrip' },
+      { name: 'Burning Hands', level: null, source: 'Cleric (Light Domain)', group: 'always-prepared' },
+      { name: 'Fireball', level: null, source: 'Cleric (Light Domain)', group: 'always-prepared' },
+      { name: 'Flame Strike', level: null, source: 'Cleric (Light Domain)', group: 'always-prepared' },
+      { name: 'Thaumaturgy', level: null, source: 'Tiefling', group: 'race' },
+      { name: 'Hellish Rebuke', level: null, source: 'Tiefling', group: 'race' },
+    ])
+    expect(canPrepare).toEqual([])
+    expect(unreadFields).toEqual(['PN.SSfront.spells.name.N'])
+  })
+
+  it('sorts the rows by their own notes when the sheet memory cannot be read', async () => {
+    const { known, canPrepare, unreadFields } = await spellsOf({ fields: { 'CurrentSpells.Stringified': '({cleric:#1={name:' } })
+    expect(known).toContainEqual({ name: 'Burning Hands', level: 1, source: null, group: 'always-prepared' })
+    expect(names(known)).toEqual(['Guidance', 'Sacred Flame', 'Burning Hands', 'Fireball', 'Thaumaturgy', 'Hellish Rebuke'])
+    expect(names(canPrepare)).toEqual(['Detect Magic (R)', 'Prot. from Evil/Good', 'Shield of Faith', 'Spirit Guardians'])
+    expect(unreadFields).toEqual(['CurrentSpells.Stringified'])
+  })
+
+  it('goes by the spell names when the rows lost their notes', async () => {
+    const { known, canPrepare, unreadFields } = await spellsOf({ omit: [/spells\.remember/] })
+    expect(names(known)).toEqual(['Guidance', 'Sacred Flame', 'Burning Hands', 'Fireball', 'Thaumaturgy', 'Hellish Rebuke'])
+    expect(canPrepare).toContainEqual({ name: 'Prot. from Evil/Good', level: null, source: null })
+    expect(unreadFields).toEqual(['PN.SSfront.spells.remember.N'])
+  })
+
+  it('reads a sheet without any spells', async () => {
+    const { known, canPrepare, unreadFields } = await spellsOf({ omit: [NO_ROWS], fields: { 'CurrentSpells.Stringified': '({})##########({incl:[], excl:[]})' } })
+    expect([known, canPrepare, unreadFields]).toEqual([[], [], []])
+  })
+
+  it('reads a memory with JavaScript\'s own word for nothing in it', async () => {
+    const source = '{cleric:{name:"Ask (void 0)", level:1, typeSp:"list", maxSpell:(void 0), known:{prepared:true}, selectCa:["light"]}}'
+    const { known, unreadFields } = await spellsOf({ omit: [NO_ROWS], fields: { 'CurrentSpells.Stringified': stringifiedSpells(source) } })
+    expect(known).toEqual([{ name: 'Light', level: 0, source: 'Ask (void 0)', group: 'cantrip' }])
+    expect(unreadFields).toEqual(['PN.SSfront.spells.name.N'])
+  })
+})
+
+describe('readCharacterSheet: a sheet that means harm', () => {
+  it.each([
+    '({cleric:(globalThis.sheetWasRun = true)})##########({})',
+    '(globalThis.sheetWasRun = true, {})##########({})',
+    '({get cleric(){ globalThis.sheetWasRun = true }})##########({})',
+    '({})); globalThis.sheetWasRun = true; (({})##########({})',
+  ])('never runs the code in CurrentSpells.Stringified: %s', async (memory) => {
+    const { data, unreadFields } = await readCharacterSheet(await characterSheetPdf({ fields: { 'CurrentSpells.Stringified': memory } }))
+    expect(globalThis).not.toHaveProperty('sheetWasRun')
+    expect(unreadFields).toEqual(['CurrentSpells.Stringified'])
+    expect(data.header.name).toBe('Brannor Vale')
+  })
+
+  it('takes __proto__ and constructor as plain names', async () => {
+    const source =
+      '{"__proto__":{name:"Odd", typeSp:"race", selectBo:["light"], polluted:true}, constructor:{"__proto__":{name:"Hidden", selectCa:["sleep"]}}}'
+    const bytes = await characterSheetPdf({
+      omit: [/^P\d+\.SS/],
+      fields: { 'CurrentSpells.Stringified': stringifiedSpells(source), ...spellRows('P6.SSfront', [['Shield', 'shield##checkbox##toString']]), '__proto__.polluted': 'yes' },
+    })
+    const { data } = await readCharacterSheet(bytes)
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+    expect(data.spells.known).toEqual([
+      { name: 'Shield', level: null, source: null, group: 'known' },
+      { name: 'Light', level: null, source: 'Odd', group: 'race' },
+    ])
+  })
+
+  it('gets out of a field tree that loops back on itself', async () => {
+    const pdf = await PDFDocument.load(await characterSheetPdf())
+    const fields = pdf.catalog.lookup(PDFName.of('AcroForm'), PDFDict).lookup(PDFName.of('Fields'), PDFArray)
+    fields.lookup(0, PDFDict).set(PDFName.of('Kids'), pdf.context.obj([fields.get(0), fields.get(1)]))
+    fields.lookup(1, PDFDict).set(PDFName.of('Kids'), pdf.context.obj([fields.get(0)]))
+    const { data } = await readCharacterSheet(await pdf.save({ updateFieldAppearances: false }))
+    expect(data.header.hpMax).toBe(45)
+  })
+
+  it('shrugs off a memory of the wrong shape', async () => {
+    const source = '{a:null, b:7, c:{name:{}, known:"x", selectCa:"light", extra:[1, null, ["x"]], selectBo:{length:9}}}'
+    const { data } = await readCharacterSheet(await characterSheetPdf({ omit: [/^P\d+\.SS/], fields: { 'CurrentSpells.Stringified': stringifiedSpells(source) } }))
+    expect(data.spells.known).toEqual([])
+  })
+
+  it('gives plain JSON, as the Project keeps it', async () => {
+    const reading = await readCharacterSheet(await characterSheetPdf())
+    expect(JSON.parse(JSON.stringify(reading))).toEqual(reading)
   })
 })
