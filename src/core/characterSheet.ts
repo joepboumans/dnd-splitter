@@ -118,8 +118,12 @@ export interface CharacterSheet extends CharacterSheetReading {
 
 /** What a PC made from a sheet is called: the sheet's character, or the PDF's file name when the sheet has no name. */
 export function characterName(sheet: CharacterSheet): string {
-  const file = sheet.pdfPath.split(/[\\/]/).pop()!.replace(/\.pdf$/i, '')
-  return sheet.data.header.name?.trim() || file.trim() || 'PC'
+  return sheet.data.header.name?.trim() || pdfName(sheet).replace(/\.pdf$/i, '').trim() || 'PC'
+}
+
+/** The PDF's file name; its path may be another computer's, with either kind of slash. */
+export function pdfName({ pdfPath }: Pick<CharacterSheet, 'pdfPath'>): string {
+  return pdfPath.split(/[\\/]/).pop()!
 }
 
 /**
