@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { prepare } from '../scripts/protoData.mjs'
 import { browserWindowShowing, withApp } from './electronApp'
 
-for (const name of ['As #355', 'A Page', 'B Book', 'C Sections'])
+for (const name of ['As #355', 'A Page', 'B Book', 'C Sections', 'D Page + first lines'])
   test(name, async () => {
     test.skip(!process.env.E2E_SHOTS, 'needs E2E_SHOTS')
     test.setTimeout(120_000)
@@ -73,6 +73,24 @@ for (const name of ['As #355', 'A Page', 'B Book', 'C Sections'])
       await dm.keyboard.press('Control+Shift+ArrowLeft')
       await shoot('5-editing')
       if (key === 'B') await expect(dm.locator('.note-bubble')).toBeVisible()
+      if (key === 'A' || key === 'D') {
+        // A new line shows the hint until something is typed; the bar and the first heading are always there.
+        await dm.keyboard.press('ArrowRight')
+        await dm.keyboard.press('Enter')
+        await dm.keyboard.press('Enter')
+        await dm.keyboard.press('ArrowUp')
+        const hint = () => note.locator('.cm-empty-now').evaluateAll((els) => els.map((e) => getComputedStyle(e, '::before').content))
+        await expect.poll(hint).toEqual(['"Type / for more"'])
+        await shoot('6-new-line')
+        await dm.keyboard.type('/')
+        await expect.poll(hint).toEqual([])
+        await expect(dm.locator('.cm-tooltip-autocomplete')).toBeVisible()
+        await shoot('7-slash')
+        await dm.keyboard.press('Escape')
+        await dm.keyboard.press('Backspace')
+        await expect(note.locator('.note-format-bar')).toBeVisible()
+        await expect(note.locator('.cm-lp-h1')).toBeVisible()
+      }
       await dm.keyboard.press('Control+s')
       await expect(note.locator('.note-window-title')).not.toContainText('•')
       expect(errors).toEqual([])

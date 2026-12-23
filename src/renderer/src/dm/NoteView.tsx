@@ -5,7 +5,7 @@ import { resolveLibraryRef } from '../../../core/libraryRefs'
 import { isImagePath, resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
-import { Bubble, useNoteLook } from './noteProto/NoteProto'
+import { Bubble, emptyLineHint, useNoteLook } from './noteProto/NoteProto'
 import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
 import { ADD_FILE_EVENT, formatKeymap, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
@@ -205,6 +205,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           },
         }),
         EditorView.lineWrapping,
+        emptyLineHint,
         EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
         EditorView.updateListener.of((u) => u.docChanged && latest.current.onChange(u.state.sliceDoc())),
       ],

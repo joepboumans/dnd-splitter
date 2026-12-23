@@ -5,9 +5,10 @@
  * B Book: only text. The file name is the title, formatting appears over selected text; tree rows show the first line.
  * C Sections: dense text with headings as bands, and a strip of the Note's headings to jump by; the formatting bar
  *   hides behind a pencil; the open Note's headings are listed under it in the tree.
+ * D Page + first lines: A's window (the DM's pick), and a tree with A's guide lines and B's first lines.
  * Never merged.
  */
-import type { EditorView } from '@codemirror/view'
+import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { NoteEntry } from '../../../../shared/api'
@@ -16,11 +17,22 @@ import { useDevState } from '../devPanel/look'
 import { FormatBar } from '../FormatBar'
 import './note.css'
 
-export const NOTE_LOOKS = ['Today', 'Page', 'Book', 'Sections'] as const
+export const NOTE_LOOKS = ['Today', 'Page', 'Book', 'Sections', 'Mix'] as const
 export type NoteLook = (typeof NOTE_LOOKS)[number]
-export const NOTE_LOOK_NAMES: Record<NoteLook, string> = { Today: 'As #355', Page: 'A Page', Book: 'B Book', Sections: 'C Sections' }
+export const NOTE_LOOK_NAMES: Record<NoteLook, string> = { Today: 'As #355', Page: 'A Page', Book: 'B Book', Sections: 'C Sections', Mix: 'D Page + first lines' }
 /** App registers the variant; the parts inside it only read it. */
 export const useNoteLook = () => (useDevState().look.variants['Note window'] ?? 'Today') as NoteLook
+
+/** Marks the empty line that holds the cursor, for the hint on it. */
+const emptyLine = (v: EditorView): DecorationSet => {
+  const line = v.state.doc.lineAt(v.state.selection.main.head)
+  return v.hasFocus && !line.length ? Decoration.set(Decoration.line({ class: 'cm-empty-now' }).range(line.from)) : Decoration.none
+}
+export const emptyLineHint = ViewPlugin.fromClass(class {
+  decorations: DecorationSet
+  constructor(v: EditorView) { this.decorations = emptyLine(v) }
+  update(u: ViewUpdate) { if (u.docChanged || u.selectionSet || u.focusChanged) this.decorations = emptyLine(u.view) }
+}, { decorations: (p) => p.decorations })
 
 export const headingsOf = (text: string) =>
   [...text.matchAll(/^(#{1,3})\s+(.*?)\s*#*\s*$/gm)].map((m) => ({ level: m[1].length, name: m[2] }))

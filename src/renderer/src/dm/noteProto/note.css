@@ -55,7 +55,7 @@
 }
 
 /* A Page */
-:root[data-note-window='Page'] {
+:root:is([data-note-window='Page'], [data-note-window='Mix']) {
   & .note-window { --measure: 620px; }
   & .note-window-body:has(> .note-live) { overflow: hidden; }
   & .note-window .note-live { order: 1; flex: 1 1 0; min-height: 0; overflow-y: auto; }
@@ -88,15 +88,25 @@
   & .note-window .cm-lp-h1 { font-size: 1.4em; }
   & .note-window .cm-lp-h2 { font-size: .84em; text-transform: uppercase; letter-spacing: .09em; color: var(--accent); padding-top: 1em !important; }
   & .note-window .cm-lp-h3 { font-size: 1em; color: var(--text); }
+}
+.note-bubble { position: fixed; z-index: 95; background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 20px var(--shadow); }
+.note-bubble .note-format-bar { position: static; padding: 3px 5px; border: 0; background: none; }
+.note-bubble .format-hint { display: none; }
+
+/* B's tree, also in D */
+:root:is([data-note-window='Book'], [data-note-window='Mix']) {
   & .vault .notes-entry { align-items: flex-start; }
   & .vault .notes-entry > svg { margin-top: 2px; }
   & .vault .entry-text { min-width: 0; display: flex; flex-direction: column; }
   & .vault .entry-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .vault .entry-text small { color: var(--muted); font-weight: 400; font-size: 12px; }
 }
-.note-bubble { position: fixed; z-index: 95; background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 20px var(--shadow); }
-.note-bubble .note-format-bar { position: static; padding: 3px 5px; border: 0; background: none; }
-.note-bubble .format-hint { display: none; }
+
+/* A and D: the hint on the empty line being typed on. */
+:root:is([data-note-window='Page'], [data-note-window='Mix']) {
+  & .cm-empty-now::before { content: 'Type / for more'; position: absolute; color: var(--muted); opacity: .55; pointer-events: none; }
+  & .note-window .note-format-bar .format-hint { display: none; }
+}
 
 /* C Sections */
 :root[data-note-window='Sections'] {
