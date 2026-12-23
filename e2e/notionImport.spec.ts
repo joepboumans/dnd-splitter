@@ -366,7 +366,7 @@ test('an imported database is a table whose links open the rows’ Notes, each w
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
       const box = dm.getByRole('dialog', { name: 'Import from Notion' })
       await box.getByRole('button', { name: 'Pick the zip…' }).click()
-      await expect(box.getByRole('status')).toHaveText('4 new Notes in Campaign.')
+      await expect(box.getByRole('status')).toHaveText('Campaign: 4 new, 0 updated, 0 conflicts, 0 no longer in Notion.')
       await box.getByRole('button', { name: 'Close' }).click()
       await tree.locator('button:not([aria-expanded])').filter({ hasText: /^Campaign$/ }).click()
 
