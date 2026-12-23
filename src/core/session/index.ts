@@ -58,6 +58,7 @@ import { parseDd2vtt } from '../dd2vtt'
 import { PingList, pointClearOfFog } from '../ping'
 import { rulerView } from '../ruler'
 import { pixelsPerInch } from '../tableScale'
+import { storedCharacterSheet } from '../characterSheet'
 import { readProjectFile, writeProjectFile } from '../projectFile'
 import { STRIP_EDGES } from '../turnOrderStrip'
 import { STRIP_SIZES } from '../stripSize'
@@ -205,6 +206,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   addPc: { undo: 'project' },
   renamePc: { undo: 'project' },
   setPcColour: { undo: 'project' },
+  importCharacterSheet: { undo: 'project' },
   removePc: { undo: 'project' },
   setReactionUsed: { undo: 'project' },
   setLegendaryActionsUsed: { undo: 'project' },
@@ -586,6 +588,12 @@ export class Session {
     for (const map of [...state.prep.maps, ...sents]) if (map.fogEdge !== undefined) map.fogEdge = storedFogEdge(map.fogEdge)
     // A hand-edited or damaged file's marker keeps only a damage type there is.
     for (const m of storedMarkers(state)) if (!isDamageType(m.damageType)) delete m.damageType
+    // A hand-edited or damaged file's Character Sheet keeps what can be shown (#277).
+    for (const pc of state.prep.pcs) {
+      const sheet = storedCharacterSheet(pc.sheet)
+      if (sheet) pc.sheet = sheet
+      else delete pc.sheet
+    }
     session.projectName = state.projectName
     session.notesFolder = state.notesFolder
     session.prep = state.prep
@@ -1014,6 +1022,7 @@ export class Session {
       case 'setPcColour':
       case 'setFriendly':
       case 'setGroupFriendly':
+      case 'importCharacterSheet':
       case 'removePc':
       case 'setReactionUsed':
       case 'setLegendaryActionsUsed':
@@ -1330,7 +1339,7 @@ export class Session {
       gridOverlay: { dm: this.dmGridOverlay, player: this.view.gridOverlay },
       backdrop: { colour: this.openMapState.backdrop?.colour ?? null, custom: !!this.openMapState.backdrop?.custom },
       combat: this.prep.combat && combatView(this.ctx, this.prep.combat),
-      pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id) })),
+      pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id), sheet: p.sheet ?? null })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
       recentSpells: [...this.recentSpells],
       fiveEIcons: this.fiveEIcons(),

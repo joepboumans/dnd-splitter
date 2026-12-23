@@ -52,7 +52,7 @@ const pack: GroupView = { id: 'G', name: 'Goblins', defaultName: 'Goblins', init
 /** Mira (PC), then the Group of g1 and g2 (g2 active), then w1. */
 const model = {
   tokens: [token('g1'), token('g2'), token('w1')],
-  pcs: [{ id: 'pc-mira', name: 'Mira', colour: null, inCombat: true }],
+  pcs: [{ id: 'pc-mira', name: 'Mira', colour: null, inCombat: true, sheet: null }],
   combat: {
     round: 1,
     ended: [], concentrationNotices: [],

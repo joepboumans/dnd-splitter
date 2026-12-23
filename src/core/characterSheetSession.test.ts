@@ -1,0 +1,166 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { describe, expect, it } from 'vitest'
+import type { CharacterSheet } from './characterSheet'
+import { Session } from './session'
+import { fakePng } from './testing'
+
+/** An invented cleric's sheet; each text in it is found nowhere else, so a leak shows. */
+const sheet = (changes: Partial<CharacterSheet> = {}): CharacterSheet => ({
+  pdfPath: 'C:\\Players\\brannor-secret.pdf',
+  importedAt: 1_700_000_000_000,
+  sheetVersion: '13.2.3+241220',
+  unreadFields: ['Feat Note N'],
+  data: {
+    header: { name: 'Brannor Vale', classAndLevels: 'Cleric 6', level: 6, race: 'Tiefling', ac: 18, hpMax: 45, speed: '30 ft', initiative: -1, proficiencyBonus: 3, passivePerception: 17 },
+    abilities: [{ ability: 'Wis', score: 18, modifier: 4, save: 7, saveProficient: true }],
+    skills: [{ name: 'Insight', ability: 'Wis', modifier: 7, proficient: true, expertise: false }],
+    attacks: [{ name: 'Mace', toHit: '+5', damage: '1d6+2', damageType: 'Bludgeoning', range: 'Melee', description: null }],
+    classFeatures: 'Channel Divinity',
+    feats: [{ name: 'War Caster', note: null, description: 'Advantage on saves' }],
+    limitedFeatures: [{ name: 'Turn Undead', uses: '2', recovery: 'short rest' }],
+    spells: {
+      slots: [{ level: 1, total: 4 }],
+      known: [{ name: 'Guidance', level: 0, source: 'Cleric', group: 'cantrip' }],
+      canPrepare: [{ name: 'Bless', level: 1, source: 'Cleric' }],
+    },
+  },
+  ...changes,
+})
+
+function withPc() {
+  const session = new Session()
+  const pcId = session.dispatch({ type: 'addPc', name: 'Bran' }).createdId!
+  return { session, pcId, pc: () => session.dmModel().pcs.find((p) => p.id === pcId)! }
+}
+
+/** A saved Project with its JSON changed by hand. */
+function edited(saved: Uint8Array, edit: (json: { formatVersion: number; state: { prep: { pcs: Record<string, unknown>[] } } }) => void): Uint8Array {
+  const files = unzipSync(saved)
+  const json = JSON.parse(strFromU8(files['project.json']))
+  edit(json)
+  return zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) })
+}
+
+describe('a PC’s Character Sheet (#277)', () => {
+  it('is attached to a PC, which keeps its own name; Undo takes it off', () => {
+    const { session, pcId, pc } = withPc()
+    expect(pc().sheet).toBeNull()
+    session.dispatch({ type: 'importCharacterSheet', pcId, sheet: sheet() })
+    expect(pc()).toMatchObject({ name: 'Bran', sheet: sheet() })
+    session.dispatch({ type: 'undo' })
+    expect(pc().sheet).toBeNull()
+    session.dispatch({ type: 'redo' })
+    expect(pc().sheet).toEqual(sheet())
+  })
+
+  it('is replaced as a whole by a Re-import', () => {
+    const { session, pcId, pc } = withPc()
+    session.dispatch({ type: 'importCharacterSheet', pcId, sheet: sheet() })
+    const levelled = sheet({ importedAt: 1_800_000_000_000, unreadFields: [] })
+    levelled.data.header.level = 7
+    levelled.data.feats = []
+    session.dispatch({ type: 'importCharacterSheet', pcId, sheet: levelled })
+    expect(pc().sheet).toEqual(levelled)
+    session.dispatch({ type: 'undo' })
+    expect(pc().sheet).toEqual(sheet())
+  })
+
+  it('makes a PC named after the sheet’s character, in one Undo step', () => {
+    const session = new Session()
+    const { createdId } = session.dispatch({ type: 'importCharacterSheet', pcId: null, sheet: sheet() })
+    expect(session.dmModel().pcs).toEqual([{ id: createdId, name: 'Brannor Vale', colour: null, inCombat: false, sheet: sheet() }])
+    session.dispatch({ type: 'undo' })
+    expect(session.dmModel().pcs).toEqual([])
+  })
+
+  it('names the PC after the file when the sheet has no name', () => {
+    const session = new Session()
+    const nameless = sheet()
+    nameless.data.header.name = null
+    session.dispatch({ type: 'importCharacterSheet', pcId: null, sheet: nameless })
+    session.dispatch({ type: 'importCharacterSheet', pcId: null, sheet: { ...nameless, pdfPath: '/home/dm/Lia v2.pdf' } })
+    expect(session.dmModel().pcs.map((p) => p.name)).toEqual(['brannor-secret', 'Lia v2'])
+  })
+
+  it('puts a PC made from a sheet in the Combat going on, as Add PC does', () => {
+    const { session } = withPc()
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'importCharacterSheet', pcId: null, sheet: sheet() })
+    expect(session.dmModel().combat!.combatants.map((c) => [c.name, c.initiative])).toEqual([['Bran', null], ['Brannor Vale', null]])
+  })
+
+  it('refuses a PC that is gone', () => {
+    expect(() => new Session().dispatch({ type: 'importCharacterSheet', pcId: 'pc-9', sheet: sheet() })).toThrow('No PC')
+  })
+})
+
+describe('saving a Character Sheet with the Project', () => {
+  it('keeps it', () => {
+    const { session, pcId } = withPc()
+    session.dispatch({ type: 'importCharacterSheet', pcId, sheet: sheet() })
+    expect(Session.load(session.save()).dmModel().pcs[0].sheet).toEqual(sheet())
+  })
+
+  it('opens a Project from before Character Sheets unchanged', () => {
+    const { session } = withPc()
+    const old = edited(session.save(), (json) => {
+      json.formatVersion = 26
+    })
+    expect(Session.load(old).dmModel().pcs).toEqual(session.dmModel().pcs)
+  })
+
+  it.each([['text', 'nonsense'], ['a list', []], ['null', null], ['an empty object', {}], ['data of the wrong kind', { data: 3, pdfPath: 'x.pdf' }]])('opens a Project whose sheet is %s, without that sheet', (_what, bad) => {
+    const { session, pcId } = withPc()
+    session.dispatch({ type: 'importCharacterSheet', pcId, sheet: sheet() })
+    const damaged = edited(session.save(), (json) => {
+      json.state.prep.pcs[0].sheet = bad
+    })
+    expect(Session.load(damaged).dmModel().pcs).toEqual([{ id: pcId, name: 'Bran', colour: null, inCombat: false, sheet: null }])
+  })
+
+  it('keeps the sound parts of a damaged sheet and blanks the rest', () => {
+    const { session, pcId } = withPc()
+    session.dispatch({ type: 'importCharacterSheet', pcId, sheet: sheet() })
+    const damaged = edited(session.save(), (json) => {
+      const saved = json.state.prep.pcs[0].sheet as Record<string, unknown> & { data: Record<string, unknown> }
+      delete saved.importedAt
+      saved.unreadFields = 'all'
+      Object.assign(saved.data, {
+        header: { ...(saved.data.header as object), ac: { evil: true }, name: 7 },
+        abilities: [null, { ability: 'Luck' }, { ability: 'Str', score: '14' }],
+        skills: 'none',
+        attacks: [{ toHit: '+5' }, { name: 'Bow', toHit: 5 }],
+        spells: { known: [{ name: 'Light', group: 'mine' }], slots: [{ level: 1 }, { level: 2, total: 3 }] },
+      })
+    })
+    const kept = Session.load(damaged).dmModel().pcs[0].sheet!
+    expect(kept).toMatchObject({ pdfPath: sheet().pdfPath, importedAt: 0, unreadFields: [] })
+    expect(kept.data).toEqual({
+      ...sheet().data,
+      header: { ...sheet().data.header, ac: null, name: null },
+      abilities: [{ ability: 'Str', score: null, modifier: null, save: null, saveProficient: false }],
+      skills: [],
+      attacks: [{ name: 'Bow', toHit: null, damage: null, damageType: null, range: null, description: null }],
+      spells: { known: [{ name: 'Light', level: null, source: null, group: 'known' }], slots: [{ level: 2, total: 3 }], canPrepare: [] },
+    })
+  })
+})
+
+describe('what players get of a Character Sheet', () => {
+  it('is nothing: not the sheet nor its PDF path, with the PC on the Turn Order Strip and the Map Sent', () => {
+    const { session, pcId } = withPc()
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(700, 700), name: 'Arena' })
+    const without = session.dispatch({ type: 'addPc', name: 'Bran' }).createdId ?? pcId
+    session.dispatch({ type: 'startCombat', tokenIds: [], pcIds: [without] })
+    session.dispatch({ type: 'send' })
+    const before = session.playerModel()!
+    expect(before.combat!.combatants.map((c) => c.name)).toEqual(['Bran'])
+
+    session.dispatch({ type: 'importCharacterSheet', pcId: without, sheet: sheet() })
+    expect(session.dmModel().pcs.find((p) => p.id === without)!.sheet).not.toBeNull()
+    expect(session.playerModel()).toEqual(before)
+    session.dispatch({ type: 'send' })
+    expect(session.playerModel()).toEqual(before)
+    expect(JSON.stringify(session.playerModel())).not.toMatch(/sheet|pdf|brannor|Channel Divinity|Guidance|Tiefling/i)
+  })
+})

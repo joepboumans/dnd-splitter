@@ -115,3 +115,76 @@ export interface CharacterSheet extends CharacterSheetReading {
   /** Milliseconds since 1970, to compare with the PDF's modified time. */
   importedAt: number
 }
+
+/** What a PC made from a sheet is called: the sheet's character, or the PDF's file name when the sheet has no name. */
+export function characterName(sheet: CharacterSheet): string {
+  const file = sheet.pdfPath.split(/[\\/]/).pop()!.replace(/\.pdf$/i, '')
+  return sheet.data.header.name?.trim() || file.trim() || 'PC'
+}
+
+/**
+ * A Character Sheet as a Project file holds it, made safe to show: a hand-edited or damaged file may hold anything
+ * here. A part of the wrong kind becomes blank, a list keeps its sound rows; null when no sheet is left to speak of.
+ */
+export function storedCharacterSheet(stored: unknown): CharacterSheet | null {
+  if (!isRecord(stored) || !isRecord(stored.data)) return null
+  const { header, abilities, skills, attacks, classFeatures, feats, limitedFeatures, spells } = stored.data
+  const h = isRecord(header) ? header : {}
+  const s = isRecord(spells) ? spells : {}
+  return {
+    pdfPath: text(stored.pdfPath) ?? '',
+    importedAt: number(stored.importedAt) ?? 0,
+    sheetVersion: text(stored.sheetVersion),
+    unreadFields: Array.isArray(stored.unreadFields) ? stored.unreadFields.filter((f) => typeof f === 'string') : [],
+    data: {
+      header: {
+        name: text(h.name),
+        classAndLevels: text(h.classAndLevels),
+        level: number(h.level),
+        race: text(h.race),
+        ac: number(h.ac),
+        hpMax: number(h.hpMax),
+        speed: text(h.speed),
+        initiative: number(h.initiative),
+        proficiencyBonus: number(h.proficiencyBonus),
+        passivePerception: number(h.passivePerception),
+      },
+      abilities: rows(abilities, (a) =>
+        isAbility(a.ability) && { ability: a.ability, score: number(a.score), modifier: number(a.modifier), save: number(a.save), saveProficient: a.saveProficient === true },
+      ),
+      skills: rows(skills, (k) =>
+        isAbility(k.ability) && named(k, (name) => ({ name, ability: k.ability as AbilityKey, modifier: number(k.modifier), proficient: k.proficient === true, expertise: k.expertise === true })),
+      ),
+      attacks: rows(attacks, (a) =>
+        named(a, (name) => ({ name, toHit: text(a.toHit), damage: text(a.damage), damageType: text(a.damageType), range: text(a.range), description: text(a.description) })),
+      ),
+      classFeatures: text(classFeatures),
+      feats: rows(feats, (f) => named(f, (name) => ({ name, note: text(f.note), description: text(f.description) }))),
+      limitedFeatures: rows(limitedFeatures, (f) => named(f, (name) => ({ name, uses: text(f.uses), recovery: text(f.recovery) }))),
+      spells: {
+        slots: rows(s.slots, ({ level, total }) => isNumber(level) && isNumber(total) && { level, total }),
+        known: rows(s.known, (k) => named(k, (name) => ({ ...spell(name, k), group: SPELL_GROUPS.find((g) => g === k.group) ?? 'known' }))),
+        canPrepare: rows(s.canPrepare, (p) => named(p, (name) => spell(name, p))),
+      },
+    },
+  }
+}
+
+type Stored = Record<string, unknown>
+
+const ABILITY_KEYS: readonly AbilityKey[] = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha']
+/** In the order the DM reads them. */
+export const SPELL_GROUPS: readonly SheetSpellGroup[] = ['cantrip', 'always-prepared', 'race', 'feat', 'item', 'known']
+
+const isRecord = (v: unknown): v is Stored => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isAbility = (v: unknown): v is AbilityKey => ABILITY_KEYS.includes(v as AbilityKey)
+const text = (v: unknown) => (typeof v === 'string' ? v : null)
+const number = (v: unknown) => (isNumber(v) ? v : null)
+const named = <T>(row: Stored, read: (name: string) => T): T | false => typeof row.name === 'string' && read(row.name)
+const spell = (name: string, row: Stored): SheetSpell => ({ name, level: number(row.level), source: text(row.source) })
+
+/** The rows `read` can make something of. */
+function rows<T>(list: unknown, read: (row: Stored) => T | false): T[] {
+  return (Array.isArray(list) ? list : []).flatMap((row) => (isRecord(row) && read(row)) || [])
+}

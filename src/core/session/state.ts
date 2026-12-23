@@ -1,6 +1,7 @@
 // The Project state Session keeps, shared by its area files (ADR-0034).
 import type { UploadedMarkerTextures } from '../markerTexture'
 import type { DamageType } from '../areaEffects'
+import type { CharacterSheet } from '../characterSheet'
 import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, NotePin, Point, Rotation, ShapeInput } from '../types'
 import type { Combat, Hp } from '../combat'
 import type { CreatureSize, StatBlock } from '../library'
@@ -111,12 +112,14 @@ export interface StoredMapImage extends ImageSize {
   mime: string
 }
 
-/** A player character: a name and an optional colour, kept in the Project between Combats. */
+/** A player character: a name, an optional colour and an optional Character Sheet, kept in the Project between Combats. */
 export interface Pc {
   id: string
   name: string
   /** `#rrggbb` for its Turn Order Strip card (ADR-0027); unset: `DEFAULT_PC_COLOUR`. */
   colour?: string
+  /** Its imported Character Sheet (#277), for the DM only. */
+  sheet?: CharacterSheet
 }
 
 /** A lair action the DM typed for the place itself, kept in the Project like PCs. */

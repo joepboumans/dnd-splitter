@@ -1,5 +1,6 @@
 import type { UploadedMarkerTextures } from './markerTexture'
 import type { DamageType } from './areaEffects'
+import type { CharacterSheet } from './characterSheet'
 import type { HealthDescription, Hp } from './combat'
 import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
@@ -146,6 +147,12 @@ export interface MapPixels {
  * Ping and the Ruler, which are never saved. Both screens update, with nothing to autosave.
  */
 export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideMapPixels', 'ping', 'setRuler', 'clearRuler', 'setHandoutContent'])
+
+/**
+ * Commands only main may send, never a window: a Character Sheet names the PDF that main later reads again, so a window
+ * that could set one could have main read any file (#277).
+ */
+export const MAIN_ONLY_COMMANDS: ReadonlySet<Command['type']> = new Set(['importCharacterSheet'])
 
 /**
  * What a Handout shows (#319), read from the Notes folder by the DM Screen: one image (`html` null), or a Note rendered
@@ -396,6 +403,11 @@ export type Command =
   | { type: 'renamePc'; pcId: string; name: string }
   /** Sets a PC's colour (`#rrggbb`) for its Turn Order Strip card; null goes back to the default PC colour. */
   | { type: 'setPcColour'; pcId: string; colour: string | null }
+  /**
+   * Gives a PC the Character Sheet main just read (#277), replacing the one it had; with no PC, adds one named after the
+   * sheet's character, as `addPc` does. Main's own: see {@link MAIN_ONLY_COMMANDS}.
+   */
+  | { type: 'importCharacterSheet'; pcId: string | null; sheet: CharacterSheet }
   /** Removes a PC from the Project and from the Combat. */
   | { type: 'removePc'; pcId: string }
   /** Ticks (or clears) a monster Combatant's "Reaction used"; cleared at the start of its turn. */
@@ -727,13 +739,15 @@ export interface CombatView {
  */
 export type EndedView = { kind: 'condition' | 'concentration'; label: string; combatantName: string } | { kind: 'effectMarker'; label: string }
 
-/** A player character: a name and an optional colour, kept in the Project between Combats. */
+/** A player character: a name, an optional colour and an optional Character Sheet, kept in the Project between Combats. */
 export interface PcView {
   id: string
   name: string
   /** The colour the DM picked for it (`#rrggbb`); null: the default PC colour. */
   colour: string | null
   inCombat: boolean
+  /** Its imported Character Sheet (#277), for the DM only; null when it has none. */
+  sheet: CharacterSheet | null
 }
 
 /**

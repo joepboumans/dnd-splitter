@@ -1,4 +1,5 @@
 // Combat (ADR-0013, ADR-0034): Session hands these Commands here, with its context.
+import { characterName } from '../characterSheet'
 import {
   activeCombatant,
   applyHpChange,
@@ -75,6 +76,7 @@ export type CombatCommand = Extract<
       | 'setPcColour'
       | 'setFriendly'
       | 'setGroupFriendly'
+      | 'importCharacterSheet'
       | 'removePc'
       | 'setReactionUsed'
       | 'setLegendaryActionsUsed'
@@ -267,11 +269,12 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
     }
     case 'addPc': {
       if (command.initiative != null && !Number.isInteger(command.initiative)) throw new Error('Initiative must be a whole number')
-      const pc = { id: ctx.newId('pc'), name: pcName(command.name) }
-      ctx.prep().pcs.push(pc)
-      const { combat } = ctx.prep()
-      if (combat) addToCombat(ctx, combat, [], [pc.id], { initiatives: { [pc.id]: command.initiative ?? null } })
-      return { createdId: pc.id }
+      return { createdId: addPc(ctx, command.name, command.initiative ?? null).id }
+    }
+    case 'importCharacterSheet': {
+      const pc = command.pcId === null ? addPc(ctx, characterName(command.sheet), null) : pcById(ctx, command.pcId)
+      pc.sheet = structuredClone(command.sheet)
+      return command.pcId === null ? { createdId: pc.id } : {}
     }
     case 'renamePc':
       pcById(ctx, command.pcId).name = pcName(command.name)
@@ -704,6 +707,15 @@ function wholeOrNull(n: number | null | undefined): number | null {
 function lairActionText(name: string, text: string): { name: string; text: string } {
   if (!name.trim()) throw new Error('A lair action needs a name')
   return { name: name.trim(), text }
+}
+
+/** A new PC in the Project, and in the Combat if one is going on, placed by `initiative` (last, with none). */
+function addPc(ctx: SessionContext, name: string, initiative: number | null): Pc {
+  const pc: Pc = { id: ctx.newId('pc'), name: pcName(name) }
+  ctx.prep().pcs.push(pc)
+  const { combat } = ctx.prep()
+  if (combat) addToCombat(ctx, combat, [], [pc.id], { initiatives: { [pc.id]: initiative } })
+  return pc
 }
 
 function pcName(name: string): string {
