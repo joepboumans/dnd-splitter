@@ -35,13 +35,15 @@ async function imported(files: Record<string, string>, top = '# Campaign') {
 async function importFiles(files: Record<string, string>) {
   const zip = join(around, 'export.zip')
   writeFileSync(zip, zipSync(Object.fromEntries(Object.entries(files).map(([path, t]) => [path, strToU8(t)]))))
-  return importNotionExport(store, zip)
+  const step = await importNotionExport(store, zip)
+  if (!('summary' in step)) throw new Error('asks about a Note')
+  return step.summary
 }
 const text = (path: string) => readFileSync(join(folder, path), 'utf8')
 const body = (path: string) => text(path).slice(parseFrontMatter(text(path))!.bodyStart)
 const notes = () => store.list().filter((e) => !e.folder).map((e) => e.path)
-/** A Note's front matter without the two keys the import itself needs. */
-const properties = (path: string) => Object.fromEntries(parseFrontMatter(text(path))!.properties.slice(2).map((p) => [p.key, p.value]))
+/** A Note's front matter without the three keys the import itself needs. */
+const properties = (path: string) => Object.fromEntries(parseFrontMatter(text(path))!.properties.slice(3).map((p) => [p.key, p.value]))
 /** The cells of the Note's table as the app reads them, header first. */
 const cells = (path: string) => readTable(text(path), text(path).indexOf('\n|') + 1)!.rows.map((r) => r.map((c) => c.text))
 /** What each link in the Note opens in the app. */
@@ -66,7 +68,7 @@ describe('importing a Notion database', () => {
   it('stamps the table Note as a page’s, though the export has no page for it', async () => {
     await imported({ [`${LOOT}_all.csv`]: 'Name\nSword' })
 
-    expect(text(LOOT_NOTE)).toMatch(/^---\nnotion-id: b{32}\nnotion-hash: [0-9a-f]{32}\n---\n/)
+    expect(text(LOOT_NOTE)).toMatch(/^---\nnotion-id: b{32}\nnotion-hash: [0-9a-f]{32}\nnotion-source: [0-9a-f]{16}\n---\n/)
     expect(noteHash(text(LOOT_NOTE))).toBe(parseFrontMatter(text(LOOT_NOTE))!.properties[1].value)
     expect(cells(LOOT_NOTE)).toEqual([['Name'], ['Sword']])
   })
@@ -173,7 +175,7 @@ describe('the properties of a row’s Note', () => {
   it('go from the lines under its heading to its front matter', async () => {
     const note = await row('Name,Price,Ran today,Full date\nSword,15 gp,No,"December 4, 2024 8:45 AM"', '# Sword\n\nPrice: 15 gp\nRan today: No\nFull date: December 4, 2024 8:45 AM\n\nSharp.\n\nPrice: ask Bob')
 
-    expect(text(note)).toMatch(/^---\nnotion-id: 1{32}\nnotion-hash: [0-9a-f]{32}\nPrice: 15 gp\nRan today: No\nFull date: December 4, 2024 8:45 AM\n---\n# Sword\n\nSharp\.\n\nPrice: ask Bob$/)
+    expect(text(note)).toMatch(/^---\nnotion-id: 1{32}\nnotion-hash: [0-9a-f]{32}\nnotion-source: [0-9a-f]{16}\nPrice: 15 gp\nRan today: No\nFull date: December 4, 2024 8:45 AM\n---\n# Sword\n\nSharp\.\n\nPrice: ask Bob$/)
     expect(noteHash(text(note))).toBe(parseFrontMatter(text(note))!.properties[1].value)
   })
 
@@ -208,10 +210,10 @@ describe('the properties of a row’s Note', () => {
     expect(body(note)).toBe('# Sword\n\nSharp.')
   })
 
-  it('cannot take the place of the import’s own two', async () => {
-    const note = await row('Name,notion-id,Notion-Hash\nSword,mine,x', '# Sword\n\nnotion-id: mine\nNotion-Hash: x')
+  it('cannot take the place of the import’s own', async () => {
+    const note = await row('Name,notion-id,Notion-Hash,notion-source\nSword,mine,x,y', '# Sword\n\nnotion-id: mine\nNotion-Hash: x\nnotion-source: y')
 
-    expect(text(note)).toMatch(/^---\nnotion-id: 1{32}\nnotion-hash: [0-9a-f]{32}\nnotion-id \(2\): mine\nNotion-Hash \(2\): x\n---\n/)
+    expect(text(note)).toMatch(/^---\nnotion-id: 1{32}\nnotion-hash: [0-9a-f]{32}\nnotion-source: [0-9a-f]{16}\nnotion-id \(2\): mine\nNotion-Hash \(2\): x\nnotion-source \(2\): y\n---\n/)
     expect(noteHash(text(note))).toBe(parseFrontMatter(text(note))!.properties[1].value)
   })
 })

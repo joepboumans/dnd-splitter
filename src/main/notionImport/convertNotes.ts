@@ -6,13 +6,13 @@ import { cleanName, decodeLetters, splitId } from './names'
 import type { PlannedNote } from './planNotes'
 import { oneLine, readDatabase, type Database } from './readDatabase'
 import type { ExportEntry } from './readExport'
-import { stampNote } from './stamp'
+import { propertyLines, type NoteContent } from './stamp'
 
 /**
- * Step 3: each planned Note with its text: a page's, a database's table, or a database row's with its properties. Made
- * when it is asked for, so thousands of pages are not converted in one go.
+ * Converts any one of `notes`, with the others there to look things up in: a page to its text, a database to its table,
+ * a database's row to its text and properties. Each database is read once, when it or a row of it is first asked for.
  */
-export function* convertNotes(notes: readonly PlannedNote[], targets: LinkTargets): Generator<{ id: string; path: string; text: string }> {
+export function noteConverter(notes: readonly PlannedNote[]): (note: PlannedNote, targets: LinkTargets) => NoteContent {
   const pageText = (note: PlannedNote) => (note.entry === note.table ? undefined : strFromU8(note.entry.bytes))
   const rowPages = new Map<string, PlannedNote[]>()
   const tables = new Map<string, ExportEntry>()
@@ -32,13 +32,13 @@ export function* convertNotes(notes: readonly PlannedNote[], targets: LinkTarget
     return database
   }
 
-  for (const note of notes) {
+  return (note, targets) => {
     const { id, entry, table } = note
     const row = note.database === undefined ? undefined : databaseOf(note.database).pages.get(id)
     let body = convertPage(row?.markdown ?? pageText(note) ?? `# ${exportTitle(entry.path)}`, entry.path, targets)
     if (table) body = [body.trimEnd(), tableText(databaseOf(id), posix.dirname(table.path), targets)].filter(Boolean).join('\n\n') + '\n'
     const properties = (row?.properties ?? []).map(([key, value]) => [key, convertValue(oneLine(value), posix.dirname(entry.path), targets)] as const)
-    yield { id, path: note.path, text: stampNote(id, body, properties) }
+    return { properties: propertyLines(properties), body }
   }
 }
 

@@ -22,7 +22,7 @@ export function linkTargets({ notes, files, all }: { notes: ReadonlyMap<string, 
 }
 
 /** One key for a file however its name was encoded: Notion percent-encodes some letters on disk, and in links again. */
-const fileKey = (path: string) => posix.join('/', decodeLetters(path).normalize('NFC'))
+export const fileKey = (path: string) => posix.join('/', decodeLetters(path).normalize('NFC'))
 
 const lastSegment = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 

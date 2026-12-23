@@ -120,7 +120,7 @@ describe('importing an export of several parts', () => {
       }),
     )
 
-    expect(await importNotionExport(new NotesStore(folder), zip, { work })).toEqual({ folder: 'Top', added: 2 })
+    expect(await importNotionExport(new NotesStore(folder), zip, { work })).toMatchObject({ summary: { folder: 'Top', added: 2 } })
 
     expect(readFileSync(join(folder, 'Top/Top.md'), 'utf8')).toContain('[[Bob]] ![[map.png]]')
     expect(readFileSync(join(folder, 'Top/Top/map.png'), 'utf8')).toBe('PNG')

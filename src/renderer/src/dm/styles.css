@@ -602,9 +602,18 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-move-picker li { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .notes-missing { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .modal.notion-import { width: 460px; max-width: 92vw; }
+.modal.notion-import:has(.notion-conflicts) { width: 580px; }
 .modal.notion-import .modal-body > * { margin: 0; }
 .modal.notion-import ol { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
 .modal.notion-import p { overflow-wrap: anywhere; }
+.modal.notion-import ul { flex: none; max-height: 40vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.modal.notion-import .notion-conflicts { align-self: stretch; }
+.notion-conflict { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.notion-conflict > span { min-width: 0; overflow-wrap: anywhere; }
+.notion-conflict small { display: block; }
+.notion-conflict .segmented { flex: none; }
+.notion-all { align-self: stretch; }
+.notion-gone li { padding: 2px 0; overflow-wrap: anywhere; }
 .notion-progress { width: 100%; display: flex; flex-direction: column; gap: 4px; }
 .notion-progress progress { width: 100%; }
 

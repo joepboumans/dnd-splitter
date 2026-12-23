@@ -42,7 +42,7 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onImportNotion, onRename
       {item('New Note here', () => onNew('note'), false, `In ${where || 'the Notes folder'}`)}
       {item('New folder here', () => onNew('folder'), false, `In ${where || 'the Notes folder'}`)}
       {item('Add files here…', onAddFiles, false, `Pick files on the computer to copy into ${where || 'the Notes folder'}`)}
-      {item('Import from Notion…', onImportNotion, false, 'Copy the pages of a Notion export into a new folder in the Notes folder')}
+      {item('Import from Notion…', onImportNotion, false, 'Copy the pages of a Notion export into a folder in the Notes folder, or update them')}
       {path && (
         <>
           <hr />

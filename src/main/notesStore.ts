@@ -61,15 +61,15 @@ export class NotesStore {
     return new Uint8Array(readFileSync(this.inside(path)))
   }
 
-  write(path: string, text: string) {
-    writeFileAtomic(this.inside(path), new TextEncoder().encode(text))
+  write(path: string, content: string | Uint8Array) {
+    writeFileAtomic(this.inside(path), typeof content === 'string' ? new TextEncoder().encode(content) : content)
   }
 
-  createNote(path: string, text = '') {
+  createNote(path: string, content: string | Uint8Array = '') {
     const absolute = this.inside(path)
     mkdirSync(dirname(absolute), { recursive: true })
     try {
-      writeFileSync(absolute, text, { flag: 'wx' })
+      writeFileSync(absolute, content, { flag: 'wx' })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new Error(`${path} already exists`, { cause: error })
       throw error
