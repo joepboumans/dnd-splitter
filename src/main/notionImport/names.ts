@@ -9,6 +9,9 @@ export function splitId(name: string): { title: string; id: string | null } {
 /** The id of the page an export's file holds, or null when it is not a page. */
 export const pageId = (path: string): string | null => (path.endsWith('.md') ? splitId(path.slice(path.lastIndexOf('/') + 1, -'.md'.length)).id : null)
 
+/** Whether an export's file is a database's table: `Title <id>.csv` (its current view) or `Title <id>_all.csv`. */
+export const isDatabase = (path: string): boolean => path.endsWith('.csv') && !!splitId(path.slice(path.lastIndexOf('/') + 1).replace(/(?:_all)?\.csv$/, '')).id
+
 /**
  * A title as a name a `[[link]]` and every computer can hold: Notion's percent-encoded non-ASCII letters decoded,
  * without the characters Windows refuses, and never hidden (a leading dot) or a device name such as `CON`.
@@ -22,7 +25,7 @@ export function cleanName(title: string): string {
 }
 
 /** Only bytes from 0x80 up, which Notion encodes: a `%25` or `%20` may be the DM's own text. */
-function decodeLetters(text: string): string {
+export function decodeLetters(text: string): string {
   return text.replace(/(?:%[89a-f][0-9a-f])+/gi, (run) => {
     try {
       return decodeURIComponent(run)

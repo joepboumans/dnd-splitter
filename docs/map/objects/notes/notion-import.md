@@ -5,7 +5,7 @@ universe: live
 status: verified: 2026-12-23 cb96754
 title: Notion import
 entity: src/main/notionImport/index.ts
-description: "Copies a Notion Markdown & CSV export into a new folder of the Notes folder, as Notes (#289)."
+description: "Copies a Notion Markdown & CSV export into a new folder of the Notes folder, as Notes with working links, images and callouts (#289)."
 ---
 
 # Notion import
@@ -15,20 +15,31 @@ export's top page (`Notion` when there are several). Spec: #289.
 
 ## Why this shape
 
-One step per file in `src/main/notionImport/`: read the export into entries, plan the Notes (page id to path), convert
-each page's text, write. A page's 32-hex id is the only thing that stays the same between exports, so everything is
+One step per file in `src/main/notionImport/`: read the export into entries, plan the Notes (page id to path) and files,
+convert each page's text, write. A page's 32-hex id is the only thing that stays the same between exports, so everything is
 keyed by it. Writing is all or nothing: a folder that is already there is refused, and a failed write takes the new
 folder away again. Importing the same pages again is refused for the same reason.
 
+Links are found by id and written from a map of id to the Note's path that the caller gives, not from the export's own
+paths: a Note may since have been renamed or moved. A name any other file in the Notes folder has too gets its folder in
+front. So a link's text can change without a change in Notion, when the DM adds or moves a file of that name.
+
 ## Shape
 
-- `importNotionExport` runs the steps: `readExport`, `planNotes`, `convertPage` and `stampNote`, `writeNotes`.
-- `splitId`, `pageId`, `cleanName`: an export's names (`Title <id>.md`) and the names Notes get.
+- `importNotionExport` runs the steps: `readExport`, `planNotes`, `linkTargets`, `convertPage` and `stampNote`,
+  `writeNotes`.
+- `linkTargets`: Notion id, or a file's path in the export, to the name in `[[…]]`. Give it a database's id and links to
+  its CSV work too.
+- `convertPage`: page links to `[[…]]`, images and attachments to `![[…]]`, a missing target to plain text, `<aside>` to
+  `> [!note]`. Code, web links and other HTML stay as exported.
+- Images and attachments go in the page's folder, beside its sub-pages; a database's CSV files are skipped (#370).
+- `splitId`, `pageId`, `isDatabase`, `cleanName`: an export's names (`Title <id>.md`) and the names Notes get.
 - `noteHash`: the Note's text without its `notion-hash` line; equal to `notion-hash` while nobody changed the Note.
 - Channel `notes:import-notion` answers a `NotionImportSummary`; main shows the file dialog.
 
-Citations: `src/main/notionImport/readExport.ts:18`, `planNotes.ts:22`, `convertPage.ts:2`, `stamp.ts:7`, `:13`,
-`writeNotes.ts:9`, `names.ts:4`, `:10`, `:16`; `src/main/index.ts:767`; `src/shared/api.ts:319`, `:408`.
+Citations: `src/main/notionImport/readExport.ts:18`, `planNotes.ts:35`, `linkTargets.ts:17`, `convertPage.ts:11`,
+`stamp.ts:7`, `:13`, `writeNotes.ts:10`, `names.ts:4`, `:10`, `:13`, `:19`; `src/main/index.ts:767`;
+`src/shared/api.ts:319`, `:408`.
 
 ## Connected to
 
@@ -40,8 +51,8 @@ Citations: `src/main/notionImport/readExport.ts:18`, `planNotes.ts:22`, `convert
 ## If you change this
 
 - **Hits:** `src/main/notionImport/notionImport.test.ts`, `src/renderer/src/dm/NotionImportDialog.tsx`,
-  `src/renderer/src/dm/NotesTree.tsx` (its menu), `e2e/notionImport.spec.ts`. A change to what `noteHash` covers makes
-  every Note imported before look changed by the DM.
+  `src/renderer/src/dm/NotesTree.tsx` (its menu), `src/renderer/src/dm/livePreview.ts` (shows `![[file.pdf]]` as a link),
+  `e2e/notionImport.spec.ts`. A change to what `noteHash` covers makes every Note imported before look changed by the DM.
 - **Does not hit:** the Project file; Notes the import did not write.
 
 ## Surfaces

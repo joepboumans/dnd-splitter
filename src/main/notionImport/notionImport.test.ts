@@ -4,8 +4,11 @@ import { dirname, join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parseFrontMatter } from '../../core/noteEmbeds'
+import { parseLinks, resolveLink } from '../../core/noteLinks'
 import { NotesStore } from '../notesStore'
+import { convertPage } from './convertPage'
 import { importNotionExport } from './index'
+import { linkTargets } from './linkTargets'
 import { noteHash } from './stamp'
 
 const UUID = '0b8f1c2e-1111-4222-8333-444455556666'
@@ -31,6 +34,7 @@ function put(path: string, text: string) {
   mkdirSync(dirname(join(folder, path)), { recursive: true })
   writeFileSync(join(folder, path), text)
 }
+const body = (path: string) => text(path).slice(parseFrontMatter(text(path))!.bodyStart)
 const text = (path: string) => readFileSync(join(folder, path), 'utf8')
 const notes = () => store.list().filter((e) => !e.folder).map((e) => e.path)
 const property = (path: string, key: string) => parseFrontMatter(text(path))?.properties.find((p) => p.key === key)?.value
@@ -133,13 +137,15 @@ describe('importing a Notion export', () => {
       [`/etc/Root ${id('c')}.md`]: '',
       [`C:/Windows/Drive ${id('d')}.md`]: '',
       [`.. ${id('e')}/.. ${id('f')}.md`]: '',
+      '../../evil.png': '',
+      '..\\..\\evil.exe': '',
     })
 
     await importNotionExport(store, zip)
 
     expect(readdirSync(around).sort()).toEqual(['Notes', 'export.zip'])
     expect(readdirSync(folder)).toEqual(['Notion'])
-    expect(notes()).toHaveLength(5)
+    expect(notes()).toHaveLength(7)
   })
 
   it('refuses when the DM already has a folder of that name, as after an earlier import, and leaves it as it was', async () => {
@@ -170,5 +176,140 @@ describe('importing a Notion export', () => {
   ])('refuses %s with a clear message and writes nothing', async (_what, zip, message) => {
     await expect(importNotionExport(store, zip())).rejects.toThrow(message)
     expect(readdirSync(folder)).toEqual([])
+  })
+})
+
+describe('links and files in an imported Note', () => {
+  const A = `Campaign ${id('a')}`
+  const B = `Bob ${id('b')}`
+  /** The body of the top page after importing it with `files`, whose paths start under its folder. */
+  async function imported(markdown: string, files: Files = {}) {
+    await importNotionExport(store, notionZip({ [`${A}.md`]: markdown, ...Object.fromEntries(Object.entries(files).map(([path, t]) => [`${A}/${path}`, t])) }))
+    return body('Campaign/Campaign.md')
+  }
+  /** What each link in the Note at `path` opens in the app. */
+  const opens = (path: string) => parseLinks(text(path)).map((l) => resolveLink(l, path, notes()))
+  const enc = encodeURIComponent
+
+  it('makes a link to a page a [[wikilink]] by title, found by id, from any page to any other', async () => {
+    const lair = `Lair ${id('c')}`
+    const up = `Up: [Campaign](../../${enc(A)}.md), [Bob](../${enc(B)}.md#${id('9')}).`
+    expect(await imported(`See [Bob](${enc(A)}/${enc(B)}.md) and [Lair](${enc(A)}/${enc(B)}/${enc(lair)}.md).`, { [`${B}.md`]: '', [`${B}/${lair}.md`]: up })).toBe('See [[Bob]] and [[Lair]].')
+    expect(body('Campaign/Campaign/Bob/Lair.md')).toBe('Up: [[Campaign]], [[Bob]].')
+  })
+
+  it('keeps link text that is not the title, and finds a page whose title changed since the link was written', async () => {
+    expect(await imported(`[the **old** man](x/Robert%20${id('b')}.md), [a [b] | c](${enc(B)}.md), [Bob](${enc(B)}.md)`, { [`${B}.md`]: '' })).toBe('[[Bob|the old man]], [[Bob|a (b) | c]], [[Bob]]')
+  })
+
+  it('escapes the | of a link in a table, so the row keeps its columns', async () => {
+    expect(await imported(`| Who | What |\n| --- | --- |\n| [him](${enc(B)}.md) | x |`, { [`${B}.md`]: '' })).toBe('| Who | What |\n| --- | --- |\n| [[Bob\\|him]] | x |')
+  })
+
+  it('adds the folder to an ambiguous title, also when the other Note is the DM’s own', async () => {
+    put('NPCs/Bob.md', 'mine')
+    put('Zed.md', 'mine')
+    const files = {
+      [`Inn ${id('c')}.md`]: '',
+      [`Inn ${id('c')}/Goblin ${id('d')}.md`]: '',
+      [`Mill ${id('e')}.md`]: '',
+      [`Mill ${id('e')}/Goblin ${id('f')}.md`]: '',
+      [`${B}.md`]: '',
+      [`Zed ${id('1')}.md`]: '',
+    }
+    const link = (digit: string, title: string) => `[${title}](x%20${id(digit)}.md)`
+    expect(await imported([link('d', 'Goblin'), link('f', 'Goblin'), link('b', 'Bob'), link('1', 'Zed')].join(' '), files)).toBe('[[Inn/Goblin]] [[Mill/Goblin]] [[Campaign/Bob]] [[Campaign/Zed]]')
+    expect(opens('Campaign/Campaign.md')).toEqual(['Campaign/Campaign/Inn/Goblin.md', 'Campaign/Campaign/Mill/Goblin.md', 'Campaign/Campaign/Bob.md', 'Campaign/Campaign/Zed.md'])
+  })
+
+  it('links a page whose title starts with @ as a Note, not as a Library item', async () => {
+    await imported(`[@December 1, 2024](%40December%201%2C%202024%20${id('b')}.md)`, { [`@December 1, 2024 ${id('b')}.md`]: '' })
+
+    expect(opens('Campaign/Campaign.md')).toEqual(['Campaign/Campaign/@December 1, 2024.md'])
+  })
+
+  it('makes a link whose target is not in the export plain text, and leaves web links and links within the page', async () => {
+    const web = '[site](https://example.com/a_(b)?q=[1]) <https://example.com> [mail](mailto:a@example.com) ![pic](https://example.com/x.png) [top](#top) [away](https://www.notion.so/Away-' + id('9') + ')'
+    expect(await imported(`[Gone](${enc(A)}/Gone%20${id('9')}.md) [My tasks](${enc(A)}/My%20tasks%20${id('8')}.csv) ![lost.png](${enc(A)}/lost.png)\n${web}`)).toBe(`Gone My tasks lost.png\n${web}`)
+  })
+
+  it('makes a page mention written as a Notion web address a [[wikilink]] when that page is in the export', async () => {
+    expect(await imported(`[Bob](https://www.notion.so/team/Bob-${id('b')}?pvs=4)`, { [`${B}.md`]: '' })).toBe('[[Bob]]')
+  })
+
+  it('reads links with brackets in the text or the address', async () => {
+    const night = `Night [1] (old) ${id('b')}`
+    const odd = `a) b ${id('c')}`
+    expect(await imported(`([Night [1] (old)](${encodeURI(night)}.md)) and [a) b](${encodeURI(odd)}.md), [open [Bob](x%20${id('b')}.md)`, { [`${night}.md`]: '', [`${odd}.md`]: '' })).toBe(
+      '([[Night (1) (old)]]) and [[a) b]], [open [[Night (1) (old)|Bob]]',
+    )
+  })
+
+  it('leaves links and callouts in code as they are', async () => {
+    const code = `\`[Bob](${enc(B)}.md)\` \\[Bob](${enc(B)}.md)\n\n\`\`\`html\n<aside>\n[Bob](${enc(B)}.md)\n</aside>\n\`\`\``
+    expect(await imported(code, { [`${B}.md`]: '' })).toBe(code)
+  })
+
+  it('copies images and attachments into the page’s folder and shows them with ![[file]]', async () => {
+    const markdown = `![cat.jpg](${enc(A)}/cat.jpg)\n\n![A **grey** cat](${enc(A)}/cat.jpg)\n\n[rules (v2).pdf](${enc(A)}/rules%20(v2).pdf) [rules (v2)](${enc(A)}/rules%20(v2).pdf)\n\n[![cat](${enc(A)}/cat.jpg)](https://example.com)`
+    expect(await imported(markdown, { 'cat.jpg': 'meow', 'rules (v2).pdf': 'rules', 'unlinked.zip': 'zip' })).toBe(
+      '![[cat.jpg]]\n\n![[cat.jpg|A grey cat]]\n\n![[rules (v2).pdf]] ![[rules (v2).pdf|rules (v2)]]\n\n[![[cat.jpg]]](https://example.com)',
+    )
+    expect(text('Campaign/Campaign/cat.jpg')).toBe('meow')
+    expect(readdirSync(join(folder, 'Campaign/Campaign')).sort()).toEqual(['cat.jpg', 'rules (v2).pdf', 'unlinked.zip'])
+  })
+
+  it('tells files of the same name on two pages apart', async () => {
+    const page = (name: string) => `![image.png](${enc(name)}/image.png)`
+    await imported(page(A), { 'image.png': 'top', [`${B}.md`]: page(B), [`${B}/image.png`]: 'bob' })
+
+    expect(body('Campaign/Campaign.md')).toBe('![[Campaign/image.png]]')
+    expect(body('Campaign/Campaign/Bob.md')).toBe('![[Bob/image.png]]')
+    expect(opens('Campaign/Campaign.md')).toEqual(['Campaign/Campaign/image.png'])
+    expect(opens('Campaign/Campaign/Bob.md')).toEqual(['Campaign/Campaign/Bob/image.png'])
+    expect(text('Campaign/Campaign/Bob/image.png')).toBe('bob')
+  })
+
+  it('gives a file with a percent-encoded name its real name, whether or not the link encodes it again', async () => {
+    const disk = '%D0%BA%D0%BE%D1%82 1.png'
+    expect(await imported(`![](${enc(A)}/${enc(disk)}) ![](${enc(A)}/%D0%BA%D0%BE%D1%82%201.png)`, { [disk]: 'meow' })).toBe('![[кот 1.png]] ![[кот 1.png]]')
+    expect(text('Campaign/Campaign/кот 1.png')).toBe('meow')
+  })
+
+  it('numbers files whose cleaned names are the same, and leaves databases for later', async () => {
+    const markdown = `![](${enc(A)}/map%231.png) ![](${enc(A)}/map1.png)`
+    const files = { 'map#1.png': 'hash', 'map1.png': 'plain', [`Loot ${id('c')}.csv`]: 'x', [`Loot ${id('c')}_all.csv`]: 'x', 'prices.csv': 'x' }
+    expect(await imported(markdown, files)).toBe('![[map1.png]] ![[map1 (2).png]]')
+    expect(text('Campaign/Campaign/map1 (2).png')).toBe('plain')
+    expect(readdirSync(join(folder, 'Campaign/Campaign')).sort()).toEqual(['map1 (2).png', 'map1.png', 'prices.csv'])
+  })
+
+  it('makes an <aside> a callout with its emoji as the title', async () => {
+    const markdown = `Before\n\n<aside>\n💡 Ask [Bob](${enc(B)}.md).\n\n- [ ]  one\n\n</aside>\n\n<aside>\n🧙‍♂️\n\nWizard\n</aside>\nAfter\n\n<aside>\nPlain\n</aside>`
+    expect(await imported(markdown, { [`${B}.md`]: '' })).toBe('Before\n\n> [!note] 💡\n> Ask [[Bob]].\n>\n> - [ ]  one\n\n> [!note] 🧙‍♂️\n> Wizard\n\nAfter\n\n> [!note]\n> Plain')
+  })
+
+  it('makes callouts inside a list or another callout, and reads one written on a single line', async () => {
+    expect(await imported('- item\n    <aside>\n    💡 In\n    </aside>\n\n<aside>\nOuter\n<aside>\n⚠️ Inner\n</aside>\n</aside>\n\n<aside>❤️ One</aside>')).toBe(
+      '- item\n    > [!note] 💡\n    > In\n\n> [!note]\n> Outer\n> > [!note] ⚠️\n> > Inner\n\n> [!note] ❤️\n> One',
+    )
+  })
+
+  it('leaves other HTML, toggles and an unclosed <aside> as exported', async () => {
+    const markdown = '<details>\n<summary>More</summary>\n\nHidden\n\n</details>\n\n- Toggle\n    \n    Inside\n\n<aside>\n💡 Never closed\n\nEnd'
+    expect(await imported(markdown)).toBe(markdown)
+  })
+
+  it('hashes the text as finally written', async () => {
+    await imported(`<aside>\n💡 [Bob](${enc(B)}.md)\n</aside>`, { [`${B}.md`]: '' })
+
+    expect(body('Campaign/Campaign.md')).toBe('> [!note] 💡\n> [[Bob]]')
+    expect(noteHash(text('Campaign/Campaign.md'))).toBe(property('Campaign/Campaign.md', 'notion-hash'))
+  })
+
+  it('links to where the caller says a Note is, as after the DM renamed or moved it', () => {
+    const targets = linkTargets({ notes: new Map([[id('b'), 'NPCs/Robert.md']]), files: new Map([['Campaign/cat.jpg', 'Art/Tom.jpg']]), all: ['NPCs/Robert.md', 'Art/Tom.jpg'] })
+
+    expect(convertPage(`[Bob](Campaign/Bob%20${id('b')}.md) ![cat.jpg](Campaign/cat.jpg)`, `Campaign ${id('a')}.md`, targets)).toBe('[[Robert|Bob]] ![[Tom.jpg]]')
   })
 })
