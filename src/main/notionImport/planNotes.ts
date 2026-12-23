@@ -23,6 +23,16 @@ export interface PlannedFile {
   entry: ExportFile
 }
 
+/** Everything an export becomes. */
+export interface Plan {
+  /** The name of the import's folder. */
+  folder: string
+  /** The id of the export's top page, or null when it has several. */
+  top: string | null
+  notes: PlannedNote[]
+  files: PlannedFile[]
+}
+
 /** A page with its sub-pages, a database with its rows, or a folder that is neither. */
 interface Branch {
   id: string | null
@@ -38,7 +48,7 @@ interface Branch {
  * Step 2: the import's folder, the Note each page and database becomes (`Parent.md`, with its sub-pages or rows in
  * `Parent/`), and where each image and attachment goes. Looks only at paths, never at an entry's bytes.
  */
-export function planNotes(entries: (ExportEntry | ExportFile)[]): { folder: string; notes: PlannedNote[]; files: PlannedFile[] } {
+export function planNotes(entries: (ExportEntry | ExportFile)[]): Plan {
   const root: Branch = { id: null, title: '', children: new Map(), files: [] }
   /** The titles of the export's top pages, by id. */
   const tops = new Map<string, string>()
@@ -64,7 +74,8 @@ export function planNotes(entries: (ExportEntry | ExportFile)[]): { folder: stri
     else if (!branch.table || entry.path.endsWith('_all.csv')) branch.table = entry
   }
   // Several top pages (a whole workspace) have no one name that stays the same from export to export.
-  return { folder: tops.size === 1 ? cleanName([...tops.values()][0]) : 'Notion', ...plannedIn(root, '') }
+  const [[top, title]] = tops.size === 1 ? tops : [[null, 'Notion']]
+  return { folder: cleanName(title), top, ...plannedIn(root, '') }
 }
 
 /**

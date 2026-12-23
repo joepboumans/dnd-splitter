@@ -2,13 +2,28 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 import { settled, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
+
+/** Opens the Note at `path` in a Note window, from a Note Pin on a Map. */
+async function openInWindow(dm: Page, path: string, name: string): Promise<Locator> {
+  await dm.evaluate(
+    async ({ path, png }) => {
+      await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' })
+      await window.dndSplitter.dispatch({ type: 'addNotePin', path, x: 60, y: 60 })
+    },
+    { path, png: [...solidPng(600, 400, [60, 90, 60])] },
+  )
+  await dm.getByRole('button', { name: `Note Pin ${name}` }).click()
+  const win = dm.getByRole('dialog', { name: `Note window ${name}` })
+  await expect(win).toBeVisible()
+  return win
+}
 
 const ROOT = 'Export-0b8f1c2e-1111-4222-8333-444455556666'
 const A = 'a'.repeat(32)
@@ -168,46 +183,59 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
       await box.getByRole('button', { name: 'Close' }).click()
       await tree.locator('button:not([aria-expanded])').filter({ hasText: /^Campaign$/ }).click()
 
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
-      const link = editor.getByRole('link', { name: 'Goblin King', exact: true })
-      const file = editor.getByRole('link', { name: 'rules', exact: true })
-      await expect(link).toBeVisible()
-      // The attachment is not shown as a missing image.
-      await expect(editor).not.toContainText('Missing image')
-      await expect(file).toBeVisible()
-      // The image itself, at its own shape, between the lines around it and inside the drawer.
-      const image = editor.locator('img.cm-lp-image')
-      await expect(image).toHaveCount(1)
-      await expect.poll(() => image.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([120, 80])
-      await settled(dm)
-      const at = async (l: typeof link) => (await l.boundingBox())!
-      const [linkBox, imageBox, fileBox, drawerBox] = [await at(link), await at(image), await at(file), await at(drawer)]
-      expect(imageBox.width / imageBox.height).toBeCloseTo(1.5, 1)
-      expect(imageBox.width).toBeGreaterThan(50)
-      expect(imageBox.y).toBeGreaterThanOrEqual(linkBox.y + linkBox.height)
-      expect(fileBox.y).toBeGreaterThanOrEqual(imageBox.y + imageBox.height)
-      expect(imageBox.x + imageBox.width).toBeLessThan(drawerBox.x + drawerBox.width)
-      // The attachment is a link like the other.
-      expect(fileBox.height).toBe(linkBox.height)
-      expect(await file.evaluate((el) => getComputedStyle(el).color)).toBe(await link.evaluate((el) => getComputedStyle(el).color))
-      // The callout: its emoji as the title, the text under it in the same frame, and the next line outside it.
-      const callout = editor.locator('.cm-lp-callout-note')
-      await expect(callout).toHaveText(['💡', 'Bring dice.'])
-      await expect(callout.first()).toHaveClass(/cm-lp-callout-title/)
-      const [title, body, end] = [await at(callout.nth(0)), await at(callout.nth(1)), await at(editor.locator('.cm-line', { hasText: 'The end.' }))]
-      expect(title.y).toBeGreaterThanOrEqual(fileBox.y + fileBox.height)
-      expect(Math.abs(body.y - (title.y + title.height))).toBeLessThan(2)
-      expect(end.y).toBeGreaterThanOrEqual(body.y + body.height)
-      const background = (l: typeof link) => l.evaluate((el) => getComputedStyle(el).backgroundColor)
-      expect(await background(callout.nth(1))).toBe(await background(callout.nth(0)))
-      expect(await background(callout.nth(0))).not.toBe(await background(editor.locator('.cm-line', { hasText: 'The end.' })))
-      if (shots) await dm.screenshot({ path: `${shots}/imported-note.png` })
+      // The same in the drawer and in a Note window.
+      const looks = async (host: Locator, shot: string) => {
+        const editor = host.getByRole('textbox', { name: 'Note text' })
+        const link = editor.getByRole('link', { name: 'Goblin King', exact: true })
+        const file = editor.getByRole('link', { name: 'rules', exact: true })
+        await expect(link).toBeVisible()
+        // The attachment is not shown as a missing image.
+        await expect(editor).not.toContainText('Missing image')
+        await expect(file).toBeVisible()
+        // The image itself, at its own shape, between the lines around it and inside the drawer.
+        const image = editor.locator('img.cm-lp-image')
+        await expect(image).toHaveCount(1)
+        await expect.poll(() => image.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([120, 80])
+        await settled(dm)
+        const at = async (l: typeof link) => (await l.boundingBox())!
+        const [linkBox, imageBox, fileBox, hostBox] = [await at(link), await at(image), await at(file), await at(host)]
+        expect(imageBox.width / imageBox.height).toBeCloseTo(1.5, 1)
+        expect(imageBox.width).toBeGreaterThan(50)
+        expect(imageBox.y).toBeGreaterThanOrEqual(linkBox.y + linkBox.height)
+        expect(fileBox.y).toBeGreaterThanOrEqual(imageBox.y + imageBox.height)
+        expect(imageBox.x + imageBox.width).toBeLessThan(hostBox.x + hostBox.width)
+        // The attachment is a link like the other.
+        expect(fileBox.height).toBe(linkBox.height)
+        expect(await file.evaluate((el) => getComputedStyle(el).color)).toBe(await link.evaluate((el) => getComputedStyle(el).color))
+        // The callout: its emoji as the title, the text under it in the same frame, and the next line outside it.
+        const callout = editor.locator('.cm-lp-callout-note')
+        await expect(callout).toHaveText(['💡', 'Bring dice.'])
+        await expect(callout.first()).toHaveClass(/cm-lp-callout-title/)
+        const [title, body, end] = [await at(callout.nth(0)), await at(callout.nth(1)), await at(editor.locator('.cm-line', { hasText: 'The end.' }))]
+        expect(title.y).toBeGreaterThanOrEqual(fileBox.y + fileBox.height)
+        expect(Math.abs(body.y - (title.y + title.height))).toBeLessThan(2)
+        expect(end.y).toBeGreaterThanOrEqual(body.y + body.height)
+        const background = (l: typeof link) => l.evaluate((el) => getComputedStyle(el).backgroundColor)
+        expect(await background(callout.nth(1))).toBe(await background(callout.nth(0)))
+        expect(await background(callout.nth(0))).not.toBe(await background(editor.locator('.cm-line', { hasText: 'The end.' })))
+        if (shots) await dm.screenshot({ path: `${shots}/${shot}.png` })
+        return { link, file }
+      }
+      const opened = () => app.evaluate(() => (globalThis as { opened?: string[] }).opened)
+      const rules = join(folder, 'Campaign', 'Campaign', 'rules.pdf')
 
-      await file.click()
-      await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual([join(folder, 'Campaign', 'Campaign', 'rules.pdf')])
-      await link.click()
+      const inDrawer = await looks(drawer, 'imported-note')
+      await inDrawer.file.click()
+      await expect.poll(opened).toEqual([rules])
+      await inDrawer.link.click()
       await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Goblin King.md' })).toBeVisible()
-      await expect(editor).toContainText('He spits.')
+      await expect(drawer.getByRole('textbox', { name: 'Note text' })).toContainText('He spits.')
+
+      const inWindow = await looks(await openInWindow(dm, 'Campaign/Campaign.md', 'Campaign'), 'imported-note-window')
+      await inWindow.file.click()
+      await expect.poll(opened).toEqual([rules, rules])
+      await inWindow.link.click()
+      await expect(dm.getByRole('dialog', { name: 'Note window Goblin King' }).getByRole('textbox', { name: 'Note text' })).toContainText('He spits.')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -413,51 +441,58 @@ test('an imported database is a table whose links open the rows’ Notes, each w
       const editor = drawer.getByRole('textbox', { name: 'Note text' })
       await editor.getByRole('link', { name: 'Loot', exact: true }).click()
       await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Loot.md' })).toBeVisible()
-      const table = editor.locator('.cm-note-table table')
-      await expect(table.getByRole('row')).toHaveCount(4)
-      const cell = (row: number, column: number) => table.getByRole('textbox', { name: `Row ${row}, column ${column}`, exact: true })
-      await expect(cell(1, 3)).toHaveValue('one|two lines')
-      await expect(cell(3, 1)).toHaveValue('Rope')
-      const links = table.getByRole('link')
-      await expect(links).toHaveText(['Sword', 'Sword'])
-      await settled(dm)
-
-      // Looks: names as links like any other, not as [[…]], inside their own cells; the rows below each other in the drawer.
-      const gold = await themeColour(dm, '--gold')
-      await expect(links.first()).toHaveCSS('color', gold)
-      await expect(cell(1, 1)).toHaveCSS('opacity', '0')
-      await expect(cell(1, 2)).toHaveCSS('opacity', '1')
-      const drawerBox = (await drawer.boundingBox())!
-      let bottom = 0
-      for (const row of await table.getByRole('row').all()) {
-        const rowBox = (await row.boundingBox())!
-        expect(rowBox.y).toBeGreaterThanOrEqual(bottom - 1)
-        expect(rowBox.height).toBeGreaterThan(18)
-        expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(drawerBox.x + drawerBox.width)
-        bottom = rowBox.y + rowBox.height
-      }
-      for (const link of await links.all()) {
-        const linkBox = (await link.boundingBox())!
-        const cellBox = (await link.locator('xpath=ancestor::td').boundingBox())!
-        expect(linkBox.width).toBeGreaterThan(20)
-        expect(linkBox.x).toBeGreaterThan(cellBox.x)
-        expect(linkBox.x + linkBox.width).toBeLessThan(cellBox.x + cellBox.width)
-        expect(linkBox.y).toBeGreaterThanOrEqual(cellBox.y)
-        expect(linkBox.y + linkBox.height).toBeLessThanOrEqual(cellBox.y + cellBox.height)
-      }
-      if (shots) await dm.screenshot({ path: `${shots}/database.png` })
-
-      // Beside the link the cell is edited, as its Markdown; leaving it brings the link back and changes nothing.
       const before = readFileSync(join(folder, 'Campaign', 'Campaign', 'Loot.md'), 'utf8')
-      const [first, firstCell] = [(await links.first().boundingBox())!, (await links.first().locator('xpath=ancestor::td').boundingBox())!]
-      await dm.mouse.click((first.x + first.width + firstCell.x + firstCell.width) / 2, firstCell.y + firstCell.height / 2)
-      await expect(cell(1, 1)).toBeFocused()
-      await expect(cell(1, 1)).toHaveValue('[[Sword]]')
-      await expect(cell(1, 1)).toHaveCSS('opacity', '1')
-      await expect(links).toHaveCount(1)
-      if (shots) await dm.screenshot({ path: `${shots}/database-editing.png` })
-      await dm.keyboard.press('Tab')
-      await expect(links).toHaveCount(2)
+      const gold = await themeColour(dm, '--gold')
+
+      // The same in the drawer and in a Note window.
+      const looks = async (host: Locator, shot: string) => {
+        const editor = host.getByRole('textbox', { name: 'Note text' })
+        const table = editor.locator('.cm-note-table table')
+        await expect(table.getByRole('row')).toHaveCount(4)
+        const cell = (row: number, column: number) => table.getByRole('textbox', { name: `Row ${row}, column ${column}`, exact: true })
+        await expect(cell(1, 3)).toHaveValue('one|two lines')
+        await expect(cell(3, 1)).toHaveValue('Rope')
+        const links = table.getByRole('link')
+        await expect(links).toHaveText(['Sword', 'Sword'])
+        await settled(dm)
+
+        // Looks: names as links like any other, not as [[…]], inside their own cells; the rows below each other in the host.
+        await expect(links.first()).toHaveCSS('color', gold)
+        await expect(cell(1, 1)).toHaveCSS('opacity', '0')
+        await expect(cell(1, 2)).toHaveCSS('opacity', '1')
+        const hostBox = (await host.boundingBox())!
+        let bottom = 0
+        for (const row of await table.getByRole('row').all()) {
+          const rowBox = (await row.boundingBox())!
+          expect(rowBox.y).toBeGreaterThanOrEqual(bottom - 1)
+          expect(rowBox.height).toBeGreaterThan(18)
+          expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(hostBox.x + hostBox.width)
+          bottom = rowBox.y + rowBox.height
+        }
+        for (const link of await links.all()) {
+          const linkBox = (await link.boundingBox())!
+          const cellBox = (await link.locator('xpath=ancestor::td').boundingBox())!
+          expect(linkBox.width).toBeGreaterThan(20)
+          expect(linkBox.x).toBeGreaterThan(cellBox.x)
+          expect(linkBox.x + linkBox.width).toBeLessThan(cellBox.x + cellBox.width)
+          expect(linkBox.y).toBeGreaterThanOrEqual(cellBox.y)
+          expect(linkBox.y + linkBox.height).toBeLessThanOrEqual(cellBox.y + cellBox.height)
+        }
+        if (shots) await dm.screenshot({ path: `${shots}/${shot}.png` })
+
+        // Beside the link the cell is edited, as its Markdown; leaving it brings the link back and changes nothing.
+        const [first, firstCell] = [(await links.first().boundingBox())!, (await links.first().locator('xpath=ancestor::td').boundingBox())!]
+        await dm.mouse.click((first.x + first.width + firstCell.x + firstCell.width) / 2, firstCell.y + firstCell.height / 2)
+        await expect(cell(1, 1)).toBeFocused()
+        await expect(cell(1, 1)).toHaveValue('[[Sword]]')
+        await expect(cell(1, 1)).toHaveCSS('opacity', '1')
+        await expect(links).toHaveCount(1)
+        if (shots) await dm.screenshot({ path: `${shots}/${shot}-editing.png` })
+        await dm.keyboard.press('Tab')
+        await expect(links).toHaveCount(2)
+        return links
+      }
+      const links = await looks(drawer, 'database')
 
       // The second Sword is the blunt one; its properties show above its text.
       await links.nth(1).click()
@@ -470,6 +505,10 @@ test('an imported database is a table whose links open the rows’ Notes, each w
       expect(priceBox.height).toBeGreaterThan(12)
       expect(textBox.y).toBeGreaterThanOrEqual(priceBox.y + priceBox.height)
       if (shots) await dm.screenshot({ path: `${shots}/database-row.png` })
+
+      const inWindow = await looks(await openInWindow(dm, 'Campaign/Campaign/Loot.md', 'Loot'), 'database-window')
+      await inWindow.nth(1).click()
+      await expect(dm.getByRole('dialog', { name: 'Note window Sword (2)' }).getByRole('textbox', { name: 'Note text' })).toContainText('Blunt.')
       expect(readFileSync(join(folder, 'Campaign', 'Campaign', 'Loot.md'), 'utf8')).toBe(before)
     })
   } finally {

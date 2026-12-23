@@ -2,13 +2,16 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseFrontMatter } from '../../core/noteEmbeds'
 import { parseLinks, resolveLink } from '../../core/noteLinks'
 import { readTable } from '../../core/noteTables'
 import { NotesStore } from '../notesStore'
 import { importNotionExport } from './index'
 import { noteHash } from './stamp'
+
+// These tests work the disk, which can take over the usual 5 s when the whole machine is busy.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
 const id = (digit: string) => digit.repeat(32)
 const enc = encodeURIComponent

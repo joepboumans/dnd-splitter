@@ -7,6 +7,9 @@ import { NotesStore } from '../notesStore'
 import { importNotionExport } from './index'
 import { readExport } from './readExport'
 
+// These tests work the disk, which can take over the usual 5 s when the whole machine is busy.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
+
 /** The size of every file read in one go: such a read blocks the app, and fails over 2 GiB. */
 const wholeReads = vi.hoisted((): number[] => [])
 vi.mock('node:fs', async (original) => {
@@ -118,6 +121,23 @@ describe('reading a Notion export', () => {
     save(part({ 'other.md': '' }), partName(1).replace('0b8f1c2e', '99999999'))
 
     expect(Object.keys((await read(first)).entries).sort()).toEqual([`Top ${A}.md`, `Top ${A}/Bob ${B}.md`])
+  })
+})
+
+describe('an export with a part missing', () => {
+  const inside = (...numbers: number[]) => save(zipSync(Object.fromEntries(numbers.map((n) => [partName(n), part({ [`Top ${A}/Page ${String(n).repeat(32)}.md`]: 'x' })]))))
+  const beside = (...numbers: number[]) => numbers.map((n) => save(part({ [`Top ${A}/Page ${String(n).repeat(32)}.md`]: 'x' }), partName(n)))[0]
+
+  it.each([
+    ['in the zip, a gap', () => inside(1, 3), 2],
+    ['in the zip, no first part', () => inside(2, 3), 1],
+    ['next to the picked part, a gap', () => beside(4, 1, 2), 3],
+    ['next to the picked part, no first part', () => beside(2), 1],
+  ])('is refused, naming the part, and writes nothing: %s', async (_what, zip, missing) => {
+    await expect(importNotionExport(new NotesStore(folder), zip(), { work })).rejects.toThrow(new RegExp(`Part ${missing} of this export is missing.*nothing was imported`))
+
+    expect(readdirSync(folder)).toEqual([])
+    expect(existsSync(work)).toBe(false)
   })
 })
 

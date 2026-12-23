@@ -4,6 +4,7 @@ import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from '
 import { linkSafeName } from '../core/linkSafeName'
 import { rewriteLinks } from '../core/noteLinks'
 import type { NoteEntry } from '../shared/api'
+import { relinked } from './notionImport/stamp'
 import { writeFileAtomic } from './projectStore'
 
 /** What a Note link may open in the computer's default app: documents and media only, so a link can never run a program. */
@@ -173,7 +174,7 @@ export class NotesStore {
       const now = moves.get(path) ?? path
       const text = this.read(now)
       const rewritten = rewriteLinks(text, path, before, moves)
-      if (rewritten !== text) this.write(now, rewritten)
+      if (rewritten !== text) this.write(now, relinked(Buffer.from(text), Buffer.from(rewritten)))
     }
   }
 

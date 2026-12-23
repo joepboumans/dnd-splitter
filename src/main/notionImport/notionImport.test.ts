@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseFrontMatter } from '../../core/noteEmbeds'
 import { parseLinks, resolveLink } from '../../core/noteLinks'
 import { NotesStore } from '../notesStore'
@@ -10,6 +10,9 @@ import { convertPage } from './convertPage'
 import { importNotionExport as run } from './index'
 import { linkTargets } from './linkTargets'
 import { noteHash } from './stamp'
+
+// These tests work the disk, which can take over the usual 5 s when the whole machine is busy.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
 const UUID = '0b8f1c2e-1111-4222-8333-444455556666'
 /** A page's 32-hex id, easy to tell apart: `id('a')` is `aaaa…`. */

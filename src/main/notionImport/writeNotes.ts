@@ -22,9 +22,9 @@ export interface NewFile {
 
 /**
  * The last step: writes the Notes and adds the files, all or nothing. A Note that is no longer `before`, or `signal`,
- * stops it. When it stops, every Note is put back as it was; the old Notes wait in a hidden folder until then, which stays (and the error
- * names it) if one can't be. The app gets its turns meanwhile, so the DM can edit Notes. `onWritten` gets how many are
- * written.
+ * stops it. When it stops, every Note is put back as it was; the old Notes wait in a hidden folder until then, which
+ * stays (and the error names it) if one can't be. The app gets its turns meanwhile, so the DM can edit Notes.
+ * `onWritten` gets how many are written.
  */
 export async function writeNotes(store: NotesStore, changes: NoteChange[], files: NewFile[], { onWritten = () => {}, signal }: { onWritten?: (count: number) => void; signal?: AbortSignal } = {}) {
   const turn = takeTurns(signal)

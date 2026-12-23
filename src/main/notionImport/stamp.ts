@@ -54,15 +54,25 @@ function yamlText(text: string, plain: RegExp): string {
   return plain.test(line) && !/:(?:\s|$)|\s#/.test(line) ? line : `"${line.replace(/[\\"]/g, '\\$&')}"`
 }
 
-/** The Note's bytes with `notion-hash` and `notion-source` set and nothing else changed, whatever its line endings and encoding. */
-export function restamp(note: Buffer, hash: string, source: string): Buffer {
+/** The Note's bytes with `notion-hash`, and `notion-source` if given, set and nothing else changed, whatever its line endings and encoding. */
+export function restamp(note: Buffer, hash: string, source?: string): Buffer {
   // As latin1 every byte is one character, so all of them come back out as they were.
   let text = note.toString('latin1')
   for (const [key, value] of [['notion-source', source], ['notion-hash', hash]]) {
+    if (value === undefined) continue
     const line = new RegExp(`^(---\\r?\\n(?:(?!---)[^\\n]*\\n)*?)${key}:[^\\r\\n]*`)
     text = line.test(text) ? text.replace(line, `$1${key}: ${value}`) : text.replace(/^---(\r?\n)/, `---$1${key}: ${value}$1`)
   }
   return Buffer.from(text, 'latin1')
+}
+
+/**
+ * What to write when the app rewrites links in a Note, from `before` to `after`: an imported Note the DM did not edit
+ * still counts as such.
+ */
+export function relinked(before: Buffer, after: Buffer): Buffer {
+  const hash = /^---\r?\n(?:(?!---)[^\n]*\n)*?notion-hash: *([0-9a-f]{32})/.exec(before.toString('latin1'))?.[1]
+  return hash && hash === noteHash(before.toString('utf8')) ? restamp(after, noteHash(after.toString('utf8'))) : after
 }
 
 /** A stamped Note's text without `notion-id`, `notion-hash` and `notion-source`: a Note no import touches again. */

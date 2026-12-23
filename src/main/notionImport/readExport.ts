@@ -24,7 +24,7 @@ export interface ExportFile {
 
 /** The folder Notion puts a whole export in. Its uuid has dashes; it is not a page. */
 const EXPORT_ROOT = /^Export-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\//i
-const PART = /^(Export-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-Part-)\d+\.zip$/i
+const PART = /^(Export-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-Part-)(\d+)\.zip$/i
 
 /**
  * Step 1: the files of a "Markdown & CSV" export, from the zip the DM downloaded. That zip holds one zip per part
@@ -65,11 +65,14 @@ export async function readExport(
   try {
     const zips: { zip: ZipSource; entries: ZipEntry[] }[] = []
     const packed: { zip: ZipSource; entry: ZipEntry }[] = []
-    for (const path of await withOtherParts(zipPath)) {
+    const paths = await withOtherParts(zipPath)
+    refuseMissingPart(paths.map((path) => basename(path)))
+    for (const path of paths) {
       const zip = await openZip(path)
       const entries = await listZip(zip)
       // Only at the outer zip's top: a zip further down is a file on a page.
       const parts = entries.filter((e) => /^[^/]+\.zip$/i.test(e.path))
+      refuseMissingPart(parts.map((e) => e.path))
       if (!parts.length) zips.push({ zip, entries })
       for (const entry of parts) {
         if (entry.compression) packed.push({ zip, entry })
@@ -110,6 +113,20 @@ export async function readExport(
     return entries
   } finally {
     for (const file of files) await file.close()
+  }
+}
+
+/**
+ * Throws, for the DM to read, when the parts of an export among `names` don't count up from 1: its links would become
+ * plain text, and importing again would list its Notes as gone. Nothing in an export says how many parts it has, so a
+ * missing last part can't be noticed.
+ */
+function refuseMissingPart(names: string[]) {
+  const exports = new Map<string, number[]>()
+  for (const [, name, number] of names.map((n) => PART.exec(n) ?? [])) if (name) exports.set(name, [...(exports.get(name) ?? []), Number(number)])
+  for (const numbers of exports.values()) {
+    const gap = [...new Set(numbers)].sort((a, b) => a - b).findIndex((number, i) => number !== i + 1)
+    if (gap >= 0) throw new Error(`Part ${gap + 1} of this export is missing. Put every part in one folder, or download the export from Notion again; nothing was imported.`)
   }
 }
 

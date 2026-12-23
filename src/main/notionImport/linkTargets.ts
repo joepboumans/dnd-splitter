@@ -27,7 +27,7 @@ export const fileKey = (path: string) => posix.join('/', decodeLetters(path).nor
 const lastSegment = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 /** Names each of `paths` in a link: its name alone, or with as many of its folders in front as tell it from the others. */
-function linkNames(paths: string[]): (path: string) => string {
+export function linkNames(paths: string[]): (path: string) => string {
   const written = (path: string) => path.replace(/\.md$/i, '')
   // Without case, as links are resolved.
   const sameName = new Map<string, Set<string>>()

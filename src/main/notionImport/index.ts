@@ -6,6 +6,7 @@ import type { NotionChoice, NotionConflict, NotionImportSummary } from '../../sh
 import type { NotesStore } from '../notesStore'
 import { compareNotes, type Answers } from './compareNotes'
 import { noteConverter } from './convertNotes'
+import { keepLinks } from './keepLinks'
 import { fileKey, linkTargets } from './linkTargets'
 import { matchFiles } from './matchFiles'
 import { matchNotes, type MatchedNote } from './matchNotes'
@@ -77,7 +78,8 @@ export async function importNotionExport(
       signal?.throwIfAborted()
       report(fraction / 2)
     }
-    const { folder, notes, files } = planNotes(await readExport(zipPath, work, read))
+    const plan = planNotes(await readExport(zipPath, work, read))
+    const { notes, files } = plan
     const turn = takeTurns(signal)
     const hashes = new Map(files.map(({ entry }) => [fileKey(entry.path), entry.hash]))
     const ids = new Set(notes.map((note) => note.id))
@@ -90,7 +92,7 @@ export async function importNotionExport(
 
     /** Looks at the Notes folder afresh each time: the DM may have edited Notes while choosing. */
     async function attempt(answers: Answers, signal?: AbortSignal): Promise<NotionImportStep> {
-      const matches = matchNotes(store, folder, notes)
+      const matches = await matchNotes(store, plan)
       const matchedFiles = await matchFiles(store, matches, files, sources)
       // Where every Note and file is, is known before the first page is converted.
       const targets = linkTargets({
@@ -99,10 +101,12 @@ export async function importNotionExport(
         all: store.list().flatMap((e) => (e.folder ? [] : [e.path])),
       })
       const textOf = (note: MatchedNote) => stampNote(note.id, convert(note, targets), sources.get(note.id)!.stamp)
-      const { changes, written, updated, conflicts, waiting, seen } = await compareNotes(store, matches, { textOf, sources }, answers)
+      const { changes: compared, written, kept, updated, conflicts, waiting, seen } = await compareNotes(store, matches, { textOf, sources }, answers)
       signal?.throwIfAborted()
       if (waiting) return { conflicts, resolve: (choices, signal) => step(() => attempt({ choices, asked: seen }, signal)), cancel }
       const wanted = matchedFiles.filter(({ isNew, pages }) => isNew && (!pages.length || pages.some((id) => written.has(id))))
+      const changes = await keepLinks(store, [...kept, ...matches.gone], compared, wanted.map(({ path }) => path))
+      signal?.throwIfAborted()
       const total = changes.length + wanted.length
       await writeNotes(store, changes, wanted.map(({ path, file }) => ({ path, from: file.entry.file })), { onWritten: (count) => report(0.5 + count / total / 2), signal })
       report(1)

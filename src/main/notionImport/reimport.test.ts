@@ -1,11 +1,15 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { parseLinks, resolveLink } from '../../core/noteLinks'
 import type { NotionChoice } from '../../shared/api'
 import { NotesStore } from '../notesStore'
 import { importNotionExport, type NotionImportStep } from './index'
+
+// These tests work the disk, which can take over the usual 5 s when the whole machine is busy.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
 const UUID = '0b8f1c2e-1111-4222-8333-444455556666'
 const id = (digit: string) => digit.repeat(32)
@@ -162,6 +166,34 @@ describe('importing the same pages again', () => {
     expect(summary(await run(pages('Welcome. See [[Goblin]].')))).toEqual({ ...none, updated: 1 })
   })
 
+  it('does not ask about links the app rewrote when a linked Note was renamed twice, or also in Notion', async () => {
+    const pages = (top: string, goblin = 'Goblin') => ({
+      [`Campaign ${TOP}.md`]: `${top} [G](x%20${GOBLIN}.md) ![](Campaign%20${TOP}/map.png)`,
+      [`Campaign ${TOP}/${goblin} ${GOBLIN}.md`]: 'Rude.',
+      [`Campaign ${TOP}/map.png`]: 'map',
+    })
+    await run(pages('One.'))
+    store.move(NOTE, 'Campaign/Campaign/Snik.md')
+    // Changed in Notion in between, so the Note's links were last written with its new name.
+    expect(summary(await run(pages('Two.')))).toEqual({ ...none, updated: 1 })
+    store.move('Campaign/Campaign/Snik.md', 'Campaign/Campaign/Snok.md')
+    store.move('Campaign/Campaign/map.png', 'Campaign/Campaign/lair.png')
+    expect(text('Campaign/Campaign.md')).toContain('Two. [[Snok|G]] ![[lair.png]]')
+
+    expect(summary(await run(pages('Three.', 'Goblin King')))).toEqual({ ...none, updated: 1 })
+    expect(text('Campaign/Campaign.md')).toContain('Three. [[Snok|G]]')
+  })
+
+  it('still asks about a Note the DM edited, however often the app rewrote its links', async () => {
+    const pages = (top: string) => ({ [`Campaign ${TOP}.md`]: `${top} [G](x%20${GOBLIN}.md)`, [`Campaign ${TOP}/Goblin ${GOBLIN}.md`]: 'Rude.' })
+    await run(pages('One.'))
+    edit('Campaign/Campaign.md', 'One.', 'One, says the DM.')
+    store.move(NOTE, 'Campaign/Campaign/Snik.md')
+    store.move('Campaign/Campaign/Snik.md', NOTE)
+
+    expect(asked(await run(pages('Two.'))).conflicts).toHaveLength(1)
+  })
+
   it('keeps and lists the Notes whose page is gone from Notion', async () => {
     await run(campaign('Rude.', { [`Campaign ${TOP}/Orc ${ORC}.md`]: 'Big.' }))
     writeFileSync(at('Campaign/Mine.md'), 'never from Notion')
@@ -170,6 +202,58 @@ describe('importing the same pages again', () => {
     expect(summary(await run({ [`Campaign ${TOP}.md`]: '# Campaign' }))).toEqual({ ...none, gone: [NOTE, 'Campaign/Campaign/Orc.md'] })
 
     expect(everything()).toEqual(before)
+  })
+})
+
+describe('finding the folder of an earlier import', () => {
+  const orc = { [`Campaign ${TOP}/Orc ${ORC}.md`]: 'Big.' }
+  const again = (folder: string, more: object = {}) => ({ ...none, folder, updated: 1, ...more })
+
+  it('finds it by the top page’s id when that page was renamed in Notion', async () => {
+    await run(campaign('Rude.', orc))
+    const before = notes()
+
+    const renamed = { [`The Valley ${TOP}.md`]: '# Campaign', [`The Valley ${TOP}/Goblin ${GOBLIN}.md`]: 'Polite.', [`The Valley ${TOP}/Orc ${ORC}.md`]: 'Big.' }
+    expect(summary(await run(renamed))).toEqual(again('Campaign'))
+
+    expect(notes()).toEqual(before)
+  })
+
+  it.each([
+    ['renamed it', 'Old', () => renameSync(at('Campaign'), at('Old'))],
+    ['renamed it and has another folder of that name', 'Old', () => (renameSync(at('Campaign'), at('Old')), store.createNote('Campaign/Mine.md', 'mine'))],
+    ['moved it into another folder', 'Worlds/One', () => store.move('Campaign', 'Worlds/One')],
+    ['moved it, and the top page’s Note deeper into it', 'Worlds/One', () => (store.move('Campaign', 'Worlds/One'), store.move('Worlds/One/Campaign.md', 'Worlds/One/Start/Here.md'))],
+    ['renamed it and copied its first Note elsewhere', 'Old', () => (store.move('Campaign', 'Old'), store.createNote('A/Copy.md', text('Old/Campaign.md')))],
+    ['moved only the top page’s Note out of it', 'Campaign', () => store.move('Campaign/Campaign.md', 'NPCs/Campaign.md'), 1],
+  ])('still updates it after the DM %s', async (_what, folder, change, added = 0) => {
+    await run(campaign('Rude.', orc))
+    change()
+    const before = notes()
+
+    expect(summary(await run(campaign('Polite.', orc)))).toEqual(again(folder, { added }))
+
+    expect(notes()).toHaveLength(before.length + added)
+  })
+
+  it('is not stopped by a Note elsewhere that cannot be read', async () => {
+    // A link to a folder is listed as a file. A junction, as Windows lets any account make one.
+    symlinkSync(around, at('Linked.md'), 'junction')
+
+    expect(summary(await run(campaign('Rude.')))).toEqual({ ...none, added: 2 })
+  })
+
+  it('goes by the name when the DM deleted the top page’s Note', async () => {
+    await run(campaign('Rude.', orc))
+    rmSync(at('Campaign/Campaign.md'))
+
+    expect(summary(await run(campaign('Polite.', orc)))).toEqual(again('Campaign', { added: 1 }))
+  })
+
+  it('gives a sub-page exported on its own a folder of its own, and does not list the Notes around the older one as gone', async () => {
+    await run(campaign('Rude.', orc))
+
+    expect(summary(await run({ [`Goblin ${GOBLIN}.md`]: 'Rude.' }))).toEqual({ ...none, folder: 'Goblin', added: 1 })
   })
 })
 
@@ -283,6 +367,72 @@ describe('links and files, importing again', () => {
     }
 
     await expect(run(withMap('new map'))).rejects.toThrow('The disk is full')
+
+    expect(everything()).toEqual(before)
+  })
+})
+
+describe('a new page with the title of an older one', () => {
+  const INN = `Campaign ${TOP}/Inn ${ORC}`
+  const BARD = 'Campaign/Campaign/Inn/Bard.md'
+  /** A page in the Inn that links the Goblin outside it, and what a new Goblin in the Inn would take that link from. */
+  const pages = (more: Record<string, string> = {}) => campaign('Rude.', { [`${INN}.md`]: 'Beer.', [`${INN}/Bard ${BOB}.md`]: `Café. See [Goblin](x%20${GOBLIN}.md).`, ...more })
+  const twin = { [`${INN}/Goblin ${id('e')}.md`]: 'Another.' }
+  /** The Note each link of `path` opens in the app. */
+  const opens = (path: string) => parseLinks(text(path)).map((l) => resolveLink(l, path, notes()))
+
+  it('leaves the links of an older Note on the Note they opened, without asking about it later', async () => {
+    await run(pages())
+    expect(text(BARD)).toContain('See [[Goblin]].')
+
+    expect(summary(await run(pages(twin)))).toEqual({ ...none, added: 1 })
+
+    expect(text(BARD)).toContain('Café. See [[Campaign/Goblin]].')
+    expect(opens(BARD)).toEqual([NOTE])
+    const before = everything()
+    expect(summary(await run(pages(twin)))).toEqual(none)
+    expect(everything()).toEqual(before)
+    expect(summary(await run(pages({ ...twin, [`${INN}/Bard ${BOB}.md`]: 'Gone home.' })))).toEqual({ ...none, updated: 1 })
+  })
+
+  it('changes nothing but that link in a Note the DM edited, byte for byte, which still counts as edited', async () => {
+    await run(pages())
+    // Windows line endings, a letter that is not UTF-8, and links of the DM's own.
+    const own = Buffer.from('\r\nCaf\xe9 [[Goblin#Loot|him]] ![[Goblin]] [[Nobody]] [[Bard]] [x](../Goblin.md)', 'latin1')
+    const bytes = Buffer.concat([Buffer.from(text(BARD).replace('[[Goblin]]', '[[goblin]]').replaceAll('\n', '\r\n')), own])
+    writeFileSync(at(BARD), bytes)
+
+    expect(summary(await run(pages(twin)))).toEqual({ ...none, added: 1 })
+
+    const expected = bytes.toString('latin1').replace('[[goblin]]', '[[Campaign/Goblin]]').replace('[[Goblin#', '[[Campaign/Goblin#').replace('![[Goblin]]', '![[Campaign/Goblin]]')
+    expect(readFileSync(at(BARD), 'latin1')).toBe(expected)
+    expect(opens(BARD)).toEqual([NOTE, NOTE, NOTE, null, BARD, NOTE])
+    expect(asked(await run(pages({ ...twin, [`${INN}/Bard ${BOB}.md`]: 'Gone home.' }))).conflicts).toHaveLength(1)
+  })
+
+  it('does the same in a Note the DM keeps, and in one whose page is gone', async () => {
+    const other = 'Campaign/Campaign/Inn/Cook.md'
+    await run(pages({ [`${INN}/Cook ${id('f')}.md`]: `Ask [Goblin](x%20${GOBLIN}.md).` }))
+    edit(BARD, 'See', 'Now see')
+
+    const step = asked(await run(pages({ ...twin, [`${INN}/Bard ${BOB}.md`]: 'Gone home.' })))
+    await step.resolve({ [BOB]: 'mine' })
+
+    expect(text(BARD)).toContain('Now see [[Campaign/Goblin]].')
+    expect(text(other)).toContain('Ask [[Campaign/Goblin]].')
+    expect(summary(await run(pages({ ...twin, [`${INN}/Bard ${BOB}.md`]: 'Gone home.' })))).toEqual({ ...none, gone: [other] })
+  })
+
+  it('puts such a link back when the import fails', async () => {
+    await run(pages())
+    const before = everything()
+    const write = store.write.bind(store)
+    store.write = (path, body) => {
+      write(path, body)
+      throw new Error('The disk is full')
+    }
+
+    await expect(run(pages(twin))).rejects.toThrow('The disk is full')
 
     expect(everything()).toEqual(before)
   })

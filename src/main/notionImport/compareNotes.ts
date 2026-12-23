@@ -28,6 +28,8 @@ export interface Comparison {
   changes: NoteChange[]
   /** The pages whose text these changes write, by id: the ones whose files are needed. */
   written: Set<string>
+  /** The paths of the Notes whose text stays the DM's. */
+  kept: string[]
   updated: number
   /** Every Note changed on both sides, and whether one of them has no choice that still holds. */
   conflicts: NotionConflict[]
@@ -47,7 +49,7 @@ export async function compareNotes(store: NotesStore, { notes }: Matches, { text
   /** Whether `text` is what the import wrote when it left `hash`, if need be with the links as before the DM moved Notes. */
   const asWritten = (text: string, path: string, hash: string) => noteHash(text) === hash || (moved.size > 0 && noteHash(rewriteLinks(text, path, paths, moved)) === hash)
 
-  const result = { changes: [] as NoteChange[], written: new Set<string>(), updated: 0, conflicts: [] as NotionConflict[], waiting: false, seen: new Map<string, Buffer>() }
+  const result = { changes: [] as NoteChange[], written: new Set<string>(), kept: [] as string[], updated: 0, conflicts: [] as NotionConflict[], waiting: false, seen: new Map<string, Buffer>() }
   const turn = takeTurns()
   for (const note of notes) {
     await turn()
@@ -58,7 +60,10 @@ export async function compareNotes(store: NotesStore, { notes }: Matches, { text
       continue
     }
     const source = sources.get(id)!.stamp
-    if (source === note.stamp) continue
+    if (source === note.stamp) {
+      result.kept.push(path)
+      continue
+    }
     const theirs = textOf(note)
     const before = Buffer.from(store.readBytes(path))
     const mine = before.toString('utf8')
@@ -70,6 +75,7 @@ export async function compareNotes(store: NotesStore, { notes }: Matches, { text
 
     if (noteHash(mine) === theirHash) {
       result.changes.push(keep)
+      result.kept.push(path)
       continue
     }
     if (!asWritten(mine, path, hash)) {
@@ -80,6 +86,7 @@ export async function compareNotes(store: NotesStore, { notes }: Matches, { text
       else if (choice === 'notion') result.changes.push(take)
       else if (choice === 'both') result.changes.push(keep, { path: freeName(`${path.slice(0, -'.md'.length)} (Notion)`, '.md', taken), before: null, after: unstamp(theirs) })
       else result.waiting = true
+      if (choice === 'mine' || choice === 'both') result.kept.push(path)
       if (choice === 'notion' || choice === 'both') result.written.add(id)
       result.conflicts.push({ id, path, editedSince: !!asked && !same })
       continue

@@ -1,7 +1,9 @@
 import { parseFrontMatter, type FrontMatter } from '../../core/noteEmbeds'
 import type { NotesStore } from '../notesStore'
+import { importFolder } from './importFolder'
 import { freeName, nameKey } from './names'
-import type { PlannedNote } from './planNotes'
+import type { Plan, PlannedNote } from './planNotes'
+import { takeTurns } from './takeTurns'
 
 /** A page with the path its Note has from now on. */
 export interface MatchedNote extends PlannedNote {
@@ -35,25 +37,40 @@ export function noteProperty(front: FrontMatter | null, key: string): string {
 
 /**
  * Finds the Note of each page by its `notion-id`, anywhere under the import's folder, so one the DM renamed or moved is
- * still found and stays there. Settles every Note's path before any page is converted, for the links between them.
+ * still found and stays there. The folder is found by the top page's Note, or else by name. Settles every Note's path before any page is converted, for the links between them.
  * Refuses a folder of that name that holds no imported Note: it is the DM's own.
  */
-export function matchNotes(store: NotesStore, name: string, planned: PlannedNote[]): Matches {
+export async function matchNotes(store: NotesStore, plan: Plan): Promise<Matches> {
+  const { folder: name, notes: planned } = plan
   const all = store.list()
-  const top = all.filter((e) => !e.path.includes('/'))
-  const there = top.find((e) => e.path === name) ?? top.find((e) => nameKey(e.path) === nameKey(name))
-  const folder = there?.path ?? name
-  const inside = all.filter((e) => e.path.startsWith(`${folder}/`))
-
-  const mine = new Map<string, string[]>()
+  const ids = new Map<string, string>()
   const stamps = new Map<string, string>()
-  for (const { path } of inside.filter((e) => !e.folder && /\.md$/i.test(e.path))) {
-    const front = parseFrontMatter(store.read(path))
+  const unread = new Map<string, unknown>()
+  const turn = takeTurns()
+  for (const { path } of all.filter((e) => !e.folder && /\.md$/i.test(e.path))) {
+    await turn()
+    let front: FrontMatter | null
+    try {
+      front = parseFrontMatter(store.read(path))
+    } catch (error) {
+      unread.set(path, error)
+      continue
+    }
     const id = noteProperty(front, 'notion-id')
     if (!id) continue
-    mine.set(id, [...(mine.get(id) ?? []), path])
+    ids.set(path, id)
     stamps.set(path, noteProperty(front, 'notion-source'))
   }
+
+  const top = all.filter((e) => !e.path.includes('/'))
+  const named = top.find((e) => e.path === name) ?? top.find((e) => nameKey(e.path) === nameKey(name))
+  const folder = importFolder(plan, named?.path ?? name, ids) ?? named?.path ?? name
+  const there = all.find((e) => e.path === folder)
+  const inside = all.filter((e) => e.path.startsWith(`${folder}/`))
+  // One of the import's own that can't be read just now would come in twice.
+  for (const [path, error] of unread) if (path.startsWith(`${folder}/`)) throw error
+  const mine = new Map<string, string[]>()
+  for (const [path, id] of ids) if (path.startsWith(`${folder}/`)) mine.set(id, [...(mine.get(id) ?? []), path])
   if (there && !mine.size && (inside.length || !there.folder)) {
     throw new Error(`The Notes folder already has a “${folder}” that is not from Notion. Rename it or move it away, then import again; nothing was imported.`)
   }
