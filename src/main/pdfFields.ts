@@ -1,10 +1,10 @@
 // Reads the form fields of a PDF someone else made. The file is untrusted, so the field tree is walked here rather than
 // with pdf-lib's form API, which follows loops in the tree and refuses some field types.
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString } from 'pdf-lib'
+import { decodePDFRawStream, hasUtf16BOM, PDFArray, PDFDict, PDFDocument, pdfDocEncodingDecode, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFString, utf16Decode } from 'pdf-lib'
 
 export interface PdfField {
-  /** The value as text: a checkbox holds "Off" or the name of its on state. */
-  value: string
+  /** The value as text: a checkbox holds "Off" or the name of its on state. Null when there is one that is no text. */
+  value: string | null
   /** The tooltip (`TU`). */
   tooltip: string
 }
@@ -31,8 +31,8 @@ function collectFields(acroForm: unknown): Map<string, PdfField> {
   if (!(acroForm instanceof PDFDict)) return fields
   // Every dictionary is visited once, so a loop in the tree ends.
   const seen = new Set<PDFDict>()
-  const pending: { dict: PDFDict; parent: string; inherited: string }[] = []
-  const addAll = (kids: unknown, parent: string, inherited: string) => {
+  const pending: { dict: PDFDict; parent: string; inherited: string | null }[] = []
+  const addAll = (kids: unknown, parent: string, inherited: string | null) => {
     if (!(kids instanceof PDFArray)) return
     for (let i = 0; i < kids.size(); i++) {
       const dict = kids.lookup(i)
@@ -47,16 +47,26 @@ function collectFields(acroForm: unknown): Map<string, PdfField> {
     const ownName = textOf(dict.lookup(PDFName.of('T')))
     if (!ownName) continue // Where the field is drawn, not a field of its own.
     const name = parent ? `${parent}.${ownName}` : ownName
-    const value = textOf(dict.lookup(PDFName.of('V'))) || inherited
-    fields.set(name, { value, tooltip: textOf(dict.lookup(PDFName.of('TU'))) })
+    const ownValue = textOf(dict.lookup(PDFName.of('V')))
+    const value = ownValue === '' ? inherited : ownValue
+    fields.set(name, { value, tooltip: textOf(dict.lookup(PDFName.of('TU'))) ?? '' })
     addAll(dict.lookup(PDFName.of('Kids')), name, value)
   }
   return fields
 }
 
-function textOf(object: unknown): string {
+/** Empty when there is nothing there; null for something that is no text. A PDF may keep a long text as a stream. */
+function textOf(object: unknown): string | null {
+  if (object === undefined || object === PDFNull) return ''
   if (object instanceof PDFString || object instanceof PDFHexString || object instanceof PDFName) return object.decodeText()
-  return object instanceof PDFNumber ? String(object.asNumber()) : ''
+  if (object instanceof PDFNumber) return String(object.asNumber())
+  if (!(object instanceof PDFRawStream)) return null
+  try {
+    const bytes = decodePDFRawStream(object).decode()
+    return hasUtf16BOM(bytes) ? utf16Decode(bytes) : pdfDocEncodingDecode(bytes)
+  } catch {
+    return null
+  }
 }
 
 /** Reads fields by name and remembers which could not be read. A blank field is read: the player left it empty. */
@@ -67,8 +77,9 @@ export class FieldReader {
 
   text(name: string): string | null {
     const field = this.form.fields.get(name)
-    if (!field) this.unread.add(name)
-    return field ? clean(field.value) : null
+    if (field && field.value !== null) return clean(field.value)
+    this.unread.add(name)
+    return null
   }
 
   number(name: string): number | null {

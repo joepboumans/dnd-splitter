@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName } from 'pdf-lib'
+import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, type PDFObject } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { characterSheetPdf, spellRows, stringifiedSpells } from './characterSheetFixtures'
 import { CharacterSheetError, readCharacterSheet } from './characterSheetReader'
@@ -38,6 +38,37 @@ describe('readCharacterSheet: the header', () => {
     const { data, unreadFields } = await readCharacterSheet(bytes)
     expect(data.header).toMatchObject({ name: 'Brannor Vale', hpMax: 45, ac: null, speed: null, passivePerception: null })
     expect(unreadFields.sort()).toEqual(['AC', 'Passive Perception', 'Speed'])
+  })
+})
+
+describe('readCharacterSheet: values a PDF stores another way', () => {
+  /** Brannor Vale's sheet with the value of one top-level field replaced. */
+  async function sheetWith(name: string, value: (pdf: PDFDocument) => PDFObject) {
+    const pdf = await PDFDocument.load(await characterSheetPdf())
+    const fields = pdf.catalog.lookup(PDFName.of('AcroForm'), PDFDict).lookup(PDFName.of('Fields'), PDFArray)
+    const all = Array.from({ length: fields.size() }, (_, i) => fields.lookup(i, PDFDict))
+    all.find((field) => field.lookup(PDFName.of('T'), PDFHexString).decodeText() === name)!.set(PDFName.of('V'), value(pdf))
+    return readCharacterSheet(await pdf.save({ updateFieldAppearances: false }))
+  }
+
+  it.each([
+    ['in Unicode', [0xfe, 0xff, 0x25, 0xc6, 0x00, 0x20, 0x00, 0x52, 0x00, 0x61, 0x00, 0x67, 0x00, 0x65], '\u25C6 Rage'],
+    ['in the PDF\u2019s own encoding', [0x80, 0x20, 0x52, 0x61, 0x67, 0x65], '\u2022 Rage'],
+  ])('reads a long text kept as a stream, %s', async (_, bytes, text) => {
+    const { data, unreadFields } = await sheetWith('Class Features', (pdf) => pdf.context.register(pdf.context.flateStream(new Uint8Array(bytes))))
+    expect(data.classFeatures).toBe(text)
+    expect(unreadFields).toEqual([])
+  })
+
+  it.each<[string, (pdf: PDFDocument) => PDFObject]>([
+    ['a list', (pdf) => pdf.context.obj(['Rage'])],
+    ['a yes or no', () => PDFBool.True],
+    ['a stream it cannot unpack', (pdf) => pdf.context.register(pdf.context.stream('Rage', { Filter: 'JPXDecode' }))],
+  ])('lists a value that is %s as unread, instead of taking the field for blank', async (_, value) => {
+    const { data, unreadFields } = await sheetWith('Class Features', value)
+    expect(data.classFeatures).toBeNull()
+    expect(data.header.name).toBe('Brannor Vale')
+    expect(unreadFields).toEqual(['Class Features'])
   })
 })
 
