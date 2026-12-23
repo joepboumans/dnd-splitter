@@ -4,7 +4,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { mapFit, mapFollowed, mapPoint, pickEffectMarkerTool, playerScreenSettings, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapPoint, pickEffectMarkerTool, playerScreenSettings, settledMapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 import type { EffectMarkerInput, Point } from '../src/core/types'
@@ -37,7 +37,7 @@ async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(1120)
-  /** Where a Map point is on the DM Screen now: a drawer, or the box of a selected marker, changes how the Map is fitted. */
+  /** Where a Map point is in the DM View now: a drawer, or the Map box of a selected Effect Marker, changes how the Map is fitted. */
   const onPage = (x: number, y: number) => mapPoint(dm, x, y, 1120, 630)
   const onPlayer = await player.evaluate(() => {
     const { mapRect } = window.__playerModel!.viewport
@@ -55,8 +55,7 @@ async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
     place: (marker: EffectMarkerInput) => dm.evaluate((marker) => window.dndSplitter.dispatch({ type: 'addEffectMarker', marker }), marker),
     /** The colours of Map points on each screen. */
     onBoth: async (points: Point[]) => {
-      await mapFollowed(dm)
-      const { onPage } = await mapFit(dm, 1120, 630)
+      const { onPage } = await settledMapFit(dm, 1120, 630)
       const [onDm, onPlayer] = await Promise.all([pixelsAt(dm, dm, points.map((p) => onPage(p.x, p.y))), pixelsAt(player, dm, points.map(toPlayer))])
       return { dm: onDm, player: onPlayer }
     },

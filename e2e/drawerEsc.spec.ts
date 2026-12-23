@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { mapPoint, openNarrowCombatTracker, withApp } from './electronApp'
+import { clickMap, mapPoint, openNarrowCombatTracker, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -59,8 +59,7 @@ test('Esc closes the Library: from inside it at once, a search cleared first; fr
     }
     const detail = dm.getByRole('region', { name: 'Detail window' })
     await measure()
-    const token = await mapPoint(dm, 105, 595)
-    await dm.mouse.click(token.x, token.y)
+    await clickMap(dm, 105, 595)
     await expect(detail).toBeVisible()
     if (shots) await dm.screenshot({ path: `${shots}/esc-library-open.png` })
     await dm.keyboard.press('Escape')

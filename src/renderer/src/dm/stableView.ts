@@ -18,9 +18,17 @@ export function keepViewInColumn(world: Point, from: CanvasOrigin, to: CanvasOri
 }
 
 /**
- * The same, with the Map staying where it was on the page both ways. For while the DM holds a mouse button on the Map:
- * what is dragged stays under the pointer when a press opens the detail window.
+ * The same, with the Map staying where it was on the page both ways. For while the DM presses on the Map: what is
+ * dragged stays under the pointer when the press opens the detail window, and so does what is double-clicked.
  */
 export function keepViewOnPage(world: Point, from: CanvasOrigin, to: CanvasOrigin): Point {
   return { x: world.x - (to.left - from.left), y: world.y - (to.top - from.top) }
+}
+
+/**
+ * A view `keepViewOnPage` held while the canvas moved from `from` to `to`, put back where `keepViewInColumn` would have
+ * it. What the DM panned or zoomed meanwhile stays.
+ */
+export function returnViewToColumn(world: Point, from: CanvasOrigin, to: CanvasOrigin): Point {
+  return { x: world.x + (to.left - from.left), y: world.y }
 }

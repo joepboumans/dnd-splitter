@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { effectMarkersButton, mapFit, mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { effectMarkersButton, mapFit, openNarrowCombatTracker, pickEffectMarkerTool, settledMapFit, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -53,8 +53,7 @@ async function screens(app: ElectronApplication, dm: Page, width: number, height
     onPage: (x: number, y: number) => onPage(x, y),
     /** Measures the Map again, after the detail window opened or closed beside it. */
     fitAgain: async () => {
-      await mapFollowed(dm)
-      ;({ onPage } = await mapFit(dm, width, height))
+      ({ onPage } = await settledMapFit(dm, width, height))
     },
     onPlayer,
     moveTo,
