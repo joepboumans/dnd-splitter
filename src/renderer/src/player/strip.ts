@@ -8,6 +8,7 @@ import { CardFlashes, FLASH_MS } from './cardFlashes'
 import { CONCENTRATION_BLUE_CSS } from '../render/concentrationRing'
 import { BUILT_IN_ICON_BOX } from '../render/conditionIcons'
 import { conditionIconBlob, ImageUrls } from '../render/tokenImage'
+import { StripProto, stripLook } from './stripProto'
 import { cardFill, conditionLine, HEALTH_COLOURS, sideColour, type StripConditionIcon } from './stripLook'
 
 /** A rectangle on the page, in CSS pixels. */
@@ -93,6 +94,7 @@ export class TurnOrderStrip {
   private readonly flashes = new CardFlashes()
   /** Uploaded Condition Icons (ADR-0032), fetched as for Tokens; the Strip draws again once one has loaded. */
   private readonly icons = new ImageUrls(() => this.last && this.draw(...this.last), conditionIconBlob)
+  private readonly proto = new StripProto((icon) => iconOf(icon, (id) => this.icons.get(id)))
   private last: Parameters<TurnOrderStrip['draw']> | null = null
 
   constructor() {
@@ -114,8 +116,11 @@ export class TurnOrderStrip {
    */
   draw(strip: TurnOrderStripView | null, box: Box, scale: number, inchPx: number) {
     this.last = [strip, box, scale, inchPx]
-    this.root.hidden = !strip
+    const look = stripLook()
+    this.root.hidden = !strip || look !== 'today'
     this.icons.keepOnly(strip ? strip.combatants.flatMap((c) => c.conditions.flatMap((k) => (k.icon ? [k.icon] : []))) : [])
+    if (strip && look !== 'today') return this.proto.draw(strip, look, box, scale, inchPx)
+    this.proto.hide()
     if (!strip) {
       this.list.replaceChildren()
       this.cards.clear()

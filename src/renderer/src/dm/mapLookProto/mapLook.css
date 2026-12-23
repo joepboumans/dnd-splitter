@@ -1,5 +1,6 @@
 /* PROTOTYPE (#352) */
 .map-look-bar { position: absolute; z-index: 50; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px 8px; border: 2px solid #f0f; border-radius: 8px; background: #000; color: #eee; font: 12px system-ui, sans-serif; }
+.map-look-row + .map-look-row { margin-top: 5px; }
 .map-look-row { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
 .map-look-bar button { font: inherit; padding: 3px 8px; border: 1px solid #666; border-radius: 4px; background: #222; color: #eee; }
 .map-look-bar button[aria-pressed='true'] { background: #f9f; color: #000; }

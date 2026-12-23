@@ -18,6 +18,7 @@ import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
 import { handoutLayer } from './handouts'
 import { playerFit } from './layout'
+import { onStripLook } from './stripProto'
 import { TurnOrderStrip, type Box } from './strip'
 import { MarkerFades, snapsOnReceive, TokenGlides, ViewportTransition } from './transition'
 
@@ -226,6 +227,7 @@ async function start() {
   })
   api.ready()
   onMapLook(render)
+  onStripLook(drawStrip)
   void startMapLook()
 }
 

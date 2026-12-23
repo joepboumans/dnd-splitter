@@ -154,3 +154,70 @@ const latestModel = async () => (await new Promise((r) => setTimeout(r, 400)), m
 export const pingAll = () => {
   for (const zone of [0, 1, 2]) void api.dispatch({ type: 'ping', target: { point: at(zone, 10.5, 4.5) } })
 }
+
+/** PROTOTYPE (#353): one fight with everything a Turn Order Strip card can show. The Map has three grounds, as above. */
+export async function buildFight() {
+  const send = async (command: Command) => {
+    const r = await api.dispatch(command)
+    if (!r.ok) throw new Error(`${command.type}: ${JSON.stringify(r)}`)
+    return r.result.createdId!
+  }
+  await send({ type: 'importImageMap', bytes: await drawMap(), name: 'Dark, forest, light' })
+  await send({ type: 'setCalibration', calibration: { pixelsPerSquare: SQ, offsetX: 0, offsetY: 0 } })
+  const all = await send({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: at(0, 0, 0), to: at(2, COLS, ROWS) }] })
+  await send({ type: 'setRevealed', areaIds: [all], revealed: true })
+  const goblinImage = await portrait('#7fa650', '#51603c')
+  const ogreImage = await portrait('#c08a62', '#7a4a3a')
+  // The same Tokens on each ground; only the forest's fight.
+  const fighters: string[][] = []
+  for (const zone of [0, 2, 1]) {
+    const token = (b: StatBlock, c: number, r: number, label: string, tokenImage?: Uint8Array) =>
+      send({ type: 'addToken', statBlock: b, tokenImage, at: at(zone, c, r) }).then(async (id) => (await send({ type: 'updateToken', tokenId: id, changes: { label } }), id))
+    fighters.push([
+      await token(block('goblin', 'Goblin', 'small', '#5b8c3a'), 5.5, 5.5, 'Goblin 1', goblinImage),
+      await token(block('goblin', 'Goblin', 'small', '#5b8c3a'), 6.5, 6.5, 'Goblin 2', goblinImage),
+      await token(block('goblin', 'Goblin', 'small', '#5b8c3a'), 5.5, 7.5, 'Goblin 3', goblinImage),
+      await token(block('goblin', 'Goblin', 'small', '#5b8c3a'), 7.5, 7.5, 'Goblin 4', goblinImage),
+      await token(block('ogre', 'Ogre', 'large', '#a0522d'), 10, 6, 'Ogre', ogreImage),
+      await token(block('captain', 'Bandit Captain', 'medium'), 11.5, 8.5, 'Bandit Captain'),
+      await token(block('shaman', 'Shaman', 'medium', '#7a4bb5'), 9.5, 9.5, 'Shaman'),
+      await token(block('guard', 'Guard', 'medium', '#4a7bb5'), 4.5, 9.5, 'Guard'),
+      await token(block('shade', 'Shade', 'medium', '#444a5a'), 12.5, 5.5, 'Shade'),
+    ])
+  }
+  const [g1, g2, g3, g4, ogre, captain, shaman, guard, shade] = fighters[2]
+  const pc = async (name: string, colour: string | null) => {
+    const id = await send({ type: 'addPc', name })
+    if (colour) await send({ type: 'setPcColour', pcId: id, colour })
+    return id
+  }
+  const [mira, tom, eldrin, brakka] = [await pc('Mira', '#e0559b'), await pc('Tom', null), await pc('Eldrin', '#e8b923'), await pc('Brakka', '#2aa198')]
+  await api.choosePlayerDisplay(null)
+  await api.showPlayerScreen()
+  await new Promise((r) => setTimeout(r, 1500))
+  await showGround(1)
+  await send({ type: 'startCombat', tokenIds: [ogre, captain, shaman, guard, shade], groups: [{ tokenIds: [g1, g2, g3, g4], name: 'Goblins' }], order: [mira, ogre, tom, g1, g2, g3, g4, shaman, eldrin, captain, guard, brakka, shade] })
+  const combatants = (await latestModel()).combat!.combatants as { id: string; tokenId?: string | null; pcId?: string | null }[]
+  const of = (id: string) => combatants.find((c) => c.tokenId === id || c.pcId === id)!.id
+  for (const [id, current] of [[g1, 40], [g2, 25], [g3, 8], [g4, 0], [ogre, 15], [captain, 30], [shaman, 6]] as const) await send({ type: 'setHp', tokenId: id, hp: { current } })
+  await send({ type: 'setHealthHidden', tokenId: shade, hidden: true })
+  await send({ type: 'setFriendly', combatantId: of(guard), friendly: true })
+  const condition = (id: string, c: 'poisoned' | 'prone' | 'restrained' | 'frightened', rounds?: number) => send({ type: 'addCondition', combatantId: of(id), condition: c, ...(rounds ? { ends: { combatantId: of(id), rounds, at: 'end' as const } } : {}) })
+  await condition(ogre, 'poisoned', 3)
+  await condition(ogre, 'prone')
+  await condition(tom, 'restrained', 2)
+  await condition(g2, 'frightened', 1)
+  await condition(captain, 'prone')
+  await send({ type: 'addCondition', combatantId: of(ogre), custom: { name: 'Hexed' } })
+  await send({ type: 'setConcentration', combatantId: of(shaman), spell: 'Fog Cloud' })
+  await send({ type: 'setConcentration', combatantId: of(mira), spell: 'Hex' })
+}
+
+/** Hurts the Ogre, or heals it once it is nearly down, to see the health flash. */
+export async function hurtOrHeal() {
+  const ogre = (await latestModel()).combat?.combatants.find((c) => c.name.startsWith('Ogre'))
+  if (!ogre || !('tokenId' in ogre) || !ogre.tokenId) return
+  hurt = !hurt
+  await api.dispatch({ type: 'changeHp', tokenId: ogre.tokenId, delta: hurt ? -10 : 10 })
+}
+let hurt = false

@@ -2,8 +2,14 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import type { DmScreenModel } from '../../../../core/types'
 import { DEFAULT_COLOURS, LOOKS, MAP_COLOURS, mapLook, onMapLook, setMapLook, TODAYS_COLOURS, type LookId, type MapColour } from '../../render/mapLook'
-import { buildScene, pingAll, seeModel, showGround } from './scene'
+import { buildFight, hurtOrHeal, pingAll, seeModel, showGround } from './scene'
+import { onStripLook, setStripLook, STRIP_LOOKS, stripLook, type StripLookId } from '../../player/stripProto'
+import { STRIP_EDGES, stripEdgeOf } from '../../../../core/turnOrderStrip'
+import { STRIP_SIZES } from '../../../../core/stripSize'
+import { api } from '../../api'
 import './mapLook.css'
+
+const strips = Object.keys(STRIP_LOOKS) as StripLookId[]
 
 const ids = Object.keys(LOOKS) as LookId[]
 
@@ -13,10 +19,11 @@ export function MapLookBar({ model }: { model: DmScreenModel | null }) {
   const [message, setMessage] = useState('')
   const built = useRef(false)
   useEffect(() => onMapLook(redraw), [])
+  useEffect(() => onStripLook(redraw), [])
   seeModel(model)
   const build = () => {
     setMessage('Building the demo Map…')
-    void buildScene().then(() => setMessage(''), (e) => setMessage(String(e)))
+    void buildFight().then(() => setMessage(''), (e) => setMessage(String(e)))
   }
   // An empty Project gets the demo Map at once.
   useEffect(() => {
@@ -37,6 +44,21 @@ export function MapLookBar({ model }: { model: DmScreenModel | null }) {
               {MAP_COLOURS[k][0]} <code>{now[k]}</code>
             </label>
           ))}
+        </div>
+      )}
+      {model && (
+        <div className="map-look-row" role="group" aria-label="Strip prototype">
+          <b>Strip:</b>
+          {strips.map((id) => <button key={id} aria-pressed={stripLook() === id} onClick={() => setStripLook(id)}>{STRIP_LOOKS[id]}</button>)}
+          <i />
+          {STRIP_EDGES.map((e) => <button key={e} aria-pressed={stripEdgeOf(model.display) === e} onClick={() => void api.dispatch({ type: 'setDisplay', stripEdge: e })}>{e}</button>)}
+          <i />
+          {STRIP_SIZES.map((s) => <button key={s} aria-pressed={(model.display.stripSize ?? 1) === s} onClick={() => void api.dispatch({ type: 'setDisplay', stripSize: s })}>{s}×</button>)}
+          <button aria-pressed={!!model.display.stripFlipped} onClick={() => void api.dispatch({ type: 'setDisplay', stripFlipped: !model.display.stripFlipped })}>Flip</button>
+          <i />
+          <button onClick={() => void api.dispatch({ type: 'previousTurn' })}>Previous turn</button>
+          <button onClick={() => void api.dispatch({ type: 'nextTurn' })}>Next turn</button>
+          <button onClick={() => void hurtOrHeal()}>Hurt or heal the Ogre</button>
         </div>
       )}
       <div className="map-look-row">
