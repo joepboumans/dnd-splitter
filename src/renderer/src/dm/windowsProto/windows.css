@@ -1,0 +1,113 @@
+/* PROTOTYPE (#355). Laid over layout D (#354); [data-windows] on <html> names the variant. */
+.vault h2, .float-frame h2, .dock-popover h2 { margin: 0; font-size: 14px; flex: 1; }
+.vault:focus, .float-frame:focus { outline: none; }
+.vault button, .settings-pages button { white-space: nowrap; }
+
+/* The sections */
+.vault-nav { display: flex; flex-direction: column; gap: 2px; padding: 8px; width: 172px; flex: none; border-right: 1px solid var(--line); background: var(--bg); overflow-y: auto; }
+.vault-nav button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-color: transparent; background: transparent; text-align: left; }
+.vault-nav button:hover { background: var(--panel-2); }
+.vault-nav button.active { background: var(--accent-soft); color: var(--accent); }
+.vault-nav .count { margin-left: auto; color: var(--muted); font: 11px 'Space Mono', monospace; }
+.vault-nav button.extra { color: var(--muted); font-size: 12px; }
+.vault-nav button:not(.extra) + .extra { margin-top: 10px; }
+.vault-nav.icons { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 6px 8px; justify-content: space-between; }
+.vault-nav.icons button { padding: 6px; }
+.vault-nav.icons button:not(.extra) + .extra { margin: 0; }
+
+/* The list */
+.vault-list { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; }
+.vault-list:has(> .vault-rows) { overflow: hidden; }
+.vault-search { display: flex; align-items: center; gap: 6px; }
+.vault-search input { flex: 1; min-width: 0; }
+.vault-rows { flex: 1; min-height: 0; overflow-y: auto; }
+.vault-rows h3 { display: flex; align-items: baseline; gap: 6px; margin: 12px 0 4px; font-size: 12px; }
+.vault-rows section:first-child h3 { margin-top: 0; }
+.vault-rows h3 .link { margin-left: auto; padding: 0; border: 0; background: none; color: var(--accent); }
+.vault-rows .list li svg { flex: none; }
+.vault-row { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding: 2px 0; border: 0; background: none; text-align: left; }
+.vault-row .name { flex: none; max-width: 65%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-row .muted { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+.vault-rows .list li:hover { background: var(--panel-2); }
+.vault .notes-tree-col { width: auto; height: 100%; border: 0; padding: 0; background: none; box-sizing: border-box; }
+
+/* Frames */
+.float-frame, .dock-popover, .vault-shelf, .tab-window { position: absolute; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 12px 32px var(--shadow); }
+.float-frame { z-index: 17; resize: both; min-width: 340px; min-height: 240px; }
+:is(.float-frame, .dock-popover, .vault-shelf) > header { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.float-frame > header { cursor: grab; touch-action: none; user-select: none; }
+.dock-popover-behind { position: absolute; inset: 0; z-index: 28; }
+.dock-popover { z-index: 29; top: 62px; max-height: calc(100% - 140px); }
+
+/* A Browser */
+.vault-browser-host.away, [data-vault-drag] .vault-browser-host { visibility: hidden; }
+[data-vault-drag] .vault-browser-host { visibility: visible; opacity: 0.12; pointer-events: none; }
+.vault-columns { flex: 1; min-height: 0; display: flex; }
+.vault-browser .vault-list { flex: 0 0 300px; border-right: 1px solid var(--line); }
+.vault-preview { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vault-preview-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.vault-preview-bar strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-preview-bar button { display: inline-flex; align-items: center; gap: 4px; }
+.vault-preview-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; }
+.empty-preview { align-items: center; justify-content: center; }
+:root[data-windows='Browser'] .note-windows { z-index: 16; }
+/* A window never blocks a click that places something. */
+.workspace[data-placing='true'] .note-windows .note-window, [data-vault-drag] .note-windows .note-window { opacity: 0.25; pointer-events: none; }
+:root[data-windows='Tabs'] .workspace .note-windows .note-window { opacity: 1; }
+
+/* B Shelf */
+.vault-shelf { z-index: 15; top: 62px; right: 10px; bottom: 122px; }
+:root[data-windows='Shelf'] .note-windows { z-index: 16; }
+
+/* C Tabs */
+.tab-window { z-index: 15; top: 62px; right: 10px; bottom: 122px; }
+.tab-window-edge { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+.tab-window-edge:hover { background: var(--accent); }
+.tab-strip { flex: none; height: 36px; display: flex; align-items: stretch; background: var(--bg); border-bottom: 1px solid var(--line); padding-left: 6px; box-sizing: border-box; }
+.tab-strip [role='tab'] { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 8px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 12px; }
+.tab-strip [role='tab'] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-strip [role='tab'] svg { flex: none; }
+.tab-strip [aria-selected='true'] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+.tab-items { flex: 1; min-width: 0; display: flex; }
+.tab { display: flex; min-width: 34px; flex: 0 1 130px; border-left: 1px solid var(--line); }
+.tab [role='tab'] { flex: 1; padding-right: 2px; }
+.tab:has(> .tab-settings) { flex: none; }
+.tab-x { flex: none; padding: 0 5px; border: 0; background: none; color: var(--muted); }
+.tab-strip > .icon { align-self: center; margin: 0 6px; }
+:root[data-windows='Tabs'] {
+  & .note-windows { z-index: 16; }
+  & .workspace:not([data-tab='item']) .note-windows { display: none; }
+  & .note-window { left: auto !important; right: 11px; top: 99px !important; bottom: 123px; width: calc(var(--right-w) - 8px) !important; height: auto !important; resize: none; border: 0; border-radius: 0 0 11px 11px; box-shadow: none; }
+  & .note-window .notes-header { background: none; cursor: default; pointer-events: none; }
+  & .note-window .notes-header button { pointer-events: auto; }
+  & .note-window .notes-header > :is(svg, [aria-label='Close'], .note-window-title) { display: none; }
+}
+:root:not([data-windows='Today']) .note-window [aria-label='Open in drawer'] { display: none; }
+:root:not([data-windows='Today']) .note-window { border-radius: 12px; }
+
+/* On this Map, the Area panel and the Fog Edge menu make room for what stays on the right. */
+:root:not([data-windows='Today']) .workspace[data-right='true'] :is(.sidebar:not([data-kind='tool']), .fog-edge-menu) { right: calc(var(--right-w) + 20px); }
+
+/* Settings and File */
+.settings-part { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.settings-part > * { max-width: 100%; }
+.settings-part :is(.field, .row) { flex-wrap: wrap; }
+.settings-part .path { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-part.player-screen .field select { flex: 1 1 80px; min-width: 0; }
+.settings-pages { flex: 1; min-height: 0; display: flex; }
+.settings-pages nav { display: flex; gap: 2px; padding: 8px; background: var(--bg); }
+.settings-pages nav button { display: flex; align-items: center; gap: 6px; border-color: transparent; background: transparent; }
+.settings-pages nav button.active { background: var(--accent-soft); color: var(--accent); }
+.settings-pages.side { width: 640px; height: 470px; }
+.settings-pages.side nav { flex-direction: column; width: 148px; border-right: 1px solid var(--line); }
+.settings-pages.row { flex-direction: column; }
+.settings-pages.row nav { flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.settings-page { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: 14px 16px; }
+.settings-pages.long { flex-direction: column; overflow-y: auto; padding: 4px 16px 16px; }
+.settings-pages.long h3 { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; margin: 0; padding: 12px 0 8px; background: var(--panel); font-size: 13px; color: var(--heading); }
+.dock-popover[aria-label='File'] { width: 270px; }
+.dock-popover[aria-label='File'] .settings-part { padding: 10px 12px 12px; gap: 6px; }
+.dock-popover[aria-label='File'] .settings-part .row { flex-direction: column; align-items: stretch; width: 100%; gap: 2px; }
+.dock-popover[aria-label='File'] .settings-part .row button { text-align: left; background: none; border-color: transparent; }
+.dock-popover[aria-label='File'] .settings-part .row button:hover:not(:disabled) { background: var(--panel-2); }
+.dock-popover[aria-label='File'] p { margin: 0; overflow-wrap: anywhere; }

@@ -9,7 +9,7 @@
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
     "dev": "node scripts/run-electron-vite.mjs dev",
-    "proto": "mkdir -p .proto-layout && ([ -f .proto-layout/settings.json ] || echo '{\"tourSeen\":true}' > .proto-layout/settings.json) && DND_SPLITTER_USER_DATA=\"$PWD/.proto-layout\" node scripts/run-electron-vite.mjs dev",
+    "proto": "node scripts/proto.mjs",
     "build": "electron-vite build",
     "start": "node scripts/run-electron-vite.mjs preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",

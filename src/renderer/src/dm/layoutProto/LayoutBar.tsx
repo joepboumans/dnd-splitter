@@ -12,15 +12,16 @@ import { isTableScale, stepZoom, zoomLabel } from '../../../../core/playerZoom'
 import type { DmScreenModel } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { edit, getState } from '../devPanel/look'
+import { WINDOWS, type Windows } from '../windowsProto/WindowsProto'
 import { buildTable, seeModel } from './table'
 import './layout.css'
 
 export const LAYOUTS = ['Today', 'Corners', 'Hotbar', 'Column', 'Mix'] as const
 export type Layout = (typeof LAYOUTS)[number]
-const NAMES: Record<Layout, string> = { Today: 'Today', Corners: 'A Corners', Hotbar: 'B Hotbar', Column: 'C Combat column', Mix: 'D Hotbar + column' }
-const pick = (layout: Layout) => edit({ variants: { ...getState().look.variants, Layout: layout } })
+const WIN_NAMES: Record<Windows, string> = { Today: 'As #354', Browser: 'A Browser', Shelf: 'B Shelf', Tabs: 'C Tabs' }
+const pick = (win: Windows) => edit({ variants: { ...getState().look.variants, Layout: 'Mix', Windows: win } })
 
-export function LayoutBar({ model, layout }: { model: DmScreenModel | null; layout: Layout }) {
+export function LayoutBar({ model, win }: { model: DmScreenModel | null; win: Windows }) {
   const [message, setMessage] = useState('')
   const built = useRef(false)
   seeModel(model)
@@ -35,14 +36,14 @@ export function LayoutBar({ model, layout }: { model: DmScreenModel | null; layo
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'F8') return
       e.preventDefault()
-      pick(LAYOUTS[(LAYOUTS.indexOf(layout) + (e.shiftKey ? LAYOUTS.length - 1 : 1)) % LAYOUTS.length])
+      pick(WINDOWS[(WINDOWS.indexOf(win) + (e.shiftKey ? WINDOWS.length - 1 : 1)) % WINDOWS.length])
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [layout])
+  }, [win])
   return (
     <div className="layout-bar" role="group" aria-label="Layout prototype">
-      {LAYOUTS.map((l) => <button key={l} aria-pressed={l === layout} onClick={() => pick(l)}>{NAMES[l]}</button>)}
+      {WINDOWS.map((l) => <button key={l} aria-pressed={l === win} onClick={() => pick(l)}>{WIN_NAMES[l]}</button>)}
       <span>F8</span>
       {message && <span role="status">{message}</span>}
     </div>

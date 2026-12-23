@@ -16,6 +16,9 @@ async function send(command: Command) {
 }
 
 export async function buildTable() {
+  // A new Project takes the demo Notes folder scripts/proto.mjs wrote.
+  await api.newProject()
+  await settled()
   const bytes = new Uint8Array(await (await fetch(forest)).arrayBuffer())
   await send({ type: 'importImageMap', bytes, name: 'Forest ruins' })
   await send({ type: 'setCalibration', calibration: { pixelsPerSquare: 40, offsetX: 0, offsetY: 0 } })

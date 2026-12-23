@@ -31,9 +31,14 @@ export function useEscape(onClose: () => void, open = true) {
   }, [open])
 }
 
+/** PROTOTYPE (#355): a Dialog drawn inside a Settings page, without its backdrop, title or Esc. */
+export const InlineDialog = createContext(false)
+
 /** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
 export function Dialog({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
-  useEscape(onClose)
+  const inline = useContext(InlineDialog)
+  useEscape(onClose, !inline)
+  if (inline) return <div className={`settings-part ${className ?? ''}`}>{children}</div>
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-label={title}>
@@ -159,7 +164,10 @@ export function FileDialog({
   onAddMapPiece,
   onAppearance,
   onClose,
+  projectOnly = false,
 }: {
+  /** PROTOTYPE (#355): only what is done to a Project; the rest is in Settings. */
+  projectOnly?: boolean
   model: DmScreenModel | null
   status: AppStatus | null
   /** Add Map Piece (ADR-0017): another image or `.dd2vtt` onto the Map. */
@@ -201,10 +209,12 @@ export function FileDialog({
           Open sample
         </button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
-        <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
+        {!projectOnly && <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
           Appearance…
-        </button>
+        </button>}
       </div>
+      {!projectOnly && (
+        <>
       <div className="field">
         <span>Notes folder</span>
         <span className="muted small" title={model?.notesFolder ?? undefined}>
@@ -214,6 +224,15 @@ export function FileDialog({
           Choose…
         </button>
       </div>
+          <UpdatesField status={status} />
+        </>
+      )}
+    </Dialog>
+  )
+}
+
+export function UpdatesField({ status }: { status: AppStatus | null }) {
+  return (
       <div className="field">
         <span>Updates</span>
         <div className="segmented" role="group" aria-label="Updates">
@@ -231,7 +250,6 @@ export function FileDialog({
         </div>
         <CheckNow />
       </div>
-    </Dialog>
   )
 }
 

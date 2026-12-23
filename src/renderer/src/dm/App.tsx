@@ -6,20 +6,23 @@ import type { Command, DmScreenModel, FogEdge, NotePin, Point, ShapeInput } from
 import { isImagePath } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, Layers, ListOrdered, Monitor, NotebookText, Redo2, Undo2 } from 'lucide-react'
+import { BookOpen, Settings as Gear, Vault as VaultIcon, Folder, Layers, ListOrdered, Monitor, NotebookText, Redo2, Undo2 } from 'lucide-react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, isMapSetupTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, PlayerScreenDialog, startNewProject, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, InlineDialog, leaveUnsaved, PlayerScreenDialog, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
 import { LAYOUTS, LayoutBar, ZoomControl } from './layoutProto/LayoutBar'
 import { useVariant } from './devPanel/look'
+import { cssVars, FloatFrame, SHELF_WIDTH, TabWindow, VaultBrowser, VaultShelf, WINDOWS, type Tab } from './windowsProto/WindowsProto'
+import { DRAG_STAT_BLOCK, useVaultState, type VaultItem } from './windowsProto/Vault'
+import { DockPopover, SettingsPages, type SettingsPage } from './windowsProto/Settings'
 import { panelView } from './contextPanel'
 import './mapLookProto/mapLook.css'
 import { currentTheme } from '../../../shared/theme'
@@ -48,7 +51,7 @@ import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { NoteWindows, useNoteWindows } from './NoteWindows'
-import { NOTE_WINDOW_ROOM, moveInNoteWindows, openLibraryWindow, openNoteWindow, type NoteTarget } from './noteWindowList'
+import { NOTE_WINDOW_ROOM, type NoteWindow, topNoteWindow, focusNoteWindow, moveInNoteWindows, openLibraryWindow, openNoteWindow, type NoteTarget } from './noteWindowList'
 import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
@@ -364,6 +367,62 @@ export function App() {
   const { leave: leaveNote, navigate: navigateNotes, replace: replaceNotes } = noteNavigation
   const noteWindows = useNoteWindows(ask)
   const { leave: leaveNoteWindows, setWindows: setNoteWindows, closeNote: closeNoteWindows, closeItem: closeLibraryWindow } = noteWindows
+  // PROTOTYPE (#355)
+  const win = useVariant('Windows', WINDOWS)
+  const proto = win !== 'Today'
+  const winRef = useRef(win)
+  winRef.current = win
+  const vault = useVaultState()
+  const [tab, setTab] = useState<Tab>('vault')
+  const [tabsWidth, setTabsWidth] = useState(440)
+  const [settingsPage, setSettingsPage] = useState<SettingsPage>('table')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsRef = useRef(settingsOpen)
+  settingsRef.current = settingsOpen
+  const [fileOpen, setFileOpen] = useState(false)
+  const fileRef = useRef(fileOpen)
+  fileRef.current = fileOpen
+  const windowsRef = useRef(noteWindows.windows)
+  windowsRef.current = noteWindows.windows
+  const closeWindow = (w: NoteWindow | undefined) => void (w && (w.item ? noteWindows.closeItem(w.item) : noteWindows.closeNote(currentNote(w.history)!)))
+  const closeWindowRef = useRef(closeWindow)
+  closeWindowRef.current = closeWindow
+  const { setSection } = vault
+  useEffect(() => {
+    if (drawer === 'notes') setSection('Note')
+  }, [drawer, setSection])
+  // C: an item opened from anywhere (a Note Pin, a link, the search) shows its tab.
+  const topZ = topNoteWindow(noteWindows.windows)?.z ?? 0
+  const seenZ = useRef(0)
+  useEffect(() => {
+    if (winRef.current === 'Tabs') {
+      if (topZ > seenZ.current) {
+        setTab('item')
+        setDrawer((d) => d ?? 'library')
+      } else if (!topZ) setTab((t) => (t === 'item' ? 'vault' : t))
+    }
+    seenZ.current = topZ
+  }, [topZ])
+  const openSettings = (page: SettingsPage = settingsPage) => {
+    setSettingsPage(page)
+    setFileOpen(false)
+    if (win === 'Tabs') {
+      if (settingsOpen && tab === 'settings' && drawer) return closeSettings()
+      setTab('settings')
+      if (!drawer) setDrawer('library')
+    } else if (settingsOpen) return setSettingsOpen(false)
+    setSettingsOpen(true)
+  }
+  const closeSettings = () => {
+    setSettingsOpen(false)
+    if (tab === 'settings') setTab('vault')
+  }
+  const openVault = () => {
+    if (win === 'Tabs' && drawer && tab !== 'vault') return setTab('vault')
+    if (win === 'Tabs') setTab('vault')
+    void toggleDrawer(drawer ?? 'library')
+  }
+
   /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
@@ -773,7 +832,7 @@ export function App() {
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
       const esc = e.key === 'Escape'
       const closesFogEdge = esc && !!target.closest('.fog-edge-menu')
-      const inDrawer = esc ? target.closest<HTMLElement>('.library-drawer, .notes-drawer') : null
+      const inDrawer = esc ? target.closest<HTMLElement>('.library-drawer, .notes-drawer, .vault') : null
       // The confirm dialog keeps every key: Ctrl+Space, J or L must not open something over a question.
       if (askingRef.current) return
       // One press, one thing: something inside a drawer (a completion list, a table cell) took this Esc, or it is held.
@@ -806,6 +865,9 @@ export function App() {
       } else if (esc && fogEdgeOpenRef.current && m?.map) {
         // Here, not in the menu, so dialogs over it and text fields get their Esc first.
         setFogEdgeOpen(false)
+      } else if (esc && winRef.current !== 'Today' && (fileRef.current || (settingsRef.current && winRef.current !== 'Tabs'))) {
+        if (fileRef.current) setFileOpen(false)
+        else setSettingsOpen(false)
       } else if (esc) {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const busy = !!viewRef.current?.hasWorkInProgress()
@@ -826,7 +888,10 @@ export function App() {
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
-        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!drawerRef.current)
+        // PROTOTYPE (#355): in B, Esc on the Map takes the newest window first, then the Vault.
+        const topWindow = winRef.current === 'Shelf' ? topNoteWindow(windowsRef.current) : undefined
+        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!drawerRef.current || !!topWindow)
+        if (closes === 'drawer' && topWindow) return closeWindowRef.current(topWindow)
         if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })
         if (closes === 'drawer' && drawerRef.current) void toggleDrawer(drawerRef.current)
         setTool(after.tool)
@@ -953,7 +1018,10 @@ export function App() {
   // from: open the Player Screen settings so the DM picks one there.
   const needsDisplayPick = status?.needsDisplayPick ?? false
   useEffect(() => {
-    if (needsDisplayPick) setOpenDialog('playerScreen')
+    if (!needsDisplayPick) return
+    if (winRef.current === 'Today') return setOpenDialog('playerScreen')
+    setSettingsPage('table')
+    setSettingsOpen(true)
   }, [needsDisplayPick])
 
   const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
@@ -972,6 +1040,44 @@ export function App() {
   const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
   /** Start combat, from the Combat Tracker's header: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
+
+  // PROTOTYPE (#355)
+  const rightWidth = !proto || !drawer || win === 'Browser' ? 0 : win === 'Shelf' ? SHELF_WIDTH : tabsWidth
+  const placingNow = tool === 'token' || tool === 'area'
+  /** B: beside the Vault, stepping left and down past the windows already there. A: right of the Combat column. */
+  const popOut = (item: VaultItem) => {
+    const open = windowsRef.current
+    const host = hostRef.current!
+    const n = open.length % 6
+    const at = win === 'Browser' ? { x: Math.max(8, host.clientWidth - 460 - n * 30), y: 62 + n * 34 } : { x: Math.max(8, host.clientWidth - rightWidth - 30 - 440 - n * 30), y: 62 + n * 34 }
+    if (item.kind === 'Note') setNoteWindows((ws) => openNoteWindow(ws, item.id, at))
+    else setNoteWindows((ws) => openLibraryWindow(ws, { kind: item.kind, id: item.id }, at))
+    if (win === 'Tabs') setTab('item')
+  }
+  const vaultProps = proto && model && library && {
+    state: vault, model, library, entries: libraryRefs.entries, filters: libraryFilters, onFiltersChange: setLibraryFilters, placingId: placing?.statBlock.id ?? null,
+    onOpen: popOut, onPlace: (s: LibraryStatBlockView) => void placeFromLibrary(s), onPlaceSpell: placeSpell, dispatch, onLibraryChange: libraryChanged, onDirtyChange: setLibraryUnsaved, onError: setError, ask,
+    onChooseNotesFolder: () => void chooseNotesFolder(), onNoteMoved: (from: string, to: string) => (void dispatch({ type: 'moveNotePins', from, to }), setNoteWindows((ws) => moveInNoteWindows(ws, from, to))), filesAdded: notesFilesAdded, onSearchAll: () => setNoteSearch((n) => n + 1),
+  }
+  const settingsPages = (shape: 'side' | 'row' | 'long') => model && (
+    <SettingsPages shape={shape} page={settingsPage} setPage={setSettingsPage} model={model} status={status} library={library} dispatch={dispatch} onFogEdge={() => (closeSettings(), setFogEdgeOpen(true))} onChooseNotesFolder={() => void chooseNotesFolder()} onLibraryChange={libraryChanged} onTour={() => (closeSettings(), setTouring(true))} onClose={closeSettings} />
+  )
+  // A Stat Block dragged from the Vault onto the Map places one Token there.
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host || !proto || !mapView) return
+    const over = (e: DragEvent) => e.dataTransfer?.types.includes(DRAG_STAT_BLOCK) && e.preventDefault()
+    const drop = (e: DragEvent) => {
+      const statBlock = library?.statBlocks.find((s) => s.id === e.dataTransfer?.getData(DRAG_STAT_BLOCK))
+      if (!statBlock) return
+      e.preventDefault()
+      const r = host.getBoundingClientRect()
+      void dispatch({ type: 'addToken', statBlock, at: mapView.toMap({ x: e.clientX - r.left, y: e.clientY - r.top }) })
+    }
+    host.addEventListener('dragover', over)
+    host.addEventListener('drop', drop)
+    return () => (host.removeEventListener('dragover', over), host.removeEventListener('drop', drop))
+  }, [proto, mapView, library, dispatch])
 
   const title = windowTitle(model?.maps.length ? model.projectName : null, status)
   useEffect(() => {
@@ -1022,8 +1128,8 @@ export function App() {
     <div className="app">
       <LibrarySpellsContext.Provider value={librarySpells}>
       <LibraryRefsContext.Provider value={libraryRefs}>
-      <main className="workspace" data-slot={slot} data-turn={!!model?.combat} data-detail={!!detail} data-tracker={tracker.open} data-context={contextKind}>
-        <LayoutBar model={model} layout={layout} />
+      <main className="workspace" data-slot={slot} data-turn={!!model?.combat} data-detail={!!detail} data-tracker={tracker.open} data-context={contextKind} data-right={rightWidth > 0} data-placing={proto && placingNow} data-tab={win === 'Tabs' ? (drawer ? tab : 'closed') : undefined} style={cssVars({ '--right-w': `${rightWidth}px` })}>
+        <LayoutBar model={model} win={win} />
         <ToolRail
           tool={tool}
           onPick={setTool}
@@ -1052,6 +1158,20 @@ export function App() {
           >
             <ListOrdered size={20} />
           </button>
+          {proto && (
+            <>
+              <button className={`icon${drawer && (win !== 'Tabs' || tab !== 'settings') ? ' active' : ''}`} aria-label="Vault" aria-pressed={!!drawer} onClick={openVault} title={`Vault (L; J for its Notes)\nYour Notes, Stat Blocks, Spells, Lair Actions and Conditions`}>
+                <VaultIcon size={20} />
+              </button>
+              <button className={`icon${settingsOpen ? ' active' : ''}`} aria-label="Settings" aria-pressed={settingsOpen} onClick={() => openSettings()} title={`Settings\nTable View, Appearance, the Vault's folders and updates`}>
+                <Gear size={20} />
+              </button>
+              <button className={`icon${fileOpen ? ' active' : ''}`} aria-label="File" aria-pressed={fileOpen} onClick={() => setFileOpen(!fileOpen)} title={`File\n${saveStatusText(status)}`}>
+                <Folder size={20} />
+              </button>
+            </>
+          )}
+          {!proto && (<>
           <button
             className={`icon${libraryOpen ? ' active' : ''}`}
             aria-label="Library"
@@ -1077,6 +1197,7 @@ export function App() {
             <Folder size={20} />
             {saveError && <span className="warning-dot" aria-hidden />}
           </button>
+          </>)}
         </ToolRail>
         {layout === 'Mix' ? (
           (tracker.open || detail) && (
@@ -1159,7 +1280,21 @@ export function App() {
               )}
             </PlaceEffectContext.Provider>
           </aside>
-          {libraryOpen && (
+          {vaultProps && drawer && win === 'Browser' && <VaultBrowser {...vaultProps} away={placingNow} onPopOut={(item) => (popOut(item), void toggleDrawer(drawer))} onClose={() => void toggleDrawer(drawer)} />}
+          {vaultProps && drawer && win === 'Shelf' && <VaultShelf {...vaultProps} onClose={() => void toggleDrawer(drawer)} />}
+          {vaultProps && drawer && win === 'Tabs' && (
+            <TabWindow {...vaultProps} tab={tab} setTab={setTab} width={tabsWidth} setWidth={setTabsWidth} windows={noteWindows.windows} settings={settingsOpen ? settingsPages('row') : null} onCloseSettings={closeSettings} onShowItem={(w) => (setNoteWindows((ws) => focusNoteWindow(ws, w.id)), setTab('item'))} onCloseItem={closeWindow} onClose={() => void toggleDrawer(drawer)} />
+          )}
+          {settingsOpen && win === 'Browser' && <DockPopover label="Settings" right={10} onClose={closeSettings}>{settingsPages('side')}</DockPopover>}
+          {settingsOpen && win === 'Shelf' && <FloatFrame id="Settings" title="Settings" className="settings-window" first={() => ({ x: innerWidth - Math.max(rightWidth, 10) - 460, y: 62, w: 440, h: Math.min(innerHeight - 200, 620) })} onClose={closeSettings}>{settingsPages('long')}</FloatFrame>}
+          {fileOpen && (
+            <DockPopover label="File" right={10} onClose={() => setFileOpen(false)}>
+              <InlineDialog.Provider value>
+                <FileDialog projectOnly model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => {}} onClose={() => setFileOpen(false)} />
+              </InlineDialog.Provider>
+            </DockPopover>
+          )}
+          {!proto && libraryOpen && (
               <LibraryDrawer
                 onClose={() => void toggleDrawer('library')}
                 tab={libraryTab}
@@ -1183,7 +1318,7 @@ export function App() {
                 width={panelWidths.libraryDrawer}
               />
           )}
-          {drawer === 'notes' && (
+          {!proto && drawer === 'notes' && (
             <NotesDrawer
               folder={model?.notesFolder ?? null}
               notes={noteNavigation}
