@@ -18,6 +18,7 @@ matter (`src/core/noteEmbeds.ts`, #312), and Library references (`src/core/libra
 Obsidian's syntax, so the same folder works in both apps. Links resolve against every path in the Notes folder;
 moving a file rewrites links to it (`rewriteLinks`). Embeds nest at most `EMBED_DEPTH` (3) deep and stop on a loop.
 A link to a Library name (Stat Block, Spell, Lair Actions, Condition) opens that entry.
+In a table a link's `|` is written `\|`; its cell shows the link until the DM edits it (`src/renderer/src/dm/noteTables.ts`).
 
 ## Shape
 

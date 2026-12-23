@@ -12,7 +12,7 @@ import { stampNote } from './stamp'
  * Step 3: each planned Note with its text: a page's, a database's table, or a database row's with its properties. Made
  * when it is asked for, so thousands of pages are not converted in one go.
  */
-export function* convertNotes<N extends PlannedNote>(notes: readonly N[], targets: LinkTargets): Generator<{ note: N; text: string }> {
+export function* convertNotes(notes: readonly PlannedNote[], targets: LinkTargets): Generator<{ id: string; path: string; text: string }> {
   const pageText = (note: PlannedNote) => (note.entry === note.table ? undefined : strFromU8(note.entry.bytes))
   const rowPages = new Map<string, PlannedNote[]>()
   const tables = new Map<string, ExportEntry>()
@@ -38,7 +38,7 @@ export function* convertNotes<N extends PlannedNote>(notes: readonly N[], target
     let body = convertPage(row?.markdown ?? pageText(note) ?? `# ${exportTitle(entry.path)}`, entry.path, targets)
     if (table) body = [body.trimEnd(), tableText(databaseOf(id), posix.dirname(table.path), targets)].filter(Boolean).join('\n\n') + '\n'
     const properties = (row?.properties ?? []).map(([key, value]) => [key, convertValue(oneLine(value), posix.dirname(entry.path), targets)] as const)
-    yield { note, text: stampNote(id, body, properties) }
+    yield { id, path: note.path, text: stampNote(id, body, properties) }
   }
 }
 

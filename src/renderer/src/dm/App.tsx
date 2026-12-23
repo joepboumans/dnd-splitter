@@ -39,6 +39,7 @@ import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
 import { QuickSearch } from './QuickSearch'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
+import { NotionImportDialog } from './NotionImportDialog'
 import { noteEditors } from './lastNoteEditor'
 import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
@@ -340,6 +341,8 @@ export function App() {
   const [revealed, setRevealed] = useState<LibraryEntry | null>(null)
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
+  /** The import box of Import from Notion… is open: apart from `openDialog`, as the DM Screen stays usable while it imports. */
+  const [notionImportOpen, setNotionImportOpen] = useState(false)
   const openDialogRef = useRef(openDialog)
   /** The question in the in-app confirm dialog (#139), with how to answer it. */
   const [asking, setAsking] = useState<{ question: string; confirmLabel: string; otherLabel?: string; primary?: boolean; answer: (ok: boolean | 'other') => void } | null>(null)
@@ -1152,6 +1155,7 @@ export function App() {
                 setNoteWindows((ws) => moveInNoteWindows(ws, from, to))
               }}
               onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
+              onImportNotion={() => setNotionImportOpen(true)}
               filesAdded={notesFilesAdded}
               onFilesAdded={(paths) => setNotesFilesAdded({ paths })}
               width={shownWidths.notesDrawer}
@@ -1169,6 +1173,7 @@ export function App() {
       {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
       </LibraryRefsContext.Provider>
       </LibrarySpellsContext.Provider>
+      {notionImportOpen && <NotionImportDialog onClose={() => setNotionImportOpen(false)} />}
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (
         <PlayerScreenDialog

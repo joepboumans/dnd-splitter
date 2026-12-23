@@ -87,18 +87,18 @@ function matchRows(rows: DatabaseRow[], pages: { id: string; name: string; value
     const row = alike.get(page.values.map(valueKey).join('\n'))?.shift()
     if (row) match(page, row)
   }
-  const sameName = groupBy(rows.filter((r) => !r.page), (r) => nameKey(r.cells[nameColumn]))
+  const sameName = groupBy(rows.filter((r) => !r.page).map((row) => ({ row, keys: row.cells.map(valueKey) })), ({ row }) => nameKey(row.cells[nameColumn]))
   for (const page of pages) {
     if (matched.has(page.id)) continue
     const values = page.values.map(valueKey)
     const left = sameName.get(page.name) ?? []
     let best = -1
     let bestScore = -1
-    left.forEach((row, i) => {
-      const score = row.cells.filter((cell, c) => valueKey(cell) === values[c]).length
+    left.forEach(({ keys }, i) => {
+      const score = keys.filter((key, c) => key === values[c]).length
       if (score > bestScore) [best, bestScore] = [i, score]
     })
-    if (best >= 0) match(page, left.splice(best, 1)[0])
+    if (best >= 0) match(page, left.splice(best, 1)[0].row)
   }
   return matched
 }

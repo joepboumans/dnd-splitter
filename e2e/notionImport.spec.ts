@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -231,6 +232,118 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
       await link.click()
       await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Goblin King.md' })).toBeVisible()
       await expect(editor).toContainText('He spits.')
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+    rmSync(computer, { recursive: true, force: true })
+  }
+})
+
+/** Makes main's reads of files past `position` wait until the returned function is called, to look at an import half way. */
+async function holdReads(app: ElectronApplication, position: number): Promise<() => Promise<void>> {
+  await app.evaluate((_electron, position) => {
+    const fs = process.getBuiltinModule('node:fs/promises')
+    const open = fs.open
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    Object.assign(globalThis, { releaseReads: release })
+    fs.open = async (...args: Parameters<typeof open>) => {
+      const file = await open(...args)
+      const read = file.read.bind(file) as (...args: unknown[]) => Promise<unknown>
+      const size = (await file.stat()).size
+      // Not the zip's list of files, which is at its end and read first.
+      const held = async (buffer: Uint8Array, at: number, length: number, from: number) => {
+        if (from > position && from < size * 0.9) await released
+        return read(buffer, at, length, from)
+      }
+      return Object.assign(file, { read: held })
+    }
+    process.getBuiltinModule('node:module').syncBuiltinESMExports()
+  }, position)
+  return () => app.evaluate(() => (globalThis as unknown as { releaseReads: () => void }).releaseReads())
+}
+
+test('while an export imports the box shows how far it is, out of the way, and the DM Screen stays usable (#372)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  const computer = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-e2e-'))
+  const image = randomBytes(4_000_000)
+  writeFileSync(
+    join(computer, 'export.zip'),
+    zipSync({
+      [`${ROOT}-Part-1.zip`]: [zipSync({ [`${ROOT}/Campaign ${A}.md`]: strToU8('# Campaign'), [`${ROOT}/Campaign ${A}/map.png`]: image }, { level: 0 }), { level: 0 }],
+      [`${ROOT}-Part-2.zip`]: [zipSync({ [`${ROOT}/Campaign ${A}/Goblin ${B}.md`]: strToU8('# Goblin') }), { level: 0 }],
+    }),
+  )
+  try {
+    await withApp(async (app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      const notes = dm.getByRole('button', { name: 'Notes', exact: true })
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+      await notes.click()
+      await tree.click({ button: 'right', position: { x: 40, y: 20 } })
+      await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
+      await pickFile(app, join(computer, 'export.zip'))
+      const release = await holdReads(app, 2_000_000)
+      const box = dm.getByRole('dialog', { name: 'Import from Notion' })
+      await box.getByRole('button', { name: 'Pick the zip…' }).click()
+
+      // Half the zip is read, which is a quarter of the work.
+      const bar = box.getByRole('progressbar', { name: 'Import progress' })
+      await expect(bar).toBeVisible()
+      await expect.poll(() => bar.evaluate((el: HTMLProgressElement) => el.value)).toBeGreaterThan(0.2)
+      expect(await bar.evaluate((el: HTMLProgressElement) => el.value / el.max)).toBeLessThan(0.35)
+      const percent = box.getByText(/^\d+% imported/)
+      await expect(percent).toBeVisible()
+      await expect(box.getByRole('button')).toHaveCount(0)
+      await settled(dm)
+
+      // The bar fills the box's width over its text; the box is at the bottom, inside the window, in the theme's colours.
+      const boxBox = (await box.boundingBox())!
+      const barBox = (await bar.boundingBox())!
+      const textBox = (await percent.boundingBox())!
+      const view = await dm.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+      expect(barBox.width).toBeGreaterThan(boxBox.width * 0.8)
+      expect(barBox.x + barBox.width).toBeLessThan(boxBox.x + boxBox.width)
+      expect(barBox.height).toBeGreaterThan(5)
+      expect(textBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height)
+      expect(textBox.y + textBox.height).toBeLessThan(boxBox.y + boxBox.height)
+      expect(boxBox.y).toBeGreaterThan(view.height * 0.7)
+      expect(boxBox.y + boxBox.height).toBeLessThan(view.height)
+      expect(boxBox.width).toBeLessThanOrEqual(480)
+      const theme = await dm.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'))
+        probe.style.color = 'var(--panel)'
+        const colour = getComputedStyle(probe).color
+        probe.remove()
+        return colour
+      })
+      await expect(box).toHaveCSS('background-color', theme)
+      if (shots) await dm.screenshot({ path: `${shots}/progress.png` })
+
+      // The DM Screen works meanwhile: clicks and Esc reach it, and closing the Notes drawer keeps the import.
+      await drawer.getByRole('button', { name: 'Close Notes' }).click()
+      await expect(drawer).toHaveCount(0)
+      await dm.keyboard.press('?')
+      const help = dm.getByRole('dialog', { name: 'Help', exact: true })
+      await expect(help).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(help).toHaveCount(0)
+      await expect(bar).toBeVisible()
+      await notes.click()
+      await expect(drawer).toBeVisible()
+      expect(readdirSync(folder)).toEqual([])
+
+      await release()
+      await expect(box.getByRole('status')).toHaveText('2 new Notes in Campaign.')
+      // A last progress message can come in after the import's answer: the summary stays.
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('notes:notion-progress', 1)))
+      await settled(dm)
+      await expect(box.getByRole('status')).toBeVisible()
+      await expect(bar).toHaveCount(0)
+      await expect(tree.getByRole('button', { name: 'Goblin' })).toBeVisible()
+      await box.getByRole('button', { name: 'Close' }).click()
+      await expect(box).toHaveCount(0)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

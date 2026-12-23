@@ -767,7 +767,12 @@ function registerNotesIpc() {
   handle(IPC.importNotion, async () => {
     const store = notesStore()
     const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Pick the zip Notion exported', properties: ['openFile'], filters: [{ name: 'Notion export', extensions: ['zip'] }] })
-    return picked.canceled ? null : importNotionExport(store, picked.filePaths[0])
+    if (picked.canceled) return null
+    return importNotionExport(store, picked.filePaths[0], {
+      // Not the system's temporary folder: on Linux that is often in memory, and an export can be GBs.
+      work: userDataFile('notion-import'),
+      onProgress: (fraction) => dmWindow?.webContents.send(IPC.notionProgress, fraction),
+    })
   })
   handle(IPC.openNoteFile, async (path: string) => {
     const error = await shell.openPath(notesStore().openablePath(path))
