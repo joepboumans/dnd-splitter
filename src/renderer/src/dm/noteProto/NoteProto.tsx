@@ -5,7 +5,7 @@
  * B Book: only text. The file name is the title, formatting appears over selected text; tree rows show the first line.
  * C Sections: dense text with headings as bands, and a strip of the Note's headings to jump by; the formatting bar
  *   hides behind a pencil; the open Note's headings are listed under it in the tree.
- * D Page + first lines: A's window (the DM's pick), and a tree with A's guide lines and B's first lines.
+ * D Book + bar: B's text with the first heading kept and the bar always there, and A's tree.
  * Never merged.
  */
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view'
@@ -19,7 +19,7 @@ import './note.css'
 
 export const NOTE_LOOKS = ['Today', 'Page', 'Book', 'Sections', 'Mix'] as const
 export type NoteLook = (typeof NOTE_LOOKS)[number]
-export const NOTE_LOOK_NAMES: Record<NoteLook, string> = { Today: 'As #355', Page: 'A Page', Book: 'B Book', Sections: 'C Sections', Mix: 'D Page + first lines' }
+export const NOTE_LOOK_NAMES: Record<NoteLook, string> = { Today: 'As #355', Page: 'A Page', Book: 'B Book', Sections: 'C Sections', Mix: 'D Book + bar' }
 /** App registers the variant; the parts inside it only read it. */
 export const useNoteLook = () => (useDevState().look.variants['Note window'] ?? 'Today') as NoteLook
 

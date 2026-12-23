@@ -93,8 +93,8 @@
 .note-bubble .note-format-bar { position: static; padding: 3px 5px; border: 0; background: none; }
 .note-bubble .format-hint { display: none; }
 
-/* B's tree, also in D */
-:root:is([data-note-window='Book'], [data-note-window='Mix']) {
+/* B's tree */
+:root[data-note-window='Book'] {
   & .vault .notes-entry { align-items: flex-start; }
   & .vault .notes-entry > svg { margin-top: 2px; }
   & .vault .entry-text { min-width: 0; display: flex; flex-direction: column; }
@@ -106,6 +106,21 @@
 :root:is([data-note-window='Page'], [data-note-window='Mix']) {
   & .cm-empty-now::before { content: 'Type / for more'; position: absolute; color: var(--muted); opacity: .55; pointer-events: none; }
   & .note-window .note-format-bar .format-hint { display: none; }
+}
+
+/* D: B's text on A's window. The heading stays in the text, so the header's name is small. */
+:root[data-note-window='Mix'] {
+  & .note-window { --measure: 580px; }
+  & .note-window .notes-header { background: none; border: 0; }
+  & .note-window .notes-header > :is(button, .nh-actions) { opacity: .35; }
+  & .note-window:is(:hover, :focus-within) .notes-header > :is(button, .nh-actions) { opacity: 1; }
+  & .note-window:not([data-item]) .note-window-title { color: var(--muted); font-size: 12px; font-weight: 500; }
+  & .note-window .cm-content { padding-top: 4px; }
+  & .note-window .cm-scroller { font-size: 15.5px; line-height: 1.65; }
+  & .note-window[data-size='small'] .cm-scroller { font-size: 14px; line-height: 1.5; }
+  & .note-window .cm-lp-h1 { font-size: 1.4em; }
+  & .note-window .cm-lp-h2 { font-size: .84em; text-transform: uppercase; letter-spacing: .09em; color: var(--accent); padding-top: 1em !important; }
+  & .note-window .cm-lp-h3 { font-size: 1em; color: var(--text); }
 }
 
 /* C Sections */

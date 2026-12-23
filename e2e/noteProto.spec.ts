@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { prepare } from '../scripts/protoData.mjs'
 import { browserWindowShowing, withApp } from './electronApp'
 
-for (const name of ['As #355', 'A Page', 'B Book', 'C Sections', 'D Page + first lines'])
+for (const name of ['As #355', 'A Page', 'B Book', 'C Sections', 'D Book + bar'])
   test(name, async () => {
     test.skip(!process.env.E2E_SHOTS, 'needs E2E_SHOTS')
     test.setTimeout(120_000)
@@ -90,6 +90,7 @@ for (const name of ['As #355', 'A Page', 'B Book', 'C Sections', 'D Page + first
         await dm.keyboard.press('Backspace')
         await expect(note.locator('.note-format-bar')).toBeVisible()
         await expect(note.locator('.cm-lp-h1')).toBeVisible()
+        await expect(vault.locator('.entry-text')).toHaveCount(0)
       }
       await dm.keyboard.press('Control+s')
       await expect(note.locator('.note-window-title')).not.toContainText('•')

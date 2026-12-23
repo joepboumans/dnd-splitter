@@ -141,7 +141,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   const isFolder = (path: string) => folders.includes(path)
   // PROTOTYPE (#366)
   const look = useNoteLook()
-  const texts = useNoteTexts(entries, look !== 'Today' && look !== 'Page')
+  const texts = useNoteTexts(entries, look === 'Book' || look === 'Sections')
   const target = picked ?? current
   /** The folder a new Note goes in: the picked folder, or the folder of the picked or open Note. */
   const folderFor = (path: string | null) => (path === null ? '' : dropFolder({ path, folder: isFolder(path) }))
@@ -380,7 +380,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           }}
         >
           {e.folder ? collapsed.has(e.path) ? <ChevronRight size={14} /> : <ChevronDown size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileText size={14} className="muted" />}
-          {(look === 'Book' || look === 'Mix') && !e.folder ? <span className="entry-text"><span>{shownName(e.path)}</span><small>{firstLine(texts[e.path])}</small></span> : e.folder || !/\.md$/i.test(e.path) ? nameOf(e.path) : shownName(e.path)}
+          {look === 'Book' && !e.folder ? <span className="entry-text"><span>{shownName(e.path)}</span><small>{firstLine(texts[e.path])}</small></span> : e.folder || !/\.md$/i.test(e.path) ? nameOf(e.path) : shownName(e.path)}
           {look !== 'Today' && e.folder && <span className="count">{(entries ?? []).filter((o) => !o.folder && o.path.startsWith(`${e.path}/`)).length}</span>}
         </button>
       </li>,
