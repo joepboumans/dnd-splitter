@@ -22,6 +22,7 @@ import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
 import { arrange } from './windowsProto/spot'
+import { SectionStrip, startsWithName, useJump, useNoteLook, useWindowSize } from './noteProto/NoteProto'
 
 const UNSAVED = 'This Note has edits you have not saved.'
 const unsavedItem = (kind: string) => `This ${kind} has edits you have not saved. Leave it without saving?`
@@ -215,6 +216,12 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   const name = noteName(current)
   const onEditorFocus = useLastNoteEditor(save)
   useFocusOnTop(box, win)
+  // PROTOTYPE (#366)
+  const look = useNoteLook()
+  const [tools, setTools] = useState(false)
+  useWindowSize(box)
+  useJump(current, (name) => setHeading({ name }))
+  const folderName = current.split('/').slice(0, -1).join(' / ')
 
   return (
     <section
@@ -226,6 +233,8 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
       data-win={win.id}
       data-reader={!!win.reader}
       style={placeOf(win)}
+      data-tools={tools}
+      data-titled={text !== null && startsWithName(text, name)}
       onPointerDownCapture={() => setWindows((ws) => focusNoteWindow(ws, win.id))}
       onKeyDown={(e) => {
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
@@ -237,19 +246,22 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
     >
       <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)} onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && setWindows((ws) => keepNoteWindow(ws, win.id))}>
         <GripHorizontal size={16} className="muted" />
-        <button className="icon" aria-label="Back" disabled={win.history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
+        {(look === 'Today' || win.history.at > 0) && <button className="icon" aria-label="Back" disabled={win.history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
           <ArrowLeft size={16} />
-        </button>
-        <button className="icon" aria-label="Forward" disabled={win.history.at >= win.history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
+        </button>}
+        {(look === 'Today' || win.history.at < win.history.paths.length - 1) && <button className="icon" aria-label="Forward" disabled={win.history.at >= win.history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
           <ArrowRight size={16} />
-        </button>
+        </button>}
+        {look !== 'Today' && folderName && <span className="nh-folder">{folderName} /</span>}
         <strong className="note-window-title" title={current}>
           {name}
           {dirty && ' •'}
         </strong>
         <span className="notes-header-fill" />
-        {headerActions?.(current)}
-        {!isImagePath(current) && (
+        <span className="nh-actions">{headerActions?.(current)}</span>
+        {look === 'Sections' && !isImagePath(current) && <button className={`icon${tools ? ' active' : ''}`} aria-label="Formatting bar" aria-pressed={tools} title="Show the formatting bar" onClick={() => setTools(!tools)}><Pencil size={16} /></button>}
+        {look !== 'Today' && dirty && <button className="icon nh-save" aria-label="Save" title="Save (Ctrl+S)" onClick={() => void save()}><Save size={16} /></button>}
+        {look === 'Today' && !isImagePath(current) && (
           <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
             <Save size={14} /> Save
           </button>
@@ -262,6 +274,7 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
           <X size={16} />
         </button>
       </div>
+      {look === 'Sections' && text !== null && loaded === current && <SectionStrip text={text} name={name} onJump={(name) => setHeading({ name })} />}
       <div className="note-window-body" onFocus={onEditorFocus}>
         {isImagePath(current) ? (
           <NoteImage path={current} />
@@ -333,6 +346,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
   const edit = () => setEditing(true)
   const itemBox = useRef<HTMLElement>(null)
   useFocusOnTop(itemBox, win)
+  useWindowSize(itemBox)
 
   let body: ReactNode = <p className="muted small">Not in the Library any more.</p>
   if (library && entry?.kind === 'Stat Block') {
@@ -382,6 +396,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
   return (
     <section
       ref={itemBox}
+      data-item
       className="note-window"
       tabIndex={-1}
       role="dialog"

@@ -1,9 +1,9 @@
-// PROTOTYPE (#356): `npm run proto` runs the app on user data of its own (.proto-combat), with a demo Notes folder.
+// PROTOTYPE (#366): `npm run proto` runs the app on user data of its own (.proto-notes), with a demo Notes folder.
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { prepare } from './protoData.mjs'
 
-const dir = resolve('.proto-combat')
+const dir = resolve('.proto-notes')
 prepare(dir)
 process.env.DND_SPLITTER_USER_DATA = dir
 // npm may have skipped Electron's download in this checkout; the main checkout beside it has the same version.

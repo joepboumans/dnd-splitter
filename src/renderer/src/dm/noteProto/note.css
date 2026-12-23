@@ -1,0 +1,122 @@
+/* PROTOTYPE (#366). [data-note-window] on <html> names the variant; [data-size] on a window is small, middle or wide. */
+:root:not([data-note-window='Today']) {
+  /* The header: one line, and only what can be used now. */
+  & .note-window .notes-header { gap: 2px; padding: 4px 6px 4px 12px; min-height: 34px; box-sizing: border-box; }
+  & .note-window .notes-header > svg:first-child { display: none; }
+  & .note-window .notes-header .icon { border-color: transparent; background: transparent; color: var(--muted); padding: 5px; }
+  & .note-window .notes-header .icon:hover { background: var(--panel-2); color: var(--text); }
+  & .note-window .notes-header .icon.active { color: var(--accent); background: var(--accent-soft); }
+  & .note-window .notes-header .nh-actions button { font-size: 0; gap: 0; padding: 5px; border-color: transparent; background: transparent; color: var(--muted); }
+  & .note-window .notes-header .nh-actions button:hover { background: var(--panel-2); color: var(--text); }
+  & .note-window .notes-header .nh-actions button:is(.active, [aria-pressed='true']) { color: var(--gold); }
+  & .note-window .notes-header .nh-save { color: var(--accent); }
+  & .note-window-title { font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 14px; flex: 0 1 auto; }
+  & .nh-folder { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; margin-right: 5px; }
+  & .note-window[data-size='small'] .nh-folder { display: none; }
+
+  /* The text. */
+  & .note-window-body { padding: 0; }
+  & .note-window-body > :is(.note-image, .library-details, .muted, form) { margin: 12px 16px; }
+  & .note-window .note-live { --side: 20px; }
+  & .note-window[data-size='small'] .note-live { --side: 14px; }
+  & .note-window .cm-content { box-sizing: border-box; width: 100%; max-width: calc(var(--measure) + 2 * var(--side)); margin: 0 auto; padding: 14px var(--side) 5em; }
+  & .note-window .cm-editor { min-height: 0; }
+  & .note-window .cm-lp-h1 { padding-top: 0 !important; border: 0; line-height: 1.25; }
+  & .note-window .cm-line:has(> .cm-lp-bullet), & .note-window .cm-line:has(> .cm-lp-listmark) { padding-left: 1.3em; text-indent: -1.3em; }
+  & .note-window .cm-lp-bullet { display: inline-block; width: 1.03em; padding: 0; text-indent: 0; }
+  /* The blank line Markdown wants under a heading is only a small gap. */
+  & .note-window .cm-lp-h + .cm-line:has(> br:only-child) { line-height: .45; }
+  & .note-window .cm-lp-callout { padding: 0 14px !important; }
+  & .note-window .cm-lp-callout-title { padding-top: 8px !important; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: .82em; text-transform: uppercase; letter-spacing: .06em; }
+  & .note-window .cm-lp-callout:not(:has(+ .cm-lp-callout)) { padding-bottom: 8px !important; }
+  & .note-window .cm-note-table table { width: 100%; }
+  & .note-window .cm-note-table :is(th, td) { border-width: 0 0 1px; }
+  & .note-window .cm-note-table th { background: none; color: var(--muted); font-size: .85em; text-align: left; }
+  & .note-window .note-embed { padding: 6px 14px; }
+
+  /* The formatting bar is always one row; what does not fit is in the / menu. */
+  & .note-format-bar { flex-wrap: nowrap; overflow: visible; margin: 0; }
+  & .note-window:not([data-size='wide']) .note-format-bar .format-hint { display: none; }
+  & .note-window[data-size='small'] .note-format-bar > :is([aria-label='Table'], [aria-label='Code'], .format-sep) { display: none; }
+  & .note-window[data-size='small'] .note-format-bar > .format-menu:has([aria-label='Image']) { display: none; }
+
+  /* The tree: the Vault already has a search and folds itself. */
+  & .vault .notes-tree-head > :is([aria-label='Fold the Notes tree'], [aria-label='Search all']) { display: none; }
+  & .vault .notes-tree-head { flex: none; position: sticky; top: 0; z-index: 1; background: var(--panel); }
+  & .vault .notes-tree-head .icon { border-color: transparent; background: transparent; }
+  & .vault .notes-tree-head .icon:hover { background: var(--panel-2); }
+  & .vault .notes-tree-head .library-folder { padding-left: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  & .vault .notes-tree li { border-color: transparent; }
+  & .vault .notes-tree li:hover { background: var(--panel-2); }
+  & .vault .notes-tree li.selected { background: var(--accent-soft); box-shadow: inset 2px 0 var(--accent); }
+  & .vault .notes-entry { padding: 5px 6px; gap: 6px; }
+  & .vault .notes-entry[aria-expanded] { font-weight: 600; font-family: 'Space Grotesk', system-ui, sans-serif; }
+  & .vault .notes-entry .count { margin-left: auto; color: var(--muted); font: 11px 'Space Mono', monospace; }
+}
+
+/* A Page */
+:root[data-note-window='Page'] {
+  & .note-window { --measure: 620px; }
+  & .note-window-body:has(> .note-live) { overflow: hidden; }
+  & .note-window .note-live { order: 1; flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  & .note-window .note-format-bar { order: 2; position: static; flex: none; padding: 3px 8px; background: var(--bg); border: 0; border-top: 1px solid var(--line); }
+  & .note-window .note-format-bar .format-hint { margin-left: auto; white-space: nowrap; }
+  & .note-window .note-format-bar .map-tab-menu { top: auto; bottom: 100%; }
+  & .note-window .cm-scroller { font-size: 14.5px; line-height: 1.6; }
+  & .note-window .cm-lp-h1 { font-size: 1.6em; }
+  & .note-window .cm-lp-h2 { font-size: 1.22em; padding-top: .7em !important; }
+  & .note-window .cm-lp-h3 { font-size: 1.06em; color: var(--text); }
+  & .vault .notes-tree li { background-image: repeating-linear-gradient(to right, transparent 0 7px, var(--line) 7px 8px, transparent 8px 14px); background-size: calc(var(--depth) * 14px) 100%; background-position: 6px 0; background-repeat: no-repeat; }
+}
+
+/* B Book */
+:root[data-note-window='Book'] {
+  & .note-window { --measure: 580px; }
+  & .note-window .notes-header { background: none; border: 0; min-height: 40px; padding: 8px 8px 0 max(20px, calc((100% - 588px) / 2)); }
+  & .note-window[data-size='small'] .notes-header { padding-left: 14px; min-height: 36px; padding-top: 5px; }
+  & .note-window .notes-header > :is(button, .nh-actions) { opacity: .35; }
+  & .note-window:is(:hover, :focus-within) .notes-header > :is(button, .nh-actions) { opacity: 1; }
+  & .note-window:not([data-item]) .note-window-title { color: var(--heading); font-size: 20px; }
+  & .note-window[data-size='small'] .note-window-title { font-size: 16px; }
+  & .note-window .nh-folder { display: none; }
+  & .note-window .note-live { --side: 20px; }
+  & .note-window .cm-content { padding-top: 8px; }
+  & .note-window .cm-scroller { font-size: 15.5px; line-height: 1.65; }
+  & .note-window[data-size='small'] .cm-scroller { font-size: 14px; line-height: 1.5; }
+  /* The header already says it. */
+  & .note-window[data-titled='true'] .cm-content > .cm-lp-h1:first-child, & .note-window[data-titled='true'] .cm-content > .cm-lp-h1:first-child + .cm-line:has(> br:only-child) { display: none; }
+  & .note-window .cm-lp-h1 { font-size: 1.4em; }
+  & .note-window .cm-lp-h2 { font-size: .84em; text-transform: uppercase; letter-spacing: .09em; color: var(--accent); padding-top: 1em !important; }
+  & .note-window .cm-lp-h3 { font-size: 1em; color: var(--text); }
+  & .vault .notes-entry { align-items: flex-start; }
+  & .vault .notes-entry > svg { margin-top: 2px; }
+  & .vault .entry-text { min-width: 0; display: flex; flex-direction: column; }
+  & .vault .entry-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .vault .entry-text small { color: var(--muted); font-weight: 400; font-size: 12px; }
+}
+.note-bubble { position: fixed; z-index: 95; background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 20px var(--shadow); }
+.note-bubble .note-format-bar { position: static; padding: 3px 5px; border: 0; background: none; }
+.note-bubble .format-hint { display: none; }
+
+/* C Sections */
+:root[data-note-window='Sections'] {
+  & .note-window { --measure: 700px; }
+  & .section-strip { flex: none; display: flex; gap: 4px; padding: 5px 10px; overflow-x: auto; scrollbar-width: none !important; border-bottom: 1px solid var(--line); background: var(--bg); }
+  & .section-strip::-webkit-scrollbar { display: none !important; height: 0 !important; }
+  & .note-window-body { overflow-x: hidden; }
+  & .section-strip button { flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 9px; font-size: 12px; border-color: transparent; border-radius: 999px; background: var(--panel-2); color: var(--text); }
+  & .section-strip button:hover { color: var(--accent); }
+  & .note-window:not([data-tools='true']) .note-format-bar { display: none; }
+  & .note-window .note-format-bar { top: 0; padding: 3px 10px; background: var(--bg); }
+  & .note-window .note-format-bar .format-hint { margin-left: auto; white-space: nowrap; }
+  & .note-window .cm-scroller { font-size: 13.5px; line-height: 1.5; }
+  & .note-window .note-live { --side: 16px; }
+  & .note-window .cm-content { padding-top: 8px; }
+  & .note-window .cm-lp-h1 { font-size: 1.4em; }
+  & .note-window[data-titled='true'] .cm-content > .cm-lp-h1:first-child, & .note-window[data-titled='true'] .cm-content > .cm-lp-h1:first-child + .cm-line:has(> br:only-child) { display: none; }
+  & .note-window .cm-lp-h2 { font-size: 1.05em; padding: 3px 10px !important; margin: 0 -10px; background: var(--panel-2); border-left: 3px solid var(--gold); border-radius: 0 4px 4px 0; }
+  & .note-window .cm-lp-h3 { font-size: 1em; color: var(--text); }
+  & .vault .tree-heading { padding: 0; }
+  & .vault .tree-heading .notes-entry { padding: 3px 6px; font-size: 12px; color: var(--muted); font-weight: 400; }
+  & .vault .tree-heading .notes-entry:hover { color: var(--accent); }
+}

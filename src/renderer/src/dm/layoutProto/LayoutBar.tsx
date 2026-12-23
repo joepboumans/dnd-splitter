@@ -12,15 +12,16 @@ import { isTableScale, stepZoom, zoomLabel } from '../../../../core/playerZoom'
 import type { DmScreenModel } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { edit, getState } from '../devPanel/look'
-import { FIT_NAMES, FITS, MapFree, type Fit } from '../combatFitProto/CombatFit'
+import { MapFree } from '../combatFitProto/CombatFit'
+import { NOTE_LOOK_NAMES, NOTE_LOOKS, type NoteLook } from '../noteProto/NoteProto'
 import { buildTable, seeModel } from './table'
 import './layout.css'
 
 export const LAYOUTS = ['Today', 'Corners', 'Hotbar', 'Column', 'Mix'] as const
 export type Layout = (typeof LAYOUTS)[number]
-const pick = (fit: Fit) => edit({ variants: { ...getState().look.variants, Layout: 'Mix', Windows: 'Both', Combat: fit } })
+const pick = (note: NoteLook) => edit({ variants: { ...getState().look.variants, Layout: 'Mix', Windows: 'Both', Combat: 'Fold', 'Note window': note } })
 
-export function LayoutBar({ model, fit }: { model: DmScreenModel | null; fit: Fit }) {
+export function LayoutBar({ model, note }: { model: DmScreenModel | null; note: NoteLook }) {
   const [message, setMessage] = useState('')
   const built = useRef(false)
   seeModel(model)
@@ -35,14 +36,14 @@ export function LayoutBar({ model, fit }: { model: DmScreenModel | null; fit: Fi
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'F8') return
       e.preventDefault()
-      pick(FITS[(FITS.indexOf(fit) + (e.shiftKey ? FITS.length - 1 : 1)) % FITS.length])
+      pick(NOTE_LOOKS[(NOTE_LOOKS.indexOf(note) + (e.shiftKey ? NOTE_LOOKS.length - 1 : 1)) % NOTE_LOOKS.length])
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [fit])
+  }, [note])
   return (
     <div className="layout-bar" role="group" aria-label="Layout prototype">
-      {FITS.map((l) => <button key={l} aria-pressed={l === fit} onClick={() => pick(l)}>{FIT_NAMES[l]}</button>)}
+      {NOTE_LOOKS.map((l) => <button key={l} aria-pressed={l === note} onClick={() => pick(l)}>{NOTE_LOOK_NAMES[l]}</button>)}
       <span>F8</span>
       <MapFree />
       {message && <span role="status">{message}</span>}

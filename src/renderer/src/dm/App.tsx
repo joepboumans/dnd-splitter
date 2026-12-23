@@ -18,6 +18,7 @@ import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
+import { NOTE_LOOKS } from './noteProto/NoteProto'
 import { LAYOUTS, LayoutBar, ZoomControl } from './layoutProto/LayoutBar'
 import { useVariant } from './devPanel/look'
 import { flushSync } from 'react-dom'
@@ -1042,6 +1043,8 @@ export function App() {
   const layout = useVariant('Layout', LAYOUTS)
   // PROTOTYPE (#356)
   const fit = useVariant('Combat', FITS)
+  // PROTOTYPE (#366)
+  const noteLook = useVariant('Note window', NOTE_LOOKS)
   const [vaultFolded, setVaultFolded] = useState(false)
   const floating = layout !== 'Today'
   const [listsOpen, setListsOpen] = useState(false)
@@ -1169,7 +1172,7 @@ export function App() {
       <LibrarySpellsContext.Provider value={librarySpells}>
       <LibraryRefsContext.Provider value={libraryRefs}>
       <main className="workspace" data-slot={slot} data-turn={!!model?.combat} data-detail={!!detail} data-tracker={tracker.open} data-context={contextKind} data-right={rightWidth > 0} data-placing={proto && placingNow} data-tab={win === 'Tabs' ? (drawer ? tab : 'closed') : undefined} style={cssVars({ '--right-w': `${rightWidth}px` })}>
-        <LayoutBar model={model} fit={fit} />
+        <LayoutBar model={model} note={noteLook} />
         <ToolRail
           tool={tool}
           onPick={setTool}

@@ -1,10 +1,11 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { EditorView, keymap } from '@codemirror/view'
-import { useContext, useEffect, useRef } from 'react'
+import { useCallback, useContext, useEffect, useRef } from 'react'
 import { resolveLibraryRef } from '../../../core/libraryRefs'
 import { isImagePath, resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
+import { Bubble, useNoteLook } from './noteProto/NoteProto'
 import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
 import { ADD_FILE_EVENT, formatKeymap, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
@@ -50,6 +51,8 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
 }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const look = useNoteLook()
+  const getView = useCallback(() => view.current, [])
   const libraryRefs = useContext(LibraryRefsContext)
   const latest = useRef({ onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, onFilesAdded, onError, paths, libraryRefs })
   latest.current = { onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, onFilesAdded, onError, paths, libraryRefs }
@@ -234,7 +237,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
 
   return (
     <>
-      <FormatBar view={() => view.current} />
+      {look === 'Book' ? <Bubble view={getView} host={host} /> : <FormatBar view={getView} />}
       <div className="note-live" ref={host} />
     </>
   )

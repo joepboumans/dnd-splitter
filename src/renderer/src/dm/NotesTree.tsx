@@ -1,9 +1,10 @@
 import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderOpen, FolderPlus, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, Search, Undo2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
 import { linkSafeName } from '../../../core/linkSafeName'
 import { isImagePath } from '../../../core/noteLinks'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
+import { firstLine, headingsOf, jumpTo, useNoteLook, useNoteTexts } from './noteProto/NoteProto'
 import { Dialog, type Ask } from './dialogs'
 import { useCloseOutside } from './MoveToMap'
 import { dirOf, dropFolder, joinPath, movedInto, nameOf, pushUndo, shownName, type UndoStep } from './noteFiles'
@@ -138,6 +139,9 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
 
   const folders = useMemo(() => (entries ?? []).filter((e) => e.folder).map((e) => e.path), [entries])
   const isFolder = (path: string) => folders.includes(path)
+  // PROTOTYPE (#366)
+  const look = useNoteLook()
+  const texts = useNoteTexts(entries, look === 'Book' || look === 'Sections')
   const target = picked ?? current
   /** The folder a new Note goes in: the picked folder, or the folder of the picked or open Note. */
   const folderFor = (path: string | null) => (path === null ? '' : dropFolder({ path, folder: isFolder(path) }))
@@ -335,7 +339,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
       <li
         key={e.path}
         className={`${e.path === target ? 'selected' : ''} ${dropTarget !== null && dropTarget === e.path ? 'drop-target' : ''}`}
-        style={{ paddingLeft: 6 + depth * 14 }}
+        style={{ paddingLeft: 6 + depth * 14, '--depth': depth } as CSSProperties}
         draggable
         onDragStart={(ev) => {
           dragged.current = e.path
@@ -376,10 +380,14 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           }}
         >
           {e.folder ? collapsed.has(e.path) ? <ChevronRight size={14} /> : <ChevronDown size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileText size={14} className="muted" />}
-          {e.folder || !/\.md$/i.test(e.path) ? nameOf(e.path) : shownName(e.path)}
+          {look === 'Book' && !e.folder ? <span className="entry-text"><span>{shownName(e.path)}</span><small>{firstLine(texts[e.path])}</small></span> : e.folder || !/\.md$/i.test(e.path) ? nameOf(e.path) : shownName(e.path)}
+          {look !== 'Today' && e.folder && <span className="count">{(entries ?? []).filter((o) => !o.folder && o.path.startsWith(`${e.path}/`)).length}</span>}
         </button>
       </li>,
     )
+    if (look === 'Sections' && e.path === current && texts[e.path])
+      for (const [i, h] of headingsOf(texts[e.path]).entries())
+        if (h.level === 2) rows.push(<li key={`${e.path}#${i}`} className="tree-heading" style={{ paddingLeft: 26 + depth * 14 }}><button className="notes-entry" onClick={() => jumpTo(e.path, h.name)}>{h.name}</button></li>)
     if (naming && naming.kind !== 'rename' && e.folder && naming.parent === e.path) rows.push(nameField('', depth + 1, newLabel))
   }
   const lastUndo = undos.at(-1)
