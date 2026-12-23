@@ -729,10 +729,15 @@ function registerNotesIpc() {
         return { ok: false, error: (error as Error).message }
       }
     })
-  /** Finishes the Notion import that waits for the DM's choices; the renderer only gets the list. */
-  let waitingImport: Extract<NotionImportStep, { conflicts: unknown }>['resolve'] | null = null
+  /** The Notion import that waits for the DM's choices; the renderer only gets the list. */
+  let waitingImport: Extract<NotionImportStep, { conflicts: unknown }> | null = null
+  const dropWaitingImport = async () => {
+    const waiting = waitingImport
+    waitingImport = null
+    await waiting?.cancel()
+  }
   const answerImport = (step: NotionImportStep): NotionImportResult => {
-    waitingImport = 'conflicts' in step ? step.resolve : null
+    waitingImport = 'conflicts' in step ? step : null
     return 'conflicts' in step ? { conflicts: step.conflicts } : step
   }
   handle(IPC.chooseNotesFolder, async () => {
@@ -775,14 +780,22 @@ function registerNotesIpc() {
   handle(IPC.importNotion, async () => {
     const store = notesStore()
     const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Pick the zip Notion exported', properties: ['openFile'], filters: [{ name: 'Notion export', extensions: ['zip'] }] })
-    return picked.canceled ? null : answerImport(await importNotionExport(store, picked.filePaths[0]))
+    if (picked.canceled) return null
+    await dropWaitingImport()
+    return answerImport(
+      await importNotionExport(store, picked.filePaths[0], {
+        // Not the system's temporary folder: on Linux that is often in memory, and an export can be GBs.
+        work: userDataFile('notion-import'),
+        onProgress: (fraction) => dmWindow?.webContents.send(IPC.notionProgress, fraction),
+      }),
+    )
   })
   handle(IPC.resolveNotionImport, async (choices: Record<string, NotionChoice> | null) => {
+    if (!choices) return (await dropWaitingImport(), null)
     const waiting = waitingImport
     waitingImport = null
-    if (!choices) return null
     if (!waiting) throw new Error('That import is no longer open. Pick the zip again; nothing was imported.')
-    return answerImport(await waiting(choices))
+    return answerImport(await waiting.resolve(choices))
   })
   handle(IPC.openNoteFile, async (path: string) => {
     const error = await shell.openPath(notesStore().openablePath(path))

@@ -62,6 +62,7 @@ const api: DndSplitterApi = {
   pickNoteFiles: (folder) => ipcRenderer.invoke(IPC.pickNoteFiles, folder),
   importNotion: () => ipcRenderer.invoke(IPC.importNotion),
   resolveNotionImport: (choices) => ipcRenderer.invoke(IPC.resolveNotionImport, choices),
+  onNotionProgress: (listener) => subscribe(IPC.notionProgress, listener),
   openNoteFile: (path) => ipcRenderer.invoke(IPC.openNoteFile, path),
   moveNote: (from, to) => ipcRenderer.invoke(IPC.moveNote, from, to),
   trashNote: (path) => ipcRenderer.invoke(IPC.trashNote, path),

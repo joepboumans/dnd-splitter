@@ -19,7 +19,7 @@ let store: NotesStore
 function run(pages: Record<string, string>): Promise<NotionImportStep> {
   const zip = zipSync(Object.fromEntries(Object.entries(pages).map(([path, text]) => [`Export-${UUID}/${path}`, strToU8(text)])))
   writeFileSync(join(around, 'export.zip'), zip)
-  return importNotionExport(store, join(around, 'export.zip'))
+  return importNotionExport(store, join(around, 'export.zip'), { work: join(around, 'work') })
 }
 const campaign = (goblin: string, more: Record<string, string> = {}) => ({
   [`Campaign ${TOP}.md`]: '# Campaign',
@@ -173,6 +173,121 @@ describe('importing the same pages again', () => {
   })
 })
 
+describe('links and files, importing again', () => {
+  const link = (title: string, page: string) => `[${title}](x%20${page}.md)`
+  const pages = (top: string, more: Record<string, string> = {}) => ({ [`Campaign ${TOP}.md`]: top, [`Campaign ${TOP}/Goblin ${GOBLIN}.md`]: 'Rude.', ...more })
+  const TOP_NOTE = 'Campaign/Campaign.md'
+  const ART = `Campaign ${TOP}/map.png`
+  const PICTURE = `![map.png](Campaign%20${TOP}/map.png)`
+  const withMap = (map: string, top = PICTURE) => pages(top, { [ART]: map })
+  const MAP = 'Campaign/Campaign/map.png'
+
+  it.each([
+    ['adds a Note of the same name', () => store.createNote('NPCs/Goblin.md', 'mine')],
+    ['renames the Note it links to', () => renameSync(at(NOTE), at('Campaign/Campaign/Snik.md'))],
+    ['moves the Note it links to', () => store.move(NOTE, 'Campaign/NPCs/Goblin.md')],
+  ])('does not take a link written another way for a change in Notion, when the DM %s', async (_what, change) => {
+    const top = `See ${link('Goblin', GOBLIN)}.`
+    await run(pages(top))
+    edit(TOP_NOTE, 'See', 'My own words. See')
+    change()
+    const before = everything()
+
+    expect(summary(await run(pages(top)))).toEqual(none)
+    expect(everything()).toEqual(before)
+
+    // Settled once, another such change does not bring the question back.
+    await asked(await run(pages(`Look at ${link('Goblin', GOBLIN)}.`))).resolve({ [TOP]: 'mine' })
+    store.createNote('Elsewhere/Snik.md', 'mine')
+    store.createNote('Elsewhere/Goblin.md', 'mine')
+    expect(summary(await run(pages(`Look at ${link('Goblin', GOBLIN)}.`)))).toEqual(none)
+  })
+
+  it('links to where the DM put a Note', async () => {
+    await run(pages('Nobody.'))
+    store.move(NOTE, 'Campaign/NPCs/Snik.md')
+
+    await run(pages(`See ${link('Goblin', GOBLIN)}.`))
+
+    expect(text(TOP_NOTE)).toContain('See [[Snik|Goblin]].')
+  })
+
+  it('does not copy an image or attachment again, also after the DM moved its folder', async () => {
+    await run(withMap('old map'))
+    const before = everything()
+    expect(summary(await run(withMap('old map')))).toEqual(none)
+    expect(everything()).toEqual(before)
+
+    store.move('Campaign/Campaign', 'Campaign/Places')
+    const moved = notes()
+    expect(summary(await run(withMap('old map', `New words. ${PICTURE}`)))).toEqual({ ...none, updated: 1 })
+    expect(notes()).toEqual(moved)
+    expect(text(TOP_NOTE)).toContain('New words. ![[map.png]]')
+  })
+
+  it('leaves an image the DM replaced, also when the page’s text changed in Notion', async () => {
+    await run(withMap('old map'))
+    writeFileSync(at(MAP), 'the DM’s map')
+
+    expect(summary(await run(withMap('old map')))).toEqual(none)
+    expect(summary(await run(withMap('old map', `New words. ${PICTURE}`)))).toEqual({ ...none, updated: 1 })
+
+    expect(text(MAP)).toBe('the DM’s map')
+    expect(text(TOP_NOTE)).toContain('New words. ![[map.png]]')
+    expect(notes()).toEqual([TOP_NOTE, NOTE, MAP].sort())
+  })
+
+  it('adds an image replaced in Notion beside the old one, and shows it', async () => {
+    await run(withMap('old map'))
+
+    expect(summary(await run(withMap('new map')))).toEqual({ ...none, updated: 1 })
+
+    expect(text(MAP)).toBe('old map')
+    expect(text('Campaign/Campaign/map (2).png')).toBe('new map')
+    expect(text(TOP_NOTE)).toContain('![[map (2).png]]')
+    const before = everything()
+    expect(summary(await run(withMap('new map')))).toEqual(none)
+    expect(everything()).toEqual(before)
+
+    // The DM replaces that one: their picture stays in the Note.
+    writeFileSync(at('Campaign/Campaign/map (2).png'), 'the DM’s map')
+    await run(withMap('new map', `New words. ${PICTURE}`))
+    expect(text(TOP_NOTE)).toContain('New words. ![[map (2).png]]')
+    expect(text('Campaign/Campaign/map (2).png')).toBe('the DM’s map')
+  })
+
+  it('asks when Notion’s image changed under a Note the DM edited, and Keep mine brings no image in', async () => {
+    await run(withMap('old map'))
+    edit(TOP_NOTE, '![[', 'My words. ![[')
+
+    await asked(await run(withMap('new map'))).resolve({ [TOP]: 'mine' })
+
+    expect(text(TOP_NOTE)).toContain('My words. ![[map.png]]')
+    expect(notes()).toEqual([TOP_NOTE, NOTE, MAP].sort())
+    expect(summary(await run(withMap('new map')))).toEqual(none)
+  })
+
+  it('does not bring back an image the DM deleted while nothing changed in Notion', async () => {
+    await run(withMap('old map'))
+    rmSync(at(MAP))
+
+    expect(summary(await run(withMap('old map')))).toEqual(none)
+    expect(existsSync(at(MAP))).toBe(false)
+  })
+
+  it('takes a new image away again when the import fails', async () => {
+    await run(withMap('old map'))
+    const before = everything()
+    store.write = () => {
+      throw new Error('The disk is full')
+    }
+
+    await expect(run(withMap('new map'))).rejects.toThrow('The disk is full')
+
+    expect(everything()).toEqual(before)
+  })
+})
+
 describe('a Note changed on both sides', () => {
   beforeEach(async () => {
     await run(campaign('Rude.', { [`Campaign ${TOP}/Orc ${ORC}.md`]: 'Big.' }))
@@ -214,13 +329,13 @@ describe('a Note changed on both sides', () => {
 
     await asked(await again()).resolve({ [GOBLIN]: 'mine' })
 
-    const withoutHash = (bytes: Buffer) => bytes.toString('latin1').replace(/notion-hash: \w+/, '')
+    const withoutHash = (bytes: Buffer) => bytes.toString('latin1').replace(/notion-(hash|source): [\w-]+/g, '')
     expect(withoutHash(readFileSync(at(NOTE)))).toBe(withoutHash(mine))
     expect(summary(await again())).toEqual(none)
   })
 
-  it('still settles when the DM deleted the hash from the front matter', async () => {
-    writeFileSync(at(NOTE), text(NOTE).replace(/notion-hash:.*\n/, ''))
+  it('still settles when the DM deleted the hashes from the front matter', async () => {
+    writeFileSync(at(NOTE), text(NOTE).replace(/notion-(hash|source):.*\n/g, ''))
 
     await asked(await again()).resolve({ [GOBLIN]: 'mine' })
 
@@ -299,6 +414,31 @@ describe('a Note changed on both sides', () => {
 
     expect(text(NOTE)).toContain('says the DM.')
     expect(text('Campaign/Campaign/Orc.md')).toContain('Big, saved just now.')
+  })
+
+  it('keeps the export’s files until the DM has answered, and removes them after, or on Cancel', async () => {
+    const pages = (goblin: string) => campaign(`${goblin} ![x](Goblin%20${GOBLIN}/map.png)`, { [`Campaign ${TOP}/Goblin ${GOBLIN}/map.png`]: 'map' })
+    const work = join(around, 'work')
+
+    const cancelled = asked(await run(pages('Polite.')))
+    expect(existsSync(work)).toBe(true)
+    await cancelled.cancel()
+    expect(existsSync(work)).toBe(false)
+
+    const step = asked(await run(pages('Polite.')))
+    const second = asked(await step.resolve({}))
+    expect(existsSync(work)).toBe(true)
+    await second.resolve({ [GOBLIN]: 'notion' })
+    expect(text('Campaign/Campaign/Goblin/map.png')).toBe('map')
+    expect(existsSync(work)).toBe(false)
+
+    edit(NOTE, 'Polite.', 'Mine.')
+    const failing = asked(await run(pages('Kind.')))
+    store.write = () => {
+      throw new Error('The disk is full')
+    }
+    await expect(failing.resolve({ [GOBLIN]: 'notion' })).rejects.toThrow()
+    expect(existsSync(work)).toBe(false)
   })
 
   it('keeps the DM’s text in a folder it names when a Note cannot be put back', async () => {

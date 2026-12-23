@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, rmdirSync, rmSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { NotesStore } from '../notesStore'
+import { takeTurns } from './takeTurns'
 
 /** A Note to write: a new one, or one that is still `before`. */
 export interface NoteChange {
@@ -9,33 +10,50 @@ export interface NoteChange {
   after: string | Buffer
 }
 
+/** An image or attachment to add; its bytes are read only when its turn comes. */
+export interface NewFile {
+  path: string
+  bytes: () => Uint8Array
+}
+
 /**
- * Step 6: writes the Notes, all or nothing. A Note that is no longer `before` stops it. When it stops, every Note is put
- * back as it was; the old Notes wait in a hidden folder until then, which stays (and the error names it) if one can't be.
+ * The last step: writes the Notes and adds the files, all or nothing. A Note that is no longer `before` stops it. When it
+ * stops, every Note is put back as it was; the old Notes wait in a hidden folder until then, which stays (and the error
+ * names it) if one can't be. The app gets its turns meanwhile, so the DM can edit Notes. `onWritten` gets how many are
+ * written.
  */
-export function writeNotes(store: NotesStore, changes: NoteChange[]) {
-  const news = changes.filter((c) => !c.before)
+export async function writeNotes(store: NotesStore, changes: NoteChange[], files: NewFile[], onWritten: (count: number) => void = () => {}) {
+  const turn = takeTurns()
+  let count = 0
+  const news: NewFile[] = [...changes.filter((c) => !c.before).map(({ path, after }) => ({ path, bytes: () => Buffer.from(after) })), ...files]
   const updates = changes.flatMap(({ before, ...c }, i) => (before ? [{ ...c, before, old: `${i} ${basename(c.path)}` }] : []))
   const isNow = (path: string, bytes: Buffer) => Buffer.from(store.readBytes(path)).equals(bytes)
   let backup: string | null = null
   const madeFolders: string[] = []
-  const madeNotes: NoteChange[] = []
+  const made: NewFile[] = []
   const written: typeof updates = []
   try {
     if (updates.length) {
       const folder = (backup = mkdtempSync(join(store.folder, '.notion-import-')))
-      for (const { old, before } of updates) writeFileSync(join(folder, old), before)
+      for (const { old, before } of updates) {
+        writeFileSync(join(folder, old), before)
+        await turn()
+      }
     }
     for (const note of news) {
       for (let folder = dirname(note.path), at = madeFolders.length; folder !== '.' && !existsSync(join(store.folder, folder)); folder = dirname(folder)) madeFolders.splice(at, 0, folder)
       if (existsSync(join(store.folder, note.path))) throw new Error(`${note.path} already exists`)
-      madeNotes.push(note)
-      store.createNote(note.path, note.after.toString())
+      made.push(note)
+      store.createNote(note.path, note.bytes())
+      onWritten(++count)
+      await turn()
     }
     for (const note of updates) {
       if (!isNow(note.path, note.before)) throw new Error(`${note.path} was changed during the import`)
       written.push(note)
       store.write(note.path, note.after)
+      onWritten(++count)
+      await turn()
     }
   } catch (error) {
     let lost = false
@@ -49,11 +67,11 @@ export function writeNotes(store: NotesStore, changes: NoteChange[]) {
         lost = true
       }
     }
-    for (const { path, after } of madeNotes) {
+    for (const { path, bytes } of made) {
       try {
         // A full disk leaves the start of a Note. Anything else there is the DM's.
         const now = Buffer.from(store.readBytes(path))
-        if (Buffer.from(after).subarray(0, now.length).equals(now)) rmSync(join(store.folder, path))
+        if (Buffer.from(bytes()).subarray(0, now.length).equals(now)) rmSync(join(store.folder, path))
       } catch {
         // It was never made.
       }

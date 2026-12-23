@@ -1,4 +1,4 @@
-import { parseFrontMatter } from '../../core/noteEmbeds'
+import { parseFrontMatter, type FrontMatter } from '../../core/noteEmbeds'
 import type { NotesStore } from '../notesStore'
 import type { PlannedNote } from './planNotes'
 
@@ -10,6 +10,8 @@ export interface MatchedNote extends PlannedNote {
   plannedPath: string
   /** No Note of this page is there yet. */
   isNew: boolean
+  /** The `notion-source` in the DM's Note, or ''. */
+  stamp: string
 }
 
 export interface Matches {
@@ -18,15 +20,25 @@ export interface Matches {
   notes: MatchedNote[]
   /** The Notes whose page is not in the export any more. */
   gone: string[]
+  /** Where a folder planned inside the import's folder is, both with their last `/`. */
+  folderOf: (planned: string) => string
+  /** The `pathKey` of every path in the import's folder that is in use or given to a new Note. */
+  taken: Set<string>
+}
+
+/** A property's value, or '' when there is none or it is a list. */
+export function noteProperty(front: FrontMatter | null, key: string): string {
+  const value = front?.properties.find((p) => p.key === key)?.value
+  return typeof value === 'string' ? value : ''
 }
 
 /** Windows and macOS see `Goblin` and `goblin` as one file, and macOS both ways to write `é`. */
 export const pathKey = (path: string) => path.normalize('NFC').toLowerCase()
 
-/** `stem.md`, or `stem (2).md`… when `taken` has it; takes it. */
-export function freeNote(stem: string, taken: Set<string>): string {
-  let path = `${stem}.md`
-  for (let n = 2; taken.has(pathKey(path)); n++) path = `${stem} (${n}).md`
+/** `stem` + `ext`, or `stem (2)` + `ext`… when `taken` has it; takes it. */
+export function freePath(stem: string, ext: string, taken: Set<string>): string {
+  let path = stem + ext
+  for (let n = 2; taken.has(pathKey(path)); n++) path = `${stem} (${n})${ext}`
   taken.add(pathKey(path))
   return path
 }
@@ -44,9 +56,13 @@ export function matchNotes(store: NotesStore, name: string, planned: PlannedNote
   const inside = all.filter((e) => e.path.startsWith(`${folder}/`))
 
   const mine = new Map<string, string[]>()
+  const stamps = new Map<string, string>()
   for (const { path } of inside.filter((e) => !e.folder && /\.md$/i.test(e.path))) {
-    const id = parseFrontMatter(store.read(path))?.properties.find((p) => p.key === 'notion-id')?.value
-    if (typeof id === 'string') mine.set(id, [...(mine.get(id) ?? []), path])
+    const front = parseFrontMatter(store.read(path))
+    const id = noteProperty(front, 'notion-id')
+    if (!id) continue
+    mine.set(id, [...(mine.get(id) ?? []), path])
+    stamps.set(path, noteProperty(front, 'notion-source'))
   }
   if (there && !mine.size && (inside.length || !there.folder)) {
     throw new Error(`The Notes folder already has a “${folder}” that is not from Notion. Rename it or move it away, then import again; nothing was imported.`)
@@ -65,7 +81,7 @@ export function matchNotes(store: NotesStore, name: string, planned: PlannedNote
     const slash = note.path.lastIndexOf('/') + 1
     const path = found
       ? (found.find((p) => pathKey(p) === pathKey(`${folder}/${note.path}`)) ?? found[0])
-      : freeNote(folderOf(note.path.slice(0, slash)) + note.path.slice(slash, -'.md'.length), taken)
+      : freePath(folderOf(note.path.slice(0, slash)) + note.path.slice(slash, -'.md'.length), '.md', taken)
     settled.set(note.id, path)
     return path
   }
@@ -87,7 +103,8 @@ export function matchNotes(store: NotesStore, name: string, planned: PlannedNote
     path: pathOf(note),
     plannedPath: `${folder}/${note.path}`,
     isNew: !mine.has(note.id),
+    stamp: stamps.get(pathOf(note)) ?? '',
   }))
   const pages = new Set(planned.map((note) => note.id))
-  return { folder, notes, gone: [...mine].filter(([id]) => !pages.has(id)).flatMap(([, paths]) => paths) }
+  return { folder, notes, gone: [...mine].filter(([id]) => !pages.has(id)).flatMap(([, paths]) => paths), folderOf, taken }
 }

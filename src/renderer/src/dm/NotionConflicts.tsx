@@ -24,19 +24,14 @@ function Choices({ label, chosen, onChoose }: { label: string; chosen: NotionCho
  * The Notes changed both by the DM and in Notion, each with a choice, Keep both until the DM picks another. Nothing is
  * written before `onApply`.
  */
-export function NotionConflicts({ conflicts, busy, onApply, onCancel }: {
+export function NotionConflicts({ conflicts, choices, onApply, onCancel }: {
   conflicts: NotionConflict[]
-  busy: boolean
+  /** The DM's choices when the list came back: they stand, except for a Note edited since. */
+  choices: Readonly<Record<string, NotionChoice>>
   onApply: (choices: Record<string, NotionChoice>) => void
   onCancel: () => void
 }) {
-  const [picked, setPicked] = useState<Record<string, NotionChoice>>({})
-  const [last, setLast] = useState(conflicts)
-  if (last !== conflicts) {
-    // The list came back: a pick for a Note edited since was made without seeing that edit.
-    setLast(conflicts)
-    setPicked((p) => Object.fromEntries(conflicts.filter((c) => !c.editedSince && p[c.id]).map((c) => [c.id, p[c.id]])))
-  }
+  const [picked, setPicked] = useState<Readonly<Record<string, NotionChoice>>>(() => Object.fromEntries(conflicts.flatMap((c) => (!c.editedSince && choices[c.id] ? [[c.id, choices[c.id]]] : []))))
   const choiceOf = (id: string) => picked[id] ?? 'both'
   const first = choiceOf(conflicts[0].id)
 
@@ -62,10 +57,10 @@ export function NotionConflicts({ conflicts, busy, onApply, onCancel }: {
         ))}
       </ul>
       <div className="row">
-        <button className="primary" disabled={busy} onClick={() => onApply(Object.fromEntries(conflicts.map((c) => [c.id, choiceOf(c.id)])))}>
+        <button className="primary" onClick={() => onApply(Object.fromEntries(conflicts.map((c) => [c.id, choiceOf(c.id)])))}>
           Import
         </button>
-        <button disabled={busy} onClick={onCancel}>
+        <button onClick={onCancel}>
           Cancel
         </button>
       </div>

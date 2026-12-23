@@ -344,6 +344,8 @@ export interface DndSplitterApi {
    * Answers conflicts again, writing nothing, when one has no choice or its Note was edited since.
    */
   resolveNotionImport(choices: Record<string, NotionChoice> | null): Promise<NotesResponse<NotionImportResult | null>>
+  /** How far the running Notion import is, from 0 to 1; the first comes once the DM has picked the zip (#372). */
+  onNotionProgress(listener: (fraction: number) => void): () => void
   /** Opens a file in the Notes folder in the computer's default app, for a link to something neither a Note nor an image (#326). */
   openNoteFile(path: string): Promise<NotesResponse>
   /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
@@ -434,6 +436,7 @@ export const IPC = {
   pickNoteFiles: 'notes:pick-files',
   importNotion: 'notes:import-notion',
   resolveNotionImport: 'notes:resolve-notion-import',
+  notionProgress: 'notes:notion-progress',
   openNoteFile: 'notes:open-file',
   moveNote: 'notes:move',
   trashNote: 'notes:trash',

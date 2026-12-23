@@ -1,43 +1,119 @@
-import { unzipSync } from 'fflate'
-import { pageId } from './names'
+import { readFileSync } from 'node:fs'
+import { open, readdir, type FileHandle } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import { isDatabase, pageId } from './names'
+import { listZip, storedZip, unpack, type ZipEntry, type ZipSource } from './zipFile'
 
-/** A file of a Notion export: its path as Notion wrote it (with `/`, ids still in the names), and its bytes. */
+/** A file of a Notion export. */
 export interface ExportEntry {
+  /** As Notion wrote it: with `/`, ids still in the names. */
   path: string
-  bytes: Uint8Array
+  /** Of an image or attachment, read from its temporary file each time: ask for it once, when it is needed. */
+  readonly bytes: Uint8Array
 }
 
 /** The folder Notion puts a whole export in. Its uuid has dashes; it is not a page. */
 const EXPORT_ROOT = /^Export-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\//i
+const PART = /^(Export-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-Part-)\d+\.zip$/i
 
 /**
  * Step 1: the files of a "Markdown & CSV" export, from the zip the DM downloaded. That zip holds one zip per part
- * (`Export-<uuid>-Part-N.zip`), read as one; a part on its own is read too. Throws, for the DM to read, when it is
- * something else.
+ * (`Export-<uuid>-Part-N.zip`), read as one; a part on its own is read too, with the other parts beside it. Pages and
+ * tables come in memory; other files, which can be GBs, are unpacked into `work`, an existing folder the caller removes
+ * once it is done with the entries.
+ * Every file is checked before this returns, so a damaged zip never gets as far as writing Notes. Throws, for the DM to
+ * read, when it can't be read. `onRead` gets how far it is, from 0 to 1.
  */
-export function readExport(zip: Uint8Array): ExportEntry[] {
-  const outer = unzip(zip)
-  // Only at the outer zip's top: a zip further down is a file on a page.
-  const parts = outer.filter((e) => /^[^/]+\.zip$/i.test(e.path))
-  const entries = (parts.length ? parts.flatMap((part) => unzip(part.bytes)) : outer)
-    .map((e) => ({ ...e, path: e.path.replace(EXPORT_ROOT, '') }))
-    .filter((e) => e.path !== 'index.html')
-  if (!entries.some((e) => pageId(e.path))) {
-    throw new Error(
-      entries.some((e) => e.path.endsWith('.html'))
-        ? 'This is an HTML export. In Notion, export again with “Markdown & CSV” as the format; nothing was imported.'
-        : 'This is not a Notion “Markdown & CSV” export, so nothing was imported.',
-    )
+export async function readExport(
+  zipPath: string,
+  work: string,
+  onRead: (fraction: number) => void = () => {},
+): Promise<ExportEntry[]> {
+  const files: FileHandle[] = []
+  let made = 0
+  let done = 0
+  let total = 0
+  const read = (bytes: number) => onRead(Math.min(1, (done += bytes) / total))
+
+  const openZip = async (path: string): Promise<ZipSource> => {
+    const file = await open(path)
+    files.push(file)
+    return { file, start: 0, size: (await file.stat()).size }
   }
-  return entries
+  /** Unpacks an entry into a file of its own in `work`. Its name is ours: the zip's could lead anywhere. */
+  const toDisk = async (zip: ZipSource, entry: ZipEntry): Promise<string> => {
+    const path = join(work, String(made++))
+    const file = await open(path, 'wx')
+    try {
+      for await (const piece of unpack(zip, entry, read)) await file.writeFile(piece)
+    } finally {
+      await file.close()
+    }
+    return path
+  }
+
+  try {
+    const zips: { zip: ZipSource; entries: ZipEntry[] }[] = []
+    const packed: { zip: ZipSource; entry: ZipEntry }[] = []
+    for (const path of await withOtherParts(zipPath)) {
+      const zip = await openZip(path)
+      const entries = await listZip(zip)
+      // Only at the outer zip's top: a zip further down is a file on a page.
+      const parts = entries.filter((e) => /^[^/]+\.zip$/i.test(e.path))
+      if (!parts.length) zips.push({ zip, entries })
+      for (const entry of parts) {
+        if (entry.compression) packed.push({ zip, entry })
+        else {
+          const part = await storedZip(zip, entry)
+          zips.push({ zip: part, entries: await listZip(part) })
+        }
+      }
+    }
+    // A compressed part is read twice: to unpack it, then for its files.
+    total = zips.reduce((sum, { zip }) => sum + zip.size, 0) + packed.reduce((sum, { entry }) => sum + entry.packed + entry.size, 0)
+    for (const { zip, entry } of packed) {
+      const part = await openZip(await toDisk(zip, entry))
+      zips.push({ zip: part, entries: await listZip(part) })
+    }
+
+    const all = zips
+      .flatMap(({ zip, entries }) => entries.map((entry) => ({ zip, entry, path: entry.path.replace(EXPORT_ROOT, '') })))
+      .filter((f) => f.path !== 'index.html')
+    if (!all.some((f) => pageId(f.path))) {
+      throw new Error(
+        all.some((f) => f.path.endsWith('.html'))
+          ? 'This is an HTML export. In Notion, export again with “Markdown & CSV” as the format; nothing was imported.'
+          : 'This is not a Notion “Markdown & CSV” export, so nothing was imported.',
+      )
+    }
+
+    const entries: ExportEntry[] = []
+    for (const { zip, entry, path } of all) {
+      if (pageId(path) || isDatabase(path)) {
+        const pieces: Uint8Array[] = []
+        for await (const piece of unpack(zip, entry, read)) pieces.push(piece)
+        entries.push({ path, bytes: Buffer.concat(pieces) })
+      } else {
+        const file = await toDisk(zip, entry)
+        entries.push({
+          path,
+          get bytes() {
+            return readFileSync(file)
+          },
+        })
+      }
+    }
+    onRead(1)
+    return entries
+  } finally {
+    for (const file of files) await file.close()
+  }
 }
 
-/** A zip's files, without folders and what a Mac adds when it zips. */
-function unzip(zip: Uint8Array): ExportEntry[] {
-  try {
-    const files = unzipSync(zip, { filter: (file) => !/[\\/]$/.test(file.name) && !file.name.startsWith('__MACOSX/') })
-    return Object.entries(files).map(([path, bytes]) => ({ path: path.replaceAll('\\', '/'), bytes }))
-  } catch (error) {
-    throw new Error('This file is not a zip, or it is damaged, so nothing was imported.', { cause: error })
-  }
+/** The picked zip, or, when it is one part of an export, every part in its folder: a browser may have unpacked the outer zip. */
+async function withOtherParts(zipPath: string): Promise<string[]> {
+  const prefix = PART.exec(basename(zipPath))?.[1]
+  if (!prefix) return [zipPath]
+  const folder = dirname(zipPath)
+  return (await readdir(folder)).filter((name) => PART.exec(name)?.[1] === prefix).map((name) => join(folder, name))
 }
