@@ -276,9 +276,9 @@ describe('links and files in an imported Note', () => {
     expect(text('Campaign/Campaign/кот 1.png')).toBe('meow')
   })
 
-  it('numbers files whose cleaned names are the same, and leaves databases for later', async () => {
+  it('numbers files whose cleaned names are the same, and copies a CSV file that is no database', async () => {
     const markdown = `![](${enc(A)}/map%231.png) ![](${enc(A)}/map1.png)`
-    const files = { 'map#1.png': 'hash', 'map1.png': 'plain', [`Loot ${id('c')}.csv`]: 'x', [`Loot ${id('c')}_all.csv`]: 'x', 'prices.csv': 'x' }
+    const files = { 'map#1.png': 'hash', 'map1.png': 'plain', 'prices.csv': 'x' }
     expect(await imported(markdown, files)).toBe('![[map1.png]] ![[map1 (2).png]]')
     expect(text('Campaign/Campaign/map1 (2).png')).toBe('plain')
     expect(readdirSync(join(folder, 'Campaign/Campaign')).sort()).toEqual(['map1 (2).png', 'map1.png', 'prices.csv'])

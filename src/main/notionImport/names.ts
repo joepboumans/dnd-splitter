@@ -9,8 +9,9 @@ export function splitId(name: string): { title: string; id: string | null } {
 /** The id of the page an export's file holds, or null when it is not a page. */
 export const pageId = (path: string): string | null => (path.endsWith('.md') ? splitId(path.slice(path.lastIndexOf('/') + 1, -'.md'.length)).id : null)
 
-/** Whether an export's file is a database's table: `Title <id>.csv` (its current view) or `Title <id>_all.csv`. */
-export const isDatabase = (path: string): boolean => path.endsWith('.csv') && !!splitId(path.slice(path.lastIndexOf('/') + 1).replace(/(?:_all)?\.csv$/, '')).id
+/** The id of the database whose table an export's file is, `Title <id>.csv` (its current view) or `Title <id>_all.csv`; else null. */
+export const databaseId = (path: string): string | null =>
+  path.endsWith('.csv') ? splitId(path.slice(path.lastIndexOf('/') + 1).replace(/(?:_all)?\.csv$/, '')).id : null
 
 /**
  * A title as a name a `[[link]]` and every computer can hold: Notion's percent-encoded non-ASCII letters decoded,

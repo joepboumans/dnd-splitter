@@ -1,14 +1,19 @@
 import { extname } from 'node:path'
-import { cleanName, isDatabase, pageId, splitId } from './names'
+import { cleanName, databaseId, pageId, splitId } from './names'
 import type { ExportEntry } from './readExport'
 
-/** A page and the Note it becomes. */
+/** A page or database and the Note it becomes. */
 export interface PlannedNote {
-  /** The page's Notion id: 32 hex digits, the same in every export. */
+  /** The page's or database's Notion id: 32 hex digits, the same in every export. */
   id: string
   /** The Note's path inside the import's folder. */
   path: string
+  /** The page's Markdown; for a database without a page of its own, its table. */
   entry: ExportEntry
+  /** A database's table, as CSV. */
+  table?: ExportEntry
+  /** The id of the database this page is a row of. */
+  database?: string
 }
 
 /** An image or other file of the export, and where its copy goes: the folder of the page it is on. */
@@ -18,19 +23,20 @@ export interface PlannedFile {
   entry: ExportEntry
 }
 
-/** A page with its sub-pages, or a folder that is no page (a database's, whose page is a CSV). */
+/** A page with its sub-pages, a database with its rows, or a folder that is neither. */
 interface Branch {
   id: string | null
   title: string
   entry?: ExportEntry
+  table?: ExportEntry
   children: Map<string, Branch>
   /** The files in its folder. */
   files: ExportEntry[]
 }
 
 /**
- * Step 2: the import's folder, the Note each page becomes (`Parent.md`, with its sub-pages in `Parent/`), and where each
- * image and attachment goes. Looks only at paths, never at an entry's bytes.
+ * Step 2: the import's folder, the Note each page and database becomes (`Parent.md`, with its sub-pages or rows in
+ * `Parent/`), and where each image and attachment goes. Looks only at paths, never at an entry's bytes.
  */
 export function planNotes(entries: ExportEntry[]): { folder: string; notes: PlannedNote[]; files: PlannedFile[] } {
   const root: Branch = { id: null, title: '', children: new Map(), files: [] }
@@ -38,12 +44,13 @@ export function planNotes(entries: ExportEntry[]): { folder: string; notes: Plan
   const tops = new Map<string, string>()
   for (const entry of entries) {
     const isPage = !!pageId(entry.path)
-    if (!isPage && (isDatabase(entry.path) || /(?:^|\/)\.DS_Store$/.test(entry.path))) continue
+    const isTable = !!databaseId(entry.path)
+    if (/(?:^|\/)\.DS_Store$/.test(entry.path)) continue
     const segments = entry.path.split('/').filter((s) => s && s !== '.' && s !== '..')
-    if (isPage) segments.push(segments.pop()!.slice(0, -'.md'.length))
+    if (isPage || isTable) segments.push(segments.pop()!.replace(/(?:\.md|(?:_all)?\.csv)$/, ''))
     else segments.pop()
     const top = segments.map(splitId).find((s) => s.id)
-    if (isPage && top?.id) tops.set(top.id, top.title)
+    if ((isPage || isTable) && top?.id) tops.set(top.id, top.title)
     let branch = root
     for (const segment of segments) {
       const { id, title } = splitId(segment)
@@ -53,7 +60,9 @@ export function planNotes(entries: ExportEntry[]): { folder: string; notes: Plan
       branch = child
     }
     if (isPage) branch.entry ??= entry
-    else branch.files.push(entry)
+    else if (!isTable) branch.files.push(entry)
+    // `X.csv` holds only the current view's columns, so it counts only when it is all there is.
+    else if (!branch.table || entry.path.endsWith('_all.csv')) branch.table = entry
   }
   // Several top pages (a whole workspace) have no one name that stays the same from export to export.
   return { folder: tops.size === 1 ? cleanName([...tops.values()][0]) : 'Notion', ...plannedIn(root, '') }
@@ -73,7 +82,10 @@ function plannedIn(branch: Branch, prefix: string): { notes: PlannedNote[]; file
     const name = freeName(cleanName(child.title), '', taken)
     taken.add(`${name}.md`.toLowerCase())
     const path = prefix + name
-    if (child.id && child.entry) notes.push({ id: child.id, path: `${path}.md`, entry: child.entry })
+    const entry = child.entry ?? child.table
+    if (child.id && entry) {
+      notes.push({ id: child.id, path: `${path}.md`, entry, ...(child.table && { table: child.table }), ...(branch.table && branch.id && { database: branch.id }) })
+    }
     const inside = plannedIn(child, `${path}/`)
     for (const note of inside.notes) notes.push(note)
     for (const file of inside.files) files.push(file)

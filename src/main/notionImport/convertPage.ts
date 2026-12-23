@@ -92,8 +92,7 @@ function calloutLines({ indent, lines }: Block): string[] {
 }
 
 /** One line with its Markdown links converted, outside inline code. Read in one pass, so links inside links work. */
-function convertLinks(line: string, folder: string, targets: LinkTargets): string {
-  const inTable = line.trimStart().startsWith('|')
+function convertLinks(line: string, folder: string, targets: LinkTargets, inTable = line.trimStart().startsWith('|')): string {
   /** The brackets open here, each with the text read since. */
   const open: { bracket: string; text: string }[] = [{ bracket: '', text: '' }]
   const add = (text: string) => (open.at(-1)!.text += text)
@@ -132,6 +131,40 @@ function convertLinks(line: string, folder: string, targets: LinkTargets): strin
     }
   }
   return open.map((o) => o.bracket + o.text).join('')
+}
+
+/** How Notion writes a relation or page mention outside a page's text: this after the page's title. */
+const MENTION = / \((\S*[0-9a-f]{32}(?:\.md|(?:_all)?\.csv)?(?:\?[^\s)]*)?)\)/g
+
+/**
+ * A database property's value, on one line, with its links converted: Markdown links, `Title (address)` for a relation,
+ * and the bare address of a page or file. Its `|` are not escaped for a table.
+ */
+export function convertValue(value: string, folder: string, targets: LinkTargets): string {
+  const text = convertLinks(value, folder, targets, false)
+  let out = ''
+  let at = 0
+  for (const mention of text.matchAll(MENTION)) {
+    const [between, title] = /^((?:, *)?)(.*)$/.exec(text.slice(at, mention.index))!.slice(1)
+    const target = findTarget(mention[1], false, folder, targets)
+    at = mention.index + mention[0].length
+    if (target === 'keep') out += between + title + mention[0]
+    else if (!target) out += between + title
+    else {
+      // Words may stand in front of the title.
+      const name = target.name.slice(target.name.lastIndexOf('/') + 1)
+      const own = title.endsWith(` ${name}`) ? name : title
+      out += between + title.slice(0, title.length - own.length) + wikilink(target, own, '', false)
+    }
+  }
+  if (at || text !== value) return out + text.slice(at)
+  return value
+    .split(', ')
+    .map((part) => {
+      const target = /^\S+$/.test(part) ? findTarget(part, false, folder, targets) : null
+      return target && target !== 'keep' ? wikilink(target, '', '', false) : part
+    })
+    .join(', ')
 }
 
 /** What a link points at: a Note or file of this import by its name in a link, nothing in it (null), or `keep` for a web address. */

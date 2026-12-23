@@ -112,7 +112,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Handout outline (DM Map)', action: 'Move only the card; its pin stays. Players see it there after Send' },
       { keys: 'Click below the last line (Notes)', action: 'Put the cursor on an empty line at the end of the Note, adding one when the last line has text' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
-      { keys: 'Click a table cell (Notes drawer)', action: 'Type in it; only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
+      { keys: 'Click a table cell (Notes drawer)', action: 'Type in it, or open a link in it by clicking the link (Tab, or a click beside it, edits the cell); only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
       { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },
       { keys: 'Enter or Ctrl+Enter (Notes drawer table)', action: 'Add a row under the cell and go to it' },
       { keys: 'Right-click a table cell (Notes drawer)', action: 'Insert a row above or below, a column left or right, or delete the row or column' },

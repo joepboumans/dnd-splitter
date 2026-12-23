@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate'
-import { pageId } from './names'
+import { databaseId, pageId } from './names'
 
 /** A file of a Notion export: its path as Notion wrote it (with `/`, ids still in the names), and its bytes. */
 export interface ExportEntry {
@@ -23,11 +23,9 @@ export function readExport(zip: Uint8Array): ExportEntry[] {
     .map((e) => ({ ...e, path: e.path.replace(EXPORT_ROOT, '') }))
     .filter((e) => e.path !== 'index.html')
   if (!entries.some((e) => pageId(e.path))) {
-    throw new Error(
-      entries.some((e) => e.path.endsWith('.html'))
-        ? 'This is an HTML export. In Notion, export again with “Markdown & CSV” as the format; nothing was imported.'
-        : 'This is not a Notion “Markdown & CSV” export, so nothing was imported.',
-    )
+    // An HTML export has its databases' tables too.
+    if (entries.some((e) => e.path.endsWith('.html'))) throw new Error('This is an HTML export. In Notion, export again with “Markdown & CSV” as the format; nothing was imported.')
+    if (!entries.some((e) => databaseId(e.path))) throw new Error('This is not a Notion “Markdown & CSV” export, so nothing was imported.')
   }
   return entries
 }

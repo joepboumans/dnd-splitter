@@ -237,3 +237,109 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
     rmSync(computer, { recursive: true, force: true })
   }
 })
+
+test('an imported database is a table whose links open the rows’ Notes, each with its properties (#370)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
+  const computer = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-e2e-'))
+  const D = 'd'.repeat(32)
+  writeFileSync(
+    join(computer, 'export.zip'),
+    zipSync({
+      [`${ROOT}-Part-1.zip`]: zipSync({
+        [`${ROOT}/Campaign ${A}.md`]: strToU8(`# Campaign\n\n[Loot](Campaign%20${A}/Loot%20${B}.csv)`),
+        [`${ROOT}/Campaign ${A}/Loot ${B}.csv`]: strToU8('\uFEFFName\nSword'),
+        [`${ROOT}/Campaign ${A}/Loot ${B}_all.csv`]: strToU8('\uFEFFName,Price,Notes\nSword,15 gp,"one|two\nlines"\nSword,2 gp,\nRope,1 gp,"cheap, long"'),
+        [`${ROOT}/Campaign ${A}/Loot ${B}/Sword ${C}.md`]: strToU8('# Sword\n\nPrice: 15 gp\nNotes: one|two lines\n\nSharp.'),
+        [`${ROOT}/Campaign ${A}/Loot ${B}/Sword ${D}.md`]: strToU8('# Sword\n\nPrice: 2 gp\n\nBlunt.'),
+      }),
+    }),
+  )
+  try {
+    await withApp(async (app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      await pickFile(app, join(computer, 'export.zip'))
+      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+      await tree.click({ button: 'right', position: { x: 40, y: 200 } })
+      await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
+      const box = dm.getByRole('dialog', { name: 'Import from Notion' })
+      await box.getByRole('button', { name: 'Pick the zip…' }).click()
+      await expect(box.getByRole('status')).toHaveText('4 new Notes in Campaign.')
+      await box.getByRole('button', { name: 'Close' }).click()
+      await tree.locator('button:not([aria-expanded])').filter({ hasText: /^Campaign$/ }).click()
+
+      // The page's link to the database opens the table.
+      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      await editor.getByRole('link', { name: 'Loot', exact: true }).click()
+      await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Loot.md' })).toBeVisible()
+      const table = editor.locator('.cm-note-table table')
+      await expect(table.getByRole('row')).toHaveCount(4)
+      const cell = (row: number, column: number) => table.getByRole('textbox', { name: `Row ${row}, column ${column}`, exact: true })
+      await expect(cell(1, 3)).toHaveValue('one|two lines')
+      await expect(cell(3, 1)).toHaveValue('Rope')
+      const links = table.getByRole('link')
+      await expect(links).toHaveText(['Sword', 'Sword'])
+      await settled(dm)
+
+      // Looks: names as links like any other, not as [[…]], inside their own cells; the rows below each other in the drawer.
+      const gold = await dm.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'))
+        probe.style.color = 'var(--gold)'
+        const colour = getComputedStyle(probe).color
+        probe.remove()
+        return colour
+      })
+      await expect(links.first()).toHaveCSS('color', gold)
+      await expect(cell(1, 1)).toHaveCSS('opacity', '0')
+      await expect(cell(1, 2)).toHaveCSS('opacity', '1')
+      const drawerBox = (await drawer.boundingBox())!
+      let bottom = 0
+      for (const row of await table.getByRole('row').all()) {
+        const rowBox = (await row.boundingBox())!
+        expect(rowBox.y).toBeGreaterThanOrEqual(bottom - 1)
+        expect(rowBox.height).toBeGreaterThan(18)
+        expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(drawerBox.x + drawerBox.width)
+        bottom = rowBox.y + rowBox.height
+      }
+      for (const link of await links.all()) {
+        const linkBox = (await link.boundingBox())!
+        const cellBox = (await link.locator('xpath=ancestor::td').boundingBox())!
+        expect(linkBox.width).toBeGreaterThan(20)
+        expect(linkBox.x).toBeGreaterThan(cellBox.x)
+        expect(linkBox.x + linkBox.width).toBeLessThan(cellBox.x + cellBox.width)
+        expect(linkBox.y).toBeGreaterThanOrEqual(cellBox.y)
+        expect(linkBox.y + linkBox.height).toBeLessThanOrEqual(cellBox.y + cellBox.height)
+      }
+      if (shots) await dm.screenshot({ path: `${shots}/database.png` })
+
+      // Beside the link the cell is edited, as its Markdown; leaving it brings the link back and changes nothing.
+      const before = readFileSync(join(folder, 'Campaign', 'Campaign', 'Loot.md'), 'utf8')
+      const [first, firstCell] = [(await links.first().boundingBox())!, (await links.first().locator('xpath=ancestor::td').boundingBox())!]
+      await dm.mouse.click((first.x + first.width + firstCell.x + firstCell.width) / 2, firstCell.y + firstCell.height / 2)
+      await expect(cell(1, 1)).toBeFocused()
+      await expect(cell(1, 1)).toHaveValue('[[Sword]]')
+      await expect(cell(1, 1)).toHaveCSS('opacity', '1')
+      await expect(links).toHaveCount(1)
+      if (shots) await dm.screenshot({ path: `${shots}/database-editing.png` })
+      await dm.keyboard.press('Tab')
+      await expect(links).toHaveCount(2)
+
+      // The second Sword is the blunt one; its properties show above its text.
+      await links.nth(1).click()
+      await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Loot/Sword (2).md' })).toBeVisible()
+      await expect(editor).toContainText('Blunt.')
+      const price = editor.locator('.note-properties tr', { hasText: 'Price' })
+      await expect(price).toHaveText('Price2 gp')
+      await settled(dm)
+      const [priceBox, textBox] = [(await price.boundingBox())!, (await editor.locator('.cm-line', { hasText: 'Blunt.' }).boundingBox())!]
+      expect(priceBox.height).toBeGreaterThan(12)
+      expect(textBox.y).toBeGreaterThanOrEqual(priceBox.y + priceBox.height)
+      if (shots) await dm.screenshot({ path: `${shots}/database-row.png` })
+      expect(readFileSync(join(folder, 'Campaign', 'Campaign', 'Loot.md'), 'utf8')).toBe(before)
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+    rmSync(computer, { recursive: true, force: true })
+  }
+})
