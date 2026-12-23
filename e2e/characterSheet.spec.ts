@@ -72,11 +72,31 @@ async function expectTidy(host: Locator, items: Locator) {
   }
 }
 
+/** `item` is inside `host`, on every side. */
+async function expectInside(host: Locator, item: Locator) {
+  const [h, i] = [await box(host), await box(item)]
+  expect(i.x).toBeGreaterThanOrEqual(h.x)
+  expect(i.y).toBeGreaterThanOrEqual(h.y)
+  expect(i.x + i.width).toBeLessThanOrEqual(h.x + h.width)
+  expect(i.y + i.height).toBeLessThanOrEqual(h.y + h.height)
+}
+
 test('a sheet imported from a PC’s Detail window shows the whole Character Sheet there', () =>
   withApp(async (app, dm) => {
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const importButton = detailOf(dm).getByRole('button', { name: 'Import sheet…' })
+    // Without a sheet: one button with its icon, under the PC's own controls, in the Theme's colours.
+    await expectInside(detailOf(dm), importButton)
+    await expect(importButton).toHaveCSS('background-color', await role(dm, 'panel-2'))
+    await expect(importButton).toHaveCSS('color', await role(dm, 'text'))
+    await expectInside(importButton, importButton.locator('svg'))
+    expect((await box(importButton.locator('svg'))).width).toBeGreaterThanOrEqual(12)
+    const removePc = await box(detailOf(dm).getByRole('button', { name: 'Remove PC' }))
+    expect((await box(importButton)).y).toBeGreaterThanOrEqual(removePc.y + removePc.height)
+    if (shots) await dm.screenshot({ path: `${shots}/no-sheet-window.png` })
+    if (shots) await detailOf(dm).screenshot({ path: `${shots}/no-sheet.png` })
+    await importButton.click()
     const sheet = sheetOf(dm)
     await expect(sheet).toBeVisible()
     // The DM's own name for the PC stays.
@@ -130,6 +150,19 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
     await expectTidy(sheet, stats)
     await expectTidy(sheet, skills)
     await expectTidy(sheet, sheet.getByRole('region'))
+    // Above it the two import buttons, then the line that says where the sheet came from.
+    const importer = detailOf(dm).locator('.pc-character-sheet')
+    const [again, other, source] = [importer.getByRole('button', { name: 'Re-import' }), importer.getByRole('button', { name: 'Other PDF…' }), importer.locator('.sheet-source')]
+    await expect(source).toHaveText(/^brannor\.pdf, imported .+ \(sheet version 13\.2\.3\+241220\)$/)
+    await expectTidy(importer, again.or(other).or(source).or(sheet))
+    for (const item of [again, other, source]) await expectInside(importer, item)
+    for (const button of [again, other]) {
+      await expect(button).toHaveCSS('background-color', await role(dm, 'panel-2'))
+      expect((await box(source)).y).toBeGreaterThanOrEqual((await box(button)).y + (await box(button)).height)
+    }
+    expect((await box(again.locator('svg'))).width).toBeGreaterThanOrEqual(12)
+    await expect(source).toHaveCSS('color', await role(dm, 'muted'))
+    expect((await box(sheet)).y).toBeGreaterThanOrEqual((await box(source)).y + (await box(source)).height)
     // The sheet makes the window scroll down, which must not make it scroll sideways too.
     expect(await dm.locator('.detail-window').evaluate((e) => [e.scrollHeight > e.clientHeight, e.scrollWidth - e.clientWidth])).toEqual([true, 0])
     await expect(sheet).toHaveCSS('color', await role(dm, 'text'))
@@ -176,6 +209,48 @@ test('the button next to Add PC makes a PC from a sheet, named after the charact
     await fromSheet.click()
     await expect(row(dm, 'Brannor Vale')).toBeVisible()
     await expect(detailOf(dm).getByRole('article', { name: 'Character Sheet of Brannor Vale' })).toBeVisible()
+  }))
+
+test('a PC made from a sheet during Combat joins it, with the cursor in its initiative box', () =>
+  withApp(async (app, dm) => {
+    await selectedBran(dm)
+    await startCombat(dm)
+    await answerDialog(app, pdf)
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    await tracker.getByTitle('Add a PC to the Project; during Combat they join it').click()
+    await tracker.getByRole('button', { name: 'PC from sheet…' }).click()
+    const joined = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Brannor Vale', exact: true })
+    await expect(joined).toBeVisible()
+    const initiative = detailOf(dm).getByRole('spinbutton', { name: 'Initiative of Brannor Vale' })
+    await expect(initiative).toBeFocused()
+    await expect(initiative).toHaveClass(/missing/)
+    if (shots) await dm.screenshot({ path: `${shots}/pc-from-sheet-in-combat.png` })
+    await dm.keyboard.type('12')
+    await dm.keyboard.press('Enter')
+    await expect(joined.getByTitle('Initiative', { exact: true })).toHaveText('12')
+  }))
+
+test('a sheet from a path the app does not follow says its changes cannot be checked, and Re-import asks for the file', () =>
+  withApp(async (app, dm) => {
+    await selectedBran(dm)
+    // The same local file, written the way a path to another computer starts.
+    const distant = process.platform === 'win32' ? `\\\\?\\${pdf}` : `/${pdf}`
+    await answerDialog(app, distant)
+    const detail = detailOf(dm)
+    await detail.getByRole('button', { name: 'Import sheet…' }).click()
+    await expect(sheetOf(dm)).toContainText('Level 6')
+    const notice = detail.getByRole('status')
+    await expect(notice).toHaveText('Changes to brannor.pdf can’t be checked: the app only looks at PDFs on this computer by itself. Re-import asks for the file.')
+    await expect(notice).toHaveCSS('color', await role(dm, 'muted'))
+    const importer = detail.locator('.pc-character-sheet')
+    await expectInside(importer, notice)
+    await expectTidy(importer, importer.getByRole('button').or(importer.locator('.sheet-source')).or(sheetOf(dm)))
+    if (shots) await detail.screenshot({ path: `${shots}/sheet-not-followed.png` })
+
+    await answerDialog(app, pdf)
+    await detail.getByRole('button', { name: 'Re-import' }).click()
+    await expect(notice).toHaveCount(0)
+    expect(await asked(app)).toEqual({ times: 1, title: 'Find the sheet of Bran (was brannor.pdf)' })
   }))
 
 test('the Detail window says when the PDF changed since the import, and Re-import replaces the sheet', () =>

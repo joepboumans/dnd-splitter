@@ -490,11 +490,16 @@ export function App() {
     if (!response.ok) setError(response.error)
     return response
   }, [])
-  /** Runs a Character Sheet import (#277); a PC made from the sheet is selected, so its Detail window shows it. */
+  /**
+   * Runs a Character Sheet import (#277); a PC made from the sheet is selected, so its Detail window shows it. During
+   * Combat that PC joins, and its initiative box takes the cursor (#271).
+   */
   const importSheet = useCallback(
     async (run: () => Promise<DispatchResponse>) => {
       const r = report(await run())
-      if (r.ok && r.result.createdId) setSelection(selectPc(r.result.createdId))
+      if (!r.ok || !r.result.createdId) return
+      if (modelRef.current?.combat) focusInitiativeOf.current = r.result.createdId
+      setSelection(selectPc(r.result.createdId))
     },
     [report, setSelection],
   )
