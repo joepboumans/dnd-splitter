@@ -22,7 +22,7 @@ import { currentTheme } from '../../../shared/theme'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { formatHelp } from './noteCommands'
-import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectRuler, selectMarker, selectToken, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectRuler, selectMarker, selectPc, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
 import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, type LibraryRefs, type PlaceEffect, type PlacingEffect } from './placeEffect'
@@ -236,6 +236,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Enter (Add PC, in Combat)', action: 'In the PC name: move to its initiative box. In the initiative box: add the PC (blank joins last, marked missing)' },
       { keys: 'Add to combat (a PC)', action: 'Put the PC in the turn order and the cursor in its initiative box' },
+      { keys: 'PC from sheet… (Add PC)', action: 'Make a PC from a More Purple More Better character sheet (PDF), named after its character; its detail window shows the Character Sheet. Import sheet… there gives one to a PC you have, and Re-import reads the PDF again after a level up. Players never see it' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
       { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box in the Map\'s top-right corner shows the new turn; the selection stays' },
       { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn button does' },
@@ -489,6 +490,14 @@ export function App() {
     if (!response.ok) setError(response.error)
     return response
   }, [])
+  /** Runs a Character Sheet import (#277); a PC made from the sheet is selected, so its Detail window shows it. */
+  const importSheet = useCallback(
+    async (run: () => Promise<DispatchResponse>) => {
+      const r = report(await run())
+      if (r.ok && r.result.createdId) setSelection(selectPc(r.result.createdId))
+    },
+    [report, setSelection],
+  )
   // The guided tour (#282) starts by itself only on this computer's first start.
   const [touring, setTouring] = useState(false)
   useEffect(() => {
@@ -1019,6 +1028,7 @@ export function App() {
               setSelection={setSelection}
               onTurn={turn}
               onStartCombat={startCombat}
+              onPcFromSheet={() => importSheet(() => api.importCharacterSheet(null))}
               onGroup={groupSelected}
               canGroup={groupableCombatants(model, selection).length >= 2}
               onClose={() => setTracker(closeTracker())}
@@ -1040,6 +1050,7 @@ export function App() {
                     model={model}
                     view={detail}
                     dispatch={dispatch}
+                    importSheet={importSheet}
                     onClose={() => setSelection(emptySelection)}
                   />
                 </PlaceEffectContext.Provider>

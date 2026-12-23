@@ -1,0 +1,293 @@
+// A PC's Character Sheet (#277): importing a More Purple More Better PDF, reading it in the Detail window, Re-import.
+import { mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { characterSheetPdf } from '../src/main/characterSheetFixtures'
+import { openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { solidPng } from './pngFixture'
+
+const shots = process.env.E2E_SHOTS
+
+let folder: string
+let pdf: string
+test.beforeEach(async () => {
+  folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-sheet-'))
+  pdf = join(folder, 'brannor.pdf')
+  writeFileSync(pdf, await characterSheetPdf())
+})
+test.afterEach(() => rmSync(folder, { recursive: true, force: true }))
+
+/** Answers main's file dialog with `path` (null: cancelled) and counts how often it is asked, with the last title. */
+const answerDialog = (app: ElectronApplication, path: string | null) =>
+  app.evaluate(({ dialog }, path) => {
+    const asked = { times: 0, title: '' }
+    Object.assign(globalThis, { asked })
+    dialog.showOpenDialog = (async (_window: unknown, options: { title: string }) => {
+      asked.times++
+      asked.title = options.title
+      return { canceled: path === null, filePaths: path === null ? [] : [path] }
+    }) as unknown as typeof dialog.showOpenDialog
+  }, path)
+const asked = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { asked: { times: number; title: string } }).asked)
+
+const box = async (l: Locator) => (await l.boundingBox())!
+const detailOf = (dm: Page) => dm.getByRole('region', { name: 'Detail window' })
+const sheetOf = (dm: Page) => detailOf(dm).getByRole('article', { name: 'Character Sheet of Bran' })
+const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name, exact: true })
+
+/** The Combat Tracker, once the DM Screen is up and takes its key. */
+async function openTracker(dm: Page) {
+  await expect(dm.locator('.map-host canvas')).toBeVisible()
+  return openNarrowCombatTracker(dm)
+}
+
+/** The PC Bran, selected, in the narrowest tracker and Detail window. */
+async function selectedBran(dm: Page) {
+  await openTracker(dm)
+  await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addPc', name: 'Bran' }))
+  await row(dm, 'Bran').click()
+  await expect(detailOf(dm)).toBeVisible()
+}
+
+/** A Theme role's colour as the browser computes it, to compare with. */
+const role = (dm: Page, name: string) =>
+  dm.evaluate((name) => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = `var(--${name})`
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  }, name)
+
+/** Every piece of the sheet is inside the window's width, and no two rows of `items` overlap. */
+async function expectTidy(host: Locator, items: Locator) {
+  const width = await host.evaluate((e) => [e.scrollWidth, e.clientWidth])
+  expect(width[0]).toBeLessThanOrEqual(width[1])
+  const boxes = await Promise.all((await items.all()).map(box))
+  expect(boxes.length).toBeGreaterThan(0)
+  for (const [i, a] of boxes.entries()) {
+    expect(a.height).toBeGreaterThanOrEqual(12)
+    for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1).toBe(true)
+  }
+}
+
+test('a sheet imported from a PC’s Detail window shows the whole Character Sheet there', () =>
+  withApp(async (app, dm) => {
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const sheet = sheetOf(dm)
+    await expect(sheet).toBeVisible()
+    // The DM's own name for the PC stays.
+    await expect(row(dm, 'Bran')).toBeVisible()
+
+    // The stats at the top.
+    await expect(sheet.getByRole('heading', { name: 'Brannor Vale' })).toBeVisible()
+    await expect(sheet).toContainText('Cleric (Light Domain) 6')
+    await expect(sheet).toContainText('Level 6 Tiefling')
+    const stats = sheet.locator('.cs-stats > div')
+    expect(await stats.evaluateAll((all) => all.map((s) => [s.querySelector('dt')!.textContent, s.querySelector('dd')!.textContent]))).toEqual([
+      ['AC', '18'], ['HP max', '45'], ['Speed', '30 ft'], ['Initiative', '−1'], ['Proficiency', '+3'], ['Passive Perception', '17'],
+    ])
+
+    // Abilities with saves, and skills; proficiencies are marked.
+    const abilities = sheet.getByRole('table', { name: 'Abilities and saves' })
+    await expect(abilities.getByRole('row', { name: /^Wis/ })).toHaveText('Wis18+4●+7')
+    await expect(abilities.getByRole('row', { name: /^Wis/ }).getByRole('img', { name: 'proficient' })).toBeVisible()
+    await expect(abilities.getByRole('row', { name: /^Str/ }).getByRole('img')).toHaveCount(0)
+    const skills = sheet.getByRole('list', { name: 'Skills' }).getByRole('listitem')
+    await expect(skills).toHaveCount(18)
+    await expect(skills.filter({ hasText: 'Insight' }).getByRole('img', { name: 'proficient' })).toBeVisible()
+    await expect(skills.filter({ hasText: 'History' }).getByRole('img', { name: 'expertise' })).toBeVisible()
+    await expect(skills.filter({ hasText: 'Stealth' }).getByRole('img')).toHaveCount(0)
+    await expect(skills.filter({ hasText: 'Insight' })).toContainText('+7')
+
+    // Attacks, features, feats and limited uses.
+    const attacks = sheet.getByRole('region', { name: 'Attacks' })
+    await expect(attacks).toContainText('Mace+5 to hit · 1d6+2 Bludgeoning · Melee')
+    await expect(attacks).toContainText('Sacred FlameDC 15 · 2d8 Radiant · 60 ft')
+    await expect(sheet.getByRole('region', { name: 'Class features' })).toContainText('Turn Undead or Radiance of the Dawn')
+    await expect(sheet.getByRole('region', { name: 'Feats' })).toContainText('War Caster')
+    await expect(sheet.getByRole('table', { name: 'Limited-use features' }).getByRole('row', { name: 'Channel Divinity 2 short rest' })).toBeVisible()
+
+    // Spells: what the PC always has first, the class list folded away under it.
+    const spells = sheet.getByRole('region', { name: 'Spells' })
+    await expect(spells.getByRole('list', { name: 'Spell slots' }).getByRole('listitem')).toHaveText(['1st4', '2nd3', '3rd3'])
+    expect(await spells.locator('h5').allTextContents()).toEqual(['Cantrips', 'Always prepared', 'Race'])
+    await expect(spells).toContainText('Guidance, Sacred Flame')
+    const folded = spells.locator('details')
+    await expect(folded.locator('summary')).toHaveText('Can prepare (4)')
+    await expect(folded.getByText('Spirit Guardians')).toBeHidden()
+    expect((await box(folded)).y).toBeGreaterThan((await box(spells.locator('h5').last())).y)
+    await folded.locator('summary').click()
+    await expect(folded.getByText('Spirit Guardians')).toBeVisible()
+    await expect(folded).toContainText('Detect Magic (R)')
+    await expect(sheet.getByRole('region', { name: 'Not read' })).toHaveCount(0)
+
+    // Looks, in the narrowest Detail window: nothing sticks out or overlaps, in the Theme's colours.
+    expect((await box(detailOf(dm))).width).toBeLessThanOrEqual(280)
+    await expectTidy(sheet, stats)
+    await expectTidy(sheet, skills)
+    await expectTidy(sheet, sheet.getByRole('region'))
+    // The sheet makes the window scroll down, which must not make it scroll sideways too.
+    expect(await dm.locator('.detail-window').evaluate((e) => [e.scrollHeight > e.clientHeight, e.scrollWidth - e.clientWidth])).toEqual([true, 0])
+    await expect(sheet).toHaveCSS('color', await role(dm, 'text'))
+    await expect(sheet.getByRole('heading', { name: 'Brannor Vale' })).toHaveCSS('color', await role(dm, 'heading'))
+    await expect(skills.getByRole('img', { name: 'proficient' }).first()).toHaveCSS('color', await role(dm, 'gold'))
+    expect((await box(sheet)).y).toBeGreaterThan((await box(detailOf(dm).getByRole('button', { name: 'Re-import' }))).y)
+    if (shots) {
+      await sheet.screenshot({ path: `${shots}/character-sheet-narrow.png` })
+      await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 420))
+      await expect.poll(async () => (await box(detailOf(dm))).width).toBeGreaterThan(400)
+      await sheet.screenshot({ path: `${shots}/character-sheet-wide.png` })
+      await dm.screenshot({ path: `${shots}/character-sheet-window.png` })
+    }
+
+    // Read-only, and Undo takes it off again.
+    await expect(sheet.locator('input, textarea, button')).toHaveCount(0)
+    await dm.keyboard.press('Control+z')
+    await expect(sheet).toHaveCount(0)
+    await expect(detailOf(dm).getByRole('button', { name: 'Import sheet…' })).toBeVisible()
+  }))
+
+test('the button next to Add PC makes a PC from a sheet, named after the character, and shows it', () =>
+  withApp(async (app, dm) => {
+    const tracker = await openTracker(dm)
+    await tracker.getByTitle('Add a PC to the Project; during Combat they join it').click()
+    const add = tracker.getByRole('button', { name: 'Add PC', exact: true })
+    const fromSheet = tracker.getByRole('button', { name: 'PC from sheet…' })
+    // Beside or right under Add PC, inside the menu, readable.
+    const [menu, a, b] = [await box(tracker.locator('.tracker-menu-body').first()), await box(add), await box(fromSheet)]
+    expect(b.x).toBeGreaterThanOrEqual(menu.x)
+    expect(b.x + b.width).toBeLessThanOrEqual(menu.x + menu.width)
+    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height)
+    expect(b.y - (a.y + a.height)).toBeLessThan(16)
+    await expect(fromSheet).toHaveCSS('background-color', await role(dm, 'panel-2'))
+    if (shots) await dm.screenshot({ path: `${shots}/pc-from-sheet-menu.png` })
+
+    // Cancelling the dialog adds nobody.
+    await answerDialog(app, null)
+    await fromSheet.click()
+    await expect.poll(async () => (await asked(app)).times).toBe(1)
+    await expect(tracker.getByRole('list', { name: 'Tokens and PCs' }).getByRole('listitem')).toHaveCount(0)
+
+    await answerDialog(app, pdf)
+    await fromSheet.click()
+    await expect(row(dm, 'Brannor Vale')).toBeVisible()
+    await expect(detailOf(dm).getByRole('article', { name: 'Character Sheet of Brannor Vale' })).toBeVisible()
+  }))
+
+test('the Detail window says when the PDF changed since the import, and Re-import replaces the sheet', () =>
+  withApp(async (app, dm) => {
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    const detail = detailOf(dm)
+    await detail.getByRole('button', { name: 'Import sheet…' }).click()
+    await expect(sheetOf(dm)).toContainText('Level 6')
+    const notice = detail.getByRole('status')
+    await expect(notice).toHaveCount(0)
+
+    // The player levels up; the DM opens the Detail window again.
+    writeFileSync(pdf, await characterSheetPdf({ fields: { 'Character Level': '7', 'Class and Levels': 'Cleric (Light Domain) 7' }, omit: [/^Feat /] }))
+    const later = Date.now() / 1000 + 5
+    utimesSync(pdf, later, later)
+    await detail.getByRole('button', { name: 'Clear selection' }).click()
+    await row(dm, 'Bran').click()
+    await expect(notice).toHaveText('brannor.pdf changed since this import. Re-import to read it again.')
+    await expect(notice).toHaveCSS('background-color', await role(dm, 'notice-bg'))
+    const again = detail.getByRole('button', { name: 'Re-import' })
+    const [n, a, s] = [await box(notice), await box(again), await box(sheetOf(dm))]
+    expect(n.y + n.height).toBeLessThanOrEqual(a.y)
+    expect(a.y + a.height).toBeLessThanOrEqual(s.y)
+    if (shots) await detail.screenshot({ path: `${shots}/sheet-changed.png` })
+
+    // The same PDF, without asking for it again; what the new sheet leaves out is gone, and said to be unread.
+    await answerDialog(app, null)
+    await again.click()
+    await expect(sheetOf(dm)).toContainText('Level 7')
+    expect((await asked(app)).times).toBe(0)
+    await expect(sheetOf(dm).getByRole('region', { name: 'Feats' })).toHaveCount(0)
+    await expect(notice).toHaveCount(0)
+    const unread = sheetOf(dm).getByRole('region', { name: 'Not read' })
+    await expect(unread).toContainText('Feat Name N')
+    await expectTidy(sheetOf(dm), unread.getByRole('listitem'))
+    if (shots) await unread.screenshot({ path: `${shots}/sheet-unread.png` })
+  }))
+
+test('a moved PDF is no error; Re-import then asks for it, and a failed import leaves the sheet alone', () =>
+  withApp(async (app, dm) => {
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    const detail = detailOf(dm)
+    await detail.getByRole('button', { name: 'Import sheet…' }).click()
+    await expect(sheetOf(dm)).toContainText('Level 6')
+
+    const moved = join(folder, 'brannor level 6.pdf')
+    renameSync(pdf, moved)
+    await detail.getByRole('button', { name: 'Clear selection' }).click()
+    await row(dm, 'Bran').click()
+    await expect(sheetOf(dm)).toContainText('Level 6')
+    await expect(detail.getByRole('status')).toHaveCount(0)
+    await expect(dm.getByRole('alert')).toHaveCount(0)
+
+    // The DM picks the wrong file.
+    const wrong = join(folder, 'shopping.pdf')
+    writeFileSync(wrong, 'eggs')
+    await answerDialog(app, wrong)
+    await detail.getByRole('button', { name: 'Re-import' }).click()
+    const alert = dm.getByRole('alert')
+    await expect(alert).toHaveText('Could not import shopping.pdf. This file could not be read. It is not a PDF, or it is damaged or locked with a password.')
+    await expect(alert).toHaveCSS('background-color', await role(dm, 'toast-bg'))
+    expect((await asked(app)).title).toBe('Find the sheet of Bran (was brannor.pdf)')
+    if (shots) await dm.screenshot({ path: `${shots}/sheet-import-failed.png` })
+    await expect(sheetOf(dm)).toContainText('Level 6')
+
+    // Then the right one, which is remembered.
+    await answerDialog(app, moved)
+    await detail.getByRole('button', { name: 'Re-import' }).click()
+    await expect(detail).toContainText('brannor level 6.pdf')
+    // Another file for the same PC, while the old one is still there: a player's new copy.
+    const newer = join(folder, 'brannor 7.pdf')
+    writeFileSync(newer, await characterSheetPdf({ fields: { 'Character Level': '7' } }))
+    await answerDialog(app, newer)
+    await detail.getByRole('button', { name: 'Other PDF…' }).click()
+    await expect(sheetOf(dm)).toContainText('Level 7')
+    await expect(detail).toContainText('brannor 7.pdf')
+  }))
+
+test('players see nothing of a sheet, and no window can name the PDF main reads', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    // Players get a model only once there is a Map to Send.
+    await dm.evaluate((png) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Arena' }), [...solidPng(700, 700, [60, 90, 60])])
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await expect(sheetOf(dm)).toBeVisible()
+
+    // The Player Screen's own model, as main sends it, with Bran on the Turn Order Strip.
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await player.evaluate(() => {
+      const seen: string[] = []
+      Object.assign(window, { seen })
+      window.dndSplitter.onPlayerModel((model) => seen.push(JSON.stringify(model)))
+      window.dndSplitter.ready()
+    })
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await startCombat(dm)
+    await expect(player.getByRole('list', { name: 'Turn Order Strip' }).getByRole('listitem')).toHaveCount(1)
+    await expect.poll(() => player.evaluate(() => (window as unknown as { seen: string[] }).seen.at(-1))).toContain('"Bran"')
+    const seen = await player.evaluate(() => (window as unknown as { seen: string[] }).seen.join('\n'))
+    expect(seen).not.toMatch(/sheet|\.pdf|Brannor|Tiefling|Cleric|Guidance/i)
+    await expect(player.locator('body')).not.toContainText('Brannor')
+
+    // A window that could set the stored path could have main read any file.
+    const answer = await dm.evaluate(() => {
+      const pc = { type: 'importCharacterSheet', pcId: null, sheet: { pdfPath: 'C:\\Windows\\x.pdf', data: { header: { name: 'Mallory' } } } }
+      return window.dndSplitter.dispatch(pc as never)
+    })
+    expect(answer).toMatchObject({ ok: false })
+    await expect(row(dm, 'Mallory')).toHaveCount(0)
+  }))

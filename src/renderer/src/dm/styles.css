@@ -341,6 +341,42 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .list li.faded { opacity: 0.55; }
 .token-stat-block { border-top: 1px solid var(--line); padding-top: 8px; }
 
+/* A PC's Character Sheet (#277) in the Detail window: a Stat Block's look, fitting its narrowest width. */
+.pc-sheet { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.sheet-button, .pc-from-sheet { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
+.pc-from-sheet { margin-top: 6px; }
+.pc-sheet .ended-notice { margin: 0; }
+.sheet-source, .character-sheet { overflow-wrap: anywhere; }
+/* A long sheet's scrollbar narrows the window: the PC's name box gives way instead of sticking out. */
+.pc-details > .field { min-width: 0; }
+.character-sheet h3 { margin: 0; font-size: 19px; color: var(--heading); }
+.cs-class { margin: 0; }
+.stat-block .cs-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
+.cs-stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 4px 2px; text-align: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
+.cs-stats dt { font-size: 11px; line-height: 1.2; color: var(--muted); }
+.cs-stats dd { margin: 0; font-size: 15px; font-weight: 700; }
+.cs-table { width: 100%; border-collapse: collapse; }
+.cs-table :is(th, td) { padding: 1px 4px 1px 0; text-align: left; vertical-align: top; }
+.cs-table thead th { font-size: 11px; font-weight: 400; color: var(--muted); }
+.cs-table tbody th { font-weight: 600; }
+.cs-abilities :is(td, thead th:not(:first-child)) { text-align: right; font-variant-numeric: tabular-nums; }
+.cs-mark { display: inline-block; width: 14px; color: var(--gold); font-size: 11px; }
+.cs-skills { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 16px; }
+.cs-skills li { display: flex; justify-content: space-between; gap: 6px; }
+.cs-skills li > span:first-child { padding-left: 14px; text-indent: -14px; }
+.cs-skills .cs-mark { text-indent: 0; }
+.cs-entry { margin: 0 0 6px; }
+.cs-entry > strong { margin-right: 6px; }
+.cs-slots { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.cs-slots li { display: flex; gap: 5px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); font-weight: 700; }
+.cs-slots .muted { font-weight: 400; }
+.character-sheet h5 { margin: 6px 0 0; font-size: 13px; color: var(--heading); }
+.cs-spells { margin: 0; }
+.cs-can-prepare { margin-top: 8px; }
+.cs-can-prepare > summary { cursor: pointer; color: var(--accent); }
+.cs-unread { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; font-size: 12px; }
+.cs-unread li { padding: 0 6px; border-radius: 4px; background: var(--chip); }
+
 /* The combat tracker (ADR-0013). */
 /* The Combat Tracker (ADR-0015): left of the Map; one row per Token and PC, the turn order during Combat. */
 .combat-tracker { flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
