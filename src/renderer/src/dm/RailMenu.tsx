@@ -44,7 +44,7 @@ export function RailMenu({
           // PROTOTYPE (#354): away from the edge the tools sit on.
           const b = e.currentTarget.getBoundingClientRect()
           const layout = document.documentElement.dataset.layout
-          setAt(at ? null : layout === 'Hotbar' ? { bottom: innerHeight - b.top + 10, left: b.left - 4 } : layout === 'Column' ? { top: b.top, right: innerWidth - b.left + 10 } : menuPlacement(b, innerHeight))
+          setAt(at ? null : layout === 'Hotbar' || layout === 'Mix' ? { bottom: innerHeight - b.top + 10, left: b.left - 4 } : layout === 'Column' ? { top: b.top, right: innerWidth - b.left + 10 } : menuPlacement(b, innerHeight))
         }}
       >
         {icon}

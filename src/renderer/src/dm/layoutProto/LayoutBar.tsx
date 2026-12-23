@@ -3,6 +3,7 @@
  * A Corners: the design as drawn, with one window on the right that shows one thing at a time.
  * B Hotbar: tools at the bottom centre, their options right above them; the turn and the Library share the right side.
  * C Combat column: all of Combat in one column on the left, tools on the right edge, Send at the bottom centre.
+ * D Hotbar + column: the DM's pick of B's tools and C's column, which is one panel here.
  * Never merged.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -14,9 +15,9 @@ import { edit, getState } from '../devPanel/look'
 import { buildTable, seeModel } from './table'
 import './layout.css'
 
-export const LAYOUTS = ['Today', 'Corners', 'Hotbar', 'Column'] as const
+export const LAYOUTS = ['Today', 'Corners', 'Hotbar', 'Column', 'Mix'] as const
 export type Layout = (typeof LAYOUTS)[number]
-const NAMES: Record<Layout, string> = { Today: 'Today', Corners: 'A Corners', Hotbar: 'B Hotbar', Column: 'C Combat column' }
+const NAMES: Record<Layout, string> = { Today: 'Today', Corners: 'A Corners', Hotbar: 'B Hotbar', Column: 'C Combat column', Mix: 'D Hotbar + column' }
 const pick = (layout: Layout) => edit({ variants: { ...getState().look.variants, Layout: layout } })
 
 export function LayoutBar({ model, layout }: { model: DmScreenModel | null; layout: Layout }) {

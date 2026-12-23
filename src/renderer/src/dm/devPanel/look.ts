@@ -67,7 +67,7 @@ const KEY = 'devPanel'
 interface State { look: Look; open: boolean; showToday: boolean }
 const saved = import.meta.env.DEV ? sessionStorage.getItem(KEY) : null
 // PROTOTYPE (#352): starts in the new style, so the Map is judged beside it.
-let state: State = { look: { ...TABLETOP_FORGE, variants: { Layout: 'Corners' } }, open: false, showToday: false, ...(saved ? JSON.parse(saved) : {}) }
+let state: State = { look: { ...TABLETOP_FORGE, variants: { Layout: 'Mix' } }, open: false, showToday: false, ...(saved ? JSON.parse(saved) : {}) }
 let variants: Record<string, readonly string[]> = {}
 const listeners = new Set<() => void>()
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f))

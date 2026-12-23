@@ -978,6 +978,44 @@ export function App() {
     document.title = title
   }, [title])
 
+  const trackerPane = tracker.open && model && (
+          <>
+            <CombatTracker
+              model={model}
+              dispatch={dispatch}
+              selection={selection}
+              setSelection={setSelection}
+              onTurn={turn}
+              onStartCombat={startCombat}
+              onGroup={groupSelected}
+              canGroup={groupableCombatants(model, selection).length >= 2}
+              onClose={() => setTracker(closeTracker())}
+              width={panelWidths.combatTracker}
+            />
+            {resizer('combatTracker')}
+          </>
+        )
+  const detailPane = detail && model && (
+            <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
+              <div className="detail-window" style={{ width: panelWidths.detailWindow }}>
+                <PlaceEffectContext.Provider value={placeEffect}>
+                  <DetailWindow
+                    key={detail.kind === 'token' ? detail.token.id : detail.kind === 'pc' ? detail.pc.id : detail.combatant.id}
+                    model={model}
+                    view={detail}
+                    dispatch={dispatch}
+                    onClose={() => setSelection(emptySelection)}
+                  />
+                </PlaceEffectContext.Provider>
+              </div>
+              {resizer('detailWindow')}
+            </div>
+          )
+  const turnPane = model?.combat && (
+                <PlaceEffectContext.Provider value={placeEffect}>
+                  <TurnBox model={model} dispatch={dispatch} />
+                </PlaceEffectContext.Provider>
+              )
   return (
     <AskContext.Provider value={ask}>
     <FocusInitiativeContext.Provider value={focusInitiativeOf}>
@@ -992,7 +1030,7 @@ export function App() {
           helpOpen={openDialog === 'help'}
           onHelp={toggleHelp}
           floating={floating}
-          before={layout === 'Hotbar' && (
+          before={(layout === 'Hotbar' || layout === 'Mix') && (
             <div className="rail-group">
               <button className="icon" aria-label="Undo" disabled={!model?.canUndo} onClick={() => void dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)"><Undo2 size={20} /></button>
               <button className="icon" aria-label="Redo" disabled={!model?.canRedo} onClick={() => void dispatch({ type: 'redo' })} title="Redo (Ctrl+Shift+Z)"><Redo2 size={20} /></button>
@@ -1040,53 +1078,27 @@ export function App() {
             {saveError && <span className="warning-dot" aria-hidden />}
           </button>
         </ToolRail>
-        {tracker.open && model && (
-          <>
-            <CombatTracker
-              model={model}
-              dispatch={dispatch}
-              selection={selection}
-              setSelection={setSelection}
-              onTurn={turn}
-              onStartCombat={startCombat}
-              onGroup={groupSelected}
-              canGroup={groupableCombatants(model, selection).length >= 2}
-              onClose={() => setTracker(closeTracker())}
-              width={panelWidths.combatTracker}
-            />
-            {resizer('combatTracker')}
-          </>
+        {layout === 'Mix' ? (
+          (tracker.open || detail) && (
+            <div className="combat-column">
+              {trackerPane}
+              {detail ? detailPane : turnPane}
+            </div>
+          )
+        ) : (
+          trackerPane
         )}
         <div className="map-area" ref={mapAreaRef}>
           <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} onSetUp={(mapId, tool) => void setUpMap(mapId, tool)} />
           {/* The Detail window and the Map side by side; a floating Detail window floats over this row. */}
           <div className="map-row">
-          {detail && model && (
-            <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
-              <div className="detail-window" style={{ width: panelWidths.detailWindow }}>
-                <PlaceEffectContext.Provider value={placeEffect}>
-                  <DetailWindow
-                    key={detail.kind === 'token' ? detail.token.id : detail.kind === 'pc' ? detail.pc.id : detail.combatant.id}
-                    model={model}
-                    view={detail}
-                    dispatch={dispatch}
-                    onClose={() => setSelection(emptySelection)}
-                  />
-                </PlaceEffectContext.Provider>
-              </div>
-              {resizer('detailWindow')}
-            </div>
-          )}
+          {layout !== 'Mix' && detailPane}
           <div className="map-host" ref={hostRef}>
             {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
             {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
-              {model?.combat && (
-                <PlaceEffectContext.Provider value={placeEffect}>
-                  <TurnBox model={model} dispatch={dispatch} />
-                </PlaceEffectContext.Provider>
-              )}
+              {layout !== 'Mix' && turnPane}
               <div className="send-box-slot">
                 {model && (
                   <SendBox
