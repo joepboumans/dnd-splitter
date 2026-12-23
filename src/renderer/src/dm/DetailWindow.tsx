@@ -1,6 +1,9 @@
 // The detail window (ADR-0015): docked right of the Combat Tracker, it shows the selected Token, PC or Lair in full.
 // Which one, and whether it floats over the Map, is decided in combatTracker.ts; this only draws it.
 import { Eye, EyeOff, X } from 'lucide-react'
+import type { ReactNode } from 'react'
+
+import { useFit } from './combatFitProto/CombatFit'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -93,6 +96,17 @@ function tokenHiddenReason(token: TokenView): string | null {
   return null
 }
 
+/** PROTOTYPE (#356): what a DM rarely changes in a fight folds away, so the Stat Block starts higher. */
+function TokenMore({ open, children }: { open: boolean; children: ReactNode }) {
+  if (useFit() === 'Today') return <>{children}</>
+  return (
+    <details className="token-more" open={open}>
+      <summary>Name, colour, hide, delete, move</summary>
+      {children}
+    </details>
+  )
+}
+
 /** A Token: HP (editable in and out of Combat), name, Token Label, colour and visibility, then its Stat Block. */
 function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenModel; token: TokenView; inCombat: boolean; dispatch: Dispatch }) {
   const update = (changes: TokenChanges) => dispatch({ type: 'updateToken', tokenId: token.id, changes })
@@ -107,6 +121,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
           <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
         ))}
       </div>
+      <TokenMore open={!inCombat}>
       <div className="token-fields">
         <label className="field">
           <span>Name</span>
@@ -148,6 +163,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
         </button>
         {model.maps.length > 1 && <MoveToMapButton model={model} tokenId={token.id} dispatch={dispatch} />}
       </div>
+      </TokenMore>
       <div className="token-stat-block">
         <SavesLine saves={sixSaves(token.statBlock)} />
         <StatBlockView statBlock={token.statBlock} imageUrl={imageUrl} casterTokenId={token.id} />

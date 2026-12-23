@@ -8,6 +8,8 @@ import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
 
+import { useFit } from './combatFitProto/CombatFit'
+
 /**
  * The Turn box floating in the Map's top-right corner during Combat (ADR-0024, ADR-0033): the active Combatant at its
  * top, then its Actions and Traits and every Legendary and Lair action stacked, one line each; it scrolls inside when
@@ -43,6 +45,14 @@ interface Popover {
 /** The Turn box for one turn: the Who on top, the lines under it. */
 function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
   const [popover, setPopover] = useState<Popover | null>(null)
+  // PROTOTYPE (#356): on a monster's own turn its Actions are open; on anyone else's, what others may do on it.
+  const folding = useFit() !== 'Today'
+  const own = turn.sections.some((s) => s.title === 'Actions' && s.rows.length > 0)
+  const [flipped, setFlipped] = useState<string[]>([])
+  const isOpen = (title: TurnBoxSection['title']) => {
+    const first = turn.active.kind === 'lair' ? title === 'Lair' : !own && title === 'Legendary'
+    return !folding || title === 'Actions' || first !== flipped.includes(title)
+  }
   useEffect(() => {
     if (!popover) return
     // On the document, before the DM Screen's shortcuts on the window but after anything opened over the pop-over.
@@ -69,14 +79,15 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
           const { className, Icon } = SECTIONS[section.title]
           return (
             <section key={section.title} className={`turn-section ${className}`} aria-label={section.title}>
-              <h4>
+              <h4 className={folding && section.title !== 'Actions' ? 'folds' : undefined} aria-expanded={isOpen(section.title)} onClick={() => folding && section.title !== 'Actions' && setFlipped((f) => (f.includes(section.title) ? f.filter((t) => t !== section.title) : [...f, section.title]))}>
                 {Icon && <Icon size={13} />}
                 {section.title}
                 {section.title === 'Lair' && turn.lair?.lair && (
-                  <UsedTick label="Used this round" name={turn.lair.name} used={turn.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
+                  <span onClick={(e) => e.stopPropagation()}><UsedTick label="Used this round" name={turn.lair.name} used={turn.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} /></span>
                 )}
+                {folding && section.title !== 'Actions' && <span className="fold-count">{section.rows.filter((r) => r.kind === 'feature').length} {isOpen(section.title) ? '▴' : '▾'}</span>}
               </h4>
-              {section.rows.map((row, i) => (
+              {isOpen(section.title) && section.rows.map((row, i) => (
                 <Row key={i} row={row} rowKey={`${section.title}-${i}`} popover={popover} onToggle={toggle} dispatch={dispatch} />
               ))}
             </section>

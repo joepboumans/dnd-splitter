@@ -6,7 +6,7 @@
  * D Both: B's narrow Vault, which moves like A's; items show in one reading window until it is pinned (spot.ts).
  * Never merged.
  */
-import { GripHorizontal, Settings as Gear, Vault as VaultIcon, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, GripHorizontal, Settings as Gear, Vault as VaultIcon, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { noteName } from '../../../../core/notePins'
 import type { LibraryEntry } from '../../../../core/libraryRefs'
@@ -24,14 +24,14 @@ interface Rect { x: number; y: number; w: number; h: number }
 export const places = new Map<string, Rect>()
 
 /** A window that moves by its header, resizes by its corner, stays on screen, and opens where it was left. */
-export function FloatFrame({ id, first, title, className, onClose, children }: { id: string; first: () => Rect; title: ReactNode; className?: string; onClose: () => void; children: ReactNode }) {
+export function FloatFrame({ id, first, title, className, onClose, folded, onFold, children }: { folded?: boolean; onFold?: () => void; id: string; first: () => Rect; title: ReactNode; className?: string; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLElement>(null)
   const [rect, setRect] = useState(() => places.get(id) ?? first())
   const put = (r: Rect) => (places.set(id, r), setRect(r))
   useEffect(() => {
     const el = box.current!
     el.focus({ preventScroll: true })
-    const seen = new ResizeObserver(() => el.offsetWidth && setRect((r) => {
+    const seen = new ResizeObserver(() => el.offsetWidth && !el.classList.contains('folded') && setRect((r) => {
       const next = { ...r, w: el.offsetWidth, h: el.offsetHeight }
       places.set(id, next)
       return next.w === r.w && next.h === r.h ? r : next
@@ -53,10 +53,11 @@ export function FloatFrame({ id, first, title, className, onClose, children }: {
     onLostPointerCapture: () => void (drag.current = null),
   }
   return (
-    <section ref={box} tabIndex={-1} className={`float-frame ${className ?? ''}`} role="dialog" aria-label={id} style={{ left: `max(0px, min(${rect.x}px, 100vw - ${rect.w}px))`, top: `max(0px, min(${rect.y}px, 100vh - 60px))`, width: rect.w, height: rect.h }}>
+    <section ref={box} tabIndex={-1} className={`float-frame ${className ?? ''}${folded ? ' folded' : ''}`} role="dialog" aria-label={id} style={{ left: `max(0px, min(${rect.x}px, 100vw - ${rect.w}px))`, top: `max(0px, min(${rect.y}px, 100vh - 60px))`, width: rect.w, height: rect.h }}>
       <header title="Drag to move" {...header}>
         <GripHorizontal size={16} className="muted" />
         <h2>{title}</h2>
+        {onFold && <button className="icon" aria-label={folded ? `Unfold ${id}` : `Fold ${id}`} aria-expanded={!folded} title={folded ? 'Unfold' : 'Fold to this bar'} onClick={onFold}>{folded ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>}
         <CloseButton what={id} onClose={onClose} />
       </header>
       {children}
@@ -99,10 +100,10 @@ export function VaultShelf({ onClose, ...p }: VaultProps & { onClose: () => void
 }
 
 /** D */
-export function VaultList2({ onClose, ...p }: VaultProps & { onClose: () => void }) {
+export function VaultList2({ onClose, folded, onFold, ...p }: VaultProps & { onClose: () => void; folded: boolean; onFold?: () => void }) {
   const v = useVault(p)
   return (
-    <FloatFrame id="Vault list" className="vault vault-float" first={() => ({ x: innerWidth - SHELF_WIDTH - 10, y: 62, w: SHELF_WIDTH, h: innerHeight - 62 - 122 })} title="Vault" onClose={onClose}>
+    <FloatFrame id="Vault list" className="vault vault-float" first={() => ({ x: innerWidth - SHELF_WIDTH - 10, y: 62, w: SHELF_WIDTH, h: innerHeight - 62 - 122 })} title="Vault" folded={folded} onFold={onFold} onClose={onClose}>
       <VaultNav state={p.state} counts={v.counts} labels={false} />
       <VaultList {...p} {...v} />
     </FloatFrame>

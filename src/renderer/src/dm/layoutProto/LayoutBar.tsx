@@ -12,16 +12,15 @@ import { isTableScale, stepZoom, zoomLabel } from '../../../../core/playerZoom'
 import type { DmScreenModel } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { edit, getState } from '../devPanel/look'
-import { WINDOWS, type Windows } from '../windowsProto/WindowsProto'
+import { FIT_NAMES, FITS, MapFree, type Fit } from '../combatFitProto/CombatFit'
 import { buildTable, seeModel } from './table'
 import './layout.css'
 
 export const LAYOUTS = ['Today', 'Corners', 'Hotbar', 'Column', 'Mix'] as const
 export type Layout = (typeof LAYOUTS)[number]
-const WIN_NAMES: Record<Windows, string> = { Today: 'As #354', Browser: 'A Browser', Shelf: 'B Shelf', Tabs: 'C Tabs', Both: 'D Both' }
-const pick = (win: Windows) => edit({ variants: { ...getState().look.variants, Layout: 'Mix', Windows: win } })
+const pick = (fit: Fit) => edit({ variants: { ...getState().look.variants, Layout: 'Mix', Windows: 'Both', Combat: fit } })
 
-export function LayoutBar({ model, win }: { model: DmScreenModel | null; win: Windows }) {
+export function LayoutBar({ model, fit }: { model: DmScreenModel | null; fit: Fit }) {
   const [message, setMessage] = useState('')
   const built = useRef(false)
   seeModel(model)
@@ -36,15 +35,16 @@ export function LayoutBar({ model, win }: { model: DmScreenModel | null; win: Wi
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'F8') return
       e.preventDefault()
-      pick(WINDOWS[(WINDOWS.indexOf(win) + (e.shiftKey ? WINDOWS.length - 1 : 1)) % WINDOWS.length])
+      pick(FITS[(FITS.indexOf(fit) + (e.shiftKey ? FITS.length - 1 : 1)) % FITS.length])
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [win])
+  }, [fit])
   return (
     <div className="layout-bar" role="group" aria-label="Layout prototype">
-      {WINDOWS.map((l) => <button key={l} aria-pressed={l === win} onClick={() => pick(l)}>{WIN_NAMES[l]}</button>)}
+      {FITS.map((l) => <button key={l} aria-pressed={l === fit} onClick={() => pick(l)}>{FIT_NAMES[l]}</button>)}
       <span>F8</span>
+      <MapFree />
       {message && <span role="status">{message}</span>}
     </div>
   )

@@ -1,0 +1,126 @@
+/* PROTOTYPE (#356). On layout D (#354) with D's windows (#355); [data-combat] on <html> names the variant. */
+.layout-bar .map-free { color: #9f9; min-width: 88px; text-align: right; }
+
+:root[data-layout='Mix']:not([data-combat='Today']) {
+  /* Send in one line. */
+  & .send-box:not(.pill) { width: auto; display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; white-space: nowrap;
+    & > .muted.small, & .send-box-gap { display: none; }
+    & .send-box-actions { margin: 0; flex-wrap: nowrap; }
+    & .zoom-control { position: static; padding-right: 6px; border-right: 1px solid var(--line); }
+    & strong { font-size: 12px; }
+  }
+
+  & .fit.combat-column { width: 320px; }
+  & .fit .combat-tracker { min-height: 120px; }
+  & .fit > :is(.turn-box, .detail-dock) { max-height: none; }
+
+  /* A waiting Combatant is one line; whoever is active or selected keeps the saves. */
+  & .fit .tracker-rows { gap: 2px; }
+  & .fit .tracker-row { padding: 1px 5px; position: relative; }
+  & .fit .tracker-row-main { flex-wrap: nowrap; gap: 5px; min-height: 24px; }
+  & .fit .row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  & .fit .tracker-row .hp-box { width: 40px; padding: 1px 4px; }
+  & .fit .row-add-condition:not([aria-expanded='true']) { position: absolute; right: 50px; }
+  & .fit .tracker-row:not(.active, .selected) .tracker-row-foot { display: none; }
+  & .fit .tracker-row .condition-chips { margin: 0 0 2px 40px; }
+  & .fit .group-header { min-height: 0; padding-top: 0; padding-bottom: 0; }
+
+  /* Tabs between the turn and the selection. */
+  & .fit-tabs { flex: none; display: flex; gap: 2px; padding: 4px 6px 0; background: var(--bg); border-top: 1px solid var(--line) !important; }
+  & .fit-tab { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; border-radius: 6px 6px 0 0; color: var(--muted); }
+  & .fit-tab[data-on='true'] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+  & .fit-tab button { background: none; border: 0; color: inherit; padding: 5px 8px; font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .fit-tabs .fit-x { flex: none; padding: 4px 6px; background: none; border: 0; }
+  & .fit-tab .fit-x { padding-left: 0; }
+  & .fit-away { margin-left: auto; }
+
+  & .fit-turnbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--accent-soft); }
+  & .fit-who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  & .fit-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Space Grotesk', system-ui; }
+  & .fit-turnbar .primary { display: inline-flex; align-items: center; gap: 4px; }
+
+  /* Sections that fold to their bar. */
+  & .turn-section h4.folds { cursor: pointer; }
+  & .turn-section h4 .fold-count { margin-left: auto; opacity: 0.75; font-weight: 400; display: inline-flex; align-items: center; gap: 4px; }
+  & .turn-section:is(.legendary, .lair) + .turn-section:is(.legendary, .lair) { margin-top: 2px; }
+  & .token-more > summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 2px 0; }
+  & .fit .detail-window .panel-title { position: sticky; top: 0; background: var(--panel); z-index: 2; }
+
+  & .combat-column.closed .detail-dock { max-height: calc(100vh - 80px); }
+  & .workspace[data-turn='true'][data-tracker='false'] .map-tabs { left: 340px; top: var(--edge); }
+  & .map-tabs { left: 340px; top: var(--edge); }
+
+  /* The Vault, folded to its title bar. */
+  & .float-frame.folded { height: auto !important; min-height: 0; resize: none; }
+  & .float-frame.folded > :not(header) { display: none; }
+  & .float-frame.folded > header { border-bottom: 0; }
+}
+
+:root[data-layout='Mix'][data-combat='Fold'] .combat-tracker { flex: 1 1 auto; }
+
+:root[data-layout='Mix'][data-combat='Tabs'] {
+  & .fit .tracker-foot, & .fit .turn-who .turn-name, & .fit .turn-who > .muted.small:first-child { display: none; }
+  & .fit .tracker-round { display: none; }
+}
+
+:root[data-layout='Mix'][data-combat='Rail'] {
+  & .rail-column:not(.wide) { width: 84px;
+    & :is(.tracker-header, .saves-line, .hp-box, .row-ac, .drag-grip, .row-add-condition, .group-name, .group-header button, .group-header svg, .tracker-row-foot, .not-in-combat, .row-new, .friendly-mark, .ended-notice) { display: none !important; }
+    & .tracker-rows { padding: 3px; }
+    & .tracker-row { margin-left: 0; padding: 3px 2px; }
+    & .tracker-row.in-group { border-left: 3px solid var(--gold); }
+    & .group-header { display: none; }
+    & .tracker-row-main { flex-wrap: wrap; justify-content: center; gap: 1px 5px; }
+    & .row-name { flex: 0 0 100%; order: 3; text-align: center; font-size: 11px; line-height: 14px; }
+    & .hp-readout { order: 4; font-size: 10px; line-height: 12px; }
+    & .condition-chips { margin: 0; justify-content: center; gap: 2px; }
+    & .condition-chip { font-size: 9px; padding: 0 3px; max-width: 70px; overflow: hidden; white-space: nowrap; }
+    & .condition-chip button { display: none; }
+    & .tracker-foot { flex-direction: column; padding: 5px; gap: 4px; }
+    & .tracker-foot .primary { font-size: 11px; padding: 7px 2px; gap: 2px; }
+    & .tracker-foot .icon { padding: 1px; }
+  }
+  & .fit-widen { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px; background: var(--bg); font-size: 12px; }
+  & .turn-card { left: 102px; width: 300px !important; }
+  & .turn-card.beside-wide { left: 338px; }
+  & .turn-card .turn-who .turn-name { display: none; }
+  & .fit-card-tab { position: absolute; z-index: 15; left: 98px; top: 14px; padding: 8px 3px; border-radius: 0 8px 8px 0; background: var(--panel); }
+  & .fit-card-tab.beside-wide { left: 334px; }
+  & .map-tabs { left: 412px; }
+  & .workspace:has(.turn-card.beside-wide) .map-tabs { left: 648px; }
+  & .workspace:has(.fit-card-tab) .map-tabs { left: 134px; }
+  & .workspace:has(.fit-card-tab.beside-wide) .map-tabs { left: 372px; }
+  & .workspace:has(.combat-column.closed) .map-tabs { left: 340px; }
+}
+
+:root[data-layout='Mix']:not([data-combat='Today']) {
+  /* Narrow enough to stand beside the hotbar: Revert is its icon, the count and Send keep their words. */
+  & .send-box:not(.pill) { gap: 6px;
+    & .send-box-actions button:not(.primary) { font-size: 0; gap: 0; padding: 6px; }
+    & .zoom-control > svg { display: none; }
+    & .zoom-control .zoom-now { min-width: 2.6em; }
+  }
+  & .fit .stat-block table :is(td, th) { font-size: 11px; padding-left: 1px; padding-right: 1px; letter-spacing: -0.3px; }
+  /* The tab already names who is selected. */
+  & .fit:has(.fit-tabs) .detail-window .panel-title { display: none; }
+  & .fit .turn-section.lair h4 .used-tick { color: var(--bg); border-color: var(--bg); background: transparent; }
+}
+
+:root[data-layout='Mix']:not([data-combat='Today']) {
+  /* The + for a Condition takes a place only while the row is in use, so it never lies over the HP. */
+  & .fit .row-add-condition:not([aria-expanded='true']) { position: static; display: none; }
+  & .fit .tracker-row:is(:hover, .selected, :focus-within) .row-add-condition { display: inline-flex; }
+  & .fit .tracker-row .saves-line { white-space: nowrap; font-size: 11px; letter-spacing: -0.2px; }
+  & .fit .tracker-foot { padding: 5px 8px; }
+  & .fit .tracker-foot .primary { padding: 5px; }
+  & .fit .turn-who { padding: 5px 12px; }
+  & .fit .turn-who > .muted.small:first-child { display: none; }
+}
+:root[data-layout='Mix'][data-combat='Rail'] .turn-card { width: 280px !important; }
+:root[data-layout='Mix'][data-combat='Rail'] .turn-card {
+  & .stat-block table :is(td, th) { font-size: 9.5px; letter-spacing: -0.5px; }
+  & .saves-line { font-size: 10.5px; white-space: nowrap; }
+  & .hp-fields { gap: 5px; }
+  & .hp-fields .hp-box { flex: none; width: 44px; padding: 4px; }
+  & .hp-fields .hp-field input { width: 56px; }
+}

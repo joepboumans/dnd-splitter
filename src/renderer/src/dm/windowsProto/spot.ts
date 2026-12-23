@@ -4,7 +4,7 @@ import type { NoteWindow } from '../noteWindowList'
 interface Box { x: number; y: number; w: number; h: number }
 const GAP = 10
 /** From the size a window likes to the smallest it can be read at. */
-const SIZES = [[440, 420], [440, 360], [420, 300], [360, 300], [300, 260], [280, 200]] as const
+const SIZES = [[400, 560], [440, 420], [440, 360], [420, 300], [360, 300], [300, 260], [280, 200]] as const
 const IN_THE_WAY = '.combat-column, .rail, .dock, .map-tabs, .send-box, .vault, .float-frame, .sidebar'
 
 const boxOf = (el: Element): Box => {
@@ -25,7 +25,9 @@ export function freeSpot(open: NoteWindow[]): Box | null {
     ...open.map((w) => windowBox(w.id) ?? { ...w.at, w: w.size?.w ?? 440, h: w.size?.h ?? 360 }),
   ].filter((b) => b.w && b.h).map((b) => ({ ...b, x: Math.round(b.x), y: Math.round(b.y) }))
   const vault = document.querySelector('.vault')
-  const near = vault ? boxOf(vault) : { x: innerWidth, y: 62, w: 0, h: 0 }
+  // PROTOTYPE (#356): folded, its place is free, so the window opens right under its bar.
+  const folded = vault?.classList.contains('folded') ? boxOf(vault) : null
+  const near = folded ? { x: folded.x + folded.w, w: 0, y: folded.y + folded.h + GAP, h: 0 } : vault ? boxOf(vault) : { x: innerWidth, y: 62, w: 0, h: 0 }
   for (const [w, h] of SIZES) {
     const xs = [GAP, innerWidth - w - GAP, ...taken.flatMap((b) => [Math.ceil(b.x + b.w) + GAP, b.x - w - GAP])]
     const ys = [62, ...taken.flatMap((b) => [Math.ceil(b.y + b.h) + GAP, b.y - h - GAP])]

@@ -20,6 +20,8 @@ import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
 import { LAYOUTS, LayoutBar, ZoomControl } from './layoutProto/LayoutBar'
 import { useVariant } from './devPanel/look'
+import { flushSync } from 'react-dom'
+import { CombatFit, FITS } from './combatFitProto/CombatFit'
 import { cssVars, FloatFrame, SHELF_WIDTH, TabWindow, VaultBrowser, VaultList2, VaultShelf, WINDOWS, type Tab } from './windowsProto/WindowsProto'
 import { DRAG_STAT_BLOCK, useVaultState, type VaultItem } from './windowsProto/Vault'
 import { windowBox } from './windowsProto/spot'
@@ -1038,6 +1040,9 @@ export function App() {
   const casterName = caster ? caster.name || caster.label : null
   // PROTOTYPE (#354)
   const layout = useVariant('Layout', LAYOUTS)
+  // PROTOTYPE (#356)
+  const fit = useVariant('Combat', FITS)
+  const [vaultFolded, setVaultFolded] = useState(false)
   const floating = layout !== 'Today'
   const [listsOpen, setListsOpen] = useState(false)
   const contextKind = model ? panelView(model, selection, tool).kind : 'lists'
@@ -1055,6 +1060,8 @@ export function App() {
   const read = (item: VaultItem, inNew: boolean) => {
     vault.setSelected(`${item.kind}:${item.id}`)
     const target = item.kind === 'Note' ? null : { kind: item.kind, id: item.id }
+    // PROTOTYPE (#356): on a small window the Vault makes room; drawn first, so the free spot is under its bar.
+    if (fit !== 'Today' && innerWidth < 1600) flushSync(() => setVaultFolded(true))
     setNoteWindows((ws) => {
       const shown = ws.find((w) => (target ? w.item?.kind === target.kind && w.item.id === target.id : !w.item && currentNote(w.history) === item.id))
       if (shown) return focusNoteWindow(ws, shown.id)
@@ -1162,7 +1169,7 @@ export function App() {
       <LibrarySpellsContext.Provider value={librarySpells}>
       <LibraryRefsContext.Provider value={libraryRefs}>
       <main className="workspace" data-slot={slot} data-turn={!!model?.combat} data-detail={!!detail} data-tracker={tracker.open} data-context={contextKind} data-right={rightWidth > 0} data-placing={proto && placingNow} data-tab={win === 'Tabs' ? (drawer ? tab : 'closed') : undefined} style={cssVars({ '--right-w': `${rightWidth}px` })}>
-        <LayoutBar model={model} win={win} />
+        <LayoutBar model={model} fit={fit} />
         <ToolRail
           tool={tool}
           onPick={setTool}
@@ -1232,7 +1239,22 @@ export function App() {
           </button>
           </>)}
         </ToolRail>
-        {layout === 'Mix' ? (
+        {layout === 'Mix' && fit !== 'Today' && model ? (
+          (tracker.open || detail || model.combat) && (
+            <CombatFit
+              fit={fit}
+              model={model}
+              tracker={trackerPane || null}
+              turn={turnPane}
+              detail={detailPane}
+              detailId={detail ? (detail.kind === 'token' ? detail.token.id : detail.kind === 'pc' ? detail.pc.id : detail.combatant.id) : null}
+              detailName={detail ? (detail.kind === 'token' ? detail.token.name : detail.kind === 'pc' ? detail.pc.name : detail.combatant.name) : ''}
+              onDeselect={() => setSelection(emptySelection)}
+              onTurn={turn}
+              onOpenTracker={() => setTracker(openTracker())}
+            />
+          )
+        ) : layout === 'Mix' ? (
           (tracker.open || detail) && (
             <div className="combat-column">
               {trackerPane}
@@ -1314,7 +1336,7 @@ export function App() {
             </PlaceEffectContext.Provider>
           </aside>
           {vaultProps && drawer && win === 'Browser' && <VaultBrowser {...vaultProps} away={placingNow} onPopOut={(item) => (popOut(item), void toggleDrawer(drawer))} onClose={() => void toggleDrawer(drawer)} />}
-          {vaultProps && drawer && win === 'Both' && <VaultList2 {...vaultProps} onClose={() => void toggleDrawer(drawer)} />}
+          {vaultProps && drawer && win === 'Both' && <VaultList2 {...vaultProps} folded={fit !== 'Today' && vaultFolded} onFold={fit === 'Today' ? undefined : () => setVaultFolded(!vaultFolded)} onClose={() => void toggleDrawer(drawer)} />}
           {vaultProps && drawer && win === 'Shelf' && <VaultShelf {...vaultProps} onClose={() => void toggleDrawer(drawer)} />}
           {vaultProps && drawer && win === 'Tabs' && (
             <TabWindow {...vaultProps} tab={tab} setTab={setTab} width={tabsWidth} setWidth={setTabsWidth} windows={noteWindows.windows} settings={settingsOpen ? settingsPages('row') : null} onCloseSettings={closeSettings} onShowItem={(w) => (setNoteWindows((ws) => focusNoteWindow(ws, w.id)), setTab('item'))} onCloseItem={closeWindow} onClose={() => void toggleDrawer(drawer)} />
