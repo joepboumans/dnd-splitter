@@ -48,6 +48,34 @@ for (const [w, h] of SIZES)
           console.log(`${w} ${key} ${what}`, JSON.stringify(facts))
           await dm.screenshot({ path: join(shots, `${w}-${key}-${what}.png`) })
         }
+        if (key === 'A') {
+          // Every monster's saves show, and the column drags wider, but never over the hotbar.
+          const saves = dm.locator('.tracker-row .saves-line')
+          expect(await saves.count()).toBe(4)
+          for (const s of await saves.all()) await expect(s).toBeVisible()
+          const box = async (sel: string) => (await dm.locator(sel).boundingBox())!
+          const drag = async (by: number) => {
+            const c = await box('.combat-column')
+            await dm.mouse.move(c.x + c.width - 3, c.y + 200)
+            await dm.mouse.down()
+            await dm.mouse.move(c.x + c.width - 3 + by, c.y + 200, { steps: 6 })
+            await dm.mouse.up()
+          }
+          const before = (await box('.combat-column')).width
+          await drag(160)
+          const wide = await box('.combat-column')
+          expect(wide.width).toBeGreaterThan(before + (w > 1800 ? 150 : 15))
+          await shoot('0-wider')
+          await drag(900)
+          const most = await box('.combat-column')
+          expect(most.x + most.width).toBeLessThanOrEqual((await box('.rail')).x)
+          console.log(`${w} column ${before} → ${wide.width} → at most ${most.width}`)
+          await dm.reload()
+          await expect(dm.locator('.combat-column')).toBeVisible({ timeout: 15_000 })
+          await expect.poll(async () => (await box('.combat-column')).width).toBe(most.width)
+          await drag(before - most.width)
+          await expect.poll(async () => Math.abs((await box('.combat-column')).width - before)).toBeLessThanOrEqual(1)
+        }
         const next = dm.getByRole('button', { name: 'Next turn' })
         await shoot('1-dragon')
         if (key === 'C') await dm.getByRole('tab', { name: 'Turn order' }).click()

@@ -1,7 +1,7 @@
 /**
  * PROTOTYPE (#356): does layout D fit at 1280x800 during Combat? Four Combat columns, F8 or the magenta bar switches.
  * Today: the column as #354 left it.
- * A Fold: one column. A waiting Combatant is one line; Traits, Legendary and Lair fold to bars; a selected Token is a
+ * A Fold (the DM's pick): one column that drags wider, up to the hotbar. Every row keeps its saves; Traits, Legendary and Lair fold to bars; a selected Token is a
  *   tab beside the turn, so the turn is one click away.
  * B Rail: the turn order is a narrow rail of faces; the turn opens as a card beside it and can be put away.
  * C Tabs: whose turn it is and Next turn always on top; under it the turn order, the turn or the selection, one at a time.
@@ -11,6 +11,7 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ListOrdered, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { DmScreenModel } from '../../../../core/types'
+import { PanelResizer } from '../PanelResizer'
 import { useDevState } from '../devPanel/look'
 import './combatFit.css'
 
@@ -35,10 +36,32 @@ export interface CombatFitProps {
   onOpenTracker: () => void
 }
 
+/** Half the hotbar and the gaps: the column may grow until it would cover the tools. */
+const HOTBAR_HALF = 275
+const WIDTH_KEY = 'proto-combat-column'
+/** The column's width: as the DM dragged it, but on a smaller window never over the hotbar. */
+function useColumnWidth(on: boolean) {
+  const [wanted, setWanted] = useState(() => Number(localStorage.getItem(WIDTH_KEY)) || 340)
+  const [win, setWin] = useState(innerWidth)
+  useEffect(() => {
+    const seen = () => setWin(innerWidth)
+    window.addEventListener('resize', seen)
+    return () => window.removeEventListener('resize', seen)
+  }, [])
+  const width = Math.max(280, Math.min(wanted, win / 2 - HOTBAR_HALF))
+  useEffect(() => {
+    if (on) document.documentElement.style.setProperty('--column-w', `${width}px`)
+    return () => void document.documentElement.style.removeProperty('--column-w')
+  }, [on, width])
+  return { width, setWanted, keep: (w: number) => localStorage.setItem(WIDTH_KEY, String(w)) }
+}
+
 const Prev = ({ onTurn }: Pick<CombatFitProps, 'onTurn'>) => <button className="icon" aria-label="Previous turn" title="Previous turn (Shift+N)" onClick={() => onTurn(-1)}><ChevronLeft size={16} /></button>
 
 export function CombatFit(p: CombatFitProps) {
   const { fit, model, tracker, turn, detail, detailId, detailName, onDeselect, onTurn, onOpenTracker } = p
+  const { width, setWanted, keep } = useColumnWidth(fit === 'Fold')
+  const handle = fit === 'Fold' && <PanelResizer panel="combatTracker" width={width} onResize={setWanted} onCommit={keep} />
   const active = model.combat?.combatants.find((c) => c.active)
   const [show, setShow] = useState<'order' | 'turn' | 'detail'>('turn')
   const [wide, setWide] = useState(false)
@@ -76,7 +99,7 @@ export function CombatFit(p: CombatFitProps) {
         {detail}
       </div>
     )
-  if (!active) return <div className="combat-column fit">{tracker}{detail}</div>
+  if (!active) return <div className="combat-column fit">{tracker}{detail}{handle}</div>
   if (fit === 'Tabs')
     return (
       <div className="combat-column fit">
@@ -115,6 +138,7 @@ export function CombatFit(p: CombatFitProps) {
       {tracker}
       {detail && <div className="fit-tabs" role="tablist" aria-label="Combat">{turnTab(active.name)}{selectedTab}</div>}
       {front === 'detail' ? detail : turn}
+      {handle}
     </div>
   )
 }

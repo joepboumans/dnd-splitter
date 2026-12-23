@@ -21,7 +21,7 @@
   & .fit .row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
   & .fit .tracker-row .hp-box { width: 40px; padding: 1px 4px; }
   & .fit .row-add-condition:not([aria-expanded='true']) { position: absolute; right: 50px; }
-  & .fit .tracker-row:not(.active, .selected) .tracker-row-foot { display: none; }
+  &:not([data-combat='Fold']) .fit .tracker-row:not(.active, .selected) .tracker-row-foot { display: none; }
   & .fit .tracker-row .condition-chips { margin: 0 0 2px 40px; }
   & .fit .group-header { min-height: 0; padding-top: 0; padding-bottom: 0; }
 
@@ -123,4 +123,25 @@
   & .hp-fields { gap: 5px; }
   & .hp-fields .hp-box { flex: none; width: 44px; padding: 4px; }
   & .hp-fields .hp-field input { width: 56px; }
+}
+
+/* A, the DM's pick: saves on every row, and a column that drags wider. */
+:root[data-layout='Mix'][data-combat='Fold'] {
+  & .fit.combat-column { width: var(--column-w, 340px); }
+  & .map-tabs, & .workspace[data-turn='true'][data-tracker='false'] .map-tabs { left: calc(var(--column-w, 340px) + 20px); }
+  /* The saves, then the Conditions beside them where there is room, else below. */
+  & .fit .tracker-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+  & .fit .tracker-row-main { flex: 0 0 100%; min-width: 0; }
+  & .fit .tracker-row-foot { flex: 0 1 auto; }
+  & .fit .tracker-row-foot .used-tick { margin: 0; }
+  & .fit .tracker-row .saves-line { margin: 0; }
+  & .fit .tracker-row .condition-chips { margin: 0; }
+  /* A PC has no saves: its reaction goes on its one line. */
+  & .fit .tracker-row.pc .tracker-row-main { flex: 1 1 0; }
+  /* The turn's Conditions go beside its speed. */
+  & .fit .turn-who { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+  & .fit .turn-who > .turn-name, & .fit .turn-who > .turn-stats:has(.hp-box) { flex: 0 0 100%; }
+  & .fit .turn-who > .turn-conditions { margin: 0; padding: 0; }
+  & .fit.combat-column > .panel-resizer { display: block; position: absolute !important; top: 0; right: 0; bottom: 0; width: 6px !important; margin: 0; z-index: 20; }
+  & .fit.combat-column > .panel-resizer:not(:last-child) { display: none; }
 }
