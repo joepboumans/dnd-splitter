@@ -24,7 +24,8 @@ export interface Comparison {
 
 /**
  * Compares each Note with its page and says what to write. Notion changed it when its source is not `notion-source`, the
- * DM when its text is not `notion-hash`. `textOf` gives a page as its Note, linking to where Notes are now. A choice counts only while the Note is as it was in `asked`, the list the DM chose from; null before any list.
+ * DM when its text is not `notion-hash`. `textOf` gives a page as its Note, linking to where Notes are now. A choice
+ * counts only while the Note is as it was in `asked`, the list the DM chose from; null before any list.
  */
 export async function compareNotes(
   store: NotesStore,

@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-23 COMMIT
+status: verified: 2026-12-23 8b38e88
 title: Notion import
 entity: src/main/notionImport/index.ts
 description: "Copies a Notion Markdown & CSV export into a folder of the Notes folder, as Notes with working links, images and callouts, and updates them on the next import (#289)."
@@ -62,7 +62,7 @@ No image or attachment is ever overwritten. A folder of the same name without im
 
 Citations: `src/main/notionImport/readExport.ts:27`, `zipFile.ts:56`, `planNotes.ts:35`, `matchNotes.ts:51`,
 `matchFiles.ts:34`, `linkTargets.ts:17`, `convertPage.ts:11`, `pageSource.ts:20`, `stamp.ts:11`, `:22`, `:28`, `:39`,
-`compareNotes.ts:29`, `writeNotes.ts:25`, `names.ts:4`, `:10`, `:13`, `:19`; `src/main/index.ts:780`, `:793`;
+`compareNotes.ts:30`, `writeNotes.ts:25`, `names.ts:4`, `:10`, `:13`, `:19`; `src/main/index.ts:780`, `:793`;
 `src/shared/api.ts:341`, `:346`, `:437`, `:439`.
 
 ## Connected to
