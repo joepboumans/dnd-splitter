@@ -62,7 +62,7 @@ it.
 
    A placed marker grows in from its Origin; a line or cube stretches out from that side at full width. One from a spell or
    action that deals fire, cold, lightning, acid, necrotic, radiant, poison or psychic damage has that as its moving
-   outline: flames, bolts, slime, fog and so on, drawn from the edge of its area outward, so the edge is where the area ends.
+   outline: flames, ice crystals, bolts, slime, fog and so on, drawn from the edge of its area outward, so the edge is where the area ends.
    The outline is narrower on small markers, such as a 5 ft wide line, to leave the Squares beside them in sight.
    **Animations** in the Table View settings turns both off, and stills the blue mist, on both screens at once. To use your own outlines, open the Library's **Textures** tab and press **Upload…** on a
    damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for a still), type

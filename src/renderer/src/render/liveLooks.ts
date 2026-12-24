@@ -12,7 +12,6 @@ precision highp int;
 uniform vec2 uSize;
 uniform float uTime;
 uniform float uStart;
-out vec4 finalColor;
 const float PERIOD = ${PERIOD}.0;
 const float TAU = 6.2831853;
 
@@ -89,6 +88,178 @@ vec4 look(float u, float v) {
 }
 `
 
+const jagged = /* glsl */ `// A jagged line around 0.
+float jagged(float u, float shape, float seed) {
+  float sum = 0.0, a = 0.5, f = 1.0;
+  for (int i = 0; i < 5; i++) {
+    float x = u * f, cell = floor(x), s = shape * 31.0 + seed + float(i);
+    sum += a * (mix(random(mod(cell, PERIOD * f), s), random(mod(cell + 1.0, PERIOD * f), s), x - cell) - 0.5);
+    a *= 0.55;
+    f *= 2.0;
+  }
+  return sum;
+}
+`
+
+// Cold's crystals, with their rime, stand still, so they are drawn once: each as a quad, the small shards in front, under
+// the dimmest light, under the brightest, and where it glints. `cold` moves the light between those two and adds the
+// glints, the mist and the snow, and what lies behind the crystals and at their foot. A quad each rather than a loop over
+// all of them for every pixel, which took a second or more to compile, with the whole app waiting.
+const crystal = /* glsl */ `
+const int SIDES = 5;
+// Its tapering sides, and the slanted breaks at both ends: r2 to r6 are its random numbers.
+void sides(vec2 size, float r2, float r3, float r4, float r5, float r6, out vec2 normals[SIDES], out float distances[SIDES]) {
+  normals = vec2[SIDES](normalize(vec2(1.0, 0.12 + 0.4 * r3)), normalize(vec2(-1.0, 0.1 + 0.45 * r6)),
+    normalize(vec2(0.9 * (r2 - 0.2), 1.0)), normalize(vec2(-1.3 * r5, 1.0)), normalize(vec2(r4 - 0.5, -1.0)));
+  distances = float[SIDES](size.x, size.x, size.y, size.y * 0.86, size.y * 0.44);
+}
+`
+
+const crystalVertex = /* glsl */ `
+flat out vec3 vRandom, vRandom2;
+flat out vec4 vCrystal; // half its width, its height, its layer, its number
+out vec2 vAt; // from its middle, along its own axes
+
+// Seven layers, with this many crystals to a unit along.
+const float DENSITY[7] = float[7](3.0, 3.0, 2.0, 2.0, 1.5, 2.0, 4.0);
+const float TOP = 0.97;
+
+// How far a shape with these sides reaches in a direction.
+float reach(vec2 normals[SIDES], float distances[SIDES], vec2 to) {
+  float least = 9.0;
+  for (int i = 0; i < SIDES; i++) {
+    for (int j = i + 1; j < SIDES; j++) {
+      vec2 a = normals[i], b = normals[j];
+      float d = a.x * b.y - a.y * b.x;
+      if (abs(d) < 1e-5) continue;
+      vec2 share = vec2(to.x * b.y - to.y * b.x, a.x * to.y - a.y * to.x) / d;
+      if (min(share.x, share.y) >= -1e-5) least = min(least, share.x * distances[i] + share.y * distances[j]);
+    }
+  }
+  return least;
+}
+
+void main() {
+  // Two more at each end of a layer, for those that reach over the end of the tile.
+  int layer = 0, index = gl_InstanceID;
+  while (index >= int(PERIOD * DENSITY[layer]) + 4) index -= int(PERIOD * DENSITY[layer++]) + 4;
+  bool back = layer < 2, shard = layer > 4;
+  float i = float(index - 2), l = float(layer), n = DENSITY[layer], k = mod(i, PERIOD * n);
+  float r1 = random(k, 520.0 + l), r2 = random(k, 310.0 + l), r3 = random(k, 320.0 + l);
+  float r4 = random(k, 330.0 + l), r5 = random(k, 340.0 + l), r6 = random(k, 350.0 + l);
+  vec2 size = vec2(0.12 + 0.09 * r4, 0.33 + 0.15 * r5) * (back ? 0.85 : layer < 5 ? 1.0 : layer < 6 ? 0.55 : 0.34);
+  float angle = (r1 - 0.5) * (back ? 2.6 : shard ? 3.4 : 1.5), c = cos(angle), s = sin(angle);
+  vec2 normals[SIDES];
+  float distances[SIDES];
+  sides(size, r2, r3, r4, r5, r6, normals, distances);
+  float left = reach(normals, distances, vec2(-c, -s)), right = reach(normals, distances, vec2(c, s));
+  float below = reach(normals, distances, vec2(s, -c)), above = reach(normals, distances, vec2(-s, c));
+  // It stands whole between the boundary and the outer edge: neither cuts it off.
+  float fit = min(1.0, (TOP - uStart) / (below + above));
+  float middle = clamp(shard ? 0.3 + 0.2 * r3 : 0.41 + 0.08 * (r3 - 0.5), uStart + below * fit, TOP - above * fit);
+
+  vec2 p = vec2((gl_VertexID & 1) == 0 ? -left : right, (gl_VertexID & 2) == 0 ? -below : above) * fit;
+  p += sign(p) * 0.005;
+  // Some shards are left out.
+  if (shard && r6 < 0.3) p = vec2(0.0);
+  vRandom = vec3(r1, r2, r3);
+  vRandom2 = vec3(r4, r5, r6);
+  vCrystal = vec4(size * fit, l, k);
+  vAt = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+  vec2 at = vec2((i + 0.5 + (r2 - 0.5) * 0.6) / n + p.x, middle + p.y);
+  gl_Position = vec4(at.x / PERIOD * 2.0 - 1.0, (at.y - uStart) / (1.0 - uStart) * 2.0 - 1.0, 0.0, 1.0);
+}
+`
+
+const crystalFragment = /* glsl */ `
+flat in vec3 vRandom, vRandom2;
+flat in vec4 vCrystal;
+in vec2 vAt;
+layout(location = 0) out vec4 dimmest;
+layout(location = 1) out vec4 brightest;
+layout(location = 2) out vec4 glints; // how strong its sheen is, when it comes, how bright its streaks are
+
+vec3 ice(float e) {
+  vec3 c = mix(vec3(0.015, 0.075, 0.18), vec3(0.06, 0.36, 0.64), smoothstep(0.0, 0.38, e));
+  c = mix(c, vec3(0.3, 0.76, 0.97), smoothstep(0.3, 0.72, e));
+  return mix(c, vec3(0.88, 0.98, 1.0), smoothstep(0.72, 1.2, e));
+}
+
+void main() {
+  float r1 = vRandom.x, r2 = vRandom.y, r3 = vRandom.z, r4 = vRandom2.x, r5 = vRandom2.y, r6 = vRandom2.z;
+  float width = vCrystal.x, high = vCrystal.y, l = vCrystal.z, k = vCrystal.w;
+  bool back = l < 2.0;
+  vec2 q = vAt, normals[SIDES];
+  float distances[SIDES], outside = -9.0;
+  sides(vCrystal.xy, r2, r3, r4, r5, r6, normals, distances);
+  for (int i = 0; i < SIDES; i++) outside = max(outside, dot(q, normals[i]) - distances[i]);
+
+  // Its planes, each catching the light its own way.
+  float ridge = q.x - (r5 - 0.5) * width * 0.9 - q.y * (r2 - 0.5) * 0.5;
+  float bevel = dot(q, normalize(vec2(0.9 * (r6 - 0.5), 1.0))) - high * (0.3 + 0.3 * r1);
+  float bevel2 = dot(q, normalize(vec2(1.0, -0.7))) - width * (0.35 + 0.3 * r3);
+  float plane = k * 8.0 + step(0.0, ridge) + 2.0 * step(0.0, bevel) + 4.0 * step(0.0, bevel2);
+  float f1 = random(plane, 400.0 + l), f2 = random(plane, 410.0 + l), own = k + l * 40.0;
+  float slope = dot(q, vec2(cos(f1 * TAU), sin(f1 * TAU))) / (width + high);
+  // Bent light inside: hard-edged streaks along the crystal.
+  float streak = noise(vec3(q.x * 20.0 + f1 * 30.0 + q.y * 7.0, q.y * 6.0 + f2 * 20.0, own), vec3(4096));
+  float fine = noise(vec3(q.x * 44.0 - q.y * 16.0 + f2 * 40.0, q.y * 13.0 + 30.0, own), vec3(4096));
+  float bent = smoothstep(0.42, 0.6, streak) * 0.6 + smoothstep(0.5, 0.62, fine) * 0.3;
+  float inner = (r6 * 0.55 + 0.25) * (back ? 0.55 : l > 5.0 ? 0.8 : 1.0) * (0.45 + f2 * 1.1);
+  vec2 e = clamp(inner * vec2(0.55, 1.45) + slope * 0.9 + bent * 0.42 - 0.21, 0.0, 1.25);
+  // Rime creeping in from its edges and tip, with a fine grain.
+  float grain = fbm(vec3(q * 34.0 + f2 * 9.0, own), vec3(4096)), patches = noise(vec3(q * 9.0 + 20.0, own + 7.0), vec3(4096));
+  float rim = smoothstep(-0.05, 0.0, outside) * 0.75 + smoothstep(0.25, 1.0, q.y / high) * 0.5 + smoothstep(0.62, 0.85, patches) * 0.4;
+  float rime = clamp(rim * smoothstep(0.28, 0.62, grain + rim * 0.16), 0.0, 1.0) * (back ? 0.35 : 0.68);
+  vec3 frost = mix(vec3(0.66, 0.86, 0.97), vec3(0.97, 0.995, 1.0), grain * 1.2);
+  float edge = smoothstep(-0.013, -0.002, outside) * (0.25 + 0.75 * smoothstep(0.4, 0.7, streak));
+  float ridges = max(smoothstep(0.006, 0.0, abs(ridge)), max(smoothstep(0.005, 0.0, abs(bevel)), smoothstep(0.005, 0.0, abs(bevel2)) * 0.6));
+  vec3 line = vec3(0.55, 0.85, 1.0) * (edge * 0.5 + ridges * 0.3);
+
+  float shown = smoothstep(0.004, -0.004, outside);
+  dimmest = vec4(min(mix(ice(e.x), frost, rime) + line * (0.35 + e.x), 1.0), 1.0) * shown * 0.96;
+  brightest = vec4(min(mix(ice(e.y), frost, rime) + line * (0.35 + e.y), 1.0), 1.0) * shown * 0.96;
+  // The front one's only: when a sheen comes cannot be mixed.
+  glints = vec4(smoothstep(0.62, 1.0, f1), fract(f2 + slope * 5.0 / TAU), streak, 1.0) * step(0.5, shown);
+}
+`
+
+const cold = /* glsl */ `
+uniform sampler2D uDimmest, uBrightest, uGlints;
+
+vec4 look(float u, float v) {
+  // Light wandering along the outline.
+  float light = noise(vec3(u, uTime * 2.0, 4.0), vec3(8, 2, 8));
+  // The navy of the gaps, solid from the boundary, and a cold haze past it.
+  float gap = smoothstep(0.0, 0.05, 0.62 + 0.16 * jagged(u * 2.0, 3.0, 5.0) - v) * 0.94;
+  float haze = exp(-pow((v - 0.45) * 3.4, 2.0)) * (1.0 - smoothstep(0.8, 1.0, v)) * (0.35 + 0.5 * light);
+  vec4 o = vec4(0.012, 0.055, 0.13, 1.0) * gap + vec4(0.35, 0.68, 0.92, 0.6) * haze * (1.0 - gap);
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  vec4 crystals = mix(texelFetch(uDimmest, pixel, 0), texelFetch(uBrightest, pixel, 0), light);
+  // Sheen sliding from plane to plane, and quick glints over some.
+  vec4 glint = texelFetch(uGlints, pixel, 0);
+  float sheen = glint.x * smoothstep(-0.2, 0.9, sin(TAU * (uTime + glint.y))) * 0.62;
+  crystals.rgb = mix(crystals.rgb, vec3(0.62, 0.78, 0.9) * (0.55 + 0.6 * glint.z) * crystals.a, sheen);
+  crystals.rgb += vec3(0.36, 0.48, 0.54) * pow(max(0.0, sin(TAU * (uTime * 2.0 + glint.y))), 20.0) * step(0.27, glint.x);
+  o = crystals + o * (1.0 - crystals.a);
+  // Rime at their foot, along the boundary.
+  float grain = fbm(vec3(u * 24.0, v * 24.0, 3.0), vec3(192, 4096, 4096));
+  float foot = smoothstep(0.02, -0.02, v - uStart - 0.05 - 0.07 * jagged(u * 4.0, 6.0, 21.0) + (grain - 0.5) * 0.06) * 0.85;
+  o = vec4(mix(vec3(0.5, 0.76, 0.93), vec3(0.97, 0.995, 1.0), smoothstep(0.3, 0.65, grain)), 1.0) * foot + o * (1.0 - foot);
+  // Sparks.
+  for (int k = 0; k < 2; k++) {
+    float n = 2.0 + float(k), i = floor(u * n), r = random(i, 200.0 + float(k)), r2 = random(i, 210.0 + float(k));
+    vec2 d = abs(vec2((u * n - i - 0.3 - 0.4 * r) / n, v - 0.25 - 0.45 * r2));
+    float star = exp(-d.x * 70.0 - d.y * 200.0) + exp(-d.y * 70.0 - d.x * 200.0) + exp(-dot(d, d) * 2500.0);
+    o += vec4(0.85, 0.97, 1.0, 1.0) * star * pow(max(0.0, sin(TAU * (uTime * 2.0 + r))), 24.0);
+  }
+  // Mist, and falling snow.
+  float mist = smoothstep(0.42, 0.8, fbm(vec3(u * 2.0, v * 3.0 - uTime * 2.0, uTime * 2.0), vec3(16, 2, 2))) * band(v, 0.02, 0.35, 0.55, 0.98) * 0.2;
+  o = vec4(0.86, 0.95, 1.0, 1.0) * mist + o * (1.0 - mist);
+  return o + vec4(0.88, 0.97, 1.0, 1.0) * (motes(u, v, 2.0, 50.0, 2.0, 0.011) + motes(u, v, 3.0, 57.0, 1.0, 0.008));
+}
+`
+
 const lightning = /* glsl */ `
 const float TICKS = 150.0;
 
@@ -101,18 +272,7 @@ vec2 strike(float tick, float seed) {
   return vec2(tick, 0.0);
 }
 
-// A jagged line around 0.
-float jagged(float u, float shape, float seed) {
-  float sum = 0.0, a = 0.5, f = 1.0;
-  for (int i = 0; i < 5; i++) {
-    float x = u * f, cell = floor(x), s = shape * 31.0 + seed + float(i);
-    sum += a * (mix(random(mod(cell, PERIOD * f), s), random(mod(cell + 1.0, PERIOD * f), s), x - cell) - 0.5);
-    a *= 0.55;
-    f *= 2.0;
-  }
-  return sum;
-}
-
+${jagged}
 vec4 look(float u, float v) {
   float tick = floor(uTime * TICKS);
   vec2 first = strike(tick, 300.0);
@@ -241,6 +401,8 @@ vec4 look(float u, float v) {
 `
 
 const main = /* glsl */ `
+out vec4 finalColor;
+
 void main() {
   vec2 at = gl_FragCoord.xy / uSize;
   vec4 c = clamp(look(at.x * PERIOD, mix(uStart, 1.0, at.y)), 0.0, 1.0);
@@ -248,12 +410,26 @@ void main() {
 }
 `
 
+/** What stands still in a look: `count` quads, blended in order into the textures `STILLS`. */
+export interface Still {
+  vertex: string
+  fragment: string
+  count: number
+}
+/** 14 for each unit along, over the seven layers, and four more in each for the ends. */
+const coldStill: Still = { vertex: common + crystal + crystalVertex, fragment: common + crystal + crystalFragment, count: 17.5 * PERIOD + 7 * 4 }
+
+/** The textures a look's still part is drawn into, by the uniforms it reads them from, in the order of its outputs. */
+export const STILLS = ['uDimmest', 'uBrightest', 'uGlints']
+
 /**
  * Each look's fragment shader, and `start`, the v that lies on the marker's true boundary: where the look is solid. The
- * fainter part inside it is left out, so players see where the area ends.
+ * fainter part inside it is left out, so players see where the area ends. `still`, if any, is drawn once, before the
+ * first frame, into the textures `STILLS` that the look then reads.
  */
 export const LIVE_LOOKS = {
   fire: { start: 0.14, fragment: common + fire + main },
+  cold: { start: 0.15, still: coldStill, fragment: common + jagged + cold + main },
   lightning: { start: 0.28, fragment: common + lightning + main },
   acid: { start: 0.24, fragment: common + acid + main },
   necrotic: { start: 0.24, fragment: common + necrotic + main },
