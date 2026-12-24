@@ -6,11 +6,13 @@ So every UI test asserts the **looks** of what it changes, as well as its behavi
 
 ## Running
 
-- `npm run test:e2e:hidden -- e2e/<name>.spec.ts` runs the named specs on a hidden 1920×1080 X screen, so the DM's
-  own windows keep their focus. Write tests that fit that screen: a DM's laptop is no bigger.
+- `npm run test:e2e:hidden -- e2e/<name>.spec.ts` runs the named specs on a hidden screen, so the DM's own windows
+  keep their focus. It works on Linux (a 1920×1080 Xvfb screen; needs `xvfb` and `openbox`) and on Windows (a separate
+  desktop as big as the real one; needs nothing extra). Write tests that fit 1920×1080: a DM's laptop is no bigger.
 - `npm run test:e2e:parallel` runs the whole suite as 6 shards at once, each on its own hidden screen (about 2½
-  minutes; `E2E_SHARDS=<n>` to change the count). Run it after merging into an integration branch and before marking
-  a PR ready. While working, run the specs you touched and the ones covering the same screens with `test:e2e:hidden`.
+  minutes; `E2E_SHARDS=<n>` to change the count). Each shard's own output is in
+  `test-results/shard-<n>.log`. Run it after merging into an integration branch and before marking a PR ready. While
+  working, run the specs you touched and the ones covering the same screens with `test:e2e:hidden`.
 - Within one screen, specs run one at a time (`workers: 1`): each launches the app, and two apps on one screen take
   each other's focus.
 - `E2E_SHOTS=<folder>` makes specs that support it save screenshots there:
@@ -47,5 +49,7 @@ Any other failure is real.
 - `playerScreen.spec.ts`: "the DM can show and hide the Player Screen…"
 - `notePins.spec.ts`: dragging tree items onto the Map, about 1 run in 5
 - `fogEdge.spec.ts`: one failure seen at line 193
+- `fogEdge.spec.ts`: "Curling mist moves on the Player Screen…", on a hidden Windows desktop, about 2 runs in 5
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", under the load of a parallel run
 - `arrowKeys.spec.ts`: "in the Player Viewport tool the arrow keys nudge…", under the load of a parallel run
+- `ruler.spec.ts`: "reads on a light Map…" runs past its 60 s under the load of a parallel run on Windows (13 s alone)

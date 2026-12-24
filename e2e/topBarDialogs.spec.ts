@@ -1,4 +1,4 @@
-import { chmodSync } from 'node:fs'
+import { renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
@@ -41,16 +41,18 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     // A save error shows as a toast and a warning dot on the File button.
     const dot = dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'File', exact: true }).locator('.warning-dot')
     await expect(dot).toHaveCount(0)
-    // The unsaved-Projects folder made read-only, the next autosave fails.
+    // With a file in place of the unsaved-Projects folder, the next autosave fails (Windows has no read-only folders).
     const unsaved = join(await app.evaluate(({ app }) => app.getPath('userData')), 'unsaved')
-    chmodSync(unsaved, 0o500)
+    renameSync(unsaved, `${unsaved}-aside`)
+    writeFileSync(unsaved, '')
     try {
       await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } }))
       await expect(dm).toHaveTitle(/^Dialog test — Autosave failed/)
       await expect(dm.getByRole('alert')).toContainText('Autosave failed')
       await expect(dot).toHaveCount(1)
     } finally {
-      chmodSync(unsaved, 0o700)
+      rmSync(unsaved)
+      renameSync(`${unsaved}-aside`, unsaved)
     }
   }))
 
@@ -71,6 +73,8 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await expect(settings.getByLabel('Diagonal', { exact: true })).toBeVisible()
     await expect(settings.getByText(/^≈ \d+ PPI · \d+ × \d+ of the Map's \d+ × \d+ Squares$/)).toBeVisible()
 
+    // With a second monitor the app picks that as the Player Display.
+    await settings.getByLabel('Player Display').selectOption('')
     // Windowed, the typed resolution is Table Scale's only source, and there is nothing detected to go back to.
     // With nothing typed it keeps the resolution last detected, and says so rather than passing it off as typed.
     await expect(settings.getByRole('button', { name: 'Use detected' })).toBeDisabled()
