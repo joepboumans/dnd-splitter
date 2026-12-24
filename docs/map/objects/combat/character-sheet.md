@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 3353784
+status: verified: 2026-12-24 bfeba44
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -24,10 +24,15 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 
 - `CharacterSheet`: `data` (header, abilities, skills, attacks, features, feats, limited features, action lines, spells), `sheetVersion`,
   `unreadFields`, `pdfPath`, `importedAt`. `null` in it means blank or unread, but
-  `data.actionLines` is null only on a sheet imported before the app read action lines (#435).
+  `data.actionLines` and a spell's `key` are null only on a sheet imported before the app read them (#435, #436).
+- `SheetSpell`: name, level, `key` (its stable name) and, in the sheet's words, casting time, range, save, duration and
+  description (`readDetails`). A spell that is only in the sheet's memory has a key and no details.
 - `combatOptions`: the Combat options, worked out from the sheet each time and never stored: slots, then `parts`. A
   limited-use feature goes with the attacks and action lines of its name, else the action lines of the same `sources`,
-  else under Other features (`linesOf`). `chargesLine` words its Charges. `needsReimport` asks the DM for a Re-import.
+  else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `chargesLine` words its
+  Charges. `needsReimport` asks the DM for a Re-import.
+- The spells in `parts`: those in `known`, by level, under each casting time (`castingTimes`); one of a minute or longer is
+  left out, one without a known casting time is counted in `untimedSpells`, never guessed.
 - `readActions`, `readSources`: the action lines, and what a tooltip says a row "was gained from".
 - Command `importCharacterSheet` (`pcId`, or null for a new PC named by `characterName`): replaces the sheet, one undo step.
   A PC made this way joins a running [Combat](combat-and-combatant.md), as Add PC does (`addPc`), and App puts the cursor
@@ -39,10 +44,11 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:142`, `:145`, `:151`, `:156`, `:164`; `src/core/combatOptions.ts:40`, `:64`, `:75`; `src/core/types.ts:155`;
+Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:175`, `:183`; `src/core/combatOptions.ts:50`, `:102`, `:109`,
+`:124`, `:129`, `:141`; `src/core/types.ts:155`;
 `src/core/session/combat.ts:274`, `:713`; `src/core/session/index.ts:593`; `src/main/characterSheetFiles.ts:14`, `:36`,
-`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:46`, `:78`;
-`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:497`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
+`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:50`, `:82`, `:147`;
+`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:498`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
 
 ## Connected to
 
@@ -58,8 +64,9 @@ Citations: `src/core/characterSheet.ts:142`, `:145`, `:151`, `:156`, `:164`; `sr
   `characterSheetSpells.ts` and `pdfFields.ts`, `CharacterSheetView.tsx` and `styles.css` in
   `src/renderer/src/dm/`.
 - **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
-  (which draws them first in the Detail window), `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
-- **Hits, what both are drawn with:** `attackLine` in `src/core/characterSheet.ts`, `ordinal` and `Section` in
+  (which draws them first in the Detail window), `CombatSpells.tsx` (a spell's button and its details),
+  `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
+- **Hits, what both are drawn with:** `attackLine` and `byLevel` in `src/core/characterSheet.ts`, `levelLabel` and `Section` in
   `src/renderer/src/dm/characterSheetParts.tsx`.
 - **Hits, how it is imported:** `importCharacterSheet` in `src/core/types.ts` (with `MAIN_ONLY_COMMANDS`),
   `COMMAND_TRAITS` and `load` in `src/core/session/index.ts`, `Pc` in `src/core/session/state.ts`,
