@@ -30,18 +30,19 @@ export async function withApp(body: (app: ElectronApplication, dm: Page) => Prom
 
 /**
  * The display the app's windows open on. Normally the same backend as `npm start` (ADR 0007): Wayland on WSL,
- * XWayland on native Linux Wayland desktops. With `E2E_HIDDEN=1` (`npm run test:e2e:hidden`, run inside
- * `xvfb-run`) they open on Xvfb's invisible X screen instead, so the tests never take the desktop's focus or
- * cursor. Wayland is cut off there so Electron can't reach the real desktop. Either way, WSL draws on the GPU.
+ * XWayland on native Linux Wayland desktops. With `E2E_HIDDEN=1` (`npm run test:e2e:hidden`) the
+ * tests never take the desktop's focus or cursor. On Linux they then run inside `xvfb-run` and the windows open on its
+ * invisible X screen; Wayland is cut off there so Electron can't reach the real desktop. On Windows the tests already
+ * run on a hidden desktop, which the app inherits. Either way, WSL draws on the GPU.
  */
 function displayForTests(): { env: Record<string, string>; args: string[] } {
   const gpu = currentGpuSetup()
   const env = { ...process.env, ...gpu.env } as Record<string, string>
-  if (process.env.E2E_HIDDEN !== '1') {
+  if (process.env.E2E_HIDDEN !== '1' || process.platform === 'win32') {
     const display = currentElectronDisplaySetup()
     return { env: { ...env, ...display.env }, args: [...display.args, ...gpu.args] }
   }
-  if (process.platform !== 'linux' || !env.DISPLAY) throw new Error('E2E_HIDDEN=1 needs Linux and an X server: run it inside xvfb-run')
+  if (process.platform !== 'linux' || !env.DISPLAY) throw new Error('E2E_HIDDEN=1 needs an X server: use npm run test:e2e:hidden')
   delete env.WAYLAND_DISPLAY
   env.XDG_SESSION_TYPE = 'x11'
   return { env, args: ['--ozone-platform=x11', ...gpu.args] }

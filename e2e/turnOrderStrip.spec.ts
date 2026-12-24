@@ -201,6 +201,14 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     if (process.env.STRIP_SCREENSHOT) await player.screenshot({ path: process.env.STRIP_SCREENSHOT })
     const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     const boxes = await Promise.all((await cards.all()).map(box))
+    // Windowed, the Player Display is centred in the window, so its left edge is the window's only when their shapes
+    // match (a Windows title bar takes some of the height). What is past that edge is cut off.
+    const edge = await player.evaluate(() => {
+      const { widthPx, heightPx } = window.__playerModel!.display
+      return (innerWidth - widthPx * Math.min(innerWidth / widthPx, innerHeight / heightPx)) / 2
+    })
+    await expect(player.locator('.turn-order-strip')).toHaveCSS('overflow', 'hidden')
+    expect((await box(player.locator('.turn-order-strip'))).x).toBeCloseTo(edge, 0)
     // Every card is the same size. On the left edge a card's depth runs across the screen, its width along the edge.
     for (const b of boxes) {
       expect(b.width).toBeCloseTo(boxes[0].width, 0)
@@ -210,10 +218,10 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     // The active card shows in full; every other card sits half off the screen.
     boxes.forEach((b, i) => {
       if (i === 8) {
-        expect(b.x).toBeGreaterThanOrEqual(-1)
-        expect(b.x + b.width).toBeCloseTo(depth, 0)
+        expect(b.x).toBeGreaterThanOrEqual(edge - 1)
+        expect(b.x + b.width).toBeCloseTo(edge + depth, 0)
       } else {
-        expect(b.x).toBeCloseTo(-depth / 2, 0)
+        expect(b.x).toBeCloseTo(edge - depth / 2, 0)
       }
     })
     // In turn order along the edge, overlapping by more than the usual 10% so the whole hand stays on the screen.
