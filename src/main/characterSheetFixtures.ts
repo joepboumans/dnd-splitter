@@ -328,6 +328,35 @@ export const BARD: SheetPdfOptions = {
   },
 }
 
+/** How the sheet's memory writes a class that gives spell slots; `table` is for one with a slot table of its own. */
+const caster = (name: string, level: number, factor: string, table = 'false') =>
+  `${name.toLowerCase()}:{name:"${name}", shortname:"${name}", level:${level}, typeSp:"known", ability:6, known:{cantrips:[2], spells:[2]}, factor:${factor}, spellsTable:${table}, selectCa:[], selectSp:[]}`
+
+/** What changes Brannor into Ysolde Fenn, an invented caster of these classes, whose race gives a spell too. */
+const casterOf = (classAndLevels: string, level: number, classes: string[]): SheetPdfOptions => ({
+  omit: [/^P\d+\.SS/, /^(Bonus )?Action \d/, /^Reaction \d/, /^SpellSlots/],
+  fields: {
+    'PC Name': 'Ysolde Fenn',
+    'Class and Levels': classAndLevels,
+    'Character Level': String(level),
+    'Action 1': 'Fey Presence',
+    'Bonus Action 1': '',
+    'Reaction 1': '',
+    'Limited Feature 1': 'Fey Presence',
+    'Limited Feature Max Usages 1': '1',
+    'Limited Feature Recovery 1': 'SR',
+    'SpellSlots.CheckboxesSet.lvl1': '0',
+    'SpellSlots.CheckboxesSet.lvl2': '2',
+    'CurrentSpells.Stringified': stringifiedSpells(`{${[...classes, 'tiefling:{name:"Tiefling", typeSp:"race", ability:6, selectBo:["hellish rebuke"]}'].join(', ')}}`),
+  },
+})
+export const WARLOCK = casterOf('Warlock 3', 3, [caster('Warlock', 3, '[1, "warlock"]')])
+/** The fighter gives no slots, so the sheet's memory does not have it. */
+export const FIGHTER_WARLOCK = casterOf('Fighter 2, Warlock 3', 5, [caster('Warlock', 3, '[1, "warlock"]')])
+export const WARLOCK_SORCERER = casterOf('Warlock 3, Sorcerer 1', 4, [caster('Warlock', 3, '[1, "warlock"]'), caster('Sorcerer', 1, '[1, "default"]')])
+/** Its other class has a slot table of its own, as an added class can. */
+export const WARLOCK_OWN_TABLE = casterOf('Warlock 3, Runecaller 1', 4, [caster('Warlock', 3, '[1, "warlock"]'), caster('Runecaller', 1, '[1, "runecaller"]', '[[0], [2]]')])
+
 /** The bytes of an MPMB-like sheet: Brannor Vale's, unless the options say otherwise. */
 export async function characterSheetPdf({ fields = {}, omit = [], tooltips = {}, info = SHEET_INFO }: SheetPdfOptions = {}): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()

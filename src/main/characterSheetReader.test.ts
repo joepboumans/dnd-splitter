@@ -1,6 +1,6 @@
 import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, type PDFObject } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { characterSheetPdf, spellRows, stringifiedSpells } from './characterSheetFixtures'
+import { characterSheetPdf, FIGHTER_WARLOCK, spellRows, stringifiedSpells, WARLOCK, WARLOCK_OWN_TABLE, WARLOCK_SORCERER, type SheetPdfOptions } from './characterSheetFixtures'
 import { CharacterSheetError, readCharacterSheet } from './characterSheetReader'
 
 describe('readCharacterSheet: the header', () => {
@@ -263,6 +263,29 @@ describe('readCharacterSheet: spell slots', () => {
     const { data, unreadFields } = await readCharacterSheet(await characterSheetPdf({ omit: [/^SpellSlots/] }))
     expect(data.spells.slots).toEqual([])
     expect(unreadFields).toEqual(['SpellSlots.CheckboxesSet.lvlN'])
+  })
+})
+
+describe('readCharacterSheet: whether spell slots come back on a short rest (#439)', () => {
+  const back = async (options: SheetPdfOptions) => (await readCharacterSheet(await characterSheetPdf(options))).data.spells.slotsBackOnShortRest
+  const memory = (source: string): SheetPdfOptions => ({ ...WARLOCK, fields: { ...WARLOCK.fields, 'CurrentSpells.Stringified': source } })
+
+  it('they do for a warlock, also with a class that gives none', async () => {
+    expect(await back(WARLOCK)).toBe(true)
+    expect(await back(FIGHTER_WARLOCK)).toBe(true)
+  })
+
+  it('they do not when another class gives slots too, from the usual slot table or its own', async () => {
+    expect(await back(WARLOCK_SORCERER)).toBeUndefined()
+    expect(await back(WARLOCK_OWN_TABLE)).toBeUndefined()
+  })
+
+  it('they do not for a sheet without a warlock, or one whose memory does not say', async () => {
+    expect(await back({})).toBeUndefined()
+    expect(await back(memory('nonsense'))).toBeUndefined()
+    expect(await back(memory(stringifiedSpells('{warlock:{name:"Warlock", level:3}}')))).toBeUndefined()
+    // A class with a factor that can not be read may give slots.
+    expect(await back(memory(stringifiedSpells('{warlock:{factor:[1, "warlock"]}, odd:{factor:"some"}}')))).toBeUndefined()
   })
 })
 

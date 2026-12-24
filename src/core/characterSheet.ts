@@ -111,6 +111,8 @@ export interface KnownSheetSpell extends SheetSpell {
 
 export interface SheetSpells {
   slots: SheetSpellSlots[]
+  /** Set when warlock is the only class that gives slots, so they come back on a short rest (#439). Not on a sheet imported before the app read this. */
+  slotsBackOnShortRest?: true
   /** What the PC always has: cantrips, always-prepared, race, feat and item spells, and all a caster who does not prepare knows. */
   known: KnownSheetSpell[]
   /** What a prepared caster picks from, up to the level they can prepare: the class list, or the spellbook. No cantrips. The sheet does not say which are prepared today. */
@@ -230,6 +232,7 @@ export function storedCharacterSheet(stored: unknown): CharacterSheet | null {
       actionLines: actionLines === undefined || actionLines === null ? null : { actions: actionRows(lines.actions), bonusActions: actionRows(lines.bonusActions), reactions: actionRows(lines.reactions) },
       spells: {
         slots: rows(s.slots, ({ level, total }) => isNumber(level) && isNumber(total) && { level, total }),
+        ...(s.slotsBackOnShortRest === true && { slotsBackOnShortRest: true }),
         known: rows(s.known, (k) => named(k, (name) => ({ ...spell(name, k), group: SPELL_GROUPS.find((g) => g === k.group) ?? 'known' }))),
         canPrepare: rows(s.canPrepare, (p) => named(p, (name) => spell(name, p))),
       },

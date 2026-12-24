@@ -1,6 +1,6 @@
 // Combat (ADR-0013, ADR-0034): Session hands these Commands here, with its context.
 import { characterName } from '../characterSheet'
-import { setTracking, trackingAfterImport, withChargesSpent, withPrepared } from '../sheetTracking'
+import { setTracking, trackingAfterImport, withChargesSpent, withPrepared, withRest } from '../sheetTracking'
 import {
   activeCombatant,
   applyHpChange,
@@ -80,6 +80,8 @@ export type CombatCommand = Extract<
       | 'importCharacterSheet'
       | 'setSpellPrepared'
       | 'setChargesSpent'
+      | 'restPc'
+      | 'restAllPcs'
       | 'removePc'
       | 'setReactionUsed'
       | 'setLegendaryActionsUsed'
@@ -290,6 +292,18 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
       const pc = pcById(ctx, command.pcId)
       if (!pc.sheet) throw new Error(`${pc.name} has no Character Sheet`)
       setTracking(pc, withChargesSpent(pc.sheet.data, pc.tracking, command.of, command.spent))
+      return {}
+    }
+    case 'restPc': {
+      const pc = pcById(ctx, command.pcId)
+      if (!pc.sheet) throw new Error(`${pc.name} has no Character Sheet`)
+      setTracking(pc, withRest(pc.sheet.data, pc.tracking, command.rest))
+      return {}
+    }
+    case 'restAllPcs': {
+      if (ctx.prep().combat) throw new Error('All PCs can not rest at once during Combat')
+      if (!ctx.prep().pcs.some((pc) => pc.sheet)) throw new Error('No PC has a Character Sheet')
+      for (const pc of ctx.prep().pcs) if (pc.sheet) setTracking(pc, withRest(pc.sheet.data, pc.tracking, command.rest))
       return {}
     }
     case 'renamePc':
