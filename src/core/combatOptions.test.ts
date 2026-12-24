@@ -221,6 +221,11 @@ describe('the spells among the Combat options', () => {
       expect(spellParts({ ...spells([known]), limitedFeatures: [feature(name)] })).toEqual([['Actions', [[1, `${known.name} + ${name}`]]]])
     })
 
+    it('goes with the race\'s, feat\'s or item\'s spell when the class gives it too', () => {
+      const data = { ...spells([spell('Spark'), spell('Spark', { group: 'race', description: 'At 2nd level' })]), limitedFeatures: [feature('Spark (4d6)')] }
+      expect(spellParts(data)).toEqual([['Actions', [[1, 'Spark', 'Spark + Spark (4d6)']]]])
+    })
+
     it('goes with a spell under both its casting times', () => {
       const [first, second] = combatOptions(sheet({ ...spells([spell('Spark', { time: '1a/bns' })]), limitedFeatures: [feature('Spark')] }))!.parts
       expect(first.spells[0].spells[0].charges).toEqual([{ feature: 'Spark', sameName: true, max: '2', recovery: 'short rest' }])

@@ -128,7 +128,10 @@ function readRows(reader: FieldReader): SpellRow[] {
   const rows: SpellRow[] = []
   let level: number | null = null
   let underPrepare = false
-  for (const { field } of fields) {
+  let lastPage: number | null = null
+  for (const { field, page } of fields) {
+    if (page !== lastPage && field.includes('.SSfront.')) level = levelAtTop(reader, field)
+    lastPage = page
     const noteField = field.replace('.name.', '.remember.')
     const hasNote = reader.has(noteField)
     // `<spell key>##<mark>##<source key>`, or a word for a row that is no spell.
@@ -142,6 +145,19 @@ function readRows(reader: FieldReader): SpellRow[] {
     rows.push({ name, key: key || keyOf(name), level, details: readDetails(reader, field), source: source || null, mark: MARKS.get(mark) ?? 'other', printed: true, underPrepare })
   }
   return rows
+}
+
+/**
+ * The level of the first spells on the front spell page. The sheet draws a divider at the very top without a row for it, so
+ * its level is only in the divider's own text: "Cantrips (0 Level)", "1st Level". Null when that divider is further down.
+ */
+function levelAtTop(reader: FieldReader, nameField: string): number | null {
+  const page = nameField.slice(0, nameField.indexOf('spells.name.'))
+  const inRows = reader.names().some((name) => name.startsWith(`${page}spells.remember.`) && /^setdivider##\d+##0$/.test(reader.text(name) ?? ''))
+  const divider = `${page}spellsdiv.Text.0`
+  if (inRows || !reader.has(divider)) return null
+  const text = reader.text(divider) ?? ''
+  return /^Cantrips\b/i.test(text) ? 0 : Number(/^([1-9])(?:st|nd|rd|th) Level$/i.exec(text)?.[1]) || null
 }
 
 function readDetails(reader: FieldReader, nameField: string): SpellDetails {

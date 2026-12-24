@@ -55,7 +55,7 @@ export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOpt
   const { timed, untimed } = timedSpells(spells.known)
   const placed = limitedFeatures.map((feature) => {
     const place = linesOf(feature, [...attackLines, ...actions, ...bonusActions, ...reactions])
-    return { feature, ...place, spells: place.lines.length ? [] : timed.filter(({ spell, times }) => times.length && isNamedAfter(spell, feature)).map(({ spell }) => spell) }
+    return { feature, ...place, spells: place.lines.length ? [] : ownFirst(timed.filter(({ spell, times }) => times.length && isNamedAfter(spell, feature)).map(({ spell }) => spell)) }
   })
   const options = (lines: SheetAction[]): CombatOption[] =>
     lines.map((line) => ({
@@ -118,6 +118,12 @@ function timedSpells(known: KnownSheetSpell[]): { timed: { spell: KnownSheetSpel
 function distinct(spells: KnownSheetSpell[]): KnownSheetSpell[] {
   const said = (s: SheetSpell) => JSON.stringify([s.key ?? s.name, s.level, s.time, s.range, s.save, s.duration, s.description])
   return spells.filter((spell, i) => spells.findIndex((other) => said(other) === said(spell)) === i)
+}
+
+/** Of spells with one name, those a race, feat or item gives, if any: those are cast with its Charges, a class's with spell slots. */
+function ownFirst(spells: KnownSheetSpell[]): KnownSheetSpell[] {
+  const own = spells.filter(({ group }) => group === 'race' || group === 'feat' || group === 'item')
+  return own.length ? own : spells
 }
 
 /** The sheet may shorten a spell's name; its key is the full one, but can have an ending. */

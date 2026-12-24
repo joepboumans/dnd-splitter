@@ -325,6 +325,49 @@ describe('readCharacterSheet: spells', () => {
     expect(canPrepare).toEqual([])
   })
 
+  // MPMB draws the first divider at the top of a spell page without a row for it; only the divider's own text has its level.
+  it.each([
+    ['Cantrips (0 Level)', 0],
+    ['1st Level', 1],
+    ['Something else', null],
+  ])('reads the level of the first spells of a page from the divider above them: %s', async (divider, level) => {
+    const { known } = await spellsOf({
+      omit: [NO_ROWS, 'CurrentSpells.Stringified'],
+      fields: {
+        ...spellRows('P4.SSfront', [
+          ['SPELL', 'setcaptions##'],
+          ['Spark', 'spark####sorcerer'],
+          ['', 'setdivider##3##1'],
+          ['Storm', 'storm####sorcerer'],
+        ]),
+        'P4.SSfront.spellsdiv.Text.0': divider,
+        'P4.SSfront.spellsdiv.Text.1': '3rd Level',
+      },
+    })
+    expect(known).toMatchObject([
+      { name: 'Spark', level },
+      { name: 'Storm', level: 3 },
+    ])
+  })
+
+  it('does not take a divider further down for one at the top of the page', async () => {
+    const { known } = await spellsOf({
+      omit: [NO_ROWS, 'CurrentSpells.Stringified'],
+      fields: {
+        ...spellRows('P4.SSfront', [
+          ['Spark', 'spark####sorcerer'],
+          ['', 'setdivider##3##0'],
+          ['Storm', 'storm####sorcerer'],
+        ]),
+        'P4.SSfront.spellsdiv.Text.0': '3rd Level',
+      },
+    })
+    expect(known).toMatchObject([
+      { name: 'Spark', level: null },
+      { name: 'Storm', level: 3 },
+    ])
+  })
+
   it('lets a wizard prepare from the spellbook, extra spells included', async () => {
     const { known, canPrepare } = await spellsOf({
       omit: [NO_ROWS],
