@@ -1,6 +1,7 @@
 // Marker Textures (#285): which one an Effect Marker's outline has, the built-in ones and the colours the DM gives them
 // (#451), and the PNG sprite sheets uploaded as one (#286). Pure.
 import { damageColour, defaultSpellTexture, type DamageType } from './areaEffects'
+import { isHexColour } from './colour'
 import { contentId } from './contentId'
 import { readImageInfo } from './imageInfo'
 import type { EffectMarkerView } from './types'
@@ -45,16 +46,21 @@ export interface MarkerTextureUpload {
 /** A Marker Texture on its way into the Library or a Session. */
 export type NewMarkerTexture = BuiltInMarkerTexture | MarkerTextureUpload
 
+/** Whether this Marker Texture, stored or on its way in, is a built-in one. */
+export const isBuiltIn = <T extends MarkerTexture | NewMarkerTexture>(texture: T | null | undefined): texture is Extract<T, BuiltInMarkerTexture> => !!texture && 'builtIn' in texture
+/** Whether it is an uploaded one. */
+export const isUpload = <T extends MarkerTexture | NewMarkerTexture>(texture: T | null | undefined): texture is Exclude<T, BuiltInMarkerTexture> => !!texture && !('builtIn' in texture)
+
 /** What a chosen Marker Texture is for: a damage type, in place of its default, or a Library Spell. */
 export type MarkerTextureTarget = { damageType: DamageType } | { spellId: string }
 
 /** A chosen Marker Texture with what it is for, as the Library gives them to a Session. */
 export type TargetedMarkerTexture = NewMarkerTexture & { target: MarkerTextureTarget }
 
-/** The Marker Textures there are, of whatever kind `T` a caller keeps them as. */
-export interface MarkerTextures<T> {
-  spells: ReadonlyMap<string, T>
-  damageTypes: ReadonlyMap<DamageType, T>
+/** The Marker Textures the DM chose, by what they are for. */
+export interface MarkerTextures {
+  spells: ReadonlyMap<string, MarkerTexture>
+  damageTypes: ReadonlyMap<DamageType, MarkerTexture>
 }
 
 /** Chosen Marker Textures as the screens' models and the Project file hold them. */
@@ -63,23 +69,28 @@ export interface ChosenMarkerTextures {
   damageTypes: Partial<Record<DamageType, MarkerTexture>>
 }
 
-/** The Marker Texture chosen for an Effect Marker: its Spell's own, else its damage type's, else null. */
-export function textureOf<T>({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures<T>): T | null {
-  return (spellId && spells.get(spellId)) || (damageType && damageTypes.get(damageType)) || null
+/**
+ * The Marker Texture an Effect Marker is drawn with, and what the DM chose it for, null for a default: its Spell's, chosen
+ * or default, else its damage type's, else null for a plain line. The only place that decides this.
+ */
+export function textureOf({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures): { texture: MarkerTexture; chosenFor: MarkerTextureTarget | null } | null {
+  const pick = (chosen: MarkerTexture | undefined, target: MarkerTextureTarget, byDefault: MarkerTexture | null) =>
+    chosen ? { texture: chosen, chosenFor: target } : byDefault && { texture: byDefault, chosenFor: null }
+  return (
+    (spellId ? pick(spells.get(spellId), { spellId }, defaultSpellTexture(spellId)) : null) ??
+    (damageType ? pick(damageTypes.get(damageType), { damageType }, defaultTexture(damageType)) : null)
+  )
 }
 
-/** The Marker Texture an Effect Marker is drawn with: its Spell's, chosen or default, else its damage type's, else null for a plain line. */
-export function drawnTexture({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures<MarkerTexture>): MarkerTexture | null {
-  const ofSpell = spellId && (spells.get(spellId) ?? defaultSpellTexture(spellId))
-  return ofSpell || (damageType && (damageTypes.get(damageType) ?? defaultTexture(damageType))) || null
-}
+/** The Marker Texture an Effect Marker is drawn with; null for a plain line. */
+export const drawnTexture = (marker: Pick<EffectMarkerView, 'spellId' | 'damageType'>, chosen: MarkerTextures): MarkerTexture | null => textureOf(marker, chosen)?.texture ?? null
 
 /**
  * The colour an Effect Marker with this Marker Texture shows in (#453): the texture's picked colour while nobody coloured
  * the marker, else the marker's own. Until #424 stores that nobody did, exactly its default colour counts as not picked.
  */
 export function shownColour({ colour, damageType }: Pick<EffectMarkerView, 'colour' | 'damageType'>, texture: MarkerTexture | null): string {
-  const picked = texture && 'builtIn' in texture ? texture.colour : undefined
+  const picked = isBuiltIn(texture) ? texture.colour : undefined
   return picked && colour === damageColour(damageType) ? picked : colour
 }
 
@@ -133,7 +144,7 @@ export function sheetSize(png: Uint8Array): Size {
 
 /** The Marker Texture as it is stored; throws when it is a built-in one that does not exist, or no usable upload. */
 export function storedMarkerTexture(texture: NewMarkerTexture): MarkerTexture {
-  if (!('builtIn' in texture)) return checkMarkerTexture(texture)
+  if (isUpload(texture)) return checkMarkerTexture(texture)
   const stored = readMarkerTexture(texture)
   if (!stored) throw new Error(`No built-in Marker Texture ${String(texture.builtIn)}`)
   return stored
@@ -170,7 +181,7 @@ export function uploadFromDraft({ png, frames: typed, layout: picked }: SheetDra
  */
 export function readMarkerTexture(value: unknown): MarkerTexture | null {
   const { builtIn, colour, image, frames, layout } = (value ?? {}) as Record<string, unknown>
-  if (isBuiltInTexture(builtIn)) return { builtIn, ...(typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour) ? { colour: colour.toLowerCase() } : {}) }
+  if (isBuiltInTexture(builtIn)) return { builtIn, ...(isHexColour(colour) ? { colour: colour.toLowerCase() } : {}) }
   if (typeof image !== 'string' || !/^marker-texture-[0-9a-f]+-\d+$/.test(image)) return null
   if (!isFrameCount(frames as number)) return null
   if (!isSheetLayout(layout)) return null

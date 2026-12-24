@@ -3,9 +3,9 @@
 import { CanvasSource, Mesh, MeshGeometry, Texture, type Renderer } from 'pixi.js'
 import type { DamageType } from '../../../core/areaEffects'
 import type { EffectMarkerView } from '../../../core/types'
-import { drawnTexture, frameRects, shownColour, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
+import { drawnTexture, frameRects, isBuiltIn, isUpload, shownColour, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
 import { api } from '../api'
-import { liveAspect, liveStrip } from './liveTextures'
+import { liveAspect, liveState, liveStrip } from './liveTextures'
 import { liveBandSquares, markerBand, outwardBand, type Band } from './markerBand'
 
 /** How wide the band of a Marker Texture made of frames is, in Squares; it lies over the outline. */
@@ -15,7 +15,6 @@ const FRAME_MS = 250
 
 /** Which of `count` frames shows now, the same for every marker and preview. */
 export const frameNow = (count: number) => Math.floor(performance.now() / FRAME_MS) % count
-
 
 /** Cuts an upload into its frames; rejects when the PNG cannot be read or does not divide evenly. */
 export async function cutFrames({ png, frames, layout }: MarkerTextureUpload): Promise<HTMLCanvasElement[]> {
@@ -47,12 +46,12 @@ type Frames = Texture[] | 'loading' | 'failed'
 /** By `keyOf` the upload. */
 const uploaded = new Map<string, Frames>()
 const keyOf = ({ image, frames, layout }: UploadedMarkerTexture) => `${image} ${frames} ${layout}`
-let chosen: MarkerTextures<MarkerTexture> = { spells: new Map(), damageTypes: new Map() }
+let chosen: MarkerTextures = { spells: new Map(), damageTypes: new Map() }
 
 /** Sets the Marker Textures the DM chose, from a screen's model, for the markers drawn after; frees the frames of the uploads gone. */
 export function setMarkerTextures({ spells, damageTypes }: ChosenMarkerTextures) {
   chosen = { spells: new Map(Object.entries(spells)), damageTypes: new Map(Object.entries(damageTypes) as [DamageType, MarkerTexture][]) }
-  const used = new Set([...chosen.spells.values(), ...chosen.damageTypes.values()].flatMap((texture) => ('image' in texture ? [keyOf(texture)] : [])))
+  const used = new Set([...chosen.spells.values(), ...chosen.damageTypes.values()].filter(isUpload).map(keyOf))
   for (const [key, frames] of uploaded) {
     if (used.has(key)) continue
     if (Array.isArray(frames)) for (const frame of frames) frame.destroy(true)
@@ -63,15 +62,16 @@ export function setMarkerTextures({ spells, damageTypes }: ChosenMarkerTextures)
 /** The colour a marker's fill, plain line and Origin dot are drawn in, whether or not its Marker Texture is. */
 export const markerColour = (marker: EffectMarkerView): string => shownColour(marker, drawnTexture(marker, chosen))
 
-/** The Marker Texture a marker's outline has: one drawn live, or its frames; null for a plain line. */
+/** The Marker Texture a marker's outline has: one drawn live, or its frames; 'loading' until it can be drawn; null for a plain line, also when it cannot. */
 function outlineOf(marker: EffectMarkerView): { live: BuiltInMarkerTexture } | { frames: Texture[] } | 'loading' | null {
   const texture = drawnTexture(marker, chosen)
   if (!texture) return null
-  if ('image' in texture) {
-    const frames = framesOf(texture)
-    return frames === 'loading' ? frames : frames === 'failed' ? null : { frames }
+  if (isBuiltIn(texture)) {
+    const state = liveState(texture)
+    return state === 'ready' ? { live: texture } : state === 'failed' ? null : state
   }
-  return { live: texture }
+  const frames = framesOf(texture)
+  return frames === 'loading' ? frames : frames === 'failed' ? null : { frames }
 }
 
 /** An upload's frames, read the first time a marker needs them. */
@@ -87,7 +87,7 @@ function framesOf(upload: UploadedMarkerTexture): Frames {
   return 'loading'
 }
 
-/** The band with an Effect Marker's Marker Texture along its outline, animating in place; null without one, 'loading' until an upload is read. */
+/** The band with an Effect Marker's Marker Texture along its outline, animating in place; null without one, 'loading' until an upload is read or a built-in one's shaders are compiled. */
 export function markerTextureBand(marker: EffectMarkerView, pixelsPerSquare: number): Mesh | 'loading' | null {
   const texture = outlineOf(marker)
   if (!texture || texture === 'loading') return texture

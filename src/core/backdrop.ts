@@ -1,10 +1,5 @@
 import type { Calibration, MapPixels } from './types'
 
-/** A Backdrop colour: `#rrggbb`. */
-export function isBackdropColour(colour: unknown): colour is string {
-  return typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour)
-}
-
 /**
  * The Backdrop's default colour for one image: the average colour of the outermost ring of Grid Squares along its
  * edge. Along each edge the ring runs in to the first Grid line at least half a Square in, so a sliver of a Square

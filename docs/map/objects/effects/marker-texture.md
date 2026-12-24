@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 b0d92d8
+status: verified: 2026-12-24 0c07564
 title: Marker Texture
 entity: src/renderer/src/render/markerTextures.ts
 description: "The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded."
@@ -23,12 +23,13 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
 
 ## Shape
 
-- `drawnTexture` is the one place that says which a marker is drawn with: the one chosen for its Spell, else the Spell's
+- `textureOf` is the one place that says which a marker is drawn with: the one chosen for its Spell, else the Spell's
   default (`defaultSpellTexture`: only `srd:darkness` and `srd:fog cloud`), else the one chosen for its damage type, else that
-  one's default (`defaultTexture`, the built-in one with its name), else null for a plain line. `textureOf` gives only
-  the chosen one, which is what a Project carries; defaults are never stored.
-- `SRD_SPELLS` carry their default as `texture`, so the Library copy an edit makes starts with it.
-- A `MarkerTexture` is a choice as stored: a `BuiltInMarkerTexture` (`builtIn`, one of `BUILT_IN_TEXTURES`, and an optional
+  one's default (`defaultTexture`, the built-in one with its name), else null for a plain line. `drawnTexture` gives
+  just that texture. `textureOf` also says what it was `chosenFor`, null for a default: a Project carries only the chosen ones.
+- A default is worked out, not stored, with one exception: `SRD_SPELLS` carry theirs as `texture`, so the Library copy an
+  edit makes starts with it and stores it, as a choice like any other.
+- `isBuiltIn` and `isUpload` tell the two kinds apart. A `MarkerTexture` is a choice as stored: a `BuiltInMarkerTexture` (`builtIn`, one of `BUILT_IN_TEXTURES`, and an optional
   `colour`) or an `UploadedMarkerTexture`. `readMarkerTexture` reads both; `storedMarkerTexture` checks a new one.
 - `shownColour` (#453): a marker in exactly its default colour (`damageColour`) shows in the picked `colour` of its `drawnTexture`, else in
   its own; the stored `colour` never changes. `markerColour` gives it to `drawMarkers` for the fill, plain line and Origin dot,
@@ -42,9 +43,10 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
 - Built in: all ten are drawn live. A damage type without a default has a plain line until the DM chooses one.
 - Live: a shader per look in `LIVE_LOOKS`, repeating every `PERIOD` along and every 6 s. `liveStrip` draws one tile, at
   most 30 times a second and as high as it shows on screen, shared by every marker and preview in its colour at about that
-  size. `repaint` gives it the DM's colour by lightness: dark stays dark, the brightest goes to white (`white`, 0 for darkness).
-  Its `start` puts the look's solid inner edge on the true boundary. Shaders compile in the background the first time a
-  look shows; until then its strip is empty.
+  size. `repaint` gives it the DM's colour by lightness: dark stays dark, the brightest goes to white (`white`, 0 for darkness),
+  and what a look marks `black` (Darkness's core) stays so. Its `start` puts the look's solid inner edge on the true boundary.
+- Shaders compile in the background the first time a look shows. `liveState` says how far that is; a marker has its plain
+  line until 'ready', and for good when they fail or there is no WebGL 2.
 - Cold has a `still` (#450): its crystals and rime are drawn once per strip size, under the dimmest and the brightest
   light; its `look` moves the light between the two and adds glints, mist and snow. The still is in the original colours
   and shared by all: `repaint` comes after it. Each crystal is fitted between the boundary and the outer edge, so neither
@@ -57,26 +59,27 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
 - Growing in is separate and every marker does it: the Session gives a marker `placedAt` when it is placed, never saved
   or undone, and `drawMarkers` draws it at `growthOf` of its size (`grownMarker`).
 - The Animations switch: `animations` in `settings.json`, `dm:set-animations`; to the DM View in `app:status`, to the
-  Table View window as the second value of `model:player`. Off makes no meshes.
+  Table View window as the second value of `model:player`. Off makes no meshes, and the previews show one still picture (`AnimationsContext`).
 
-Citations: `src/core/markerTexture.ts:14`, `:20`, `:26`, `:29`, `:67`, `:72`, `:81`, `:103`, `:135`, `:143`, `:171`; `src/core/areaEffects.ts:192`; `src/core/session/markerTextures.ts:24`;
-`src/core/session/index.ts:316`, `:320`, `:766`; `src/main/libraryStore.ts:76`, `:488`, `:496`, `:643`;
-`src/main/index.ts:541`, `:678`; `src/renderer/src/render/markerBand.ts:20`, `:70`, `:83`;
-`src/renderer/src/render/markerTextures.ts:12`, `:14`, `:64`, `:91`; `src/renderer/src/dm/BuiltInTextureFields.tsx:24`;
-`src/renderer/src/render/liveTextures.ts:37`; `src/renderer/src/render/liveLooks.ts:447`, `:459`; `src/renderer/src/render/markers.ts:13`;
+Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:50`, `:52`, `:76`, `:86`, `:92`, `:114`, `:146`, `:154`, `:182`; `src/core/areaEffects.ts:192`; `src/core/session/markerTextures.ts:24`;
+`src/core/session/index.ts:317`, `:321`, `:767`; `src/main/libraryStore.ts:76`, `:488`, `:496`, `:643`;
+`src/main/index.ts:541`, `:678`; `src/renderer/src/render/markerBand.ts:33`, `:78`, `:91`;
+`src/renderer/src/render/markerTextures.ts:12`, `:14`, `:63`, `:91`; `src/renderer/src/dm/BuiltInTextureFields.tsx:24`;
+`src/renderer/src/render/liveTextures.ts:50`, `:59`; `src/renderer/src/render/liveLooks.ts:474`, `:490`; `src/renderer/src/render/markers.ts:13`; `src/renderer/src/dm/animations.ts:4`;
+`src/renderer/src/dm/TextureSheet.tsx:21`;
 `src/core/effectMarkers.ts:33`, `:43`.
 
 ## Connected to
 
-- **owned-by:** [Effect Marker](effect-marker.md) (its `spellId` and `damageType`); uploads by the [Library](../library/library.md),
-  copied into the [Project file](../project/project-file.md).
+- **owned-by:** the [Library](../library/library.md), which keeps every choice, built-in or uploaded; those its markers use are
+  copied into the [Project file](../project/project-file.md). [Effect Marker](effect-marker.md) picks one by its `spellId` and `damageType`.
 - **joins:** [Spell](../library/spell.md) and [Spell area](spell-area.md), which give the marker those.
 - **looks-like-but-is-not:** the marker's `colour`, which fills it unless `shownColour` gives the texture's; the
   [Fog Edge](../visibility/fog-and-fog-edge.md), which is per Map and waits for Send.
 
 ## If you change this
 
-- **Hits:** both screens through `drawMarkers`, the previews (`MarkerTexturePreview`),
+- **Hits:** both screens through `drawMarkers`, the previews (`MarkerTexturePreview`, uploads smaller than built-in ones),
   `src/renderer/src/render/markerBand.test.ts`,
   `src/core/effectMarkers.test.ts`, `src/core/markerTexture.test.ts`, `src/core/markerTextureSession.test.ts`,
   `src/main/libraryStore.test.ts`, `LibraryTexturesTab.tsx`, `BuiltInTextureFields.tsx`, `SpellEditor.tsx`, `TextureSheet.tsx`,

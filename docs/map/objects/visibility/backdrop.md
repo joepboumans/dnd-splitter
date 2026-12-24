@@ -23,12 +23,12 @@ unset until then. With several Map Pieces, their edge rings average into one col
 ## Shape
 
 - `Backdrop`: `colour` (`#rrggbb`), `custom?: true`.
-- `edgeColour`, `addEdgeSums` / `sumsColour` (several pieces), `isBackdropColour`.
+- `edgeColour`, `addEdgeSums` / `sumsColour` (several pieces); a colour is checked with `isHexColour`.
 - Commands: `setBackdropColour`, `resetBackdropColour` (throws while the image is still loading), `provideMapPixels`
   (in `UNSAVED_COMMANDS`: not saved, no undo).
 
-Citations: `src/core/session/state.ts:93`, `:158`; `src/core/backdrop.ts:4`, `:13`, `:35`, `:65`; `src/core/types.ts:154`,
-`:340`, `:349`; `src/core/session/index.ts:1127`, `:1131`, `:1137`.
+Citations: `src/core/session/state.ts:93`, `:158`; `src/core/colour.ts:2`; `src/core/backdrop.ts:8`, `:30`, `:60`; `src/core/types.ts:154`,
+`:340`, `:349`; `src/core/session/index.ts:1128`, `:1132`, `:1138`.
 
 ## Connected to
 

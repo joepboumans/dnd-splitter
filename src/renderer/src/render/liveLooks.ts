@@ -72,6 +72,9 @@ float motes(float u, float v, float n, float seed, float speed, float size) {
   return sum;
 }
 
+// How much of this spot stays black in a colour of the DM's too, 0 to 1: a look may set it.
+float black = 0.0;
+
 // A colour that only adds light.
 vec4 glow(vec3 c) { return vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }
 `
@@ -121,13 +124,19 @@ void sides(vec2 size, float r2, float r3, float r4, float r5, float r6, out vec2
 }
 `
 
+/** How many crystals each layer has to a unit along: the two at the back first, the small shards last. */
+const CRYSTAL_DENSITIES = [3, 3, 2, 2, 1.5, 2, 4]
+/** How many more each layer has, half of them at each end, for those that reach over the end of the tile. */
+const EXTRA_CRYSTALS = 4
+
 const crystalVertex = /* glsl */ `
 flat out vec3 vRandom, vRandom2;
 flat out vec4 vCrystal; // half its width, its height, its layer, its number
 out vec2 vAt; // from its middle, along its own axes
 
-// Seven layers, with this many crystals to a unit along.
-const float DENSITY[7] = float[7](3.0, 3.0, 2.0, 2.0, 1.5, 2.0, 4.0);
+const int LAYERS = ${CRYSTAL_DENSITIES.length};
+const float DENSITY[LAYERS] = float[LAYERS](${CRYSTAL_DENSITIES.map((n) => n.toFixed(1)).join(', ')});
+const int EXTRA = ${EXTRA_CRYSTALS};
 const float TOP = 0.97;
 
 // How far a shape with these sides reaches in a direction.
@@ -146,11 +155,10 @@ float reach(vec2 normals[SIDES], float distances[SIDES], vec2 to) {
 }
 
 void main() {
-  // Two more at each end of a layer, for those that reach over the end of the tile.
   int layer = 0, index = gl_InstanceID;
-  while (index >= int(PERIOD * DENSITY[layer]) + 4) index -= int(PERIOD * DENSITY[layer++]) + 4;
+  while (index >= int(PERIOD * DENSITY[layer]) + EXTRA) index -= int(PERIOD * DENSITY[layer++]) + EXTRA;
   bool back = layer < 2, shard = layer > 4;
-  float i = float(index - 2), l = float(layer), n = DENSITY[layer], k = mod(i, PERIOD * n);
+  float i = float(index - EXTRA / 2), l = float(layer), n = DENSITY[layer], k = mod(i, PERIOD * n);
   float r1 = random(k, 520.0 + l), r2 = random(k, 310.0 + l), r3 = random(k, 320.0 + l);
   float r4 = random(k, 330.0 + l), r5 = random(k, 340.0 + l), r6 = random(k, 350.0 + l);
   vec2 size = vec2(0.12 + 0.09 * r4, 0.33 + 0.15 * r5) * (back ? 0.85 : layer < 5 ? 1.0 : layer < 6 ? 0.55 : 0.34);
@@ -279,6 +287,12 @@ vec2 strike(float tick, float seed) {
 }
 
 ${jagged}
+// Bends what would pass the boundary, and be cut off there, to run along it instead.
+float above(float y) {
+  float low = uStart + 0.07, over = y - low;
+  return low + 0.5 * (over + sqrt(over * over + 0.003));
+}
+
 vec4 look(float u, float v) {
   float tick = floor(uTime * TICKS);
   vec2 first = strike(tick, 300.0);
@@ -294,6 +308,10 @@ vec4 look(float u, float v) {
     float shape = struck.x, age = struck.y;
     float amp = bolt ? 0.6 : 1.15, jitter = jagged(u * 4.0, tick, fk + 50.0) * 0.035;
     float y = base + jagged(u, shape, fk * 7.0) * amp + jitter, next = base + jagged(mod(u + 0.01, PERIOD), shape, fk * 7.0) * amp + jitter;
+    if (bolt) {
+      y = above(y);
+      next = above(next);
+    }
     float d = abs(v - y) / sqrt(1.0 + pow((next - y) / 0.01, 2.0));
     float shown = bolt ? 1.0 : smoothstep(0.52, 0.6, noise(vec3(u * 1.5, shape, fk + 20.0), vec3(12, 151, 64)));
     float hit = exp(-age * (bolt ? 0.55 : 0.9));
@@ -304,6 +322,10 @@ vec4 look(float u, float v) {
       + vec3(0.2, 0.45, 1.0) * (bolt ? 0.9 : 0.4) * exp(-d * (bolt ? 16.0 : 30.0))
       + vec3(0.06, 0.2, 0.75) * (bolt ? 0.55 : 0.08) * exp(-abs(v - y) * 5.5));
   }
+  // A thin arc along the boundary that is always there, so players see where the area ends; it crackles with the bolt.
+  float past = v - uStart - 0.03 - 0.04 * jagged(u * 4.0, first.x, 90.0);
+  c = max(c, vec3(0.42, 0.7, 1.0) * (0.85 + 0.15 * exp(-first.y * 0.55)) * smoothstep(0.02, 0.0, past));
+  c = max(c, vec3(0.12, 0.36, 1.0) * exp(-max(past, 0.0) * 20.0));
   return glow(c * band(v, 0.0, 0.12, 0.88, 1.0));
 }
 `
@@ -367,7 +389,8 @@ vec4 look(float u, float v) {
 const darkness = /* glsl */ `
 vec4 look(float u, float v) {
   vec4 o = wisps(u, v, vec3(0.0), vec3(0.025, 0.025, 0.04), vec3(0.3, 0.33, 0.48), 0.42, 0.0);
-  float core = band(v, 0.12, 0.34, 0.5, 0.74) * 0.92;
+  black = band(v, 0.12, 0.34, 0.5, 0.74);
+  float core = black * 0.92;
   return vec4(o.rgb * (1.0 - core * 0.55), max(o.a, core));
 }
 `
@@ -400,6 +423,10 @@ vec4 look(float u, float v) {
   float m = fbm(vec3(u * 3.0 + w2 * 2.0, v * 3.0 - uTime * 4.0, uTime * 3.0), vec3(24, 4, 3));
   float a = min(smoothstep(0.2, 0.75, n * 0.75 + m * 0.3) * band(v + w2 * 0.5, 0.0, 0.45, 0.5, 1.0) * 1.15, 0.92);
   vec3 c = mix(vec3(0.03, 0.2, 0.04), vec3(0.35, 0.72, 0.12), smoothstep(0.3, 0.75, n)) + vec3(0.45, 0.5, 0.12) * pow(smoothstep(0.45, 0.85, m), 2.0);
+  // The fog lies thick along the boundary, also where it is thin further out.
+  float thick = smoothstep(0.17 + 0.2 * w2, 0.0, v - uStart);
+  a = max(a, thick * 0.9);
+  c = mix(c, max(c, vec3(0.14, 0.4, 0.07)), thick);
   float specks = motes(u, v, 2.0, 150.0, 1.0, 0.016) * 0.8;
   return vec4(c * a, a) + vec4(vec3(0.5, 1.0, 0.3) * specks, specks);
 }
@@ -426,7 +453,8 @@ out vec4 finalColor;
 vec4 repaint(vec4 c) {
   if (uColour.r < 0.0 || c.a < 0.002) return c;
   float light = dot(min(c.rgb / c.a, 1.0), vec3(0.33, 0.45, 0.22));
-  return vec4(mix(uColour * min(1.0, light / uMid), vec3(1.0), smoothstep(uMid, 1.05, light) * uWhite) * c.a, c.a);
+  float mid = mix(uMid, 0.8, black);
+  return vec4(mix(uColour * min(1.0, light / mid), vec3(1.0), smoothstep(mid, 1.05, light) * uWhite) * c.a, c.a);
 }
 
 void main() {
@@ -443,8 +471,11 @@ export interface Still {
   fragment: string
   count: number
 }
-/** 14 for each unit along, over the seven layers, and four more in each for the ends. */
-const coldStill: Still = { vertex: common + crystal + crystalVertex, fragment: common + crystal + crystalFragment, count: 17.5 * PERIOD + 7 * 4 }
+const coldStill: Still = {
+  vertex: common + crystal + crystalVertex,
+  fragment: common + crystal + crystalFragment,
+  count: CRYSTAL_DENSITIES.reduce((sum, density) => sum + density * PERIOD + EXTRA_CRYSTALS, 0),
+}
 
 /** The textures a look's still part is drawn into, by the uniforms it reads them from, in the order of its outputs. */
 export const STILLS = ['uDimmest', 'uBrightest', 'uGlints']
@@ -462,7 +493,7 @@ export const LIVE_LOOKS = {
   lightning: { start: 0.28, mid: 0.6, white: 0.92, fragment: common + lightning + main },
   acid: { start: 0.24, mid: 0.62, white: 0.92, fragment: common + acid + main },
   necrotic: { start: 0.24, mid: 0.36, white: 0.92, fragment: common + wisps + necrotic + main },
-  // Only its wisps take a colour: the core is black, and nothing in it is bright.
+  // Only its wisps take a colour, past its `black` core, and nothing in it is bright.
   darkness: { start: 0.3, mid: 0.15, white: 0, fragment: common + wisps + darkness + main },
   smoke: { start: 0.24, mid: 0.62, white: 0.92, fragment: common + wisps + smoke + main },
   radiant: { start: 0.24, mid: 0.6, white: 0.92, fragment: common + radiant + main },

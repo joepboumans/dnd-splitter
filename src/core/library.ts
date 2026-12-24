@@ -4,6 +4,7 @@
  */
 
 import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect } from './areaEffects'
+import { isHexColour } from './colour'
 import { templateProblem } from './templatePlaceholders'
 import { readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
@@ -324,7 +325,7 @@ function readStatBlock(entry: unknown, leaveOut?: (message: string) => void): St
   if (!isPositiveWhole(ac)) return '"ac" must be a whole number above 0'
   if (!isPositiveWhole(hp)) return '"hp" must be a whole number above 0'
   if (typeof speed !== 'string' || !speed.trim()) return 'Needs a "speed", such as "30 ft."'
-  if (colour !== undefined && (typeof colour !== 'string' || !/^#[0-9a-f]{6}$/i.test(colour))) return '"colour" must look like #rrggbb'
+  if (colour !== undefined && !isHexColour(colour)) return '"colour" must look like #rrggbb'
   if (image !== undefined && (typeof image !== 'string' || !isUsableImageRef(image))) return '"image" must be a web URL or a path inside the Library folder'
   if (text !== undefined && typeof text !== 'string') return '"text" must be text'
   if (source !== undefined && typeof source !== 'string') return '"source" must be text'

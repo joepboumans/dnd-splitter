@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-23 bcde957
+status: verified: 2026-12-24 0c07564
 title: Project file
 entity: src/core/projectFile.ts
 description: "The self-contained .dndsplit format and its versions (ADR-0005)."
@@ -25,7 +25,7 @@ file from a newer app is refused instead of misread.
   `marker-textures/`.
 - `writeProjectFile` / `readProjectFile`; Session's `save()` keeps only images still in use.
 
-Citations: `src/core/projectFile.ts:7`, `:19`, `:226`, `:232`, `:265`, `:286`, `:296`; `src/core/session/index.ts:519`, `:586`.
+Citations: `src/core/projectFile.ts:7`, `:19`, `:226`, `:232`, `:265`, `:286`, `:296`; `src/core/session/index.ts:520`, `:587`.
 
 ## Connected to
 

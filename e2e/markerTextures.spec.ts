@@ -636,15 +636,159 @@ test('on a 5 ft line and other small markers a live Marker Texture is narrower, 
     }
   }))
 
+test('every built-in Marker Texture has a solid edge on the true boundary, all along it and all the time, and the bolt of Lightning is never cut off there', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const spots = { lightning: { x: 280, y: 315 }, poison: { x: 840, y: 315 } }
+    for (const [damageType, origin] of Object.entries(spots)) await place({ ...fireball, origin, damageType: damageType as 'poison', colour: '#9aa0a6', label: '' })
+    const library = await openLibrary(dm, 'Textures')
+    // Darkness and Smoke on two that have none of their own.
+    await library.getByRole('combobox', { name: 'Texture for Thunder' }).selectOption('Darkness')
+    await library.getByRole('combobox', { name: 'Texture for Force' }).selectOption('Smoke')
+    const previews = TEN.map((name) => library.getByRole('img', { name: `${name === 'Darkness' ? 'Thunder' : name === 'Smoke' ? 'Force' : name} texture` }))
+    for (const preview of previews) await expect.poll(() => previewShare(preview, () => true)).toBeGreaterThan(0.1)
+    await dm.waitForTimeout(1200)
+
+    /** How opaque a preview is, 0 to 1, along the boundary: its last row but one, as the last is half a pixel of edge. */
+    const edge = (preview: Locator) => preview.evaluate((c: HTMLCanvasElement) => [...c.getContext('2d')!.getImageData(0, c.height - 2, c.width, 1).data].filter((_, i) => i % 4 === 3).map((a) => a / 255))
+    const edges: number[][] = previews.map(() => [])
+    const along = Object.values(spots).map((at) => ring(at, RADIUS + 2, 120))
+    // From the boundary most of the way out, at each of 60 angles round Lightning.
+    const rays = Array.from({ length: 24 }, (_, i) => ring(spots.lightning, RADIUS + 1 + i * 1.8, 60))
+    const bare = { dm: [0, 0], player: [0, 0] }
+    /** At the worst moment, round how much of the marker there is no bolt. */
+    const cut = { dm: 0, player: 0 }
+    // At the last three the bolt would dip furthest past the boundary, were it not held back.
+    const moments = [300, 1100, 1900, 2700, 3683, 4833, 5917]
+    for (const ms of moments) {
+      await textureClock([dm, player], ms)
+      await dm.waitForTimeout(150)
+      for (const [i, preview] of previews.entries()) edges[i].push(...(await edge(preview)))
+      const seen = await onBoth([...along, ...rays].flat())
+      for (const screen of screens) {
+        const [ofLightning, ofPoison, ...out] = split(seen[screen], [...along, ...rays])
+        for (const [i, pixels] of [ofLightning, ofPoison].entries()) bare[screen][i] += 1 - drawn(pixels)
+        cut[screen] = Math.max(cut[screen], along[0].slice(0, 60).filter((_, a) => !out.some((r) => Math.min(...r[a]) > 150)).length / 60)
+      }
+      if (shots) await player.screenshot({ path: `${shots}/solid-edge-${ms}-player.png` })
+    }
+    TEN.forEach((name, i) => {
+      expect(edges[i].reduce((sum, a) => sum + a, 0) / edges[i].length, `${name} is solid along the boundary`).toBeGreaterThan(0.72)
+      expect(edges[i].filter((a) => a < 0.3).length / edges[i].length, `and nowhere faint: ${name}`).toBeLessThan(0.06)
+    })
+    for (const screen of screens) {
+      expect(bare[screen][0] / moments.length, `Lightning's edge shows, ${screen}`).toBeLessThan(0.02)
+      expect(bare[screen][1] / moments.length, `Poison's edge shows, ${screen}`).toBeLessThan(0.05)
+      expect(cut[screen], `the bolt goes all the way round, ${screen}`).toBeLessThan(0.05)
+    }
+  }))
+
+test('with Animations off the previews are still pictures too, built-in ones and uploads, in the drawer and in a Note window', () =>
+  withApp(async (app, dm) => {
+    await arena(app, dm)
+    await dm.evaluate(
+      async (png) => {
+        const r = await window.dndSplitter.library({ type: 'setMarkerTexture', damageType: 'thunder', texture: { png: new Uint8Array(png), frames: 2, layout: 'row' } })
+        if (!r.ok) throw new Error(r.error)
+      },
+      [...solidPng(512, 16, MAGENTA, (x) => (x >= 256 ? GREEN : undefined))],
+    )
+    const library = await openLibrary(dm, 'Textures')
+    const fire = library.getByRole('img', { name: 'Fire texture' })
+    const upload = library.getByRole('img', { name: 'Thunder texture' })
+    /** How many different pictures a preview shows in 0.9 s: more than one whole turn of the upload's two frames. */
+    const pictures = (preview: Locator) =>
+      preview.evaluate(async (c: HTMLCanvasElement) => {
+        const seen = new Set<string>()
+        for (let i = 0; i < 12; i++) {
+          seen.add(c.toDataURL())
+          await new Promise((done) => setTimeout(done, 75))
+        }
+        return seen.size
+      })
+    await expect.poll(() => previewShare(fire, isRed)).toBeGreaterThan(0.3)
+    expect(await pictures(fire)).toBeGreaterThan(3)
+    expect(await pictures(upload)).toBe(2)
+
+    await dm.evaluate(() => window.dndSplitter.setAnimations(false))
+    await dm.waitForTimeout(300)
+    expect(await pictures(fire), 'the built-in one stands still').toBe(1)
+    expect(await previewShare(fire, isRed), 'and is still there').toBeGreaterThan(0.3)
+    expect(await pictures(upload), 'the upload stands still').toBe(1)
+    expect(await previewColour(upload)).toEqual(MAGENTA)
+    // A choice still shows, also of one nothing has drawn before.
+    const colour = library.getByLabel('Colour of the texture for Fire')
+    await tryColour(colour, '#35c94a')
+    await expect.poll(() => previewShare(fire, isGreen)).toBeGreaterThan(0.3)
+    await library.getByRole('combobox', { name: 'Texture for Force' }).selectOption('Smoke')
+    await expect.poll(() => previewShare(library.getByRole('img', { name: 'Force texture' }), (p) => Math.max(...p.slice(0, 3)) > 90)).toBeGreaterThan(0.3)
+    if (shots) await library.screenshot({ path: `${shots}/previews-still.png` })
+
+    await dm.keyboard.press('Control+Space')
+    await dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('combobox').fill('Darkness')
+    await expect(dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('option').first()).toContainText('Darkness')
+    await dm.keyboard.press('Enter')
+    const win = dm.getByRole('dialog', { name: 'Note window Darkness' })
+    await win.getByRole('button', { name: 'Edit Darkness' }).click()
+    const { preview } = spellTexture(win)
+    await expect.poll(() => previewShare(preview, (p) => Math.max(...p.slice(0, 3)) < 40)).toBeGreaterThan(0.3)
+    expect(await pictures(preview), 'it stands still in a Note window').toBe(1)
+    await dm.evaluate(() => window.dndSplitter.setAnimations(true))
+    await expect.poll(() => pictures(preview)).toBeGreaterThan(3)
+  }))
+
+for (const [name, breakIt] of [
+  ['its shaders are still compiling', 'compiling'],
+  ['its shaders do not compile', 'failing'],
+  ['there is no WebGL 2 left for it', 'missing'],
+] as const) {
+  test(`a marker has its plain line while its texture cannot be drawn, on both screens: ${name}`, () =>
+    withApp(async (app, dm) => {
+      const { player, place, onBoth } = await arena(app, dm)
+      for (const w of [dm, player]) {
+        await w.evaluate((how) => {
+          // Pixi has its own context by now, and never asks for COMPLETION_STATUS_KHR.
+          const [gl, canvas] = [WebGL2RenderingContext.prototype, HTMLCanvasElement.prototype]
+          const { getProgramParameter } = gl
+          const { getContext } = canvas
+          if (how === 'missing') canvas.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) { return args[0] === 'webgl2' ? null : (getContext as (...a: unknown[]) => unknown).apply(this, args) } as typeof getContext
+          else gl.getProgramParameter = function (program, name) {
+            if (name === 0x91b1) return how === 'failing'
+            if (how === 'failing' && name === gl.LINK_STATUS && this.canvas instanceof HTMLCanvasElement && !this.canvas.isConnected) return false
+            return getProgramParameter.call(this, program, name)
+          }
+          Object.assign(window, { mend: () => (gl.getProgramParameter = getProgramParameter) })
+        }, breakIt)
+      }
+      await place(fireball)
+      await dm.waitForTimeout(1200)
+      const [on, beside] = [ring(centre, RADIUS), ring(centre, RADIUS + 8)]
+      const lined = async (when: string) => {
+        const seen = await onBoth([...on, ...beside])
+        for (const screen of screens) {
+          const [line, out] = split(seen[screen], [on, beside])
+          expect(line.filter((p) => apart(p, [0xe8, 0x45, 0x2c]) < 40).length / line.length, `a line in its colour, ${when}, ${screen}`).toBeGreaterThan(0.9)
+          expect(drawn(out), `nothing beside it, ${when}, ${screen}`).toBe(0)
+        }
+      }
+      await lined('at first')
+      if (shots) await player.screenshot({ path: `${shots}/plain-line-${breakIt}-player.png` })
+      if (breakIt !== 'compiling') {
+        await dm.waitForTimeout(1500)
+        return lined('for good')
+      }
+      for (const w of [dm, player]) await w.evaluate(() => (window as unknown as { mend: () => void }).mend())
+      for (const screen of screens) await expect.poll(async () => drawn((await onBoth(beside))[screen]), `the texture once it can, ${screen}`).toBeGreaterThan(0.7)
+    }))
+}
+
 test('Lightning holds a shape and snaps to another at irregular moments, and never goes dark', () =>
   withApp(async (app, dm) => {
     const { player, place } = await arena(app, dm)
     await place({ ...fireball, damageType: 'lightning', label: '' })
     await dm.waitForTimeout(1200)
     await textureClock([dm, player], 0)
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
-    await library.getByRole('tab', { name: 'Textures' }).click()
+    const library = await openLibrary(dm, 'Textures')
     const preview = library.getByRole('img', { name: 'Lightning texture' })
     /** Which pixels of the preview are the white-hot bolt. */
     const bolt = () =>
@@ -690,6 +834,56 @@ async function previewColours(preview: Locator) {
   }
   return [...seen].sort()
 }
+/** How much of a texture's preview is as `is` says. */
+const previewShare = (preview: Locator, is: (p: number[]) => boolean) =>
+  preview
+    .evaluate((c: HTMLCanvasElement) => {
+      const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height)
+      return Array.from({ length: c.width * c.height }, (_, i) => [...data.slice(i * 4, i * 4 + 4)])
+    })
+    .then((pixels) => pixels.filter((p) => p[3] > 100 && is(p)).length / pixels.length)
+
+/** The Theme's background for inputs, as computed inside `host`. */
+const inputBackground = (host: Locator) =>
+  host.evaluate((e) => {
+    const probe = e.appendChild(document.createElement('i'))
+    probe.style.backgroundColor = 'var(--input-bg)'
+    const colour = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return colour
+  })
+
+/** Uses another Library folder: an empty new one, as on another computer, unless `folder` says which. */
+async function useLibrary(app: ElectronApplication, dm: Page, folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-library-'))) {
+  await pickFile(app, folder)
+  await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+}
+
+/**
+ * Saves the Project and opens it with an empty Library, as on another computer, and Sends it, as players see black after
+ * opening one. `before` runs in between: the old Project, without the Library. Gives the Library's own folder.
+ */
+async function toAnotherComputer(app: ElectronApplication, dm: Page, before: () => Promise<void>): Promise<string> {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
+  const project = join(folder, 'fight.dndsplit')
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+  }, project)
+  await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+  const copy = join(folder, 'copy.dndsplit') // the open Project autosaves over the first
+  copyFileSync(project, copy)
+  const ownLibrary = await dm.evaluate(async () => {
+    const r = await window.dndSplitter.loadLibrary()
+    return r.ok ? r.library.folder : r.error
+  })
+  await useLibrary(app, dm)
+  await before()
+  await pickFile(app, copy)
+  await dm.evaluate(() => window.dndSplitter.openProject())
+  await dm.getByRole('button', { name: /^Send/ }).click()
+  return ownLibrary
+}
+
 const disjoint = (a: { x: number; y: number; width: number; height: number }, b: typeof a) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
 
 test("the DM uploads a sprite sheet for a damage type: it previews, then flickers along the outline on both screens, and goes back to the default", () =>
@@ -708,9 +902,7 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await dm.waitForTimeout(1100)
     for (const pixels of await outline()) expect(drawn(pixels), 'thunder has no built-in texture').toBe(0)
 
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
-    await library.getByRole('tab', { name: 'Textures' }).click()
+    const library = await openLibrary(dm, 'Textures')
     const table = library.getByRole('table', { name: 'Marker Textures' })
     await expect(table.getByRole('row')).toHaveCount(13)
 
@@ -791,6 +983,12 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await save.click()
     await expect(box).toBeHidden()
     await expect(table.getByRole('button', { name: 'Replace the texture for Thunder' })).toBeVisible()
+    // An upload looks as it did before there were live textures: 16 px high, and whole.
+    await expect(thunder).toHaveCSS('height', '16px')
+    await expect(thunder).toHaveCSS('object-fit', 'fill')
+    expect((await thunder.boundingBox())!.height).toBeCloseTo(16, 0)
+    await expect(table.getByRole('img', { name: 'Fire texture' })).toHaveCSS('height', '32px')
+    if (shots) await library.screenshot({ path: `${shots}/textures-tab-upload.png` })
     await showsInTurn(thunder, [MAGENTA, GREEN])
     // Without Send, both frames show in turn along the outline of the marker already placed, on each screen.
     for (const [at, colour] of [[0, MAGENTA], [250, GREEN]] as const) {
@@ -822,9 +1020,7 @@ test("a Spell's own texture beats its damage type's, goes with the Project to a 
       for (const screen of ['dm', 'player'] as const) await expect.poll(() => green(screen)).toBe(beside.length)
     }
 
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
-    await library.getByRole('tab', { name: 'Spells' }).click()
+    const library = await openLibrary(dm, 'Spells')
     await library.getByRole('button', { name: 'New Spell' }).click()
     const editor = library.getByRole('form', { name: 'New Spell' })
     await editor.getByRole('textbox', { name: 'Name' }).fill('Green Flames')
@@ -858,36 +1054,21 @@ test("a Spell's own texture beats its damage type's, goes with the Project to a 
       await dm.screenshot({ path: `${shots}/textures-spell-dm.png` })
     }
 
-    // Saved, and opened with an empty Library, as on another computer.
-    const project = join(folder, 'fight.dndsplit')
-    await app.evaluate(({ dialog }, filePath) => {
-      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
-    }, project)
-    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
-    const copy = join(folder, 'copy.dndsplit') // the open Project autosaves over the first
-    copyFileSync(project, copy)
-    const ownLibrary = await dm.evaluate(async () => {
-      const r = await window.dndSplitter.loadLibrary()
-      return r.ok ? r.library.folder : r.error
-    })
-    await pickFile(app, mkdtempSync(join(tmpdir(), 'dnd-splitter-library-')))
-    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+    // Saved, and opened on another computer.
     const fire = async () => (await onBoth(beside)).player.filter(([r, g, b]) => r > g && r > b + 40).length
-    await expect.poll(fire).toBeGreaterThan(beside.length * 0.7)
-    await pickFile(app, copy)
-    await dm.evaluate(() => window.dndSplitter.openProject())
-    // Players see black after opening another Project, until a Send.
-    await dm.getByRole('button', { name: /^Send/ }).click()
+    const ownLibrary = await toAnotherComputer(app, dm, () => expect.poll(fire).toBeGreaterThan(beside.length * 0.7))
     await onlyGreen()
 
     // Back in the Library that has it: From damage type gives the marker fire's again.
-    await pickFile(app, ownLibrary)
-    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+    await useLibrary(app, dm, ownLibrary)
     await library.getByRole('button', { name: 'Reload Library' }).click()
     await library.getByRole('button', { name: 'Edit Green Flames' }).click()
     const edit = library.getByRole('form', { name: 'Edit Green Flames' })
     await expect(edit.getByRole('button', { name: 'Own' })).toHaveAttribute('aria-pressed', 'true')
-    await expect.poll(() => previewColour(edit.getByRole('img', { name: 'Its own texture' }))).toEqual(GREEN)
+    const ownPreview = edit.getByRole('img', { name: 'Its own texture' })
+    await expect.poll(() => previewColour(ownPreview)).toEqual(GREEN)
+    await expect(ownPreview).toHaveCSS('width', '96px')
+    await expect(ownPreview).toHaveCSS('height', '16px')
     if (shots) await library.screenshot({ path: `${shots}/textures-spell-edit.png` })
     await edit.getByRole('button', { name: 'From damage type' }).click()
     await edit.getByRole('button', { name: 'Save' }).click()
@@ -929,22 +1110,12 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await plain()
     await looks('fire', isRed, 'red')
 
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
-    await library.getByRole('tab', { name: 'Textures' }).click()
+    const library = await openLibrary(dm, 'Textures')
     const texture = (type: string) => library.getByRole('combobox', { name: `Texture for ${type}` })
     const colour = (type: string) => library.getByLabel(`Colour of the texture for ${type}`)
     const original = (type: string) => library.getByRole('button', { name: `Original colour for ${type}` })
     const back = (type: string) => library.getByRole('button', { name: `Back to default for ${type}` })
     const preview = (type: string) => library.getByRole('img', { name: `${type} texture` })
-    /** How much of a preview is as `is` says. */
-    const previewed = (type: string, is: (p: number[]) => boolean) =>
-      preview(type)
-        .evaluate((c: HTMLCanvasElement) => {
-          const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height)
-          return Array.from({ length: c.width * c.height }, (_, i) => [...data.slice(i * 4, i * 4 + 4)])
-        })
-        .then((pixels) => pixels.filter((p) => p[3] > 100 && is(p)).length / pixels.length)
 
     // Every damage type offers all ten, and shows its default; only those with a plain line can choose that.
     await expect(texture('Fire').locator('option')).toHaveText(TEN)
@@ -963,7 +1134,7 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
 
     // While the picker is open only the preview follows it; the markers do once it closes.
     await tryColour(colour('Thunder'), '#35c94a')
-    await expect.poll(() => previewed('Thunder', isGreen)).toBeGreaterThan(0.3)
+    await expect.poll(() => previewShare(preview('Thunder'), isGreen)).toBeGreaterThan(0.3)
     await looks('thunder', isRed, 'red still')
     await closePicker(colour('Thunder'))
     await looks('thunder', isGreen, 'green')
@@ -976,14 +1147,7 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     }
 
     // The controls are under the name, in the Theme's colours, beside nothing they overlap, also in a narrow drawer.
-    const inputBackground = await library.evaluate((e) => {
-      const probe = e.appendChild(document.createElement('i'))
-      probe.style.backgroundColor = 'var(--input-bg)'
-      const colour = getComputedStyle(probe).backgroundColor
-      probe.remove()
-      return colour
-    })
-    await expect(texture('Thunder')).toHaveCSS('background-color', inputBackground)
+    await expect(texture('Thunder')).toHaveCSS('background-color', await inputBackground(library))
     const width = (await library.boundingBox())!.width
     for (const w of [280, width]) {
       await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
@@ -1042,20 +1206,11 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
   }))
 
-/** How much of a texture's preview is as `is` says. */
-const previewShare = (preview: Locator, is: (p: number[]) => boolean) =>
-  preview
-    .evaluate((c: HTMLCanvasElement) => {
-      const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height)
-      return Array.from({ length: c.width * c.height }, (_, i) => [...data.slice(i * 4, i * 4 + 4)])
-    })
-    .then((pixels) => pixels.filter((p) => p[3] > 100 && is(p)).length / pixels.length)
-
-/** The Library drawer on its Spells tab. */
-async function spellsTab(dm: Page) {
+/** The Library drawer, opened on one of its tabs. */
+async function openLibrary(dm: Page, tab: 'Spells' | 'Textures') {
   await dm.getByRole('button', { name: 'Library', exact: true }).click()
   const library = dm.getByRole('complementary', { name: 'Library' })
-  await library.getByRole('tab', { name: 'Spells' }).click()
+  await library.getByRole('tab', { name: tab }).click()
   return library
 }
 
@@ -1073,7 +1228,7 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
   withApp(async (app, dm) => {
     const { player, place, onBoth } = await arena(app, dm)
     const others = { x: 840, y: 315 }
-    const library = await spellsTab(dm)
+    const library = await openLibrary(dm, 'Spells')
     const width = (await library.boundingBox())!.width
     await library.getByRole('button', { name: 'New Spell' }).click()
     const editor = library.getByRole('form', { name: 'New Spell' })
@@ -1130,14 +1285,7 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
       for (const b of choices) expect(b.height).toBeLessThan(32)
       if (w === width) for (const b of choices) expect(b.y).toBe(choices[0].y)
     }
-    const themed = await library.evaluate((e) => {
-      const probe = e.appendChild(document.createElement('i'))
-      probe.style.backgroundColor = 'var(--input-bg)'
-      const colour = getComputedStyle(probe).backgroundColor
-      probe.remove()
-      return colour
-    })
-    await expect(texture).toHaveCSS('background-color', themed)
+    await expect(texture).toHaveCSS('background-color', await inputBackground(library))
     const background = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor)
     expect(await background(choice('Built-in'))).not.toBe(await background(choice('Own')))
 
@@ -1171,27 +1319,9 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
     }
 
     // To a computer without the Spell, and back.
-    const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
-    const project = join(folder, 'fight.dndsplit')
-    await app.evaluate(({ dialog }, filePath) => {
-      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
-    }, project)
-    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
-    const copy = join(folder, 'copy.dndsplit') // the open Project autosaves over the first
-    copyFileSync(project, copy)
-    const ownLibrary = await dm.evaluate(async () => {
-      const r = await window.dndSplitter.loadLibrary()
-      return r.ok ? r.library.folder : r.error
-    })
-    await pickFile(app, mkdtempSync(join(tmpdir(), 'dnd-splitter-library-')))
-    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
-    await plain(beside)
-    await pickFile(app, copy)
-    await dm.evaluate(() => window.dndSplitter.openProject())
-    await dm.getByRole('button', { name: /^Send/ }).click()
+    const ownLibrary = await toAnotherComputer(app, dm, () => plain(beside))
     await green()
-    await pickFile(app, ownLibrary)
-    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+    await useLibrary(app, dm, ownLibrary)
     await library.getByRole('button', { name: 'Reload Library' }).click()
 
     // Opened again it shows what was chosen, and From damage type takes that off.
@@ -1211,7 +1341,7 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
 test('Darkness and Fog Cloud have their own textures as they come, and a Library copy of one starts with it, on both screens', () =>
   withApp(async (app, dm) => {
     const { player, moveTo, onBoth } = await arena(app, dm)
-    const library = await spellsTab(dm)
+    const library = await openLibrary(dm, 'Spells')
     const at = { x: 560, y: 315 }
     const placeSpell = async (name: string) => {
       await library.getByRole('searchbox', { name: 'Spell search' }).fill(name)
@@ -1329,8 +1459,10 @@ test('all ten built-in Marker Textures work for a damage type, in their own colo
       const [darkness, smoke] = [first[screen][8], first[screen][9]]
       const black = (pixels: number[][]) => pixels.filter((p) => Math.max(...p) < 40).length / pixels.length
       expect(black(darkness), `Darkness is black, ${screen}`).toBeGreaterThan(0.4)
-      const lowest = (pixels: number[][]) => pixels.map((p) => Math.max(...p)).sort((a, b) => a - b)[Math.floor(pixels.length / 4)]
-      expect(lowest(blue[screen][8]), `and keeps its black core in a colour, ${screen}`).toBeLessThan(75)
+      // Its two rings next to the boundary are its core; past those are the wisps.
+      const core = (pixels: number[][]) => lightness(pixels.slice(0, 96))
+      expect(core(blue[screen][8]), `its core stays as black in a colour, ${screen}`).toBeLessThan(core(darkness) + 8)
+      expect(blue[screen][8].slice(96).filter(([r, , b]) => b > r + 25).length / 96, `its wisps take the colour, ${screen}`).toBeGreaterThan(0.25)
       expect(lightness(blue[screen][8]), `darker than Necrotic in the same colour, ${screen}`).toBeLessThan(lightness(blue[screen][4]) * 0.8)
       const grey = smoke.filter((p) => apart(p, MAP) > 25)
       expect(grey.filter((p) => Math.max(...p) - Math.min(...p) < 30).length / grey.length, `Smoke is grey, ${screen}`).toBeGreaterThan(0.7)
@@ -1408,20 +1540,9 @@ test('a Project shows its built-in choice on a computer whose Library lacks it',
     }
     await green()
 
-    const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
-    const project = join(folder, 'fight.dndsplit')
-    await app.evaluate(({ dialog }, filePath) => {
-      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
-    }, project)
-    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
-    const copy = join(folder, 'copy.dndsplit') // the open Project autosaves over the first
-    copyFileSync(project, copy)
-    await pickFile(app, mkdtempSync(join(tmpdir(), 'dnd-splitter-library-')))
-    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
-    for (const screen of screens) await expect.poll(async () => drawn((await onBoth(beside))[screen]), `a plain line without it, ${screen}`).toBe(0)
-    await pickFile(app, copy)
-    await dm.evaluate(() => window.dndSplitter.openProject())
-    await dm.getByRole('button', { name: /^Send/ }).click()
+    await toAnotherComputer(app, dm, async () => {
+      for (const screen of screens) await expect.poll(async () => drawn((await onBoth(beside))[screen]), `a plain line without it, ${screen}`).toBe(0)
+    })
     await green()
   }))
 
@@ -1520,7 +1641,7 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
     }, BLUE)
 
     // Two of the Spell, placed as the DM does, and one that only shares its damage type.
-    const library = await spellsTab(dm)
+    const library = await openLibrary(dm, 'Spells')
     for (const [i, p] of [at.spell, at.coloured].entries()) {
       await library.getByRole('searchbox', { name: 'Spell search' }).fill('Green Boom')
       await library.getByRole('button', { name: 'Place Green Boom', exact: true }).click()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgeColour, isBackdropColour } from './backdrop'
+import { edgeColour } from './backdrop'
 import type { MapPixels } from './types'
 
 /** Pixels where `colourAt(x, y)` gives each pixel's RGBA. */
@@ -45,14 +45,5 @@ describe('edgeColour', () => {
     expect(edgeColour(half, { width: 100, height: 100 }, grid(10))).toBe('#ff0000')
     const clear = pixels(10, 10, () => [255, 255, 255, 0])
     expect(edgeColour(clear, { width: 10, height: 10 }, grid(1))).toBe('#000000')
-  })
-})
-
-describe('isBackdropColour', () => {
-  it('accepts #rrggbb only', () => {
-    expect(isBackdropColour('#a0B1c2')).toBe(true)
-    expect(isBackdropColour('#abc')).toBe(false)
-    expect(isBackdropColour('red')).toBe(false)
-    expect(isBackdropColour(null)).toBe(false)
   })
 })
