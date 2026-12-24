@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 f6ea6d4
+status: verified: 2026-12-24 d1e2219
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -38,6 +38,11 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   brackets at the end. Features with one such name share their Charges, as many as the one with the most has. `chargesOf` counts them; uses
   that are no plain number from 1 to 999 have no count and stay text.
 - Command `setChargesSpent` (`pcId`, `of` a level or feature, `spent`): one undo step; players get nothing of it.
+- Commands `restPc` (`pcId`, `rest`) and `restAllPcs` (`rest`, refused during [Combat](combat-and-combatant.md)), by `withRest`: `recovery` with
+  "short rest" or "SR" comes back on both rests, "long rest" or "LR" on a long one, as whole words; anything else stays spent. Of shared
+  Charges at least as many are left as the features that come back then have. Slots come back on a long rest, and on a short
+  one when `spells.slotsBackOnShortRest` is set: at import, warlock was the only class with a `factor` in the sheet's memory
+  (`slotsGiven`; `spellsTable: false` there only means it has no slot table of its own).
 - The spells in `parts`: those in `known`, by level, under each casting time (`castingTimes`); one of a minute or longer is
   left out, one without a known casting time is counted in `untimedSpells`, never guessed.
 - `SheetTracking`, kept beside the sheet so a Re-import can replace that: `prepared`, the keys of the `canPrepare` spells
@@ -55,11 +60,11 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:173`, `:181`, `:186`, `:194`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
-`src/core/sheetTracking.ts:7`, `:47`, `:57`, `:69`, `:76`, `:93`, `:106`; `src/core/types.ts:156`;
-`src/core/session/combat.ts:277`, `:283`, `:289`, `:729`; `src/core/session/index.ts:596`; `src/main/characterSheetFiles.ts:14`, `:36`,
-`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:50`, `:82`, `:163`;
-`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:498`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
+Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:183`, `:188`, `:196`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
+`src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:156`;
+`src/core/session/combat.ts:279`, `:285`, `:291`, `:297`, `:303`, `:743`; `src/core/session/index.ts:598`; `src/main/characterSheetFiles.ts:14`, `:36`,
+`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
+`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:500`; `src/renderer/src/dm/DetailWindow.tsx:53`, `:191`.
 
 ## Connected to
 
@@ -80,9 +85,10 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:173`, `:18
   `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
 - **Hits, what the DM tracks on it:** `src/core/sheetTracking.ts` (a new part must be read in `storedSheetTracking` and kept in
   `trackingAfterImport`, or it is lost), `Pc` in `src/core/session/state.ts`, `PcView` and the Commands
-  `setChargesSpent` and `setSpellPrepared` in `src/core/types.ts`, `src/core/session/combat.ts`, `load` and
-  `COMMAND_TRAITS` in `src/core/session/index.ts`; in `src/renderer/src/dm/` `Charges.tsx`, `CanPrepare.tsx` and
-  `Pips.tsx`, which legendary actions share; `src/core/sheetTracking.test.ts`, `src/core/preparedSpells.test.ts`.
+  `setChargesSpent`, `setSpellPrepared`, `restPc` and `restAllPcs` in `src/core/types.ts`, `src/core/session/combat.ts`, `load` and
+  `COMMAND_TRAITS` in `src/core/session/index.ts`; in `src/renderer/src/dm/` `Charges.tsx`, `CanPrepare.tsx`, `RestButtons.tsx`
+  (in `DetailWindow.tsx` and `CombatTracker.tsx`) and
+  `Pips.tsx`, which legendary actions share; `src/core/sheetTracking.test.ts`, `src/core/preparedSpells.test.ts`, `src/core/rests.test.ts`.
 - **Hits, what both are drawn with:** `attackLine` and `byLevel` in `src/core/characterSheet.ts`, `levelLabel` and `Section` in
   `src/renderer/src/dm/characterSheetParts.tsx`.
 - **Hits, how it is imported:** `importCharacterSheet` in `src/core/types.ts` (with `MAIN_ONLY_COMMANDS`),
@@ -102,7 +108,7 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:173`, `:18
 
 | Surface | Role |
 |---|---|
-| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and ticks prepared spells there; the Combat options are in the Turn box too, on the PC's turn, and the DM spends Charges in both |
+| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and ticks prepared spells there; the Combat options are in the Turn box too, on the PC's turn, and the DM spends Charges in both; rests one PC in the Detail window, all in the Combat Tracker outside Combat |
 | main process | asks for the PDF, reads it, checks whether it changed |
 | Player Screen | none |
 | outside: the player's PDF | its field names, corrected against one v13 sheet (#255, #268) |

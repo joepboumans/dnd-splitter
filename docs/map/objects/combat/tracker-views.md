@@ -24,6 +24,7 @@ never gives away where it went. It never shows initiative; sides and Health are 
 - `combatView`, `combatConditions`, `tokenConditions`, `playerTokenWithMarks`, `stripView`, `healthMark`.
 - DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `DetailWindow.tsx`, `StartCombatDialog.tsx`. The Turn box
   (`src/core/turnBox.ts`) shows a PC's Combat options from its [Character Sheet](character-sheet.md) on its turn.
+  Outside Combat the tracker's header can rest all PCs (`restAllPcs`).
 - Players: `src/renderer/src/player/strip.ts`, `stripLayout.ts`, `stripLook.ts`, `cardFlashes.ts`.
 
 Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:189`, `:240`; `src/core/combat.ts:218`.

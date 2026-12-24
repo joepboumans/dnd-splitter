@@ -95,7 +95,11 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
     and other limited-use features, each with its Charges and when they come back. Up to 6
     Charges are round pips: click one to spend, click the last filled one to restore it. More than 6 are a number of what
     is left, with − and + and a box to type in. Spent Charges stay with the PC in the Project, between Combats and after a
-    Re-import. Its spells are small buttons by level
+    Re-import. **Short rest** and **Long rest** below the Combat options restore the Charges the sheet says come back
+    then, a long rest every spell slot too. A short rest restores spell slots only for a PC with no slots but a
+    warlock's; re-import a warlock's sheet that you imported before the app had rests. Anything else, such as a feature that
+    comes back at dawn, you restore by hand, and prepared spells stay ticked. Outside Combat, the tent in the Combat
+    Tracker's header rests all PCs at once, as one Undo step. Its spells are small buttons by level
     under their casting time; click one for its range, save, duration and description, and again (or press Esc) to close
     it. Spells that take a minute or longer are not among them, nor are those the PC only could prepare until you tick them:
     open **Can prepare** under Spells and tick what the player prepared today. The Project keeps the ticks between
