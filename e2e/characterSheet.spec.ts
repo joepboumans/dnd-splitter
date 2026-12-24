@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { BARD, characterSheetPdf, FIGHTER_SORCERER } from '../src/main/characterSheetFixtures'
+import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
 import { mapPoint, openNarrowCombatTracker, resizeDm, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -147,7 +147,7 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
     expect(await spells.locator('h5').allTextContents()).toEqual(['Cantrips', 'Always prepared', 'Race'])
     await expect(spells).toContainText('Guidance, Sacred Flame')
     const folded = spells.locator('details')
-    await expect(folded.locator('summary')).toHaveText('Can prepare (4)')
+    await expect(folded.locator('summary')).toHaveText('Can prepare (4) · 0 ticked')
     await expect(folded.getByText('Spirit Guardians')).toBeHidden()
     expect((await box(folded)).y).toBeGreaterThan((await box(spells.locator('h5').last())).y)
     await folded.locator('summary').click()
@@ -187,8 +187,10 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
       await dm.screenshot({ path: `${shots}/character-sheet-window.png` })
     }
 
-    // Read-only, and Undo takes it off again.
-    await expect(sheet.locator('input, textarea, button')).toHaveCount(0)
+    // Read-only but for the ticks of the spells to prepare, and Undo takes it off again.
+    await expect(sheet.locator('input, textarea')).toHaveCount(0)
+    await expect(sheet.getByRole('button')).toHaveCount(4)
+    await expect(folded.getByRole('button')).toHaveCount(4)
     await dm.keyboard.press('Control+z')
     await expect(sheet).toHaveCount(0)
     await expect(detailOf(dm).getByRole('button', { name: 'Import sheet…' })).toBeVisible()
@@ -621,6 +623,169 @@ test('players see nothing of a sheet, and no window can name the PDF main reads'
     })
     expect(answer).toMatchObject({ ok: false })
     await expect(row(dm, 'Mallory')).toHaveCount(0)
+  }))
+
+/** Brannor with 60 spells to prepare, 20 of each level; the first of each is named below. */
+const BIG_LIST: SheetPdfOptions = {
+  omit: [/^P[67]\.SS/],
+  fields: Object.fromEntries(
+    [1, 2, 3].flatMap((level) => {
+      const first: [string, string, string][] = [
+        [['Prot. from Evil/Good', 'Aid', 'Spirit Guardians'][level - 1], '1 a', 'checkbox'],
+        [['Healing Word', 'Prayer of Healing', 'Mass Healing Word'][level - 1], level === 2 ? '10 min' : '1 bns', 'checkbox'],
+        ...(level === 3 ? [['Fireball', '1 a', 'markedbox'] as [string, string, string]] : []),
+      ]
+      const others = Array.from({ length: 18 }, (_, i): [string, string, string] => [`Invented Prayer ${level}-${i + 1}`, '1 a', 'checkbox'])
+      const page = level === 1 ? 'P6.SSfront' : `P${level + 5}.SSmore`
+      return Object.entries(
+        spellRows(page, [
+          ...(level === 1 ? [['', 'setheader##cleric##0'] as [string, string]] : []),
+          ['', `setdivider##${level}##0`],
+          ['SPELL', 'setcaptions##pr'],
+          ...[...first, ...others].map(([name, time, box]): [string, string, { time: string; range: string }] => [name, `${name.toLowerCase()}##${box}##cleric`, { time, range: '60 ft' }]),
+        ]),
+      )
+    }),
+  ),
+}
+
+test('the DM ticks the spells a PC prepared under Can prepare, and those join its Combat options', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    writeFileSync(pdf, await characterSheetPdf(BIG_LIST))
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const options = optionsOf(dm)
+    const part = (name: string) => options.getByRole('region', { name, exact: true })
+    const list = sheetOf(dm).locator('details')
+    const summary = list.locator('summary')
+    const tick = (name: string) => list.getByRole('button', { name, exact: true })
+    await expect(summary).toHaveText('Can prepare (60) · 0 ticked')
+    await summary.click()
+    expect(await list.getByRole('group').evaluateAll((all) => all.map((level) => [level.getAttribute('aria-label'), level.querySelectorAll('li').length]))).toEqual([
+      ['1st level spells', 20], ['2nd level spells', 20], ['3rd level spells', 20],
+    ])
+
+    // Looks at the narrowest and the default width: a tick before each name, nothing clipped, overlapping or sticking out.
+    const rows = list.getByRole('listitem')
+    const aid = tick('Aid')
+    for (const width of [280, 400]) {
+      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
+      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      expect(await dm.locator('.detail-window').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      await expectTidy(list, rows)
+      const l = await box(list)
+      // All rows in one go: a call for each of 60 takes long.
+      const places = await rows.evaluateAll((all) => all.map((item) => [item, item.querySelector('button')!, item.querySelector('.name')!].map((e) => e.getBoundingClientRect().toJSON() as DOMRect)))
+      expect(places).toHaveLength(60)
+      for (const [item, button, name] of places) {
+        expect(item.left).toBeGreaterThanOrEqual(l.x)
+        expect(item.right).toBeLessThanOrEqual(l.x + l.width + 0.5)
+        expect(button.left).toBeGreaterThanOrEqual(item.left)
+        expect(button.right).toBeLessThanOrEqual(name.left)
+        expect(name.right).toBeLessThanOrEqual(item.right + 0.5)
+        expect(button.width).toBeGreaterThanOrEqual(16)
+        expect(Math.abs(button.y + button.height / 2 - (name.y + name.height / 2))).toBeLessThan(4)
+        // The name is on one line.
+        expect(name.height).toBeLessThan(24)
+      }
+      expect((await box(aid.locator('svg'))).width).toBeGreaterThanOrEqual(12)
+    }
+    await expect(aid).toHaveCSS('background-color', await role(dm, 'panel-2'))
+
+    // Ticks: at once under the casting time and level, with the list still open and the tick still under the mouse.
+    await expect(aid).toHaveAttribute('aria-pressed', 'false')
+    await aid.scrollIntoViewIfNeeded()
+    const before = await box(aid)
+    await aid.click()
+    await expect(aid).toHaveAttribute('aria-pressed', 'true')
+    expect(await spellsOf(part('Actions'))).toEqual([['Cantrips', 'Thaumaturgy'], ['2nd level spells', 'Aid'], ['3rd level spells', 'Fireball']])
+    await expect(aid).toBeVisible()
+    expect(Math.abs((await box(aid)).y - before.y)).toBeLessThan(2)
+    await expect(aid).toHaveCSS('background-color', await role(dm, 'accent'))
+    await expect(aid).toHaveCSS('color', await role(dm, 'accent-ink'))
+    await expect(summary).toHaveText('Can prepare (60) · 1 ticked')
+    // A click on the name ticks too.
+    await rows.filter({ hasText: 'Healing Word' }).first().locator('.name').click()
+    await expect(part('Bonus actions').getByRole('button', { name: 'Healing Word' })).toHaveCount(1)
+    if (shots) await dm.screenshot({ path: `${shots}/prepared-ticks-400.png` })
+
+    // One that takes too long for a fight says so beside its name, ticked or not, and is nowhere above.
+    const long = rows.filter({ hasText: 'Prayer of Healing' })
+    await expect(long).toHaveText('Prayer of Healing10 min: not in the Combat options')
+    await expect(list.getByText('not in the Combat options')).toHaveCount(1)
+    await expect(long.locator('.muted')).toHaveCSS('color', await role(dm, 'muted'))
+    await tick('Prayer of Healing').click()
+    await expect(summary).toHaveText('Can prepare (60) · 3 ticked')
+    await expect(options.getByRole('button', { name: 'Prayer of Healing' })).toHaveCount(0)
+
+    // An open spell stays the open one when a tick puts another before it.
+    const fireball = part('Actions').getByRole('button', { name: 'Fireball', exact: true })
+    await fireball.click()
+    await tick('Prot. from Evil/Good').click()
+    await tick('Spirit Guardians').click()
+    // The last is what the sheet says of the open one.
+    expect(await spellsOf(part('Actions'))).toEqual([['Cantrips', 'Thaumaturgy'], ['1st level spells', 'Prot. from Evil/Good'], ['2nd level spells', 'Aid'], ['3rd level spells', 'Fireball', 'Spirit Guardians'], ['Fireball']])
+    await expect(fireball).toHaveAttribute('aria-expanded', 'true')
+    await expect(options.getByRole('group', { name: 'Fireball' })).toBeVisible()
+    await fireball.click()
+
+    // The Combat options stay tidy with them, at the narrowest width too.
+    await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
+    await expect(dm.locator('.detail-window')).toHaveCSS('width', '280px')
+    await expectTidy(options, options.getByRole('listitem'))
+    if (shots) {
+      await tick('Prayer of Healing').scrollIntoViewIfNeeded()
+      await dm.screenshot({ path: `${shots}/prepared-ticks-280.png` })
+      await dm.locator('.detail-window').evaluate((e) => e.scrollTo(0, 0))
+      await dm.screenshot({ path: `${shots}/prepared-options-280.png` })
+    }
+
+    // Unticked it is gone; each is one Undo step.
+    await aid.click()
+    await expect(part('Actions').getByRole('button', { name: 'Aid' })).toHaveCount(0)
+    await dm.keyboard.press('Control+z')
+    await expect(aid).toHaveAttribute('aria-pressed', 'true')
+    await dm.keyboard.press('Control+z')
+    await expect(tick('Spirit Guardians')).toHaveAttribute('aria-pressed', 'false')
+    await expect(tick('Prot. from Evil/Good')).toHaveAttribute('aria-pressed', 'true')
+
+    // A Re-import keeps the ticks of what is still on the list.
+    writeFileSync(pdf, await characterSheetPdf({ ...BIG_LIST, fields: { ...BIG_LIST.fields, 'P7.SSmore.spells.name.2': 'Augury', 'P7.SSmore.spells.remember.2': 'augury##checkbox##cleric' } }))
+    await detailOf(dm).getByRole('button', { name: 'Re-import' }).click()
+    await expect(tick('Augury')).toHaveAttribute('aria-pressed', 'false')
+    await expect(aid).toHaveCount(0)
+    await expect(summary).toHaveText('Can prepare (60) · 3 ticked')
+    await expect(tick('Prot. from Evil/Good')).toHaveAttribute('aria-pressed', 'true')
+  }))
+
+test('a sheet imported before a spell had a key lists what the PC can prepare without ticks', () =>
+  withApp(async (app, dm) => {
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await expect(sheetOf(dm)).toBeVisible()
+    const saved = join(folder, 'fight.dndsplit')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+    }, saved)
+    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+    const files = unzipSync(readFileSync(saved))
+    const json = JSON.parse(strFromU8(files['project.json']))
+    for (const spell of json.state.prep.pcs[0].sheet.data.spells.canPrepare) delete spell.key
+    const old = join(folder, 'old.dndsplit')
+    writeFileSync(old, zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))
+    await answerDialog(app, old)
+    await dm.evaluate(() => window.dndSplitter.openProject())
+    await row(dm, 'Bran').click()
+    const list = sheetOf(dm).locator('details')
+    await expect(list.locator('summary')).toHaveText('Can prepare (4)')
+    await list.locator('summary').click()
+    await expect(list.getByText('Shield of Faith')).toBeVisible()
+    await expect(list.getByRole('button')).toHaveCount(0)
+    await expect(optionsOf(dm).getByRole('status')).toContainText('Re-import fills in the rest')
+    await expectTidy(list, list.getByRole('listitem'))
   }))
 
 /** Bran with the sheet at `pdf`, on a 700 px Map with a goblin's Token whose turn it is in a running Combat. */

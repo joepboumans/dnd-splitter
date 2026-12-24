@@ -1,6 +1,7 @@
 // A PC's Combat options (#413): what it can do in a fight, worked out from its Character Sheet. Pure: the DM Screen
 // draws it.
 import { attackLine, byLevel, type CharacterSheet, type KnownSheetSpell, type SheetAction, type SheetLimitedFeature, type SheetSpell, type SheetSpellSlots } from './characterSheet'
+import type { SheetTracking } from './sheetTracking'
 
 /** The Charges of a limited-use feature, as shown with an option. */
 export interface OptionCharges {
@@ -46,13 +47,15 @@ export interface CombatOptions {
   untimedSpells: number
 }
 
-/** What the sheet gives its PC to do in a fight, or null when that is nothing. */
-export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOptions | null {
+/** What the sheet gives its PC to do in a fight, with the spells the DM ticked as prepared, or null when that is nothing. */
+export function combatOptions({ data }: Pick<CharacterSheet, 'data'>, { prepared = [] }: Pick<SheetTracking, 'prepared'> = {}): CombatOptions | null {
   const { attacks, limitedFeatures, spells } = data
   const { actions, bonusActions, reactions } = data.actionLines ?? { actions: [], bonusActions: [], reactions: [] }
   // An attack has no source, so only its name can match.
   const attackLines = attacks.map(({ name }): SheetAction => ({ text: name, sources: [] }))
-  const { timed, untimed } = timedSpells(spells.known)
+  // In the group of a class's spells, which are cast with spell slots.
+  const ticked = spells.canPrepare.filter(({ key }) => key !== null && prepared.includes(key)).map((spell): KnownSheetSpell => ({ ...spell, group: 'known' }))
+  const { timed, untimed } = timedSpells([...spells.known, ...ticked])
   const placed = limitedFeatures.map((feature) => {
     const place = linesOf(feature, [...attackLines, ...actions, ...bonusActions, ...reactions])
     return { feature, ...place, spells: place.lines.length ? [] : ownFirst(timed.filter(({ spell, times }) => times.length && isNamedAfter(spell, feature)).map(({ spell }) => spell)) }
@@ -103,6 +106,11 @@ function castingTimes(time: string | null): CastingTime[] | null {
   const written = (time ?? '').toLowerCase().replace(/\s+/g, '').split('/')
   const found = written.flatMap((part) => CASTING_TIMES.get(part) ?? [])
   return found.length || written.every((part) => /^\d+(min|h)$/.test(part)) ? found : null
+}
+
+/** Whether a spell takes a minute or longer, so the Combat options leave it out. */
+export function takesLong({ time }: Pick<SheetSpell, 'time'>): boolean {
+  return castingTimes(time)?.length === 0
 }
 
 /** The PC's spells it can cast in a fight, and how many others the sheet gives no known casting time for. */

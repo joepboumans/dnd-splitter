@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CharacterSheetData, KnownSheetSpell, SheetAction, SheetLimitedFeature } from './characterSheet'
-import { chargesLine, combatOptions } from './combatOptions'
+import { chargesLine, combatOptions, takesLong } from './combatOptions'
 
 /** An invented PC's sheet with nothing on it but what a test gives. */
 const sheet = (data: Partial<CharacterSheetData> = {}): { data: CharacterSheetData } => ({
@@ -211,6 +211,38 @@ describe('the spells among the Combat options', () => {
     expect(combatOptions(sheet(spells([], [spell('Spark', old)])))).toMatchObject({ needsReimport: true })
   })
 
+  describe('that the DM ticked as prepared (#440)', () => {
+    /** The spells by part, with `prepared` ticked. */
+    const withTicks = (data: Partial<CharacterSheetData>, ...prepared: string[]) =>
+      combatOptions(sheet(data), { prepared })?.parts.map((part) => [part.title, ...part.spells.flatMap(({ level, spells }) => spells.map((s) => [level, s.name, ...s.charges.map((c) => c.feature)].join(' ')))])
+
+    it('join the others under their casting time and level; what is not ticked stays out', () => {
+      const data = spells([spell('Spark')], [spell('Zap', { level: 2 }), spell('Ward', { time: '1a/bns' }), spell('Maybe')])
+      expect(withTicks(data)).toEqual([['Actions', '1 Spark']])
+      expect(withTicks(data, 'ward', 'zap')).toEqual([['Actions', '1 Spark', '1 Ward', '2 Zap'], ['Bonus actions', '1 Ward']])
+    })
+
+    it('stay out when they take a minute or longer, and count as missing without a casting time', () => {
+      const data = spells([], [spell('Slow', { time: '10 min' }), spell('Odd', { time: null })])
+      expect(combatOptions(sheet(data), { prepared: ['slow'] })).toBeNull()
+      expect(combatOptions(sheet(data), { prepared: ['slow', 'odd'] })).toMatchObject({ parts: [], untimedSpells: 1 })
+    })
+
+    it('take the limited-use feature of their name with them', () => {
+      const data = { ...spells([], [spell('Spark')]), limitedFeatures: [feature('Spark (4d6)')] }
+      expect(withTicks(data, 'spark')).toEqual([['Actions', '1 Spark Spark (4d6)']])
+    })
+
+    it('leave a race’s Charges with the race’s spell', () => {
+      const data = { ...spells([spell('Spark', { group: 'race', range: 'Self' })], [spell('Spark')]), limitedFeatures: [feature('Spark')] }
+      expect(withTicks(data, 'spark')).toEqual([['Actions', '1 Spark Spark', '1 Spark']])
+    })
+
+    it('show once when two classes can prepare the very same one', () => {
+      expect(withTicks(spells([], [spell('Spark'), spell('Spark')]), 'spark')).toEqual([['Actions', '1 Spark']])
+    })
+  })
+
   describe('and a limited-use feature', () => {
     it.each([
       ['Burning Hands (4d6)', spell('Burning Hands')],
@@ -248,6 +280,12 @@ describe('the spells among the Combat options', () => {
     ])('stays under Other features when its spell %s', (_, data) => {
       expect(parts({ ...data, limitedFeatures: [feature('Spark')] })).toEqual([['Other features', [['Spark', 'Spark']]]])
     })
+  })
+})
+
+describe('a spell that takes long', () => {
+  it.each([['10 min', true], ['1 h', true], ['1 a', false], ['1 a/8h', false], [null, false], ['see book', false]])('is one of a minute or more and nothing shorter: %j is %j', (time, long) => {
+    expect(takesLong({ time })).toBe(long)
   })
 })
 

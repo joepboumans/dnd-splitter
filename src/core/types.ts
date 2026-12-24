@@ -1,6 +1,7 @@
 import type { UploadedMarkerTextures } from './markerTexture'
 import type { DamageType } from './areaEffects'
 import type { CharacterSheet } from './characterSheet'
+import type { SheetTracking } from './sheetTracking'
 import type { HealthDescription, Hp } from './combat'
 import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
@@ -408,6 +409,8 @@ export type Command =
    * sheet's character, as `addPc` does. Main's own: see {@link MAIN_ONLY_COMMANDS}.
    */
   | { type: 'importCharacterSheet'; pcId: string | null; sheet: CharacterSheet }
+  /** Ticks or unticks a spell under "Can prepare" on a PC's Character Sheet as prepared (#440); `spell` is its key. */
+  | { type: 'setSpellPrepared'; pcId: string; spell: string; prepared: boolean }
   /** Removes a PC from the Project and from the Combat. */
   | { type: 'removePc'; pcId: string }
   /** Ticks (or clears) a monster Combatant's "Reaction used"; cleared at the start of its turn. */
@@ -748,6 +751,8 @@ export interface PcView {
   inCombat: boolean
   /** Its imported Character Sheet (#277), for the DM only; null when it has none. */
   sheet: CharacterSheet | null
+  /** What the DM tracks on that sheet (#413), for the DM only; unset when there is nothing. */
+  tracking?: SheetTracking
 }
 
 /**

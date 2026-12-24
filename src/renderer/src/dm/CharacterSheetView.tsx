@@ -1,7 +1,9 @@
-// A PC's Character Sheet (#277) as the DM reads it in the Detail window: read-only, laid out like a Stat Block. Its spell slots and
-// limited-use features are in the Combat options instead (CombatOptionsView.tsx).
+// A PC's Character Sheet (#277) as the DM reads it in the Detail window: read-only but for the ticks of its prepared
+// spells, laid out like a Stat Block. Its spell slots and limited-use features are in the Combat options instead
+// (CombatOptionsView.tsx).
 import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
 import { formatBonus } from '../../../core/library'
+import { CanPrepare, type CanPrepareProps } from './CanPrepare'
 import { BLANK, levelLabel, Section } from './characterSheetParts'
 
 const GROUP_TITLES: Record<SheetSpellGroup, string> = {
@@ -16,7 +18,7 @@ const GROUP_TITLES: Record<SheetSpellGroup, string> = {
 const plain = (value: string | number | null) => (value === null || value === '' ? BLANK : String(value))
 const bonus = (value: number | null) => (value === null ? BLANK : formatBonus(value))
 
-export function CharacterSheetView({ pcName, sheet }: { pcName: string; sheet: CharacterSheet }) {
+export function CharacterSheetView({ pcName, sheet, ...ticks }: { pcName: string; sheet: CharacterSheet } & Omit<CanPrepareProps, 'spells'>) {
   const { header: h, abilities, skills, attacks, classFeatures, feats, spells } = sheet.data
   const stats: [string, string][] = [
     ['AC', plain(h.ac)],
@@ -98,7 +100,7 @@ export function CharacterSheetView({ pcName, sheet }: { pcName: string; sheet: C
           ))}
         </Section>
       )}
-      <Spells spells={spells} />
+      <Spells spells={spells} {...ticks} />
       {sheet.unreadFields.length > 0 && (
         <Section title="Not read">
           <p className="muted small">These fields of the PDF are missing or hold something unexpected (N is any number). Look them up on the sheet itself.</p>
@@ -134,7 +136,7 @@ function Entry({ name, note, text }: { name: string; note: string | null; text: 
 }
 
 /** What the PC always has by why it has it, then what a prepared caster picks from, folded. */
-function Spells({ spells: { known, canPrepare } }: { spells: SheetSpells }) {
+function Spells({ spells: { known, canPrepare }, ...ticks }: { spells: SheetSpells } & Omit<CanPrepareProps, 'spells'>) {
   if (!known.length && !canPrepare.length) return null
   const groups = SPELL_GROUPS.map((group) => ({ group, spells: known.filter((s) => s.group === group) })).filter(({ spells }) => spells.length)
   return (
@@ -145,12 +147,7 @@ function Spells({ spells: { known, canPrepare } }: { spells: SheetSpells }) {
           <SpellLevels spells={spells} levels={group !== 'cantrip'} />
         </div>
       ))}
-      {canPrepare.length > 0 && (
-        <details className="cs-can-prepare">
-          <summary>Can prepare ({canPrepare.length})</summary>
-          <SpellLevels spells={canPrepare} levels />
-        </details>
-      )}
+      {canPrepare.length > 0 && <CanPrepare spells={canPrepare} {...ticks} />}
     </Section>
   )
 }
