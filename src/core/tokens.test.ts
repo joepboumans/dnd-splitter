@@ -243,7 +243,7 @@ describe('Tokens under Fog', () => {
     expect(playerSees(session).tokens.map((t) => t.label)).toEqual(['G1'])
   })
 
-  it('shows a Token whose centre is under Fog once any part of it overlaps a revealed Area, unfaded on the DM Screen', () => {
+  it('shows a Token whose centre is under Fog once any part of it overlaps a revealed Area, unfaded on the DM View', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [room] }).createdId!
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
@@ -309,7 +309,7 @@ describe('Tokens under Fog', () => {
     expect(playerSees(session).tokens).toEqual([])
   })
 
-  it('hides a single Token from players in a revealed Area, and shows it faded on the DM Screen', () => {
+  it('hides a single Token from players in a revealed Area, and shows it faded on the DM View', () => {
     const session = revealedSession()
     const id = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 250, y: 250 } }).createdId!
 

@@ -64,7 +64,7 @@ const DOWNLOAD_TIMEOUT_MS = 15_000
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
 
 /**
- * Reads a picked image to upload: as a Condition Icon, which the DM Screen then crops and shrinks to 128 px WebP (as
+ * Reads a picked image to upload: as a Condition Icon, which the DM View then crops and shrinks to 128 px WebP (as
  * Token Images, ADR-0012), or as a Marker Texture. Sources over 25 MB are refused unread.
  */
 export function readImageSource(path: string): Uint8Array {
@@ -208,11 +208,11 @@ export class LibraryStore {
   }
 
   /**
-   * Makes one Library edit from the DM Screen (see `LibraryCommand`), written at once. Returns the id of the Stat
+   * Makes one Library edit from the DM View (see `LibraryCommand`), written at once. Returns the id of the Stat
    * Block, Spell or Lair Actions it made or changed, else null. Throws, writing nothing, on an edit it refuses.
    */
   apply(command: LibraryCommand): string | null {
-    // `?.`: the DM Screen is a renderer, so its message is checked here, not trusted.
+    // `?.`: the DM View is a renderer, so its message is checked here, not trusted.
     switch (command?.type) {
       case 'createStatBlock': {
         const { added, rejected } = this.addStatBlocks([command.statBlock])
@@ -629,7 +629,7 @@ export class LibraryStore {
     return { text, notes: [...notes, ...textured.map((s) => ({ label: s.name, message: 'Its own Marker Texture is left out' }))] }
   }
 
-  /** A ready Token Image's bytes, for showing it on the DM Screen. */
+  /** A ready Token Image's bytes, for showing it on the DM View. */
   imageBytes(statBlockId: string): Uint8Array {
     const image = this.imageOf(statBlockId)
     if (imageNeedsPreparing(image)) throw new Error(`The image of "${statBlockId}" is not ready yet`)

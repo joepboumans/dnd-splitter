@@ -1,15 +1,15 @@
-import { isTableScale, wheelZoom } from '../../../../core/playerZoom'
+import { isTableScale, wheelZoom } from '../../../../core/tableZoom'
 import type { Point } from '../../../../core/types'
 import { emptyPreview, run, type MapTool, type ToolContext } from './context'
 
 /**
  * Table View: drag the Table View rectangle (whole Squares at Table Scale, freely when zoomed, ADR 0009),
- * and scroll over it to change the Player Zoom. Elsewhere, dragging and scrolling move the DM's own view.
+ * and scroll over it to change the Table Zoom. Elsewhere, dragging and scrolling move the DM's own view.
  */
 export function tableViewRectTool(ctx: ToolContext): MapTool {
   let drag: { startMap: Point; startTopLeft: Point; lastSquare: string } | null = null
   /**
-   * The Player Zoom the wheel has reached before snapping, so scrolling carries on past a notch. `asked` is the zoom
+   * The Table Zoom the wheel has reached before snapping, so scrolling carries on past a notch. `asked` is the zoom
    * it last asked for and `seen` the zoom it started that step from; when the model shows neither, the zoom was
    * changed some other way (keys, slider, Fit Map) and the wheel starts again from there.
    */
@@ -45,11 +45,11 @@ export function tableViewRectTool(ctx: ToolContext): MapTool {
     /** Over the Table View rectangle the wheel zooms it, snapping to notches unless Shift is held (ADR 0009). */
     wheel(p, delta, shift) {
       if (!inside(p)) return false
-      const { tableViewRect, playerZoom } = ctx.model()
+      const { tableViewRect, tableZoom } = ctx.model()
       const zoom = tableViewRect.zoom
       const raw = wheel && (wheel.asked === zoom || wheel.seen === zoom) ? wheel.raw : zoom
       // Shift+wheel scrolls sideways on some systems, so take whichever way it moved.
-      const next = wheelZoom(raw, delta.y || delta.x, shift, playerZoom.min)
+      const next = wheelZoom(raw, delta.y || delta.x, shift, tableZoom.min)
       wheel = { raw: next.raw, asked: next.zoom, seen: zoom }
       if (next.zoom !== zoom) void run(ctx, { type: 'zoomTableViewRect', zoom: next.zoom })
       return true

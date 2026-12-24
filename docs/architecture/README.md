@@ -130,7 +130,7 @@ flowchart TB
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas,<br/>handouts handle their own Commands;<br/>combatViews builds the Combat views"]
-    types["types.ts<br/>Command, DmScreenModel,<br/>TableViewWindowModel"]
+    types["types.ts<br/>Command, DmViewModel,<br/>TableViewWindowModel"]
     domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, ruler, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs,<br/>characterSheet, combatOptions, sheetSpellMatch, sheetConcentration, sheetTracking"]
   end
 
@@ -313,7 +313,7 @@ The three pushes:
 
 | Model | Built from | Sent to |
 | --- | --- | --- |
-| `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
+| `DmViewModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
 | `TableViewWindowModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the uploaded Marker Textures, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Player Screen via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
 
@@ -518,7 +518,7 @@ sequenceDiagram
   participant Player as Player Screen
 
   Note over DM,Player: Choosing and opening the Player Screen
-  DM->>Main: invoke choosePlayerDisplay(displayId or null)
+  DM->>Main: invoke chooseTableDisplay(displayId or null)
   Main->>Main: save playerDisplayId in settings.json
   alt Player Screen is shown
     Main->>Windows: openTableViewWindow(display or null)

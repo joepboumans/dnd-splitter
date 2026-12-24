@@ -1,5 +1,5 @@
-import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../../core/playerZoom'
-import type { DmScreenModel, Rotation } from '../../../../core/types'
+import { isTableScale, MAX_TABLE_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../../core/tableZoom'
+import type { DmViewModel, Rotation } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { Panel } from '../Panel'
 import { SIZE_NAMES } from '../StatBlockView'
@@ -45,7 +45,7 @@ export function ToolPanel({
       )}
       <DrawTarget target={drawTarget} />
       {tool === 'tableViewRect' && <TableViewRectRotation model={model} dispatch={dispatch} />}
-      {tool === 'tableViewRect' && <PlayerZoomOptions model={model} dispatch={dispatch} />}
+      {tool === 'tableViewRect' && <TableZoomOptions model={model} dispatch={dispatch} />}
       {tool === 'pieces' && <MapPiecesOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} onAddMapPiece={onAddMapPiece} />}
       {tool === 'calibrate' && (
         <CalibrationOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} points={calibrationPoints} onDone={onCalibrated} />
@@ -106,7 +106,7 @@ function FogOptions({
   )
 }
 
-function TableViewRectRotation({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+function TableViewRectRotation({ model, dispatch }: { model: DmViewModel; dispatch: Dispatch }) {
   return (
     <div className="field">
       <span>Rotation</span>
@@ -122,12 +122,12 @@ function TableViewRectRotation({ model, dispatch }: { model: DmScreenModel; disp
 }
 
 /**
- * The Player Zoom: a slider on a log scale with a tick at each notch, which it snaps to, plus Table Scale and Fit Map
+ * The Table Zoom: a slider on a log scale with a tick at each notch, which it snaps to, plus Table Scale and Fit Map
  * (ADR 0009).
  */
-function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+function TableZoomOptions({ model, dispatch }: { model: DmViewModel; dispatch: Dispatch }) {
   const { zoom } = model.tableViewRect
-  const { min, fit } = model.playerZoom
+  const { min, fit } = model.tableZoom
   const zoomed = !isTableScale(zoom)
   return (
     <>
@@ -137,16 +137,16 @@ function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch
           type="range"
           aria-label="Table Zoom"
           min={Math.log2(min)}
-          max={Math.log2(MAX_PLAYER_ZOOM)}
+          max={Math.log2(MAX_TABLE_ZOOM)}
           step="any"
-          list="player-zoom-notches"
+          list="table-zoom-notches"
           value={Math.log2(zoom)}
           onChange={(e) => {
             const next = snapZoom(2 ** Number(e.target.value))
             if (next !== zoom) dispatch({ type: 'zoomTableViewRect', zoom: next })
           }}
         />
-        <datalist id="player-zoom-notches">
+        <datalist id="table-zoom-notches">
           {ZOOM_NOTCHES.filter((n) => n >= min).map((n) => (
             <option key={n} value={Math.log2(n)} />
           ))}

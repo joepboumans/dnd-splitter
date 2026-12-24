@@ -53,7 +53,7 @@ test('the DM can show and hide the Table View window, and its X hides it in Wind
       await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Show and hide' })
     }, png)
 
-    // Show and Hide live in the Table View settings dialog; Show opens it on the Player Display picked there and closes it.
+    // Show and Hide live in the Table View settings dialog; Show opens it on the Table Display picked there and closes it.
     const show = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Show Table View' })
     const hide = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Hide Table View' })
     const send = dm.getByRole('button', { name: /^Send/ })

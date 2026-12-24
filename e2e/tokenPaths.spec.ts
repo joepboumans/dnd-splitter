@@ -48,7 +48,7 @@ test('a Path planned for a Goblin shows its feet, and on Send players see the Go
     expect(await player.evaluate(() => window.__playerModel?.tokens[0]?.centre)).toEqual({ x: 245, y: 245 })
 
     // Record where players see the Goblin drawn, frame by frame, across the Send. The Table View window goes in front, so
-    // its frames are not throttled behind the DM Screen.
+    // its frames are not throttled behind the DM View.
     await player.bringToFront()
     const trace = player.evaluate(
       () =>

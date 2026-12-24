@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AreaEffect } from '../../../../core/areaEffects'
 import { effectMarkerView } from '../../../../core/effectMarkers'
 import type { StatBlock } from '../../../../core/library'
-import type { AreaView, Command, DmScreenModel, EffectMarkerView, MapPieceView, Point, RulerView, TokenView } from '../../../../core/types'
+import type { AreaView, Command, DmViewModel, EffectMarkerView, MapPieceView, Point, RulerView, TokenView } from '../../../../core/types'
 import type { PlacingEffect } from '../placeEffect'
 import { emptySelection, selectRuler, selectToken, type Selection } from '../selectTool'
 import type { MapViewCallbacks, Placing, PointerInput, ToolContext } from './context'
@@ -23,7 +23,7 @@ const room: AreaView = {
   shapes: [{ id: 'shape-1', kind: 'rectangle', points: [{ x: 500, y: 500 }, { x: 700, y: 500 }, { x: 700, y: 700 }, { x: 500, y: 700 }] }],
 }
 
-function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNullable<DmScreenModel['map']> } {
+function model(over: Partial<DmViewModel> = {}): DmViewModel & { map: NonNullable<DmViewModel['map']> } {
   return {
     projectName: 'Test',
     map: { id: 'map-1', x: 0, y: 0, width: 1000, height: 1000, pieces: [] },
@@ -32,7 +32,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
     tokens: [],
     effectMarkers: [marker('marker-1', { x: 200, y: 200 })],
     tableViewRect: { rotation: 0, mapRect: { x: 0, y: 0, width: 500, height: 300 }, square: { col: 0, row: 0 }, zoom: 1, squaresAcross: 10, squaresDown: 6 },
-    playerZoom: { sent: 1, min: 1 / 8, fit: 0.5 },
+    tableZoom: { sent: 1, min: 1 / 8, fit: 0.5 },
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080 },
     gridOverlay: { dm: true, player: false },
     backdrop: { colour: null, custom: false },
@@ -41,11 +41,11 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
     canRedo: false,
     unsent: { count: 0, nothingSent: false, areaIds: [], removed: 0, tokenIds: [], removedTokens: 0, calibration: false, tableViewRect: false, gridOverlay: false, backdrop: false },
     ...over,
-  } as DmScreenModel & { map: NonNullable<DmScreenModel['map']> }
+  } as DmViewModel & { map: NonNullable<DmViewModel['map']> }
 }
 
 /** A Tool with a fake context that records the commands it dispatches and the callbacks it makes. */
-function setUp(tool: Tool, opts: { selection?: Selection; model?: DmScreenModel; placing?: Placing; placingEffect?: PlacingEffect; fogBrushFt?: number; waitFor?: Promise<void> } = {}) {
+function setUp(tool: Tool, opts: { selection?: Selection; model?: DmViewModel; placing?: Placing; placingEffect?: PlacingEffect; fogBrushFt?: number; waitFor?: Promise<void> } = {}) {
   const sent: Command[] = []
   const calls: [string, ...unknown[]][] = []
   const callbacks = new Proxy({} as MapViewCallbacks, {
@@ -225,7 +225,7 @@ describe('Table View rectangle', () => {
     expect(tool.press(at(800, 800))).toBe(false)
     expect(tool.wheel!({ x: 800, y: 800 }, { x: 0, y: 100 }, false)).toBe(false)
     expect(tool.wheel!({ x: 100, y: 100 }, { x: 0, y: 100 }, false)).toBe(true)
-    // How far one wheel step zooms is playerZoom's business (wheelZoom); here it only has to zoom out.
+    // How far one wheel step zooms is tableZoom's business (wheelZoom); here it only has to zoom out.
     expect(sent).toEqual([{ type: 'zoomTableViewRect', zoom: expect.any(Number) }])
     expect((sent[0] as { zoom: number }).zoom).toBeLessThan(1)
   })
@@ -882,7 +882,7 @@ describe('Select: the Token being dragged', () => {
 describe('Ruler', () => {
   /** A Ruler from the Square at (100, 100) to the one 3 Squares right of it: 15 ft. */
   const ruler: RulerView = { a: { x: 125, y: 125 }, b: { x: 275, y: 125 }, feet: 15 }
-  const measured = (over: Partial<DmScreenModel> = {}) => model({ ruler, effectMarkers: [], ...over })
+  const measured = (over: Partial<DmViewModel> = {}) => model({ ruler, effectMarkers: [], ...over })
   const set = (a: RulerView['a'], b: RulerView['b'], dragging?: true) => ({ type: 'setRuler', mapId: 'map-1', ruler: { a, b }, ...(dragging ? { dragging } : {}) })
 
   it('drags from Square to Square, players watching each change, then is done with the Ruler selected', async () => {

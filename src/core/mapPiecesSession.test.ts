@@ -305,7 +305,7 @@ describe('Map Pieces (ADR-0017)', () => {
     expect(() => new Session().dispatch({ type: 'addMapPiece', format: 'image', bytes: fakePng(10, 10) })).toThrow(/Import a Map first/)
   })
 
-  it('fits the whole Map, every Map Piece, on the Player Display with Fit Map', () => {
+  it('fits the whole Map, every Map Piece, on the Table Display with Fit Map', () => {
     const session = cryptWith100pxGrid()
     session.dispatch({ type: 'addMapPiece', format: 'dd2vtt', bytes: towerDd2vtt(), name: 'Tower' })
 

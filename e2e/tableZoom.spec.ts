@@ -7,7 +7,7 @@ test('the DM zooms the Table View window away from Table Scale and back, with a 
     const png = [...solidPng(1400, 1400, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
       const api = window.dndSplitter
-      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Player Zoom' })
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Table Zoom' })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
     }, png)
     await showTableViewWindow(dm)

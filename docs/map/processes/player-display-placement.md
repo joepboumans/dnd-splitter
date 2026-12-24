@@ -32,7 +32,7 @@ display, or the choice is asked again. The DM is asked to pick only once they wa
 
 ## If you change this
 
-- **Hits:** `src/main/displays.ts`, `src/main/index.ts` window code, `src/main/displays.test.ts`, `e2e/playerScreen.spec.ts`.
+- **Hits:** `src/main/displays.ts`, `src/main/index.ts` window code, `src/main/displays.test.ts`, `e2e/tableView.spec.ts`.
 - **Does not hit:** Session rules beyond `setDisplay`.
 
 ## Surfaces

@@ -44,7 +44,7 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 4 adds Inverse Areas. An Area without the flag is a normal one, so nothing changes; the bump only stops
   // older versions from opening a Project whose Inverse Areas they would show inside out.
   3: (state) => state,
-  // Format 5 saves the Player Zoom with the Table View rectangle (ADR 0009), stored as `viewport`, its old name, in every
+  // Format 5 saves the Table Zoom with the Table View rectangle (ADR 0009), stored as `viewport`, its old name, in every
   // format. Earlier Projects were always at Table Scale.
   4: (state) => {
     const atTableScale = (viewport: unknown) => ({ ...(viewport as object), zoom: 1 })

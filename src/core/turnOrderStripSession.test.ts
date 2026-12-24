@@ -224,7 +224,7 @@ describe('the Turn Order Strip in the Table View window model', () => {
     expect([activeName(), strip(session)!.round]).toEqual(['O1', 1])
   })
 
-  it('sits on the edge picked in the Table View settings, by default a short edge of the Player Display', () => {
+  it('sits on the edge picked in the Table View settings, by default a short edge of the Table Display', () => {
     const session = arena([5])
     place(session, goblin, 150)
     session.dispatch({ type: 'send' })

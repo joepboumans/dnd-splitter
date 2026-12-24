@@ -13,7 +13,7 @@ import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
-import type { Command, CommandResult, DmScreenModel, TableViewWindowModel } from '../core/types'
+import type { Command, CommandResult, DmViewModel, TableViewWindowModel } from '../core/types'
 
 /** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
 export interface NoteEntry {
@@ -69,8 +69,8 @@ export interface DisplayChoice {
   /** Real panel pixels, not the OS's scaled ones (see physicalResolution). */
   width: number
   height: number
-  /** True for the monitor the DM Screen is on. */
-  dmScreen: boolean
+  /** True for the monitor the DM View is on. */
+  dmView: boolean
 }
 
 /** What Check now found (#281): up to date at `version`, downloading `version`, the check failed, or a development run has no updates. */
@@ -84,22 +84,22 @@ export interface AppStatus {
   lastError: string | null
   displays: DisplayChoice[]
   /** The display the Table View window is on, or null when it runs as a normal window. */
-  playerDisplayId: number | null
+  tableDisplayId: number | null
   /** Set when there are several extra displays and the DM has not picked one yet. */
   needsDisplayPick: boolean
   /** False while the Table View window is Hidden: at startup, and after the DM hides or closes it. */
   tableViewWindowShown: boolean
-  /** The Player Display's real panel resolution, or null when Windowed. */
+  /** The Table Display's real panel resolution, or null when Windowed. */
   detectedResolution: Resolution | null
   /** The resolution the DM typed, which Table Scale uses over the detected one; null to use the detected one. */
   resolutionOverride: Resolution | null
-  /** The unit the DM types the Player Display's diagonal in. */
+  /** The unit the DM types the Table Display's diagonal in. */
   diagonalUnit: DiagonalUnit
   /** How wide the DM dragged the right panel and the Library drawer; the same for every Project. */
   panelWidths: PanelWidths
   /** Whether the Notes drawer is docked or floating, and where it floats (#299); the same for every Project. */
   notesPane: NotesPane
-  /** The DM Screen's Theme and the DM's own Themes (#177); the same for every Project. */
+  /** The DM View's Theme and the DM's own Themes (#177); the same for every Project. */
   appearance: Appearance
   /** False until the guided tour (#282) ends or is skipped; only a first start has it false. */
   tourSeen: boolean
@@ -126,7 +126,7 @@ export interface LibraryStatBlockView extends StatBlock {
   imageState: LibraryImageState
 }
 
-/** The Library as the DM Screen shows it. */
+/** The Library as the DM View shows it. */
 export interface LibraryView {
   folder: string
   /** Set when the whole `library.json` is unusable; the list is then empty. */
@@ -229,28 +229,28 @@ export type Dispatch = (command: Command) => Promise<DispatchResponse>
 
 /** What the preload script exposes as `window.dndSplitter`. */
 export interface DndSplitterApi {
-  // DM Screen
+  // DM View
   dispatch(command: Command): Promise<DispatchResponse>
   /** Lets the DM pick an image or `.dd2vtt`: a new Project from it, or with a Map open, one more Map (its id is `createdId`). */
   importMap(): Promise<DispatchResponse>
   /** Lets the DM pick an image or `.dd2vtt` and adds it to the Map as a Map Piece (ADR-0017); its id is `createdId`. */
   addMapPiece(): Promise<DispatchResponse>
   openProject(): Promise<DispatchResponse>
-  /** Saves the open Project, then starts an empty one that keeps the Player Display settings. */
+  /** Saves the open Project, then starts an empty one that keeps the Table Display settings. */
   newProject(): Promise<DispatchResponse>
   /** Saves the open Project, then opens the sample Project (#282) as a new, unsaved one. */
   openSample(): Promise<DispatchResponse>
   /** Remembers that the guided tour ended or was skipped, so it never starts by itself again. */
   markTourSeen(): Promise<void>
   saveProjectAs(): Promise<DispatchResponse>
-  choosePlayerDisplay(displayId: number | null): Promise<void>
+  chooseTableDisplay(displayId: number | null): Promise<void>
   /** Opens the Table View window if it is not up yet. */
   showTableViewWindow(): Promise<void>
   /** Closes the Table View window (Hidden) if it is up. */
   hideTableViewWindow(): Promise<void>
   /** Briefly shows each monitor's number on that monitor. */
   identifyDisplays(): Promise<void>
-  /** Types the Player Display's resolution for Table Scale; null goes back to the detected one. */
+  /** Types the Table Display's resolution for Table Scale; null goes back to the detected one. */
   setResolutionOverride(resolution: Resolution | null): Promise<void>
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
   /** Turns the Effect Markers' animations on or off, on both screens at once, on this computer. */
@@ -259,7 +259,7 @@ export interface DndSplitterApi {
   setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
   /** Remembers whether the Notes drawer is docked or floating, and where it floats, for every Project. */
   setNotesPane(pane: NotesPane): Promise<void>
-  /** The Appearance at startup, read before the first paint so the DM Screen never flashes another Theme. */
+  /** The Appearance at startup, read before the first paint so the DM View never flashes another Theme. */
   initialAppearance: Appearance
   /** Saves the chosen Theme and the custom Themes on this computer. */
   setAppearance(appearance: Appearance): Promise<void>
@@ -281,7 +281,7 @@ export interface DndSplitterApi {
   libraryImageSource(statBlockId: string): Promise<BytesResponse>
   /** Stores a prepared (shrunk, WebP) Token Image and points its Stat Block at it. */
   storeLibraryImage(statBlockId: string, webp: Uint8Array): Promise<LibraryResponse>
-  /** A ready Token Image, to show on the DM Screen. */
+  /** A ready Token Image, to show on the DM View. */
   libraryImage(statBlockId: string): Promise<BytesResponse>
   /**
    * Makes one Library edit (see `LibraryCommand`) and answers with the Library after it; edits that make or change a
@@ -324,8 +324,8 @@ export interface DndSplitterApi {
   reimportCharacterSheet(pcId: string): Promise<DispatchResponse>
   /** Whether the PDF of a PC's sheet was modified after the import, or that main does not follow its path. */
   characterSheetChanged(pcId: string): Promise<SheetChange>
-  onDmModel(listener: (model: DmScreenModel) => void): () => void
-  // Notes (#272): paths are inside the Project's Notes folder (`DmScreenModel.notesFolder`), with `/`; others are refused.
+  onDmModel(listener: (model: DmViewModel) => void): () => void
+  // Notes (#272): paths are inside the Project's Notes folder (`DmViewModel.notesFolder`), with `/`; others are refused.
   /** Lets the DM pick the Project's Notes folder, which new Projects then start with. The path, or null when cancelled. */
   chooseNotesFolder(): Promise<NotesResponse<string | null>>
   /** Every file and folder in the Notes folder, depth first and sorted; hidden ones (`.obsidian`, `.trash`) are left out. */
@@ -404,7 +404,7 @@ export const IPC = {
   openSample: 'dm:open-sample',
   tourSeen: 'dm:tour-seen',
   saveProjectAs: 'dm:save-project-as',
-  choosePlayerDisplay: 'dm:choose-player-display',
+  chooseTableDisplay: 'dm:choose-table-display',
   showTableViewWindow: 'dm:show-table-view-window',
   hideTableViewWindow: 'dm:hide-table-view-window',
   identifyDisplays: 'dm:identify-displays',

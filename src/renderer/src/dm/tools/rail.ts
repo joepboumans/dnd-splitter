@@ -1,7 +1,7 @@
 import { Box, Circle, Cone, Minus, type LucideIcon } from 'lucide-react'
 import type { EffectKind } from '../../../../core/types'
 
-/** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
+/** A tool in the DM View's tool rail. Each Effect Marker kind is its own tool. */
 export type Tool = 'select' | 'tableViewRect' | 'path' | 'ping' | 'ruler' | 'polygon' | 'rectangle' | 'corners' | FogTool | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
 
 /** The Fog tool's two modes (ADR-0030): one rail button and key F, which switches between them. */

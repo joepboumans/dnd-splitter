@@ -1,8 +1,8 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
-import { isTableScale, zoomLabel } from '../../../core/playerZoom'
-import type { DmScreenModel, FogEdge, Point, Rect, SquarePosition } from '../../../core/types'
+import { isTableScale, zoomLabel } from '../../../core/tableZoom'
+import type { DmViewModel, FogEdge, Point, Rect, SquarePosition } from '../../../core/types'
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
@@ -29,7 +29,7 @@ export type { MapViewCallbacks }
 
 declare global {
   interface Window {
-    /** The Pings drawn in the DM Screen's last frame, and whether each is the grey one players cannot see; for end-to-end tests. */
+    /** The Pings drawn in the DM View's last frame, and whether each is the grey one players cannot see; for end-to-end tests. */
     __dmPingsDrawn?: { id: string; hidden: boolean }[]
     /** Whether the Map on the DM View has taken up its column's place and size, with no change held back; for end-to-end tests. */
     __dmMapSettled?: () => boolean
@@ -65,7 +65,7 @@ interface Pan {
 }
 
 /**
- * The DM Screen's Map: draws the DM Screen model with pixi, moves the DM's own view (pan, zoom) and hands pointer
+ * The DM View's Map: draws the DM View model with pixi, moves the DM's own view (pan, zoom) and hands pointer
  * input to the active Tool (see tools/), which decides what it means.
  */
 export class MapView {
@@ -91,7 +91,7 @@ export class MapView {
     style: { fill: 0xffffff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600', stroke: { color: 0x000000, width: 3 } },
   })
 
-  private model: DmScreenModel | null = null
+  private model: DmViewModel | null = null
   /** How far past the Map edge the Backdrop is drawn; grows as the DM pans and zooms out (see grownExtent). */
   private extent: Rect | null = null
   /** The Map Piece images whose pixels the Session asked for and is being sent (see provideMapPixels). */
@@ -108,7 +108,7 @@ export class MapView {
   /** The last pointer move over the Map, so Shift pressed or let go without a move still reaches the Tool. */
   private lastInput: ReturnType<MapView['input']> | null = null
   /** What `drawClearings` last gave the Fog. */
-  private drawnClearings: DmScreenModel['clearings'] | null = null
+  private drawnClearings: DmViewModel['clearings'] | null = null
   private drewDraft = false
   private toolId: Tool = 'select'
   private tool: MapTool
@@ -220,7 +220,7 @@ export class MapView {
     this.app.canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
     this.app.canvas.addEventListener('contextmenu', (e) => e.preventDefault())
     this.app.canvas.addEventListener('dblclick', (e) => this.onDoubleClick(e))
-    // Once the DM Screen loses focus (Alt+Tab, another window raised, the window hidden), the release may never
+    // Once the DM View loses focus (Alt+Tab, another window raised, the window hidden), the release may never
     // arrive, so the drag ends there: a dragged Effect Marker goes back to how players saw it, as with Esc.
     const signal = this.listeners.signal
     window.addEventListener('blur', () => this.pointerLost(), { signal })
@@ -262,7 +262,7 @@ export class MapView {
 
   // ------------------------------------------------------------ inputs from React
 
-  setModel(model: DmScreenModel) {
+  setModel(model: DmViewModel) {
     this.model = model
     this.tool.modelChanged?.()
     this.redraw()
@@ -571,7 +571,7 @@ export class MapView {
     }
   }
 
-  /** The DM Screen's Effect Markers, with the one being moved, resized or newly placed drawn as it would be if released now. */
+  /** The DM View's Effect Markers, with the one being moved, resized or newly placed drawn as it would be if released now. */
   private drawMarkerLayer(force = false) {
     if (!this.ready || !this.model) return
     const dragged = this.model.map ? (this.tool.draggedMarker?.() ?? null) : null
@@ -855,7 +855,7 @@ export class MapView {
     this.drawOverlays()
   }
 
-  /** The wheel zooms the DM's own view, unless the active Tool uses it (the Table View rectangle's Player Zoom). */
+  /** The wheel zooms the DM's own view, unless the active Tool uses it (the Table View rectangle's Table Zoom). */
   private onWheel(e: WheelEvent) {
     e.preventDefault()
     this.settleView()

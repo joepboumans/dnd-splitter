@@ -1,4 +1,4 @@
-// What Esc does on the DM Screen once nothing open takes it: the tool it leaves, the selection it clears, and the Ruler or
+// What Esc does on the DM View once nothing open takes it: the tool it leaves, the selection it clears, and the Ruler or
 // drawer it closes. Pure; the keyboard handler is in App.tsx.
 import type { PlacingEffect } from './placeEffect'
 import { emptySelection, selectedTokenIds, type Selection } from './selectTool'

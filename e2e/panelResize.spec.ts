@@ -79,7 +79,7 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
     await expect.poll(async () => (await box(tracker)).width).toBeCloseTo(trackerWidth + 100, 0)
     await expect.poll(mapFitted).toBe(true)
 
-    // The widths are app settings: the DM Screen gets them back after a reload, as after a restart.
+    // The widths are app settings: the DM View gets them back after a reload, as after a restart.
     await dm.reload()
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await expect.poll(async () => (await box(dm.locator('.sidebar'))).width).toBe(440)

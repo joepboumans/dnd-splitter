@@ -46,7 +46,7 @@ images.
 These fail now and then with no change behind it. When one fails, run that spec alone: a pass there means the flake.
 Any other failure is real.
 
-- `playerScreen.spec.ts`: "the DM can show and hide the Player Screen…"
+- `tableView.spec.ts`: "the DM can show and hide the Player Screen…"
 - `notePins.spec.ts`: dragging tree items onto the Map, about 1 run in 5
 - `fogEdge.spec.ts`: one failure seen at line 193
 - `fogEdge.spec.ts`: "Curling mist moves on the Player Screen…", on a hidden Windows desktop, about 2 runs in 5

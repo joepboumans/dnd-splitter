@@ -18,7 +18,7 @@ const DIRECTIONS: Record<string, SquarePosition> = {
 
 /**
  * The arrow keys, the same in every tool but the Table View tool: there they nudge the Table View rectangle; else they
- * move the selected Tokens and Effect Marker; with neither selected they pan the DM Screen's view. Null for other keys.
+ * move the selected Tokens and Effect Marker; with neither selected they pan the DM View. Null for other keys.
  */
 export function arrowMove(key: string, tool: Tool, selection: Selection): ArrowMove | null {
   const by = DIRECTIONS[key]

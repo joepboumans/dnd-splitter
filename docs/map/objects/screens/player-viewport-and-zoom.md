@@ -4,7 +4,7 @@ cluster: screens
 universe: live
 status: verified: 2026-12-21 411320d
 title: Player Viewport and Zoom
-entity: src/core/playerZoom.ts
+entity: src/core/tableZoom.ts
 description: "What part of the Map the players see, at Table Scale or zoomed (ADR-0003, 0009)."
 ---
 
@@ -26,7 +26,7 @@ down to ⅛×, and the corner may sit anywhere.
 - `ZOOM_NOTCHES`, `isTableScale`, `fitMapZoom`, `snapZoom`, `wheelZoom`.
 - Table Scale maths: `pixelsPerInch` in `src/core/tableScale.ts`; diagonal typed in inches or cm, stored as cm.
 
-Citations: `src/core/session/state.ts:73`, `:205`; `src/core/types.ts:291`–`:301`; `src/core/playerZoom.ts:5`, `:16`,
+Citations: `src/core/session/state.ts:73`, `:205`; `src/core/types.ts:291`–`:301`; `src/core/tableZoom.ts:5`, `:16`,
 `:21`, `:48`, `:73`; `src/core/tableScale.ts:24`, `:31`.
 
 ## Connected to
@@ -39,7 +39,7 @@ Citations: `src/core/session/state.ts:73`, `:205`; `src/core/types.ts:291`–`:3
 ## If you change this
 
 - **Hits:** `SentState.viewport`, [Unsent Changes](unsent-changes.md) (`playerViewport`), the Player Viewport tool,
-  `src/core/playerZoom.test.ts`, `src/core/tableScale.test.ts`.
+  `src/core/tableZoom.test.ts`, `src/core/tableScale.test.ts`.
 - **Does not hit:** Token or Area positions.
 
 ## Surfaces
@@ -51,5 +51,5 @@ Citations: `src/core/session/state.ts:73`, `:205`; `src/core/types.ts:291`–`:3
 
 ## See
 
-- Source: [`src/core/playerZoom.ts`](../../../../src/core/playerZoom.ts)
+- Source: [`src/core/tableZoom.ts`](../../../../src/core/tableZoom.ts)
 - As built: [ADR-0003](../../../adr/0003-player-display-at-table-scale.md), [ADR-0009](../../../adr/0009-player-zoom-overrides-table-scale.md)

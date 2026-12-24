@@ -17,7 +17,7 @@ declare global {
   }
 }
 
-/** A Token as drawn; the DM Screen fades the ones players cannot see, and adds the HP ring to its marks. */
+/** A Token as drawn; the DM View fades the ones players cannot see, and adds the HP ring to its marks. */
 export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; marks?: TokenMarks | DmTokenMarks }
 
 const TURN_GOLD = 0xffc83d

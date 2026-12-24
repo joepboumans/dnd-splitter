@@ -1,4 +1,4 @@
-/** The DM Screen's resizable side panels (ADR-0014, ADR-0015): app settings, not Project data. */
+/** The DM View's resizable side panels (ADR-0014, ADR-0015): app settings, not Project data. */
 export type ResizablePanel = 'rightPanel' | 'libraryDrawer' | 'notesDrawer' | 'combatTracker' | 'detailWindow'
 
 const PANELS: ResizablePanel[] = ['rightPanel', 'libraryDrawer', 'notesDrawer', 'combatTracker', 'detailWindow']

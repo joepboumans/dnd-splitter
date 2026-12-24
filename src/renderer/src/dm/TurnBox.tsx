@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react'
 import { Castle, Crown, Swords, User, type LucideIcon } from 'lucide-react'
 import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow, type TurnBoxSection } from '../../../core/turnBox'
-import type { CombatantView, DmScreenModel } from '../../../core/types'
+import type { CombatantView, DmViewModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { CombatOptionsView } from './CombatOptionsView'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
@@ -17,7 +17,7 @@ import { PlaceButtons } from './StatBlockView'
  * Legendary and Lair, which apply on every turn, follow a divider under heading bars in their own colour (#227). Live,
  * like the Combat Tracker: it is drawn from every model as it arrives.
  */
-export function TurnBox({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+export function TurnBox({ model, dispatch }: { model: DmViewModel; dispatch: Dispatch }) {
   const turn = turnBox(model)
   if (!turn) return null
   // Keyed by the turn, so an open pop-over closes when the turn changes.

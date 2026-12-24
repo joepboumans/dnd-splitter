@@ -45,7 +45,7 @@ export function handoutLayer() {
         }),
       )
     },
-    /** Places the cards on the Map as `world` draws it, inside the Player Display's `box` on the window. */
+    /** Places the cards on the Map as `world` draws it, inside the Table Display's `box` on the window. */
     layout(world: Container, box: { left: number; top: number; width: number; height: number }) {
       Object.assign(root.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
       shown.forEach((h, i) => {

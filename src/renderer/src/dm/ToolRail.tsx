@@ -61,7 +61,7 @@ function EffectMarkerMenu({ group, tool, onPick }: { group: ToolInfo[]; tool: To
 }
 
 /**
- * The DM Screen's tool rail on the left: one icon per tool, the active one highlighted. Under the tools sit the
+ * The DM View's tool rail on the left: one icon per tool, the active one highlighted. Under the tools sit the
  * buttons passed as children (ADR-0033: the Combat Tracker, Library, Table View settings and File), then Help; they are not
  * tools.
  */

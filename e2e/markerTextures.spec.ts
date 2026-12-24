@@ -262,7 +262,7 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
       const beside = ring(aimed, 4 * SQUARE + 8)
       // Below the Origin, clear of its dot and both labels.
       const mist = grid(400, 380, 180, 120)
-      // Not where the DM Screen puts the placed marker's handle.
+      // Not where the DM View puts the placed marker's handle.
       const everywhere = [...outline, ...beside, ...mist].filter((p) => Math.abs(p.y - aimed.y) > 20)
       // Across the line and the Origin's dot, whose radius is 8.4 px, and just past them.
       const across = [-4, -3, -2, 2, 3, 4].flatMap((off) => ring(aimed, 4 * SQUARE + off, 90))
@@ -420,7 +420,7 @@ test("a Cone's mist stays put on the Map as the placer grows, and is clipped to 
     for (const screen of screens) expect(touched(released[screen], map), `nothing blue left, ${screen}`).toBe(false)
   }))
 
-test('on the DM Screen a selected textured marker has a white line over its band, and one hidden from players a paler band', () =>
+test('on the DM View a selected textured marker has a white line over its band, and one hidden from players a paler band', () =>
   withApp(async (app, dm) => {
     const { place, onBoth, onPage } = await arena(app, dm)
     const hiddenCentre = { x: 840, y: 315 }

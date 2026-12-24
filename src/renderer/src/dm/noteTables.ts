@@ -193,7 +193,7 @@ function openMenu(view: EditorView, field: HTMLInputElement, x: number, y: numbe
   }
   menu.onkeydown = (e) => {
     if (e.key !== 'Escape') return
-    // Not on to the DM Screen's own shortcuts.
+    // Not on to the DM View's own shortcuts.
     e.stopPropagation()
     close()
     field.focus()

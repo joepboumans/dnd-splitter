@@ -4,7 +4,7 @@ export interface DisplayLike {
   id: number
 }
 
-export type PlayerDisplayDecision<D> =
+export type TableDisplayDecision<D> =
   | { kind: 'use'; display: D }
   | { kind: 'ask'; options: D[] }
   | { kind: 'window' }
@@ -13,7 +13,7 @@ export type PlayerDisplayDecision<D> =
  * Picks where the Table View window goes: the DM's saved choice if it is still connected, else the only extra display,
  * else ask when there are several, else a normal window.
  */
-export function decidePlayerDisplay<D extends DisplayLike>(displays: D[], primaryId: number, preferredId: number | null): PlayerDisplayDecision<D> {
+export function decideTableDisplay<D extends DisplayLike>(displays: D[], primaryId: number, preferredId: number | null): TableDisplayDecision<D> {
   const extra = displays.filter((d) => d.id !== primaryId)
   const preferred = extra.find((d) => d.id === preferredId)
   if (preferred) return { kind: 'use', display: preferred }
@@ -23,7 +23,7 @@ export function decidePlayerDisplay<D extends DisplayLike>(displays: D[], primar
 }
 
 /**
- * The Player Display's real panel resolution. Electron reports sizes in scaled pixels (a 4K panel at 150% reads
+ * The Table Display's real panel resolution. Electron reports sizes in scaled pixels (a 4K panel at 150% reads
  * 2560x1440), but Table Scale needs the panel's own pixels so one Square still measures one inch on the glass.
  */
 export function physicalResolution(display: { bounds: { width: number; height: number }; scaleFactor: number }): Resolution {

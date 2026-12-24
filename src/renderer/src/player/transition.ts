@@ -2,7 +2,7 @@
 import type { EffectMarkerView, TableViewWindowModel, PlayerTokenView, Point } from '../../../core/types'
 
 /**
- * Where the Table View rectangle sits: its centre in Map pixels, the Map's rotation on the glass in degrees, and the Player
+ * Where the Table View rectangle sits: its centre in Map pixels, the Map's rotation on the glass in degrees, and the Table
  * Zoom (1 = Table Scale).
  */
 export interface TableViewRectPose {
@@ -191,7 +191,7 @@ function samePath(a: Point[] | undefined, b: Point[] | undefined): boolean {
 /**
  * Whether the Table View window snaps rather than eases to a newly arrived model. It snaps when the screen was black, which
  * is always the case on the first Send after opening a Project or importing a Map because the main process blacks the
- * Table View window out first, even if the new Project uses the same Map image. It also snaps when the Map or any Player
+ * Table View window out first, even if the new Project uses the same Map image. It also snaps when the Map or any Table
  * Display setting changed, as those apply at once.
  */
 export function snapsOnReceive(previous: TableViewWindowModel | null, next: TableViewWindowModel | null): boolean {

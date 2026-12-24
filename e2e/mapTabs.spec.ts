@@ -10,7 +10,7 @@ test('during Combat the DM moves a Token to the other Map from its menu, and its
     await expect.poll(() => dmWindow.evaluate((w) => w?.isMaximized() ?? false)).toBe(true)
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await dm.waitForTimeout(300)
-    // The DM Screen's latest model, for which Tokens the open Map holds.
+    // The DM View's latest model, for which Tokens the open Map holds.
     await dm.evaluate(() => {
       const w = window as unknown as { __tokenNames?: string[] }
       window.dndSplitter.onDmModel((m) => (w.__tokenNames = m.tokens.map((t) => t.name)))

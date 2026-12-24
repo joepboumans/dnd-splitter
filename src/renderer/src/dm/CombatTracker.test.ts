@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import type { CombatView, DmScreenModel } from '../../../core/types'
+import type { CombatView, DmViewModel } from '../../../core/types'
 import { emptySelection } from './selectTool'
 
 // The renderer's api reads window.dndSplitter on import; rendering to markup never calls it.
@@ -10,9 +10,9 @@ const { CombatTracker } = await import('./CombatTracker')
 
 const round3: CombatView = { round: 3, combatants: [], groups: [], ended: [], concentrationNotices: [] }
 
-/** The Combat Tracker as the DM Screen renders it, with no rows: only its header and foot. */
+/** The Combat Tracker as the DM View renders it, with no rows: only its header and foot. */
 function render(combat: CombatView | null): { header: string; foot: string } {
-  const model = { combat, tokens: [], pcs: [], lairActions: [], openMapId: null } as unknown as DmScreenModel
+  const model = { combat, tokens: [], pcs: [], lairActions: [], openMapId: null } as unknown as DmViewModel
   const noop = () => {}
   const html = renderToStaticMarkup(
     createElement(CombatTracker, {

@@ -13,7 +13,7 @@ const ROW_SPACING = 1.05
 export interface IconRound {
   /** The Token's radius. */
   r: number
-  /** The outer edge of the outermost mark drawn so far: the HP ring on the DM Screen, the Token edge on the Table View window. */
+  /** The outer edge of the outermost mark drawn so far: the HP ring on the DM View, the Token edge on the Table View window. */
   edge: number
   /** The Concentration ring's centre-line radius, when it has one: icons are centred on it. */
   ringAt?: number

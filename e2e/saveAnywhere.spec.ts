@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('Ctrl+S saves the Note last worked in from anywhere on the DM Screen: a Note window after a click on the Map, the drawer after a click in the tree (#325)', async () => {
+test('Ctrl+S saves the Note last worked in from anywhere on the DM View: a Note window after a click on the Map, the drawer after a click in the tree (#325)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-save-anywhere-e2e-'))
   writeFileSync(join(folder, 'Bob.md'), '# Bob\n')
   writeFileSync(join(folder, 'Inn.md'), '# The Inn\n')

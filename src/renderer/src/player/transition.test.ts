@@ -64,7 +64,7 @@ describe('Table View rectangle transition after a Send', () => {
     expect(t.pose()).toEqual({ centre: { x: 0, y: 1000 }, rotation: 0, zoom: 1 })
   })
 
-  it('eases the Player Zoom evenly on a log scale: halfway from ¼× to 1× is ½×', () => {
+  it('eases the Table Zoom evenly on a log scale: halfway from ¼× to 1× is ½×', () => {
     const t = new TableViewRectTransition()
     t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 / 4 }, { snap: true })
     t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: false })
@@ -176,7 +176,7 @@ function model(imageId: string, display: Partial<TableViewWindowModel['display']
 }
 
 describe('snap or ease when a Table View window model arrives', () => {
-  it('eases a later Send of the same Map with the same Player Display', () => {
+  it('eases a later Send of the same Map with the same Table Display', () => {
     expect(snapsOnReceive(model('a'), model('a'))).toBe(false)
   })
 
@@ -196,7 +196,7 @@ describe('snap or ease when a Table View window model arrives', () => {
     expect(snapsOnReceive(model('a'), model('b'))).toBe(true)
   })
 
-  it('snaps when any Player Display setting changes, as those apply at once', () => {
+  it('snaps when any Table Display setting changes, as those apply at once', () => {
     for (const change of [{ diagonalCm: 60 }, { widthPx: 2560 }, { heightPx: 1440 }, { squarePx: 41 }, { scale: 0.6 }]) {
       expect(snapsOnReceive(model('a'), model('a', change))).toBe(true)
     }

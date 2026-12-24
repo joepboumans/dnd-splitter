@@ -22,7 +22,7 @@ type Gesture =
   /** Dragging one of the selected Effect Marker's handles; its Origin stays put. */
   | { kind: 'handle'; markerId: string; handle: MarkerHandle; cursor: Point; shift: boolean }
 
-/** The DM Screen's Effect Markers with an in-progress change to one of them applied, or a new one's placer added last. */
+/** The DM View's Effect Markers with an in-progress change to one of them applied, or a new one's placer added last. */
 export function markersAsDragged(markers: EffectMarkerView[], dragged: InProgressEffectMarker | null, pixelsPerSquare: number): EffectMarkerView[] {
   if (!dragged) return markers
   if (!isMarkerChange(dragged)) {
@@ -35,7 +35,7 @@ export function markersAsDragged(markers: EffectMarkerView[], dragged: InProgres
 }
 
 /**
- * Every Effect Marker drag on the DM Screen, shared by the Select and Effect Marker Tools: moving one, dragging one
+ * Every Effect Marker drag on the DM View, shared by the Select and Effect Marker Tools: moving one, dragging one
  * out, and dragging the selected one's handles. Players watch it live (ADR 0008); releasing commits it as one
  * command, one undo step; cancelling puts it back as players saw it.
  */
@@ -103,7 +103,7 @@ export class MarkerDrag {
     if (!placed) return this.live.cancel()
     void this.live.commit(placed).then((id) => {
       if (id && g.kind === 'create') this.ctx.callbacks.onMarkerPlaced(id, input.alt)
-      // Until now the DM Screen kept drawing the dragged marker; draw the model's (the same one, or the old one if
+      // Until now the DM View kept drawing the dragged marker; draw the model's (the same one, or the old one if
       // the commit was refused).
       this.ctx.refresh()
     })

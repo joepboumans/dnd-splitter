@@ -273,7 +273,7 @@ test('the Map edge has no Fog Edge, also where a room meets it inside the Shape 
     expect(Math.max(...(await greens(edge(-4, 440, 960)))), 'past the Map edge').toBeLessThanOrEqual(FOG_AT_MOST)
   }))
 
-test('Curling mist moves on the Table View window unless its speed is 0, and never on the DM Screen', () =>
+test('Curling mist moves on the Table View window unless its speed is 0, and never on the DM View', () =>
   withApp(async (app, dm) => {
     const { player, dispatch, send } = await paleMap(app, dm)
     const room = square(560, 280, 840)
@@ -322,7 +322,7 @@ test('the Fog Edge and Backdrop menu opens from the Table View settings dialog, 
     await expect(panel.getByRole('slider')).toHaveCount(1)
 
     // 0.3 Square inside the outline is clear at the default softness, and half under Fog at the widest. A drag shows
-    // that on the DM Screen before it is let go.
+    // that on the DM View before it is let go.
     const inside = { x: 560 + 21, y: 700 }
     const { onPage } = await mapFit(dm, MAP.width, MAP.height)
     const green = async () => (await pixelsAt(dm, dm, [onPage(inside.x, inside.y)]))[0][1]

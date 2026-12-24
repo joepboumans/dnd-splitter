@@ -34,7 +34,7 @@ export async function playerRow(player: Page, dm: Page, fy: number): Promise<num
   return screenshotRow(await player.screenshot(), dm, 0, fy, null)
 }
 
-/** The colour of the DM Screen at a page point. */
+/** The colour of the DM View at a page point. */
 export async function dmPixel(dm: Page, at: { x: number; y: number }): Promise<number[]> {
   const shot = await dm.screenshot({ clip: { x: Math.round(at.x), y: Math.round(at.y), width: 1, height: 1 } })
   return (await screenshotRow(shot, dm, 0, 0, 1))[0]

@@ -181,7 +181,7 @@ describe('LibraryStore', () => {
       expect(existsSync(join(folder, 'images', 'goblin.webp'))).toBe(true)
     })
 
-    it('applies the DM Screen\'s Library edits, answering with the id only for what it made or changed', () => {
+    it('applies the DM View\'s Library edits, answering with the id only for what it made or changed', () => {
       write([goblin])
       const store = new LibraryStore(folder)
 

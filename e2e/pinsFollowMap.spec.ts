@@ -118,7 +118,7 @@ for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and 
   }
 })
 
-test('a shown Note Pin\'s card is over its Map spot on the Table View window at every Table View rectangle rotation and Player Zoom', async () => {
+test('a shown Note Pin\'s card is over its Map spot on the Table View window at every Table View rectangle rotation and Table Zoom', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-pins-player-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
   try {

@@ -1,4 +1,4 @@
-// Placing an Effect Marker straight from a Stat Block (ADR-0013). The DM Screen provides what a "place" button does,
+// Placing an Effect Marker straight from a Stat Block (ADR-0013). The DM View provides what a "place" button does,
 // so every Stat Block view of a Token (the Token panel, the turn order) offers it without passing it down by hand.
 import { createContext } from 'react'
 import type { AreaEffect } from '../../../core/areaEffects'

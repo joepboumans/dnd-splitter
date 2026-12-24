@@ -21,7 +21,7 @@ describe('Table Scale on the Table View window', () => {
     expect(panelPxPerSquare(scaleFactor)).toBeCloseTo(Math.hypot(3840, 2160) / 27, 6)
   })
 
-  it('letterboxes a Windowed Table View window to fit the Player Display shape', () => {
+  it('letterboxes a Windowed Table View window to fit the Table Display shape', () => {
     expect(playerFit({ width: 960, height: 1000 }, { widthPx: 1920, heightPx: 1080 })).toBe(0.5)
     expect(playerFit({ width: 2000, height: 540 }, { widthPx: 1920, heightPx: 1080 })).toBe(0.5)
   })

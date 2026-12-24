@@ -37,7 +37,7 @@ function saveAll(saves: ((() => Promise<boolean>) | null)[]) {
   }
 }
 
-/** The DM Screen's Note windows (#318), and a check before a switch of Project or Notes folder drops their unsaved edits. */
+/** The DM View's Note windows (#318), and a check before a switch of Project or Notes folder drops their unsaved edits. */
 export function useNoteWindows(ask: Ask) {
   const [windows, setWindows] = useState<NoteWindow[]>([])
   const dirty = useRef<Unsaved>(new Map())

@@ -19,7 +19,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
   pins: NotePin[]
-  /** The Table View rectangle's rotation: a Handout reads upright on the Player Display, so its outline here is turned back. */
+  /** The Table View rectangle's rotation: a Handout reads upright on the Table Display, so its outline here is turned back. */
   rotation: number
   /** Map pixels per Square: a Handout is at least 2 Squares wide. */
   squarePx: number
@@ -28,7 +28,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   onOpenInDrawer: (pin: NotePin) => void
   /** The eye showed the pin's Note to players. */
   onShow: (pin: NotePin) => void
-  /** Every file the shown Handouts read, for the DM Screen to watch for changes on disk. */
+  /** Every file the shown Handouts read, for the DM View to watch for changes on disk. */
   onWatch: (files: string[]) => void
 }) {
   const layer = useRef<HTMLDivElement>(null)

@@ -8,7 +8,7 @@ import type {
   Command,
   CommandResult,
   DisplaySettings,
-  DmScreenModel,
+  DmViewModel,
   EffectMarkerView,
   FogEdge,
   MapInfo,
@@ -45,7 +45,7 @@ import {
 import { isDamageType } from '../areaEffects'
 import type { MarkerTextureTarget, MarkerTextureUpload, TargetedMarkerTexture } from '../markerTexture'
 import { SessionMarkerTextures } from './markerTextures'
-import { clampZoom, fitMapZoom, isTableScale, minPlayerZoom } from '../playerZoom'
+import { clampZoom, fitMapZoom, isTableScale, minTableZoom } from '../tableZoom'
 import { concentrationOf } from '../concentration'
 import { mapImageId } from '../contentId'
 import { snapTokenCentre, tokenClearOfFog, tokenSquares } from '../tokens'
@@ -112,9 +112,9 @@ const MAX_UNDO_STEPS = 500
  * - `itsMap`: a Map the command names or finds, which may not be the open one (see `touchedMap`).
  *
  * `endsMarkerDrag`: an in-progress Effect Marker is out of date afterwards: the command commits or discards the drag,
- * or changes which Effect Markers exist. Clearing it here, rather than waiting for the DM Screen to say so, means a
+ * or changes which Effect Markers exist. Clearing it here, rather than waiting for the DM View to say so, means a
  * commit and its "stop showing the drag" can never reach the Table View window in the wrong order. It is cleared only once
- * the command has succeeded: a refused commit changes nothing, and the DM Screen then cancels the drag itself.
+ * the command has succeeded: a refused commit changes nothing, and the DM View then cancels the drag itself.
  */
 interface CommandTraits {
   undo: 'none' | 'openMap' | 'project' | 'itsMap'
@@ -272,7 +272,7 @@ export class Session {
    */
   private mapImages = new Map<string, StoredMapImage>()
   private prep: PrepState = emptyPrep()
-  /** The Map the DM Screen shows and edits (ADR-0029); every Map-level command acts on it. */
+  /** The Map the DM View shows and edits (ADR-0029); every Map-level command acts on it. */
   private openMapId = BLANK_MAP_ID
   /** The Map players see: the one last Sent, or null while the Table View window is black. May have been deleted since. */
   private shownMapId: string | null = null
@@ -284,10 +284,10 @@ export class Session {
   /** Each Map's Reveal State, Table View rectangle, player grid overlay and last Send, by Map id (see `MapLive`). */
   private mapLive = new Map<string, MapLive>([[BLANK_MAP_ID, newLive()]])
   private display: DisplaySettings = { ...DEFAULT_DISPLAY }
-  /** The DM Screen's grid overlay, the same on every Map. */
+  /** The DM View's grid overlay, the same on every Map. */
   private dmGridOverlay = true
   private idCounter = 0
-  /** Map Piece images' pixels by image id, for sampling the Backdrop colour; provided by the DM Screen, never saved. */
+  /** Map Piece images' pixels by image id, for sampling the Backdrop colour; provided by the DM View, never saved. */
   private mapPixels = new Map<string, MapPixels>()
   /**
    * Token Images by id, a content hash, one pool for every Map. Kept out of PrepState so undo never copies image bytes;
@@ -469,7 +469,7 @@ export class Session {
   }
 
   /**
-   * Discards exactly the open Map's Unsent Changes, as one undo step, so the DM Screen shows players' view of it again.
+   * Discards exactly the open Map's Unsent Changes, as one undo step, so the DM View shows players' view of it again.
    * Area names, which players never see, and Effect Markers, which players already see as they are (ADR 0008), stay as
    * they are. Does nothing before the Map's first Send or when nothing of it is unsent.
    */
@@ -575,7 +575,7 @@ export class Session {
     this.redoStack = []
   }
 
-  /** A fresh, empty Project that keeps this one's Player Display settings: they belong to this computer, not the Project. */
+  /** A fresh, empty Project that keeps this one's Table Display settings: they belong to this computer, not the Project. */
   emptyProject(): Session {
     const next = new Session({ rollD20: this.rollD20, now: this.now })
     const { diagonalCm, widthPx, heightPx } = this.dmModel().display
@@ -1207,7 +1207,7 @@ export class Session {
     }
   }
 
-  /** The DM Screen's state as players would see it if Sent now. */
+  /** The DM View's state as players would see it if Sent now. */
   private snapshotForSend(): SentState {
     const handouts = liveHandouts(this.openMapState, this.handouts, this.view.sent?.handouts ?? [])
     return structuredClone({
@@ -1235,7 +1235,7 @@ export class Session {
     return this.shownSent()?.handouts?.some((h) => h.images.includes(id)) ? this.handouts.images.get(id) : undefined
   }
 
-  /** Where the DM Screen's Table View rectangle is, in the shape a Send and the Project file store it. */
+  /** Where the DM View's Table View rectangle is, in the shape a Send and the Project file store it. */
   private tableViewRectPosition(): TableViewRectPosition {
     return { ...this.view.tableViewRect }
   }
@@ -1247,7 +1247,7 @@ export class Session {
   playerModel(): TableViewWindowModel | null {
     const sent = this.shownSent()
     if (!sent) return null
-    // The display describes the physical Player Display, so it applies at once rather than on Send.
+    // The display describes the physical Table Display, so it applies at once rather than on Send.
     const squarePx = squarePxFor(this.display)
     const revealed = new Set(sent.revealedAreaIds)
     const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings))
@@ -1329,7 +1329,7 @@ export class Session {
     return this.ruler && rulerView(this.ruler.ends, calibration)
   }
 
-  dmModel(): DmScreenModel {
+  dmModel(): DmViewModel {
     const seen = new Set(this.pingsPlayersSee().map((p) => p.id))
     return {
       projectName: this.projectName,
@@ -1348,7 +1348,7 @@ export class Session {
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
       ruler: this.rulerView(this.openMapState.calibration),
       tableViewRect: this.liveTableViewRectView(),
-      playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
+      tableZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
       gridOverlay: { dm: this.dmGridOverlay, player: this.view.gridOverlay },
       backdrop: { colour: this.openMapState.backdrop?.colour ?? null, custom: !!this.openMapState.backdrop?.custom },
@@ -1475,7 +1475,7 @@ export class Session {
     this.recentSpells = []
     this.undoStack = []
     this.redoStack = []
-    // Re-importing the same image keeps its pixels: the DM Screen already has it, so it would not provide them again.
+    // Re-importing the same image keeps its pixels: the DM View already has it, so it would not provide them again.
     const pixels = this.mapPixels.get(imageId)
     this.mapPixels = new Map(pixels ? [[imageId, pixels]] : [])
     this.fillMissingBackdrops()
@@ -1577,7 +1577,7 @@ export class Session {
     return unionRect(pieces.map((p) => pieceBounds(p, this.imageOf(p), grid)))
   }
 
-  /** The image ids of every Map Piece, on the DM Screen (the open Map) or the Table View window (the shown Map). */
+  /** The image ids of every Map Piece, on the DM View (the open Map) or the Table View window (the shown Map). */
   private shownImageIds(): Set<string> {
     return new Set([...this.openMapState.pieces, ...(this.shownSent()?.pieces ?? [])].map((p) => p.imageId))
   }
@@ -1676,7 +1676,7 @@ export class Session {
     this.moveTableViewRectTo(this.squarePosition({ col: col - squaresAcross / 2, row: row - squaresDown / 2 }))
   }
 
-  /** Moves the open Map's Table View rectangle, keeping its rotation and Player Zoom. */
+  /** Moves the open Map's Table View rectangle, keeping its rotation and Table Zoom. */
   private moveTableViewRectTo({ col, row }: SquarePosition) {
     const { rotation, zoom } = this.view.tableViewRect
     this.view.tableViewRect = { col, row, rotation, zoom }
@@ -1691,13 +1691,13 @@ export class Session {
     return tableViewRectView(this.openMapState.calibration, this.tableViewRectPosition(), this.display)
   }
 
-  /** The Player Zoom that fits the whole Map at the DM Screen's current rotation and Calibration. */
+  /** The Table Zoom that fits the whole Map at the DM View's current rotation and Calibration. */
   private fitZoom(): number | null {
     return fitMapZoom(this.mapEdge(this.openMapState.pieces, this.openMapState.calibration), this.openMapState.calibration, this.display, this.view.tableViewRect.rotation, squarePxFor(this.display))
   }
 
   private minZoom(): number {
-    return minPlayerZoom(this.fitZoom())
+    return minTableZoom(this.fitZoom())
   }
 
 }
@@ -1791,7 +1791,7 @@ function playerFacing(t: Token | undefined) {
 /**
  * Players see a Token unless it is hidden from them or all of it is under Fog: outside every revealed Area and every
  * Clearing (ADR-0016, ADR-0030). This one rule decides the Table View window drawing, the Turn Order Strip cards, the DM
- * Screen fading and the Start combat screen's eye-off mark.
+ * View fading and the Start combat screen's eye-off mark.
  */
 function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, calibration: Calibration, clearings: ClearingStroke[] = []): boolean {
   const diameter = tokenSquares(t.size) * calibration.pixelsPerSquare
@@ -1817,7 +1817,7 @@ function squarePxFor(display: DisplaySettings): number {
 /** The Table View rectangle for a given Calibration and position; every input is explicit so live and Sent state never mix. */
 function tableViewRectView(calibration: Calibration, position: TableViewRectPosition, display: DisplaySettings): TableViewRectView {
   const { rotation, zoom } = position
-  // Display pixels per Square: one inch at Table Scale, scaled by the Player Zoom.
+  // Display pixels per Square: one inch at Table Scale, scaled by the Table Zoom.
   const squarePx = squarePxFor(display) * zoom
   const sideways = rotation === 90 || rotation === 270
   const squaresAcross = (sideways ? display.heightPx : display.widthPx) / squarePx

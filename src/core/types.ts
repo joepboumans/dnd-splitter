@@ -138,7 +138,7 @@ export interface TokenChanges {
 export type GridScreen = 'dm' | 'player'
 
 /**
- * A downscaled copy of a Map Piece image's pixels, which the DM Screen decodes and hands to the Session so it can
+ * A downscaled copy of a Map Piece image's pixels, which the DM View decodes and hands to the Session so it can
  * sample the Backdrop colour. RGBA, row by row, `width` by `height` pixels; it covers the whole image.
  */
 export interface MapPixels {
@@ -160,7 +160,7 @@ export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideM
 export const MAIN_ONLY_COMMANDS: ReadonlySet<Command['type']> = new Set(['importCharacterSheet'])
 
 /**
- * What a Handout shows (#319), read from the Notes folder by the DM Screen: one image (`html` null), or a Note rendered
+ * What a Handout shows (#319), read from the Notes folder by the DM View: one image (`html` null), or a Note rendered
  * and cut down to plain formatting, whose images are `<img data-image="i">`, `i` indexing `images`. Never file paths.
  */
 export interface HandoutContent {
@@ -210,13 +210,13 @@ export type Command =
   /** Moves a Note Pin's shown Handout to a point of the open Map (#324); the pin stays. Undoable; players get it on Send. */
   | { type: 'moveHandout'; pinId: string; x: number; y: number }
   /**
-   * What a Note Pin's Handout shows now, as the DM Screen read it from the Notes folder; null once its Note is gone.
+   * What a Note Pin's Handout shows now, as the DM View read it from the Notes folder; null once its Note is gone.
    * The next Send takes it to players; a change since the last Send is an Unsent Change. Not saved, not undoable.
    */
   | { type: 'setHandoutContent'; pinId: string; content: HandoutContent | null }
   /** Deletes a Map with its Tokens and Areas; the last Map stays. Deleting the shown Map takes effect on the next Send. */
   | { type: 'removeMap'; mapId: string }
-  /** Makes a Map the open Map, the one the DM Screen shows and edits. Not an edit: never undone, never an Unsent Change. */
+  /** Makes a Map the open Map, the one the DM View shows and edits. Not an edit: never undone, never an Unsent Change. */
   | { type: 'openMap'; mapId: string }
   /**
    * Adds an image or `.dd2vtt` as a Map Piece (ADR-0017), just right of the Map and level with its top. An image takes
@@ -279,7 +279,7 @@ export type Command =
   /**
    * Puts the Ruler on the open Map, in place of the one there: live on both screens, without Send. Never saved and
    * never undone. Ignored when `mapId` is no longer the open Map, so a late one never brings a Ruler back. `dragging`:
-   * the DM is still dragging it, so only the Table View window is updated; the DM Screen draws the drag itself.
+   * the DM is still dragging it, so only the Table View window is updated; the DM View draws the drag itself.
    */
   | { type: 'setRuler'; mapId: string; ruler: RulerInput; dragging?: true }
   /** Takes the Ruler off the Map. */
@@ -306,7 +306,7 @@ export type Command =
   /**
    * The arrow keys: moves the selected Tokens and Effect Marker `by` whole Squares in one step. A Token or Origin on
    * the Grid stays snapped; an Off-Grid one moves exactly and stays Off-Grid. A run of nudges of the same selection,
-   * with no other command between, is one undo step. `run` names the run: the DM Screen starts a new one whenever the
+   * with no other command between, is one undo step. `run` names the run: the DM View starts a new one whenever the
    * selection changes, so selecting something else and back also ends the run.
    */
   | { type: 'nudge'; tokenIds: string[]; markerId?: string | null; by: SquarePosition; run?: number }
@@ -314,22 +314,22 @@ export type Command =
   | { type: 'removeToken'; tokenId: string }
   /**
    * Moves the Table View rectangle so its top-left corner is near `topLeft` (Map pixels): snapped to whole Squares at Table
-   * Scale, exactly there at any other Player Zoom.
+   * Scale, exactly there at any other Table Zoom.
    */
   | { type: 'moveTableViewRect'; topLeft: Point }
   | { type: 'rotateTableViewRect'; rotation: Rotation }
   /** Centres the Table View rectangle on where the DM is looking (Map pixels). */
   | { type: 'centreTableViewRect'; centre: Point }
   /**
-   * Sets the Player Zoom (1 = Table Scale), keeping the Table View rectangle's centre in place. Clamped to the allowed
+   * Sets the Table Zoom (1 = Table Scale), keeping the Table View rectangle's centre in place. Clamped to the allowed
    * range; back at Table Scale the Table View rectangle snaps to whole Squares again (ADR 0009).
    */
   | { type: 'zoomTableViewRect'; zoom: number }
-  /** Zooms the Table View rectangle so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
+  /** Zooms the Table View rectangle so the whole Map shows on the Table Display, centred on the Map (ADR 0009). */
   | { type: 'fitTableViewRectToMap' }
   | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize; conditionIconSize?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
-  /** Sets the Project's Notes folder (#272), an absolute path, or none. Not undoable, like the Player Display settings. */
+  /** Sets the Project's Notes folder (#272), an absolute path, or none. Not undoable, like the Table Display settings. */
   | { type: 'setNotesFolder'; path: string | null }
   /**
    * A Spell was placed from the Spell search (ADR-0022): it goes first in the Project's Recent Spells, which keep the
@@ -341,7 +341,7 @@ export type Command =
   /** Samples the default Backdrop colour from the Map edge again; undoable. */
   | { type: 'resetBackdropColour' }
   /**
-   * A Map Piece image's pixels, decoded by the DM Screen, so the Session can sample the Backdrop colour. Not a change
+   * A Map Piece image's pixels, decoded by the DM View, so the Session can sample the Backdrop colour. Not a change
    * to the Project: once it has every Map Piece's pixels, a sampled Backdrop colour is sampled again (the same colour
    * unless a Map Piece was added) and a missing one (just imported, or an older Project file) is filled in. Ignored
    * when no Map Piece shows `imageId`.
@@ -459,11 +459,11 @@ export type Command =
   | { type: 'loseConcentration'; noticeId: string }
   /** Kept on a Concentration save notice, or done with an offer of Effect Markers to remove: the notice goes. */
   | { type: 'dismissConcentrationNotice'; noticeId: string }
-  /** Makes the Table View window show the open Map as the DM Screen has it now (ADR 0006); it becomes the shown Map. */
+  /** Makes the Table View window show the open Map as the DM View has it now (ADR 0006); it becomes the shown Map. */
   | { type: 'send' }
   /** Forgets every Map's last Send so the Table View window is black, as when the DM opens another Project (ADR 0006). */
   | { type: 'blackOutTableViewWindow' }
-  /** Discards every Unsent Change so the DM Screen matches the last Send again; undoable. */
+  /** Discards every Unsent Change so the DM View matches the last Send again; undoable. */
   | { type: 'revert' }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -595,7 +595,7 @@ export interface DmTokenMarks extends TokenMarks {
   conditions: TokenConditionMark[]
 }
 
-/** A Token as the DM Screen shows it. */
+/** A Token as the DM View shows it. */
 export interface TokenView extends PlayerTokenView {
   name: string
   size: CreatureSize
@@ -621,7 +621,7 @@ export interface TokenView extends PlayerTokenView {
   moved?: Movement & { ownTurn: boolean }
 }
 
-/** A Combatant as the DM Screen's turn order shows it. */
+/** A Combatant as the DM View's turn order shows it. */
 export interface CombatantView {
   id: string
   kind: 'monster' | 'pc' | 'lair'
@@ -630,7 +630,7 @@ export interface CombatantView {
   initiative: number | null
   /** Monsters only. */
   tokenId: string | null
-  /** The Map its Token is on; monsters only. Selecting its row on the DM Screen opens that Map. */
+  /** The Map its Token is on; monsters only. Selecting its row on the DM View opens that Map. */
   mapId: string | null
   /** Its Token's Stat Block, on whichever Map the Token is; monsters only. */
   statBlock: Omit<StatBlock, 'image'> | null
@@ -662,7 +662,7 @@ export interface CombatantView {
   isNew: boolean
 }
 
-/** A Group (ADR-0015) as the DM Screen shows it: a header row above its members' rows. */
+/** A Group (ADR-0015) as the DM View shows it: a header row above its members' rows. */
 export interface GroupView {
   id: string
   /** The DM's name for it, else `defaultName`. Players see it. */
@@ -781,7 +781,7 @@ export interface TableViewRectView {
   mapRect: Rect
   /** Position of the rectangle's top-left corner on the Grid, in Squares: whole Squares at Table Scale. */
   square: { col: number; row: number }
-  /** Player Zoom: 1 is Table Scale, ½ shows twice as many Squares each way (ADR 0009). */
+  /** Table Zoom: 1 is Table Scale, ½ shows twice as many Squares each way (ADR 0009). */
   zoom: number
   /** Its size in Squares (along Map axes). */
   squaresAcross: number
@@ -792,7 +792,7 @@ export interface DisplaySettings {
   diagonalCm: number
   widthPx: number
   heightPx: number
-  /** The physical edge of the Player Display the Turn Order Strip sits on; unset means a short edge (`stripEdgeOf`). */
+  /** The physical edge of the Table Display the Turn Order Strip sits on; unset means a short edge (`stripEdgeOf`). */
   stripEdge?: StripEdge
   /** The Turn Order Strip's text turned 180° to read for the far side of the table (ADR-0014); unset means not. */
   stripFlipped?: boolean
@@ -804,7 +804,7 @@ export interface DisplaySettings {
 
 export type { StripSize }
 
-/** A physical edge of the Player Display, as its panel pixels run (top is the row at y = 0). */
+/** A physical edge of the Table Display, as its panel pixels run (top is the row at y = 0). */
 export type StripEdge = 'top' | 'bottom' | 'left' | 'right'
 
 /** One Combatant on the Turn Order Strip: what players may see of it, never its initiative (ADR-0013). */
@@ -836,7 +836,7 @@ export interface StripCombatantView {
 
 /**
  * A Condition on a Turn Order Strip card, "☠ Poisoned · 2" (ADR-0032): what its Condition Icon needs, as on Tokens, and
- * its turns left. When and on whose turn it ends stay on the DM Screen.
+ * its turns left. When and on whose turn it ends stay on the DM View.
  */
 export type StripConditionView = TokenConditionMark
 
@@ -896,7 +896,7 @@ export interface TableViewWindowModel {
   display: DisplaySettings & {
     /** Display pixels per Square at Table Scale (one Square per inch). */
     squarePx: number
-    /** Display pixels per Map pixel at Table Scale; the Player Zoom multiplies it. */
+    /** Display pixels per Map pixel at Table Scale; the Table Zoom multiplies it. */
     scale: number
   }
   /**
@@ -941,7 +941,7 @@ export interface AreaView {
   shapes: { id: string; kind: ShapeInput['kind']; points: Point[] }[]
 }
 
-/** One Map of the Project, as its tab on the DM Screen shows it. */
+/** One Map of the Project, as its tab on the DM View shows it. */
 export interface MapTabView {
   id: string
   name: string
@@ -962,13 +962,13 @@ export interface NotePin {
   handout?: { width: number; x: number; y: number; stats?: true }
 }
 
-export interface DmScreenModel {
+export interface DmViewModel {
   projectName: string
   /** The Project's Notes folder (#272), an absolute path, or null when none is picked. */
   notesFolder: string | null
   /** The Project's Maps in order; empty before the first Map is imported. */
   maps: MapTabView[]
-  /** The Map the DM Screen shows and edits (`map`), or null before the first Map is imported. */
+  /** The Map the DM View shows and edits (`map`), or null before the first Map is imported. */
   openMapId: string | null
   /** The Map players see: the one last Sent, or null while the Table View window is black. It may have been deleted since. */
   shownMapId: string | null
@@ -988,12 +988,12 @@ export interface DmScreenModel {
   /** The Ruler on the open Map, or null. */
   ruler: RulerView | null
   tableViewRect: TableViewRectView
-  playerZoom: {
-    /** The Player Zoom players see now, or null before the first Send. */
+  tableZoom: {
+    /** The Table Zoom players see now, or null before the first Send. */
     sent: number | null
-    /** The smallest Player Zoom allowed: ⅛×, or less if Fit Map needs it. */
+    /** The smallest Table Zoom allowed: ⅛×, or less if Fit Map needs it. */
     min: number
-    /** The Player Zoom that shows the whole Map at the current rotation, or null without a Map. */
+    /** The Table Zoom that shows the whole Map at the current rotation, or null without a Map. */
     fit: number | null
   }
   display: DisplaySettings
@@ -1011,14 +1011,14 @@ export interface DmScreenModel {
   fiveEIcons: Partial<Record<FiveECondition, string>>
   /** The uploaded Marker Textures Effect Markers are drawn with now, the Library's or the Project's (#286). */
   markerTextures: UploadedMarkerTextures
-  /** The Map Piece images the Session has no pixels for yet; the DM Screen then provides them (provideMapPixels). */
+  /** The Map Piece images the Session has no pixels for yet; the DM View then provides them (provideMapPixels). */
   mapPixelsNeeded: string[]
   canUndo: boolean
   canRedo: boolean
   unsent: UnsentChanges
 }
 
-/** What the DM Screen shows of the open Map that players cannot see yet, compared with that Map's last Send. */
+/** What the DM View shows of the open Map that players cannot see yet, compared with that Map's last Send. */
 export interface UnsentChanges {
   /** How many Unsent Changes there are; what the Send button reads. */
   count: number
@@ -1041,7 +1041,7 @@ export interface UnsentChanges {
   calibration: boolean
   /** Map Pieces added, moved, turned, reordered or removed: one change. */
   mapPieces: boolean
-  /** Position, rotation or Player Zoom; one change, since rotating and zooming re-centre the Table View rectangle. */
+  /** Position, rotation or Table Zoom; one change, since rotating and zooming re-centre the Table View rectangle. */
   tableViewRect: boolean
   gridOverlay: boolean
   backdrop: boolean

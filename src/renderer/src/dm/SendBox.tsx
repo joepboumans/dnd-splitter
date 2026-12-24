@@ -1,11 +1,11 @@
 import { Check, Monitor, Redo2, RotateCcw, Send, Undo2 } from 'lucide-react'
-import type { DmScreenModel } from '../../../core/types'
+import type { DmViewModel } from '../../../core/types'
 import type { AppStatus } from '../../../shared/api'
 import { sendBoxState } from './sendBoxRules'
 
 /**
  * The Send box (GLOSSARY, ADR-0033), floating in the Map's bottom-right corner: the Unsent Changes and what they are,
- * Undo, Redo, Revert and Send, or why Send can't be used. A pill when players see everything. The Player Zoom warning
+ * Undo, Redo, Revert and Send, or why Send can't be used. A pill when players see everything. The Table Zoom warning
  * sits at its top while players are not at Table Scale.
  */
 export function SendBox({
@@ -19,7 +19,7 @@ export function SendBox({
   onShowTableViewWindow,
   onTableScale,
 }: {
-  model: DmScreenModel
+  model: DmViewModel
   status: AppStatus | null
   zoomWarning: string | null
   onSend: () => void

@@ -1,15 +1,15 @@
-// The seam between the DM Screen's map view and its Tools. MapView owns the pixi scene and the DM's own view (pan,
+// The seam between the DM View's map view and its Tools. MapView owns the pixi scene and the DM's own view (pan,
 // zoom); a Tool owns what a press, drag and release mean while it is active, and says what to preview. Tools never
 // touch pixi, so they are tested with a fake context.
 import { snapToGrid } from '../../../../core/grid'
 import type { StatBlock } from '../../../../core/library'
-import type { Calibration, ClearingStroke, Command, DmScreenModel, InProgressEffectMarker, Point, RulerView, ShapeInput } from '../../../../core/types'
+import type { Calibration, ClearingStroke, Command, DmViewModel, InProgressEffectMarker, Point, RulerView, ShapeInput } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import type { PlacingEffect } from '../placeEffect'
 import type { Selection } from '../selectTool'
 import type { Picked } from './stackPick'
 
-/** What MapView tells the DM Screen's React state; Tools call these rather than holding that state. */
+/** What MapView tells the DM View's React state; Tools call these rather than holding that state. */
 export interface MapViewCallbacks {
   /** A plain click on an Area (no drag) in the Select tool. `shift` means add/remove it from the selection. */
   onAreaClick(areaId: string, shift: boolean): void
@@ -49,8 +49,8 @@ export interface Placing {
 
 /** What a Tool can see and do. Getters, because the model and selection change while a Tool is active. */
 export interface ToolContext {
-  /** The DM Screen model. Tools only get input while there is a Map. */
-  model(): DmScreenModel & { map: NonNullable<DmScreenModel['map']> }
+  /** The DM View model. Tools only get input while there is a Map. */
+  model(): DmViewModel & { map: NonNullable<DmViewModel['map']> }
   selection(): Selection
   /** Map pixels per screen pixel at the DM's current zoom, for hit radii and sizes that stay the same on screen. */
   screenPx(): number
@@ -95,7 +95,7 @@ export interface Preview {
 export const emptyPreview = (): Preview => ({ lines: [], dots: [], crosses: [], label: null })
 
 /**
- * One DM Screen Tool. MapView gives it left-button input only while there is a Map; a fresh one is made each time the
+ * One DM View Tool. MapView gives it left-button input only while there is a Map; a fresh one is made each time the
  * DM picks a Tool, so it starts with nothing in progress.
  */
 export interface MapTool {
@@ -127,11 +127,11 @@ export interface MapTool {
   /** Esc or a Tool change: drops everything in progress without committing it. */
   cancel(): void
   /**
-   * The pointer was lost mid-press (the DM Screen lost focus, the pointer was cancelled), so the release may never
+   * The pointer was lost mid-press (the DM View lost focus, the pointer was cancelled), so the release may never
    * come: drops the drag but keeps what was clicked out so far. Without it, `cancel` is called.
    */
   endDrag?(): void
-  /** Whether the Grid shows on the DM Screen while this Tool is active, even with the DM's grid overlay off. */
+  /** Whether the Grid shows on the DM View while this Tool is active, even with the DM's grid overlay off. */
   readonly showsGrid?: boolean
   /** Something drawn, dragged or clicked out that Enter must not Send over. */
   busy(): boolean

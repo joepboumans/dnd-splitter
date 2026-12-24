@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { fitMapZoom, minPlayerZoom, snapZoom, stepZoom, wheelZoom, zoomLabel } from './playerZoom'
+import { fitMapZoom, minTableZoom, snapZoom, stepZoom, wheelZoom, zoomLabel } from './tableZoom'
 
-describe('Player Zoom notches', () => {
+describe('Table Zoom notches', () => {
   it('snaps to a notch within 10% of it', () => {
     expect(snapZoom(0.95)).toBe(1)
     expect(snapZoom(1.08)).toBe(1)
@@ -29,7 +29,7 @@ describe('Player Zoom notches', () => {
   })
 })
 
-describe('Player Zoom by mouse wheel', () => {
+describe('Table Zoom by mouse wheel', () => {
   it('scrolls past a notch: the snap shows the notch, but the wheel keeps its own unsnapped zoom', () => {
     let raw = 1
     let shown = 1
@@ -66,11 +66,11 @@ describe('Fit Map', () => {
 
   it('has nothing to fit without a Map', () => {
     expect(fitMapZoom(null, calibration, display, 0, 100)).toBeNull()
-    expect(minPlayerZoom(null)).toBe(1 / 8)
+    expect(minTableZoom(null)).toBe(1 / 8)
   })
 })
 
-describe('Player Zoom labels', () => {
+describe('Table Zoom labels', () => {
   it('names the notches as fractions and anything else as a decimal', () => {
     expect(zoomLabel(1)).toBe('1×')
     expect(zoomLabel(2)).toBe('2×')

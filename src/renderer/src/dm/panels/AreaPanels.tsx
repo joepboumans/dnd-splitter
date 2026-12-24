@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { AreaView, DmScreenModel } from '../../../../core/types'
+import type { AreaView, DmViewModel } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { useAsk } from '../dialogs'
 import { Panel } from '../Panel'
@@ -48,7 +48,7 @@ export function RevealToggle({ area, dispatch }: { area: AreaView; dispatch: Dis
   )
 }
 
-export function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmScreenModel; area: AreaView; dispatch: Dispatch; drawTarget: DrawTargetInfo | null; onClose: () => void }) {
+export function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmViewModel; area: AreaView; dispatch: Dispatch; drawTarget: DrawTargetInfo | null; onClose: () => void }) {
   const [renaming, setRenaming] = useState(false)
   const ask = useAsk()
   const title = renaming ? (

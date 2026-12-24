@@ -8,7 +8,7 @@ import { App } from './App'
 import { applyTheme } from './Appearance'
 import './styles.css'
 
-// Before the first render, so the DM Screen never shows another Theme first (#177).
+// Before the first render, so the DM View never shows another Theme first (#177).
 applyTheme(currentTheme(api.initialAppearance))
 // The one Concentration blue, for styles.css; Themes never set it.
 document.documentElement.style.setProperty('--concentration-blue', CONCENTRATION_BLUE_CSS)

@@ -73,7 +73,7 @@ test('the Table View settings button opens its dialog', () =>
     await expect(settings.getByLabel('Diagonal', { exact: true })).toBeVisible()
     await expect(settings.getByText(/^≈ \d+ PPI · \d+ × \d+ of the Map's \d+ × \d+ Squares$/)).toBeVisible()
 
-    // With a second monitor the app picks that as the Player Display.
+    // With a second monitor the app picks that as the Table Display.
     await settings.getByLabel('Table Display').selectOption('')
     // Windowed, the typed resolution is Table Scale's only source, and there is nothing detected to go back to.
     // With nothing typed it keeps the resolution last detected, and says so rather than passing it off as typed.

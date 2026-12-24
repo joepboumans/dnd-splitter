@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Eye, EyeOff, FileUp, RefreshCw, X } from 'lucide-react'
 import { pdfName, type SheetChange } from '../../../core/characterSheet'
 import { sixSaves } from '../../../core/combat'
-import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
+import type { CombatantView, CombatView, DmViewModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch, DispatchResponse } from '../../../shared/api'
 import { api } from '../api'
 import { CharacterSheetView } from './CharacterSheetView'
@@ -22,7 +22,7 @@ import { useBusy } from './useBusy'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
 export interface DetailWindowProps {
-  model: DmScreenModel
+  model: DmViewModel
   view: DetailView
   dispatch: Dispatch
   /** Runs an import of a PC's Character Sheet (#277) and shows the DM why one failed. */
@@ -66,7 +66,7 @@ export function DetailWindow({ model, view, dispatch, importSheet, onClose }: De
 }
 
 /** During Combat: initiative, health toggle, counters, Conditions (put on through the Conditions box) and "take out of combat". */
-function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { combat: CombatView; combatant: CombatantView; fiveEIcons: DmScreenModel['fiveEIcons']; dispatch: Dispatch }) {
+function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { combat: CombatView; combatant: CombatantView; fiveEIcons: DmViewModel['fiveEIcons']; dispatch: Dispatch }) {
   return (
     <div className="combatant-controls">
       <div className="row wrap">
@@ -110,7 +110,7 @@ function tokenHiddenReason(token: TokenView): string | null {
 }
 
 /** A Token: HP (editable in and out of Combat), name, Token Label, colour and visibility, then its Stat Block. */
-function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenModel; token: TokenView; inCombat: boolean; dispatch: Dispatch }) {
+function TokenDetails({ model, token, inCombat, dispatch }: { model: DmViewModel; token: TokenView; inCombat: boolean; dispatch: Dispatch }) {
   const update = (changes: TokenChanges) => dispatch({ type: 'updateToken', tokenId: token.id, changes })
   const imageUrl = useTokenImageUrl(token.imageId)
   const reason = tokenHiddenReason(token)
@@ -240,7 +240,7 @@ function PcCharacterSheet({ pc, dispatch, importSheet }: { pc: PcView } & Pick<D
 }
 
 /** A PC: a name and its Turn Order Strip colour, kept in the Project between Combats. */
-function PcDetails({ model, pc, inCombat, dispatch }: { model: DmScreenModel; pc: PcView; inCombat: boolean; dispatch: Dispatch }) {
+function PcDetails({ model, pc, inCombat, dispatch }: { model: DmViewModel; pc: PcView; inCombat: boolean; dispatch: Dispatch }) {
   const addPcToCombat = useAddPcToCombat(dispatch)
   return (
     <>

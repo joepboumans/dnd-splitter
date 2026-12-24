@@ -26,7 +26,7 @@ describe('tableScaleResolution', () => {
   const detected = { widthPx: 3840, heightPx: 2160 }
   const typed = { widthPx: 2560, heightPx: 1600 }
 
-  it('uses the Player Display resolution when the DM has not typed one', () => {
+  it('uses the Table Display resolution when the DM has not typed one', () => {
     expect(tableScaleResolution(detected, null)).toEqual(detected)
   })
 

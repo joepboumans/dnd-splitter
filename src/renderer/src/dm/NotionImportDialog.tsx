@@ -16,7 +16,7 @@ type Step =
  * The import box of Import from Notion… (#289): how to export from Notion, picking the downloaded zip, the Notes changed
  * on both sides, and what came in. Closing it at that list drops the import. A failed import writes nothing, says why,
  * and can be tried again. While it imports, the box shows how far it is and moves aside, so the DM goes on using the DM
- * Screen (#372).
+ * View (#372).
  */
 export function NotionImportDialog({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<Step>({ kind: 'ready' })

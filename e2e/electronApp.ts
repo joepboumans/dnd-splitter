@@ -6,7 +6,7 @@ import type { BrowserWindow } from 'electron'
 import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
 
 /**
- * Launches the built app with a throwaway user-data folder, runs `body` once the DM Screen is up, then closes the
+ * Launches the built app with a throwaway user-data folder, runs `body` once the DM View is up, then closes the
  * app and deletes the folder. Given a `keepUserData` folder instead, it uses that and keeps it, to test a restart.
  * A folder without settings starts as a returning DM's, with the guided tour taken (#282), unless `firstStart`.
  * `scale` is the display's scaling (devicePixelRatio), as on a Windows display set to 150%.
@@ -66,7 +66,7 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
   )
 }
 
-/** The DM Screen at `width`×`height`, whatever the screen it runs on. */
+/** The DM View at `width`×`height`, whatever the screen it runs on. */
 export async function resizeDm(app: ElectronApplication, dm: Page, width: number, height: number): Promise<void> {
   await app.evaluate(({ BrowserWindow }, [width, height]) => {
     const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
@@ -106,14 +106,14 @@ export async function tableViewSettings(dm: Page): Promise<Locator> {
 }
 
 /**
- * Shows the Table View window from the Table View settings: picks the Player Display (a monitor's label from the
+ * Shows the Table View window from the Table View settings: picks the Table Display (a monitor's label from the
  * dropdown, or Windowed) and presses Show, which closes the settings.
  */
 export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<void> {
   const settings = await tableViewSettings(dm)
-  const playerDisplay = settings.getByLabel('Table Display')
-  if (on === 'Windowed') await playerDisplay.selectOption('')
-  else await playerDisplay.selectOption({ label: on })
+  const tableDisplay = settings.getByLabel('Table Display')
+  if (on === 'Windowed') await tableDisplay.selectOption('')
+  else await tableDisplay.selectOption({ label: on })
   await settings.getByRole('button', { name: 'Show Table View' }).click()
   await expect(settings).toBeHidden()
 }
@@ -146,7 +146,7 @@ export async function startCombat(dm: Page): Promise<void> {
 }
 
 /**
- * Where points of a `width` x `height` Map are on the DM Screen while the Map is fitted to the view (at 95%, centred),
+ * Where points of a `width` x `height` Map are on the DM View while the Map is fitted to the view (at 95%, centred),
  * as it stays until the DM pans or zooms: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
  * coordinates (`dm.mouse`). Measured once, when called: the Map is fitted again when a panel or the detail window opens
  * or closes (#216), so measure again after one does, with `settledMapFit` or `mapPoint`.

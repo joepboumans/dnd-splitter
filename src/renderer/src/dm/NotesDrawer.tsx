@@ -26,7 +26,7 @@ export interface NoteNavigation {
 }
 
 /**
- * The Notes drawer's open Note and back/forward list, held by the DM Screen so they outlive the drawer and anything
+ * The Notes drawer's open Note and back/forward list, held by the DM View so they outlive the drawer and anything
  * can open a Note. The one place the open Note is kept.
  */
 export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Promise<boolean> } {
@@ -64,7 +64,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   onMoved: (from: string, to: string) => void
   /** Picks another Notes folder, asking first about unsaved edits. */
   onChooseFolder: () => void
-  /** Opens the import box, which the DM Screen holds: an import outlives the drawer. */
+  /** Opens the import box, which the DM View holds: an import outlives the drawer. */
   onImportNotion: () => void
   /** The files last dropped or pasted into a Note, here or in a Note window, for the tree's Undo. */
   filesAdded: { paths: string[] } | null

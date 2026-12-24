@@ -76,7 +76,7 @@ export interface Token {
 export type ProjectStatBlock = Omit<StatBlock, 'image'>
 
 /**
- * Where the Table View rectangle is: its top-left corner in Squares from the Grid origin, its rotation and its Player Zoom.
+ * Where the Table View rectangle is: its top-left corner in Squares from the Grid origin, its rotation and its Table Zoom.
  * The corner is on whole Squares at Table Scale (ADR 0003) and anywhere at other zoom levels (ADR 0009).
  */
 export interface TableViewRectPosition {
@@ -203,7 +203,7 @@ export interface HistoryStep {
   live?: LiveState
 }
 
-/** DM Screen state of one Map outside PrepState that Revert discards. */
+/** DM View state of one Map outside PrepState that Revert discards. */
 export interface LiveState {
   revealedAreaIds: string[]
   tableViewRect: TableViewRectPosition
@@ -288,7 +288,7 @@ export interface SavedState {
   /** The Map players see, or null while the Table View window is black. */
   shownMapId: string | null
   display: DisplaySettings
-  /** The DM Screen's grid overlay; each Map keeps the Table View window's. */
+  /** The DM View's grid overlay; each Map keeps the Table View window's. */
   dmGridOverlay: boolean
   idCounter: number
   /** The Stat Block copies the Tokens were placed with, live and Sent, on every Map, by copy id. */
@@ -335,7 +335,7 @@ export interface SessionContext {
 
 /**
  * The Effect Marker the DM is dragging, as players see it (ADR 0008): transient, kept out of PrepState, Unsent Changes,
- * the DM Screen model and the saved Project.
+ * the DM View model and the saved Project.
  */
 export interface MarkerDrag {
   /** The dragged marker as players see it, or null. */

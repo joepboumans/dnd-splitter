@@ -50,7 +50,7 @@ describe('updates', () => {
     expect(log).toHaveBeenCalled()
   })
 
-  it('tells the DM Screen once a newer version has downloaded', () => {
+  it('tells the DM View once a newer version has downloaded', () => {
     const { updater, events } = fakeUpdater()
     const onChange = vi.fn()
     const updates = new Updates(updater, onChange)

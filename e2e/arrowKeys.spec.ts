@@ -41,7 +41,7 @@ test('the arrow keys move a selected Token one Square per press; players see it 
     await send.click()
     await expect.poll(playersToken).toEqual({ x: 385, y: 245 })
 
-    // On the DM Screen it is there too: the old spot is empty, the new one selects it.
+    // On the DM View it is there too: the old spot is empty, the new one selects it.
     await dm.keyboard.press('Escape')
     await expect(detail).toHaveCount(0)
     await mapFollowed(dm)
@@ -57,7 +57,7 @@ test('the arrow keys move a selected Token one Square per press; players see it 
     await expect.poll(playersToken).toEqual({ x: 245, y: 245 })
   }))
 
-test('with nothing selected the arrow keys pan the DM Screen view one Square', () =>
+test('with nothing selected the arrow keys pan the DM View one Square', () =>
   withApp(async (app, dm) => {
     const { onPage } = await mapWithGoblin(dm)
     const player = await windowFor(app, 'player.html')

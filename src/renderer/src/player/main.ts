@@ -77,7 +77,7 @@ async function start() {
   const strip = new TurnOrderStrip()
   const handouts = handoutLayer()
 
-  /** The Turn Order Strip on its edge of the Player Display, which is letterboxed when Windowed. */
+  /** The Turn Order Strip on its edge of the Table Display, which is letterboxed when Windowed. */
   function drawStrip() {
     if (!model) return strip.draw(null, { left: 0, top: 0, width: 0, height: 0 }, 1, 1)
     const { display } = model
@@ -85,7 +85,7 @@ async function start() {
     const width = display.widthPx * fit
     const height = display.heightPx * fit
     const box: Box = { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }
-    // Sized in inches at Table Scale, whatever the Player Zoom.
+    // Sized in inches at Table Scale, whatever the Table Zoom.
     strip.draw(model.combat, box, fit, pixelsPerInch(display))
   }
 

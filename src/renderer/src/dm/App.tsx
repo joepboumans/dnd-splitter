@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
 import { libraryEntries, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
-import type { Command, DmScreenModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
+import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
 import { isImagePath } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -52,7 +52,7 @@ import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
-import { stepZoom } from '../../../core/playerZoom'
+import { stepZoom } from '../../../core/tableZoom'
 import { zoomWarning } from './zoomWarning'
 import { arrowMove } from './arrowKeys'
 import { TurnBox } from './TurnBox'
@@ -289,7 +289,7 @@ export function App() {
   const viewRef = useRef<MapView | null>(null)
   /** The Map view once ready, for the Note Pins drawn over it. */
   const [mapView, setMapView] = useState<MapView | null>(null)
-  const [model, setModel] = useState<DmScreenModel | null>(null)
+  const [model, setModel] = useState<DmViewModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const appearance = appearanceOf(status)
   useEffect(() => applyTheme(currentTheme(appearance)), [appearance])
@@ -349,7 +349,7 @@ export function App() {
   const [revealed, setRevealed] = useState<LibraryEntry | null>(null)
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
-  /** The import box of Import from Notion… is open: apart from `openDialog`, as the DM Screen stays usable while it imports. */
+  /** The import box of Import from Notion… is open: apart from `openDialog`, as the DM View stays usable while it imports. */
   const [notionImportOpen, setNotionImportOpen] = useState(false)
   const openDialogRef = useRef(openDialog)
   /** The question in the in-app confirm dialog (#139), with how to answer it. */
@@ -900,8 +900,8 @@ export function App() {
       } else if ((e.key === '[' || e.key === ']') && !ctrl && !e.altKey && isFogTool(toolRef.current)) {
         setFogBrushFt((ft) => steppedFogBrush(ft, e.key === '[' ? -1 : 1))
       } else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !ctrl && !e.altKey && m?.map) {
-        // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
-        const zoom = e.key === '0' ? 1 : stepZoom(m.tableViewRect.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
+        // Table Zoom (ADR 0009): step to the next notch, or back to Table Scale.
+        const zoom = e.key === '0' ? 1 : stepZoom(m.tableViewRect.zoom, e.key === '-' ? -1 : 1, m.tableZoom.min)
         if (zoom !== m.tableViewRect.zoom) dispatch({ type: 'zoomTableViewRect', zoom })
       } else if (e.key === '?') {
         // Matched on the typed character, so it works on any keyboard layout, AltGr ones included.
@@ -980,14 +980,14 @@ export function App() {
     />
   )
 
-  // The Player Display went away while the Table View window was up and there are several monitors left to choose
+  // The Table Display went away while the Table View window was up and there are several monitors left to choose
   // from: open the Table View settings so the DM picks one there.
   const needsDisplayPick = status?.needsDisplayPick ?? false
   useEffect(() => {
     if (needsDisplayPick) setOpenDialog('tableViewSettings')
   }, [needsDisplayPick])
 
-  const warning = model?.map ? zoomWarning(model.tableViewRect.zoom, model.playerZoom.sent) : null
+  const warning = model?.map ? zoomWarning(model.tableViewRect.zoom, model.tableZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
   const selectedMarker = model?.effectMarkers.find((m) => m.id === selection.markerId)
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))

@@ -101,7 +101,7 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     await dm.evaluate((conditionId) => window.dndSplitter.dispatch({ type: 'removeCondition', conditionId: conditionId! }), blessed)
     await expect(strip.getByText('Blessed')).toHaveCount(0)
 
-    // Default: the left (short) edge of a landscape Player Display, reading upright for players on that side.
+    // Default: the left (short) edge of a landscape Table Display, reading upright for players on that side.
     const onLeft = await box(strip)
     const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     expect(onLeft.x).toBeLessThan(screen.width / 4)
@@ -201,7 +201,7 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     if (process.env.STRIP_SCREENSHOT) await player.screenshot({ path: process.env.STRIP_SCREENSHOT })
     const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     const boxes = await Promise.all((await cards.all()).map(box))
-    // Windowed, the Player Display is centred in the window, so its left edge is the window's only when their shapes
+    // Windowed, the Table Display is centred in the window, so its left edge is the window's only when their shapes
     // match (a Windows title bar takes some of the height). What is past that edge is cut off.
     const edge = await player.evaluate(() => {
       const { widthPx, heightPx } = window.__playerModel!.display

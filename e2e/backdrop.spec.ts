@@ -3,7 +3,7 @@ import { tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } fr
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
-// 30 x 20 Squares of 70 px: a 3:2 Map, so fitted to the 16:9 Player Display it leaves a band past each side edge.
+// 30 x 20 Squares of 70 px: a 3:2 Map, so fitted to the 16:9 Table Display it leaves a band past each side edge.
 const MAP = { width: 2100, height: 1400 }
 const GREEN: [number, number, number] = [60, 90, 60]
 
@@ -19,7 +19,7 @@ test('a revealed Inverse Area shows the Backdrop past the Map edge, in the colou
       await api.dispatch({ type: 'fitTableViewRectToMap' })
     }, png)
 
-    // The default colour is sampled from the Map's outermost Squares, once the DM Screen has decoded the Map: on a
+    // The default colour is sampled from the Map's outermost Squares, once the DM View has decoded the Map: on a
     // cold start that can take a while.
     const openMenu = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     await openMenu()

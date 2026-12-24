@@ -42,7 +42,7 @@ const turnBoxOf = (dm: Page) => dm.getByRole('region', { name: 'Turn box' })
 const turnOptionsOf = (dm: Page) => turnBoxOf(dm).getByRole('region', { name: 'Combat options on Bran’s turn' })
 const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name, exact: true })
 
-/** The Combat Tracker, once the DM Screen is up and takes its key. */
+/** The Combat Tracker, once the DM View is up and takes its key. */
 async function openTracker(dm: Page) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   return openNarrowCombatTracker(dm)

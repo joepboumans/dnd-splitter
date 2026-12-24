@@ -1,4 +1,4 @@
-import type { DmScreenModel } from '../../../core/types'
+import type { DmViewModel } from '../../../core/types'
 import type { AppStatus } from '../../../shared/api'
 import { describeUnsent } from './unsentText'
 import { switchTo } from './mapTabRules'
@@ -12,7 +12,7 @@ export type SendBoxState =
   | { kind: 'pill'; heading: string }
 
 export function sendBoxState(
-  model: Pick<DmScreenModel, 'map' | 'unsent' | 'maps' | 'openMapId' | 'shownMapId'>,
+  model: Pick<DmViewModel, 'map' | 'unsent' | 'maps' | 'openMapId' | 'shownMapId'>,
   status: Pick<AppStatus, 'tableViewWindowShown'> | null,
 ): SendBoxState | null {
   if (!model.map) return null

@@ -33,7 +33,7 @@ describe('movement this turn', () => {
     expect(movedFeet(session, w)).toBe(0)
   })
 
-  it('tells the DM Screen whether it is the monster\'s own turn, so a move now would count', () => {
+  it('tells the DM View whether it is the monster\'s own turn, so a move now would count', () => {
     const { session, g, w } = inCombat()
     const ownTurn = (tokenId: string) => session.dmModel().tokens.find((t) => t.id === tokenId)!.moved?.ownTurn
 

@@ -16,7 +16,7 @@ import { api } from '../api'
 import { Dialog, useAsk } from './dialogs'
 import { ColourField, TextField } from './fields'
 
-/** Puts a Theme on the DM Screen: its colour roles as CSS variables on <html>, and light or dark native controls. */
+/** Puts a Theme on the DM View: its colour roles as CSS variables on <html>, and light or dark native controls. */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement
   for (const role of THEME_ROLES) root.style.setProperty(`--${role}`, theme.colours[role])

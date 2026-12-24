@@ -12,7 +12,7 @@ import { LibraryRefsContext } from './placeEffect'
 /**
  * Reads each shown pin's Note or image whenever the pins, the Notes folder's `paths` or a file it read changes on disk,
  * and hands the Session what changed: players get it on the next Send. Tells `onFiles` every file it read, for the DM
- * Screen to watch (`api.watchNotes`), and `onStatBlocks` the Notes that embed a Stat Block (for Show HP and AC, #327).
+ * View to watch (`api.watchNotes`), and `onStatBlocks` the Notes that embed a Stat Block (for Show HP and AC, #327).
  * Returns the content read, by pin id, for the outlines.
  */
 export function useHandoutContent(

@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test'
 import { mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('a reveal on the DM Screen reaches the Table View window only after Send', () =>
+test('a reveal on the DM View reaches the Table View window only after Send', () =>
   withApp(async (app, dm) => {
 
-    // Set up a Project through the DM Screen's command channel (the file dialogs can't be driven here).
+    // Set up a Project through the DM View's command channel (the file dialogs can't be driven here).
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
       const api = window.dndSplitter
@@ -56,7 +56,7 @@ test('a reveal on the DM Screen reaches the Table View window only after Send', 
     await expect.poll(playerArea).toBe(false)
     await expect(unsent(dm)).toHaveText('Players see everything')
 
-    // Revert asks first, then puts the DM Screen back to what players see; Undo brings the change back. With nothing to
+    // Revert asks first, then puts the DM View back to what players see; Undo brings the change back. With nothing to
     // Revert the Send box is a pill without it.
     const revert = dm.getByRole('button', { name: 'Revert' })
     await expect(revert).toHaveCount(0)

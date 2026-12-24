@@ -22,7 +22,7 @@ function bubbleAt(rect: DOMRect | null): CSSProperties {
 }
 
 /**
- * The guided tour (#282): dims the DM Screen and walks a spotlight over the real controls, one bubble per step,
+ * The guided tour (#282): dims the DM View and walks a spotlight over the real controls, one bubble per step,
  * passing over steps whose control is not on screen. The first step offers the sample Project or the DM's own Map.
  */
 export function Tour({ onSample, onImportMap, onEnd }: { onSample: () => Promise<boolean>; onImportMap: () => Promise<boolean>; onEnd: () => void }) {

@@ -406,7 +406,7 @@ describe('Effect Markers', () => {
     expect(session.dmModel().effectMarkers[0].colour).toMatch(/^#[0-9a-f]{6}$/i)
   })
 
-  it('keeps an Effect Marker hidden from players on the DM Screen only', () => {
+  it('keeps an Effect Marker hidden from players on the DM View only', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Trap', hiddenFromPlayers: true } })
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20, label: 'Fireball' } })
@@ -485,7 +485,7 @@ describe('Table View rectangle and Table Scale', () => {
     expect(playerSees(session).tableViewRect.squaresAcross).toBeCloseTo(27.9, 1)
   })
 
-  it('keeps one Square per inch on a higher-resolution Player Display', () => {
+  it('keeps one Square per inch on a higher-resolution Table Display', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'setDisplay', widthPx: 3840, heightPx: 2160 })
 
@@ -500,7 +500,7 @@ describe('Table View rectangle and Table Scale', () => {
 })
 
 describe('Grid overlay', () => {
-  it('is on for the DM Screen and off for the Table View window by default, and toggles separately', () => {
+  it('is on for the DM View and off for the Table View window by default, and toggles separately', () => {
     const session = sessionWith100pxGrid()
     expect(session.dmModel().gridOverlay).toEqual({ dm: true, player: false })
     expect(playerSees(session).gridOverlay).toBe(false)
@@ -658,7 +658,7 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
 
     show(session, { marker: { kind: 'sphere', origin: { x: 200, y: 200 }, sizeFt: 20 } })
 
-    // Sent: 100 px per 5 ft Square, so 20 ft is 400 px, although the DM Screen now uses 50 px Squares.
+    // Sent: 100 px per 5 ft Square, so 20 ft is 400 px, although the DM View now uses 50 px Squares.
     expect(playersSee(session)[0]).toMatchObject({ sizeFt: 20, radiusPx: 400 })
   })
 
@@ -995,7 +995,7 @@ describe('saving and loading a .dndsplit Project', () => {
   })
 })
 
-describe('Player Zoom (ADR 0009)', () => {
+describe('Table Zoom (ADR 0009)', () => {
   it('opens at Table Scale', () => {
     const session = sessionWith100pxGrid()
     expect(session.dmModel().tableViewRect.zoom).toBe(1)
@@ -1045,7 +1045,7 @@ describe('Player Zoom (ADR 0009)', () => {
     expect(() => session.dispatch({ type: 'zoomTableViewRect', zoom: Number.NaN })).toThrow()
   })
 
-  it('fits the whole Map on the Player Display, centred on it', () => {
+  it('fits the whole Map on the Table Display, centred on it', () => {
     // A 2000 x 2000 Map at 100 px per Square is 20 x 20 Squares; the glass is ~19.9 x 11.2 Squares at Table Scale.
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'fitTableViewRectToMap' })
@@ -1055,13 +1055,13 @@ describe('Player Zoom (ADR 0009)', () => {
     expect(tableViewRect.mapRect.height).toBeCloseTo(2000)
     expect(tableViewRect.mapRect.y).toBeCloseTo(0)
     expect(tableViewRect.mapRect.x + tableViewRect.mapRect.width / 2).toBeCloseTo(1000)
-    expect(session.dmModel().playerZoom.fit).toBeCloseTo(tableViewRect.zoom)
+    expect(session.dmModel().tableZoom.fit).toBeCloseTo(tableViewRect.zoom)
   })
 
   it('allows zooming out below ⅛× when that is what it takes to fit a large Map', () => {
     const session = sessionWithMap(20000, 20000)
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
-    const { fit, min } = session.dmModel().playerZoom
+    const { fit, min } = session.dmModel().tableZoom
     expect(fit!).toBeLessThan(1 / 8)
     expect(min).toBe(fit)
     session.dispatch({ type: 'fitTableViewRectToMap' })
@@ -1075,10 +1075,10 @@ describe('Player Zoom (ADR 0009)', () => {
 
     expect(session.dmModel().unsent).toMatchObject({ count: 1, tableViewRect: true })
     expect(session.playerModel()!.tableViewRect.zoom).toBe(1)
-    expect(session.dmModel().playerZoom.sent).toBe(1)
+    expect(session.dmModel().tableZoom.sent).toBe(1)
     session.dispatch({ type: 'send' })
     expect(session.playerModel()!.tableViewRect.zoom).toBe(1 / 3)
-    expect(session.dmModel().playerZoom.sent).toBe(1 / 3)
+    expect(session.dmModel().tableZoom.sent).toBe(1 / 3)
   })
 
   it('leaves the zoom out of undo, like moving the Table View rectangle, but Revert puts it back', () => {
@@ -1297,7 +1297,7 @@ describe('Effect Markers reach the Table View window live', () => {
 
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 200, y: 200 }, sizeFt: 20 } })
 
-    // Sent: 100 px per 5 ft Square is 20 px per foot. The unsent 50 px Squares make it 10 px per foot on the DM Screen.
+    // Sent: 100 px per 5 ft Square is 20 px per foot. The unsent 50 px Squares make it 10 px per foot on the DM View.
     expect(session.playerModel()!.effectMarkers[0]).toMatchObject({ sizeFt: 20, origin: { x: 200, y: 200 }, radiusPx: 400 })
     expect(session.dmModel().effectMarkers[0]).toMatchObject({ radiusPx: 200 })
 
@@ -1465,7 +1465,7 @@ describe('Unsent Changes', () => {
     expect(unsent(session)).toMatchObject({ count: 3, tableViewRect: true, gridOverlay: true, calibration: true })
   })
 
-  it('does not count the DM Screen grid overlay or the display settings', () => {
+  it('does not count the DM View grid overlay or the display settings', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'send' })
 
@@ -1479,7 +1479,7 @@ describe('Unsent Changes', () => {
 describe('Revert to what players see', () => {
   const hallRect = { kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 200, y: 200 } } as const
 
-  it('discards every Unsent Change so the DM Screen matches the last Send', () => {
+  it('discards every Unsent Change so the DM View matches the last Send', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
     session.dispatch({ type: 'send' })
@@ -1836,7 +1836,7 @@ describe('Backdrop', () => {
     return Session.load(zipSync(files))
   }
 
-  it('samples one for a format 5 Project on load, for the DM Screen and the last Send, with nothing unsent', () => {
+  it('samples one for a format 5 Project on load, for the DM View and the last Send, with nothing unsent', () => {
     const loaded = format5Project(false)
     provide(loaded)
     expect(loaded.dmModel().backdrop.colour).toBe('#c80000')
@@ -1864,7 +1864,7 @@ describe('Backdrop', () => {
 })
 
 describe('starting a new Project', () => {
-  it('is empty and keeps the Player Display settings', () => {
+  it('is empty and keeps the Table Display settings', () => {
     const old = sessionWithMap()
     old.dispatch({ type: 'setDisplay', diagonalCm: 81, widthPx: 3840, heightPx: 2160 })
     old.dispatch({ type: 'send' })

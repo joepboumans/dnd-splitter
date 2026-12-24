@@ -3,7 +3,7 @@ import { mapFit, showTableViewWindow, windowFor, withApp, effectMarkersButton, p
 import { solidPng } from './pngFixture'
 
 /**
- * A Sent 700 x 700 Map with 70 px Squares on a Windowed Table View window, plus helpers to drag on the DM Screen and to
+ * A Sent 700 x 700 Map with 70 px Squares on a Windowed Table View window, plus helpers to drag on the DM View and to
  * read the Effect Markers players see.
  */
 async function liveDragSetup(app: ElectronApplication, dm: Page) {
@@ -85,7 +85,7 @@ test('players watch an Effect Marker follow a move; release commits one undo ste
     expect(await playersSee()).toEqual([fire(140, 140)])
   }))
 
-test('a drag ended by the DM Screen losing focus puts the Effect Marker back for players, like Esc', () =>
+test('a drag ended by the DM View losing focus puts the Effect Marker back for players, like Esc', () =>
   withApp(async (app, dm) => {
     const { playersSee, moveTo, addMarkers } = await liveDragSetup(app, dm)
     await addMarkers([{ origin: { x: 140, y: 140 }, label: 'Fire' }])
@@ -96,7 +96,7 @@ test('a drag ended by the DM Screen losing focus puts the Effect Marker back for
       await dm.mouse.down()
       await moveTo(420, 420)
       await expect.poll(playersSee).toEqual([fire(420, 420)])
-      // The window manager takes focus (Alt+Tab) or hides the window; the release then never reaches the DM Screen.
+      // The window manager takes focus (Alt+Tab) or hides the window; the release then never reaches the DM View.
       await dm.evaluate((lose) => {
         if (lose === 'blur') window.dispatchEvent(new Event('blur'))
         else {
@@ -236,7 +236,7 @@ test('a marker just placed with the Cone tool can be resized and turned by its h
     await dm.keyboard.up('Alt')
     await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Cone · /)
     await expect.poll(playersSee).toEqual([cone(15, 0)])
-    // Players can see it before the DM Screen has selected it; its handle only works once it has.
+    // Players can see it before the DM View has selected it; its handle only works once it has.
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
     await moveTo(140 + 210, 140)
     await dm.mouse.down()

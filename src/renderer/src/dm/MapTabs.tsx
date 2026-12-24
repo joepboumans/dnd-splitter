@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChevronDown, Eye, Plus } from 'lucide-react'
-import type { DmScreenModel, MapTabView } from '../../../core/types'
+import type { DmViewModel, MapTabView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { useAsk, useEscape } from './dialogs'
 import { deleteMapQuestion, moveMapCommand } from './mapTabRules'
@@ -11,7 +11,7 @@ import { MAP_SETUP_TOOLS, type MapSetupTool } from './tools/rail'
  * A click opens a Map, a double-click renames it, and its menu (▾ or right-click) sets it up (Map Pieces, Calibrate),
  * moves or deletes it. + adds a Map from an image file. The row is always there, so the Map below never changes height when the first Map arrives.
  */
-export function MapTabs({ model, dispatch, onAddMap, onSetUp }: { model: DmScreenModel | null; dispatch: Dispatch; onAddMap: () => void; onSetUp: (mapId: string, tool: MapSetupTool) => void }) {
+export function MapTabs({ model, dispatch, onAddMap, onSetUp }: { model: DmViewModel | null; dispatch: Dispatch; onAddMap: () => void; onSetUp: (mapId: string, tool: MapSetupTool) => void }) {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const maps = model?.maps ?? []

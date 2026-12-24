@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { Session } from '../core/session'
-import { decidePlayerDisplay } from './displays'
+import { decideTableDisplay } from './displays'
 import { readSettings } from './projectStore'
 
 // Files written by the code of tag v1.3.0 itself, never by today's: a renamed stored key or value fails here (#362).
@@ -35,13 +35,13 @@ describe('files saved by v1.3.0', () => {
     const settings = readSettings(saved('settings-fullscreen.json'))
 
     expect(settings).toMatchObject({ lastProjectPath: 'C:/Games/Crypt.dndsplit', resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm' })
-    expect(decidePlayerDisplay([primary, otherTv, tableTv], primary.id, settings.playerDisplayId)).toEqual({ kind: 'use', display: tableTv })
+    expect(decideTableDisplay([primary, otherTv, tableTv], primary.id, settings.playerDisplayId)).toEqual({ kind: 'use', display: tableTv })
   })
 
   it('stay Windowed when the DM had picked that', () => {
     const settings = readSettings(saved('settings-windowed.json'))
 
     expect(settings.playerDisplayId).toBeNull()
-    expect(decidePlayerDisplay([primary], primary.id, settings.playerDisplayId)).toEqual({ kind: 'window' })
+    expect(decideTableDisplay([primary], primary.id, settings.playerDisplayId)).toEqual({ kind: 'window' })
   })
 })

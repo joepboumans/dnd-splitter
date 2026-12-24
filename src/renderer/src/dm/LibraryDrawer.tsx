@@ -2,7 +2,7 @@ import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, X } f
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { activeFilterCount, filterStatBlocks, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
 import type { SpellFilters } from '../../../core/spells'
-import type { DmScreenModel } from '../../../core/types'
+import type { DmViewModel } from '../../../core/types'
 import type { Dispatch, LibraryResponse, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
@@ -31,7 +31,7 @@ const TABS: { tab: LibraryTab; label: string }[] = [
 ]
 
 /**
- * The Library (ADR-0011) in a drawer on the right of the DM Screen, over the right panel (ADR-0015), so placed Tokens
+ * The Library (ADR-0011) in a drawer on the right of the DM View, over the right panel (ADR-0015), so placed Tokens
  * show up in the Combat Tracker as they land, with Reload and the choice of folder. Its tabs (ADR-0031): the Stat
  * Blocks, where Place starts placing Tokens of one on the Map; every Spell, where Place starts placing one; the Lair
  * Actions, which Add to Lair copies into the Project; the Conditions, with their Condition Icons (ADR-0032); and the
@@ -62,7 +62,7 @@ export function LibraryDrawer({
   onClose: () => void
   tab: LibraryTab
   onTabChange: (tab: LibraryTab) => void
-  /** The Spells filters, held by the DM Screen like the Library filters (ADR-0031). */
+  /** The Spells filters, held by the DM View like the Library filters (ADR-0031). */
   spellFilters: SpellFilters
   onSpellFiltersChange: (filters: SpellFilters) => void
   recentSpells: readonly string[]
@@ -70,9 +70,9 @@ export function LibraryDrawer({
   casterName: string | null
   onPlaceSpell: (spell: Spell) => void
   dispatch: Dispatch
-  fiveEIcons: DmScreenModel['fiveEIcons']
-  damageTypeTextures: DmScreenModel['markerTextures']['damageTypes']
-  /** The Library filters, held by the DM Screen so they survive closing the drawer (ADR-0023). */
+  fiveEIcons: DmViewModel['fiveEIcons']
+  damageTypeTextures: DmViewModel['markerTextures']['damageTypes']
+  /** The Library filters, held by the DM View so they survive closing the drawer (ADR-0023). */
   filters: LibraryFilters
   onFiltersChange: (filters: LibraryFilters) => void
   /** Each Library the drawer loads or changes, so Spells added, edited or deleted here are searched at once (ADR-0022). */

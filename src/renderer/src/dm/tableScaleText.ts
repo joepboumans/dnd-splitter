@@ -25,7 +25,7 @@ export function diagonalToCm(value: number, unit: DiagonalUnit): number {
 }
 
 /**
- * Where the resolution Table Scale uses comes from: the DM's typed one, the Player Display's own, or, Windowed with
+ * Where the resolution Table Scale uses comes from: the DM's typed one, the Table Display's own, or, Windowed with
  * nothing typed, whatever the Project last held (normally the resolution last detected).
  */
 export function resolutionSource(detected: Resolution | null, override: Resolution | null): 'typed' | 'detected' | 'last detected' {

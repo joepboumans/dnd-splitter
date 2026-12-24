@@ -1,4 +1,4 @@
-import { isTableScale, zoomLabel } from '../../../core/playerZoom'
+import { isTableScale, zoomLabel } from '../../../core/tableZoom'
 
 /**
  * The warning next to Send when the Table View window is, or is about to be, off Table Scale (ADR 0009), so the DM does

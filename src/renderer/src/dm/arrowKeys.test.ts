@@ -30,7 +30,7 @@ describe('which thing an arrow key moves', () => {
     })
   })
 
-  it('with no Token or Effect Marker selected pans the DM Screen view', () => {
+  it('with no Token or Effect Marker selected pans the DM View', () => {
     expect(arrowMove('ArrowRight', 'select', emptySelection)).toEqual({ kind: 'pan', by: { col: 1, row: 0 } })
     expect(arrowMove('ArrowUp', 'select', selectAreas(['area-1']))).toEqual({ kind: 'pan', by: { col: 0, row: -1 } })
   })

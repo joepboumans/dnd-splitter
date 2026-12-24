@@ -6,10 +6,10 @@ import { pingRings } from './pingRings'
 
 /** Brighter and more orange than the turn highlight's #ffc83d, so a Ping on the active Token stands out from it. */
 export const PING_GOLD = 0xff9d1a
-/** A Ping players cannot see, on the DM Screen only. */
+/** A Ping players cannot see, on the DM View only. */
 const PING_GREY = 0xcfcfcf
 
-/** A Ping to draw: where its target is now, the target's radius, and whether players cannot see it (DM Screen only). */
+/** A Ping to draw: where its target is now, the target's radius, and whether players cannot see it (DM View only). */
 export interface DrawnPing {
   id: string
   centre: Point

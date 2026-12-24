@@ -1,7 +1,7 @@
 // Move to Map (ADR-0029), a Token action: the Token's menu on a right-click on the Map, and the button in its detail
 // window. Which Maps it offers is `moveToMapChoices` in mapTabRules.ts; this only draws them and takes the choice.
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import type { DmScreenModel, Point } from '../../../core/types'
+import type { DmViewModel, Point } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { moveToMapChoices } from './mapTabRules'
 
@@ -37,7 +37,7 @@ export function useCloseOutside(ref: RefObject<HTMLElement | null>, onClose: () 
 }
 
 /** The Map choices, one menu item each; in a Project of one Map, a disabled line saying why there are none. */
-function MoveToMapItems({ model, tokenId, dispatch, onDone }: { model: DmScreenModel; tokenId: string; dispatch: Dispatch; onDone: () => void }) {
+function MoveToMapItems({ model, tokenId, dispatch, onDone }: { model: DmViewModel; tokenId: string; dispatch: Dispatch; onDone: () => void }) {
   const choices = moveToMapChoices(model, tokenId)
   if (choices.length === 0) {
     return (
@@ -66,7 +66,7 @@ function MoveToMapItems({ model, tokenId, dispatch, onDone }: { model: DmScreenM
 }
 
 /** A Token's menu, floating at the pointer: Move to Map, listing the other Maps. */
-export function TokenMenu({ state, model, dispatch, onClose }: { state: TokenMenuState; model: DmScreenModel; dispatch: Dispatch; onClose: () => void }) {
+export function TokenMenu({ state, model, dispatch, onClose }: { state: TokenMenuState; model: DmViewModel; dispatch: Dispatch; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useCloseOutside(ref, onClose)
   const token = model.tokens.find((t) => t.id === state.tokenId)
@@ -80,7 +80,7 @@ export function TokenMenu({ state, model, dispatch, onClose }: { state: TokenMen
 }
 
 /** Move to Map… in a Token's detail window: a button that drops down the other Maps. */
-export function MoveToMapButton({ model, tokenId, dispatch }: { model: DmScreenModel; tokenId: string; dispatch: Dispatch }) {
+export function MoveToMapButton({ model, tokenId, dispatch }: { model: DmViewModel; tokenId: string; dispatch: Dispatch }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
   return (
@@ -93,7 +93,7 @@ export function MoveToMapButton({ model, tokenId, dispatch }: { model: DmScreenM
   )
 }
 
-function MoveToMapDropdown({ anchor, model, tokenId, dispatch, onClose }: { anchor: RefObject<HTMLElement | null>; model: DmScreenModel; tokenId: string; dispatch: Dispatch; onClose: () => void }) {
+function MoveToMapDropdown({ anchor, model, tokenId, dispatch, onClose }: { anchor: RefObject<HTMLElement | null>; model: DmViewModel; tokenId: string; dispatch: Dispatch; onClose: () => void }) {
   useCloseOutside(anchor, onClose)
   return (
     <div className="map-tab-menu" role="menu" aria-label="Move to Map">

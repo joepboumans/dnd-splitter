@@ -2,7 +2,7 @@
 // column, above the Turn box, and dims nothing, so the DM sees the Fog Edge change.
 import { useEffect, useRef, useState } from 'react'
 import { FOG_EDGE_RANGES, FOG_EDGE_STYLES, fogEdgeNumbersOf, type FogEdgeNumber } from '../../../core/fogEdge'
-import type { DmScreenModel, FogEdge, FogEdgeStyle } from '../../../core/types'
+import type { DmViewModel, FogEdge, FogEdgeStyle } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { ColourField, RangeField } from './fields'
 import { Panel } from './Panel'
@@ -23,9 +23,9 @@ export function FogEdgeMenu({
   onPreview,
   onClose,
 }: {
-  model: DmScreenModel
+  model: DmViewModel
   dispatch: Dispatch
-  /** The Fog Edge while a slider is dragged, for the DM Screen; null: the Map's own. */
+  /** The Fog Edge while a slider is dragged, for the DM View; null: the Map's own. */
   onPreview: (edge: FogEdge | null) => void
   onClose: () => void
 }) {
@@ -43,7 +43,7 @@ export function FogEdgeMenu({
   )
 }
 
-function FogEdgePanel({ model, dispatch, onPreview }: { model: DmScreenModel; dispatch: Dispatch; onPreview: (edge: FogEdge | null) => void }) {
+function FogEdgePanel({ model, dispatch, onPreview }: { model: DmViewModel; dispatch: Dispatch; onPreview: (edge: FogEdge | null) => void }) {
   const [dragged, setDragged] = useState<Partial<FogEdge>>({})
   const edge = { ...model.fogEdge, ...dragged }
   /** Counts slider inputs, so a commit coming back late does not drop a newer one. */
@@ -95,7 +95,7 @@ function FogEdgePanel({ model, dispatch, onPreview }: { model: DmScreenModel; di
 }
 
 /** The Backdrop colour past the Map edge, where a revealed Inverse Area reaches; sampled from the Map edge by default. */
-function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+function BackdropPanel({ model, dispatch }: { model: DmViewModel; dispatch: Dispatch }) {
   const { colour, custom } = model.backdrop
   return (
     <Panel title={<>Backdrop {model.unsent.backdrop && <UnsentTag />}</>} label="Backdrop">

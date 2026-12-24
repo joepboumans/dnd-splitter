@@ -60,7 +60,7 @@ async function screens(app: ElectronApplication, dm: Page, width: number, height
     tool: (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true }),
     remove: dm.getByRole('button', { name: 'Remove the Ruler' }),
     playersSee: () => player.evaluate(() => window.__playerModel?.ruler ?? null),
-    /** The colours at Map points on the DM Screen, then on the Table View window. */
+    /** The colours at Map points on the DM View, then on the Table View window. */
     both: async (points: [number, number][]) => [await pixelsAt(dm, dm, points.map(([x, y]) => onPage(x, y))), await pixelsAt(player, dm, await Promise.all(points.map(([x, y]) => onPlayer(x, y))))],
     drag: async (from: [number, number], to: [number, number]) => {
       await moveTo(...from)
@@ -80,7 +80,7 @@ const isWhite = (c: number[]) => Math.min(...c) > 225
 const brightness = (c: number[]) => c[0] + c[1] + c[2]
 const ruler = (ax: number, ay: number, bx: number, by: number, feet: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by }, feet })
 
-test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selected in Select, with its ✕ on the DM Screen only', () =>
+test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selected in Select, with its ✕ on the DM View only', () =>
   withApp(async (app, dm) => {
     const { player, moveTo, both, tool, playersSee, remove, onPage, shot } = await arena(app, dm, { revealed: false })
     await dm.keyboard.press('r')
@@ -113,7 +113,7 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     await expect.poll(playersSee).toEqual(ruler(105, 455, 525, 455, 30))
     // Bars across the line at both ends and at 15 ft, and nowhere else.
     for (const screen of await both([[105, 443], [315, 443], [525, 443], [210, 443], [420, 443]])) expect(screen.map(isWhite)).toEqual([true, true, true, false, false])
-    // On the DM Screen a handle lies over each end.
+    // On the DM View a handle lies over each end.
     const [handles, noHandles] = await both([[105, 455], [525, 455]])
     for (const c of handles) expect(c).toEqual([0xff, 0xd3, 0x4d])
     for (const c of noHandles) expect(isWhite(c)).toBe(true)

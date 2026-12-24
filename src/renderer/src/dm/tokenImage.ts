@@ -1,7 +1,7 @@
 import { centredSquare, fitWithin } from '../../../core/library'
 
 /**
- * Shrinks an image to at most 512 px on its longest side and encodes it as WebP (ADR-0012). The DM Screen does
+ * Shrinks an image to at most 512 px on its longest side and encodes it as WebP (ADR-0012). The DM View does
  * this because Chromium decodes every common image format and encodes WebP; the main process can do neither.
  */
 export function prepareTokenImage(source: Uint8Array): Promise<Uint8Array> {
