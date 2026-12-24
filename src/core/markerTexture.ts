@@ -1,6 +1,6 @@
 // Marker Textures (#285): which one an Effect Marker's outline has, the built-in ones and the colours the DM gives them
 // (#451), and the PNG sprite sheets uploaded as one (#286). Pure.
-import type { DamageType } from './areaEffects'
+import { damageColour, type DamageType } from './areaEffects'
 import { contentId } from './contentId'
 import { readImageInfo } from './imageInfo'
 import type { EffectMarkerView } from './types'
@@ -66,6 +66,15 @@ export interface ChosenMarkerTextures {
 /** The Marker Texture chosen for an Effect Marker: its Spell's own, else its damage type's, else null. */
 export function textureOf<T>({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures<T>): T | null {
   return (spellId && spells.get(spellId)) || (damageType && damageTypes.get(damageType)) || null
+}
+
+/**
+ * The colour an Effect Marker with this Marker Texture shows in (#453): the texture's picked colour while nobody coloured
+ * the marker, else the marker's own. Until #424 stores that nobody did, exactly its default colour counts as not picked.
+ */
+export function shownColour({ colour, damageType }: Pick<EffectMarkerView, 'colour' | 'damageType'>, texture: MarkerTexture | null): string {
+  const picked = texture && 'builtIn' in texture ? texture.colour : undefined
+  return picked && colour === damageColour(damageType) ? picked : colour
 }
 
 /** The folder, in the Library and in a Project file, holding the uploaded sprite sheets, one `<id>.png` each. */

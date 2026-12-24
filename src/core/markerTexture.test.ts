@@ -1,6 +1,6 @@
 // Marker Texture uploads (#286): what makes a PNG a usable sprite sheet, and where each frame is in it.
 import { describe, expect, it } from 'vitest'
-import { checkMarkerTexture, frameRects, layoutsThatFit, readMarkerTexture, uploadFromDraft } from './markerTexture'
+import { checkMarkerTexture, frameRects, layoutsThatFit, readMarkerTexture, shownColour, uploadFromDraft } from './markerTexture'
 import { fakeJpeg, fakePng } from './testing'
 
 describe('the frames of a sprite sheet', () => {
@@ -113,5 +113,27 @@ describe('the upload box', () => {
   it('says why frames do not fit', () => {
     expect(uploadFromDraft({ ...draft, frames: '3' })).toEqual({ ok: false, error: '128 × 64 px does not divide evenly into 3 frames, in a row or a column' })
     for (const frames of ['', '0', '1.5', 'two', '65']) expect(uploadFromDraft({ ...draft, frames })).toEqual({ ok: false, error: 'The number of frames must be a whole number from 1 to 64' })
+  })
+})
+
+describe('the colour an Effect Marker shows in (#453)', () => {
+  const blueFire = { builtIn: 'fire', colour: '#2f7dff' } as const
+  const inDefault = { damageType: 'fire', colour: '#e8452c' } as const
+
+  it("is its texture's picked colour while it is in its damage type's default colour", () => {
+    expect(shownColour(inDefault, blueFire)).toBe('#2f7dff')
+  })
+
+  it('without a damage type, is so while it is in the general default colour', () => {
+    expect(shownColour({ colour: '#ff7a1a' }, { builtIn: 'smoke', colour: '#35c94a' })).toBe('#35c94a')
+  })
+
+  it('stays the colour picked for the marker, another default included', () => {
+    for (const colour of ['#e040d0', '#3d8bfd', '#ff7a1a']) expect(shownColour({ damageType: 'fire', colour }, blueFire)).toBe(colour)
+    expect(shownColour({ colour: '#e8452c' }, blueFire)).toBe('#e8452c')
+  })
+
+  it("is the marker's own with a texture in its original colour, an upload or a plain line", () => {
+    for (const texture of [{ builtIn: 'cold' } as const, { image: 'marker-texture-1f-33', frames: 1, layout: 'row' } as const, null]) expect(shownColour(inDefault, texture)).toBe('#e8452c')
   })
 })

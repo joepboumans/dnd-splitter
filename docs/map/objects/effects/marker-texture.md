@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 2031598
+status: verified: 2026-12-24 b0d92d8
 title: Marker Texture
 entity: src/renderer/src/render/markerTextures.ts
 description: "The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded."
@@ -27,6 +27,9 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
   with the damage type's name, else a plain line.
 - A `MarkerTexture` is a choice as stored: a `BuiltInMarkerTexture` (`builtIn`, one of `BUILT_IN_TEXTURES`, and an optional
   `colour`) or an `UploadedMarkerTexture`. `readMarkerTexture` reads both; `storedMarkerTexture` checks a new one.
+- `shownColour` (#453): a marker in exactly its default colour (`damageColour`) shows in its texture's picked `colour`, else in
+  its own; the stored `colour` never changes. `markerColour` gives it to `drawMarkers` for the fill, plain line and Origin dot,
+  Animations on or off. #424 is to store that nobody coloured a marker, in place of the comparison.
 - An upload has `image` (a content id), `frames`, `layout` (`row` or `column`). `checkMarkerTexture`
   is the one check, in main and in Session: a PNG, not too large, dividing evenly (`frameRects`).
 - Library: `setMarkerTexture` (the Textures tab, with `BuiltInTextureFields`), `markerTextures()`, a Spell's `texture`; files in `marker-textures/`. Session:
@@ -53,10 +56,10 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
 - The Animations switch: `animations` in `settings.json`, `dm:set-animations`; to the DM View in `app:status`, to the
   Table View window as the second value of `model:player`. Off makes no meshes.
 
-Citations: `src/core/markerTexture.ts:14`, `:20`, `:26`, `:29`, `:67`, `:88`, `:120`, `:128`, `:156`; `src/core/session/markerTextures.ts:24`;
+Citations: `src/core/markerTexture.ts:14`, `:20`, `:26`, `:29`, `:67`, `:75`, `:97`, `:129`, `:137`, `:165`; `src/core/session/markerTextures.ts:24`;
 `src/core/session/index.ts:316`, `:320`, `:766`; `src/main/libraryStore.ts:76`, `:488`, `:496`, `:643`;
 `src/main/index.ts:541`, `:678`; `src/renderer/src/render/markerBand.ts:20`, `:70`, `:83`;
-`src/renderer/src/render/markerTextures.ts:12`, `:14`, `:88`; `src/renderer/src/dm/BuiltInTextureFields.tsx:24`;
+`src/renderer/src/render/markerTextures.ts:12`, `:14`, `:67`, `:94`; `src/renderer/src/dm/BuiltInTextureFields.tsx:24`;
 `src/renderer/src/render/liveTextures.ts:37`; `src/renderer/src/render/liveLooks.ts:447`, `:459`; `src/renderer/src/render/markers.ts:13`;
 `src/core/effectMarkers.ts:33`, `:43`.
 
@@ -65,7 +68,7 @@ Citations: `src/core/markerTexture.ts:14`, `:20`, `:26`, `:29`, `:67`, `:88`, `:
 - **owned-by:** [Effect Marker](effect-marker.md) (its `spellId` and `damageType`); uploads by the [Library](../library/library.md),
   copied into the [Project file](../project/project-file.md).
 - **joins:** [Spell](../library/spell.md) and [Spell area](spell-area.md), which give the marker those.
-- **looks-like-but-is-not:** the marker's `colour`, which still fills it; the
+- **looks-like-but-is-not:** the marker's `colour`, which fills it unless `shownColour` gives the texture's; the
   [Fog Edge](../visibility/fog-and-fog-edge.md), which is per Map and waits for Send.
 
 ## If you change this
@@ -86,6 +89,6 @@ Citations: `src/core/markerTexture.ts:14`, `:20`, `:26`, `:29`, `:67`, `:88`, `:
 
 ## See
 
-- Specs: #285 and #286 (as built), #447 (live, wider built-in ones; #449, #450 and #451 as built); follow-ups #287, #288.
+- Specs: #285 and #286 (as built), #447 (live, wider built-in ones; #449, #450, #451 and #453 as built); follow-ups #287, #288.
 - Decided in: wayfinder map #253, prototype #266 (branches `prototype/spell-animations`, `research/spell-animations`).
 - Word: `GLOSSARY.md`, Marker Texture.
