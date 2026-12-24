@@ -52,6 +52,8 @@
   --shadow-side: 9px 0 30px var(--shadow); /* the floating Detail window, on its right */
   --shadow-lifted: 0 9px 27px var(--shadow); /* a dragged row */
   --shadow-pin: 0 3px 12px #000a;
+  --motion-press: 80ms; /* a control's answer to hover and press */
+  --motion-open: 180ms; /* a menu, dialog or drawer opening */
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
@@ -61,6 +63,7 @@ button {
   border-radius: var(--radius-control); padding: 5px 10px; cursor: pointer;
 }
 button:hover:not(:disabled) { border-color: var(--muted); }
+button:active:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.4; cursor: default; }
 button.active, button.toggle[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 button.primary { background: var(--primary); border-color: var(--primary-line); }
@@ -893,3 +896,23 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .clash-sides section { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-card); padding: 6px 10px; }
 .clash-sides h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .resolve-buttons { justify-content: flex-end; }
+
+/* Motion (#421). Only colours and opacity change, never a box, so what is measured, clicked or typed in while it opens is
+   already in its place. Nothing on the Map takes part: not the Note Pins, the Note windows or the boxes that come with a
+   selection. */
+button, select, summary, label.button, .theme-choice, .tracker-row, .turn-line, .group-name, .drag-grip, .notes-tree-bar, .panel-resizer {
+  transition: color var(--motion-press), background-color var(--motion-press), border-color var(--motion-press), opacity var(--motion-press);
+}
+/* A dialog's backdrop is there at once: fading it too would flash the DM View when one dialog opens another. */
+.rail-menu, .map-tab-menu, .token-menu, .stack-picker, .tracker-menu-body, .map-box-popup, .turn-popover,
+.conditions-box, .fog-edge-menu, .feature-picker, .modal, .note-search, .library-drawer, .notes-drawer {
+  animation: opening var(--motion-open) ease-out;
+}
+/* A closed tracker menu stays in the page, where the browser leaves its styles as they were: unrendered, it fades in again
+   each time it opens. */
+.tracker-menu:not([open])::details-content { display: none; }
+@keyframes opening { from { opacity: 0; } }
+/* The computer asks for less motion: none at all, the guided tour's and a dragged row's included. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}
