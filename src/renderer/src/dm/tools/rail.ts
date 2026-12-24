@@ -1,5 +1,6 @@
-import { Box, Circle, Cone, Minus, type LucideIcon } from 'lucide-react'
+import { CircleIcon, CubeIcon, MinusIcon } from '@phosphor-icons/react'
 import type { EffectKind } from '../../../../core/types'
+import { ConeIcon, type InterfaceIcon } from '../keptLucideIcons'
 
 /** A tool in the DM View's tool rail. Each Effect Marker kind is its own tool. */
 export type Tool = 'select' | 'tableViewRect' | 'path' | 'ping' | 'ruler' | 'polygon' | 'rectangle' | 'corners' | FogTool | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
@@ -21,7 +22,7 @@ export const MARKER_TOOLS: readonly EffectKind[] = ['sphere', 'cone', 'line', 'c
 export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' }
 
 /** The icon for each kind of Effect Marker, on the rail and wherever a marker is listed. */
-export const MARKER_ICONS: Record<EffectKind, LucideIcon> = { sphere: Circle, cone: Cone, line: Minus, cube: Box }
+export const MARKER_ICONS: Record<EffectKind, InterfaceIcon> = { sphere: CircleIcon, cone: ConeIcon, line: MinusIcon, cube: CubeIcon }
 
 const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Then it is back to Select with the new marker selected; hold Alt as you let go to keep the tool. To place a Spell, find it in the Spells tab of the Library (L). Esc returns to Select.'
 

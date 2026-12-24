@@ -1,5 +1,5 @@
 // Concentrate in the details of a spell on a PC's Character Sheet that has nothing to place, such as Bless (#442).
-import { Brain } from 'lucide-react'
+import { BrainIcon } from '@phosphor-icons/react'
 import { withoutRitual, type SheetSpell } from '../../../core/characterSheet'
 import { sheetConcentration } from '../../../core/sheetConcentration'
 import type { CombatantView } from '../../../core/types'
@@ -18,7 +18,7 @@ export function ConcentrateButton({ spell, caster, dispatch }: { spell: SheetSpe
     <>
       {caster.concentrating?.spell === name && (
         <span className="condition-chip concentrating" role="status">
-          <Brain size={12} aria-hidden /> Concentrating
+          <BrainIcon size={12} aria-hidden /> Concentrating
         </span>
       )}
       <button
@@ -27,7 +27,7 @@ export function ConcentrateButton({ spell, caster, dispatch }: { spell: SheetSpe
         title={`Mark ${caster.name} as Concentrating on ${name}${rounds ? `, for ${rounds} ${rounds === 1 ? 'Round' : 'Rounds'}` : ''}. This replaces any mark it has.`}
         onClick={() => dispatch({ type: 'setConcentration', combatantId: caster.id, spell: name, ...(rounds ? { ends: { combatantId: caster.id, at: 'start', rounds } } : {}) })}
       >
-        <Brain size={12} aria-hidden /> Concentrate
+        <BrainIcon size={12} aria-hidden /> Concentrate
       </button>
     </>
   )

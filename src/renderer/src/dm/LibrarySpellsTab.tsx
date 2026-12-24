@@ -1,4 +1,4 @@
-import { MapPin, Pencil, Plus, SlidersHorizontal } from 'lucide-react'
+import { MapPinIcon, PencilSimpleIcon, PlusIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState } from 'react'
 import { damageColour, spellCatalogue, type CatalogueSpell } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
@@ -85,7 +85,7 @@ export function LibrarySpellsTab({
           }}
         />
         <button className="icon" aria-label="New Spell" onClick={() => setEditing('new')} title="New Spell">
-          <Plus size={16} />
+          <PlusIcon size={16} />
         </button>
       </div>
       <SpellFiltersPanel spells={catalogue} filters={filters} onChange={onFiltersChange} />
@@ -98,7 +98,7 @@ export function LibrarySpellsTab({
           return (
             <li key={spell.id} className={spell.id === selectedId ? 'selected' : undefined}>
               <button className="icon small" aria-label={`Place ${title}`} onClick={() => onPlace(spell)} title={`Place ${title}\nThen click the Map. Esc cancels.`}>
-                <MapPin size={14} />
+                <MapPinIcon size={14} />
               </button>
               <span className="token-swatch" style={{ background: damageColour(spell.damageType) }} title={spell.damageType ?? 'No damage type'} />
               <span className="name" onClick={() => setSelectedId(spell.id === selectedId ? null : spell.id)} title="Click to see the Spell">
@@ -151,7 +151,7 @@ function SpellFiltersPanel({ spells, filters, onChange }: { spells: readonly Spe
     <div className="library-filters">
       <div className="row">
         <button className="small" aria-expanded={open} onClick={() => setOpen(!open)} title="Filter by Shape, Damage type, Source and Concentration">
-          <SlidersHorizontal size={14} /> {activeCount ? `Filters (${activeCount})` : 'Filters'}
+          <SlidersHorizontalIcon size={14} /> {activeCount ? `Filters (${activeCount})` : 'Filters'}
         </button>
         {activeCount > 0 && (
           <button className="small" onClick={() => onChange(NO_SPELL_FILTERS)} title="Turn every filter off">
@@ -196,7 +196,7 @@ export function SpellDetails({ spell, onEdit, onDelete }: { spell: CatalogueSpel
     <div className="library-details" aria-label={`${spell.name} Spell`}>
       <div className="row">
         <button onClick={onEdit} aria-label={`Edit ${spell.name}`} title={builtIn ? 'Edit a Library copy, which then replaces this built-in Spell' : 'Edit this Spell'}>
-          <Pencil size={14} /> Edit
+          <PencilSimpleIcon size={14} /> Edit
         </button>
         {!builtIn && onDelete && <ConfirmDeleteButton key={spell.id} name={spell.name} title="Remove it from the Library; Effect Markers already placed keep their own copy" onDelete={onDelete} />}
       </div>

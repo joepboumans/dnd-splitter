@@ -1,4 +1,4 @@
-import { AlertTriangle, Copy, FolderOpen, MapPin, Pencil, Plus, RefreshCw, X } from 'lucide-react'
+import { ArrowsClockwiseIcon, CopyIcon, FolderOpenIcon, MapPinIcon, PencilSimpleIcon, PlusIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { activeFilterCount, filterStatBlocks, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
 import type { SpellFilters } from '../../../core/spells'
@@ -174,8 +174,8 @@ export function LibraryDrawer({
       <aside className="library-drawer" tabIndex={-1} aria-label="Library" style={{ width }}>
         <header className="panel-title">
           <h2>Library</h2>
-          <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
-            <X size={14} />
+          <button className="icon small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
+            <XIcon size={14} />
           </button>
         </header>
         <div className="library-body">
@@ -197,8 +197,8 @@ export function LibraryDrawer({
     <aside className="library-drawer" tabIndex={-1} aria-label="Library" style={{ width }}>
       <header className="panel-title">
         <h2>{`Library${library ? ` (${library.statBlocks.length})` : ''}`}</h2>
-        <button className="small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
-          <X size={14} />
+        <button className="icon small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
+          <XIcon size={14} />
         </button>
       </header>
       <div className="library-body">
@@ -208,11 +208,11 @@ export function LibraryDrawer({
           </span>
           {library && !library.error && tab === 'statBlocks' && (
             <button className="icon" aria-label="New Stat Block" onClick={() => setEditing('new')} title="New Stat Block">
-              <Plus size={16} />
+              <PlusIcon size={16} />
             </button>
           )}
           <button className="icon" aria-label="Reload Library" onClick={() => void reload()} title={`Reload\nRead library.json again after editing it`}>
-            <RefreshCw size={16} />
+            <ArrowsClockwiseIcon size={16} />
           </button>
           <button
             className="icon"
@@ -220,7 +220,7 @@ export function LibraryDrawer({
             onClick={() => void api.chooseLibraryFolder().then(show)}
             title="Choose another Library folder"
           >
-            <FolderOpen size={16} />
+            <FolderOpenIcon size={16} />
           </button>
         </div>
         {error && <p className="small error">{error}</p>}
@@ -276,7 +276,7 @@ export function LibraryDrawer({
                       onClick={() => onPlace(statBlock)}
                       title={`Place ${statBlock.name}\nThen click the Map: each click places a Token (Shift: Off-Grid). Esc stops.`}
                     >
-                      <MapPin size={14} />
+                      <MapPinIcon size={14} />
                     </button>
                     {chosen && (
                       <button
@@ -298,7 +298,7 @@ export function LibraryDrawer({
                     </span>
                     {warning && (
                       <span className="error" title={warning} aria-label={warning}>
-                        <AlertTriangle size={14} />
+                        <WarningIcon size={14} />
                       </span>
                     )}
                     <span className="muted small stats">
@@ -366,11 +366,11 @@ export function StatBlockDetails({
     <div className="library-details">
       <div className="row">
         <button onClick={onEdit} aria-label={`Edit ${statBlock.name}`} title="Edit this Stat Block">
-          <Pencil size={14} /> Edit
+          <PencilSimpleIcon size={14} /> Edit
         </button>
         {onDuplicate && (
           <button onClick={onDuplicate} aria-label={`Duplicate ${statBlock.name}`} title="Add a copy to make a variant">
-            <Copy size={14} /> Duplicate
+            <CopyIcon size={14} /> Duplicate
           </button>
         )}
         {onDelete && <ConfirmDeleteButton key={statBlock.id} name={statBlock.name} title="Remove it from the Library; Tokens already placed keep their own copy" onDelete={onDelete} />}

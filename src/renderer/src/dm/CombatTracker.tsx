@@ -1,7 +1,7 @@
 // The Combat Tracker (ADR-0015): on the left of the DM View, between the tool rail and the Map. One row per Token
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
-import { Castle, ChevronLeft, ChevronRight, FileUp, Flag, Group, Plus, Swords, Tent, Ungroup, User, UserPlus, X } from 'lucide-react'
+import { CaretLeftIcon, CaretRightIcon, CastleTurretIcon, FileArrowUpIcon, FlagIcon, LinkSimpleBreakIcon, LinkSimpleIcon, PlusIcon, SwordIcon, TentIcon, UserIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, CombatView, DmViewModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -146,19 +146,19 @@ function TrackerHeader({
         <span className="tracker-round">Round {combat.round}</span>
       ) : (
         <button className="primary" onClick={onStartCombat} title="Start combat: pick who takes part, set initiatives and Groups, then Begin">
-          <Swords size={14} /> Start combat
+          <SwordIcon size={14} /> Start combat
         </button>
       )}
       <span className="tracker-header-gap" />
-      <TrackerMenu summary={<UserPlus size={16} />} label="Add PC" title="Add a PC to the Project; during Combat they join it">
+      <TrackerMenu summary={<UserPlusIcon size={16} />} label="Add PC" title="Add a PC to the Project; during Combat they join it">
         <AddPc dispatch={dispatch} inCombat={!!combat} />
         <PcFromSheet onPcFromSheet={onPcFromSheet} />
       </TrackerMenu>
-      <TrackerMenu summary={<Castle size={16} />} label="Lair actions" title="Lair actions of this place">
+      <TrackerMenu summary={<CastleTurretIcon size={16} />} label="Lair actions" title="Lair actions of this place">
         <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
       </TrackerMenu>
       {!combat && pcs.some((pc) => pc.sheet) && (
-        <TrackerMenu summary={<Tent size={16} />} label="Rest all PCs" title="A short or long rest for every PC with a Character Sheet">
+        <TrackerMenu summary={<TentIcon size={16} />} label="Rest all PCs" title="A short or long rest for every PC with a Character Sheet">
           {(close) => (
             <RestButtons
               pcs={pcs}
@@ -178,7 +178,7 @@ function TrackerHeader({
           aria-label="Group"
           title={`Group (G)\nJoin the selected monsters into a Group: one initiative roll, each still takes its own turn. Ctrl- or Shift-click rows to select several`}
         >
-          <Group size={16} />
+          <LinkSimpleIcon size={16} />
         </button>
       )}
       {combat && (
@@ -188,11 +188,11 @@ function TrackerHeader({
           title={`End combat\nHP stays on the Tokens. (Undo with Ctrl+Z)`}
           onClick={async () => (await ask('End combat? HP stays on the Tokens. (Undo with Ctrl+Z)', 'End combat')) && dispatch({ type: 'endCombat' })}
         >
-          <Flag size={16} />
+          <FlagIcon size={16} />
         </button>
       )}
       <button className="icon" aria-label="Close the Combat Tracker" title="Close the Combat Tracker (T)" onClick={onClose}>
-        <X size={16} />
+        <XIcon size={16} />
       </button>
     </header>
   )
@@ -203,10 +203,10 @@ function TrackerFoot({ onTurn }: Pick<CombatTrackerProps, 'onTurn'>) {
   return (
     <footer className="tracker-foot">
       <button className="icon" onClick={() => onTurn(-1)} title="Previous turn (Shift+N)" aria-label="Previous turn">
-        <ChevronLeft size={18} />
+        <CaretLeftIcon size={18} />
       </button>
       <button className="primary" onClick={() => onTurn(1)} title="Next turn (N)" aria-label="Next turn">
-        Next turn <ChevronRight size={16} />
+        Next turn <CaretRightIcon size={16} />
       </button>
     </footer>
   )
@@ -248,7 +248,7 @@ function PcFromSheet({ onPcFromSheet }: Pick<CombatTrackerProps, 'onPcFromSheet'
   const [busy, run] = useBusy()
   return (
     <button className="pc-from-sheet" disabled={busy} onClick={() => run(onPcFromSheet)} title="Make a PC from a More Purple More Better character sheet (PDF), named after its character">
-      <FileUp size={14} /> {busy ? 'Reading the sheet…' : 'PC from sheet…'}
+      <FileArrowUpIcon size={14} /> {busy ? 'Reading the sheet…' : 'PC from sheet…'}
     </button>
   )
 }
@@ -336,7 +336,7 @@ function GroupHeader({
       <span className="row-init">
         <InitiativeField combatant={{ ...first, name: group.name }} dispatch={dispatch} />
       </span>
-      <Group size={14} />
+      <LinkSimpleIcon size={14} />
       <input
         className="group-name"
         value={name}
@@ -349,7 +349,7 @@ function GroupHeader({
       />
       <FriendlyToggle iconOnly name={group.name} friendly={group.friendly} onChange={(friendly) => dispatch({ type: 'setGroupFriendly', groupId: group.id, friendly })} />
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps its initiative and place" onClick={() => dispatch({ type: 'ungroup', groupId: group.id })}>
-        <Ungroup size={12} /> Ungroup
+        <LinkSimpleBreakIcon size={12} /> Ungroup
       </button>
       {collapsed && <span className="group-collapsed muted small">+{group.memberIds.length} members</span>}
     </li>
@@ -408,13 +408,13 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
           <PcColourMark pc={r.pc} dispatch={dispatch} />
         ) : (
           <span className="chip-face" style={r.token && !imageUrl ? { background: r.token.colour } : undefined}>
-            {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <User size={14} /> : r.kind === 'lair' ? <Castle size={14} /> : null}
+            {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <UserIcon size={14} /> : r.kind === 'lair' ? <CastleTurretIcon size={14} /> : null}
           </span>
         )}
         <span className="row-name">{r.name}</span>
         {c && combat && (
           <ConditionsBoxButton className="small icon row-add-condition" iconOnly combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
-            <Plus size={12} />
+            <PlusIcon size={12} />
           </ConditionsBoxButton>
         )}
         {c?.isNew && (

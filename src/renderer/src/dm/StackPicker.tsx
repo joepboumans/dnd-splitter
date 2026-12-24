@@ -1,6 +1,6 @@
 // The Stack picker (GLOSSARY): which of the Tokens and Effect Markers under a click the DM means. What it lists, and in
 // what order, is `pickAt` in tools/stackPick.ts; this only draws the list and takes the choice.
-import { EyeOff } from 'lucide-react'
+import { EyeSlashIcon } from '@phosphor-icons/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { DmViewModel, EffectMarkerView, Point, TokenView } from '../../../core/types'
 import { matchPicked, stackPickerKey, type Picked } from './tools/stackPick'
@@ -110,7 +110,7 @@ function MarkerRow({ marker }: { marker: EffectMarkerView }) {
 function Hidden() {
   return (
     <span className="muted small" title="Hidden from players">
-      <EyeOff size={12} />
+      <EyeSlashIcon size={12} />
     </span>
   )
 }

@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { TrashIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 /**
@@ -32,7 +32,7 @@ export function ConfirmDeleteButton({
     </>
   ) : (
     <button className={`danger icon${size}`} onClick={() => setAsking(true)} aria-label={label} title={title}>
-      <Trash2 size={14} />
+      <TrashIcon size={14} />
     </button>
   )
 }

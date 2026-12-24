@@ -1,4 +1,4 @@
-import { Pencil, Plus } from 'lucide-react'
+import { PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { fillTemplate } from '../../../core/featureTemplates'
 import { FEATURE_SECTIONS, type FeatureSection } from '../../../core/library'
@@ -37,7 +37,7 @@ export function FeatureTemplatesSection({ library, onChanged, onDirtyChange }: {
       <div className="row">
         <h3>{`Feature Templates (${templates.length})`}</h3>
         <button className="icon" aria-label="New Feature Template" onClick={() => setEditing('new')} title="New Feature Template">
-          <Plus size={16} />
+          <PlusIcon size={16} />
         </button>
       </div>
       {editing !== null ? (
@@ -68,7 +68,7 @@ export function FeatureTemplatesSection({ library, onChanged, onDirtyChange }: {
             <div className="library-details" aria-label={`${current.name} Feature Template`}>
               <div className="row">
                 <button onClick={() => setEditing(current.index)} aria-label={`Edit ${current.name} template`}>
-                  <Pencil size={14} /> Edit
+                  <PencilSimpleIcon size={14} /> Edit
                 </button>
                 <ConfirmDeleteButton
                   key={current.index}
