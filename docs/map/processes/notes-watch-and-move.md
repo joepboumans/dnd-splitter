@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-23 8df2b76
 title: Notes watch and move
 description: "Open Notes follow edits on disk; moving a Note rewrites links and moves its pins."
 consumes: [../objects/notes/note.md]

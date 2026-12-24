@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-22 2394e88
 title: Library
 entity: src/main/libraryStore.ts
 description: "The DM's app-wide store of Stat Blocks, Spells, Lair Actions and more (ADR-0011)."

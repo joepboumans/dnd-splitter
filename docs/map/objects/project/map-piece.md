@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-22 3b2d4e4
 title: Map Piece
 entity: src/core/mapPieces.ts
 description: "An image placed on a Map; a Map is built from pieces (ADR-0017)."

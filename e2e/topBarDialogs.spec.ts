@@ -98,11 +98,16 @@ test('the Table View settings button opens its dialog', () =>
     await expect(readout).toBeVisible()
 
     // Settings apply straight from the dialog.
-    const playerGrid = settings.getByRole('button', { name: 'Grid on Table View' })
+    const playerGrid = settings.getByRole('button', { name: 'Grid in the Table View window' })
     const wasOn = await playerGrid.getAttribute('aria-pressed')
     await playerGrid.click()
     await expect(playerGrid).toHaveAttribute('aria-pressed', wasOn === 'true' ? 'false' : 'true')
-    await expect(settings.getByRole('button', { name: 'Grid on DM View' })).toBeVisible()
+    // Each says on hover which window it is for, and its name keeps the label the DM sees.
+    await expect(playerGrid).toHaveAttribute('title', 'Grid in the Table View window')
+    await expect(playerGrid).toHaveText('Table View')
+    const dmGrid = settings.getByRole('button', { name: 'Grid in the DM View' })
+    await expect(dmGrid).toHaveAttribute('title', 'Grid in the DM View')
+    await expect(dmGrid).toHaveText('DM View')
 
     // Flip text is a toggle button beside the strip's edge.
     const flip = settings.getByRole('button', { name: 'Flip text' })

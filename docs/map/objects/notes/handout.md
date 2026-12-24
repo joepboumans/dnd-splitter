@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 2ef0fcd
 title: Handout
 entity: src/core/session/handouts.ts
 description: "A Note Pin's card shown to players through Send (#319)."

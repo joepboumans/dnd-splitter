@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 5c58031
 title: Custom Condition
 entity: src/core/conditions.ts
 description: "A condition the DM names once, reused in every Project and seen by players (ADR-0025)."

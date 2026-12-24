@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 c37dbe8
 title: Session
 entity: src/core/session/index.ts
 description: "The one stateful object: dispatch, undo/redo, Send, Revert, screen models (ADR-0034)."

@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-23 bcde957
 title: Project file
 entity: src/core/projectFile.ts
 description: "The self-contained .dndsplit format and its versions (ADR-0005)."

@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 411320d
 title: Table Display
 entity: src/main/displays.ts
 description: "Which monitor shows the Table View window, Table View Mode and Identify."

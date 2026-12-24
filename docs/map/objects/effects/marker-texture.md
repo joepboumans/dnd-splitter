@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-22 71ad749
 title: Marker Texture
 entity: src/renderer/src/render/markerTextures.ts
 description: "The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded."

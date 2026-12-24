@@ -449,15 +449,16 @@ export function TableViewSettingsDialog({
         <span>Grid</span>
         {(
           [
-            ['dm', 'DM View'],
-            ['player', 'Table View'],
+            ['dm', 'DM View', 'Grid in the DM View'],
+            ['player', 'Table View', 'Grid in the Table View window'],
           ] as const
-        ).map(([screen, label]) => (
+        ).map(([screen, label, name]) => (
           <button
             key={screen}
             className="toggle"
             aria-pressed={gridOverlay[screen]}
-            aria-label={`Grid on ${label}`}
+            aria-label={name}
+            title={name}
             onClick={() => dispatch({ type: 'setGridOverlay', screen, visible: !gridOverlay[screen] })}
           >
             {label}

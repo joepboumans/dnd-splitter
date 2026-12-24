@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 c37dbe8
 title: Map
 entity: src/core/session/state.ts
 description: "One battle map in a Project; Open Map vs Shown Map."

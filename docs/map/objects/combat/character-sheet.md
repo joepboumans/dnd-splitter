@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-24 46850c7
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."

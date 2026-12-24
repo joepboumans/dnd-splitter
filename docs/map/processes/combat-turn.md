@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 adeeda0
 title: Combat turn
 description: "Next and Previous turn: refresh, movement, and durations ending or coming back."
 consumes: [../objects/combat/combat-and-combatant.md]

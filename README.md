@@ -78,18 +78,18 @@ it.
    list tags Areas that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and
    leaves Effect Markers as they are.
 
-8. **Library** (book icon in the top bar, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
+9. **Library** (book icon in the tool rail, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
    laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button
    picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see
    [docs/library-schema.md](docs/library-schema.md)), then press **Reload**. An image given as a web URL is
    downloaded, shrunk to 512 px and stored as WebP in the folder's `images/`, so the Library works offline.
-9. During Combat, put a Condition on a Combatant with the **+** on its Combat Tracker row, or **+ Condition…** in its
-   detail window. The Conditions box lists Concentrating, the 15 5e conditions, your Custom Conditions and the
-   Combatant's Tags; type to filter it. Text that matches none is offered as a Tag (DM only) first, then as a new
-   Custom Condition, which the Library keeps with its optional description. Pick how long it lasts, then press
-   **Put on** or Enter. Choosing one already on takes it off; choosing Concentrating again replaces its mark.
-10. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
+10. During Combat, put a Condition on a Combatant with the **+** on its Combat Tracker row, or **+ Condition…** in its
+    detail window. The Conditions box lists Concentrating, the 15 5e conditions, your Custom Conditions and the
+    Combatant's Tags; type to filter it. Text that matches none is offered as a Tag (DM only) first, then as a new
+    Custom Condition, which the Library keeps with its optional description. Pick how long it lasts, then press
+    **Put on** or Enter. Choosing one already on takes it off; choosing Concentrating again replaces its mark.
+11. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
     sheet…** in its detail window, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
     PC joins it, with the cursor in its initiative box. Players never see any of it. The detail window then shows the PC's
     Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn, the Turn

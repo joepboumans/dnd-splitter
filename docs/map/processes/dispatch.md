@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-23 bcde957
 title: Dispatch
 description: "A Command from the DM View through Session to both screens, then autosave."
 consumes: [../objects/project/session.md]
@@ -36,7 +36,7 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:407`–`:411`).
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
    `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:386`–`:388`, `:117`, `:167`).
-7. Renderers redraw from `dm:model` / `player:model` (`src/renderer/src/dm/App.tsx:597`).
+7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:597`).
 
 ## If you change this
 

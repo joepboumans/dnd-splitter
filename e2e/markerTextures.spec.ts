@@ -131,7 +131,7 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
     await expect(animations).toHaveAttribute('aria-pressed', 'true')
     // Its row sits between its neighbours in the settings, and looks like the other pressed toggles.
     const box = (await animations.boundingBox())!
-    const gridBox = (await settings.getByRole('button', { name: 'Grid on DM View' }).boundingBox())!
+    const gridBox = (await settings.getByRole('button', { name: 'Grid in the DM View' }).boundingBox())!
     const around = (await settings.boundingBox())!
     expect(box.width).toBeGreaterThan(60)
     expect(box.height).toBeCloseTo(gridBox.height, 0)
@@ -151,7 +151,7 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
 
     await animations.click()
     await expect(animations).toHaveAttribute('aria-pressed', 'false')
-    const off = await settings.getByRole('button', { name: 'Grid on DM View' }).evaluate((e) => getComputedStyle(e).backgroundColor)
+    const off = await settings.getByRole('button', { name: 'Grid in the DM View' }).evaluate((e) => getComputedStyle(e).backgroundColor)
     await expect(animations).toHaveCSS('background-color', off)
     // Off: today's plain line, in the marker's colour, and nothing beside it.
     await expect.poll(async () => drawn((await onBoth(besideSphere)).player)).toBe(0)

@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-23 8df2b76
 title: Notion import
 entity: src/main/notionImport/index.ts
 description: "Copies a Notion Markdown & CSV export into a folder of the Notes folder, as Notes with working links, images and callouts, databases as tables, and updates them on the next import (#289)."

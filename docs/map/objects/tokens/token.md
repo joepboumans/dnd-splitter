@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 2a4e3f7
 title: Token
 entity: src/core/session/tokens.ts
 description: "A monster or NPC on the Map, with Label, Image and Path (ADR-0010, 0026)."

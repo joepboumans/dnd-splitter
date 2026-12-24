@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-22 3b2d4e4
 title: Ping
 entity: src/core/ping.ts
 description: "A short animation the DM sets off on a Token or point; live and never saved."

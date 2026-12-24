@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-24 46850c7
 title: Spell area
 entity: src/core/areaEffects.ts
 description: "The area a Spell or Stat Block feature covers, read from its text, ready to place."

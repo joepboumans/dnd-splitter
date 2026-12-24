@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-22 3b2d4e4
 title: Send and Revert
 description: "The DM pushes the Open Map to players, or throws away what was not sent."
 consumes: [../objects/screens/unsent-changes.md, ../objects/project/map.md]

@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-22 3b2d4e4
 title: Unsent Changes
 entity: src/core/session/index.ts
 description: "What the DM changed but has not sent; Send and Revert (ADR-0006)."

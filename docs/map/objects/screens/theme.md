@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 411320d
 title: Theme
 entity: src/shared/theme.ts
 description: "The colours of the DM View's own controls; a device setting."

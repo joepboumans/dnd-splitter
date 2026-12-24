@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 5c58031
 title: Condition
 entity: src/core/conditions.ts
 description: "A 5e condition, Custom Condition or DM-only tag on a Combatant, with an optional duration."

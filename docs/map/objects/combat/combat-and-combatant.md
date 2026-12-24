@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 5c58031
 title: Combat and Combatant
 entity: src/core/combat.ts
 description: "The fight, its Rounds and turn order of monsters, PCs and the Lair (ADR-0004, 0013)."

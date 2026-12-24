@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-22 205b9da
 title: Ruler
 entity: src/core/ruler.ts
 description: "A distance in feet the DM measures between two points; live, over Fog, and never saved."

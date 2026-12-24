@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 10b2a53
 title: Backdrop
 entity: src/core/backdrop.ts
 description: "The flat colour past the Map edge where a revealed Inverse Area reaches."

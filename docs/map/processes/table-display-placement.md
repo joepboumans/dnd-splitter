@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 adeeda0
 title: Table Display placement
 description: "Where the Table View window opens, and keeping Table Scale in step with the display."
 consumes: [../objects/screens/table-display.md]

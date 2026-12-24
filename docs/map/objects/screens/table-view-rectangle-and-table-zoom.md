@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 411320d
 title: Table View rectangle and Table Zoom
 entity: src/core/tableZoom.ts
 description: "What part of the Map the players see, at Table Scale or zoomed (ADR-0003, 0009)."

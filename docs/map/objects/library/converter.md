@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 fe485e2
 title: Converter
 entity: src/core/converters/converter.ts
 description: "Reads and writes 5etools, Open5e and Improved Initiative files for the Library (ADR-0020, 0021)."

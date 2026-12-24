@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 c37dbe8
 title: Project
 entity: src/core/session/state.ts
 description: "What the DM opens and saves: one or more Maps plus combat and notes state."

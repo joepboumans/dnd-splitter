@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 10b2a53
 title: Clearing
 entity: src/core/clearings.ts
 description: "Fog the DM cleared by hand, alongside Areas (ADR-0030)."

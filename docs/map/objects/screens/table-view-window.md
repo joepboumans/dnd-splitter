@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-22 3b2d4e4
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."

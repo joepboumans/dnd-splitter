@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 10b2a53
 title: Fog and Fog Edge
 entity: src/core/fogEdge.ts
 description: "What covers unrevealed ground and how its edge is drawn (ADR-0035)."
@@ -15,7 +15,8 @@ works it out. The Fog Edge (`FogEdge`) is how it ends along them, set per Map.
 
 ## Why this shape
 
-The Fog Edge only reaches inward, into the Fog (ADR-0035), so a styled edge can never cover ground the DM revealed.
+The Fog Edge only reaches inward, over revealed ground (ADR-0035), so no style, softness or reach can uncover hidden
+Map. The price is that a wide one takes clear width from what is revealed, and can close a narrow corridor.
 Each style keeps every number, so switching style and back restores the DM's settings; numbers are clamped to
 `FOG_EDGE_RANGES`. A Fog Edge read from a file may hold anything, so `storedFogEdge` falls back to defaults.
 

@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 adeeda0
 title: Library import
 description: "Stat Blocks and Spells into the Library: from files, from Open5e, and from an opened Project."
 consumes: [../objects/library/converter.md, ../objects/project/project.md]

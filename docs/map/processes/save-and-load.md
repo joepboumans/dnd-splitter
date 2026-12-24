@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 adeeda0
 title: Save and Load
 description: "Autosave, Save as, opening a Project and reopening the last one at start."
 consumes: [../objects/project/session.md]

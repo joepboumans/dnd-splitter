@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 adeeda0
 title: App update
 description: "Checks GitHub Releases at start, downloads in the background, installs on quit or Restart now."
 consumes: []

@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 fe485e2
 title: Feature Template
 entity: src/core/featureTemplates.ts
 description: "A reusable Feature whose numbers scale to the Stat Block (ADR-0019)."

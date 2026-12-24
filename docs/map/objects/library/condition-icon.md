@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 fe485e2
 title: Condition Icon
 entity: src/main/libraryStore.ts
 description: "The picture drawn for a Condition; uploads kept with the Library (ADR-0032)."

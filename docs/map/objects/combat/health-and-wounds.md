@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 5c58031
 title: Health and Wounds
 entity: src/core/combat.ts
 description: "Monster HP, the Health Description players see, and Wounds drawn on a Token."

@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-21 2ef0fcd
 title: Note Pin
 entity: src/core/session/index.ts
 description: "A Note pinned to a spot on the Map; DM-only unless shown as a Handout (#317)."

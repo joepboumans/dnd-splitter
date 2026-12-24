@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-24 d7d143a
+status: verified: 2026-12-22 205b9da
 title: Grid and Calibration
 entity: src/core/grid.ts
 description: "Squares, Off-Grid and how a Map is calibrated to them."
