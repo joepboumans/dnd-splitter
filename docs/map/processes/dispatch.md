@@ -30,13 +30,13 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 2. Main refuses a Send while the Table View window is hidden, and `MAIN_ONLY_COMMANDS` always: main sends those itself
    (`src/main/index.ts:381`, `:382`, `src/core/types.ts:160`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
-   of `prep` before, restored on a throw (`src/core/session/index.ts:399`, `:416`, `:124`, `:429`, `:437`).
+   of `prep` before, restored on a throw (`src/core/session/index.ts:400`, `:417`, `:125`, `:430`, `:438`).
 4. `apply` switches on the type, handing area Commands to `src/core/session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,
-   `handouts.ts` (`src/core/session/index.ts:851`).
-5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:407`–`:411`).
+   `handouts.ts` (`src/core/session/index.ts:852`).
+5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:408`–`:412`).
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
    `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:386`–`:388`, `:117`, `:167`).
-7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:597`).
+7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:603`).
 
 ## If you change this
 

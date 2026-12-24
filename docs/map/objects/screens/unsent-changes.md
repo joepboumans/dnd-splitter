@@ -24,7 +24,7 @@ Effect Markers and combat are live and never unsent.
   flags for Clearings, Fog Edge, Calibration, Map Pieces, Table View rectangle, grid overlay, Backdrop and Handouts.
 - What Send and Revert do step by step: [Send and Revert](../../processes/send-and-revert.md).
 
-Citations: `src/core/types.ts:1022`; `src/core/session/index.ts:476`, `:1143`, `:1211`, `:1372`;
+Citations: `src/core/types.ts:1022`; `src/core/session/index.ts:477`, `:1144`, `:1212`, `:1373`;
 `src/core/session/state.ts:218`, `:231`; `src/main/index.ts:382`.
 
 ## Connected to
