@@ -35,8 +35,8 @@ export function libraryKeptUploads(json: string): Partial<Record<DamageType, Upl
 }
 
 /**
- * Sets a damage type's Marker Texture, or puts its default back, which a Project's own choice then does not change. Its
- * upload is kept, `shown` or else the Library's, unless `texture` is another upload or null: Back to default.
+ * Sets a damage type's Marker Texture, or puts its default back, which a Project's own choice then does not change. The
+ * Library's upload is kept, even one whose image is missing, or else `shown`, unless `texture` is another upload or null: Back to default.
  */
 export function setDamageTypeTexture(json: string, damageType: DamageType, texture: MarkerTexture | PutBackToDefault | null, shown?: UploadedMarkerTexture | null): string {
   if (!isDamageType(damageType)) throw new Error(`No damage type ${String(damageType)}`)
@@ -45,7 +45,7 @@ export function setDamageTypeTexture(json: string, damageType: DamageType, textu
   const root = JSON.parse(json) as Record<string, unknown>
   const entries = isRecord(root.markerTextures) ? root.markerTextures : {}
   const old = readMarkerTexture(entries[damageType])
-  const upload = shown ?? (isUpload(old) ? old : keptUpload(entries[damageType]))
+  const upload = (isUpload(old) ? old : keptUpload(entries[damageType])) ?? shown
   root.markerTextures = { ...entries, [damageType]: texture && !isUpload(texture) && upload ? { ...texture, upload } : (texture ?? PUT_BACK) }
   return `${JSON.stringify(root, null, 2)}\n`
 }

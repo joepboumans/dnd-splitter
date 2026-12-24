@@ -551,6 +551,37 @@ describe('LibraryStore', () => {
         expect(readJson().markerTextures.fire).toEqual({ builtIn: 'smoke', upload: flames })
       })
 
+      it('is mended by uploading the same image again, as the app advises, when its file is damaged', () => {
+        write([])
+        const store = new LibraryStore(folder)
+        store.setMarkerTexture('thunder', FLAMES)
+        store.setMarkerTexture('thunder', { builtIn: 'smoke' })
+        writeFileSync(join(folder, 'marker-textures', fileOf(FLAMES)), 'damaged')
+        expect(() => store.chooseKeptUpload('thunder')).toThrow(/upload it again/)
+
+        store.setMarkerTexture('thunder', FLAMES)
+        expect(chosen(new LibraryStore(folder))).toEqual(FLAMES)
+      })
+
+      it("is not replaced by the open Project's while its own image is missing, or its built-in name unknown", () => {
+        for (const entry of [flames, { builtIn: 'from-a-newer-app', upload: flames }]) {
+          write([], { markerTextures: { thunder: entry } })
+          const store = new LibraryStore(folder)
+          const session = new Session()
+          session.setMarkerTexture({ damageType: 'thunder' }, EMBERS)
+          editLibrary(store, session, { type: 'setMarkerTexture', damageType: 'thunder', texture: { builtIn: 'smoke' } })
+          expect(readJson().markerTextures).toEqual({ thunder: { builtIn: 'smoke', upload: flames } })
+          expect(files()).toEqual([])
+
+          // Once its image is back, it can be chosen again.
+          mkdirSync(join(folder, 'marker-textures'), { recursive: true })
+          writeFileSync(join(folder, 'marker-textures', fileOf(FLAMES)), FLAMES.png)
+          editLibrary(store, session, { type: 'chooseKeptUpload', damageType: 'thunder' })
+          expect(session.dmModel().markerTextures.damageTypes).toEqual({ thunder: flames })
+          rmSync(join(folder, 'marker-textures'), { recursive: true })
+        }
+      })
+
       it("is drawn again in the open Project, also when it was only the Project's until the DM chose a built-in one", () => {
         write([])
         const session = new Session()
@@ -597,7 +628,7 @@ describe('LibraryStore', () => {
       store.apply({ type: 'updateSpell', spellId: id, spell: { name: 'Mist', shape: 'sphere', size: 30, texture }, texture: EMBERS })
       expect(files()).toEqual([fileOf(EMBERS)])
 
-      store.apply({ type: 'updateSpell', spellId: id, spell: { name: 'Mist', shape: 'sphere', size: 30 } })
+      store.apply({ type: 'updateSpell', spellId: id, spell: { name: 'Mist', shape: 'sphere', size: 30, texture: { default: true } } })
       expect(store.load().spells).toEqual([{ ...mist, size: 30 }])
       expect(files()).toEqual([])
     })
@@ -615,7 +646,7 @@ describe('LibraryStore', () => {
       store.apply({ type: 'updateSpell', spellId: id, spell: { ...spell, texture: { builtIn: 'darkness' } } })
       expect(store.load().spells).toEqual([{ ...mist, texture: { builtIn: 'darkness' } }])
       expect(files()).toEqual([])
-      store.apply({ type: 'updateSpell', spellId: id, spell })
+      store.apply({ type: 'updateSpell', spellId: id, spell: { ...spell, texture: { default: true } } })
       expect(store.load().spells).toEqual([mist])
       expect(store.markerTextures()).toEqual([{ target: { spellId: id }, default: true }])
     })
@@ -708,7 +739,7 @@ describe('LibraryStore', () => {
         const session = openWith(store)
         editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: fields, texture: EMBERS })
         expect(kept(session).spells).toEqual({ mist: checkMarkerTexture(EMBERS) })
-        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: fields })
+        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: { ...fields, texture: { default: true } } })
         expect(kept(session).spells).toEqual({})
       })
 
@@ -719,7 +750,7 @@ describe('LibraryStore', () => {
         const texture = { builtIn: 'smoke' as const, colour: '#35c94a' }
         editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: { ...fields, texture } })
         expect(kept(session).spells).toEqual({ mist: texture })
-        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: fields })
+        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: { ...fields, texture: { default: true } } })
         expect(kept(session).spells).toEqual({})
       })
 
@@ -785,7 +816,7 @@ describe('LibraryStore', () => {
           write([], { spells: [{ ...mist, ...own }] })
           const store = new LibraryStore(folder)
           const session = open(older())
-          editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: fields })
+          editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: { ...fields, texture: { default: true } } })
           expect(textures(session).spells).toEqual({})
           expect(store.load().spells).toEqual([mist])
           editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: { ...fields, text: 'Thick' } })

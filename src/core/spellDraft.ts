@@ -4,11 +4,11 @@
  */
 import type { AreaShape, DamageType } from './areaEffects'
 import { validateSpell, type Spell } from './library'
-import type { MarkerTexture, PutBackToDefault } from './markerTexture'
+import { PUT_BACK, type MarkerTexture, type PutBackToDefault } from './markerTexture'
 
 /** A Spell's own fields: everything but the id, which the Library gives it. */
 export type SpellFields = Omit<Spell, 'id'>
-/** As the editor saves it: `texture` may also say that the DM put it back to From damage type (#447). */
+/** As the editor saves it: `texture` may also say that the DM put it back to From damage type (#447); an edit without one leaves it as it is. */
 export type EditedSpellFields = Omit<SpellFields, 'texture'> & { texture?: MarkerTexture | PutBackToDefault }
 
 export interface SpellDraft {
@@ -67,4 +67,13 @@ export function spellFromDraft(draft: SpellDraft): SpellDraftResult {
   if (typeof checked === 'string') return { ok: false, error: checked }
   const { id: _id, ...spell } = checked
   return { ok: true, spell }
+}
+
+/**
+ * The Spell as the editor saves it (#447). An edit names only a `texture` other than the one it `started` with, which may
+ * be only the open Project's; a new Spell names any. One it started with and has no more is put back to From damage type.
+ */
+export function editedSpell({ texture, ...fields }: SpellFields, started: MarkerTexture | null, isNew: boolean): EditedSpellFields {
+  if (texture) return isNew || JSON.stringify(texture) !== JSON.stringify(started) ? { ...fields, texture } : fields
+  return started ? { ...fields, texture: PUT_BACK } : fields
 }

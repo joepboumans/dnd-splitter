@@ -1,7 +1,7 @@
 // The Marker Textures the DM chose, uploads (#286) and built-in ones (#451), that a Session draws Effect Markers with, as it does Condition Icons (ADR-0032): the
 // Library's on this computer, which win, and the opened Project's own. Not undoable and never an Unsent Change.
 import { isDamageType, type DamageType } from '../areaEffects'
-import { isPutBack, isUpload, PUT_BACK, readMarkerTexture, storedMarkerTexture, textureOf, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextureTarget, type MarkerTextureUpload, type NewMarkerTexture, type PutBackToDefault, type TargetedMarkerTexture } from '../markerTexture'
+import { isPutBack, isUpload, PUT_BACK, readMarkerTexture, storedMarkerTexture, textureOf, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextureTarget, type NewMarkerTexture, type PutBackToDefault, type TargetedMarkerTexture } from '../markerTexture'
 import type { EffectMarker } from './state'
 
 /** Textures by what they are for. */
@@ -55,13 +55,6 @@ export class SessionMarkerTextures {
     if (!texture) return
     this.library.set({ spellId }, null)
     this.project.set({ spellId }, isPutBack(texture) ? null : texture)
-  }
-
-  /** The upload a target is drawn with, the Library's or the Project's, with its image; null when it has none. */
-  upload(target: MarkerTextureTarget): MarkerTextureUpload | null {
-    const all = this.all()
-    const texture = 'spellId' in target ? all.spells.get(target.spellId) : all.damageTypes.get(target.damageType)
-    return isUpload(texture) ? { png: this.images.get(texture.image)!, frames: texture.frames, layout: texture.layout } : null
   }
 
   bytes(image: string): Uint8Array | null {

@@ -1749,6 +1749,47 @@ test('a default put back stays when the DM opens an older Project with another c
     await putBack()
     await openOlder()
     await shows('plain', 'plain')
+
+    // The Spell editor in a Note window does the same, with another Library that never had a choice.
+    await useLibrary(app, dm)
+    await dm.evaluate((spell) => window.dndSplitter.library({ type: 'createSpell', spell }), spell)
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await openOlder()
+    await shows('green', 'magenta')
+    await dm.keyboard.press('Control+Space')
+    const search = dm.getByRole('dialog', { name: 'Search all', exact: true })
+    await search.getByRole('combobox').fill('Boom')
+    await expect(search.getByRole('option', { selected: true })).toContainText('Boom')
+    await dm.keyboard.press('Enter')
+    const win = dm.getByRole('dialog', { name: 'Note window Boom' })
+    const form = win.getByRole('form', { name: 'Edit Boom' })
+    const inWindow = spellTexture(form)
+    await win.getByRole('button', { name: 'Edit Boom' }).click()
+    await expect(inWindow.choice('Own')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => previewColour(inWindow.preview)).toEqual(MAGENTA)
+    const around = (await win.boundingBox())!
+    const picture = (await inWindow.preview.boundingBox())!
+    expect(picture.width).toBeGreaterThan(20)
+    expect(picture.height).toBeGreaterThan(5)
+    expect(picture.x).toBeGreaterThanOrEqual(around.x)
+    expect(picture.x + picture.width).toBeLessThanOrEqual(around.x + around.width)
+    if (shots) await win.screenshot({ path: `${shots}/project-only-spell-note-window.png` })
+    await form.getByRole('textbox', { name: 'Duration' }).fill('1 minute')
+    await inWindow.save.click()
+    await expect(form).toBeHidden()
+    await expect(win.getByLabel('Boom Spell')).toContainText('1 minute')
+
+    // Still the Project's after that edit, and taken off here it stays off.
+    await win.getByRole('button', { name: 'Edit Boom' }).click()
+    await expect(inWindow.choice('Own')).toHaveAttribute('aria-pressed', 'true')
+    await inWindow.choice('From damage type').click()
+    await inWindow.save.click()
+    await expect(form).toBeHidden()
+    await win.getByRole('button', { name: 'Close' }).click()
+    await expect(win).toBeHidden()
+    await shows('green', 'plain')
+    await openOlder()
+    await shows('green', 'plain')
   }))
 
 test("an Effect Marker nobody coloured fills with its texture's picked colour, also as a plain line; a picked one keeps its own, on both screens", () =>
