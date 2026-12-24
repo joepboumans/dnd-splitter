@@ -17,6 +17,12 @@ So every UI test asserts the **looks** of what it changes, as well as its behavi
   each other's focus.
 - `E2E_SHOTS=<folder>` makes specs that support it save screenshots there:
   ``if (shots) await locator.screenshot({ path: `${shots}/<name>.png` })`` with ``const shots = process.env.E2E_SHOTS``.
+- **The style tour** saves pictures of every screen, menu, dialog and window, for the DM to judge the style by eye:
+  `E2E_SHOTS=<empty folder> npm run test:e2e:hidden -- e2e/styleTour.spec.ts` (3 to 4 minutes; add `-g 1280x800` for one
+  size). The pictures land in `<folder>/1280x800` and `<folder>/1920x1080`, named by the size of the DM View's window,
+  frame included; the second needs a screen at least that big. It judges nothing itself, and fails only when it can't
+  reach a screen: that picture is called `…-FAILED-…`. Without `E2E_SHOTS` it is skipped. When you add a screen, menu or
+  dialog, add a stop for it.
 
 ## Writing a UI test
 
