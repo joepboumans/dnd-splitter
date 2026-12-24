@@ -38,6 +38,8 @@ export interface EffectMarker {
   expiry?: EffectMarkerExpiry
   /** The Token whose spell or feature placed it, when its duration named one: offered for removal when its Concentrating ends. */
   casterTokenId?: string
+  /** The PC whose concentration Spell placed it in Combat (#442), offered likewise; a PC has no Token. */
+  casterPcId?: string
   /** The Spell it was placed from and the damage it deals (#285); saved Projects from before have neither. */
   spellId?: string
   damageType?: DamageType

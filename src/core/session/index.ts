@@ -591,6 +591,8 @@ export class Session {
     for (const map of [...state.prep.maps, ...sents]) if (map.fogEdge !== undefined) map.fogEdge = storedFogEdge(map.fogEdge)
     // A hand-edited or damaged file's marker keeps only a damage type there is.
     for (const m of storedMarkers(state)) if (!isDamageType(m.damageType)) delete m.damageType
+    // Likewise the PC that cast it, which needs an id.
+    for (const m of storedMarkers(state)) if (typeof m.casterPcId !== 'string') delete m.casterPcId
     // A hand-edited or damaged file's Character Sheet keeps what can be shown (#277).
     for (const pc of state.prep.pcs) {
       const sheet = storedCharacterSheet(pc.sheet)

@@ -92,10 +92,11 @@ export interface EffectMarkerInput {
    */
   duration?: EffectDuration | null
   /**
-   * Placed from a Spell that needs concentration, cast by the Token `tokenId`: in Combat that Token's Combatant is
-   * marked Concentrating with the label as the spell, for `rounds` Rounds if set, replacing any mark it had. Not stored.
+   * Placed from a Spell that needs concentration, cast by the Token `tokenId` or the PC `pcId`: in Combat the caster's
+   * Combatant is marked Concentrating with the label as the spell, for `rounds` Rounds if set, replacing any mark it had.
+   * Not stored.
    */
-  concentration?: { tokenId: string; rounds?: number }
+  concentration?: ({ tokenId: string } | { pcId: string }) & { rounds?: number }
   /** The Spell it was placed from and the damage it deals, which pick its Marker Texture (#285). */
   spellId?: string
   damageType?: DamageType
@@ -103,9 +104,9 @@ export interface EffectMarkerInput {
 
 /**
  * An Effect Marker's duration: instantaneous, or `rounds` Rounds ending at the start (unless `at` says end) of the turn
- * of `combatantId`, else of the caster (the Combatant of `tokenId`), else of whoever's turn it is.
+ * of `combatantId`, else of the caster (the Combatant of `tokenId` or of the PC `pcId`), else of whoever's turn it is.
  */
-export type EffectDuration = 'instantaneous' | (Pick<TurnDuration, 'rounds'> & Partial<Pick<TurnDuration, 'combatantId' | 'at'>> & { tokenId?: string })
+export type EffectDuration = 'instantaneous' | (Pick<TurnDuration, 'rounds'> & Partial<Pick<TurnDuration, 'combatantId' | 'at'>> & { tokenId?: string; pcId?: string })
 
 /** When an Effect Marker placed in Combat is removed; `instantaneous` ones go without a notice. */
 export type EffectMarkerExpiry = TurnBoundary & { instantaneous?: true }
@@ -720,7 +721,7 @@ export interface ConcentrationView {
 
 /**
  * A notice about Concentrating in the Combat Tracker (DM only): a Concentration save to make after damage, with Kept
- * and Lost, or, once a mark ended, the Effect Markers that Combatant's Token cast, each offered for removal.
+ * and Lost, or, once a mark ended, the Effect Markers that Combatant cast, each offered for removal.
  */
 export type ConcentrationNoticeView =
   | { id: string; kind: 'save'; combatantName: string; dc: number }

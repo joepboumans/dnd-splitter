@@ -420,6 +420,10 @@ export function combatantOfToken(ctx: SessionContext, tokenId: string): MonsterC
   return ctx.prep().combat?.combatants.find((c): c is MonsterCombatant => c.kind === 'monster' && c.tokenId === tokenId)
 }
 
+export function combatantOfPc(ctx: SessionContext, pcId: string): PcCombatant | undefined {
+  return ctx.prep().combat?.combatants.find((c): c is PcCombatant => c.kind === 'pc' && c.pcId === pcId)
+}
+
 function lairActionById(ctx: SessionContext, id: string): LairAction {
   const action = ctx.prep().lairActions.find((a) => a.id === id)
   if (!action) throw new Error(`No lair action with id ${id}`)
@@ -665,18 +669,19 @@ function markConcentrating(ctx: SessionContext, combatantId: string, spell: stri
 
 /**
  * After placing an Effect Marker from a concentration Spell: in Combat, its caster's Combatant is marked Concentrating
- * on it, and the marker is that Token's to offer for removal once the mark ends. Outside Combat nothing happens.
+ * on it, and the marker is that Token's or PC's to offer for removal once the mark ends. Outside Combat nothing happens.
  */
 export function concentrateOn(ctx: SessionContext, marker: EffectMarker, concentration: EffectMarkerInput['concentration']) {
-  const caster = concentration && combatantOfToken(ctx, concentration.tokenId)
+  const caster = concentration && ('pcId' in concentration ? combatantOfPc(ctx, concentration.pcId) : combatantOfToken(ctx, concentration.tokenId))
   if (!concentration || !caster) return
-  marker.casterTokenId = concentration.tokenId
+  if (caster.kind === 'pc') marker.casterPcId = caster.pcId
+  else marker.casterTokenId = caster.tokenId
   const ends = concentration.rounds ? turnBoundary(ctx, { combatantId: caster.id, at: 'start', rounds: concentration.rounds }) : undefined
   markConcentrating(ctx, caster.id, marker.label, ends)
 }
 
 /**
- * Ends a Combatant's Concentrating mark, if it has one: its save notices go, and the Effect Markers its Token cast are
+ * Ends a Combatant's Concentrating mark, if it has one: its save notices go, and the Effect Markers its Token or PC cast are
  * offered for removal (nothing is removed by itself).
  */
 function endConcentration(ctx: SessionContext, combatantId: string) {
@@ -687,11 +692,12 @@ function endConcentration(ctx: SessionContext, combatantId: string) {
   offerCastMarkers(ctx, combat, mark)
 }
 
-/** After a Combatant's mark ended: drops its save notices and offers the Effect Markers its Token cast, if any. */
+/** After a Combatant's mark ended: drops its save notices and offers the Effect Markers its Token or PC cast, if any. */
 export function offerCastMarkers(ctx: SessionContext, combat: Combat, mark: Concentration) {
   const notices = withoutSaves(combat.concentrationNotices ?? [], mark.combatantId)
   const c = combat.combatants.find((x) => x.id === mark.combatantId)
-  const markerIds = c?.kind === 'monster' ? allMarkers(ctx.prep()).filter((m) => m.casterTokenId === c.tokenId).map((m) => m.id) : []
+  const cast = (m: EffectMarker) => (c?.kind === 'monster' ? m.casterTokenId === c.tokenId : c?.kind === 'pc' && m.casterPcId === c.pcId)
+  const markerIds = allMarkers(ctx.prep()).filter(cast).map((m) => m.id)
   if (markerIds.length) notices.push({ id: ctx.newId('notice'), kind: 'markers', combatantId: mark.combatantId, ...(mark.spell ? { spell: mark.spell } : {}), markerIds, markId: mark.id })
   setOrUnset(combat, 'concentrationNotices', notices)
 }

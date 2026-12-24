@@ -14,7 +14,7 @@ export interface Concentration {
 
 /**
  * A notice in the Combat Tracker about a Concentrating Combatant: a Concentration save to make after damage (`save`),
- * or, once the mark ended, the Effect Markers its Token cast, offered for removal (`markers`), with the id of the mark
+ * or, once the mark ended, the Effect Markers its Token or PC cast, offered for removal (`markers`), with the id of the mark
  * whose ending raised it (`markId`, unset in Projects saved before it was kept).
  */
 export type ConcentrationNotice =
