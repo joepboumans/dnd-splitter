@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react'
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react'
 import { Fragment, useState } from 'react'
 import { DAMAGE_TYPES, type DamageType } from '../../../core/areaEffects'
 import { capitalise } from '../../../core/library'
@@ -72,7 +72,7 @@ export function LibraryTexturesTab({
                       <span className="name">{name}</span>
                       <PickSheetButton label={`${upload || kept ? 'Replace' : 'Upload'} the texture for ${name}`} replace={upload || kept} onPicked={(sheet) => setPicked({ type, sheet })} onError={onError} />
                       <button className="icon small reset" aria-label={`Back to default for ${name}`} title="Back to default" disabled={!chosen && !kept} onClick={() => void save(type, null)}>
-                        <RotateCcw size={12} />
+                        <ArrowCounterClockwiseIcon size={12} />
                       </button>
                     </div>
                     <BuiltInTextureFields of={name} texture={chosen ?? defaultTexture(type)} plain={!defaultTexture(type)} onInput={(texture) => setTrying({ type, texture })} onChange={(texture) => choose(type, texture)} onKeptUpload={kept ? () => void edit({ type: 'chooseKeptUpload', damageType: type }) : undefined} />

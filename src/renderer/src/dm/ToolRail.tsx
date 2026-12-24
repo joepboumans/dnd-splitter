@@ -1,26 +1,27 @@
 import type { ReactNode } from 'react'
-import { CircleQuestionMark, CloudFog, Footprints, Grid3x3, Images, Crosshair, MapPin, MousePointer2, Pentagon, Radio, Ruler, Scan, Shapes, Square, VectorSquare, type LucideIcon } from 'lucide-react'
+import { BoundingBoxIcon, BroadcastIcon, CloudFogIcon, CornersOutIcon, CrosshairSimpleIcon, FootprintsIcon, GridNineIcon, ImagesIcon, MapPinIcon, PolygonIcon, QuestionIcon, RulerIcon, ShapesIcon, SquareIcon } from '@phosphor-icons/react'
 import { isFogTool, isMarkerTool, MARKER_ICONS, MARKER_NAMES, nameWithShortcut, RAIL_GROUPS, type Tool, type ToolInfo } from './tools/rail'
+import { type InterfaceIcon, SelectIcon } from './keptLucideIcons'
 import { RailMenu } from './RailMenu'
 
-const ICONS: Record<Tool, LucideIcon> = {
-  select: MousePointer2,
-  tableViewRect: Scan,
-  path: Footprints,
-  ping: Radio,
-  ruler: Ruler,
-  polygon: Pentagon,
-  rectangle: Square,
-  corners: VectorSquare,
-  fogRectangle: CloudFog,
-  fogBrush: CloudFog,
+const ICONS: Record<Tool, InterfaceIcon> = {
+  select: SelectIcon,
+  tableViewRect: CornersOutIcon,
+  path: FootprintsIcon,
+  ping: BroadcastIcon,
+  ruler: RulerIcon,
+  polygon: PolygonIcon,
+  rectangle: SquareIcon,
+  corners: BoundingBoxIcon,
+  fogRectangle: CloudFogIcon,
+  fogBrush: CloudFogIcon,
   // Not on the rail: setting up a Map starts from its Map tab's menu.
-  pieces: Images,
-  calibrate: Grid3x3,
+  pieces: ImagesIcon,
+  calibrate: GridNineIcon,
   // Not on the rail: placing Tokens starts from the Library.
-  token: MapPin,
+  token: MapPinIcon,
   // Not on the rail: placing an area starts from a Token's Stat Block.
-  area: Crosshair,
+  area: CrosshairSimpleIcon,
   ...MARKER_ICONS,
 }
 
@@ -29,7 +30,7 @@ const ICONS: Record<Tool, LucideIcon> = {
  * and opens a menu of the four. M still cycles them.
  */
 function EffectMarkerMenu({ group, tool, onPick }: { group: ToolInfo[]; tool: Tool; onPick: (tool: Tool) => void }) {
-  const Icon = isMarkerTool(tool) ? ICONS[tool] : Shapes
+  const Icon = isMarkerTool(tool) ? ICONS[tool] : ShapesIcon
   return (
     <RailMenu
       label="Effect Markers"
@@ -96,7 +97,7 @@ export function ToolRail({ tool, onPick, helpOpen, onHelp, children }: { tool: T
       <div className="rail-group bottom">{children}</div>
       <div className="rail-group">
         <button className={`icon${helpOpen ? ' active' : ''}`} aria-label="Help" aria-pressed={helpOpen} title={`Help (?)\nEvery shortcut and mouse control on the DM View`} onClick={onHelp}>
-          <CircleQuestionMark size={20} />
+          <QuestionIcon size={20} />
         </button>
       </div>
     </nav>

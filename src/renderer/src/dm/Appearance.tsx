@@ -3,6 +3,7 @@ import type { AppStatus } from '../../../shared/api'
 import {
   allThemes,
   currentTheme,
+  DEFAULT,
   isThemeColour,
   MAIN_ROLES,
   READY_MADE_THEMES,
@@ -46,7 +47,7 @@ export function AppearanceDialog({ appearance, onClose }: { appearance: Appearan
   }
   const remove = async () => {
     if (!(await ask(`Delete the Theme “${theme.name}”?`, 'Delete'))) return
-    save({ themeName: 'Dark', custom: appearance.custom.filter((t) => t.name !== theme.name) })
+    save({ themeName: DEFAULT.name, custom: appearance.custom.filter((t) => t.name !== theme.name) })
   }
   const exportTheme = async () => {
     const r = await api.exportTheme(theme)

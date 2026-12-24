@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { usableAppearance, type Appearance } from '../shared/theme'
+import { movedFromDark, usableAppearance, type Appearance } from '../shared/theme'
 import { DEFAULT_NOTES_PANE, usableNotesPane, type NotesPane } from '../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, usablePanelWidths, type PanelWidths } from '../shared/panelWidths'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../core/tableScale'
@@ -69,6 +69,8 @@ export interface Settings {
   panelWidths: PanelWidths
   /** The DM View's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
   appearance: Appearance
+  /** True once Dark was moved to the Default Theme (#417); a file without it is from before that Theme. */
+  movedToDefaultTheme: boolean
   /** False until the guided tour (#282) ends or is skipped; only a first start, with no settings file yet, has it false. */
   tourSeen: boolean
   /** Whether the app checks GitHub Releases for a newer version at start (#281). */
@@ -82,7 +84,7 @@ export interface Settings {
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: DEFAULT_NOTES_PANE, animations: true }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), movedToDefaultTheme: true, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: DEFAULT_NOTES_PANE, animations: true }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -90,6 +92,7 @@ export function readSettings(path: string): Settings {
     // No settings file yet: this computer's first start, so the guided tour starts by itself.
     return { ...defaults, tourSeen: false }
   }
+  const appearance = usableAppearance(saved.appearance)
   // Older settings files lack the newer fields; a hand-edited one may hold values that can't be used.
   return {
     ...defaults,
@@ -98,7 +101,8 @@ export function readSettings(path: string): Settings {
     diagonalUnit: saved.diagonalUnit === 'cm' ? 'cm' : 'in',
     libraryFolder: typeof saved.libraryFolder === 'string' && saved.libraryFolder ? saved.libraryFolder : null,
     panelWidths: usablePanelWidths(saved.panelWidths),
-    appearance: usableAppearance(saved.appearance),
+    appearance: saved.movedToDefaultTheme === true ? appearance : movedFromDark(appearance),
+    movedToDefaultTheme: true,
     tourSeen: saved.tourSeen !== false,
     checkForUpdates: saved.checkForUpdates !== false,
     lastNotesFolder: typeof saved.lastNotesFolder === 'string' && saved.lastNotesFolder ? saved.lastNotesFolder : null,

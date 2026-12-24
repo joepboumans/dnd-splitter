@@ -1,4 +1,4 @@
-import { Check, Monitor, Redo2, RotateCcw, Send, Undo2 } from 'lucide-react'
+import { ArrowCounterClockwiseIcon, ArrowUUpLeftIcon, ArrowUUpRightIcon, CheckIcon, MonitorIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 import type { DmViewModel } from '../../../core/types'
 import type { AppStatus } from '../../../shared/api'
 import { sendBoxState } from './sendBoxRules'
@@ -39,10 +39,10 @@ export function SendBox({
   const undoRedo = (
     <>
       <button className="icon" aria-label="Undo" disabled={!model.canUndo} onClick={onUndo} title="Undo (Ctrl+Z)">
-        <Undo2 size={16} />
+        <ArrowUUpLeftIcon size={16} />
       </button>
       <button className="icon" aria-label="Redo" disabled={!model.canRedo} onClick={onRedo} title="Redo (Ctrl+Shift+Z)">
-        <Redo2 size={16} />
+        <ArrowUUpRightIcon size={16} />
       </button>
     </>
   )
@@ -51,7 +51,7 @@ export function SendBox({
       <section className="send-box pill" aria-label="Send box">
         {zoom}
         <span className="send-box-calm">
-          <Check size={14} /> {state.heading}
+          <CheckIcon size={14} /> {state.heading}
         </span>
         {undoRedo}
       </section>
@@ -65,15 +65,15 @@ export function SendBox({
         {undoRedo}
         <span className="send-box-gap" />
         <button disabled={!state.canRevert} onClick={onRevert} title="Revert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)">
-          <RotateCcw size={14} /> Revert
+          <ArrowCounterClockwiseIcon size={14} /> Revert
         </button>
         {state.kind === 'hidden' ? (
           <button className="primary" onClick={onShowTableViewWindow}>
-            <Monitor size={14} /> Show Table View
+            <MonitorIcon size={14} /> Show Table View
           </button>
         ) : (
           <button className="primary" onClick={onSend} title={`Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Table View window without a Send.`}>
-            <Send size={14} /> Send to table
+            <PaperPlaneTiltIcon size={14} /> Send to table
           </button>
         )}
       </div>

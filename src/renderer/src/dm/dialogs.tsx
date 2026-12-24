@@ -1,4 +1,4 @@
-import { FlipVertical2 } from 'lucide-react'
+import { FlipHorizontalIcon } from '@phosphor-icons/react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
@@ -231,7 +231,7 @@ export function FileDialog({
       </div>
       <div className="field">
         <span>Notes folder</span>
-        <span className="muted small" title={model?.notesFolder ?? undefined}>
+        <span className="muted small folder-path" title={model?.notesFolder ?? undefined}>
           {model?.notesFolder ?? 'None'}
         </span>
         <button onClick={() => void onChooseNotesFolder().then((r) => !r.ok && report(r))} title="This Project's folder of Markdown Notes; an Obsidian vault works as it is. New Projects start with the last one picked">
@@ -404,7 +404,7 @@ export function TableViewSettingsDialog({
           title="Turn the strip's text to read for players on the opposite side of the table. The order then runs from the other end."
           onClick={() => dispatch({ type: 'setDisplay', stripFlipped: display.stripFlipped !== true })}
         >
-          <FlipVertical2 size={14} />
+          <FlipHorizontalIcon size={14} />
           Flip text
         </button>
       </div>

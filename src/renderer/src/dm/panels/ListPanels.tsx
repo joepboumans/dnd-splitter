@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react'
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import type { DmViewModel, EffectMarkerView } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { Panel } from '../Panel'
@@ -56,7 +56,7 @@ function HiddenFromPlayersToggle({ marker, dispatch }: { marker: EffectMarkerVie
         dispatch({ type: 'updateEffectMarker', markerId: marker.id, changes: { hiddenFromPlayers: !hidden } })
       }}
     >
-      {hidden ? <EyeOff size={16} /> : <Eye size={16} />}
+      {hidden ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />}
     </button>
   )
 }

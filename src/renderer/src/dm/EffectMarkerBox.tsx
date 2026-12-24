@@ -1,5 +1,5 @@
 // The selected Effect Marker's controls, in a Map box. Its duration (ADR-0013) is picked in a pop-up above the box.
-import { Clock, Eye, EyeOff, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ClockIcon, EyeIcon, EyeSlashIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import { useRef, useState, type RefObject } from 'react'
 import type { CombatView, EffectMarkerChanges, EffectMarkerView, TurnDuration } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -27,13 +27,13 @@ export function EffectMarkerBox({ marker: m, combat, docked, dispatch, onClose }
           title={m.hiddenFromPlayers ? 'Hidden from players: click to show' : 'Shown to players: click to hide'}
           onClick={() => update({ hiddenFromPlayers: !m.hiddenFromPlayers })}
         >
-          {m.hiddenFromPlayers ? <EyeOff size={14} /> : <Eye size={14} />}
+          {m.hiddenFromPlayers ? <EyeSlashIcon size={14} /> : <EyeIcon size={14} />}
         </button>
         <button className="icon danger" title="Delete Effect Marker (Delete)" onClick={() => dispatch({ type: 'removeEffectMarker', markerId: m.id })}>
-          <Trash2 size={14} />
+          <TrashIcon size={14} />
         </button>
-        <button className="small" onClick={onClose} title="Clear the selection (Esc)" aria-label="Clear selection">
-          ✕
+        <button className="icon" onClick={onClose} title="Clear the selection (Esc)" aria-label="Clear selection">
+          <XIcon size={14} />
         </button>
       </div>
       <div className="map-box-line">
@@ -42,11 +42,11 @@ export function EffectMarkerBox({ marker: m, combat, docked, dispatch, onClose }
         {m.kind !== 'sphere' && (
           <span className="row">
             <button className="icon" title="Rotate 45° left" onClick={() => update({ rotation: m.rotation - 45 })}>
-              <RotateCcw size={14} />
+              <ArrowCounterClockwiseIcon size={14} />
             </button>
             <NumberField label="" suffix="°" value={m.rotation} step={15} onCommit={(rotation) => update({ rotation })} />
             <button className="icon" title="Rotate 45° right" onClick={() => update({ rotation: m.rotation + 45 })}>
-              <RotateCw size={14} />
+              <ArrowClockwiseIcon size={14} />
             </button>
           </span>
         )}
@@ -71,7 +71,7 @@ function DurationButton({ marker, combat, dispatch }: { marker: EffectMarkerView
   const ref = useRef<HTMLSpanElement>(null)
   return (
     <span className="map-box-duration" ref={ref}>
-      <Clock size={14} />
+      <ClockIcon size={14} />
       <button className="small" title={marker.expiry?.instantaneous ? 'Cleared when the turn moves on. Click to change the duration' : 'Change the duration'} onClick={() => setOpen(!open)}>
         {durationText(marker, combat)}
       </button>

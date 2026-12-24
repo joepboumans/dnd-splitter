@@ -1,3 +1,4 @@
+import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
 import { isTableScale, MAX_TABLE_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../../core/tableZoom'
 import type { DmViewModel, Rotation } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
@@ -85,12 +86,12 @@ function FogOptions({
       </div>
       <div className="field">
         <span>Brush</span>
-        <button aria-label="Smaller brush" disabled={brushFt <= FOG_BRUSH_FT.min} onClick={() => setBrushFt(steppedFogBrush(brushFt, -1))} title="Smaller brush ([)">
-          −
+        <button className="icon" aria-label="Smaller brush" disabled={brushFt <= FOG_BRUSH_FT.min} onClick={() => setBrushFt(steppedFogBrush(brushFt, -1))} title="Smaller brush ([)">
+          <MinusIcon size={14} />
         </button>
         <span aria-label="Brush radius">radius {brushFt} ft</span>
-        <button aria-label="Larger brush" disabled={brushFt >= FOG_BRUSH_FT.max} onClick={() => setBrushFt(steppedFogBrush(brushFt, 1))} title="Larger brush (])">
-          +
+        <button className="icon" aria-label="Larger brush" disabled={brushFt >= FOG_BRUSH_FT.max} onClick={() => setBrushFt(steppedFogBrush(brushFt, 1))} title="Larger brush (])">
+          <PlusIcon size={14} />
         </button>
       </div>
       <div className="field">
@@ -108,7 +109,7 @@ function FogOptions({
 
 function TableViewRectRotation({ model, dispatch }: { model: DmViewModel; dispatch: Dispatch }) {
   return (
-    <div className="field">
+    <div className="field turns">
       <span>Rotation</span>
       <div className="segmented">
         {([0, 90, 180, 270] as Rotation[]).map((rotation) => (

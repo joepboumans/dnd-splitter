@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Pencil, Plus, X } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, PencilSimpleIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { searchLairActions, type LairActions } from '../../../core/libraryLairActions'
 import type { Dispatch, LibraryView } from '../../../shared/api'
@@ -74,7 +74,7 @@ export function LibraryLairActionsTab({
     <li key={entry.id} className={`library-lair-entry ${entry.id === selectedId ? 'selected' : ''}`} aria-current={entry.id === selectedId || undefined} ref={entry.id === selectedId ? scrollToSelected : undefined}>
       <div className="row">
         <button className="small" aria-label={`Add ${entry.name} to the Lair`} onClick={() => addToLair(entry)} title="Copy these lair actions into this Project's Lair">
-          <Plus size={14} /> Add to Lair
+          <PlusIcon size={14} /> Add to Lair
         </button>
         <strong className="name">{entry.name}</strong>
         {editable && <LairActionsEntryButtons name={entry.name} onEdit={() => setEditing(entry.id)} onDelete={() => void api.library({ type: 'deleteLairActions', id: entry.id }).then((r) => (r.ok ? onChanged(r.library) : onError(r.error)))} />}
@@ -88,7 +88,7 @@ export function LibraryLairActionsTab({
       <div className="row">
         <input type="search" aria-label="Search Lair Actions" placeholder="Name or what happens" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="icon" aria-label="New Lair Actions" onClick={() => setEditing('new')} title="New Lair Actions">
-          <Plus size={16} />
+          <PlusIcon size={16} />
         </button>
       </div>
       {added && (
@@ -128,7 +128,7 @@ function LairActionsEntryButtons({ name, onEdit, onDelete }: { name: string; onE
   return (
     <>
       <button className="icon small" onClick={onEdit} aria-label={`Edit ${name}`} title="Edit these Lair Actions">
-        <Pencil size={14} />
+        <PencilSimpleIcon size={14} />
       </button>
       <ConfirmDeleteButton small name={name} title="Remove it from the Library; Projects keep their own copy" onDelete={onDelete} />
     </>
@@ -196,20 +196,20 @@ export function LairActionsEditor({ entry, onSaved, onCancel, onDirtyChange }: {
           <div className="row">
             <input aria-label={`Action ${i + 1} name`} value={a.name} placeholder="Lair action name" onChange={(e) => setAction(i, { name: e.target.value })} />
             <button type="button" className="icon small" aria-label={`Move action ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-              <ArrowUp size={12} />
+              <ArrowUpIcon size={12} />
             </button>
             <button type="button" className="icon small" aria-label={`Move action ${i + 1} down`} disabled={i === actions.length - 1} onClick={() => move(i, 1)}>
-              <ArrowDown size={12} />
+              <ArrowDownIcon size={12} />
             </button>
             <button type="button" className="icon small danger" aria-label={`Remove action ${i + 1}`} onClick={() => setActions((list) => list.filter((_, j) => j !== i))}>
-              <X size={12} />
+              <XIcon size={12} />
             </button>
           </div>
           <textarea aria-label={`Action ${i + 1} text`} rows={2} value={a.text} placeholder="What happens" onChange={(e) => setAction(i, { text: e.target.value })} />
         </div>
       ))}
       <button type="button" className="small" onClick={() => setActions((list) => [...list, { name: '', text: '' }])}>
-        <Plus size={12} /> Add action
+        <PlusIcon size={12} /> Add action
       </button>
       {problem && (
         <p className="small error" role="alert">

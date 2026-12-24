@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test'
 import { openConditionsBox, showTableViewWindow, startCombat, windowFor, withApp, tick } from './electronApp'
+import { drawingIn, phosphor } from './icons'
 import { solidPng } from './pngFixture'
 
 test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the detail window, damage, Undo, Esc', () =>
@@ -236,7 +237,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
       }).toPass()
     await turnTo('Aria')
     // The Who's icon follows the Combatant, as in the Combat Tracker: a person for a PC (#227).
-    await expect(who.locator('.turn-name svg.lucide-user')).toBeVisible()
+    expect(await drawingIn(who.locator('.turn-name'))).toBe(await phosphor('user'))
     await expect(who.getByRole('button', { name: 'Reaction used: Aria' })).toHaveAttribute('aria-pressed', 'false')
     await who.getByRole('button', { name: 'Reaction used: Aria' }).click()
     await expect(ariaTick).toHaveAttribute('aria-pressed', 'true')
@@ -269,7 +270,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     // In the Turn box, a monster's Who, Actions and Traits read as one card: no line cuts it. Legendary and Lair
     // headings are bars in their colour with their icon, after a plain divider.
     await turnTo('Dragon 1')
-    await expect(who.locator('.turn-name svg.lucide-swords')).toBeVisible()
+    expect(await drawingIn(who.locator('.turn-name'))).toBe(await phosphor('sword'))
     await expect(who).toHaveCSS('border-bottom-style', 'none')
     const box = dm.getByRole('region', { name: 'Turn box' })
     const legendary = box.getByRole('region', { name: 'Legendary' })
@@ -283,7 +284,8 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     // On the Lair's own turn, its Who wears the castle in the heading colour, still parted from the Legendary below; a
     // ticked Used keeps the bar's text colour so it stays readable.
     await turnTo('Lair')
-    await expect(who.locator('.turn-name svg.lucide-castle')).toHaveCSS('color', heading)
+    expect(await drawingIn(who.locator('.turn-name'))).toBe(await phosphor('castle-turret'))
+    await expect(who.locator('.turn-name svg')).toHaveCSS('color', heading)
     await expect(who).toHaveCSS('border-bottom-style', 'solid')
     const used = lair.getByRole('button', { name: 'Used this round: Lair' })
     if ((await used.getAttribute('aria-pressed')) !== 'true') await used.click()

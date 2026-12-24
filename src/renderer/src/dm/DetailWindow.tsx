@@ -1,7 +1,7 @@
 // The detail window (ADR-0015): docked right of the Combat Tracker, it shows the selected Token, PC or Lair in full.
 // Which one, and whether it floats over the Map, is decided in combatTracker.ts; this only draws it.
 import { useEffect, useState } from 'react'
-import { Eye, EyeOff, FileUp, RefreshCw, X } from 'lucide-react'
+import { ArrowsClockwiseIcon, EyeIcon, EyeSlashIcon, FileArrowUpIcon, XIcon } from '@phosphor-icons/react'
 import { pdfName, type SheetChange } from '../../../core/characterSheet'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmViewModel, PcView, TokenChanges, TokenView } from '../../../core/types'
@@ -89,7 +89,7 @@ function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { com
           </button>
         )}
         <button className="small" aria-label={`Take ${c.name} out of combat`} title="Take out of combat" onClick={() => dispatch({ type: 'removeCombatant', combatantId: c.id })}>
-          <X size={12} /> Out of combat
+          <XIcon size={12} /> Out of combat
         </button>
       </div>
       <div className="row wrap">
@@ -116,12 +116,14 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmViewModel
   const reason = tokenHiddenReason(token)
   return (
     <>
-      <div className="row hp-fields">
+      <div className="row wrap hp-fields">
         <HpBox tokenId={token.id} name={token.name} dispatch={dispatch} />
         {!inCombat && <HealthToggle tokenId={token.id} name={token.name} health={token.health} hidden={token.healthHidden} dispatch={dispatch} />}
-        {(['current', 'max', 'temp'] as const).map((field) => (
-          <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
-        ))}
+        <div className="row hp-fields">
+          {(['current', 'max', 'temp'] as const).map((field) => (
+            <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
+          ))}
+        </div>
       </div>
       <div className="token-fields">
         <label className="field">
@@ -148,7 +150,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmViewModel
       </div>
       <div className="row">
         <button className="toggle" aria-pressed={token.hiddenFromPlayers} onClick={() => update({ hiddenFromPlayers: !token.hiddenFromPlayers })}>
-          {token.hiddenFromPlayers ? <EyeOff size={14} /> : <Eye size={14} />}
+          {token.hiddenFromPlayers ? <EyeSlashIcon size={14} /> : <EyeIcon size={14} />}
           Hidden from players
         </button>
       </div>
@@ -198,7 +200,7 @@ function PcCharacterSheet({ pc, dispatch, importSheet }: { pc: PcView } & Pick<D
     return (
       <div className="pc-character-sheet">
         <button className="sheet-button" disabled={busy} onClick={pick} title="Read this PC's More Purple More Better character sheet (PDF) into its Character Sheet; players never see it">
-          <FileUp size={14} /> {busy ? 'Reading the sheet…' : 'Import sheet…'}
+          <FileArrowUpIcon size={14} /> {busy ? 'Reading the sheet…' : 'Import sheet…'}
         </button>
       </div>
     )
@@ -213,7 +215,7 @@ function PcCharacterSheet({ pc, dispatch, importSheet }: { pc: PcView } & Pick<D
       )}
       <div className="row wrap">
         <button className={`sheet-button${changed ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => importSheet(() => api.reimportCharacterSheet(pc.id)))} title="Read the PDF again, after a level up; it replaces this Character Sheet">
-          <RefreshCw size={14} /> {busy ? 'Reading the sheet…' : 'Re-import'}
+          <ArrowsClockwiseIcon size={14} /> {busy ? 'Reading the sheet…' : 'Re-import'}
         </button>
         <button disabled={busy} onClick={pick} title="Import another PDF for this PC, such as a new copy from the player; it replaces this Character Sheet">
           Other PDF…
