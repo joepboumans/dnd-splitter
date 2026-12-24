@@ -1,7 +1,7 @@
 // The spells of an MPMB sheet. They sit in two places: the rows of the spell pages, which have names and levels, and
 // `CurrentSpells.Stringified`, the sheet's own memory of where each spell comes from. Neither is complete alone.
 import JSON5 from 'json5'
-import type { KnownSheetSpell, SheetSpell, SheetSpellGroup, SheetSpellSlots } from '../core/characterSheet'
+import type { KnownSheetSpell, SheetSpell, SheetSpellGroup, SheetSpells, SheetSpellSlots } from '../core/characterSheet'
 import { isRecord } from '../core/library'
 import type { FieldReader } from './pdfFields'
 
@@ -17,6 +17,8 @@ interface SpellSource {
   kind: 'race' | 'feat' | 'item' | null
   /** The level in this class; null when the sheet does not say. */
   classLevel: number | null
+  /** The slots it gives: a warlock's, which come back on a short rest, or others. Null for one that gives none. */
+  gives: 'warlock-slots' | 'other-slots' | null
   prepares: boolean
   /** Whether it picks from the whole class list, not from a spellbook. */
   fromClassList: boolean
@@ -47,7 +49,7 @@ interface SpellRow {
   underPrepare: boolean
 }
 
-export function readSpells(reader: FieldReader, slots: SheetSpellSlots[]): { known: KnownSheetSpell[]; canPrepare: SheetSpell[] } {
+export function readSpells(reader: FieldReader, slots: SheetSpellSlots[]): Omit<SheetSpells, 'slots'> {
   const sources = readSources(reader)
   const rows = readRows(reader)
   for (const row of rows) row.source ??= sourceListing(row.key, sources)
@@ -67,7 +69,8 @@ export function readSpells(reader: FieldReader, slots: SheetSpellSlots[]): { kno
       if ((row.level ?? 0) <= highestPreparable(source, highestSlot)) canPrepare.push(spell)
     } else known.push({ ...spell, group })
   }
-  return { known, canPrepare }
+  const given = new Set([...sources.values()].flatMap(({ gives }) => gives ?? []))
+  return { known, canPrepare, ...(given.has('warlock-slots') && !given.has('other-slots') && { slotsBackOnShortRest: true }) }
 }
 
 /**
@@ -263,6 +266,7 @@ function sourceOf(value: Record<string, unknown>): SpellSource {
   return {
     kind: (kind as SpellSource['kind']) ?? null,
     classLevel: typeof level === 'number' ? level : null,
+    gives: slotsGiven(own('factor')),
     prepares,
     fromClassList: picksFrom === 'list',
     preparesCantrips: Boolean(own('preparedCantrips')),
@@ -275,6 +279,15 @@ function sourceOf(value: Record<string, unknown>): SpellSource {
   }
 }
 
+/**
+ * `factor` is the levels of the class to one caster level, and which slot table those count for: `[1, "warlock"]`,
+ * `[2, "default"]`. Only a class that gives slots has it. One that can not be read counts as other slots, so that a short
+ * rest never gives back too many.
+ */
+function slotsGiven(factor: unknown): SpellSource['gives'] {
+  if (!factor) return null
+  return Array.isArray(factor) && factor[1] === 'warlock' ? 'warlock-slots' : 'other-slots'
+}
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item !== '') : []

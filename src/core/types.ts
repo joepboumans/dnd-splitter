@@ -1,7 +1,7 @@
 import type { UploadedMarkerTextures } from './markerTexture'
 import type { DamageType } from './areaEffects'
 import type { CharacterSheet } from './characterSheet'
-import type { ChargesFor, SheetTracking } from './sheetTracking'
+import type { ChargesFor, Rest, SheetTracking } from './sheetTracking'
 import type { HealthDescription, Hp } from './combat'
 import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
@@ -414,6 +414,10 @@ export type Command =
   | { type: 'setSpellPrepared'; pcId: string; spell: string; prepared: boolean }
   /** Sets how many Charges of one spell slot level or limited-use feature a PC has spent (#438), 0 to what its Character Sheet gives. */
   | { type: 'setChargesSpent'; pcId: string; of: ChargesFor; spent: number }
+  /** Restores the Charges a PC's Character Sheet says come back on that rest (#439), in and out of Combat. */
+  | { type: 'restPc'; pcId: string; rest: Rest }
+  /** The same for every PC with a Character Sheet, outside Combat only. */
+  | { type: 'restAllPcs'; rest: Rest }
   /** Removes a PC from the Project and from the Combat. */
   | { type: 'removePc'; pcId: string }
   /** Ticks (or clears) a monster Combatant's "Reaction used"; cleared at the start of its turn. */

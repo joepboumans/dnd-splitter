@@ -16,6 +16,8 @@ export interface SheetTracking {
 /** Which Charges: the spell slots of a level, or those of a limited-use feature, by its name on the sheet. */
 export type ChargesFor = { level: number } | { feature: string }
 
+export type Rest = 'short' | 'long'
+
 export interface ChargeCount {
   spent: number
   max: number
@@ -61,6 +63,39 @@ export function withChargesSpent(data: CharacterSheetData, tracking: SheetTracki
   return 'level' in of
     ? { ...tracking, spentSlots: { ...tracking?.spentSlots, [of.level]: spent } }
     : { ...tracking, spentCharges: { ...tracking?.spentCharges, [bareName(of.feature)]: spent } }
+}
+
+/** The sheet's words for what comes back after a short rest, and after a long one; any other, such as "dawn", is for the DM. */
+const SHORT_REST = /\b(?:short\s+rest|SR)\b/i
+const LONG_REST = /\b(?:long\s+rest|LR)\b/i
+
+function comesBackOn(rest: Rest, recovery: string | null): boolean {
+  return SHORT_REST.test(recovery ?? '') || (rest === 'long' && LONG_REST.test(recovery ?? ''))
+}
+
+/**
+ * `tracking` after a rest (#439). Of Charges that several features share, at least as many are left as those that come back
+ * then have: one feature's rest does not bring back what another gets back at dawn.
+ */
+export function withRest(data: CharacterSheetData, tracking: SheetTracking | undefined, rest: Rest): SheetTracking {
+  if (rest !== 'short' && rest !== 'long') throw new Error('A rest is short or long')
+  const back = data.limitedFeatures.filter(({ recovery }) => comesBackOn(rest, recovery))
+  const spentAfter = ([key, spent]: [string, number]): [string, number] => {
+    const max = mostCharges(data, { feature: key }) ?? spent
+    const restored = Math.max(0, ...back.filter(({ name }) => bareName(name) === key).flatMap(({ uses }) => plainUses(uses)))
+    return [key, Math.min(spent, max - restored)]
+  }
+  return {
+    ...tracking,
+    spentSlots: rest === 'long' || data.spells.slotsBackOnShortRest ? {} : tracking?.spentSlots,
+    spentCharges: Object.fromEntries(Object.entries(tracking?.spentCharges ?? {}).map(spentAfter)),
+  }
+}
+
+/** Whether a rest would bring back anything that is spent. */
+export function restRestores(data: CharacterSheetData, tracking: SheetTracking | undefined, rest: Rest): boolean {
+  const spent = ({ spentSlots, spentCharges }: SheetTracking) => [spentSlots, spentCharges].flatMap((part) => Object.values(part ?? {})).reduce((sum, n) => sum + n, 0)
+  return spent(withRest(data, tracking, rest)) < spent(tracking ?? {})
 }
 
 const canPrepare = ({ spells }: CharacterSheetData, key: string) => spells.canPrepare.some((spell) => spell.key === key)

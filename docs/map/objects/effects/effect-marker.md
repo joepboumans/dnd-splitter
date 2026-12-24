@@ -37,8 +37,8 @@ Origin dot, with mist from a shader shared by every placer, fixed to the Map and
 - Expired markers move to `MapState.endedMarkers` so Previous turn can bring them back.
 
 Citations: `src/core/session/state.ts:27`, `:166`, `:339`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
-`src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:112`; `src/core/session/index.ts:161`, `:393`, `:593`,
-`:1286`, `:1605`; `src/main/index.ts:383`; `src/renderer/src/render/markers.ts:13`;
+`src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:112`; `src/core/session/index.ts:161`, `:395`, `:595`,
+`:1290`, `:1609`; `src/main/index.ts:383`; `src/renderer/src/render/markers.ts:13`;
 `src/renderer/src/render/placer.ts:81`;
 `src/renderer/src/dm/tools/markerDrag.ts:26`; `src/renderer/src/player/transition.ts:76`.
 

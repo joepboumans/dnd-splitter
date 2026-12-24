@@ -210,6 +210,8 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   importCharacterSheet: { undo: 'project' },
   setSpellPrepared: { undo: 'project' },
   setChargesSpent: { undo: 'project' },
+  restPc: { undo: 'project' },
+  restAllPcs: { undo: 'project' },
   removePc: { undo: 'project' },
   setReactionUsed: { undo: 'project' },
   setLegendaryActionsUsed: { undo: 'project' },
@@ -1032,6 +1034,8 @@ export class Session {
       case 'importCharacterSheet':
       case 'setSpellPrepared':
       case 'setChargesSpent':
+      case 'restPc':
+      case 'restAllPcs':
       case 'removePc':
       case 'setReactionUsed':
       case 'setLegendaryActionsUsed':
