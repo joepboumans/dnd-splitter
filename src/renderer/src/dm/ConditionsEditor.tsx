@@ -1,7 +1,7 @@
 // Conditions in the turn order (ADR-0013): chips on each Combatant's row and the notice when a duration (a Condition's or
 // an Effect Marker's) runs out. Concentrating (GLOSSARY) sits beside them: its chip and the Concentration notices (saves
 // to make, Effect Markers offered for removal). The Conditions box (ConditionsBox.tsx) puts them on. Live and undoable.
-import { Bell, Brain, Clock, X } from 'lucide-react'
+import { BellIcon, BrainIcon, ClockIcon, XIcon } from '@phosphor-icons/react'
 import { concentrationLabel } from '../../../core/concentration'
 import type { CombatantView, CombatView, ConcentrationView, ConditionView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -45,16 +45,16 @@ function concentrationTitle(k: ConcentrationView): string {
 export function ConcentratingChip({ mark, name, onEnd, onSetDuration }: { mark: ConcentrationView; name: string; onEnd?: () => void; onSetDuration?: () => void }) {
   return (
     <li className="condition-chip concentrating" title={concentrationTitle(mark)}>
-      <Brain size={10} aria-hidden />
+      <BrainIcon size={10} aria-hidden />
       {concentrationText(mark)}
       {onSetDuration && (
         <button className="chip-remove" aria-label={`Set the duration of ${name}'s Concentrating`} title="Set duration, without ending it" onClick={onSetDuration}>
-          <Clock size={10} />
+          <ClockIcon size={10} />
         </button>
       )}
       {onEnd && (
         <button className="chip-remove" aria-label={`End Concentrating on ${name}`} onClick={onEnd}>
-          <X size={10} />
+          <XIcon size={10} />
         </button>
       )}
     </li>
@@ -75,7 +75,7 @@ export function ConditionChips({ combatant: c, dispatch, onSetConcentrationDurat
         <li key={k.id} className={`condition-chip ${CHIP_CLASS[k.kind]}`} title={chipTitle(k)}>
           {chipText(k)}
           <button className="chip-remove" aria-label={`Remove ${k.label} from ${c.name}`} onClick={() => dispatch({ type: 'removeCondition', conditionId: k.id })}>
-            <X size={10} />
+            <XIcon size={10} />
           </button>
         </li>
       ))}
@@ -89,7 +89,7 @@ export function EndedNotice({ combat }: { combat: CombatView }) {
   if (ended.length === 0) return null
   return (
     <p className="ended-notice" role="status">
-      <Bell size={12} /> Ended: {ended.join(', ')}
+      <BellIcon size={12} /> Ended: {ended.join(', ')}
     </p>
   )
 }
@@ -106,7 +106,7 @@ export function ConcentrationNotices({ combat, dispatch }: { combat: CombatView;
       {combat.concentrationNotices.map((n) =>
         n.kind === 'save' ? (
           <div key={n.id} className="ended-notice concentration-notice" role="status">
-            <Brain size={12} /> {n.combatantName}: Concentration save, DC {n.dc}
+            <BrainIcon size={12} /> {n.combatantName}: Concentration save, DC {n.dc}
             <button className="small" title="It kept Concentrating" onClick={() => dismiss(n.id)}>
               Kept
             </button>
@@ -116,10 +116,10 @@ export function ConcentrationNotices({ combat, dispatch }: { combat: CombatView;
           </div>
         ) : (
           <div key={n.id} className="ended-notice concentration-notice" role="status">
-            <Brain size={12} /> {n.combatantName} stopped concentrating{n.spell ? ` on ${n.spell}` : ''}. Its Effect Markers:
+            <BrainIcon size={12} /> {n.combatantName} stopped concentrating{n.spell ? ` on ${n.spell}` : ''}. Its Effect Markers:
             {n.markers.map((m) => (
               <button key={m.id} className="small" aria-label={`Remove ${m.label}`} onClick={() => dispatch({ type: 'removeEffectMarker', markerId: m.id })}>
-                <X size={10} /> {m.label}
+                <XIcon size={10} /> {m.label}
               </button>
             ))}
             <button className="small" aria-label="Keep them" title="Keep these Effect Markers" onClick={() => dismiss(n.id)}>

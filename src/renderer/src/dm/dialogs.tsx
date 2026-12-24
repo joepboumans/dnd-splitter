@@ -1,4 +1,4 @@
-import { FlipVertical2 } from 'lucide-react'
+import { FlipHorizontalIcon } from '@phosphor-icons/react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
@@ -404,7 +404,7 @@ export function TableViewSettingsDialog({
           title="Turn the strip's text to read for players on the opposite side of the table. The order then runs from the other end."
           onClick={() => dispatch({ type: 'setDisplay', stripFlipped: display.stripFlipped !== true })}
         >
-          <FlipVertical2 size={14} />
+          <FlipHorizontalIcon size={14} />
           Flip text
         </button>
       </div>

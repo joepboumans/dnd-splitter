@@ -1,18 +1,18 @@
 import type { EditorView } from '@codemirror/view'
-import { Bold, ChevronDown, Code, Heading, Image, Italic, Link2, List, ListTodo, Quote, Table } from 'lucide-react'
+import { CaretDownIcon, CodeSimpleIcon, ImageIcon, LinkSimpleHorizontalIcon, ListBulletsIcon, ListChecksIcon, QuotesIcon, TableIcon, TextBIcon, TextHIcon, TextItalicIcon } from '@phosphor-icons/react'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useCloseOutside } from './MoveToMap'
 import { BLOCKS, HEADINGS, IMAGES, INLINE, LINK, QUOTES, type FormatChoice } from './noteCommands'
 
 const tip = (f: FormatChoice) => (f.shortcut ? `${f.label} (${f.shortcut})` : f.label)
 const ICONS: Record<string, ReactNode> = {
-  bold: <Bold size={16} />,
-  italic: <Italic size={16} />,
-  list: <List size={16} />,
-  task: <ListTodo size={16} />,
-  link: <Link2 size={16} />,
-  table: <Table size={16} />,
-  code: <Code size={16} />,
+  bold: <TextBIcon size={16} />,
+  italic: <TextItalicIcon size={16} />,
+  list: <ListBulletsIcon size={16} />,
+  task: <ListChecksIcon size={16} />,
+  link: <LinkSimpleHorizontalIcon size={16} />,
+  table: <TableIcon size={16} />,
+  code: <CodeSimpleIcon size={16} />,
 }
 /** A press on the bar keeps the editor's focus and selection, so the choice applies to what the DM selected. */
 const keepFocus = (e: React.MouseEvent) => e.preventDefault()
@@ -35,12 +35,12 @@ export function FormatBar({ view }: { view: () => EditorView | null }) {
   )
   return (
     <div className="note-format-bar" role="toolbar" aria-label="Formatting">
-      <FormatMenu label="Heading" icon={<Heading size={16} />} choices={HEADINGS} run={run} />
+      <FormatMenu label="Heading" icon={<TextHIcon size={16} />} choices={HEADINGS} run={run} />
       {INLINE.map(button)}
-      <FormatMenu label="Quote or callout" icon={<Quote size={16} />} choices={QUOTES} run={run} />
+      <FormatMenu label="Quote or callout" icon={<QuotesIcon size={16} />} choices={QUOTES} run={run} />
       <span className="format-sep" />
       {button(LINK)}
-      <FormatMenu label="Image" icon={<Image size={16} />} choices={IMAGES} run={run} />
+      <FormatMenu label="Image" icon={<ImageIcon size={16} />} choices={IMAGES} run={run} />
       {BLOCKS.map(button)}
       <span className="muted small format-hint">Type / for more</span>
     </div>
@@ -55,7 +55,7 @@ function FormatMenu({ label, icon, choices, run }: { label: string; icon: ReactN
     <span className="format-menu" ref={ref}>
       <button aria-haspopup="menu" aria-expanded={open} aria-label={label} title={`${label}: ${choices.map(tip).join(', ')}`} onMouseDown={keepFocus} onClick={() => setOpen(!open)}>
         {icon}
-        <ChevronDown size={12} />
+        <CaretDownIcon size={12} />
       </button>
       {open && <CloseOutside anchor={ref} onClose={() => setOpen(false)} />}
       {open && (

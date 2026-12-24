@@ -148,7 +148,7 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .map-tab.open .map-tab-name { font-weight: 600; }
 .map-tab-name svg { flex: none; color: var(--accent); }
 .map-tab-rename { width: 160px; margin: 2px 4px; }
-.map-tab-menu-button { padding: 4px 4px 4px 0 !important; color: var(--muted); }
+.map-tab-menu-button { padding: 4px 2px !important; color: var(--muted); }
 .map-tab-menu { position: absolute; left: 0; top: 100%; z-index: 30; display: flex; flex-direction: column; gap: 2px; min-width: 140px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-menu); }
 .map-tab-menu button { border-radius: var(--radius-chip); text-align: left; }
 .map-tab-menu button:hover:not(:disabled) { background: var(--panel-2); }
@@ -217,6 +217,7 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .panel-resizer:hover, .panel-resizer:focus-visible, .panel-resizer:active { background: var(--gold); opacity: 0.6; outline: none; }
 .panel { border-bottom: 1px solid var(--line); }
 .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; }
+.panel-title button.icon { padding: 2px 6px; }
 .panel-title h2 { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panel-title h2 input { width: 100%; }
 .draw-target { color: var(--gold); }
@@ -608,7 +609,7 @@ button.toggle.concentration[aria-pressed='true'] { background: var(--concentrati
 .conditions-box-duration input.rounds { width: 4em; }
 /* A Combat Tracker row's +: there on hover, selection or keyboard focus; its space is always kept. */
 /* Its 24 px (with the gap) come off .row-name's basis, so a row wraps exactly as it did without it. */
-.row-add-condition { opacity: 0; flex: none; width: 18px; height: 18px; padding: 0; }
+button.row-add-condition { opacity: 0; flex: none; width: 18px; height: 18px; padding: 0; }
 .tracker-row:hover .row-add-condition, .tracker-row.selected .row-add-condition, .tracker-row:focus-within .row-add-condition, .row-add-condition[aria-expanded='true'] { opacity: 1; }
 .ended-notice { margin: 4px 0; padding: 4px 6px; border-radius: var(--radius-chip); background: var(--notice-bg); border-left: 3px solid var(--gold); font-size: 12px; }
 .hp-fields { gap: 8px; }

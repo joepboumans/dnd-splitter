@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderOpen, FolderPlus, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, Search, Undo2 } from 'lucide-react'
+import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MagnifyingGlassIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
 import { linkSafeName } from '../../../core/linkSafeName'
 import { isImagePath } from '../../../core/noteLinks'
@@ -83,7 +83,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
       <ul className="list" role="listbox" aria-label="Folders">
         {choices.map((f, i) => (
           <li key={f || '/'} role="option" aria-selected={i === picked} aria-disabled={f === here} className={`${i === picked ? 'selected' : ''} ${f === here ? 'muted' : ''}`} onMouseEnter={() => setAt(i)} onClick={() => pick(f)}>
-            <Folder size={14} /> {f ? f.split('/').join(' / ') : 'Notes folder (top level)'}
+            <FolderIcon size={14} /> {f ? f.split('/').join(' / ') : 'Notes folder (top level)'}
             {f === here && <span className="muted small"> · here now</span>}
           </li>
         ))}
@@ -311,13 +311,13 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     return (
       <div className="notes-tree-bar" onClick={(e) => e.target === e.currentTarget && onShow(true)} title="Show the Notes tree">
         <button className="icon" aria-label="Show the Notes tree" title="Show the Notes tree" onClick={() => onShow(true)}>
-          <PanelLeftOpen size={16} />
+          <SidebarSimpleIcon size={16} />
         </button>
         <button className="icon" aria-label="New Note" title={`New Note\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('note', folderFor(target))}>
-          <FilePlus size={16} />
+          <FilePlusIcon size={16} />
         </button>
         <button className="icon" aria-label="Search all" title="Search all (Ctrl+Space)" onClick={onSearch}>
-          <Search size={16} />
+          <MagnifyingGlassIcon size={16} />
         </button>
       </div>
     )
@@ -379,7 +379,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
             setCollapsed(next)
           }}
         >
-          {e.folder ? collapsed.has(e.path) ? <ChevronRight size={14} /> : <ChevronDown size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileText size={14} className="muted" />}
+          {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
           {e.folder || !/\.md$/i.test(e.path) ? nameOf(e.path) : shownName(e.path)}
         </button>
       </li>,
@@ -402,22 +402,22 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     >
       <div className="row notes-tree-head">
         <button className="icon" aria-label="Fold the Notes tree" title="Fold the tree to a bar" onClick={() => onShow(false)}>
-          <PanelLeftClose size={16} />
+          <SidebarSimpleIcon size={16} />
         </button>
         <span className="muted small library-folder" title={folder ?? undefined}>
           {folder ? nameOf(folder.replace(/[\\/]+$/, '').replace(/\\/g, '/')) : 'Loading…'}
         </span>
         <button className="icon" aria-label="New Note" title={`New Note\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('note', folderFor(target))}>
-          <FilePlus size={16} />
+          <FilePlusIcon size={16} />
         </button>
         <button className="icon" aria-label="New folder" title={`New folder\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('folder', folderFor(target))}>
-          <FolderPlus size={16} />
+          <FolderPlusIcon size={16} />
         </button>
         <button className="icon" aria-label="Search all" title="Search all (Ctrl+Space)" onClick={onSearch}>
-          <Search size={16} />
+          <MagnifyingGlassIcon size={16} />
         </button>
         <button className="icon" aria-label="Choose Notes folder" title="Choose another Notes folder" onClick={onChooseFolder}>
-          <FolderOpen size={16} />
+          <FolderOpenIcon size={16} />
         </button>
       </div>
       <ul
@@ -438,7 +438,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
         <div className="notes-undo small">
           <span className="muted">{lastUndo.label}</span>
           <button className="small" title="Undo (Ctrl+Z in the tree)" onClick={() => void undo()}>
-            <Undo2 size={14} /> Undo
+            <ArrowUUpLeftIcon size={14} /> Undo
           </button>
         </div>
       )}

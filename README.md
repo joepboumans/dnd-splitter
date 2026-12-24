@@ -43,7 +43,7 @@ it.
    Curling mist or Tendrils), softness, reach, speed and density, and the Backdrop colour. It waits for Send too.
 5. Move the Table View rectangle with the **Table View** tool (V) or the arrow keys. Rotate it in the Table View
    tool's options in the right panel. Set the Table Display's diagonal in inches or cm in the **Table View settings**
-   (monitor icon). The default is 58 cm, about 23 inches. The app detects the Table Display's resolution in physical
+   (sliders icon). The default is 58 cm, about 23 inches. The app detects the Table Display's resolution in physical
    panel pixels, ignoring the OS display scaling. Type another resolution to override it, or press **Use detected** to
    go back. When the Table View window is Windowed, the app uses the typed resolution. These settings apply at once.
 6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools. M cycles through them. Drag from
@@ -78,7 +78,7 @@ it.
    list tags Areas that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and
    leaves Effect Markers as they are.
 
-9. **Library** (book icon in the tool rail, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
+9. **Library** (books icon in the tool rail, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
    laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button
    picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see
@@ -206,5 +206,6 @@ With more than one GPU, add `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`, or part of
 
 DnD Splitter is under the MIT licence (`LICENSE`). The built-in spell areas come from the SRD 5.1 via
 [5e-bits/5e-database](https://github.com/5e-bits/5e-database) (MIT; SRD content under the OGL 1.0a), and the sample
-Library from the SRD 5.1 (CC-BY-4.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); run
+Library from the SRD 5.1 (CC-BY-4.0). The interface's icons are from [Phosphor](https://phosphoricons.com) (MIT) and
+[Lucide](https://lucide.dev) (ISC). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); run
 `node scripts/update-srd-spells.mjs` to regenerate the spell table.

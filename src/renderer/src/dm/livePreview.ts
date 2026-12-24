@@ -1,7 +1,10 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { syntaxTree } from '@codemirror/language'
 import { EditorState, type ChangeSpec, type Extension, type Range, type SelectionRange } from '@codemirror/state'
+import { CheckIcon } from '@phosphor-icons/react'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { LibraryEntry } from '../../../core/libraryRefs'
 import { isImagePath, parseLinks, type NoteLink } from '../../../core/noteLinks'
 import { embedsNote } from './noteRender'
@@ -30,7 +33,7 @@ export interface LivePreviewHost {
 export const livePreviewLanguage = markdown({ base: markdownLanguage })
 
 const CALLOUT = /^(\s*>\s*)\[!(\w+)\]([+-]?)\s*/
-const CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+const CHECK = renderToStaticMarkup(createElement(CheckIcon, { size: '100%', 'aria-hidden': true }))
 
 /** Ticks or unticks the task whose `[ ]` / `[x]` has its middle character at `at`: that one character only. */
 export const tickChange = (ticked: boolean, at: number): ChangeSpec => ({ from: at, to: at + 1, insert: ticked ? ' ' : 'x' })

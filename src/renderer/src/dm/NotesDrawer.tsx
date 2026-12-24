@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ExternalLink, GripHorizontal, PanelRight, PictureInPicture2, Save, X } from 'lucide-react'
+import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, DotsSixIcon, FloppyDiskIcon, PictureInPictureIcon, SidebarSimpleIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { NotesPane } from '../../../shared/notesPane'
 import { isImagePath } from '../../../core/noteLinks'
@@ -134,20 +134,20 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
         {...historyInput}
       >
         <div className="notes-header" title={floating ? 'Drag to move. Drop on the right edge to dock' : 'Drag out over the Map to pop out'} {...header}>
-          <GripHorizontal size={16} className="muted" />
+          <DotsSixIcon size={16} className="muted" />
           <strong>Notes</strong>
           <span className="notes-header-fill" />
           {floating ? (
             <button className="small" title={'Dock to the right side\nOr drag this bar to the right edge'} onClick={dock}>
-              <PanelRight size={14} /> Dock
+              <SidebarSimpleIcon mirrored size={14} /> Dock
             </button>
           ) : (
             <button className="small" title={'Pop out over the Map\nOr drag this bar out over the Map'} onClick={popOut}>
-              <PictureInPicture2 size={14} /> Pop out
+              <PictureInPictureIcon size={14} /> Pop out
             </button>
           )}
           <button className="icon" onClick={onClose} title="Close the Notes" aria-label="Close Notes">
-            <X size={16} />
+            <XIcon size={16} />
           </button>
         </div>
         {!listError && (
@@ -179,10 +179,10 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
         <div className="notes-main">
           <div className="notes-toolbar">
             <button className="icon" aria-label="Back" disabled={history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
-              <ArrowLeft size={16} />
+              <ArrowLeftIcon size={16} />
             </button>
             <button className="icon" aria-label="Forward" disabled={history.at >= history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
-              <ArrowRight size={16} />
+              <ArrowRightIcon size={16} />
             </button>
             <span className="notes-crumb" title={current ?? undefined}>
               {current && current.replace(/\.md$/i, '').split('/').join(' / ')}
@@ -192,12 +192,12 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
               <>
                 {vault && (
                   <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then(check)}>
-                    <ExternalLink size={16} />
+                    <ArrowSquareOutIcon size={16} />
                   </button>
                 )}
                 {!isImagePath(current) && (
                   <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-                    <Save size={14} /> Save
+                    <FloppyDiskIcon size={14} /> Save
                   </button>
                 )}
               </>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ChevronDown, Eye, Plus } from 'lucide-react'
+import { CaretDownIcon, EyeIcon, PlusIcon } from '@phosphor-icons/react'
 import type { DmViewModel, MapTabView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { useAsk, useEscape } from './dialogs'
@@ -46,7 +46,7 @@ export function MapTabs({ model, dispatch, onAddMap, onSetUp }: { model: DmViewM
       ))}
       {maps.length > 0 && (
         <button className="icon map-tab-add" aria-label="Add Map" onClick={onAddMap} title={`Add Map\nAdd a Map to this Project from an image or .dd2vtt; it opens. Players keep seeing their Map until you Send.`}>
-          <Plus size={16} />
+          <PlusIcon size={16} />
         </button>
       )}
     </div>
@@ -106,12 +106,12 @@ function MapTab({
           }}
           title={`${tab.name}${shown ? '\nPlayers see this Map.' : ''}\nClick to open, double-click to rename, right-click for its menu`}
         >
-          {shown && <Eye size={14} aria-hidden />}
+          {shown && <EyeIcon size={14} aria-hidden />}
           {tab.name}
         </button>
       )}
       <button className="icon map-tab-menu-button" aria-label={`${tab.name} menu`} aria-expanded={menuOpen} onClick={() => onMenu(!menuOpen)}>
-        <ChevronDown size={14} />
+        <CaretDownIcon size={14} />
       </button>
       {menuOpen && menu}
     </div>
