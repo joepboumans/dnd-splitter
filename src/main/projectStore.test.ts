@@ -19,11 +19,11 @@ describe('app settings', () => {
   it('defaults to no resolution override and inches when the settings predate them', () => {
     writeFileSync(path, JSON.stringify({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7 }))
 
-    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: { rightPanel: 330, libraryDrawer: 380, notesDrawer: 0, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] }, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: { floating: false, float: null }, animations: true })
+    expect(readSettings(path)).toEqual({ lastProjectPath: '/a.dndsplit', playerDisplayId: 7, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: { rightPanel: 330, libraryDrawer: 380, notesDrawer: 0, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Default', custom: [] }, movedToDefaultTheme: true, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: { floating: false, float: null }, animations: true })
   })
 
   it('keeps the resolution override and diagonal unit across a restart', () => {
-    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib', panelWidths: { rightPanel: 330, libraryDrawer: 380, notesDrawer: 0, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Dark', custom: [] }, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: { floating: false, float: null }, animations: true })
+    writeSettings(path, { lastProjectPath: null, playerDisplayId: null, resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib', panelWidths: { rightPanel: 330, libraryDrawer: 380, notesDrawer: 0, combatTracker: 440, detailWindow: 400 }, appearance: { themeName: 'Default', custom: [] }, movedToDefaultTheme: true, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: { floating: false, float: null }, animations: true })
 
     expect(readSettings(path)).toMatchObject({ resolutionOverride: { widthPx: 3840, heightPx: 2160 }, diagonalUnit: 'cm', libraryFolder: '/lib' })
   })
@@ -51,6 +51,22 @@ describe('app settings', () => {
     writeSettings(path, { ...readSettings(path), appearance: { themeName: 'Mine', custom: [mine] } })
 
     expect(readSettings(path).appearance).toEqual({ themeName: 'Mine', custom: [mine] })
+  })
+
+  it('opens a settings file on Dark from before the Default Theme in Default, once: Dark picked after that stays (#417)', () => {
+    writeFileSync(path, JSON.stringify({ tourSeen: true, appearance: { themeName: 'Dark', custom: [] } }))
+    expect(readSettings(path).appearance.themeName).toBe('Default')
+
+    // Still Default when nothing was saved in between.
+    const settings = readSettings(path)
+    expect(settings.appearance.themeName).toBe('Default')
+    writeSettings(path, { ...settings, appearance: { themeName: 'Dark', custom: [] } })
+    expect(readSettings(path).appearance.themeName).toBe('Dark')
+  })
+
+  it('lets Dark picked on a first start stay (#417)', () => {
+    writeSettings(path, { ...readSettings(path), appearance: { themeName: 'Dark', custom: [] } })
+    expect(readSettings(path).appearance.themeName).toBe('Dark')
   })
 
   it('keeps Check for updates off once the DM turned it off, and on for anything else', () => {
