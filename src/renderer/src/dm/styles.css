@@ -75,6 +75,8 @@ textarea { font-family: inherit; border-radius: var(--radius-control); }
 .handout-card :is(h1, h2, h3, h4, h5, h6, .note-embed-title) { font-family: inherit; }
 /* Numbers that stand by themselves. */
 input[type='number'], input.hp-box, .hp-readout, .row-init, .row-ac, .zoom-value, .fog-edge-menu .suffix, .charge-number, .sb-abilities td, .cs-stats dd, .cs-abilities td, .cs-skills li > span:last-child { font-family: var(--font-number); }
+/* A hint too long for its field ends in an ellipsis, not halfway a letter. */
+input:placeholder-shown { text-overflow: ellipsis; }
 /* A number field's placeholder is a word (Init), cut short in the wider number font. */
 input[type='number']::placeholder { font-family: var(--font-text); }
 input[type='color'] { padding: 0; width: 44px; height: 28px; }
@@ -229,6 +231,9 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .field > span:first-child { min-width: 110px; color: var(--muted); }
 .field > span:first-child:empty { display: none; min-width: 0; }
 .field .suffix { color: var(--muted); }
+/* The four turns fit beside their label at the panel's own width, and go under it in the narrowest panel. */
+.field.turns { flex-wrap: wrap; }
+.field.turns > span:first-child { flex: 1 1 60px; min-width: 0; max-width: 110px; }
 .field input.resolution { width: 72px; }
 .check { display: flex; align-items: center; gap: 6px; }
 .segmented { display: flex; gap: 2px; }
@@ -275,8 +280,11 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); padding: 20px 24px; max-width: 480px; }
 .modal h2 { margin-top: 0; font-size: 18px; }
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.modal-body > * { max-width: 100%; }
+/* A folder's path breaks where it must, so the button after it stays in the dialog. */
+.folder-path { min-width: 0; overflow-wrap: anywhere; }
+.folder-path + button { flex: none; }
 /* Fit the narrowest dialog: rows wrap, a button drops under its field, the Table Display dropdown ellipsizes. */
-.modal.table-view-settings .modal-body > * { max-width: 100%; }
 .modal.table-view-settings :is(.field, .row, .segmented) { flex-wrap: wrap; }
 .modal.table-view-settings .field select { flex: 1 1 80px; min-width: 0; text-overflow: ellipsis; }
 .modal.help { max-width: 760px; max-height: 85vh; display: flex; flex-direction: column; }
@@ -308,9 +316,9 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .stat-block-editor h3 { margin: 4px 0; font-size: 14px; }
 .stat-block-editor .field > span:first-child { min-width: 96px; }
 .stat-block-editor .field input:not([type='color']), .stat-block-editor .field select { flex: 1; }
-.stat-block-editor fieldset { border: 1px solid var(--line); border-radius: var(--radius-control); margin: 0; padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
+.stat-block-editor fieldset { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-control); margin: 0; padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
 .stat-block-editor legend { color: var(--muted); font-size: 12px; padding: 0 4px; }
-.stat-block-editor textarea { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: var(--radius-control); padding: 4px 6px; resize: vertical; width: 100%; }
+:is(.stat-block-editor, .lair-actions) textarea { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: var(--radius-control); padding: 4px 6px; resize: vertical; width: 100%; }
 .stat-block-editor fieldset > button { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
 .editor-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .editor-pair .field > span:first-child { min-width: 52px; }
@@ -364,9 +372,11 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .sb-line dd { margin: 0; }
 .sb-abilities { width: 100%; border-collapse: collapse; text-align: center; table-layout: fixed; }
 .sb-abilities th { color: var(--heading); font-size: 12px; }
-/* The modifier goes under the score where the column is too narrow for both. */
-.sb-abilities td { font-size: 12px; }
+.sb-abilities td { font-size: 12px; padding-inline: 0; word-spacing: -3px; }
 .sb-mod { color: var(--muted); white-space: nowrap; }
+/* Where six columns are too narrow for the longest score, 30 (+10), every modifier goes under its score. */
+.sb-abilities-box { container-type: inline-size; }
+@container (max-width: 339px) { .sb-mod { display: block; } }
 .sb-section { margin-top: 10px; }
 .sb-section h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--heading); border-bottom: 1px solid var(--rule); padding-bottom: 2px; }
 .sb-feature { margin: 0 0 6px; }
@@ -606,7 +616,7 @@ button.toggle.concentration[aria-pressed='true'] { background: var(--concentrati
 .condition-icon-preview.blank { border-color: transparent; background: none; }
 .conditions-box-step { display: flex; flex-direction: column; gap: 6px; }
 .conditions-box-duration { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-control); }
-.conditions-box-duration input.rounds { width: 4em; }
+:is(.map-box, .conditions-box-duration) input[type='number'].rounds { flex: none; width: 76px; }
 /* A Combat Tracker row's +: there on hover, selection or keyboard focus; its space is always kept. */
 /* Its 24 px (with the gap) come off .row-name's basis, so a row wraps exactly as it did without it. */
 button.row-add-condition { opacity: 0; flex: none; width: 18px; height: 18px; padding: 0; }
@@ -628,7 +638,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .lair-actions summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 .lair-actions li { display: flex; flex-wrap: wrap; gap: 4px; }
 .lair-actions .lair-action-name { flex: 1; min-width: 0; }
-.lair-actions textarea { flex: 1 1 100%; resize: vertical; }
+.lair-actions textarea { flex: 1 1 100%; }
 .lair-action-new { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 .spell-search { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .spell-results { max-height: 50vh; overflow-y: auto; }
@@ -643,7 +653,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .feature-picker { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
 .feature-picker-list { max-height: 260px; overflow-y: auto; }
 .feature-picker-list li { display: flex; align-items: center; gap: 6px; }
-.feature-picker-list .name { flex: 1; cursor: pointer; }
+.feature-picker-list li .name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .feature-picker-preview { font-size: 12px; background: var(--input-bg); border: 1px solid var(--line); border-radius: var(--radius-control); padding: 6px; }
 .feature-preview { font-size: 12px; margin: 0; }
 .editor-feature > button.small { align-self: flex-start; }
@@ -660,7 +670,6 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .move-to-map { position: relative; }
 .stack-picker .stack-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modal.appearance { width: 480px; }
-.modal.appearance .modal-body > * { max-width: 100%; }
 .theme-choice { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); cursor: pointer; }
 .theme-choice.active { border-color: var(--accent); }
 .theme-choice input { margin: 0; }
