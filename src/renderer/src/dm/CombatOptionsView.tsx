@@ -8,15 +8,18 @@ import { CombatSpells } from './CombatSpells'
 import { usePopoverEscape } from './dialogs'
 import { PlaceSheetSpellContext } from './placeEffect'
 
-/** Nothing when the sheet gives the PC nothing to do in a fight. */
-export function CombatOptionsView({ pcId, pcName, sheet, tracking }: { pcId: string; pcName: string; sheet: CharacterSheet; tracking?: SheetTracking }) {
+/**
+ * Nothing when the sheet gives the PC nothing to do in a fight. `label` names it to screen readers: the Detail window and the
+ * Turn box can show one PC at once, each with its own open spell.
+ */
+export function CombatOptionsView({ pcId, pcName, sheet, tracking, label = `Combat options of ${pcName}` }: { pcId: string; pcName: string; sheet: CharacterSheet; tracking?: SheetTracking; label?: string }) {
   const options = combatOptions(sheet, tracking)
   if (!options) return null
   // Keyed by the import, so another PC or a Re-import starts with no spell open.
-  return <Options key={`${pcName} ${sheet.importedAt}`} pcId={pcId} pcName={pcName} options={options} />
+  return <Options key={`${pcName} ${sheet.importedAt}`} pcId={pcId} label={label} options={options} />
 }
 
-function Options({ pcId, pcName, options }: { pcId: string; pcName: string; options: CombatOptions }) {
+function Options({ pcId, label, options }: { pcId: string; label: string; options: CombatOptions }) {
   const { slots, parts, needsReimport, untimedSpells } = options
   // One at a time, by its part and its place there.
   const [open, setOpen] = useState<{ title: string; place: string } | null>(null)
@@ -24,7 +27,7 @@ function Options({ pcId, pcName, options }: { pcId: string; pcName: string; opti
   // While placing, Esc cancels that first and leaves the spell's details to read.
   usePopoverEscape(() => setOpen(null), open !== null && !placing)
   return (
-    <section className="stat-block combat-options" aria-label={`Combat options of ${pcName}`}>
+    <section className="stat-block combat-options" aria-label={label}>
       {needsReimport && (
         <p className="ended-notice" role="status">
           Imported before the app read all that is in the Combat options. Re-import fills in the rest.

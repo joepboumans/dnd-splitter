@@ -11,7 +11,7 @@ description: "A PC's stats, features, spells and Combat options, imported from a
 # Character Sheet
 
 A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), read-only in the PC's Detail
-window, and beside it what the DM tracks on it (`Pc.tracking`).
+window, and beside it what the DM tracks on it (`Pc.tracking`). Its Combat options are in the Turn box too, on the PC's turn.
 
 ## Why this shape
 
@@ -72,8 +72,9 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
   `characterSheetSpells.ts` and `pdfFields.ts`, `CharacterSheetView.tsx` and `styles.css` in
   `src/renderer/src/dm/`.
 - **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
-  (which draws them first in the Detail window), `CombatSpells.tsx` (a spell's button, its details and its Place buttons),
-  `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
+  (drawn first in `DetailWindow.tsx` and, on the PC's turn, in `TurnBox.tsx` with `pc` from `src/core/turnBox.ts`: both can
+  show one PC at once, so each has its own `label` and open spell, and must fit 280 px), `CombatSpells.tsx` (a spell's button, its
+  details and its Place buttons), `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
 - **Hits, what Place does:** `src/core/sheetSpellMatch.ts`, `spellSearch.ts`, `placeEffect.ts` and `escape.ts` in
   `src/renderer/src/dm/`, `placeSheetSpell` in `App.tsx`; see [Spell area](../effects/spell-area.md).
 - **Hits, what the DM tracks on it:** `src/core/sheetTracking.ts` (a new part must be read in `storedSheetTracking` and kept in
@@ -89,7 +90,7 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
 - **Hits, where the DM does it:** `PcCharacterSheet` in `src/renderer/src/dm/DetailWindow.tsx`, `PcFromSheet` in
   `CombatTracker.tsx`, `importSheet` and the help overlay's list in `App.tsx`, `README.md`.
 - **Hits, tests:** `src/main/characterSheetFixtures.ts`, `src/core/characterSheetSession.test.ts`,
-  `src/core/combatOptions.test.ts`, `src/core/sheetSpellMatch.test.ts`, `spellSearch.test.ts`,
+  `src/core/combatOptions.test.ts`, `src/core/sheetSpellMatch.test.ts`, `spellSearch.test.ts`, `src/core/turnBox.test.ts`,
   `src/main/characterSheetReader.test.ts`, `src/main/characterSheetFiles.test.ts`, `e2e/characterSheet.spec.ts`; a change
   to `PcView.sheet` also hits `combatTrackerRules.test.ts` and `trackerGroups.test.ts`.
 - **Does not hit:** what players see (a PC on the Turn Order Strip is still a name and a colour), the turn order's rules, or
@@ -99,7 +100,7 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
 
 | Surface | Role |
 |---|---|
-| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and ticks prepared spells there |
+| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and ticks prepared spells there; the Combat options are in the Turn box too, on the PC's turn |
 | main process | asks for the PDF, reads it, checks whether it changed |
 | Player Screen | none |
 | outside: the player's PDF | its field names, corrected against one v13 sheet (#255, #268) |

@@ -130,8 +130,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .turn-name { font-size: 16px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
 .turn-name svg { flex: none; color: var(--accent); }
 .turn-who.lair .turn-name svg { color: var(--heading); }
-/* Actions or Traits below continue the Who's card, so no line cuts it. */
-.turn-who:has(+ .turn-lines > .turn-section:is(.actions, .traits):first-child) { border-bottom: none; }
+/* Actions, Traits or Combat options below continue the Who's card, so no line cuts it. */
+.turn-who:has(+ .turn-lines > :is(.turn-section:is(.actions, .traits), .turn-options:not(:empty)):first-child) { border-bottom: none; }
 .turn-stats { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0; font-size: 13px; }
 .turn-conditions { margin: 4px 0 0; }
 /* Meaning colour, not a Theme role: amber marks a Condition that ends this turn. */
@@ -144,7 +144,12 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* The active Combatant's own parts continue its card; Legendary and Lair get heading bars in their colour after a divider. */
 .turn-section:is(.actions, .traits) { border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .turn-section:is(.actions, .traits) h4 { color: var(--accent); }
-.turn-section:is(.actions, .traits) + .turn-section:is(.legendary, .lair) { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+:is(.turn-section:is(.actions, .traits), .turn-options:not(:empty)) + .turn-section:is(.legendary, .lair) { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+/* A PC's Combat options, as in its Detail window, with the headings and text size of this box. */
+.turn-options:not(:empty) { padding: 2px 10px 4px; border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.turn-options .combat-options { margin: 0; border: 0; padding: 0; font-size: 12px; }
+.turn-options .combat-options .sb-section { margin-top: 4px; }
+.turn-options .combat-options .sb-section h4 { margin: 0; padding: 0; border: 0; font-size: 11px; line-height: 22px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
 .turn-section:is(.legendary, .lair) { padding-left: 0; padding-right: 0; }
 .turn-section:is(.legendary, .lair) h4 { gap: 6px; padding: 0 10px; color: var(--bg); }
 .turn-section:is(.legendary, .lair) > :not(h4) { margin: 0 10px; }
@@ -383,7 +388,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .cs-unread { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; font-size: 12px; }
 .cs-unread li { padding: 0 6px; border-radius: 4px; background: var(--chip); }
 
-/* A PC's Combat options (#413), first in its Detail window: one line each where the width allows. */
+/* A PC's Combat options (#413), first in its Detail window and, with the changes at .turn-options, in the Turn box: one line each where the width allows. */
 .combat-options { margin-bottom: 10px; overflow-wrap: anywhere; }
 .combat-options .sb-section { margin-top: 8px; }
 .combat-options .sb-section h4 { margin-bottom: 3px; }

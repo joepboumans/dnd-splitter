@@ -157,6 +157,14 @@ describe('what the Turn box shows', () => {
     ])
   })
 
+  it("carries the active PC, for its Combat options, and none on a monster's or the Lair's turn", () => {
+    const session = fight([dragon], [15], { pc: 'Aria' })
+    session.dispatch({ type: 'addPc', name: 'Bran' })
+    for (const name of ['Aria', 'Bran']) expect(turnOf(session, name).pc).toEqual(session.dmModel().pcs.find((p) => p.name === name))
+    expect(turnOf(session, 'Dragon 1').pc).toBeNull()
+    expect(turnOf(session, 'Lair').pc).toBeNull()
+  })
+
   it("dims a monster's legendary actions on its own turn, and casts them from its own Token", () => {
     const session = fight([dragon], [15])
     const turn = turnOf(session, 'Dragon 1')

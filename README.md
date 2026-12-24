@@ -101,7 +101,8 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
     open **Can prepare** under Spells and tick what the player prepared today. The Project keeps the ticks between
     Combats, each is one Undo step, and a Re-import keeps those of spells still on the list. When the sheet gives
     no casting time for a spell, the Combat options say one is missing. Below them is the rest of the Character Sheet, with
-    every spell: stats, saves, skills, attacks, features and spells. The Project keeps this
+    every spell: stats, saves, skills, attacks, features and spells. On the PC's turn in Combat, the Turn box in the Map's
+    top-right corner shows the same Combat options, above any Legendary and Lair actions. The Project keeps this
     copy, so it works without the PDF. When the PDF changed since, the window says so; **Re-import** reads it again.
     A PDF on another computer is not checked for changes: the window says that too, and Re-import asks for the file.
     A sheet imported before the app read all of this says that a Re-import fills in the rest.

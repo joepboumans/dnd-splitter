@@ -1,4 +1,4 @@
-import { Fragment, useContext } from 'react'
+import { Fragment, useContext, type MouseEvent } from 'react'
 import { Crosshair } from 'lucide-react'
 import { areaEffectsOf, type AreaEffect } from '../../../core/areaEffects'
 import { LibrarySpellsContext, PlaceEffectContext } from './placeEffect'
@@ -142,7 +142,10 @@ export function PlaceButtons({ feature, onPlace }: { feature: StatBlockFeature; 
           key={effect.label}
           effect={effect}
           how="Cones and lines start at this Token and point at the mouse; others follow the mouse."
-          onPlace={() => onPlace(effect)}
+          onPlace={(e) => {
+            e.stopPropagation()
+            onPlace(effect)
+          }}
           text={/spellcasting/i.test(feature.name) ? effect.label : 'Place'}
         />
       ))}
@@ -151,17 +154,14 @@ export function PlaceButtons({ feature, onPlace }: { feature: StatBlockFeature; 
 }
 
 /** Starts placing `effect`; `how` says where it goes. Without `text` it is the icon alone. */
-export function PlaceButton({ effect, how, onPlace, text }: { effect: AreaEffect; how: string; onPlace: () => void; text?: string }) {
+export function PlaceButton({ effect, how, onPlace, text }: { effect: AreaEffect; how: string; onPlace: (e: MouseEvent) => void; text?: string }) {
   return (
     <button
       type="button"
       className="small place-button"
       aria-label={`Place ${effect.label}`}
       title={`Place ${effect.label}: a ${effect.sizeFt} ft ${effect.kind}${effect.damageType ? ` (${effect.damageType})` : ''}. ${how} Click to drop, Esc to cancel.`}
-      onClick={(e) => {
-        e.stopPropagation()
-        onPlace()
-      }}
+      onClick={onPlace}
     >
       <Crosshair size={12} style={{ color: effect.colour }} />{text && <> {text}</>}
     </button>
