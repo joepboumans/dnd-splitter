@@ -522,6 +522,23 @@ describe('LibraryStore', () => {
       expect(files()).toEqual([])
     })
 
+    it("saves a Spell's built-in choice and colour, in place of an upload and back, and takes it off again (#452)", () => {
+      write([])
+      const store = new LibraryStore(folder)
+      const spell = { name: 'Mist', shape: 'sphere' as const, size: 20 }
+      const smoke = { builtIn: 'smoke' as const, colour: '#9a45f0' }
+      const id = store.apply({ type: 'createSpell', spell: { ...spell, texture: smoke } })!
+      expect(new LibraryStore(folder).markerTextures()).toEqual([{ target: { spellId: id }, ...smoke }])
+
+      store.apply({ type: 'updateSpell', spellId: id, spell, texture: FLAMES })
+      expect(store.load().spells).toEqual([{ ...mist, texture: checkMarkerTexture(FLAMES) }])
+      store.apply({ type: 'updateSpell', spellId: id, spell: { ...spell, texture: { builtIn: 'darkness' } } })
+      expect(store.load().spells).toEqual([{ ...mist, texture: { builtIn: 'darkness' } }])
+      expect(files()).toEqual([])
+      store.apply({ type: 'updateSpell', spellId: id, spell })
+      expect(store.markerTextures()).toEqual([])
+    })
+
     it('deletes the image with its Spell, but never a file it did not write', () => {
       write([])
       const store = new LibraryStore(folder)
@@ -610,6 +627,17 @@ describe('LibraryStore', () => {
         const session = openWith(store)
         editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: fields, texture: EMBERS })
         expect(kept(session).spells).toEqual({ mist: checkMarkerTexture(EMBERS) })
+        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: fields })
+        expect(kept(session).spells).toEqual({})
+      })
+
+      it("draws a Spell's built-in choice, and takes it off, the Project's copy too, when the DM goes back to its damage type's (#452)", () => {
+        write([], { spells: [mist] })
+        const store = new LibraryStore(folder)
+        const session = openWith(store)
+        const texture = { builtIn: 'smoke' as const, colour: '#35c94a' }
+        editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: { ...fields, texture } })
+        expect(kept(session).spells).toEqual({ mist: texture })
         editLibrary(store, session, { type: 'updateSpell', spellId: 'mist', spell: fields })
         expect(kept(session).spells).toEqual({})
       })

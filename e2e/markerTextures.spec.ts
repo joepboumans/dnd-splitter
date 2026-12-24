@@ -1042,6 +1042,240 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
   }))
 
+/** How much of a texture's preview is as `is` says. */
+const previewShare = (preview: Locator, is: (p: number[]) => boolean) =>
+  preview
+    .evaluate((c: HTMLCanvasElement) => {
+      const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height)
+      return Array.from({ length: c.width * c.height }, (_, i) => [...data.slice(i * 4, i * 4 + 4)])
+    })
+    .then((pixels) => pixels.filter((p) => p[3] > 100 && is(p)).length / pixels.length)
+
+/** The Library drawer on its Spells tab. */
+async function spellsTab(dm: Page) {
+  await dm.getByRole('button', { name: 'Library', exact: true }).click()
+  const library = dm.getByRole('complementary', { name: 'Library' })
+  await library.getByRole('tab', { name: 'Spells' }).click()
+  return library
+}
+
+/** The Spell editor's texture controls. */
+const spellTexture = (editor: Locator) => ({
+  choice: (name: 'From damage type' | 'Built-in' | 'Own') => editor.getByRole('group', { name: 'Texture' }).getByRole('button', { name, exact: true }),
+  texture: editor.getByRole('combobox', { name: 'Texture for this Spell' }),
+  colour: editor.getByLabel('Colour of the texture for this Spell'),
+  original: editor.getByRole('button', { name: 'Original colour for this Spell' }),
+  preview: editor.getByRole('img', { name: 'Its own texture' }),
+  save: editor.getByRole('button', { name: 'Save' }),
+})
+
+test("a Spell's built-in Marker Texture and colour beat its damage type's on every marker of it, on both screens, go with the Project, and come off again", () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const others = { x: 840, y: 315 }
+    const library = await spellsTab(dm)
+    const width = (await library.boundingBox())!.width
+    await library.getByRole('button', { name: 'New Spell' }).click()
+    const editor = library.getByRole('form', { name: 'New Spell' })
+    await editor.getByRole('textbox', { name: 'Name' }).fill('Green Boom')
+    await editor.getByRole('textbox', { name: 'Size in feet' }).fill('15')
+    await editor.getByRole('combobox', { name: 'Damage type' }).selectOption('thunder')
+    const { choice, texture, colour, original, preview, save } = spellTexture(editor)
+    await expect(editor.getByRole('group', { name: 'Texture' }).getByRole('button')).toHaveText(['From damage type', 'Built-in', 'Own'])
+    await expect(choice('From damage type')).toHaveAttribute('aria-pressed', 'true')
+    await expect(texture).toHaveCount(0)
+
+    await choice('Built-in').click()
+    await expect(choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
+    await expect(choice('From damage type')).toHaveAttribute('aria-pressed', 'false')
+    await expect(texture.locator('option')).toHaveText(TEN)
+    await expect(save).toBeEnabled()
+    await texture.selectOption('Fire')
+    await expect.poll(() => previewShare(preview, isRed)).toBeGreaterThan(0.3)
+    await expect(original).toBeDisabled()
+    // The preview animates, and follows the colour while the picker is still open.
+    const looks = new Set<number>()
+    await expect.poll(async () => looks.add(await previewShare(preview, isRed)).size).toBeGreaterThan(2)
+    await tryColour(colour, '#35c94a')
+    await expect.poll(() => previewShare(preview, isGreen)).toBeGreaterThan(0.3)
+    await expect(original).toBeDisabled()
+    await closePicker(colour)
+    await expect(original).toBeEnabled()
+
+    // The controls and the preview, between the choice and Duration, at the usual width and the narrowest.
+    for (const w of [280, width]) {
+      await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
+      await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
+      await choice('Built-in').scrollIntoViewIfNeeded()
+      if (shots) await library.screenshot({ path: `${shots}/spell-built-in-editor-${w}.png` })
+      expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+      const box = async (l: Locator) => (await l.boundingBox())!
+      const [outer, group, duration] = await Promise.all([box(library), box(editor.getByRole('group', { name: 'Texture' })), box(editor.getByRole('textbox', { name: 'Duration' }))])
+      const choices = await Promise.all((['From damage type', 'Built-in', 'Own'] as const).map((name) => box(choice(name))))
+      const controls = await Promise.all([preview, texture, colour, original].map(box))
+      for (const boxes of [choices, controls]) {
+        boxes.forEach((b, i) => {
+          expect(b.width).toBeGreaterThan(20)
+          expect(b.height).toBeGreaterThan(15)
+          expect(b.x).toBeGreaterThanOrEqual(outer.x)
+          expect(b.x + b.width).toBeLessThanOrEqual(outer.x + outer.width)
+          for (const other of boxes.slice(i + 1)) expect(disjoint(b, other)).toBe(true)
+        })
+      }
+      for (const b of controls) {
+        expect(b.y).toBeGreaterThanOrEqual(group.y + group.height)
+        expect(b.y + b.height).toBeLessThanOrEqual(duration.y)
+      }
+      // Not squeezed: every choice's words are on one line, and at the usual width so are the choices.
+      for (const b of choices) expect(b.height).toBeLessThan(32)
+      if (w === width) for (const b of choices) expect(b.y).toBe(choices[0].y)
+    }
+    const themed = await library.evaluate((e) => {
+      const probe = e.appendChild(document.createElement('i'))
+      probe.style.backgroundColor = 'var(--input-bg)'
+      const colour = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return colour
+    })
+    await expect(texture).toHaveCSS('background-color', themed)
+    const background = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor)
+    expect(await background(choice('Built-in'))).not.toBe(await background(choice('Own')))
+
+    // Own needs an upload; back at Built-in the choice made there still stands.
+    await choice('Own').click()
+    await expect(texture).toHaveCount(0)
+    await expect(save).toBeDisabled()
+    await choice('Built-in').click()
+    await expect(texture.locator('option:checked')).toHaveText('Fire')
+    await expect(colour).toHaveValue('#35c94a')
+    await save.click()
+    await expect(editor).toBeHidden()
+
+    // Two markers of the Spell, and one that only shares its damage type.
+    await place({ ...fireball, damageType: 'thunder', spellId: 'green-boom', label: '' })
+    await place({ ...fireball, origin: others, sizeFt: 10, damageType: 'thunder', spellId: 'green-boom', label: '' })
+    await place({ kind: 'sphere', origin: { x: 595, y: 105 }, sizeFt: 5, colour: '#9aa0a6', damageType: 'thunder', label: '' })
+    const beside = [...[6, 12, 18].flatMap((d) => ring(centre, RADIUS + d)), ...[6, 12, 18].flatMap((d) => ring(others, 2 * SQUARE + d))]
+    const besidePlain = ring({ x: 595, y: 105 }, SQUARE + 8)
+    const green = async () => {
+      for (const screen of screens) await expect.poll(async () => (await onBoth(beside))[screen].filter(isGreen).length / beside.length, `green flames, ${screen}`).toBeGreaterThan(0.6)
+    }
+    const plain = async (points: Point[]) => {
+      for (const screen of screens) await expect.poll(async () => drawn((await onBoth(points))[screen]), `a plain line, ${screen}`).toBe(0)
+    }
+    await green()
+    await plain(besidePlain)
+    if (shots) {
+      await player.screenshot({ path: `${shots}/spell-built-in-player.png` })
+      await dm.screenshot({ path: `${shots}/spell-built-in-dm.png` })
+    }
+
+    // To a computer without the Spell, and back.
+    const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
+    const project = join(folder, 'fight.dndsplit')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+    }, project)
+    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+    const copy = join(folder, 'copy.dndsplit') // the open Project autosaves over the first
+    copyFileSync(project, copy)
+    const ownLibrary = await dm.evaluate(async () => {
+      const r = await window.dndSplitter.loadLibrary()
+      return r.ok ? r.library.folder : r.error
+    })
+    await pickFile(app, mkdtempSync(join(tmpdir(), 'dnd-splitter-library-')))
+    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+    await plain(beside)
+    await pickFile(app, copy)
+    await dm.evaluate(() => window.dndSplitter.openProject())
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await green()
+    await pickFile(app, ownLibrary)
+    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+
+    // Opened again it shows what was chosen, and From damage type takes that off.
+    await library.getByRole('button', { name: 'Edit Green Boom' }).click()
+    const edit = library.getByRole('form', { name: 'Edit Green Boom' })
+    const saved = spellTexture(edit)
+    await expect(saved.choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
+    await expect(saved.texture.locator('option:checked')).toHaveText('Fire')
+    await expect(saved.colour).toHaveValue('#35c94a')
+    await saved.choice('From damage type').click()
+    await expect(saved.texture).toHaveCount(0)
+    await saved.save.click()
+    await expect(edit).toBeHidden()
+    await plain(beside)
+  }))
+
+test('Darkness and Fog Cloud have their own textures as they come, and a Library copy of one starts with it, on both screens', () =>
+  withApp(async (app, dm) => {
+    const { player, moveTo, onBoth } = await arena(app, dm)
+    const library = await spellsTab(dm)
+    const at = { x: 560, y: 315 }
+    const placeSpell = async (name: string) => {
+      await library.getByRole('searchbox', { name: 'Spell search' }).fill(name)
+      await library.getByRole('button', { name: `Place ${name}`, exact: true }).click()
+      await moveTo(at.x, at.y, 3)
+      await dm.mouse.down()
+      await dm.mouse.up()
+      await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers.map((m) => [m.label, m.placedAt !== undefined]))).toEqual([[name, true]])
+    }
+    /** Waits until most of what is beside the marker is as `is` says, on both screens. */
+    const looks = async (radius: number, is: (p: number[]) => boolean, what: string) => {
+      const beside = [6, 12, 18, 24].flatMap((d) => ring(at, radius + d, 48))
+      for (const screen of screens) await expect.poll(async () => (await onBoth(beside))[screen].filter(is).length / beside.length, `${what}, ${screen}`).toBeGreaterThan(0.5)
+      if (!shots) return
+      await player.screenshot({ path: `${shots}/spell-default-${what}-player.png` })
+      await dm.screenshot({ path: `${shots}/spell-default-${what}-dm.png` })
+    }
+    await placeSpell('Darkness')
+    await looks(3 * SQUARE, (p) => Math.max(...p) < 40, 'darkness')
+    await dm.keyboard.press('Control+z')
+    await placeSpell('Fog Cloud')
+    await looks(4 * SQUARE, (p) => apart(p, MAP) > 25 && Math.max(...p) - Math.min(...p) < 30 && Math.max(...p) > 90, 'smoke')
+    await dm.keyboard.press('Control+z')
+
+    // In a Note window the editor shows the same: Darkness, animating, in controls that stay inside the window.
+    await dm.keyboard.press('Control+Space')
+    await dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('combobox').fill('Darkness')
+    await expect(dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('option').first()).toContainText('Darkness')
+    await dm.keyboard.press('Enter')
+    const win = dm.getByRole('dialog', { name: 'Note window Darkness' })
+    await win.getByRole('button', { name: 'Edit Darkness' }).click()
+    const inWindow = spellTexture(win)
+    await expect(inWindow.choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
+    await expect(inWindow.texture.locator('option:checked')).toHaveText('Darkness')
+    await expect.poll(() => previewShare(inWindow.preview, (p) => Math.max(...p.slice(0, 3)) < 40)).toBeGreaterThan(0.3)
+    if (shots) await win.screenshot({ path: `${shots}/spell-built-in-note-window.png` })
+    const around = (await win.boundingBox())!
+    for (const l of [inWindow.choice('From damage type'), inWindow.choice('Built-in'), inWindow.choice('Own'), inWindow.preview, inWindow.texture, inWindow.colour, inWindow.original]) {
+      const b = (await l.boundingBox())!
+      expect(b.width).toBeGreaterThan(20)
+      expect(b.height).toBeLessThan(40)
+      expect(b.x).toBeGreaterThanOrEqual(around.x)
+      expect(b.x + b.width).toBeLessThanOrEqual(around.x + around.width)
+    }
+    await win.getByRole('button', { name: 'Cancel' }).click()
+    await win.getByRole('button', { name: 'Close' }).click()
+    await expect(win).toBeHidden()
+
+    // Editing the built-in Spell makes a copy, which has its texture until the DM changes it.
+    await library.getByRole('list', { name: 'Spells' }).getByText('Fog Cloud', { exact: true }).click()
+    await library.getByRole('button', { name: 'Edit Fog Cloud' }).click()
+    const editor = library.getByRole('form', { name: 'Edit Fog Cloud' })
+    const { choice, texture, colour, original, save } = spellTexture(editor)
+    await expect(choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
+    await expect(texture.locator('option:checked')).toHaveText('Smoke')
+    await expect(original).toBeDisabled()
+    await colour.fill('#c92a2a')
+    if (shots) await library.screenshot({ path: `${shots}/spell-default-copy.png` })
+    await save.click()
+    await expect(editor).toBeHidden()
+    await placeSpell('Fog Cloud')
+    await looks(4 * SQUARE, ([r, g, b]) => r > g + 40 && r > b + 40, 'red smoke')
+  }))
+
 const BLUE = '#2f7dff'
 
 test('all ten built-in Marker Textures work for a damage type, in their own colours and repainted in one, on both screens', () =>

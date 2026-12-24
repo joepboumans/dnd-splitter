@@ -549,17 +549,19 @@ img.condition-icon-preview { padding: 0; }
 .texture-sheet, .texture-own { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
 .library-textures td { vertical-align: top; }
 .library-textures td:first-child { width: 96px; }
+.texture-choice { flex-wrap: wrap; }
+.texture-choice button { padding: 3px 8px; font-size: 12px; white-space: nowrap; }
 .texture-name { display: flex; align-items: center; gap: 4px; }
 .texture-name .name { flex: 1; }
 .built-in-texture { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
 .built-in-texture select { flex: 0 1 auto; padding: 1px 4px; font-size: 12px; }
-.library-table .built-in-texture input[type='color'] { flex: none; width: 28px; min-width: 0; height: 22px; }
+:is(.library-table, .texture-own) .built-in-texture input[type='color'] { flex: none; width: 28px; min-width: 0; height: 22px; }
 /* As high as the two lines beside it, and cut rather than squeezed in a narrow drawer. */
 .library-textures td:first-child .texture-preview { width: 100%; min-width: 40px; height: 32px; margin-top: 4px; object-fit: cover; }
 .library-textures td[colspan] { white-space: normal; }
 .library-textures td[colspan] .texture-preview { width: 192px; }
 .library-textures .texture-sheet input, .texture-sheet .field input[type='number'] { flex: none; width: 5em; }
-.texture-sheet .texture-preview { width: 192px; height: 32px; }
+:is(.texture-sheet, .texture-own) .texture-preview { width: 192px; height: 32px; }
 /* --concentration-blue is CONCENTRATION_BLUE_CSS, set in main.tsx. */
 .condition-chip.concentrating { background: var(--concentration-blue); }
 button.toggle.concentration[aria-pressed='true'] { background: var(--concentration-blue); border-color: var(--concentration-blue); color: #fff; }

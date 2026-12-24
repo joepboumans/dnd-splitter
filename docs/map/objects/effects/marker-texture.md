@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 2031598
+status: verified: 2026-12-24 64bfc8b
 title: Marker Texture
 entity: src/renderer/src/render/markerTextures.ts
 description: "The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded."
@@ -23,16 +23,19 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
 
 ## Shape
 
-- `textureOf`: the one chosen for the Spell, else for its damage type, else null: then `defaultTexture`, the built-in one
-  with the damage type's name, else a plain line.
+- `drawnTexture` is the one place that says which a marker is drawn with: the one chosen for its Spell, else the Spell's
+  default (`defaultSpellTexture`: only `srd:darkness` and `srd:fog cloud`), else the one chosen for its damage type, else that
+  one's default (`defaultTexture`, the built-in one with its name), else null for a plain line. `textureOf` gives only
+  the chosen one, which is what a Project carries; defaults are never stored.
+- `SRD_SPELLS` carry their default as `texture`, so the Library copy an edit makes starts with it.
 - A `MarkerTexture` is a choice as stored: a `BuiltInMarkerTexture` (`builtIn`, one of `BUILT_IN_TEXTURES`, and an optional
   `colour`) or an `UploadedMarkerTexture`. `readMarkerTexture` reads both; `storedMarkerTexture` checks a new one.
 - An upload has `image` (a content id), `frames`, `layout` (`row` or `column`). `checkMarkerTexture`
   is the one check, in main and in Session: a PNG, not too large, dividing evenly (`frameRects`).
-- Library: `setMarkerTexture` (the Textures tab, with `BuiltInTextureFields`), `markerTextures()`, a Spell's `texture`; files in `marker-textures/`. Session:
+- Library: `setMarkerTexture` (the Textures tab), `markerTextures()`, a Spell's `texture` (the Spell editor); both choose with `BuiltInTextureFields`; files in `marker-textures/`. Session:
   `SessionMarkerTextures`; both screens' models carry `markerTextures`, the Project file those its markers use.
 - The open Project follows a Library edit through `editLibrary`. Its own copy of a texture goes only when the DM switches
-  a Spell from Own to From damage type, or presses Back to default.
+  a Spell to From damage type, or presses Back to default.
 - Built in: all ten are drawn live. A damage type without a default has a plain line until the DM chooses one.
 - Live: a shader per look in `LIVE_LOOKS`, repeating every `PERIOD` along and every 6 s. `liveStrip` draws one tile, at
   most 30 times a second and as high as it shows on screen, shared by every marker and preview in its colour at about that
@@ -53,7 +56,7 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
 - The Animations switch: `animations` in `settings.json`, `dm:set-animations`; to the DM View in `app:status`, to the
   Table View window as the second value of `model:player`. Off makes no meshes.
 
-Citations: `src/core/markerTexture.ts:14`, `:20`, `:26`, `:29`, `:67`, `:88`, `:120`, `:128`, `:156`; `src/core/session/markerTextures.ts:24`;
+Citations: `src/core/markerTexture.ts:14`, `:20`, `:26`, `:35`, `:41`, `:79`, `:84`, `:106`, `:138`, `:146`, `:174`; `src/core/session/markerTextures.ts:24`;
 `src/core/session/index.ts:316`, `:320`, `:766`; `src/main/libraryStore.ts:76`, `:488`, `:496`, `:643`;
 `src/main/index.ts:541`, `:678`; `src/renderer/src/render/markerBand.ts:20`, `:70`, `:83`;
 `src/renderer/src/render/markerTextures.ts:12`, `:14`, `:88`; `src/renderer/src/dm/BuiltInTextureFields.tsx:24`;
@@ -81,11 +84,11 @@ Citations: `src/core/markerTexture.ts:14`, `:20`, `:26`, `:29`, `:67`, `:88`, `:
 
 | Surface | Role |
 |---|---|
-| DM View | sees them; chooses and uploads them in the Library's Textures tab, uploads them in the Spell editor; turns Animations on or off in the Table View settings |
+| DM View | sees them; chooses and uploads them in the Library's Textures tab and the Spell editor; turns Animations on or off in the Table View settings |
 | Table View window | sees them live |
 
 ## See
 
-- Specs: #285 and #286 (as built), #447 (live, wider built-in ones; #449, #450 and #451 as built); follow-ups #287, #288.
+- Specs: #285 and #286 (as built), #447 (live, wider built-in ones; #449, #450, #451 and #452 as built); follow-ups #287, #288.
 - Decided in: wayfinder map #253, prototype #266 (branches `prototype/spell-animations`, `research/spell-animations`).
 - Word: `GLOSSARY.md`, Marker Texture.

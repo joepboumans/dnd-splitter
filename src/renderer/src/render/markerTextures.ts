@@ -3,7 +3,7 @@
 import { CanvasSource, Mesh, MeshGeometry, Texture, type Renderer } from 'pixi.js'
 import type { DamageType } from '../../../core/areaEffects'
 import type { EffectMarkerView } from '../../../core/types'
-import { defaultTexture, frameRects, textureOf, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
+import { drawnTexture, frameRects, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
 import { api } from '../api'
 import { liveAspect, liveStrip } from './liveTextures'
 import { liveBandSquares, markerBand, outwardBand, type Band } from './markerBand'
@@ -62,7 +62,7 @@ export function setMarkerTextures({ spells, damageTypes }: ChosenMarkerTextures)
 
 /** The Marker Texture a marker's outline has: one drawn live, or its frames; null for a plain line. */
 function outlineOf(marker: EffectMarkerView): { live: BuiltInMarkerTexture } | { frames: Texture[] } | 'loading' | null {
-  const texture = textureOf(marker, chosen) ?? (marker.damageType ? defaultTexture(marker.damageType) : null)
+  const texture = drawnTexture(marker, chosen)
   if (!texture) return null
   if ('image' in texture) {
     const frames = framesOf(texture)

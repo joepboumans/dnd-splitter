@@ -10,7 +10,7 @@ export type SheetLayout = 'row' | 'column'
 
 const isSheetLayout = (value: unknown): value is SheetLayout => value === 'row' || value === 'column'
 
-/** The Marker Textures that come with the app, any of which can be used for any damage type. */
+/** The Marker Textures that come with the app, any of which can be used for any damage type or Spell. */
 export const BUILT_IN_TEXTURES = ['fire', 'cold', 'lightning', 'acid', 'necrotic', 'radiant', 'poison', 'psychic', 'darkness', 'smoke'] as const
 export type BuiltInTexture = (typeof BUILT_IN_TEXTURES)[number]
 
@@ -24,6 +24,18 @@ export interface BuiltInMarkerTexture {
 
 /** The built-in Marker Texture a damage type has until the DM chooses another; null for a plain line. */
 export const defaultTexture = (damageType: DamageType): BuiltInMarkerTexture | null => (isBuiltInTexture(damageType) ? { builtIn: damageType } : null)
+
+/** By id: the built-in Spells whose look no damage type gives (#452). */
+const SPELL_DEFAULTS: ReadonlyMap<string, BuiltInTexture> = new Map([
+  ['srd:darkness', 'darkness'],
+  ['srd:fog cloud', 'smoke'],
+])
+
+/** The built-in Marker Texture a built-in Spell has of its own; null for its damage type's. */
+export function defaultSpellTexture(spellId: string): BuiltInMarkerTexture | null {
+  const builtIn = SPELL_DEFAULTS.get(spellId)
+  return builtIn ? { builtIn } : null
+}
 
 /** An uploaded Marker Texture: a sprite sheet by its content's id, and how it is cut into frames. One frame is a still. */
 export interface UploadedMarkerTexture {
@@ -66,6 +78,12 @@ export interface ChosenMarkerTextures {
 /** The Marker Texture chosen for an Effect Marker: its Spell's own, else its damage type's, else null. */
 export function textureOf<T>({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures<T>): T | null {
   return (spellId && spells.get(spellId)) || (damageType && damageTypes.get(damageType)) || null
+}
+
+/** The Marker Texture an Effect Marker is drawn with: its Spell's, chosen or default, else its damage type's, else null for a plain line. */
+export function drawnTexture({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures<MarkerTexture>): MarkerTexture | null {
+  const ofSpell = spellId && (spells.get(spellId) ?? defaultSpellTexture(spellId))
+  return ofSpell || (damageType && (damageTypes.get(damageType) ?? defaultTexture(damageType))) || null
 }
 
 /** The folder, in the Library and in a Project file, holding the uploaded sprite sheets, one `<id>.png` each. */

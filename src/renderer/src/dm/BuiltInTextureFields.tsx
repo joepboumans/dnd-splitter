@@ -17,7 +17,7 @@ const ORIGINAL_COLOURS: Record<BuiltInTexture, string> = {
 }
 
 /**
- * Chooses a built-in Marker Texture and its colour (#451): the texture, any colour to repaint it in, and Original to take
+ * Chooses a built-in Marker Texture and its colour, for a damage type (#451) or a Spell (#452): the texture, any colour to repaint it in, and Original to take
  * that off. Another texture keeps the colour. An upload shows as such, with no colour. The preview is the caller's, as
  * is what a choice does.
  */

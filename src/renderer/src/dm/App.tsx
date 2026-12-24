@@ -200,6 +200,10 @@ const HELP_SECTIONS: HelpSection[] = [
         action: 'Type in the Spells tab\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Library',
         detail: 'Searches the SRD 5.1 spells with an area plus your Library\'s Spells. Cones and lines start at the selected Token, or in Combat at the Token whose turn it is; otherwise everything follows the mouse.',
       },
+      {
+        keys: 'Texture (editing a Spell)',
+        action: 'The moving outline of the Spell\'s Effect Markers on both screens: From damage type (chosen in the Library\'s Textures tab), Built-in (any of the ten, in its original colour or yours) or Own (a PNG you upload). Darkness and Fog Cloud come with Darkness and Smoke',
+      },
       { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Drag end handle / edge', action: 'Resize and turn an Effect Marker (a Sphere by its edge)' },
       { keys: 'Place (a Token\'s Stat Block)', action: 'Place an action\'s or spell\'s area as a labelled Effect Marker, coloured by damage type. Cones and lines start at the Token and point at the mouse; spheres and cubes follow it. Click drops it, Esc cancels' },

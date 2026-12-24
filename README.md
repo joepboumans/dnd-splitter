@@ -72,7 +72,12 @@ it.
    a colour while you pick it; markers on both screens change once you close the picker. To use your own art, press
    **Upload…** on a damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for
    a still), type how many frames it has, check the preview and press **Save**. An upload keeps its own colours. ↺ goes
-   back to the damage type's default. A Spell can have an upload of its own: edit it and set **Texture** to **Own**. A
+   back to the damage type's default.
+
+   A Spell can have a texture of its own, which wins over its damage type's: edit it and set **Texture** to **Built-in**,
+   for one of the ten in any colour, or to **Own** for an upload. **From damage type** takes it off again. The built-in
+   Spells Darkness and Fog Cloud come with the Darkness and Smoke textures; as with any built-in Spell, editing one makes
+   a copy in your Library, which starts with that texture and is used for the markers you place from then on. A
    Project carries the textures and colours it uses to another computer.
 7. Measure a distance with the **Ruler** (R): drag from one point to another. Each end snaps to the nearest Square centre,
    corner or edge midpoint. Both screens show the line and its length in feet at once, over Fog too, with a bar every

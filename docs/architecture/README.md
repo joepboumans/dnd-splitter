@@ -639,7 +639,7 @@ sequenceDiagram
   Main->>Session: conditionIconBytes(iconId)
   Main-->>Player: WebP bytes
 
-  Note over DM,Library: Marker Texture uploads (#286), kept as the PNG they are<br/>(a built-in choice, #451, is setMarkerTexture with its name and colour, and no file)
+  Note over DM,Library: Marker Texture uploads (#286), kept as the PNG they are<br/>(a built-in choice has no file: setMarkerTexture with its name and colour, #451, or for a Spell in its own fields, #452)
   DM->>Preload: pickMarkerTexture()
   Preload->>Main: IPC library:pick-marker-texture
   Main->>Disk: open dialog, read the PNG (any other file, over 25 MB or too large to draw is refused)
@@ -748,7 +748,7 @@ modules.
 The DM View: a React app around the Pixi `MapView`, the tool system, panels, dialogs, Library drawer, Combat
 Tracker, Turn box and Detail window. It edits the Session by dispatching commands. Library calls come from the
 Library drawer, its Conditions tab (`LibraryConditionsTab.tsx`: Condition Icon uploads, descriptions, deleting a Custom
-Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures and their colours, `BuiltInTextureFields.tsx`) and the Spell editor (Marker Texture uploads, both with
+Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures and their colours, `BuiltInTextureFields.tsx`) and the Spell editor (a Spell's own, with the same `BuiltInTextureFields.tsx`; uploads in both with
 `TextureSheet.tsx`), the Conditions box (saving a new Custom Condition) and choosing a Library folder.
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
