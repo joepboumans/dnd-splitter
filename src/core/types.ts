@@ -1,6 +1,7 @@
 import type { UploadedMarkerTextures } from './markerTexture'
 import type { DamageType } from './areaEffects'
 import type { CharacterSheet } from './characterSheet'
+import type { ChargesFor, SheetTracking } from './sheetTracking'
 import type { HealthDescription, Hp } from './combat'
 import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
@@ -408,6 +409,8 @@ export type Command =
    * sheet's character, as `addPc` does. Main's own: see {@link MAIN_ONLY_COMMANDS}.
    */
   | { type: 'importCharacterSheet'; pcId: string | null; sheet: CharacterSheet }
+  /** Sets how many Charges of one spell slot level or limited-use feature a PC has spent (#438), 0 to what its Character Sheet gives. */
+  | { type: 'setChargesSpent'; pcId: string; of: ChargesFor; spent: number }
   /** Removes a PC from the Project and from the Combat. */
   | { type: 'removePc'; pcId: string }
   /** Ticks (or clears) a monster Combatant's "Reaction used"; cleared at the start of its turn. */
@@ -748,6 +751,8 @@ export interface PcView {
   inCombat: boolean
   /** Its imported Character Sheet (#277), for the DM only; null when it has none. */
   sheet: CharacterSheet | null
+  /** What the DM tracks on that sheet (#413), such as spent Charges; unset when that is nothing. */
+  tracking?: SheetTracking
 }
 
 /**

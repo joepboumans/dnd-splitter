@@ -1,5 +1,6 @@
 // Combat (ADR-0013, ADR-0034): Session hands these Commands here, with its context.
 import { characterName } from '../characterSheet'
+import { setTracking, trackingAfterImport, withChargesSpent } from '../sheetTracking'
 import {
   activeCombatant,
   applyHpChange,
@@ -77,6 +78,7 @@ export type CombatCommand = Extract<
       | 'setFriendly'
       | 'setGroupFriendly'
       | 'importCharacterSheet'
+      | 'setChargesSpent'
       | 'removePc'
       | 'setReactionUsed'
       | 'setLegendaryActionsUsed'
@@ -274,7 +276,14 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
     case 'importCharacterSheet': {
       const pc = command.pcId === null ? addPc(ctx, characterName(command.sheet), null) : pcById(ctx, command.pcId)
       pc.sheet = structuredClone(command.sheet)
+      if (pc.tracking) setTracking(pc, trackingAfterImport(pc.tracking, pc.sheet.data))
       return command.pcId === null ? { createdId: pc.id } : {}
+    }
+    case 'setChargesSpent': {
+      const pc = pcById(ctx, command.pcId)
+      if (!pc.sheet) throw new Error('That PC has no Character Sheet')
+      setTracking(pc, withChargesSpent(pc.sheet.data, pc.tracking, command.of, command.spent))
+      return {}
     }
     case 'renamePc':
       pcById(ctx, command.pcId).name = pcName(command.name)

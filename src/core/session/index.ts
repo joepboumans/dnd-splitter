@@ -59,6 +59,7 @@ import { PingList, pointClearOfFog } from '../ping'
 import { rulerView } from '../ruler'
 import { pixelsPerInch } from '../tableScale'
 import { storedCharacterSheet } from '../characterSheet'
+import { setTracking, storedSheetTracking, trackingAfterImport } from '../sheetTracking'
 import { readProjectFile, writeProjectFile } from '../projectFile'
 import { STRIP_EDGES } from '../turnOrderStrip'
 import { STRIP_SIZES } from '../stripSize'
@@ -207,6 +208,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   renamePc: { undo: 'project' },
   setPcColour: { undo: 'project' },
   importCharacterSheet: { undo: 'project' },
+  setChargesSpent: { undo: 'project' },
   removePc: { undo: 'project' },
   setReactionUsed: { undo: 'project' },
   setLegendaryActionsUsed: { undo: 'project' },
@@ -593,6 +595,8 @@ export class Session {
       const sheet = storedCharacterSheet(pc.sheet)
       if (sheet) pc.sheet = sheet
       else delete pc.sheet
+      // What the DM tracks on it keeps what that sheet has (#438), as after a Re-import.
+      setTracking(pc, sheet ? trackingAfterImport(storedSheetTracking(pc.tracking), sheet.data) : {})
     }
     session.projectName = state.projectName
     session.notesFolder = state.notesFolder
@@ -1023,6 +1027,7 @@ export class Session {
       case 'setFriendly':
       case 'setGroupFriendly':
       case 'importCharacterSheet':
+      case 'setChargesSpent':
       case 'removePc':
       case 'setReactionUsed':
       case 'setLegendaryActionsUsed':
@@ -1339,7 +1344,7 @@ export class Session {
       gridOverlay: { dm: this.dmGridOverlay, player: this.view.gridOverlay },
       backdrop: { colour: this.openMapState.backdrop?.colour ?? null, custom: !!this.openMapState.backdrop?.custom },
       combat: this.prep.combat && combatView(this.ctx, this.prep.combat),
-      pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id), sheet: p.sheet ?? null })),
+      pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id), sheet: p.sheet ?? null, tracking: p.tracking })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
       recentSpells: [...this.recentSpells],
       fiveEIcons: this.fiveEIcons(),

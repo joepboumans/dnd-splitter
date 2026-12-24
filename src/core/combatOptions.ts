@@ -1,6 +1,7 @@
 // A PC's Combat options (#413): what it can do in a fight, worked out from its Character Sheet. Pure: the DM Screen
 // draws it.
-import { attackLine, byLevel, type CharacterSheet, type KnownSheetSpell, type SheetAction, type SheetLimitedFeature, type SheetSpell, type SheetSpellSlots } from './characterSheet'
+import { attackLine, bareName, byLevel, type CharacterSheet, type KnownSheetSpell, type SheetAction, type SheetLimitedFeature, type SheetSpell, type SheetSpellSlots } from './characterSheet'
+import { chargesOf, isCounted, type ChargeCount, type SheetTracking } from './sheetTracking'
 
 /** The Charges of a limited-use feature, as shown with an option. */
 export interface OptionCharges {
@@ -8,6 +9,8 @@ export interface OptionCharges {
   feature: string
   /** Whether the option is named after the feature, so its name need not be shown again. */
   sameName: boolean
+  /** How many are spent, when the sheet gives a plain number of them to count; else null. */
+  count: ChargeCount | null
   /** How many, in the sheet's words; null when it does not say. */
   max: string | null
   /** When they come back, in the sheet's words; null when it does not say. */
@@ -37,7 +40,7 @@ export interface CombatOptionsPart {
 }
 
 export interface CombatOptions {
-  slots: SheetSpellSlots[]
+  slots: (SheetSpellSlots & Pick<OptionCharges, 'count'>)[]
   /** In order; one with nothing in it is left out. */
   parts: CombatOptionsPart[]
   /** The sheet was imported before the app read its action lines or spell details: a Re-import fills in the rest. */
@@ -46,10 +49,13 @@ export interface CombatOptions {
   untimedSpells: number
 }
 
-/** What the sheet gives its PC to do in a fight, or null when that is nothing. */
-export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOptions | null {
+/** What the sheet gives its PC to do in a fight, with the Charges spent in `tracking`, or null when that is nothing. */
+export function combatOptions({ data }: Pick<CharacterSheet, 'data'>, tracking?: SheetTracking): CombatOptions | null {
   const { attacks, limitedFeatures, spells } = data
   const { actions, bonusActions, reactions } = data.actionLines ?? { actions: [], bonusActions: [], reactions: [] }
+  const optionCharges = ({ name, uses, recovery }: SheetLimitedFeature, sameName: boolean): OptionCharges => ({
+    feature: name, sameName, count: isCounted(uses) ? chargesOf(data, tracking, { feature: name }) : null, max: uses, recovery,
+  })
   // An attack has no source, so only its name can match.
   const attackLines = attacks.map(({ name }): SheetAction => ({ text: name, sources: [] }))
   const { timed, untimed } = timedSpells(spells.known)
@@ -61,13 +67,13 @@ export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOpt
     lines.map((line) => ({
       name: line.text,
       detail: null,
-      charges: placed.filter(({ lines }) => lines.includes(line)).map(({ feature, sameName }) => chargesOf(feature, sameName)),
+      charges: placed.filter(({ lines }) => lines.includes(line)).map(({ feature, sameName }) => optionCharges(feature, sameName)),
     }))
   const spellsAt = (time: CastingTime) =>
     byLevel(
       timed
         .filter(({ times }) => times.includes(time))
-        .map(({ spell }): SpellOption => ({ ...spell, charges: placed.filter(({ spells }) => spells.includes(spell)).map(({ feature }) => chargesOf(feature, true)) })),
+        .map(({ spell }): SpellOption => ({ ...spell, charges: placed.filter(({ spells }) => spells.includes(spell)).map(({ feature }) => optionCharges(feature, true)) })),
     )
   const all: CombatOptionsPart[] = [
     { title: 'Actions', rows: [...options(attackLines).map((option, i) => ({ ...option, detail: attackLine(attacks[i]) || null })), ...options(actions)], spells: spellsAt('action') },
@@ -75,13 +81,13 @@ export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOpt
     { title: 'Reactions', rows: options(reactions), spells: spellsAt('reaction') },
     {
       title: 'Other features',
-      rows: placed.filter(({ lines, spells }) => !lines.length && !spells.length).map(({ feature }) => ({ name: feature.name, detail: null, charges: [chargesOf(feature, true)] })),
+      rows: placed.filter(({ lines, spells }) => !lines.length && !spells.length).map(({ feature }) => ({ name: feature.name, detail: null, charges: [optionCharges(feature, true)] })),
       spells: [],
     },
   ]
   const parts = all.filter((part) => part.rows.length || part.spells.length)
   const needsReimport = data.actionLines === null || [...spells.known, ...spells.canPrepare].some((spell) => spell.key === null)
-  return spells.slots.length || parts.length || needsReimport || untimed ? { slots: spells.slots, parts, needsReimport, untimedSpells: untimed } : null
+  return spells.slots.length || parts.length || needsReimport || untimed ? { slots: spells.slots.map((slot) => ({ ...slot, count: chargesOf(data, tracking, slot) })), parts, needsReimport, untimedSpells: untimed } : null
 }
 
 type CastingTime = 'action' | 'bonus action' | 'reaction'
@@ -131,13 +137,14 @@ function isNamedAfter({ name, key }: SheetSpell, feature: SheetLimitedFeature): 
   return [name, key ?? name].some((known) => bareName(known) === bareName(feature.name))
 }
 
+/** When Charges come back, in the sheet's words. */
+export const recoveryText = (recovery: string | null) => (recovery ? `back after ${recovery}` : 'recovery not on the sheet')
+
 /** "2 Charges · back after short rest", with the feature's name in front when the option has another. */
 export function chargesLine({ feature, sameName, max, recovery }: OptionCharges): string {
   const count = !max ? 'Charges not on the sheet' : /^\d+$/.test(max) ? `${max} ${max === '1' ? 'Charge' : 'Charges'}` : `Charges: ${max}`
-  return `${sameName ? '' : `${feature}: `}${count} · ${recovery ? `back after ${recovery}` : 'recovery not on the sheet'}`
+  return `${sameName ? '' : `${feature}: `}${count} · ${recoveryText(recovery)}`
 }
-
-const chargesOf = ({ name, uses, recovery }: SheetLimitedFeature, sameName: boolean): OptionCharges => ({ feature: name, sameName, max: uses, recovery })
 
 /**
  * The attacks and action lines a limited-use feature belongs to; matched, never guessed. First those with its name or named
@@ -149,15 +156,4 @@ function linesOf(feature: SheetLimitedFeature, lines: SheetAction[]): { lines: S
   const named = lines.filter(({ text }) => bareName(text) === name || bareName(text).startsWith(`${name}:`))
   if (named.length) return { lines: named, sameName: true }
   return { lines: lines.filter(({ sources }) => sources.some((source) => feature.sources.includes(source))), sameName: false }
-}
-
-/** At the end of a name, with at most one pair inside: "(1d10+2)", "[max (3)]". */
-const END_BRACKETS = /(?:\((?:[^()]|\([^()]*\))*\)|\[[^[\]]*\])$/
-
-/** A name to compare with: without what is in brackets at its end. */
-function bareName(name: string): string {
-  const all = name.trim().toLowerCase()
-  let bare = all
-  while (END_BRACKETS.test(bare)) bare = bare.replace(END_BRACKETS, '').trim()
-  return bare || all
 }
