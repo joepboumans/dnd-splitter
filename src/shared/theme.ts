@@ -33,6 +33,20 @@ export interface Appearance {
   custom: Theme[]
 }
 
+/** The Theme of a first start, and the one in use when the chosen Theme is gone (#417). styles.css repeats its colours. */
+export const DEFAULT: Theme = {
+  name: 'Default',
+  mode: 'dark',
+  colours: {
+    bg: '#11111b', panel: '#181825', 'panel-2': '#313244', line: '#45475a', text: '#cdd6f4', muted: '#bac2de',
+    accent: '#cba6f7', 'accent-ink': '#11111b', danger: '#f38ba8', gold: '#f9e2af', amber: '#fab387',
+    'input-bg': '#11111b', primary: '#574a78', 'primary-line': '#cba6f7', 'danger-text': '#f38ba8', 'danger-line': '#7d4a5e',
+    'toast-bg': '#4b2b3a', 'toast-text': '#f5d5de', banner: '#1e1e2e', 'accent-soft': '#3a3352', 'selected-bg': '#3a3740',
+    'notice-bg': '#4a4336', chip: '#45475a', heading: '#f9e2af', rule: '#585b70', shadow: 'rgba(0, 0, 0, 0.48)', backdrop: 'rgba(17, 17, 27, 0.7)',
+  },
+}
+
+/** Also what fills the roles a Theme file lacks, so older files look as they did. */
 export const DARK: Theme = {
   name: 'Dark',
   mode: 'dark',
@@ -46,6 +60,7 @@ export const DARK: Theme = {
 }
 
 export const READY_MADE_THEMES: Theme[] = [
+  DEFAULT,
   DARK,
   {
     name: 'Light',
@@ -132,17 +147,33 @@ export function uniqueThemeName(name: string, taken: string[]): string {
 /** Every Theme the DM can pick: the ready-made ones, then their own. */
 export const allThemes = (appearance: Appearance): Theme[] => [...READY_MADE_THEMES, ...appearance.custom]
 
-/** The Theme in use; Dark when the chosen one is gone. */
-export const currentTheme = (appearance: Appearance): Theme => allThemes(appearance).find((t) => t.name === appearance.themeName) ?? DARK
+/** The Theme in use; Default when the chosen one is gone. */
+export const currentTheme = (appearance: Appearance): Theme => allThemes(appearance).find((t) => t.name === appearance.themeName) ?? DEFAULT
 
-/** The Appearance read back from settings.json: unusable custom Themes are dropped, a missing chosen Theme is Dark. */
+/**
+ * The Appearance read back from settings.json: unusable custom Themes are dropped, a missing chosen Theme is Default.
+ * An own Theme named "Default", from before the ready-made one, is kept as "Default (2)" and still chosen if it was.
+ */
 export function usableAppearance(saved: unknown): Appearance {
   const s = (saved ?? {}) as Partial<Appearance>
+  const read = (Array.isArray(s.custom) ? s.custom : []).flatMap((value) => {
+    const r = usableTheme(value)
+    return r.ok ? [r.theme] : []
+  })
+  const taken = [...READY_MADE_THEMES, ...read].map((t) => t.name)
   const custom: Theme[] = []
-  for (const value of Array.isArray(s.custom) ? s.custom : []) {
-    const read = usableTheme(value)
-    if (read.ok && !READY_MADE_THEMES.concat(custom).some((t) => t.name === read.theme.name)) custom.push(read.theme)
+  let chosen = s.themeName
+  for (const theme of read) {
+    if (theme.name === DEFAULT.name) {
+      theme.name = uniqueThemeName(DEFAULT.name, taken)
+      taken.push(theme.name)
+      if (chosen === DEFAULT.name) chosen = theme.name
+    }
+    if (!READY_MADE_THEMES.concat(custom).some((t) => t.name === theme.name)) custom.push(theme)
   }
-  const themeName = typeof s.themeName === 'string' && [...READY_MADE_THEMES, ...custom].some((t) => t.name === s.themeName) ? s.themeName : DARK.name
-  return { themeName, custom }
+  return { themeName: currentTheme({ themeName: chosen ?? '', custom }).name, custom }
 }
+
+/** The move to the Default Theme (#417): Dark becomes Default. Settings do it once, so Dark picked later stays. */
+export const movedFromDark = (appearance: Appearance): Appearance =>
+  appearance.themeName === DARK.name ? { ...appearance, themeName: DEFAULT.name } : appearance
