@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 d44e42b
+status: verified: 2026-12-24 f6ea6d4
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -10,7 +10,8 @@ description: "A PC's stats, features, spells and Combat options, imported from a
 
 # Character Sheet
 
-A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), read-only in the PC's Detail window.
+A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), read-only in the PC's Detail window but for the Charges
+the DM spends in its Combat options.
 
 ## Why this shape
 
@@ -18,7 +19,7 @@ The Project keeps a copy, so it works without the PDF; the PDF's path is kept on
 Project may both be someone else's, so neither is trusted: the reader parses and never runs what a sheet holds, main
 follows only a stored path that is a local `.pdf`, and `storedCharacterSheet` blanks what a damaged file holds. No window
 may name a path: `importCharacterSheet` is a main-only Command. Best effort: what could not be read is listed in
-`unreadFields`, never an error. DM-only, with no HP to track.
+`unreadFields`, never an error. DM-only, with Charges but no HP to track.
 
 ## Shape
 
@@ -31,6 +32,11 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   limited-use feature goes with the attacks and action lines of its name, else the action lines of the same `sources`,
   else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `chargesLine` words its
   Charges. `needsReimport` asks the DM for a Re-import.
+- `SheetTracking` (`Pc.tracking`): what the DM tracks on the sheet, beside it and not in it, so that a Re-import keeps it
+  (`trackingAfterImport`): `spentSlots` by level and `spentCharges` by `bareName`, the feature's name in lower case without
+  brackets at the end. Features with one such name share their Charges, as many as the one with the most has. `chargesOf` counts them; uses
+  that are no plain number from 1 to 999 have no count and stay text.
+- Command `setChargesSpent` (`pcId`, `of` a level or feature, `spent`): one undo step; players get nothing of it.
 - The spells in `parts`: those in `known`, by level, under each casting time (`castingTimes`); one of a minute or longer is
   left out, one without a known casting time is counted in `untimedSpells`, never guessed.
 - `readActions`, `readSources`: the action lines, and what a tooltip says a row "was gained from".
@@ -44,9 +50,8 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:175`, `:183`; `src/core/combatOptions.ts:50`, `:102`, `:109`,
-`:130`, `:135`, `:147`; `src/core/types.ts:155`;
-`src/core/session/combat.ts:274`, `:713`; `src/core/session/index.ts:593`; `src/main/characterSheetFiles.ts:14`, `:36`,
+Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:173`, `:181`, `:186`, `:194`; `src/core/combatOptions.ts:53`, `:108`, `:115`, `:136`, `:144`, `:154`; `src/core/sheetTracking.ts:7`, `:45`, `:55`, `:65`, `:81`, `:90`; `src/core/types.ts:156`;
+`src/core/session/combat.ts:276`, `:282`, `:722`; `src/core/session/index.ts:595`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:50`, `:82`, `:163`;
 `src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:498`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
 
@@ -66,6 +71,11 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
 - **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
   (which draws them first in the Detail window), `CombatSpells.tsx` (a spell's button and its details),
   `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
+- **Hits, what the DM tracks on it:** `src/core/sheetTracking.ts` (a new part needs `storedSheetTracking`,
+  `trackingAfterImport` and `setTracking`), `Pc` in `src/core/session/state.ts`, `PcView` and `setChargesSpent` in
+  `src/core/types.ts`, `load` and `COMMAND_TRAITS` in `src/core/session/index.ts`, `src/core/session/combat.ts`,
+  `Charges.tsx` in `src/renderer/src/dm/`, and `Pips.tsx` there, which legendary actions share;
+  `src/core/sheetTracking.test.ts`.
 - **Hits, what both are drawn with:** `attackLine` and `byLevel` in `src/core/characterSheet.ts`, `levelLabel` and `Section` in
   `src/renderer/src/dm/characterSheetParts.tsx`.
 - **Hits, how it is imported:** `importCharacterSheet` in `src/core/types.ts` (with `MAIN_ONLY_COMMANDS`),
@@ -85,7 +95,7 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
 
 | Surface | Role |
 |---|---|
-| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first |
+| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and spends Charges there |
 | main process | asks for the PDF, reads it, checks whether it changed |
 | Player Screen | none |
 | outside: the player's PDF | its field names, corrected against one v13 sheet (#255, #268) |
@@ -94,4 +104,5 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
 
 - Source: [`src/core/characterSheet.ts`](../../../../src/core/characterSheet.ts)
 - Source: [`src/core/combatOptions.ts`](../../../../src/core/combatOptions.ts)
+- Source: [`src/core/sheetTracking.ts`](../../../../src/core/sheetTracking.ts)
 - Spec: #277, decided in #263; the Combat options in #413.
