@@ -6,7 +6,7 @@ import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '
 import { isImagePath } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BookOpen, Folder, ListOrdered, Monitor, NotebookText } from 'lucide-react'
+import { BooksIcon, FolderIcon, NotebookIcon, SlidersHorizontalIcon, SwordIcon } from '@phosphor-icons/react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
 import { StackPicker, type StackPickerState } from './StackPicker'
@@ -1018,7 +1018,7 @@ export function App() {
             onClick={() => setTracker(toggleTracker)}
             title={`Combat Tracker (T)\nEvery Token and PC; Start combat from its header`}
           >
-            <ListOrdered size={20} />
+            <SwordIcon size={20} />
           </button>
           <button
             className={`icon${libraryOpen ? ' active' : ''}`}
@@ -1027,7 +1027,7 @@ export function App() {
             onClick={() => void toggleDrawer('library')}
             title={`Library (L)\nYour monsters and NPCs: search them, read their Stat Blocks and place them as Tokens`}
           >
-            <BookOpen size={20} />
+            <BooksIcon size={20} />
           </button>
           <button
             className={`icon${drawer === 'notes' ? ' active' : ''}`}
@@ -1036,13 +1036,13 @@ export function App() {
             onClick={() => void toggleDrawer('notes')}
             title={`Notes (J)\nYour Notes folder (an Obsidian vault works): read, edit and link Notes`}
           >
-            <NotebookText size={20} />
+            <NotebookIcon size={20} />
           </button>
           <button className="icon" aria-label="Table View settings" disabled={!model} onClick={() => setOpenDialog('tableViewSettings')} title={`Table View settings\nShow or hide the Table View window, Table Display, grid overlays`}>
-            <Monitor size={20} />
+            <SlidersHorizontalIcon size={20} />
           </button>
           <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as, Appearance\n${saveStatusText(status)}`}>
-            <Folder size={20} />
+            <FolderIcon size={20} />
             {saveError && <span className="warning-dot" aria-hidden />}
           </button>
         </ToolRail>

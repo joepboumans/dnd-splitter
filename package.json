@@ -29,6 +29,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
     "@eslint/js": "^10.0.1",
+    "@phosphor-icons/react": "^2.1.10",
     "@playwright/test": "^1.49.1",
     "@types/node": "^20.19.43",
     "@types/react": "^18.3.31",

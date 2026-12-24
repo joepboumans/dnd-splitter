@@ -1,5 +1,5 @@
 // The Charges in a PC's Combat options (#438), which the DM spends and restores: pips for a few, a number for more.
-import { Minus, Plus } from 'lucide-react'
+import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
 import { chargesLine, recoveryText, type OptionCharges } from '../../../core/combatOptions'
 import type { ChargeCount, ChargesFor } from '../../../core/sheetTracking'
 import { TextField } from './fields'
@@ -23,7 +23,7 @@ export function ChargeCounter({ what, count: { spent, max }, onChange }: { what:
   return (
     <span className="charge-number" role="group" aria-label={`${what} left: ${left} of ${max}`}>
       <button className="small" aria-label="Spend a Charge" title="Spend one" disabled={left === 0} onClick={() => onChange(spent + 1)}>
-        <Minus size={10} />
+        <MinusIcon size={10} />
       </button>
       <TextField
         value={String(left)}
@@ -37,7 +37,7 @@ export function ChargeCounter({ what, count: { spent, max }, onChange }: { what:
       />
       <span>/ {max} left</span>
       <button className="small" aria-label="Restore a Charge" title="Restore one" disabled={spent === 0} onClick={() => onChange(spent - 1)}>
-        <Plus size={10} />
+        <PlusIcon size={10} />
       </button>
     </span>
   )

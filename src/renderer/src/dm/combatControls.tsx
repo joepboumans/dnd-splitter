@@ -1,6 +1,6 @@
 // The small controls the Combat Tracker's rows and the detail window share (ADR-0013, ADR-0015): HP box, initiative,
 // HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
-import { Eye, EyeOff, Handshake, User, X } from 'lucide-react'
+import { EyeIcon, EyeSlashIcon, HandshakeIcon, UserIcon, XIcon } from '@phosphor-icons/react'
 import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { DEFAULT_PC_COLOUR, type HealthDescription, parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
@@ -124,7 +124,7 @@ export function HealthToggle({ tokenId, name, health, hidden, dispatch }: { toke
       aria-label={hidden ? `Show the Health Description of ${name}` : `Hide the Health Description of ${name}`}
       onClick={() => dispatch({ type: 'setHealthHidden', tokenId, hidden: !hidden })}
     >
-      {hidden ? <EyeOff size={12} /> : <Eye size={12} />} {health}
+      {hidden ? <EyeSlashIcon size={12} /> : <EyeIcon size={12} />} {health}
     </button>
   )
 }
@@ -142,7 +142,7 @@ export function FriendlyToggle({ name, friendly, iconOnly = false, onChange }: {
       title={friendly ? 'Friendly: players see a green band on its Turn Order Strip card' : 'Mark Friendly, an ally of the PCs: a green band on its Turn Order Strip card'}
       onClick={() => onChange(!friendly)}
     >
-      <Handshake size={12} />
+      <HandshakeIcon size={12} />
       {!iconOnly && ' Friendly'}
     </button>
   )
@@ -152,7 +152,7 @@ export function FriendlyToggle({ name, friendly, iconOnly = false, onChange }: {
 export function FriendlyMark() {
   return (
     <span className="friendly-mark" role="img" aria-label="Friendly" title="Friendly: players see a green band on its Turn Order Strip card">
-      <Handshake size={12} />
+      <HandshakeIcon size={12} />
     </span>
   )
 }
@@ -163,7 +163,7 @@ export function PcColourMark({ pc, dispatch }: { pc: { id: string; name: string;
   // Meaning colour, not a Theme role: the PC's own colour with white on it, as on the Turn Order Strip.
   return (
     <label className="chip-face pc-colour" style={{ background: colour, color: '#fff' }} title="This PC’s colour on the Turn Order Strip: click to pick another" onClick={(e) => e.stopPropagation()}>
-      <User size={14} />
+      <UserIcon size={14} />
       <input type="color" value={colour} aria-label={`Colour of ${pc.name}`} onChange={(e) => dispatch({ type: 'setPcColour', pcId: pc.id, colour: e.target.value })} />
     </label>
   )
@@ -275,8 +275,8 @@ export function LairActionList({ lairActions, dispatch, canAddLair, open }: { la
                 aria-label={`Lair action text ${a.name}`}
                 onCommit={(text) => void dispatch({ type: 'updateLairAction', lairActionId: a.id, text })}
               />
-              <button className="small danger" aria-label={`Remove lair action ${a.name}`} onClick={() => dispatch({ type: 'removeLairAction', lairActionId: a.id })}>
-                <X size={12} />
+              <button className="icon small danger" aria-label={`Remove lair action ${a.name}`} onClick={() => dispatch({ type: 'removeLairAction', lairActionId: a.id })}>
+                <XIcon size={12} />
               </button>
             </li>
           ))}

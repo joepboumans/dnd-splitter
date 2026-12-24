@@ -1,4 +1,4 @@
-import { ImagePlus, Library, Plus, Trash2 } from 'lucide-react'
+import { BooksIcon, ImageIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { FeaturePicker, SCALE_HINT } from './FeaturePicker'
 import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
@@ -225,7 +225,7 @@ export function StatBlockEditor({
           onChange={(e) => set({ image: e.target.value })}
         />
         <label className="button icon" title="Pick an image file">
-          <ImagePlus size={16} />
+          <ImageIcon size={16} />
           <input type="file" accept="image/*" aria-label="Token Image file" hidden onChange={(e) => void pickFile(e.target.files?.[0])} />
         </label>
         {(picked || draft.image) && (
@@ -307,7 +307,7 @@ function FeatureList({
               aria-label={`Remove ${label} ${index + 1}`}
               onClick={() => onChange(features.filter((_, i) => i !== index))}
             >
-              <Trash2 size={14} />
+              <TrashIcon size={14} />
             </button>
           </div>
           {feature.template !== undefined ? (
@@ -351,10 +351,10 @@ function FeatureList({
       ))}
       <div className="row">
         <button type="button" className="small" onClick={() => onChange([...features, { name: '', text: '' }])}>
-          <Plus size={12} /> Add
+          <PlusIcon size={12} /> Add
         </button>
         <button type="button" className="small" onClick={onPick} aria-label={`Add ${label} from Library`}>
-          <Library size={12} /> Add from Library…
+          <BooksIcon size={12} /> Add from Library…
         </button>
       </div>
       {children}

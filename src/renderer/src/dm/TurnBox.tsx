@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react'
-import { Castle, Crown, Swords, User, type LucideIcon } from 'lucide-react'
+import { CastleTurretIcon, CrownIcon, SwordIcon, UserIcon } from '@phosphor-icons/react'
 import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow, type TurnBoxSection } from '../../../core/turnBox'
 import type { CombatantView, DmViewModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -7,6 +7,7 @@ import { CombatOptionsView } from './CombatOptionsView'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
 import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
 import { usePopoverEscape } from './dialogs'
+import type { InterfaceIcon } from './keptLucideIcons'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
 
@@ -25,15 +26,15 @@ export function TurnBox({ model, dispatch }: { model: DmViewModel; dispatch: Dis
 }
 
 /** Each section's class, which styles it, and its heading's icon. */
-const SECTIONS: Record<TurnBoxSection['title'], { className: string; Icon?: LucideIcon }> = {
+const SECTIONS: Record<TurnBoxSection['title'], { className: string; Icon?: InterfaceIcon }> = {
   Actions: { className: 'actions' },
   Traits: { className: 'traits' },
-  Legendary: { className: 'legendary', Icon: Crown },
-  Lair: { className: 'lair', Icon: Castle },
+  Legendary: { className: 'legendary', Icon: CrownIcon },
+  Lair: { className: 'lair', Icon: CastleTurretIcon },
 }
 
 /** The Who's icon, as in the Combat Tracker's rows. */
-const WHO_ICONS: Record<CombatantView['kind'], LucideIcon> = { monster: Swords, pc: User, lair: Castle }
+const WHO_ICONS: Record<CombatantView['kind'], InterfaceIcon> = { monster: SwordIcon, pc: UserIcon, lair: CastleTurretIcon }
 
 /** An open pop-over: which line, and where on the page it shows. */
 interface Popover {

@@ -1,4 +1,4 @@
-import { SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { capitalise, CR_VALUES, crLabel, CREATURE_SIZES, filterOptions, activeFilterCount, NO_FILTERS, type LibraryFilters, type StatBlock } from '../../../core/library'
 import { SIZE_NAMES } from './StatBlockView'
@@ -36,7 +36,7 @@ export function LibraryFiltersPanel({
     <div className="library-filters">
       <div className="row">
         <button className="small" aria-expanded={open} onClick={() => setOpen(!open)} title="Filter by Creature Type, CR, size and Source">
-          <SlidersHorizontal size={14} /> {activeCount ? `Filters (${activeCount})` : 'Filters'}
+          <SlidersHorizontalIcon size={14} /> {activeCount ? `Filters (${activeCount})` : 'Filters'}
         </button>
         {activeCount > 0 && (
           <button className="small" onClick={() => onChange(NO_FILTERS)} title="Turn every filter off">

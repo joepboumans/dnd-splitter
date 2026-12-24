@@ -1,4 +1,4 @@
-import { FileDown, FileUp, Globe, ListChecks, X } from 'lucide-react'
+import { FileArrowDownIcon, FileArrowUpIcon, GlobeIcon, ListChecksIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { CONVERTERS } from '../../../core/converters'
 import type { FileImportReport, ImportReport } from '../../../core/converters/converter'
@@ -79,7 +79,7 @@ export function LibraryTransfer({
             onClick={() => onChoose(chosen ? null : new Set())}
             title="Choose Stat Blocks to export"
           >
-            <ListChecks size={14} /> Choose Stat Blocks
+            <ListChecksIcon size={14} /> Choose Stat Blocks
           </button>
           {chosen && (
             <button className="small" onClick={() => onChoose(new Set([...chosen, ...shownIds]))} title="Tick every Stat Block the search and filters show">
@@ -94,17 +94,17 @@ export function LibraryTransfer({
             onClick={() => setFromOpen5e(true)}
             title="Download a whole Open5e document's creatures or spells, such as the SRD 5.1, into the Library"
           >
-            <Globe size={14} /> From Open5e…
+            <GlobeIcon size={14} /> From Open5e…
           </button>
         </div>
         {CONVERTERS.map((converter) => (
           <div className="row" key={converter.id}>
             <span className="library-format">{converter.name}</span>
             <button className="small" disabled={busy} onClick={() => void importFrom(converter.id)} title={`Add the monsters and spells in a ${converter.name} file to the Library`}>
-              <FileDown size={14} /> Import…
+              <FileArrowDownIcon size={14} /> Import…
             </button>
             <button className="small" disabled={busy || chosen?.size === 0} onClick={() => void exportTo(converter.id)} title={exportLabel}>
-              <FileUp size={14} /> Export…
+              <FileArrowUpIcon size={14} /> Export…
             </button>
           </div>
         ))}
@@ -128,8 +128,8 @@ export function LibraryTransfer({
 
 function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () => void }) {
   const dismiss = (
-    <button className="small" onClick={onDismiss} aria-label="Dismiss">
-      <X size={12} />
+    <button className="icon small" onClick={onDismiss} aria-label="Dismiss">
+      <XIcon size={12} />
     </button>
   )
   if (outcome.kind === 'error')

@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react'
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react'
 import { Fragment, useState } from 'react'
 import { DAMAGE_TYPES, type DamageType } from '../../../core/areaEffects'
 import { capitalise } from '../../../core/library'
@@ -57,7 +57,7 @@ export function LibraryTexturesTab({
                   </td>
                   <td className="reset">
                     <button className="icon small" aria-label={`Back to default for ${name}`} title="Back to default" disabled={!upload} onClick={() => void save(type, null)}>
-                      <RotateCcw size={12} />
+                      <ArrowCounterClockwiseIcon size={12} />
                     </button>
                   </td>
                 </tr>

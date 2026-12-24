@@ -1,7 +1,7 @@
 // The Conditions box: one floating box, opened from the Detail window's + Condition… or a Combat Tracker row's +, that
 // puts Conditions and Concentrating on a Combatant. Step 1 picks from one searchable list (see conditionsBoxList.ts);
 // step 2 asks how long, and for Concentrating the spell. What a Condition does is unchanged; only the controls moved.
-import { Brain } from 'lucide-react'
+import { BrainIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { CustomCondition } from '../../../core/conditions'
@@ -201,7 +201,7 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
 
 /** An entry's icon as on its chip: the 5e or Custom Condition's Condition Icon, or the Concentrating brain. */
 function EntryIcon({ entry: e, fiveEIcons }: { entry: BoxEntry; fiveEIcons: DmViewModel['fiveEIcons'] }) {
-  if (e.kind === 'concentrating') return <Brain className="condition-icon-preview" aria-hidden />
+  if (e.kind === 'concentrating') return <BrainIcon className="condition-icon-preview" aria-hidden />
   if (e.kind === '5e') return <IconPreview target={{ kind: '5e', condition: e.condition }} icon={fiveEIcons[e.condition]} />
   if (e.kind === 'custom') return <IconPreview target={{ kind: 'custom', name: e.custom.name }} icon={e.custom.icon} />
   return <span className="condition-icon-preview blank" aria-hidden />

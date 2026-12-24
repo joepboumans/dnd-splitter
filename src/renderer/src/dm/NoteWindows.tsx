@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, GripHorizontal, PanelRight, Pencil, Save, X } from 'lucide-react'
+import { ArrowLeftIcon, ArrowRightIcon, DotsSixIcon, FloppyDiskIcon, PencilSimpleIcon, SidebarSimpleIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
 import { spellCatalogue } from '../../../core/areaEffects'
 import { libraryEntries } from '../../../core/libraryRefs'
@@ -207,12 +207,12 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
       {...historyInput}
     >
       <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>
-        <GripHorizontal size={16} className="muted" />
+        <DotsSixIcon size={16} className="muted" />
         <button className="icon" aria-label="Back" disabled={win.history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
-          <ArrowLeft size={16} />
+          <ArrowLeftIcon size={16} />
         </button>
         <button className="icon" aria-label="Forward" disabled={win.history.at >= win.history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
-          <ArrowRight size={16} />
+          <ArrowRightIcon size={16} />
         </button>
         <strong className="note-window-title" title={current}>
           {name}
@@ -222,14 +222,14 @@ function NoteWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
         {headerActions?.(current)}
         {!isImagePath(current) && (
           <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-            <Save size={14} /> Save
+            <FloppyDiskIcon size={14} /> Save
           </button>
         )}
         <button className="icon" aria-label="Open in drawer" title="Open in drawer" onClick={() => onOpenInDrawer(current)}>
-          <PanelRight size={16} />
+          <SidebarSimpleIcon mirrored size={16} />
         </button>
         <button className="icon" aria-label="Close" title="Close" onClick={() => void close()}>
-          <X size={16} />
+          <XIcon size={16} />
         </button>
       </div>
       <div className="note-window-body" onFocus={onEditorFocus}>
@@ -318,7 +318,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
       <div className="library-details">
         <div className="row">
           <button onClick={edit} aria-label={`Edit ${name}`} title="Edit these Lair Actions">
-            <Pencil size={14} /> Edit
+            <PencilSimpleIcon size={14} /> Edit
           </button>
         </div>
         <h3>{name}</h3>
@@ -338,7 +338,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
               </>
             ) : (
               <button onClick={edit} aria-label={`Edit ${name}`} title="Edit its description">
-                <Pencil size={14} /> Edit
+                <PencilSimpleIcon size={14} /> Edit
               </button>
             )}
           </div>
@@ -367,7 +367,7 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
       }}
     >
       <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>
-        <GripHorizontal size={16} className="muted" />
+        <DotsSixIcon size={16} className="muted" />
         <strong className="note-window-title" title={`${name} (${item.kind})`}>
           {name}
           {dirty && ' •'}
@@ -376,11 +376,11 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
         <span className="notes-header-fill" />
         {entry && (
           <button className="icon" aria-label="Open in drawer" title="Open in the Library drawer (closes this window)" onClick={() => refs.open(entry, true)}>
-            <PanelRight size={16} />
+            <SidebarSimpleIcon mirrored size={16} />
           </button>
         )}
         <button className="icon" aria-label="Close" title="Close" onClick={() => void close()}>
-          <X size={16} />
+          <XIcon size={16} />
         </button>
       </div>
       <div className="note-window-body">{body}</div>

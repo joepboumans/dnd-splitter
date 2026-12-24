@@ -1,7 +1,7 @@
 // The Start combat screen (ADR-0015, ADR-0016): who takes part, initiatives (monsters pre-rolled, PCs typed) sorted
 // highest first, Groups, the Lair and Add PC. The rules are in core/combatSetup.ts; this only draws them, dispatches
 // `addPc` from its Add PC box and `startCombat` on Begin.
-import { Castle, Dices, EyeOff, Group, Swords, Ungroup, User, UserCheck, UserMinus, UserPlus } from 'lucide-react'
+import { CastleTurretIcon, DiceFiveIcon, EyeSlashIcon, SelectionAllIcon, SelectionSlashIcon, SwordIcon, UserCheckIcon, UserIcon, UserMinusIcon, UserPlusIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   addSetupPc,
@@ -172,12 +172,12 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
         )}
         <div className="row wrap start-combat-actions">
           <button onClick={group} disabled={pickedIds.length < 2} title={`Group (G)\nJoin the picked monsters into a Group that rolls initiative once`}>
-            <Group size={14} /> Group (G)
+            <SelectionAllIcon size={14} /> Group (G)
           </button>
           <span className="spacer" />
           <button onClick={onClose}>Cancel</button>
           <button className="primary" onClick={begin} title={missing ? 'Start Round 1 with everyone who takes part; PCs without initiative go last until you type one in the tracker' : 'Start Round 1 with everyone who takes part'}>
-            <Swords size={14} /> {missing ? `Begin (${missing} PC${missing === 1 ? '' : 's'} without initiative)` : 'Begin'}
+            <SwordIcon size={14} /> {missing ? `Begin (${missing} PC${missing === 1 ? '' : 's'} without initiative)` : 'Begin'}
           </button>
         </div>
       </div>
@@ -287,7 +287,7 @@ function SetupRowItem({
     <li className={classes} aria-label={r.name} data-row-id={r.id} {...lineProps}>
       <DragGrip name={r.name} onPointerDown={onGrip} />
       <button className="toggle icon small" aria-pressed={r.takesPart} aria-label={`${r.name} takes part`} title={r.takesPart ? 'Takes part' : 'Sits out'} onClick={() => onTakesPart(!r.takesPart)}>
-        {r.takesPart ? <UserCheck size={14} /> : <UserMinus size={14} />}
+        {r.takesPart ? <UserCheckIcon size={14} /> : <UserMinusIcon size={14} />}
       </button>
       {inGroup ? (
         <span className="setup-init-gap" />
@@ -309,13 +309,13 @@ function SetupRowItem({
       )}
       {r.kind === 'monster' && !inGroup ? (
         <button className="icon small" aria-label={`Reroll ${r.name}`} title={`Reroll: d20 ${signed(r.modifier ?? 0)}`} disabled={!r.takesPart} onClick={onReroll}>
-          <Dices size={14} />
+          <DiceFiveIcon size={14} />
         </button>
       ) : (
         <span className="setup-reroll-gap" />
       )}
       <span className="chip-face" style={colour ? { background: colour } : undefined}>
-        {r.kind === 'pc' ? <User size={14} /> : r.kind === 'lair' ? <Castle size={14} /> : null}
+        {r.kind === 'pc' ? <UserIcon size={14} /> : r.kind === 'lair' ? <CastleTurretIcon size={14} /> : null}
       </span>
       <span
         className="row-name"
@@ -326,7 +326,7 @@ function SetupRowItem({
       </span>
       {unseen && (
         <span className="muted small" title="Players cannot see it yet; it takes part unseen">
-          <EyeOff size={12} />
+          <EyeSlashIcon size={12} />
         </span>
       )}
     </li>
@@ -372,9 +372,9 @@ function SetupGroupHeader({
       <span className="setup-toggle-gap" />
       <InitiativeBox value={group.initiative} label={`Initiative of ${group.name}`} allowEmpty={false} onSet={onInitiative} onLeave={onLeave} onTab={onTab} />
       <button className="icon small" aria-label={`Reroll ${group.name}`} title="Reroll: d20 + the members’ average modifier, rounded up" onClick={onReroll}>
-        <Dices size={14} />
+        <DiceFiveIcon size={14} />
       </button>
-      <Group size={14} />
+      <SelectionAllIcon size={14} />
       <input
         className="group-name"
         value={name}
@@ -386,7 +386,7 @@ function SetupGroupHeader({
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps this initiative" onClick={onUngroup}>
-        <Ungroup size={12} /> Ungroup
+        <SelectionSlashIcon size={12} /> Ungroup
       </button>
       {collapsed && <span className="group-collapsed muted small">+{group.memberIds.length} members</span>}
     </li>
@@ -402,7 +402,7 @@ function AddPcRow({ onAdd }: { onAdd: (name: string) => Promise<boolean> }) {
   }
   return (
     <li className="setup-row setup-add-pc">
-      <UserPlus size={14} />
+      <UserPlusIcon size={14} />
       <input
         value={name}
         placeholder="PC name"
