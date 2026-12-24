@@ -10,6 +10,7 @@ import { FogLayer } from '../render/fog'
 import { paceFrames } from '../render/frames'
 import { dashSegments } from '../render/geometry'
 import { mapColour, setMapColours } from '../render/mapColours'
+import { MAP_FONT, mapFontsReady } from '../render/mapFonts'
 import { drawGrid } from '../render/grid'
 import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
@@ -81,12 +82,12 @@ export class MapView {
   private ruler = new RulerLayer()
   private pings = new PingLayer()
   private tableViewRectG = new Graphics()
-  private tableViewRectLabel = new Text({ text: 'Table View', style: { fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
+  private tableViewRectLabel = new Text({ text: 'Table View', style: { fontSize: 14, fontFamily: MAP_FONT, fontWeight: '600' } })
   private draft = new Graphics()
   /** Size label next to the cursor while dragging out an Effect Marker or a Rectangle. */
   private dragLabel = new Text({
     text: '',
-    style: { fill: 0xffffff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600', stroke: { color: 0x000000, width: 3 } },
+    style: { fill: 0xffffff, fontSize: 14, fontFamily: MAP_FONT, fontWeight: '600', stroke: { color: 0x000000, width: 3 } },
   })
 
   private model: DmViewModel | null = null
@@ -169,6 +170,7 @@ export class MapView {
   }
 
   async init() {
+    const fonts = mapFontsReady()
     await this.app.init({
       resizeTo: this.host,
       background: '#101216',
@@ -177,6 +179,7 @@ export class MapView {
       autoDensity: true,
       resolution: window.devicePixelRatio || 1,
     })
+    await fonts
     if (this.destroyed) {
       this.app.destroy(true)
       return

@@ -12,6 +12,7 @@ import { FogLayer } from '../render/fog'
 import { paceFrames } from '../render/frames'
 import { drawGrid } from '../render/grid'
 import { setMapColours } from '../render/mapColours'
+import { mapFontsReady } from '../render/mapFonts'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
@@ -40,6 +41,7 @@ async function start() {
   setMapColours(mapColours(currentTheme(api.initialAppearance)))
   const stage = document.getElementById('stage')!
   const app = new Application()
+  const fonts = mapFontsReady()
   await app.init({
     resizeTo: stage,
     background: '#000000',
@@ -49,6 +51,7 @@ async function start() {
     resolution: window.devicePixelRatio || 1,
   })
   paceFrames(app)
+  await fonts
   stage.appendChild(app.canvas)
 
   const world = new Container()

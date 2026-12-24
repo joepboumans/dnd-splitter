@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js'
 import { growthOf, grownMarker } from '../../../core/effectMarkers'
 import type { EffectMarkerView } from '../../../core/types'
+import { MAP_FONT } from './mapFonts'
 import { markerColour, markerTextureBand } from './markerTextures'
 import { drawPlacer } from './placer'
 
@@ -63,7 +64,7 @@ export function mapLabel(text: string, fontSize: number): Text {
   return new Text({
     text,
     anchor: 0.5,
-    style: { fill: 0xffffff, fontSize, fontFamily: 'system-ui, sans-serif', fontWeight: '600', stroke: { color: 0x000000, width: fontSize * 0.1875 } },
+    style: { fill: 0xffffff, fontSize, fontFamily: MAP_FONT, fontWeight: '600', stroke: { color: 0x000000, width: fontSize * 0.1875 } },
   })
 }
 

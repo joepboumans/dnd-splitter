@@ -52,8 +52,8 @@
   --font-heading: 'Space Grotesk', system-ui, sans-serif;
   /* Numbers, which line up in a column, and code in a Note. */
   --font-number: 'Space Mono', ui-monospace, monospace;
-  /* What stands on the Map keeps the font the Map is drawn in (#425). */
-  --font-map: system-ui, sans-serif;
+  /* What stands on the Map, as MAP_FONT in ../render/mapFonts.ts. */
+  --font-map: 'Space Grotesk', system-ui, sans-serif;
   --radius-chip: 4px; /* chips and rows */
   --radius-control: 4px; /* buttons and fields */
   --radius-card: 8px; /* menus and cards */

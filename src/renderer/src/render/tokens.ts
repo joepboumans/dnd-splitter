@@ -3,6 +3,7 @@ import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMa
 import type { FiveECondition } from '../../../core/conditions'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
 import { mapColour } from './mapColours'
+import { MAP_FONT, MAP_NUMBER_FONT } from './mapFonts'
 import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords } from './concentrationRing'
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
@@ -266,9 +267,11 @@ export class TokenLayer {
       const fontSize = Math.max(6, Math.min(r * (texture ? 0.55 : 0.8), r * 1.6 / Math.max(1, token.label.length * 0.6)))
       const text = new Text({
         text: token.label,
-        style: { fill: 0xffffff, fontSize, fontFamily: 'system-ui, sans-serif', fontWeight: '700', stroke: { color: 0x000000, width: fontSize * 0.18 } },
+        style: { fill: 0xffffff, fontSize, fontFamily: MAP_FONT, fontWeight: '700', stroke: { color: 0x000000, width: fontSize * 0.18 } },
       })
       text.anchor.set(0.5)
+      // Wide letters, as in WMWM, are drawn smaller so the label stays inside the Token's edge.
+      text.scale.set(Math.min(1, (r * 1.8) / text.width))
       const holder = new Container({ label: 'label' })
       holder.rotation = labelRotation
       text.position.set(0, texture ? r * 0.55 : 0)
@@ -415,7 +418,8 @@ function conditionIcon(c: TokenConditionMark, d: number, icons: IconSource): Con
     badge.addChild(new Graphics().circle(at, at, b).fill({ color: BADGE_FILL }).stroke({ color: BADGE_INK, width: Math.max(0.4, d * 0.04) }))
     const number = new Text({ text: String(c.turnsLeft), style: BADGE_STYLE })
     number.anchor.set(0.5)
-    number.scale.set((b * 1.45) / LETTER_PX)
+    // More digits are drawn smaller, to stay inside the badge.
+    number.scale.set(Math.min((b * 1.45) / LETTER_PX, (b * 1.6) / number.width))
     number.position.set(at, at + b * 0.05)
     badge.addChild(number)
     icon.addChild(badge)
@@ -425,8 +429,8 @@ function conditionIcon(c: TokenConditionMark, d: number, icons: IconSource): Con
 
 /** Letters are drawn at this size and scaled down, so they stay sharp when the Map is zoomed in. */
 const LETTER_PX = 32
-const LETTER_STYLE = new TextStyle({ fill: 0xffffff, fontSize: LETTER_PX, fontFamily: 'system-ui, sans-serif', fontWeight: '700' })
-const BADGE_STYLE = new TextStyle({ fill: BADGE_INK, fontSize: LETTER_PX, fontFamily: 'system-ui, sans-serif', fontWeight: '800' })
+const LETTER_STYLE = new TextStyle({ fill: 0xffffff, fontSize: LETTER_PX, fontFamily: MAP_FONT, fontWeight: '700' })
+const BADGE_STYLE = new TextStyle({ fill: BADGE_INK, fontSize: LETTER_PX, fontFamily: MAP_NUMBER_FONT, fontWeight: '700' })
 let measuredWidths: number[] | undefined
 /** Each letter's width at LETTER_PX, with a little spacing, measured once. */
 const letterWidths = () => (measuredWidths ??= [...CONCENTRATION_WORD].map((ch) => CanvasTextMetrics.measureText(ch, LETTER_STYLE).width + LETTER_PX * 0.08))

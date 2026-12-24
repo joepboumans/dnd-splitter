@@ -3,6 +3,7 @@ import { Container, Graphics, Text } from 'pixi.js'
 import { PING_MS } from '../../../core/ping'
 import type { Point } from '../../../core/types'
 import { mapColour } from './mapColours'
+import { MAP_FONT } from './mapFonts'
 import { pingRings } from './pingRings'
 
 /** A Ping players cannot see, on the DM View only. */
@@ -72,7 +73,7 @@ export class PingLayer {
 function caption(ping: DrawnPing, alpha: number, rotation: number): Text {
   const text = new Text({
     text: CAPTION,
-    style: { fontFamily: 'system-ui, sans-serif', fontWeight: '600', fontSize: Math.max(10, ping.radius * 0.6), fill: 0xffffff, stroke: { color: 0x000000, width: 3, alpha: 0.8 } },
+    style: { fontFamily: MAP_FONT, fontWeight: '600', fontSize: Math.max(10, ping.radius * 0.6), fill: 0xffffff, stroke: { color: 0x000000, width: 3, alpha: 0.8 } },
   })
   text.label = 'ping-caption'
   text.anchor.set(0.5, 0)
