@@ -1,15 +1,27 @@
 // The spells in one part of a PC's Combat options (#436): a line of small buttons for each level, and what the sheet says of
 // the one the DM opened under its line.
-import { useId } from 'react'
+import { useContext, useId, useMemo, type ReactNode } from 'react'
+import { areaEffectOfSpell, spellCatalogue } from '../../../core/areaEffects'
 import type { SheetSpell } from '../../../core/characterSheet'
 import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
+import { matchingSpell } from '../../../core/sheetSpellMatch'
 import { BLANK, ChargesLines, levelLabel, ordinal } from './characterSheetParts'
+import { LibrarySpellsContext, PlaceSheetSpellContext } from './placeEffect'
+import { PlaceButton } from './StatBlockView'
 
 const levelTitle = (level: number | null) => (level === null ? 'Spells of an unknown level' : level === 0 ? 'Cantrips' : `${ordinal(level)} level spells`)
 
 /** `open` is the open spell's place in this part, "<line>-<spell>": one sheet may give two spells the same name. */
-export function CombatSpells({ levels, open, onToggle }: { levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void }) {
+export function CombatSpells({ pcId, levels, open, onToggle }: { pcId: string; levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void }) {
   const detailsId = useId()
+  const librarySpells = useContext(LibrarySpellsContext)
+  const catalogue = useMemo(() => spellCatalogue(librarySpells), [librarySpells])
+  const placeSpell = useContext(PlaceSheetSpellContext)?.place
+  /** The Place button of a spell that is a Spell, cast by this PC. */
+  const placeButton = (sheetSpell: SpellOption, text?: string) => {
+    const spell = placeSpell && matchingSpell(sheetSpell, catalogue)
+    return spell && <PlaceButton effect={areaEffectOfSpell(spell)} how="It follows the mouse; turn a cone or line once it is placed." onPlace={() => placeSpell(spell, pcId)} text={text} />
+  }
   return levels.map(({ level, spells }, line) => {
     const opened = spells.find((_, i) => open === `${line}-${i}`)
     return (
@@ -18,12 +30,15 @@ export function CombatSpells({ levels, open, onToggle }: { levels: CombatOptions
         <ul>
           {spells.map((spell, i) => (
             <li key={i}>
-              <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(`${line}-${i}`)} />
+              <span className="co-spell">
+                <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(`${line}-${i}`)} />
+                {placeButton(spell)}
+              </span>
               <ChargesLines charges={spell.charges} />
             </li>
           ))}
         </ul>
-        {opened && <SpellDetails spell={opened} id={detailsId} />}
+        {opened && <SpellDetails spell={opened} id={detailsId} place={placeButton(opened, 'Place')} />}
       </div>
     )
   })
@@ -38,7 +53,7 @@ function SpellButton({ spell, open, detailsId, onToggle }: { spell: SpellOption;
 }
 
 /** In the sheet's words. */
-function SpellDetails({ spell, id }: { spell: SheetSpell; id: string }) {
+function SpellDetails({ spell, id, place }: { spell: SheetSpell; id: string; place: ReactNode }) {
   const lines: [string, string | null][] = [
     ['Casting time', spell.time],
     ['Range', spell.range],
@@ -47,7 +62,10 @@ function SpellDetails({ spell, id }: { spell: SheetSpell; id: string }) {
   ]
   return (
     <div id={id} className="co-spell-details" role="group" aria-label={spell.name}>
-      <strong>{spell.name}</strong>
+      <div className="co-spell-head">
+        <strong>{spell.name}</strong>
+        {place}
+      </div>
       <dl>
         {lines.map(([label, value]) => (
           <div key={label} className="sb-line">

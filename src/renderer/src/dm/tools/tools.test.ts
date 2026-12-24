@@ -4,7 +4,7 @@ import { effectMarkerView } from '../../../../core/effectMarkers'
 import type { StatBlock } from '../../../../core/library'
 import type { AreaView, Command, DmScreenModel, EffectMarkerView, MapPieceView, Point, RulerView, TokenView } from '../../../../core/types'
 import type { PlacingEffect } from '../placeEffect'
-import { emptySelection, selectRuler, type Selection } from '../selectTool'
+import { emptySelection, selectRuler, selectToken, type Selection } from '../selectTool'
 import type { MapViewCallbacks, Placing, PointerInput, ToolContext } from './context'
 import { createTool } from './index'
 import type { Tool } from './rail'
@@ -519,6 +519,15 @@ describe('Place Area', () => {
     expect(sent).toEqual([
       { type: 'showInProgressEffectMarker', inProgress: { marker: expect.objectContaining({ kind: 'cone', origin: { x: 125, y: 150 }, offGrid: true, rotation: 90 }) } },
     ])
+  })
+
+  it('puts a cone or line without a caster at the mouse', () => {
+    const line: AreaEffect = { ...breath, label: 'Lightning Bolt', kind: 'line', widthFt: 5 }
+    for (const effect of [breath, line]) {
+      const { tool, sent } = setUp('area', { model: withCaster(), selection: selectToken('token-1'), placingEffect: { effect, casterTokenId: null, casterPcId: 'pc-1' } })
+      tool.move(at(310, 290))
+      expect(sent).toEqual([{ type: 'showInProgressEffectMarker', inProgress: { marker: expect.objectContaining({ kind: effect.kind, origin: { x: 300, y: 300 }, rotation: 0 }) } }])
+    }
   })
 
   it('ignores the mouse once clicked, so no second placer shows and a double-click places one marker', async () => {

@@ -1,24 +1,27 @@
 // A PC's Combat options (#413) as the DM reads them: spell slots, then a part each for what its turn allows.
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { CharacterSheet } from '../../../core/characterSheet'
 import { combatOptions, type CombatOptions } from '../../../core/combatOptions'
 import { ChargesLines, ordinal, Section } from './characterSheetParts'
 import { CombatSpells } from './CombatSpells'
 import { usePopoverEscape } from './dialogs'
+import { PlaceSheetSpellContext } from './placeEffect'
 
 /** Nothing when the sheet gives the PC nothing to do in a fight. */
-export function CombatOptionsView({ pcName, sheet }: { pcName: string; sheet: CharacterSheet }) {
+export function CombatOptionsView({ pcId, pcName, sheet }: { pcId: string; pcName: string; sheet: CharacterSheet }) {
   const options = combatOptions(sheet)
   if (!options) return null
   // Keyed by the import, so another PC or a Re-import starts with no spell open.
-  return <Options key={`${pcName} ${sheet.importedAt}`} pcName={pcName} options={options} />
+  return <Options key={`${pcName} ${sheet.importedAt}`} pcId={pcId} pcName={pcName} options={options} />
 }
 
-function Options({ pcName, options }: { pcName: string; options: CombatOptions }) {
+function Options({ pcId, pcName, options }: { pcId: string; pcName: string; options: CombatOptions }) {
   const { slots, parts, needsReimport, untimedSpells } = options
   // One at a time, by its part and its place there.
   const [open, setOpen] = useState<{ title: string; place: string } | null>(null)
-  usePopoverEscape(() => setOpen(null), open !== null)
+  const placing = useContext(PlaceSheetSpellContext)?.placing ?? false
+  // While placing, Esc cancels that first and leaves the spell's details to read.
+  usePopoverEscape(() => setOpen(null), open !== null && !placing)
   return (
     <section className="stat-block combat-options" aria-label={`Combat options of ${pcName}`}>
       {needsReimport && (
@@ -53,6 +56,7 @@ function Options({ pcName, options }: { pcName: string; options: CombatOptions }
             </ul>
           )}
           <CombatSpells
+            pcId={pcId}
             levels={spells}
             open={open?.title === title ? open.place : null}
             onToggle={(place) => setOpen(open?.title === title && open.place === place ? null : { title, place })}

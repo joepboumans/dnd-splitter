@@ -4,7 +4,7 @@ import type { CombatantView, CombatView } from '../../../core/types'
 import { emptySelection, selectMarker, selectPc, selectToken } from './selectTool'
 import type { Spell } from '../../../core/library'
 import { afterEscape } from './escape'
-import { pickSpell, recentSpellCommand, spellCaster, spellSummary } from './spellSearch'
+import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, spellSummary, toolBeforePlacing } from './spellSearch'
 
 const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantView => ({
   id,
@@ -61,7 +61,7 @@ describe('the Spell search caster', () => {
 describe('placing a Spell from the Spell search', () => {
   it('remembers whichever tool was active when Place was pressed in the Library drawer', () => {
     const fireball = spellCatalogue().find((s) => s.name === 'Fireball')!
-    expect(pickSpell(fireball, null, 'select').spell).toEqual({ name: 'Fireball', returnTo: 'select' })
+    expect(pickSpell(fireball, null, 'select').returnTo).toBe('select')
     expect(afterEscape('area', pickSpell(fireball, 'token-mage', 'select'), selectToken('token-mage'))).toEqual({ tool: 'select', selection: selectToken('token-mage') })
   })
 
@@ -71,7 +71,8 @@ describe('placing a Spell from the Spell search', () => {
     expect(pickSpell(burningHands, 'token-mage', 'cone')).toEqual({
       effect: { label: 'Burning Hands', kind: 'cone', sizeFt: 15, colour: damageColour('fire'), damageType: 'fire', spellId: burningHands.id, durationRounds: null },
       casterTokenId: 'token-mage',
-      spell: { name: 'Burning Hands', returnTo: 'cone' },
+      returnTo: 'cone',
+      recentSpell: 'Burning Hands',
     })
   })
 
@@ -81,6 +82,30 @@ describe('placing a Spell from the Spell search', () => {
 
   it('records nothing for an area placed from a Stat Block', () => {
     expect(recentSpellCommand({ effect: areaEffectOfSpell(burningHands), casterTokenId: 'token-mage' })).toBeNull()
+  })
+})
+
+describe('placing a spell from a Character Sheet', () => {
+  const burningHands = spellCatalogue().find((s) => s.name === 'Burning Hands')!
+  const placing = pickSheetSpell(burningHands, 'pc-mira', 'fogBrush')
+
+  it('is cast by the PC, from no Token', () => {
+    expect(placing).toMatchObject({ effect: { label: 'Burning Hands', kind: 'cone', sizeFt: 15 }, casterTokenId: null, casterPcId: 'pc-mira' })
+  })
+
+  it('goes back to the tool used before on Esc, with the PC still selected', () => {
+    expect(afterEscape('area', placing, selectPc('pc-mira'))).toEqual({ tool: 'fogBrush', selection: selectPc('pc-mira') })
+  })
+
+  it('adds nothing to the Recent Spells', () => {
+    expect(recentSpellCommand(placing)).toBeNull()
+  })
+
+  it('goes back to the tool before the first when another is picked while placing', () => {
+    expect(toolBeforePlacing('sphere', null)).toBe('sphere')
+    expect(toolBeforePlacing('area', placing)).toBe('fogBrush')
+    // An area from a Stat Block goes back to Select.
+    expect(toolBeforePlacing('area', { effect: areaEffectOfSpell(burningHands), casterTokenId: 'token-mage' })).toBe('select')
   })
 })
 
