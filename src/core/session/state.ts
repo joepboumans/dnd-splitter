@@ -2,6 +2,7 @@
 import type { UploadedMarkerTextures } from '../markerTexture'
 import type { DamageType } from '../areaEffects'
 import type { CharacterSheet } from '../characterSheet'
+import type { SheetTracking } from '../sheetTracking'
 import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, NotePin, Point, Rotation, ShapeInput } from '../types'
 import type { Combat, Hp } from '../combat'
 import type { CreatureSize, StatBlock } from '../library'
@@ -120,6 +121,8 @@ export interface Pc {
   colour?: string
   /** Its imported Character Sheet (#277), for the DM only. */
   sheet?: CharacterSheet
+  /** What the DM tracks on that sheet (#413), for the DM only; unset when there is nothing. */
+  tracking?: SheetTracking
 }
 
 /** A lair action the DM typed for the place itself, kept in the Project like PCs. */

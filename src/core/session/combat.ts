@@ -1,5 +1,6 @@
 // Combat (ADR-0013, ADR-0034): Session hands these Commands here, with its context.
 import { characterName } from '../characterSheet'
+import { trackingAfterImport, withPrepared, type SheetTracking } from '../sheetTracking'
 import {
   activeCombatant,
   applyHpChange,
@@ -77,6 +78,7 @@ export type CombatCommand = Extract<
       | 'setFriendly'
       | 'setGroupFriendly'
       | 'importCharacterSheet'
+      | 'setSpellPrepared'
       | 'removePc'
       | 'setReactionUsed'
       | 'setLegendaryActionsUsed'
@@ -274,7 +276,14 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
     case 'importCharacterSheet': {
       const pc = command.pcId === null ? addPc(ctx, characterName(command.sheet), null) : pcById(ctx, command.pcId)
       pc.sheet = structuredClone(command.sheet)
+      setTracking(pc, trackingAfterImport(pc.tracking, pc.sheet.data))
       return command.pcId === null ? { createdId: pc.id } : {}
+    }
+    case 'setSpellPrepared': {
+      const pc = pcById(ctx, command.pcId)
+      if (!pc.sheet) throw new Error(`${pc.name} has no Character Sheet`)
+      setTracking(pc, withPrepared(pc.tracking, pc.sheet.data, command.spell, command.prepared))
+      return {}
     }
     case 'renamePc':
       pcById(ctx, command.pcId).name = pcName(command.name)
@@ -414,6 +423,12 @@ export function pcById(ctx: SessionContext, id: string): Pc {
   const pc = ctx.prep().pcs.find((p) => p.id === id)
   if (!pc) throw new Error(`No PC with id ${id}`)
   return pc
+}
+
+/** Sets what the DM tracks on a PC's Character Sheet (#413), or takes it off. */
+export function setTracking(pc: Pc, tracking: SheetTracking | undefined): void {
+  if (tracking) pc.tracking = tracking
+  else delete pc.tracking
 }
 
 /** A monster Combatant's Stat Block, through its Token. */
