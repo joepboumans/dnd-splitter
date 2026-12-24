@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 bfeba44
+status: verified: 2026-12-24 d44e42b
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -45,9 +45,9 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
 Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:175`, `:183`; `src/core/combatOptions.ts:50`, `:102`, `:109`,
-`:124`, `:129`, `:141`; `src/core/types.ts:155`;
+`:130`, `:135`, `:147`; `src/core/types.ts:155`;
 `src/core/session/combat.ts:274`, `:713`; `src/core/session/index.ts:593`; `src/main/characterSheetFiles.ts:14`, `:36`,
-`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:50`, `:82`, `:147`;
+`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:50`, `:82`, `:163`;
 `src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:498`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
 
 ## Connected to
