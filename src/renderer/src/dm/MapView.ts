@@ -12,7 +12,7 @@ import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
 import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
-import { setUploadedTextures } from '../render/markerTextures'
+import { setMarkerTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
@@ -579,7 +579,7 @@ export class MapView {
     if (!force && key === this.drawnMarkersKey) return
     this.drawnMarkersKey = key
     const pps = this.model.calibration.pixelsPerSquare
-    setUploadedTextures(this.model.markerTextures)
+    setMarkerTextures(this.model.markerTextures)
     this.markersUnsettled = drawMarkers(this.markers, markersAsDragged(this.model.effectMarkers, dragged, pps), pps, { animations: this.animations, selectedId: this.selection.markerId, dm: true })
   }
 

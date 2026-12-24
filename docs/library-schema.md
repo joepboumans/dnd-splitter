@@ -176,13 +176,27 @@ without a schema version change; other fields are kept when the app rewrites the
 
 ## Marker Textures
 
-`library.json` may hold a `markerTextures` map (#286): the DM's own Marker Texture for a damage type, in place of its
-built-in one or its plain line. A Spell may have one of its own in `texture`, which wins over its damage type's. A
-Library without either uses the built-in ones. For example:
+`library.json` may hold a `markerTextures` map (#286): the Marker Texture the DM chose for a damage type, in place of its
+default. A Spell may have one of its own in `texture`, which wins over its damage type's. The defaults are the built-in
+texture of the same name for fire, cold, lightning, acid, necrotic, radiant, poison and psychic, and a plain line for the
+other damage types. Each entry is either a built-in texture or an upload. For example:
 
 ```json
-"markerTextures": { "thunder": { "image": "marker-texture-5d1c22e0-48211", "frames": 8, "layout": "row" } }
+"markerTextures": {
+  "fire": { "builtIn": "fire", "colour": "#35c94a" },
+  "force": { "builtIn": "smoke" },
+  "thunder": { "image": "marker-texture-5d1c22e0-48211", "frames": 8, "layout": "row" }
+}
 ```
+
+A built-in texture (#451):
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `builtIn` | yes | `fire`, `cold`, `lightning`, `acid`, `necrotic`, `radiant`, `poison`, `psychic`, `darkness` or `smoke`. An entry with any other name is ignored. |
+| `colour` | no | `#rrggbb`, the colour it is repainted in; left out for its original colours. A wrong value is ignored, which leaves the original colours. |
+
+An upload, which has no colour:
 
 | Field | Required | Meaning |
 | --- | --- | --- |
@@ -193,8 +207,9 @@ Library without either uses the built-in ones. For example:
 The app keeps an uploaded PNG as it is. It refuses any other kind of file, one over 25 MB, wider or higher than 8192 px
 or over 16 megapixels. An entry that is not as above, or whose image is missing or does not divide evenly, is ignored.
 The app deletes an image it wrote to `marker-textures/` once no damage type or Spell names it. Exports leave textures
-out and say so. A Project carries a copy of those its Effect Markers use; opening one never adds them to the Library,
-and the Library's own win on this computer. These were added without a schema version change.
+out and say so. A Project carries those its Effect Markers use, uploads with a copy of their image; opening one never adds them to the Library,
+and the Library's own win on this computer. These were added without a schema version change; an app
+from before built-in entries ignores them.
 
 ## Editing in the app
 

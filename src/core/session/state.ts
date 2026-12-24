@@ -1,5 +1,5 @@
 // The Project state Session keeps, shared by its area files (ADR-0034).
-import type { UploadedMarkerTextures } from '../markerTexture'
+import type { ChosenMarkerTextures } from '../markerTexture'
 import type { DamageType } from '../areaEffects'
 import type { CharacterSheet } from '../characterSheet'
 import type { SheetTracking } from '../sheetTracking'
@@ -305,8 +305,8 @@ export interface SavedState {
   customConditions: CustomCondition[]
   /** The uploaded icon id replacing each 5e condition's built-in icon, for those on a Combatant (format 19). */
   fiveEIcons: Partial<Record<FiveECondition, string>>
-  /** The uploaded Marker Textures its Effect Markers use (format 26, #286). */
-  markerTextures: UploadedMarkerTextures
+  /** The Marker Textures the DM chose that its Effect Markers use: uploads (format 26, #286), built-in ones (format 28, #451). */
+  markerTextures: ChosenMarkerTextures
 }
 
 /** Sets an optional list, or unsets it when empty, so "none" is always stored the same way. */

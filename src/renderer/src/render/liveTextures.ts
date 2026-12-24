@@ -1,19 +1,26 @@
 // The built-in Marker Textures the graphics card draws live (#449). Each is drawn into a strip of outline that tiles
 // along it, once for every marker and preview that shows it at about the same size, so ten markers cost no more than one.
 import { CanvasSource, Texture } from 'pixi.js'
+import type { BuiltInMarkerTexture } from '../../../core/markerTexture'
 import { LIVE_LOOKS, PERIOD } from './liveLooks'
 
-/** A built-in Marker Texture that is drawn live. */
-export type LiveTexture = keyof typeof LIVE_LOOKS
+/** A built-in Marker Texture that is drawn live, repainted in `colour` (`#rrggbb`) if it has one. */
+export interface LiveTexture {
+  builtIn: keyof typeof LIVE_LOOKS
+  colour?: string
+}
 
-export const isLiveTexture = (name: string): name is LiveTexture => name in LIVE_LOOKS
+export const isLiveTexture = (texture: BuiltInMarkerTexture): texture is LiveTexture => texture.builtIn in LIVE_LOOKS
+
+/** A `#rrggbb` colour's red, green and blue, 0 to 1. */
+const rgbOf = (colour: string) => [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16) / 255)
 
 const FRAMES_PER_SECOND = 30
 /** After how many frames every texture starts again: 6 seconds. */
 const LOOP_FRAMES = 180
 
 /** How many times as long as it is high a tile of a live texture is. */
-export const liveAspect = (name: LiveTexture) => PERIOD / (1 - LIVE_LOOKS[name].start)
+export const liveAspect = ({ builtIn }: LiveTexture) => PERIOD / (1 - LIVE_LOOKS[builtIn].start)
 
 const MIN_HEIGHT = 16
 const MAX_HEIGHT = 512
@@ -28,16 +35,16 @@ interface Strip {
   frame: number
   usedAt: number
 }
-/** By name and height. */
+/** By name, colour and height. */
 const strips = new Map<string, Strip>()
 /** How long a strip nothing shows any more is kept, in ms. */
 const KEEP_MS = 2000
 
 /** A live texture's tile as it looks now, to be shown about `px` pixels high; drawn again only when its next frame is due. */
-export function liveStrip(name: LiveTexture, px: number): Strip {
+export function liveStrip(texture: LiveTexture, px: number): Strip {
   const now = performance.now()
   const height = stripHeight(px)
-  const key = `${name} ${height}`
+  const key = `${texture.builtIn} ${texture.colour ?? ''} ${height}`
   let strip = strips.get(key)
   if (!strip) {
     for (const [old, { texture, usedAt }] of strips) {
@@ -46,7 +53,7 @@ export function liveStrip(name: LiveTexture, px: number): Strip {
       strips.delete(old)
     }
     const canvas = document.createElement('canvas')
-    canvas.width = Math.round(height * liveAspect(name))
+    canvas.width = Math.round(height * liveAspect(texture))
     canvas.height = height
     strip = { canvas, texture: new Texture({ source: new CanvasSource({ resource: canvas, addressModeU: 'repeat' }) }), frame: -1, usedAt: now }
     strips.set(key, strip)
@@ -56,7 +63,7 @@ export function liveStrip(name: LiveTexture, px: number): Strip {
   if (frame !== strip.frame) {
     strip.frame = frame
     painter ??= makePainter()
-    painter?.paint(name, frame / LOOP_FRAMES, strip.canvas)
+    painter?.paint(texture, frame / LOOP_FRAMES, strip.canvas)
     strip.texture.source.update()
   }
   return strip
@@ -64,7 +71,7 @@ export function liveStrip(name: LiveTexture, px: number): Strip {
 
 /** Draws looks with a WebGL context of its own, so that the previews, outside Pixi, can use it too. */
 interface Painter {
-  paint(name: LiveTexture, time: number, to: HTMLCanvasElement): void
+  paint(texture: LiveTexture, time: number, to: HTMLCanvasElement): void
 }
 let painter: Painter | null = null
 
@@ -78,8 +85,8 @@ function makePainter(): Painter | null {
   if (!gl) return null
   // The next paint starts afresh.
   canvas.addEventListener('webglcontextlost', () => (painter = null))
-  const programs = new Map<LiveTexture, WebGLProgram>()
-  const program = (name: LiveTexture) => {
+  const programs = new Map<LiveTexture['builtIn'], WebGLProgram>()
+  const program = (name: LiveTexture['builtIn']) => {
     const known = programs.get(name)
     if (known) return known
     const made = gl.createProgram()
@@ -95,17 +102,21 @@ function makePainter(): Painter | null {
     return made
   }
   return {
-    paint(name, time, to) {
+    paint({ builtIn, colour }, time, to) {
       const { width, height } = to
       // It only grows: strips of several sizes take turns.
       if (canvas.width < width) canvas.width = width
       if (canvas.height < height) canvas.height = height
-      const used = program(name)
+      const used = program(builtIn)
       gl.useProgram(used)
       gl.viewport(0, 0, width, height)
       gl.uniform2f(gl.getUniformLocation(used, 'uSize'), width, height)
       gl.uniform1f(gl.getUniformLocation(used, 'uTime'), time)
-      gl.uniform1f(gl.getUniformLocation(used, 'uStart'), LIVE_LOOKS[name].start)
+      const { start, mid, white } = LIVE_LOOKS[builtIn]
+      gl.uniform1f(gl.getUniformLocation(used, 'uStart'), start)
+      gl.uniform1f(gl.getUniformLocation(used, 'uMid'), mid)
+      gl.uniform1f(gl.getUniformLocation(used, 'uWhite'), white)
+      gl.uniform3fv(gl.getUniformLocation(used, 'uColour'), colour ? rgbOf(colour) : [-1, -1, -1])
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       const context = to.getContext('2d')!
       context.clearRect(0, 0, width, height)

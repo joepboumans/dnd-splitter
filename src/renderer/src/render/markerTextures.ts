@@ -3,7 +3,7 @@
 import { CanvasSource, Mesh, MeshGeometry, Texture, type Renderer } from 'pixi.js'
 import type { DamageType } from '../../../core/areaEffects'
 import type { EffectMarkerView } from '../../../core/types'
-import { frameRects, textureOf, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTextures } from '../../../core/markerTexture'
+import { defaultTexture, frameRects, textureOf, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
 import { api } from '../api'
 import { isLiveTexture, liveAspect, liveStrip, type LiveTexture } from './liveTextures'
 import { liveBandSquares, markerBand, outwardBand, type Band } from './markerBand'
@@ -31,7 +31,8 @@ function brightness(x: number, y: number, frame: number): number {
   return edge * (0.55 + 0.45 * ((x * 7 + y * 13 + frame * 5) % 32 < 4 ? 1 : 0.4 + 0.2 * wave))
 }
 
-function standInFrame(frame: number): HTMLCanvasElement {
+function standInFrame(frame: number, repainted?: string): HTMLCanvasElement {
+  const colour = repainted ? [1, 3, 5].map((at) => parseInt(repainted.slice(at, at + 2), 16)) : COLOUR
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
   canvas.height = HEIGHT
@@ -41,17 +42,16 @@ function standInFrame(frame: number): HTMLCanvasElement {
     for (let x = 0; x < WIDTH; x++) {
       const v = brightness(x, y, frame)
       const heat = Math.max(0, v - 0.3)
-      image.data.set([...COLOUR.map((c, i) => c + (HOT[i] - c) * heat), v * 1.2 * 255], (y * WIDTH + x) * 4)
+      image.data.set([...colour.map((c, i) => c + (HOT[i] - c) * heat), v * 1.2 * 255], (y * WIDTH + x) * 4)
     }
   }
   context.putImageData(image, 0, 0)
   return canvas
 }
 
-/** A damage type's built-in Marker Texture: one drawn live, its frames, or null when it has none and gets a plain line. */
-export function builtInTexture(type: DamageType): LiveTexture | HTMLCanvasElement[] | null {
-  if (isLiveTexture(type)) return type
-  return type === 'cold' ? Array.from({ length: FRAMES }, (_, frame) => standInFrame(frame)) : null
+/** What draws a built-in Marker Texture: one drawn live, or its frames. */
+export function builtInTexture(texture: BuiltInMarkerTexture): LiveTexture | HTMLCanvasElement[] {
+  return isLiveTexture(texture) ? texture : Array.from({ length: FRAMES }, (_, frame) => standInFrame(frame, texture.colour))
 }
 
 /** Cuts an upload into its frames; rejects when the PNG cannot be read or does not divide evenly. */
@@ -71,7 +71,7 @@ export async function cutFrames({ png, frames, layout }: MarkerTextureUpload): P
 }
 
 /** The frames of an uploaded Marker Texture, its sheet read from the main process. */
-export async function uploadedFrames({ image, frames, layout }: MarkerTexture): Promise<HTMLCanvasElement[]> {
+export async function uploadedFrames({ image, frames, layout }: UploadedMarkerTexture): Promise<HTMLCanvasElement[]> {
   const response = await api.markerTexture(image)
   if (!response.ok) throw new Error(response.error)
   return cutFrames({ png: response.bytes, frames, layout })
@@ -81,16 +81,17 @@ const tiling = (canvas: HTMLCanvasElement) => new Texture({ source: new CanvasSo
 
 /** A Marker Texture's frames ready to draw, all of one size and each tiling along the outline. */
 type Frames = Texture[] | 'loading' | 'failed'
-const builtIn = new Map<DamageType, LiveTexture | Texture[] | null>()
+/** The frames of built-in ones that are not drawn live, by name and colour. */
+const builtInFrames = new Map<string, Texture[]>()
 /** By `keyOf` the upload. */
 const uploaded = new Map<string, Frames>()
-const keyOf = ({ image, frames, layout }: MarkerTexture) => `${image} ${frames} ${layout}`
-let uploads: MarkerTextures<MarkerTexture> = { spells: new Map(), damageTypes: new Map() }
+const keyOf = ({ image, frames, layout }: UploadedMarkerTexture) => `${image} ${frames} ${layout}`
+let chosen: MarkerTextures<MarkerTexture> = { spells: new Map(), damageTypes: new Map() }
 
-/** Sets the DM's uploads, from a screen's model, for the markers drawn after; frees the frames of those gone. */
-export function setUploadedTextures({ spells, damageTypes }: UploadedMarkerTextures) {
-  uploads = { spells: new Map(Object.entries(spells)), damageTypes: new Map(Object.entries(damageTypes) as [DamageType, MarkerTexture][]) }
-  const used = new Set([...uploads.spells.values(), ...uploads.damageTypes.values()].map(keyOf))
+/** Sets the Marker Textures the DM chose, from a screen's model, for the markers drawn after; frees the frames of the uploads gone. */
+export function setMarkerTextures({ spells, damageTypes }: ChosenMarkerTextures) {
+  chosen = { spells: new Map(Object.entries(spells)), damageTypes: new Map(Object.entries(damageTypes) as [DamageType, MarkerTexture][]) }
+  const used = new Set([...chosen.spells.values(), ...chosen.damageTypes.values()].flatMap((texture) => ('image' in texture ? [keyOf(texture)] : [])))
   for (const [key, frames] of uploaded) {
     if (used.has(key)) continue
     if (Array.isArray(frames)) for (const frame of frames) frame.destroy(true)
@@ -100,24 +101,21 @@ export function setUploadedTextures({ spells, damageTypes }: UploadedMarkerTextu
 
 /** The Marker Texture a marker's outline has: one drawn live, or its frames; null for a plain line. */
 function outlineOf(marker: EffectMarkerView): { live: LiveTexture } | { frames: Texture[] } | 'loading' | null {
-  const upload = textureOf(marker, uploads)
-  if (upload) {
-    const frames = framesOf(upload)
+  const texture = textureOf(marker, chosen) ?? (marker.damageType ? defaultTexture(marker.damageType) : null)
+  if (!texture) return null
+  if ('image' in texture) {
+    const frames = framesOf(texture)
     return frames === 'loading' ? frames : frames === 'failed' ? null : { frames }
   }
-  const type = marker.damageType
-  if (!type) return null
-  let own = builtIn.get(type)
-  if (own === undefined) {
-    const texture = builtInTexture(type)
-    own = Array.isArray(texture) ? texture.map(tiling) : texture
-    builtIn.set(type, own)
-  }
-  return own && (Array.isArray(own) ? { frames: own } : { live: own })
+  if (isLiveTexture(texture)) return { live: texture }
+  const key = `${texture.builtIn} ${texture.colour ?? ''}`
+  let frames = builtInFrames.get(key)
+  if (!frames) builtInFrames.set(key, (frames = (builtInTexture(texture) as HTMLCanvasElement[]).map(tiling)))
+  return { frames }
 }
 
 /** An upload's frames, read the first time a marker needs them. */
-function framesOf(upload: MarkerTexture): Frames {
+function framesOf(upload: UploadedMarkerTexture): Frames {
   const key = keyOf(upload)
   const known = uploaded.get(key)
   if (known) return known

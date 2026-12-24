@@ -43,7 +43,7 @@ import {
   playerCondition,
 } from '../conditions'
 import { isDamageType } from '../areaEffects'
-import type { MarkerTextureTarget, MarkerTextureUpload, TargetedMarkerTexture } from '../markerTexture'
+import type { MarkerTextureTarget, NewMarkerTexture, TargetedMarkerTexture } from '../markerTexture'
 import { SessionMarkerTextures } from './markerTextures'
 import { clampZoom, fitMapZoom, isTableScale, minTableZoom } from '../tableZoom'
 import { concentrationOf } from '../concentration'
@@ -760,11 +760,11 @@ export class Session {
   }
 
   /**
-   * Draws an uploaded sprite sheet as a damage type's or a Spell's Marker Texture (#286), on every marker that uses it, on
+   * Draws a built-in Marker Texture (#451) or an uploaded sprite sheet (#286) as a damage type's or a Spell's, on every marker that uses it, on
    * both screens; null goes back to the default. It is the Library's, as an icon set by `setConditionIcon` is.
    */
-  setMarkerTexture(target: MarkerTextureTarget, upload: MarkerTextureUpload | null) {
-    this.markerTextures.set(target, upload)
+  setMarkerTexture(target: MarkerTextureTarget, texture: NewMarkerTexture | null) {
+    this.markerTextures.set(target, texture)
   }
 
   /** The Library's Marker Textures, in place of any Library's used before; they win over the opened Project's. */
