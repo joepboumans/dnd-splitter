@@ -458,6 +458,7 @@ const LIVE_BAND = 0.8 * SQUARE
 /** Each built-in texture's own hue, wherever it shows. */
 const HUES = {
   fire: ([r, , b]: number[]) => r > b + 40,
+  cold: ([r, , b]: number[]) => b > r + 5,
   lightning: ([r, , b]: number[]) => b > r + 15,
   acid: ([r, g, b]: number[]) => g > r + 20 && g > b + 40,
   necrotic: ([, g, b]: number[]) => b > g + 5,
@@ -466,15 +467,15 @@ const HUES = {
   psychic: ([, g, b]: number[]) => b > g + 30,
 } as const
 
-test('the seven live Marker Textures each move in their own colour from the true boundary outward, on both screens, and loop without a jump', () =>
+test('the eight built-in Marker Textures each move in their own colour from the true boundary outward, on both screens, and loop without a jump', () =>
   withApp(async (app, dm) => {
     const { player, place, onBoth } = await arena(app, dm)
     const types = Object.keys(HUES) as (keyof typeof HUES)[]
     // Origins snap to half Squares.
     const spot = (i: number) => ({ x: 140 + (i % 4) * 280, y: 175 + Math.floor(i / 4) * 280 })
     for (const [i, damageType] of types.entries()) await place({ kind: 'sphere', origin: spot(i), sizeFt: 5, colour: '#9aa0a6', damageType, label: '' })
-    // Thunder has none: a plain line, to compare with.
-    await place({ kind: 'sphere', origin: spot(7), sizeFt: 5, colour: '#9aa0a6', damageType: 'thunder', label: '' })
+    // Thunder has none: a plain line, to compare with, in the gap between four of them.
+    await place({ kind: 'cube', origin: { x: 245, y: 315 }, sizeFt: 5, colour: '#9aa0a6', damageType: 'thunder', label: '' })
     await dm.waitForTimeout(1200)
     const at = async (ms: number, points: Point[]) => {
       await textureClock([dm, player], ms)
@@ -485,7 +486,7 @@ test('the seven live Marker Textures each move in their own colour from the true
     const band = types.map((_, i) => [0.15, 0.3, 0.45, 0.6].flatMap((d) => ring(spot(i), SQUARE + d * SQUARE, 48)))
     const inside = types.map((_, i) => ring(spot(i), SQUARE - 5))
     const past = types.map((_, i) => ring(spot(i), SQUARE + LIVE_BAND + 4))
-    const plain = ring(spot(7), SQUARE - 5)
+    const plain = ring({ x: 280, y: 315 }, 20)
     const parts = [...band, ...inside, ...past, plain]
     const first = await at(1000, parts.flat())
     if (shots) {
@@ -509,7 +510,8 @@ test('the seven live Marker Textures each move in their own colour from the true
     const [a, b, last, again, second] = [await moment(3000), await moment(3034), await moment(5967), await moment(6000), await moment(6034)]
     const later = await moment(3500)
     types.forEach((type, i) => {
-      expect(changed(a[i], later[i]), `${type} moves`).toBeGreaterThan(8)
+      // Cold's crystals stand still under what moves.
+      expect(changed(a[i], later[i]), `${type} moves`).toBeGreaterThan(type === 'cold' ? 2 : 8)
       if (type === 'lightning') return
       const step = Math.max(changed(a[i], b[i]), changed(again[i], second[i]))
       expect(step, `${type} flows`).toBeGreaterThan(0)
@@ -547,6 +549,61 @@ test("a live Marker Texture follows all four shapes from their true boundary, ro
     for (const screen of screens) {
       expect(drawn(near[screen]), `flames right from the boundary, corners included, ${screen}`).toBeGreaterThan(0.9)
       expect(drawn(past[screen]), `none past the band, nor in a spike at a corner, ${screen}`).toBe(0)
+    }
+  }))
+
+test('Cold is still crystals, light blue to white with navy between them, under moving light, on all four shapes and both screens', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const as = { colour: '#78c8ff', damageType: 'cold' as const, label: '' }
+    await place({ ...as, kind: 'sphere', origin: { x: 210, y: 175 }, sizeFt: 5 })
+    await place({ ...as, kind: 'cube', origin: { x: 420, y: 175 }, sizeFt: 10 })
+    await place({ ...as, kind: 'cone', origin: { x: 735, y: 175 }, sizeFt: 15 })
+    await place({ ...as, kind: 'line', origin: { x: 105, y: 490 }, sizeFt: 40, widthFt: 10 })
+    await dm.waitForTimeout(1200)
+    /** Points `d` px outside each shape, along its whole boundary but for the corners. */
+    const along = (count: number, at: (i: number) => Point) => Array.from({ length: count }, (_, i) => at(i))
+    const outside = (d: number) => [
+      ring({ x: 210, y: 175 }, SQUARE + d, 90),
+      [...along(30, (i) => ({ x: 422 + i * 4.6, y: 105 - d })), ...along(30, (i) => ({ x: 560 + d, y: 107 + i * 4.6 })), ...along(30, (i) => ({ x: 422 + i * 4.6, y: 245 + d }))],
+      along(60, (i) => ({ x: 945 + d, y: 75 + i * 3.4 })),
+      [...along(100, (i) => ({ x: 110 + i * 5.5, y: 420 - d })), ...along(100, (i) => ({ x: 110 + i * 5.5, y: 560 + d }))],
+    ]
+    const depths = [2, 10, 18, 26, 34, 47]
+    const parts = [...depths.map((d) => outside(d)), outside(LIVE_BAND - 1), outside(LIVE_BAND + 4)]
+    const at = async (ms: number) => {
+      await textureClock([dm, player], ms)
+      await dm.waitForTimeout(150)
+      const seen = await onBoth(parts.flat(2))
+      return { dm: split(seen.dm, parts.flat()), player: split(seen.player, parts.flat()) }
+    }
+    const [now, later] = [await at(1000), await at(3000)]
+    if (shots) {
+      await player.screenshot({ path: `${shots}/cold-player.png` })
+      await dm.screenshot({ path: `${shots}/cold-dm.png` })
+    }
+    const share = (pixels: number[][], is: (p: number[]) => boolean) => pixels.filter(is).length / pixels.length
+    for (const screen of screens) {
+      ;['sphere', 'cube', 'cone', 'line'].forEach((shape, i) => {
+        const of = (seen: number[][][], d: number) => seen[d * 4 + i]
+        const crystals = [1, 2, 3].flatMap((d) => of(now[screen], d))
+        const what = `${shape}, ${screen}`
+        expect(drawn(of(now[screen], 0)), `solid right from the boundary, ${what}`).toBeGreaterThan(0.95)
+        expect(drawn(crystals), `crystals stand close together, ${what}`).toBeGreaterThan(0.9)
+        expect(share(crystals, ([r, g, b]) => b > r + 5 || Math.min(r, g, b) > 200), `blue to white, ${what}`).toBeGreaterThan(0.95)
+        expect(share(crystals, ([, g, b]) => b > 150 && g > 110), `mostly light, ${what}`).toBeGreaterThan(0.35)
+        expect(share(crystals, ([r, g, b]) => Math.min(r, g, b) > 185), `some of it white, ${what}`).toBeGreaterThan(0.03)
+        expect(share(crystals, ([r, g, b]) => r < 45 && g < 90 && b < 140), `some navy, ${what}`).toBeGreaterThan(0.03)
+        // The tips end on their own, at all heights, rather than at the edge of the band.
+        expect(drawn(of(now[screen], 5)), `tips of all heights, ${what}`).toBeLessThan(0.7)
+        expect(drawn(of(now[screen], 5)), `tips of all heights, ${what}`).toBeGreaterThan(0.05)
+        expect(drawn(of(now[screen], 6)), `no tip cut off at the edge of the band, ${what}`).toBeLessThan(0.03)
+        expect(drawn(of(now[screen], 7)), `nothing past the band, ${what}`).toBe(0)
+        // Light moves over the crystals, which stay: most points hardly change, though something does.
+        const apartBy = crystals.map((p, j) => apart(p, [1, 2, 3].flatMap((d) => of(later[screen], d))[j]))
+        expect(apartBy.filter((d) => d < 45).length / apartBy.length, `the crystals stand still, ${what}`).toBeGreaterThan(0.8)
+        expect(apartBy.filter((d) => d > 6).length / apartBy.length, `light moves over them, ${what}`).toBeGreaterThan(0.2)
+      })
     }
   }))
 

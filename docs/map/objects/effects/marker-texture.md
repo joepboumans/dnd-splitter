@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 104aeb0
+status: verified: 2026-12-24 2031598
 title: Marker Texture
 entity: src/renderer/src/render/markerTextures.ts
 description: "The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded."
@@ -29,15 +29,19 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
   `SessionMarkerTextures`; both screens' models carry `markerTextures`, the Project file those its markers use.
 - The open Project follows a Library edit through `editLibrary`. Its own copy of a texture goes only when the DM switches
   a Spell from Own to From damage type, or presses Back to default.
-- Built in (`builtInTexture`): fire, lightning, acid, necrotic, radiant, poison and psychic are a `LiveTexture`; cold is
-  still a generated stand-in of 8 frames (#450); the other damage types have a plain line.
+- Built in (`builtInTexture`): fire, cold, lightning, acid, necrotic, radiant, poison and psychic are a
+  `LiveTexture`; the other damage types have a plain line.
 - Live: a shader per look in `LIVE_LOOKS`, repeating every `PERIOD` along and every 6 s. `liveStrip` draws one tile, at
   most 30 times a second and as high as it shows on screen, shared by every marker and preview at about that size.
-  Its `start` puts the look's solid inner edge on the true boundary.
-- Frames (uploads, cold): `Texture[]`, one per `FRAME_MS`. An upload is a plain line until it is read.
+  Its `start` puts the look's solid inner edge on the true boundary. Shaders compile in the background the first time a
+  look shows; until then its strip is empty.
+- Cold has a `still` (#450): its crystals and rime are drawn once per strip size, under the dimmest and the brightest
+  light; its `look` moves the light between the two and adds glints, mist and snow. Each crystal is fitted between the
+  boundary and the outer edge, so neither cuts one off.
+- Frames (uploads): `Texture[]`, one per `FRAME_MS`. An upload is a plain line until it is read.
 - Geometry, a whole number of tiles around: `outwardBand` for live ones, from the boundary outward and round at corners,
   `liveBandSquares` wide (0.8 Square; less on a marker under 10 ft across, 0.4 on a 5 ft line); `markerBand` for
-  frames, over the outline, `BAND_SQUARES` wide.
+  uploads, over the outline, `BAND_SQUARES` wide.
 - Both kinds advance in the mesh's `onRender`, so they pause with the window.
 - Growing in is separate and every marker does it: the Session gives a marker `placedAt` when it is placed, never saved
   or undone, and `drawMarkers` draws it at `growthOf` of its size (`grownMarker`).
@@ -47,8 +51,8 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
 Citations: `src/core/markerTexture.ts:14`, `:46`, `:67`, `:99`; `src/core/session/markerTextures.ts:24`;
 `src/core/session/index.ts:316`, `:320`, `:766`; `src/main/libraryStore.ts:76`, `:488`, `:496`, `:641`;
 `src/main/index.ts:541`, `:678`; `src/renderer/src/render/markerBand.ts:20`, `:70`, `:83`;
-`src/renderer/src/render/markerTextures.ts:12`, `:14`, `:52`, `:133`;
-`src/renderer/src/render/liveTextures.ts:37`; `src/renderer/src/render/liveLooks.ts:255`; `src/renderer/src/render/markers.ts:13`;
+`src/renderer/src/render/markerTextures.ts:12`, `:14`, `:20`, `:90`;
+`src/renderer/src/render/liveTextures.ts:37`; `src/renderer/src/render/liveLooks.ts:420`, `:430`; `src/renderer/src/render/markers.ts:13`;
 `src/core/effectMarkers.ts:33`, `:43`.
 
 ## Connected to
@@ -77,6 +81,6 @@ Citations: `src/core/markerTexture.ts:14`, `:46`, `:67`, `:99`; `src/core/sessio
 
 ## See
 
-- Specs: #285 and #286 (as built), #447 (live, wider built-in ones; #449 as built); follow-ups #287, #288.
+- Specs: #285 and #286 (as built), #447 (live, wider built-in ones; #449 and #450 as built); follow-ups #287, #288.
 - Decided in: wayfinder map #253, prototype #266 (branches `prototype/spell-animations`, `research/spell-animations`).
 - Word: `GLOSSARY.md`, Marker Texture.
