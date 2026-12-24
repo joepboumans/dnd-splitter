@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { effectMarkerView, grownMarker } from '../../../core/effectMarkers'
 import type { EffectKind } from '../../../core/types'
-import { textureOf } from '../../../core/markerTexture'
 import { liveBandSquares, markerBand, outwardBand } from './markerBand'
-
-describe('which Marker Texture an Effect Marker gets', () => {
-  const textures = { spells: new Map([['my-fireball', 'own']]), damageTypes: new Map([['fire' as const, 'flames']]) }
-
-  it("is its Spell's own, else its damage type's, else none", () => {
-    expect(textureOf({ spellId: 'my-fireball', damageType: 'fire' }, textures)).toBe('own')
-    expect(textureOf({ spellId: 'srd:fireball', damageType: 'fire' }, textures)).toBe('flames')
-    expect(textureOf({ damageType: 'fire' }, textures)).toBe('flames')
-    expect(textureOf({ damageType: 'thunder' }, textures)).toBeNull()
-    expect(textureOf({}, textures)).toBeNull()
-  })
-})
 
 describe('the band a Marker Texture is drawn on', () => {
   /** A 20 ft marker at (0, 0) pointing right, at 50 px per Square: 200 px. */

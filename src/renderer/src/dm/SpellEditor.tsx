@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
-import { defaultTexture, uploadFromDraft, type BuiltInMarkerTexture, type SheetDraft } from '../../../core/markerTexture'
+import { defaultTexture, isBuiltIn, isUpload, uploadFromDraft, type BuiltInMarkerTexture, type SheetDraft } from '../../../core/markerTexture'
 import { blankSpellDraft, draftFromSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -46,12 +46,12 @@ export function SpellEditor({
   const [draft, setDraft] = useState<SpellDraft>(() => (spell ? { ...draftFromSpell(spell), ...(builtIn ? { source: '' } : {}) } : blankSpellDraft()))
   const [started] = useState(draft)
   /** The upload it was saved with, which Own uses until `sheet` holds a new one (#286). */
-  const savedUpload = started.texture && 'image' in started.texture ? started.texture : null
+  const savedUpload = isUpload(started.texture) ? started.texture : null
   const startedChoice: TextureChoice = savedUpload ? 'own' : started.texture ? 'builtIn' : 'damageType'
   const [choice, setChoice] = useState(startedChoice)
   const [sheet, setSheet] = useState<SheetDraft | null>(null)
   /** Its built-in choice (#452), kept while the DM looks at another; null until they first choose Built-in. */
-  const [builtInTexture, setBuiltInTexture] = useState<BuiltInMarkerTexture | null>(started.texture && 'builtIn' in started.texture ? started.texture : null)
+  const [builtInTexture, setBuiltInTexture] = useState<BuiltInMarkerTexture | null>(isBuiltIn(started.texture) ? started.texture : null)
   /** A colour being picked, which only the preview shows until the picker closes. */
   const [trying, setTrying] = useState<BuiltInMarkerTexture | null>(null)
   const own = choice === 'own'

@@ -1,5 +1,5 @@
 import { capitalise } from '../../../core/library'
-import { BUILT_IN_TEXTURES, type BuiltInMarkerTexture, type BuiltInTexture, type MarkerTexture } from '../../../core/markerTexture'
+import { BUILT_IN_TEXTURES, isBuiltIn, type BuiltInMarkerTexture, type BuiltInTexture, type MarkerTexture } from '../../../core/markerTexture'
 import { ColourField } from './fields'
 
 /** About what colour each texture is, for its colour field until the DM picks another. Not Theme roles. */
@@ -38,7 +38,7 @@ export function BuiltInTextureFields({
   onInput: (texture: BuiltInMarkerTexture) => void
   onChange: (texture: BuiltInMarkerTexture | null) => void
 }) {
-  const builtIn = texture && 'builtIn' in texture ? texture : null
+  const builtIn = isBuiltIn(texture) ? texture : null
   const shown = builtIn && (builtIn.colour ?? ORIGINAL_COLOURS[builtIn.builtIn])
   return (
     <span className="built-in-texture">

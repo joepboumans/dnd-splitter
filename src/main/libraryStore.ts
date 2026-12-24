@@ -46,7 +46,7 @@ import {
 import { CONDITION_ICONS_DIR, conditionIconId, conditionIconTargets, type ConditionIconTarget, type CustomCondition } from '../core/conditions'
 import { isWebp } from '../core/imageInfo'
 import { libraryMarkerTextures, setDamageTypeTexture } from '../core/libraryMarkerTextures'
-import { checkMarkerTexture, MARKER_TEXTURES_DIR, type MarkerTexture, type MarkerTextureTarget, type MarkerTextureUpload, type NewMarkerTexture, sheetSize, storedMarkerTexture, type TargetedMarkerTexture } from '../core/markerTexture'
+import { checkMarkerTexture, isBuiltIn, isUpload, MARKER_TEXTURES_DIR, type MarkerTexture, type MarkerTextureTarget, type MarkerTextureUpload, type NewMarkerTexture, sheetSize, storedMarkerTexture, type TargetedMarkerTexture } from '../core/markerTexture'
 import type { DamageType } from '../core/areaEffects'
 import type { Session } from '../core/session'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
@@ -487,7 +487,7 @@ export class LibraryStore {
   /** Sets a damage type's Marker Texture, a built-in one (#451) or an upload (#286), or with null goes back to its default. */
   setMarkerTexture(damageType: DamageType, texture: NewMarkerTexture | null) {
     const json = setDamageTypeTexture(this.readJson(), damageType, texture && storedMarkerTexture(texture))
-    if (texture && 'png' in texture) this.writeMarkerTexture(texture)
+    if (isUpload(texture)) this.writeMarkerTexture(texture)
     this.writeJson(json)
     this.dropUnusedMarkerTextures()
   }
@@ -516,7 +516,7 @@ export class LibraryStore {
   }
 
   private readMarkerTexture(texture: MarkerTexture): NewMarkerTexture | null {
-    if ('builtIn' in texture) return texture
+    if (isBuiltIn(texture)) return texture
     const { image, frames, layout } = texture
     try {
       const upload = { png: new Uint8Array(readFileSync(this.markerTexturePath(image))), frames, layout }
@@ -537,7 +537,7 @@ export class LibraryStore {
 
   /** Deletes the uploads in `marker-textures/` that `library.json` no longer names; other files there are the DM's own. */
   private dropUnusedMarkerTextures() {
-    this.dropUnusedUploads(MARKER_TEXTURES_DIR, /^marker-texture-.*\.png$/, new Set(libraryMarkerTextures(this.readJson()).flatMap(({ texture }) => ('image' in texture ? [`${texture.image}.png`] : []))))
+    this.dropUnusedUploads(MARKER_TEXTURES_DIR, /^marker-texture-.*\.png$/, new Set(libraryMarkerTextures(this.readJson()).map(({ texture }) => texture).filter(isUpload).map(({ image }) => `${image}.png`)))
   }
 
   /** Writes an uploaded image, whose name is made from its content, unless it is there already. */

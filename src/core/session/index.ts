@@ -1,5 +1,6 @@
 import { activeCombatant, type Combat, healthDescription, type Hp } from '../combat'
-import { addEdgeSums, emptyEdgeSums, isBackdropColour, sumsColour } from '../backdrop'
+import { addEdgeSums, emptyEdgeSums, sumsColour } from '../backdrop'
+import { isHexColour } from '../colour'
 import { takingTurn } from '../movement'
 import type {
   AreaView,
@@ -1125,7 +1126,7 @@ export class Session {
         this.recentSpells = withRecentSpell(this.recentSpells, command.name)
         return {}
       case 'setBackdropColour':
-        if (!isBackdropColour(command.colour)) throw new Error('Backdrop colour must look like #rrggbb')
+        if (!isHexColour(command.colour)) throw new Error('Backdrop colour must look like #rrggbb')
         this.openMapState.backdrop = { colour: command.colour.toLowerCase(), custom: true }
         return {}
       case 'resetBackdropColour': {

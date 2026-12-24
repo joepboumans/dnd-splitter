@@ -26,6 +26,7 @@ import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
 import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, PlaceSheetSpellContext, type LibraryRefs, type PlaceEffect, type PlaceSheetSpell, type PlacingEffect } from './placeEffect'
+import { AnimationsContext } from './animations'
 import { afterEscape, escapeCloses } from './escape'
 import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, toolBeforePlacing } from './spellSearch'
 import { ContextPanel } from './panels/ContextPanel'
@@ -296,6 +297,7 @@ export function App() {
   const [model, setModel] = useState<DmViewModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const appearance = appearanceOf(status)
+  const animations = status?.animations ?? true
   useEffect(() => applyTheme(currentTheme(appearance)), [appearance])
   const [tool, setTool] = useState<Tool>('select')
   /** The Fog brush's radius in feet (ADR-0030), kept until the app restarts. */
@@ -627,7 +629,7 @@ export function App() {
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
   useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
-  useEffect(() => viewRef.current?.setAnimations(status?.animations ?? true), [status?.animations])
+  useEffect(() => viewRef.current?.setAnimations(animations), [animations])
   // Leaving the Place Area tool drops the picked area.
   useEffect(() => {
     if (tool !== 'area') setPlacingEffect(null)
@@ -1012,6 +1014,7 @@ export function App() {
       <LibrarySpellsContext.Provider value={librarySpells}>
       <PlaceSheetSpellContext.Provider value={placeSheetSpell}>
       <LibraryRefsContext.Provider value={libraryRefs}>
+      <AnimationsContext.Provider value={animations}>
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
           <button
@@ -1210,6 +1213,7 @@ export function App() {
         </div>
       </main>
       {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
+      </AnimationsContext.Provider>
       </LibraryRefsContext.Provider>
       </PlaceSheetSpellContext.Provider>
       </LibrarySpellsContext.Provider>

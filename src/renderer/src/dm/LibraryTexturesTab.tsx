@@ -2,7 +2,7 @@ import { RotateCcw } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { DAMAGE_TYPES, type DamageType } from '../../../core/areaEffects'
 import { capitalise } from '../../../core/library'
-import { defaultTexture, uploadFromDraft, type BuiltInMarkerTexture, type NewMarkerTexture, type SheetDraft } from '../../../core/markerTexture'
+import { defaultTexture, isUpload, uploadFromDraft, type BuiltInMarkerTexture, type NewMarkerTexture, type SheetDraft } from '../../../core/markerTexture'
 import type { DmViewModel } from '../../../core/types'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -56,7 +56,7 @@ export function LibraryTexturesTab({
           {DAMAGE_TYPES.map((type) => {
             const name = capitalise(type)
             const chosen = textures[type]
-            const upload = !!chosen && 'image' in chosen
+            const upload = isUpload(chosen)
             return (
               <Fragment key={type}>
                 <tr>

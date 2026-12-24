@@ -30,21 +30,39 @@ interface Strip {
 }
 /** By name, colour and height. */
 const strips = new Map<string, Strip>()
-/** How long a strip nothing shows any more is kept, in ms. */
+/** How long what nothing shows any more is kept, in ms. */
 const KEEP_MS = 2000
 
-/** A live texture's tile as it looks now, to be shown about `px` pixels high; drawn again only when its next frame is due. */
-export function liveStrip(texture: BuiltInMarkerTexture, px: number): Strip {
+/** Frees what was last used too long ago to keep. */
+function dropUnused<T extends { usedAt: number }>(kept: Map<string, T>, now: number, free: (unused: T) => void) {
+  for (const [key, one] of kept) {
+    if (now - one.usedAt < KEEP_MS) continue
+    free(one)
+    kept.delete(key)
+  }
+}
+
+/**
+ * Whether a live texture can be drawn: 'loading' while its shaders compile, which this starts, and 'failed' for good
+ * when they do not or there is no WebGL 2. Until 'ready' its strips are empty.
+ */
+export type LiveState = 'ready' | 'loading' | 'failed'
+export function liveState({ builtIn }: BuiltInMarkerTexture): LiveState {
+  if (painter === undefined) painter = makePainter()
+  return painter ? painter.state(builtIn) : 'failed'
+}
+
+/**
+ * A live texture's tile, to be shown about `px` pixels high, as it looks now, or in its first frame when `still`; drawn
+ * again only when its next frame is due.
+ */
+export function liveStrip(texture: BuiltInMarkerTexture, px: number, still = false): Strip {
   const now = performance.now()
   const height = stripHeight(px)
   const key = `${texture.builtIn} ${texture.colour ?? ''} ${height}`
   let strip = strips.get(key)
   if (!strip) {
-    for (const [old, { texture, usedAt }] of strips) {
-      if (now - usedAt < KEEP_MS) continue
-      texture.destroy(true)
-      strips.delete(old)
-    }
+    dropUnused(strips, now, ({ texture }) => texture.destroy(true))
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(height * liveAspect(texture))
     canvas.height = height
@@ -52,24 +70,25 @@ export function liveStrip(texture: BuiltInMarkerTexture, px: number): Strip {
     strips.set(key, strip)
   }
   strip.usedAt = now
-  const frame = Math.floor((now / 1000) * FRAMES_PER_SECOND) % LOOP_FRAMES
-  if (frame !== strip.frame) {
-    painter ??= makePainter()
-    // Not drawn yet while its shaders compile: tried again the next time it is shown.
-    if (painter?.paint(texture, frame / LOOP_FRAMES, strip.canvas)) {
-      strip.frame = frame
-      strip.texture.source.update()
-    }
+  const frame = still ? 0 : Math.floor((now / 1000) * FRAMES_PER_SECOND) % LOOP_FRAMES
+  // While its shaders compile it is tried again the next time it is shown.
+  if (frame !== strip.frame && liveState(texture) === 'ready') {
+    painter!.paint(texture, frame / LOOP_FRAMES, strip.canvas)
+    strip.frame = frame
+    strip.texture.source.update()
   }
   return strip
 }
 
 /** Draws looks with a WebGL context of its own, so that the previews, outside Pixi, can use it too. */
 interface Painter {
-  /** False, with nothing drawn, while the look's shaders are still compiling. */
-  paint(texture: BuiltInMarkerTexture, time: number, to: HTMLCanvasElement): boolean
+  /** Whether the look can be painted; starts compiling its shaders the first time. */
+  state(name: BuiltInTexture): LiveState
+  /** Only once the look is 'ready'. */
+  paint(texture: BuiltInMarkerTexture, time: number, to: HTMLCanvasElement): void
 }
-let painter: Painter | null = null
+/** Undefined until something needs it, null when there is no WebGL 2. */
+let painter: Painter | null | undefined
 
 const wholeStrip = /* glsl */ `#version 300 es
 void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }
@@ -80,22 +99,21 @@ function makePainter(): Painter | null {
   const gl = canvas.getContext('webgl2', { depth: false, antialias: false })
   if (!gl) return null
   // The next paint starts afresh.
-  canvas.addEventListener('webglcontextlost', () => (painter = null))
+  canvas.addEventListener('webglcontextlost', () => (painter = undefined))
   // Lets shaders compile in the background. Asking how one went before it is done would make both screens wait for it.
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   /** By fragment shader. */
-  const programs = new Map<string, { made: WebGLProgram; ready: boolean }>()
-  /** Null while it is compiling. */
-  const program = (name: BuiltInTexture, fragment: string, vertex = wholeStrip): WebGLProgram | null => {
+  const programs = new Map<string, { made: WebGLProgram; state: LiveState }>()
+  const program = (name: BuiltInTexture, fragment: string, vertex = wholeStrip) => {
     const known = programs.get(fragment)
     if (known) {
-      if (!known.ready && parallel && !gl.getProgramParameter(known.made, parallel.COMPLETION_STATUS_KHR)) return null
-      if (!known.ready && !gl.getProgramParameter(known.made, gl.LINK_STATUS)) {
+      if (known.state !== 'loading' || (parallel && !gl.getProgramParameter(known.made, parallel.COMPLETION_STATUS_KHR))) return known
+      known.state = gl.getProgramParameter(known.made, gl.LINK_STATUS) ? 'ready' : 'failed'
+      if (known.state === 'failed') {
         const logs = (gl.getAttachedShaders(known.made) ?? []).map((shader) => gl.getShaderInfoLog(shader))
         console.error(`Marker Texture ${name}: ${[gl.getProgramInfoLog(known.made), ...logs].join(' ')}`)
       }
-      known.ready = true
-      return known.made
+      return known
     }
     const made = gl.createProgram()
     for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
@@ -105,8 +123,14 @@ function makePainter(): Painter | null {
       gl.attachShader(made, shader)
     }
     gl.linkProgram(made)
-    programs.set(fragment, { made, ready: false })
-    return null
+    const compiling = { made, state: 'loading' as LiveState }
+    programs.set(fragment, compiling)
+    return compiling
+  }
+  const lookOf = (name: BuiltInTexture): { fragment: string; mid: number; white: number; still?: Still } => LIVE_LOOKS[name]
+  const programsOf = (name: BuiltInTexture) => {
+    const { fragment, still } = lookOf(name)
+    return { whole: program(name, fragment), still: still && program(name, still.fragment, still.vertex) }
   }
   /** Makes a program ready to draw a strip of this size. */
   const use = (used: WebGLProgram, name: BuiltInTexture, width: number, height: number) => {
@@ -126,11 +150,7 @@ function makePainter(): Painter | null {
       known.usedAt = now
       return known.textures
     }
-    for (const [old, { textures, usedAt }] of stills) {
-      if (now - usedAt < KEEP_MS) continue
-      for (const texture of textures) gl.deleteTexture(texture)
-      stills.delete(old)
-    }
+    dropUnused(stills, now, ({ textures }) => textures.forEach((texture) => gl.deleteTexture(texture)))
     const target = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, target)
     const textures = STILLS.map((_, i) => {
@@ -151,16 +171,19 @@ function makePainter(): Painter | null {
     return textures
   }
   return {
+    state(name) {
+      const states = Object.values(programsOf(name)).map((made) => made?.state ?? 'ready')
+      return states.find((state) => state === 'failed') ?? states.find((state) => state === 'loading') ?? 'ready'
+    },
     paint({ builtIn, colour }, time, to) {
       const { width, height } = to
-      const look: { fragment: string; still?: Still } = LIVE_LOOKS[builtIn]
-      const used = program(builtIn, look.fragment)
-      const usedStill = look.still && program(builtIn, look.still.fragment, look.still.vertex)
-      if (!used || usedStill === null) return false
+      const { mid, white, still: drawnOnce } = lookOf(builtIn)
+      const programs = programsOf(builtIn)
+      const used = programs.whole.made
       // It only grows: strips of several sizes take turns.
       if (canvas.width < width) canvas.width = width
       if (canvas.height < height) canvas.height = height
-      const textures = look.still && usedStill ? still(builtIn, usedStill, look.still.count, width, height) : []
+      const textures = drawnOnce && programs.still ? still(builtIn, programs.still.made, drawnOnce.count, width, height) : []
       use(used, builtIn, width, height)
       textures.forEach((texture, i) => {
         gl.activeTexture(gl.TEXTURE0 + i)
@@ -168,7 +191,6 @@ function makePainter(): Painter | null {
         gl.uniform1i(gl.getUniformLocation(used, STILLS[i]), i)
       })
       gl.uniform1f(gl.getUniformLocation(used, 'uTime'), time)
-      const { mid, white } = LIVE_LOOKS[builtIn]
       gl.uniform1f(gl.getUniformLocation(used, 'uMid'), mid)
       gl.uniform1f(gl.getUniformLocation(used, 'uWhite'), white)
       gl.uniform3fv(gl.getUniformLocation(used, 'uColour'), colour ? rgbOf(colour) : [-1, -1, -1])
@@ -176,7 +198,6 @@ function makePainter(): Painter | null {
       const context = to.getContext('2d')!
       context.clearRect(0, 0, width, height)
       context.drawImage(canvas, 0, canvas.height - height, width, height, 0, 0, width, height)
-      return true
     },
   }
 }

@@ -214,6 +214,17 @@ describe('uploaded Marker Textures (#286)', () => {
     expect(opened.markerTextureBytes(checkMarkerTexture(FIRE).image)).toEqual(FIRE.png)
   })
 
+  it("stay behind when the marker's Spell has a texture as it comes, which is drawn instead", () => {
+    const { session } = arena()
+    session.setMarkerTexture(fire, FIRE)
+    place(session, { ...breath, spellId: 'srd:darkness' })
+    const saved = session.save()
+    expect(textureFiles(saved)).toEqual([])
+    const opened = Session.load(saved)
+    opened.useLibraryMarkerTextures([])
+    expect(opened.dmModel().markerTextures).toEqual(none)
+  })
+
   it('go with the markers players still see of a deleted Map', () => {
     const { session } = arena()
     session.setMarkerTexture(fire, FIRE)

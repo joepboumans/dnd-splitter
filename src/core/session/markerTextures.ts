@@ -1,7 +1,7 @@
 // The Marker Textures the DM chose, uploads (#286) and built-in ones (#451), that a Session draws Effect Markers with, as it does Condition Icons (ADR-0032): the
 // Library's on this computer, which win, and the opened Project's own. Not undoable and never an Unsent Change.
 import { isDamageType, type DamageType } from '../areaEffects'
-import { readMarkerTexture, storedMarkerTexture, textureOf, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextureTarget, type NewMarkerTexture, type TargetedMarkerTexture } from '../markerTexture'
+import { isUpload, readMarkerTexture, storedMarkerTexture, textureOf, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextureTarget, type NewMarkerTexture, type TargetedMarkerTexture } from '../markerTexture'
 import type { EffectMarker } from './state'
 
 /** Textures by what they are for. */
@@ -30,7 +30,7 @@ export class SessionMarkerTextures {
   /** Gives the texture as it is stored, and holds an upload's image; throws when it is not usable. */
   private keep(texture: NewMarkerTexture): MarkerTexture {
     const stored = storedMarkerTexture(texture)
-    if ('png' in texture && 'image' in stored && !this.images.has(stored.image)) this.images.set(stored.image, new Uint8Array(texture.png))
+    if (isUpload(texture) && isUpload(stored) && !this.images.has(stored.image)) this.images.set(stored.image, new Uint8Array(texture.png))
     return stored
   }
 
@@ -78,10 +78,11 @@ export class SessionMarkerTextures {
     const used = new Textures()
     const images: Record<string, Uint8Array> = {}
     for (const { spellId, damageType } of markers) {
-      const texture = textureOf({ spellId, damageType }, all)
-      if (!texture) continue
-      used.set(spellId && all.spells.has(spellId) ? { spellId } : { damageType: damageType! }, texture)
-      if ('image' in texture) images[texture.image] = this.images.get(texture.image)!
+      const drawn = textureOf({ spellId, damageType }, all)
+      if (!drawn?.chosenFor) continue
+      const { texture, chosenFor } = drawn
+      used.set(chosenFor, texture)
+      if (isUpload(texture)) images[texture.image] = this.images.get(texture.image)!
     }
     return { textures: used.stored(), images }
   }
@@ -92,7 +93,7 @@ export class SessionMarkerTextures {
       const texture = readMarkerTexture(value)
       if (!texture) return
       try {
-        this.project.set(target, this.keep('image' in texture ? { png: images[texture.image], frames: texture.frames, layout: texture.layout } : texture))
+        this.project.set(target, this.keep(isUpload(texture) ? { png: images[texture.image], frames: texture.frames, layout: texture.layout } : texture))
       } catch {
         // Not a usable sprite sheet: the default is drawn.
       }
