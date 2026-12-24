@@ -46,16 +46,28 @@ export interface MarkerTextureUpload {
 /** A Marker Texture on its way into the Library or a Session. */
 export type NewMarkerTexture = BuiltInMarkerTexture | MarkerTextureUpload
 
+/**
+ * The Library's word that the DM put a damage type back to its default, or a Spell back to From damage type (#447), so
+ * that no Project brings an earlier choice back. Only the Library holds it: "never chosen" is no entry at all.
+ */
+export interface PutBackToDefault {
+  default: true
+}
+export const PUT_BACK: PutBackToDefault = { default: true }
+
+type AnyTexture = MarkerTexture | NewMarkerTexture | PutBackToDefault
 /** Whether this Marker Texture, stored or on its way in, is a built-in one. */
-export const isBuiltIn = <T extends MarkerTexture | NewMarkerTexture>(texture: T | null | undefined): texture is Extract<T, BuiltInMarkerTexture> => !!texture && 'builtIn' in texture
+export const isBuiltIn = <T extends AnyTexture>(texture: T | null | undefined): texture is Extract<T, BuiltInMarkerTexture> => !!texture && 'builtIn' in texture
 /** Whether it is an uploaded one. */
-export const isUpload = <T extends MarkerTexture | NewMarkerTexture>(texture: T | null | undefined): texture is Exclude<T, BuiltInMarkerTexture> => !!texture && !('builtIn' in texture)
+export const isUpload = <T extends AnyTexture>(texture: T | null | undefined): texture is Exclude<T, BuiltInMarkerTexture | PutBackToDefault> => !!texture && !('builtIn' in texture) && !('default' in texture)
+/** Whether it is no texture, but the default put back. */
+export const isPutBack = (value: unknown): value is PutBackToDefault => (value as Partial<PutBackToDefault> | null | undefined)?.default === true
 
 /** What a chosen Marker Texture is for: a damage type, in place of its default, or a Library Spell. */
 export type MarkerTextureTarget = { damageType: DamageType } | { spellId: string }
 
-/** A chosen Marker Texture with what it is for, as the Library gives them to a Session. */
-export type TargetedMarkerTexture = NewMarkerTexture & { target: MarkerTextureTarget }
+/** A chosen Marker Texture, or a default put back, with what it is for, as the Library gives them to a Session. */
+export type TargetedMarkerTexture = (NewMarkerTexture | PutBackToDefault) & { target: MarkerTextureTarget }
 
 /** The Marker Textures the DM chose, by what they are for. */
 export interface MarkerTextures {

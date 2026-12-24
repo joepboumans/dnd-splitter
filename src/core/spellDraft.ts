@@ -4,10 +4,12 @@
  */
 import type { AreaShape, DamageType } from './areaEffects'
 import { validateSpell, type Spell } from './library'
-import type { MarkerTexture } from './markerTexture'
+import type { MarkerTexture, PutBackToDefault } from './markerTexture'
 
 /** A Spell's own fields: everything but the id, which the Library gives it. */
 export type SpellFields = Omit<Spell, 'id'>
+/** As the editor saves it: `texture` may also say that the DM put it back to From damage type (#447). */
+export type EditedSpellFields = Omit<SpellFields, 'texture'> & { texture?: MarkerTexture | PutBackToDefault }
 
 export interface SpellDraft {
   name: string

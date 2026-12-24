@@ -25,7 +25,7 @@ Theme roles: they must not change with taste.
 - `themeFile` / `readThemeFile` for import and export; `usableAppearance` checks what settings hold.
 
 Citations: `src/shared/theme.ts:1`, `:7`, `:24`, `:31`, `:48`, `:93`, `:113`, `:139`; `src/main/index.ts:37`, `:560`;
-`src/renderer/src/dm/App.tsx:301`.
+`src/renderer/src/dm/App.tsx:308`.
 
 ## Connected to
 

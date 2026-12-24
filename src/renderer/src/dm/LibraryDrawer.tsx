@@ -254,7 +254,7 @@ export function LibraryDrawer({
         {library && !library.error && tab === 'conditions' && (
           <LibraryConditionsTab library={library} reveal={reveal?.kind === 'Condition' ? reveal : null} fiveEIcons={fiveEIcons} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />
         )}
-        {library && !library.error && tab === 'textures' && <LibraryTexturesTab textures={damageTypeTextures} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />}
+        {library && !library.error && tab === 'textures' && <LibraryTexturesTab textures={damageTypeTextures} keptUploads={library.keptUploads} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} onError={setError} />}
         {library && !library.error && tab === 'statBlocks' && (
           <>
             <input type="search" placeholder="Search by name or type" aria-label="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />

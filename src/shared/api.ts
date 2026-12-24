@@ -6,11 +6,11 @@ import type { SheetChange } from '../core/characterSheet'
 import type { ClashChoice, LibraryClash, LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { DamageType } from '../core/areaEffects'
-import type { MarkerTextureUpload, NewMarkerTexture } from '../core/markerTexture'
+import type { MarkerTextureUpload, NewMarkerTexture, PutBackToDefault, UploadedMarkerTexture } from '../core/markerTexture'
 import type { ConditionIconTarget, CustomCondition, FiveECondition } from '../core/conditions'
 import type { LairActions } from '../core/libraryLairActions'
 import type { StatBlockFields } from '../core/statBlockDraft'
-import type { SpellFields } from '../core/spellDraft'
+import type { EditedSpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { Command, CommandResult, DmViewModel, TableViewWindowModel } from '../core/types'
@@ -146,6 +146,8 @@ export interface LibraryView {
   customConditions: CustomCondition[]
   /** The DM's uploaded icons replacing built-in 5e Condition Icons, by condition (ADR-0032). */
   fiveEIcons: Partial<Record<FiveECondition, string>>
+  /** The uploaded Marker Textures kept for damage types that now have a built-in one or their default (#447). */
+  keptUploads: Partial<Record<DamageType, UploadedMarkerTexture>>
   /** The Library's own Lair Actions (ADR-0031), for the Lair of any Project. */
   lairActions: LairActions[]
   /** Lair Actions that were skipped, and why; `index` is the position in `lairActions` in library.json. */
@@ -190,9 +192,9 @@ export type LibraryCommand =
   | { type: 'duplicateStatBlock'; statBlockId: string }
   | { type: 'deleteStatBlock'; statBlockId: string }
   /** Adds one of the DM's own Spells (its fields, no id) to the Library (ADR-0022); a taken name is refused. `texture` is a new upload for its own Marker Texture (#286). */
-  | { type: 'createSpell'; spell: SpellFields; texture?: MarkerTextureUpload }
-  /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
-  | { type: 'updateSpell'; spellId: string; spell: SpellFields; texture?: MarkerTextureUpload }
+  | { type: 'createSpell'; spell: EditedSpellFields; texture?: MarkerTextureUpload }
+  /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. Leaving out a `texture` the Library had puts it back to From damage type. */
+  | { type: 'updateSpell'; spellId: string; spell: EditedSpellFields; texture?: MarkerTextureUpload }
   | { type: 'deleteSpell'; spellId: string }
   /** Adds Lair Actions (their name and actions, no id) to the Library (ADR-0031). */
   | { type: 'createLairActions'; lairActions: Omit<LairActions, 'id'> }
@@ -215,9 +217,12 @@ export type LibraryCommand =
   | { type: 'setConditionIcon'; target: ConditionIconTarget; webp: Uint8Array | null }
   /**
    * Sets a damage type's Marker Texture in the Library, a built-in one (#451) or a sprite sheet to store (#286), and draws
-   * it on both screens at once; null takes it off ("Back to default").
+   * it on both screens at once. A built-in one, or its default put back, keeps its upload; null, "Back to default", clears
+   * that too. Either default holds against the choice a Project carries (#447).
    */
-  | { type: 'setMarkerTexture'; damageType: DamageType; texture: NewMarkerTexture | null }
+  | { type: 'setMarkerTexture'; damageType: DamageType; texture: NewMarkerTexture | PutBackToDefault | null }
+  /** Goes back to the upload the Library keeps for a damage type (`LibraryView.keptUploads`, #447), on both screens at once. */
+  | { type: 'chooseKeptUpload'; damageType: DamageType }
 
 /** The Library edits that answer with the id of the Stat Block, Spell or Lair Actions they made or changed. */
 export type LibraryEditWithId = 'createStatBlock' | 'updateStatBlock' | 'duplicateStatBlock' | 'createSpell' | 'updateSpell' | 'createLairActions' | 'updateLairActions'

@@ -1,5 +1,5 @@
 import { capitalise } from '../../../core/library'
-import { BUILT_IN_TEXTURES, isBuiltIn, type BuiltInMarkerTexture, type BuiltInTexture, type MarkerTexture } from '../../../core/markerTexture'
+import { BUILT_IN_TEXTURES, isBuiltIn, isUpload, type BuiltInMarkerTexture, type BuiltInTexture, type MarkerTexture } from '../../../core/markerTexture'
 import { ColourField } from './fields'
 
 /** About what colour each texture is, for its colour field until the DM picks another. Not Theme roles. */
@@ -18,7 +18,8 @@ const ORIGINAL_COLOURS: Record<BuiltInTexture, string> = {
 
 /**
  * Chooses a built-in Marker Texture and its colour, for a damage type (#451) or a Spell (#452): the texture, any colour to repaint it in, and Original to take
- * that off. Another texture keeps the colour. An upload shows as such, with no colour. The preview is the caller's, as
+ * that off. Another texture keeps the colour. An upload shows as such, with no colour; one kept while a built-in one is
+ * chosen stays among the choices (#447). The preview is the caller's, as
  * is what a choice does.
  */
 export function BuiltInTextureFields({
@@ -27,6 +28,7 @@ export function BuiltInTextureFields({
   plain,
   onInput,
   onChange,
+  onKeptUpload,
 }: {
   /** What the texture is for, to name the controls. */
   of: string
@@ -37,6 +39,8 @@ export function BuiltInTextureFields({
   /** Every colour on the way while the colour picker is open, for the preview. */
   onInput: (texture: BuiltInMarkerTexture) => void
   onChange: (texture: BuiltInMarkerTexture | null) => void
+  /** Goes back to the upload kept for it; left out when there is none. */
+  onKeptUpload?: () => void
 }) {
   const builtIn = isBuiltIn(texture) ? texture : null
   const shown = builtIn && (builtIn.colour ?? ORIGINAL_COLOURS[builtIn.builtIn])
@@ -45,19 +49,18 @@ export function BuiltInTextureFields({
       <select
         aria-label={`Texture for ${of}`}
         value={builtIn?.builtIn ?? (texture ? 'upload' : 'plain')}
-        onChange={(e) => onChange(e.target.value === 'plain' ? null : { ...builtIn, builtIn: e.target.value as BuiltInTexture })}
+        onChange={(e) => {
+          if (e.target.value === 'upload') onKeptUpload?.()
+          else onChange(e.target.value === 'plain' ? null : { ...builtIn, builtIn: e.target.value as BuiltInTexture })
+        }}
       >
-        {texture && !builtIn && (
-          <option value="upload" disabled>
-            Your upload
-          </option>
-        )}
         {plain && <option value="plain">Plain line</option>}
         {BUILT_IN_TEXTURES.map((name) => (
           <option key={name} value={name}>
             {capitalise(name)}
           </option>
         ))}
+        {(isUpload(texture) || onKeptUpload) && <option value="upload">Your upload</option>}
       </select>
       {builtIn && shown && (
         <>

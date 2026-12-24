@@ -6,7 +6,7 @@
 import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect } from './areaEffects'
 import { isHexColour } from './colour'
 import { templateProblem } from './templatePlaceholders'
-import { readMarkerTexture, type MarkerTexture } from './markerTexture'
+import { isPutBack, PUT_BACK, readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
 import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
 import type { CustomCondition } from './conditions'
@@ -998,13 +998,14 @@ export function addSpell(json: string, fields: unknown): { json: string; id: str
   const ids = new Set(spells.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
   const id = freeId(typeof fields.name === 'string' ? idFromName(fields.name) : 'spell', ids)
   const checked = checkedSpell(spells, { ...fields, id })
-  spells.push({ ...checked, ...unknownSpellFields(fields) })
+  spells.push({ ...checked, ...(isPutBack(fields.texture) ? { texture: PUT_BACK } : {}), ...unknownSpellFields(fields) })
   return { json: serialise(root), id }
 }
 
 /**
  * Replaces a Spell with what the editor holds. Its id stays, a schema field the edit leaves out is removed, and
- * fields outside the schema are kept. Throws, writing nothing, when the edit is invalid or its name is taken.
+ * fields outside the schema are kept. A `texture` taken off, or put back by the edit, stays put back to From damage
+ * type (#447). Throws, writing nothing, when the edit is invalid or its name is taken.
  */
 export function updateSpell(json: string, id: string, edited: unknown): string {
   const root = editableRoot(json)
@@ -1012,7 +1013,9 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   const index = indexOfSpell(spells, id)
   if (!isRecord(edited)) throw new Error('Must be an object')
   const checked = checkedSpell(spells, { ...edited, id }, id)
-  spells[index] = { ...checked, ...unknownSpellFields(spells[index]) }
+  const old = (spells[index] as { texture?: unknown }).texture
+  const putBack = !checked.texture && (isPutBack(edited.texture) || isPutBack(old) || !!readMarkerTexture(old))
+  spells[index] = { ...checked, ...(putBack ? { texture: PUT_BACK } : {}), ...unknownSpellFields(spells[index]) }
   return serialise(root)
 }
 

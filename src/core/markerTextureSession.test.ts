@@ -279,6 +279,32 @@ describe('uploaded Marker Textures (#286)', () => {
     expect(opened.dmModel().markerTextures).toEqual(none)
   })
 
+  it('stay away when the DM put the default back in the Library, also with an older Project that carries them', () => {
+    const { session } = arena()
+    session.setMarkerTexture(mine, OWN)
+    session.setMarkerTexture(fire, { builtIn: 'smoke', colour: '#35c94a' })
+    place(session, fireball)
+    place(session, breath)
+    const older = session.save()
+
+    const putBack = [{ target: mine, default: true as const }, { target: fire, default: true as const }]
+    const opened = Session.load(older)
+    opened.useLibraryMarkerTextures(putBack)
+    expect(opened.dmModel().markerTextures).toEqual(none)
+    expect(opened.playerModel()!.markerTextures).toEqual(none)
+    // Saved again, it carries them no more.
+    expect(Session.load(opened.save()).dmModel().markerTextures).toEqual(none)
+    // Deleting the Spell does not bring its old one back on the markers it left.
+    opened.forgetSpell('my-fireball')
+    expect(opened.dmModel().markerTextures).toEqual(none)
+
+    // A Library that never had a choice still gets the Project's.
+    const elsewhere = Session.load(older)
+    elsewhere.useLibraryMarkerTextures(putBack)
+    elsewhere.useLibraryMarkerTextures([])
+    expect(elsewhere.dmModel().markerTextures).toEqual({ spells: { 'my-fireball': checkMarkerTexture(OWN) }, damageTypes: { fire: { builtIn: 'smoke', colour: '#35c94a' } } })
+  })
+
   it('stay on the markers of a Spell deleted from the Library', () => {
     const { session } = arena()
     session.setMarkerTexture(mine, OWN)

@@ -30,7 +30,7 @@ Origin dot, with mist from a shader shared by every placer, fixed to the Map and
   `Session.load` drops a PC that is no id, and players never get either),
   `spellId` and `damageType` (for its [Marker Texture](marker-texture.md); `Session.load` drops a `damageType` that
   is none). While `colour` is exactly the default, the texture's picked colour shows in its place (`shownColour`,
-  `src/core/markerTexture.ts:92`; `markerColour`, `src/renderer/src/render/markerTextures.ts:63`).
+  `src/core/markerTexture.ts:104`; `markerColour`, `src/renderer/src/render/markerTextures.ts:63`).
 - Commands in `applyMarkers`: `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` (on any Map),
   `showInProgressEffectMarker` (`undo: 'none'`; main sends only the player model for it).
 - Origins snap to half Squares (`snapToHalfSquare`); outline from `effectOutline`.
@@ -39,7 +39,7 @@ Origin dot, with mist from a shader shared by every placer, fixed to the Map and
 
 Citations: `src/core/session/state.ts:27`, `:166`, `:340`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
 `src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:115`; `src/core/session/index.ts:162`, `:396`, `:597`,
-`:1292`, `:1611`; `src/main/index.ts:386`; `src/renderer/src/render/markers.ts:13`;
+`:1297`, `:1616`; `src/main/index.ts:386`; `src/renderer/src/render/markers.ts:13`;
 `src/renderer/src/render/placer.ts:81`;
 `src/renderer/src/dm/tools/markerDrag.ts:26`; `src/renderer/src/player/transition.ts:76`.
 
