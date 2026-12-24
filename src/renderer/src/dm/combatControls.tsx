@@ -4,7 +4,7 @@ import { Eye, EyeOff, Handshake, User, X } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { DEFAULT_PC_COLOUR, type HealthDescription, parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
-import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView } from '../../../core/types'
+import type { CombatantView, CombatView, DmViewModel, LairActionView, LairView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { Features } from './StatBlockView'
 import { TextField } from './fields'
@@ -200,7 +200,7 @@ export function SavesLine({ saves }: { saves: Save[] }) {
 }
 
 /** The DM took the Lair out, yet the Project or an NPC in the Combat has lair actions for it. */
-export function lairCanBeAdded(model: DmScreenModel, combat: CombatView): boolean {
+export function lairCanBeAdded(model: DmViewModel, combat: CombatView): boolean {
   if (combat.combatants.some((c) => c.kind === 'lair')) return false
   return model.lairActions.length > 0 || model.tokens.some((t) => t.combatantId && t.statBlock.lairActions?.length)
 }

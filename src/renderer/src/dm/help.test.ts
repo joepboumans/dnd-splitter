@@ -6,7 +6,7 @@ describe('the help overlay’s tool list', () => {
   it('lists each rail tool by its shortcut, in rail order, with the Effect Marker tools as one M row', () => {
     expect(toolHelp().map((row) => [row.keys, row.action])).toEqual([
       ['S', 'Select (default)'],
-      ['V', 'Player Viewport'],
+      ['V', 'Table View'],
       ['W', 'Path'],
       ['P', 'Polygon'],
       ['B', 'Rectangle'],

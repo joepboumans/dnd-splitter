@@ -5,7 +5,7 @@ One card per noun, grouped by how an editor asks. Each cluster has a generated `
 | Cluster | Holds |
 |---|---|
 | [project](project/_index.md) | Project, Map, Map Piece, Grid, Session, Project file |
-| [screens](screens/_index.md) | DM Screen, Player Screen, Player Display, Viewport, Theme, Unsent Changes |
+| [screens](screens/_index.md) | DM View, Table View window, Table Display, Table View rectangle and Table Zoom, Theme, Unsent Changes |
 | [visibility](visibility/_index.md) | Area, Clearing, Fog, Backdrop |
 | [tokens](tokens/_index.md) | Token, Ping, Ruler |
 | [effects](effects/_index.md) | Effect Marker, Spell area |

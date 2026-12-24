@@ -1,16 +1,17 @@
 # DnD Splitter
 
-A two-screen battlemap for in-person D&D. The DM controls the Map on the **DM Screen**. A monitor laid flat on the
-table runs the **Player Screen**, which shows only the revealed Areas at **Table Scale**, one Square per inch, so
+A two-screen battlemap for in-person D&D. The DM controls the Map in the **DM View**. A monitor laid flat on the
+table runs the **Table View**, which shows only the revealed Areas at **Table Scale**, one Square per inch, so
 physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` for key decisions.
 
 ## Using it
 
-The DM Screen has three parts. The top bar holds File, Player Screen, undo and redo, Revert and
-Send. The tool rail sits on the left. The right panel shows the selection if there is one, otherwise the active tool's
-options, otherwise the lists of Areas and Effect Markers. Hover a rail icon to see its name, shortcut and how to use it.
-The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists every shortcut and mouse control; Esc,
-`?` again or a click outside closes it.
+The DM View has three parts. The tool rail on the left holds the tools, Combat Tracker, Library, Notes, Table View
+settings, File and Help. The Send box at the bottom right of the Map holds undo and redo, Revert and Send. The right
+panel shows the selection if there is one, otherwise the active tool's options, otherwise the lists of Areas and
+Effect Markers. Hover a rail icon to see its name, shortcut and how to use it. The **Help** button (? icon) at the
+bottom of the rail, or the `?` key, lists every shortcut and mouse control; Esc, `?` again or a click outside closes
+it.
 
 1. Open the **File** dialog (folder icon) and use **Import Map…** to load a PNG or JPG, or a Dungeondraft `.dd2vtt`
    file. The app reads the Grid Calibration from a `.dd2vtt` file. Then pick where to save the Project. The app
@@ -38,14 +39,13 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    Shift+drag brushes Fog back over these **Clearings**; it never fogs a revealed Area. **Fog everything** in the
    tool's panel removes them all. Clearings wait for Send like Reveal State.
    Both screens draw a **Fog Edge** along Areas and Clearings, always inside what is revealed. Each Map has its own:
-   **Fog Edge and Backdrop…** in the Player Screen dialog opens a menu over the Map to pick its style (Plain, Ragged,
+   **Fog Edge and Backdrop…** in the **Table View settings** opens a menu over the Map to pick its style (Plain, Ragged,
    Curling mist or Tendrils), softness, reach, speed and density, and the Backdrop colour. It waits for Send too.
-5. Move the Player Viewport with the **Player Viewport** tool (V) or the arrow keys. Rotate it in the Player Viewport
-   tool's options in the right panel. Set the Player Display's diagonal in inches or cm in the **Player Screen** dialog
-   (monitor icon). The default is 58 cm, about
-   23 inches. The app detects the Player Display's resolution in physical panel pixels, ignoring the OS display
-   scaling. Type another resolution to override it, or press **Use detected** to go back. When the Player Screen is
-   Windowed, the app uses the typed resolution. These settings apply at once.
+5. Move the Table View rectangle with the **Table View** tool (V) or the arrow keys. Rotate it in the Table View
+   tool's options in the right panel. Set the Table Display's diagonal in inches or cm in the **Table View settings**
+   (monitor icon). The default is 58 cm, about 23 inches. The app detects the Table Display's resolution in physical
+   panel pixels, ignoring the OS display scaling. Type another resolution to override it, or press **Use detected** to
+   go back. When the Table View window is Windowed, the app uses the typed resolution. These settings apply at once.
 6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools. M cycles through them. Drag from
    the Origin. The drag's length sets the size and its direction sets the rotation. Hold Shift to place the marker
    Off-Grid with free rotation. A click places a marker at the default size. To edit a marker, select it and use the
@@ -55,14 +55,14 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    - turn it with the ↺ and ↻ buttons or the degrees field in its box,
    - press Delete to remove it. Backspace also removes it, unless you are drawing a Polygon.
 
-   Effect Markers reach the Player Screen as you change them, without a Send, and fade in and out as they appear and
+   Effect Markers reach the Table View window as you change them, without a Send, and fade in and out as they appear and
    disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. While you aim a
    new marker, both screens show it as blue mist with a solid blue edge; its own colour comes once you place it. Turn on **Hidden
    from players** to prepare a marker out of sight.
 
    A placed marker grows in from its Origin; a line or cube stretches out from that side at full width. One from a spell or
    action that deals fire, cold, lightning, acid, necrotic or radiant damage has that as its moving outline.
-   **Animations** in the Player Screen dialog turns both off, and stills the blue mist, on both screens at once. To use your own outlines, open the Library's **Textures** tab and press **Upload…** on a
+   **Animations** in the Table View settings turns both off, and stills the blue mist, on both screens at once. To use your own outlines, open the Library's **Textures** tab and press **Upload…** on a
    damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for a still), type
    how many frames it has, check the preview and press **Save**; ↺ goes back to the default. A Spell can have its own:
    edit it and set **Texture** to **Own**. A Project carries the textures it uses to another computer.
@@ -71,25 +71,25 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    15 ft; every second diagonal Square counts 10 ft, and a started Square counts whole. Hold Shift to measure Off-Grid,
    in a straight line to 0.1 ft. Then you are back in Select: drag an end or the line to change the Ruler, and
    press Delete, Esc or its ✕ to remove it. There is one at a time, and it is never saved.
-8. In the Player Screen dialog, pick the Player Display or Windowed and press **Show Player Screen**. Then press
-   **Send** whenever players should see your changes. Apart from Effect Markers and the Ruler, the Player Screen changes only on
-   Send. It stays black until the first Send, and goes black again when you open a Project or import a Map. Effect
-   Markers come back once the next Map is shown. The button reads **Send N changes**, and the Areas list tags Areas
-   that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and leaves Effect
-   Markers as they are.
+8. In the Table View settings, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
+   table** whenever players should see your changes. Apart from Effect Markers and the Ruler, the Table View window
+   changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
+   Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes, and the Areas
+   list tags Areas that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and
+   leaves Effect Markers as they are.
 
-8. **Library** (book icon in the top bar, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
+9. **Library** (book icon in the tool rail, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
    laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button
    picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see
    [docs/library-schema.md](docs/library-schema.md)), then press **Reload**. An image given as a web URL is
    downloaded, shrunk to 512 px and stored as WebP in the folder's `images/`, so the Library works offline.
-9. During Combat, put a Condition on a Combatant with the **+** on its Combat Tracker row, or **+ Condition…** in its
-   detail window. The Conditions box lists Concentrating, the 15 5e conditions, your Custom Conditions and the
-   Combatant's Tags; type to filter it. Text that matches none is offered as a Tag (DM only) first, then as a new
-   Custom Condition, which the Library keeps with its optional description. Pick how long it lasts, then press
-   **Put on** or Enter. Choosing one already on takes it off; choosing Concentrating again replaces its mark.
-10. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
+10. During Combat, put a Condition on a Combatant with the **+** on its Combat Tracker row, or **+ Condition…** in its
+    detail window. The Conditions box lists Concentrating, the 15 5e conditions, your Custom Conditions and the
+    Combatant's Tags; type to filter it. Text that matches none is offered as a Tag (DM only) first, then as a new
+    Custom Condition, which the Library keeps with its optional description. Pick how long it lasts, then press
+    **Put on** or Enter. Choosing one already on takes it off; choosing Concentrating again replaces its mark.
+11. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
     sheet…** in its detail window, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
     PC joins it, with the cursor in its initiative box. Players never see any of it. The detail window then shows the PC's
     Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn, the Turn
@@ -120,17 +120,17 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
       and Re-import asks for the file. A sheet imported before the app read all of this says that a Re-import fills in the
       rest.
 
-**Enter** Sends, the same as the Send button, unless you are typing in a field or a dialog is open. While you draw a
-Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also does nothing
-mid-drag or between Grid calibration clicks. So after drawing, the first Enter finishes the Polygon and the second
-one Sends.
+**Enter** Sends, the same as the **Send to table** button, unless you are typing in a field or a dialog is open. While
+you draw a Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also
+does nothing mid-drag or between Grid calibration clicks. So after drawing, the first Enter finishes the Polygon and
+the second one Sends.
 
 Ctrl+Z and Ctrl+Shift+Z undo and redo prep edits and Revert. Undo never takes back a reveal.
 
-The Player Screen starts Hidden. Pick the Player Display in the Player Screen dialog. **Identify** flashes each
-monitor's number in its top-left corner to help you choose. The app remembers your choice. Show opens the Player
-Screen Fullscreen on the Player Display, or Windowed next to the DM Screen. Picking another Player Display while the
-Player Screen is shown moves it there. Escape on a Fullscreen Player Screen switches it to Windowed.
+The Table View window starts Hidden. Pick the Table Display in the Table View settings. **Identify** flashes each
+monitor's number in its top-left corner to help you choose. The app remembers your choice. **Show Table View** opens the
+window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
+is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed.
 
 ## Development
 
@@ -164,12 +164,12 @@ and publish it.
 Code layout:
 
 - `src/core/` is the Session core, written in plain TypeScript with no Electron, DOM or PixiJS. It takes commands,
-  produces the DM Screen and Player Screen models, and saves and loads `.dndsplit` files. Most behaviour tests live
+  produces the DM View and Table View models, and saves and loads `.dndsplit` files. Most behaviour tests live
   here.
-- `src/main/` is the Electron main process. It owns the Session, picks the Player Display, autosaves, and sends the
+- `src/main/` is the Electron main process. It owns the Session, picks the Table Display, autosaves, and sends the
   models to both windows over IPC.
 - `src/preload/` holds the `window.dndSplitter` bridge.
-- `src/renderer/` holds the DM Screen (React and PixiJS) and the display-only Player Screen (PixiJS).
+- `src/renderer/` holds the DM View (React and PixiJS) and the display-only Table View window (PixiJS).
 
 ### Display backend on Linux
 
@@ -178,7 +178,7 @@ is in `src/shared/electronDisplay.mjs`. Three places use it: `scripts/run-electr
 `npm run dev` and `npm start`, the smoke test, and the packaged AppImage.
 
 - Native Linux on a Wayland desktop, which is Ubuntu's default, runs through XWayland (`--ozone-platform=x11`).
-  Under Wayland an app can't choose its monitor, so the Player Screen couldn't go Fullscreen on the picked Player
+  Under Wayland an app can't choose its monitor, so the Table View window couldn't go Fullscreen on the picked Table
   Display (ADR 0007). The AppImage has no launcher, so it restarts itself once through XWayland. Pass
   `--ozone-platform=wayland` to the AppImage to stay on Wayland.
 - WSL stays on Wayland. See the next section.

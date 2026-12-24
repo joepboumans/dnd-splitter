@@ -1,5 +1,5 @@
 import { Eye, EyeOff } from 'lucide-react'
-import type { DmScreenModel, EffectMarkerView } from '../../../../core/types'
+import type { DmViewModel, EffectMarkerView } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { Panel } from '../Panel'
 import { selectAreas, type Selection, selectMarker } from '../selectTool'
@@ -16,7 +16,7 @@ function InverseTag() {
   )
 }
 
-export function AreasListPanel({ model, dispatch, setSelection }: { model: DmScreenModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
+export function AreasListPanel({ model, dispatch, setSelection }: { model: DmViewModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
   return (
     <Panel title={`Areas (${model.areas.filter((a) => a.revealed).length}/${model.areas.length} revealed)`} label="Areas">
       {model.areas.length === 0 && <p className="muted small">Draw an Area with the Polygon or Rectangle tool. New Areas start hidden.</p>}
@@ -61,7 +61,7 @@ function HiddenFromPlayersToggle({ marker, dispatch }: { marker: EffectMarkerVie
   )
 }
 
-export function EffectMarkersListPanel({ model, dispatch, setSelection }: { model: DmScreenModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
+export function EffectMarkersListPanel({ model, dispatch, setSelection }: { model: DmViewModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
   return (
     <Panel title={`Effect Markers (${model.effectMarkers.length})`} label="Effect Markers">
       {model.effectMarkers.length === 0 && <p className="muted small">Use the Sphere, Cone, Line or Cube tool (M) to place an Effect Marker.</p>}

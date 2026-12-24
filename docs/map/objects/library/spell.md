@@ -47,7 +47,7 @@ Citations: `src/core/library.ts:88`, `:957`, `:993`, `:1051`, `:1061`; `src/core
 
 | Surface | Role |
 |---|---|
-| DM Screen | Spell search, Spells tab, Spell editor |
+| DM View | Spell search, Spells tab, Spell editor |
 
 ## See
 

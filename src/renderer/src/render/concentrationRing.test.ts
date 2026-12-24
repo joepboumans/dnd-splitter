@@ -5,14 +5,14 @@ import { CONCENTRATION_WORD, markRings, ringWords } from './concentrationRing'
 const r = 35
 
 describe('markRings', () => {
-  it('puts the Concentration ring just outside the HP ring on the DM Screen', () => {
+  it('puts the Concentration ring just outside the HP ring on the DM View', () => {
     const rings = markRings(r, { hpRing: true, concentrating: true })
     // The HP ring's outer edge is at 41.16; a 1.68 gap, then the 9.1 band.
     expect(rings.concentration?.width).toBeCloseTo(9.1)
     expect(rings.concentration?.at).toBeCloseTo(47.39)
   })
 
-  it('puts the Concentration ring just outside the Token edge on the Player Screen', () => {
+  it('puts the Concentration ring just outside the Token edge on the Table View window', () => {
     const rings = markRings(r, { hpRing: false, concentrating: true })
     // The Token edge's outer side is at 36.4.
     expect(rings.concentration?.at).toBeCloseTo(42.63)

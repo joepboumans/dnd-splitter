@@ -33,7 +33,7 @@ describe('diagonal unit', () => {
   })
 })
 
-describe('where the Player Display resolution comes from', () => {
+describe('where the Table Display resolution comes from', () => {
   const detected = { widthPx: 3840, heightPx: 2160 }
   const typed = { widthPx: 1920, heightPx: 1080 }
 
@@ -42,7 +42,7 @@ describe('where the Player Display resolution comes from', () => {
     expect(resolutionSource(null, typed)).toBe('typed')
   })
 
-  it('says a resolution read from the Player Display is detected', () => {
+  it('says a resolution read from the Table Display is detected', () => {
     expect(resolutionSource(detected, null)).toBe('detected')
   })
 

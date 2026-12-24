@@ -16,7 +16,7 @@ describe('tool shortcuts', () => {
 
   it('letter shortcuts pick their tool, upper or lower case', () => {
     expect(toolForKey('s', 'cone')).toBe('select')
-    expect(toolForKey('V', 'select')).toBe('viewport')
+    expect(toolForKey('V', 'select')).toBe('tableViewRect')
     expect(toolForKey('p', 'select')).toBe('polygon')
     expect(toolForKey('b', 'select')).toBe('rectangle')
     expect(toolForKey('e', 'select')).toBe('corners')
@@ -44,7 +44,7 @@ describe('tool shortcuts', () => {
 describe('the rail', () => {
   it('holds only the tools for play: Map Pieces and Calibrate are on the Map tab menu', () => {
     expect(RAIL_GROUPS.map((group) => group.map((t) => t.name))).toEqual([
-      ['Select', 'Player Viewport', 'Path'],
+      ['Select', 'Table View', 'Path'],
       ['Polygon', 'Rectangle', 'Edit corners'],
       ['Fog'],
       ['Ping', 'Ruler'],

@@ -29,7 +29,7 @@ export function LibrarySpellsTab({
   library: LibraryView
   /** A Spell a Library reference opened (#327), selected; a new object each time. */
   reveal?: { id: string } | null
-  /** Held by the DM Screen so they last until the app restarts. */
+  /** Held by the DM View so they last until the app restarts. */
   filters: SpellFilters
   onFiltersChange: (filters: SpellFilters) => void
   /** The Project's Recent Spells, listed first while the search is empty. */

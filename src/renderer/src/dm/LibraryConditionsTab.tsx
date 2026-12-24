@@ -1,7 +1,7 @@
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { FIVE_E_CONDITIONS, fiveELabel, type ConditionIconTarget, type CustomCondition } from '../../../core/conditions'
-import type { DmScreenModel } from '../../../core/types'
+import type { DmViewModel } from '../../../core/types'
 import type { LibraryResponse, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { IconPreview } from './ConditionIconPreview'
@@ -25,7 +25,7 @@ export function LibraryConditionsTab({
   /** The Condition a Library reference opened (#327), selected and scrolled to; a new object each time. */
   reveal?: { id: string } | null
   /** The 5e conditions' replaced icons, by the Library or the open Project. */
-  fiveEIcons: DmScreenModel['fiveEIcons']
+  fiveEIcons: DmViewModel['fiveEIcons']
   onChanged: (library: LibraryView) => void
   onError: (error: string) => void
 }) {

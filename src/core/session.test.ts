@@ -1,11 +1,11 @@
 import { strFromU8, unzipSync, zipSync, strToU8 } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
-import type { EffectMarkerView, InProgressEffectMarker, PlayerScreenModel } from './types'
+import type { EffectMarkerView, InProgressEffectMarker, TableViewWindowModel } from './types'
 import { fakeDd2vtt, fakeJpeg, fakePng, format11Files } from './testing'
 
-/** Sends, then returns what the Player Screen shows. */
-function playerSees(session: Session): PlayerScreenModel {
+/** Sends, then returns what the Table View window shows. */
+function playerSees(session: Session): TableViewWindowModel {
   session.dispatch({ type: 'send' })
   return session.playerModel()!
 }
@@ -17,15 +17,15 @@ function sessionWithMap(width = 1400, height = 1400) {
 }
 
 describe('importing a Map', () => {
-  it('shows a PNG Map on the Player Screen at Table Scale for the default 58 cm 16:9 display', () => {
+  it('shows a PNG Map on the Table View window at Table Scale for the default 58 cm 16:9 display', () => {
     const player = playerSees(sessionWithMap(1400, 1000))
 
     expect(player.map).toMatchObject({ x: 0, y: 0, width: 1400, height: 1000 })
     expect(player.map!.pieces).toEqual([expect.objectContaining({ name: 'Crypt', mime: 'image/png', imageWidth: 1400, imageHeight: 1000, scale: 1 })])
     // 58 cm diagonal at 1920x1080 is ~96.5 px per inch, so ~19.9 x 11.2 Squares.
     expect(player.display.squarePx).toBeCloseTo(96.47, 1)
-    expect(player.viewport.squaresAcross).toBeCloseTo(19.9, 1)
-    expect(player.viewport.squaresDown).toBeCloseTo(11.2, 1)
+    expect(player.tableViewRect.squaresAcross).toBeCloseTo(19.9, 1)
+    expect(player.tableViewRect.squaresDown).toBeCloseTo(11.2, 1)
   })
 
   it('reads the size of a JPG Map', () => {
@@ -51,15 +51,15 @@ describe('Calibration', () => {
     expect(player.calibration).toEqual({ pixelsPerSquare: 256, offsetX: 0, offsetY: 0 })
   })
 
-  it('lets the DM set pixels per Square and offset by hand, and lines the Player Viewport up with the Grid', () => {
+  it('lets the DM set pixels per Square and offset by hand, and lines the Table View rectangle up with the Grid', () => {
     const session = sessionWithMap()
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 30, offsetY: 40 } })
 
     const player = playerSees(session)
     expect(player.calibration).toEqual({ pixelsPerSquare: 100, offsetX: 30, offsetY: 40 })
-    expect(player.viewport.mapRect.x).toBe(30)
-    expect(player.viewport.mapRect.y).toBe(40)
-    expect(player.viewport.mapRect.width).toBeCloseTo(1990, -1)
+    expect(player.tableViewRect.mapRect.x).toBe(30)
+    expect(player.tableViewRect.mapRect.y).toBe(40)
+    expect(player.tableViewRect.mapRect.width).toBeCloseTo(1990, -1)
     // One Square (100 Map px) becomes one inch (~96.5 display px).
     expect(player.display.scale).toBeCloseTo(0.9647, 3)
   })
@@ -214,7 +214,7 @@ describe('Areas and Fog', () => {
     expect(area.polygons).toHaveLength(2)
   })
 
-  it('does not leak Area names to the Player Screen', () => {
+  it('does not leak Area names to the Table View window', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'addArea', name: 'Secret vault', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 100, y: 100 } }] })
 
@@ -406,7 +406,7 @@ describe('Effect Markers', () => {
     expect(session.dmModel().effectMarkers[0].colour).toMatch(/^#[0-9a-f]{6}$/i)
   })
 
-  it('keeps an Effect Marker hidden from players on the DM Screen only', () => {
+  it('keeps an Effect Marker hidden from players on the DM View only', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Trap', hiddenFromPlayers: true } })
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20, label: 'Fireball' } })
@@ -444,37 +444,37 @@ describe('Effect Markers', () => {
   })
 })
 
-describe('Player Viewport and Table Scale', () => {
-  it('snaps the Player Viewport to whole Squares when dragged', () => {
+describe('Table View rectangle and Table Scale', () => {
+  it('snaps the Table View rectangle to whole Squares when dragged', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 1040, y: 960 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 1040, y: 960 } })
 
-    const { viewport } = playerSees(session)
-    expect(viewport.square).toEqual({ col: 10, row: 10 })
-    expect(viewport.mapRect).toMatchObject({ x: 1000, y: 1000 })
+    const { tableViewRect } = playerSees(session)
+    expect(tableViewRect.square).toEqual({ col: 10, row: 10 })
+    expect(tableViewRect.mapRect).toMatchObject({ x: 1000, y: 1000 })
   })
 
-  it('swaps the Map extent shown when the Player Viewport is rotated by 90°', () => {
+  it('swaps the Map extent shown when the Table View rectangle is rotated by 90°', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
+    session.dispatch({ type: 'rotateTableViewRect', rotation: 90 })
 
-    const { viewport } = playerSees(session)
-    expect(viewport.rotation).toBe(90)
-    expect(viewport.squaresAcross).toBeCloseTo(11.2, 1)
-    expect(viewport.squaresDown).toBeCloseTo(19.9, 1)
-    expect(viewport.mapRect.width).toBeCloseTo(1120, -1)
+    const { tableViewRect } = playerSees(session)
+    expect(tableViewRect.rotation).toBe(90)
+    expect(tableViewRect.squaresAcross).toBeCloseTo(11.2, 1)
+    expect(tableViewRect.squaresDown).toBeCloseTo(19.9, 1)
+    expect(tableViewRect.mapRect.width).toBeCloseTo(1120, -1)
   })
 
-  it('keeps the Player Viewport centred when rotated', () => {
+  it('keeps the Table View rectangle centred when rotated', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 1000, y: 1000 } })
-    const before = playerSees(session).viewport.mapRect
-    session.dispatch({ type: 'rotatePlayerViewport', rotation: 270 })
-    const after = playerSees(session).viewport.mapRect
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 1000, y: 1000 } })
+    const before = playerSees(session).tableViewRect.mapRect
+    session.dispatch({ type: 'rotateTableViewRect', rotation: 270 })
+    const after = playerSees(session).tableViewRect.mapRect
 
     expect(after.x + after.width / 2).toBeCloseTo(before.x + before.width / 2, -2)
     expect(after.y + after.height / 2).toBeCloseTo(before.y + before.height / 2, -2)
-    expect(Number.isInteger(playerSees(session).viewport.square.col)).toBe(true)
+    expect(Number.isInteger(playerSees(session).tableViewRect.square.col)).toBe(true)
   })
 
   it('recomputes Table Scale when the DM enters a different diagonal', () => {
@@ -482,15 +482,15 @@ describe('Player Viewport and Table Scale', () => {
     session.dispatch({ type: 'setDisplay', diagonalCm: 81.28 }) // a 32" monitor
 
     expect(playerSees(session).display.squarePx).toBeCloseTo(68.84, 1)
-    expect(playerSees(session).viewport.squaresAcross).toBeCloseTo(27.9, 1)
+    expect(playerSees(session).tableViewRect.squaresAcross).toBeCloseTo(27.9, 1)
   })
 
-  it('keeps one Square per inch on a higher-resolution Player Display', () => {
+  it('keeps one Square per inch on a higher-resolution Table Display', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'setDisplay', widthPx: 3840, heightPx: 2160 })
 
     expect(playerSees(session).display.squarePx).toBeCloseTo(192.9, 1)
-    expect(playerSees(session).viewport.squaresAcross).toBeCloseTo(19.9, 1)
+    expect(playerSees(session).tableViewRect.squaresAcross).toBeCloseTo(19.9, 1)
   })
 
   it('rejects a non-positive diagonal', () => {
@@ -500,7 +500,7 @@ describe('Player Viewport and Table Scale', () => {
 })
 
 describe('Grid overlay', () => {
-  it('is on for the DM Screen and off for the Player Screen by default, and toggles separately', () => {
+  it('is on for the DM View and off for the Table View window by default, and toggles separately', () => {
     const session = sessionWith100pxGrid()
     expect(session.dmModel().gridOverlay).toEqual({ dm: true, player: false })
     expect(playerSees(session).gridOverlay).toBe(false)
@@ -570,15 +570,15 @@ describe('undo and redo', () => {
     expect(playerSees(session).areas).toEqual([expect.objectContaining({ id: areaId, fogged: false })])
   })
 
-  it('leaves the Player Viewport, display and Grid overlays out of undo', () => {
+  it('leaves the Table View rectangle, display and Grid overlays out of undo', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'addArea', name: 'Room', shapes: [room(0)] })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 500, y: 500 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 500, y: 500 } })
     session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
 
     session.dispatch({ type: 'undo' })
     expect(session.dmModel().areas).toEqual([])
-    expect(playerSees(session).viewport.square).toEqual({ col: 5, row: 5 })
+    expect(playerSees(session).tableViewRect.square).toEqual({ col: 5, row: 5 })
     expect(playerSees(session).gridOverlay).toBe(true)
   })
 
@@ -658,7 +658,7 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
 
     show(session, { marker: { kind: 'sphere', origin: { x: 200, y: 200 }, sizeFt: 20 } })
 
-    // Sent: 100 px per 5 ft Square, so 20 ft is 400 px, although the DM Screen now uses 50 px Squares.
+    // Sent: 100 px per 5 ft Square, so 20 ft is 400 px, although the DM View now uses 50 px Squares.
     expect(playersSee(session)[0]).toMatchObject({ sizeFt: 20, radiusPx: 400 })
   })
 
@@ -673,7 +673,7 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
     expect(playersSee(session)).toEqual([])
   })
 
-  it('puts the Player Screen back as it was before the drag when the drag ends without committing', () => {
+  it('puts the Table View window back as it was before the drag when the drag ends without committing', () => {
     const session = sentSession()
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
     const before = session.playerModel()
@@ -709,7 +709,7 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
     expect(playersSee(session)).toEqual([expect.objectContaining({ sizeFt: 15 })])
   })
 
-  it('stops showing the in-progress Effect Marker after Undo or Redo, and once the Player Screen goes black', () => {
+  it('stops showing the in-progress Effect Marker after Undo or Redo, and once the Table View window goes black', () => {
     const session = sentSession()
     const markerId = session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } }).createdId!
 
@@ -719,7 +719,7 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
     expect(playersSee(session)[0].origin).toEqual({ x: 0, y: 0 })
 
     show(session, { marker: { kind: 'cube', origin: { x: 500, y: 500 }, sizeFt: 10 } })
-    session.dispatch({ type: 'blackOutPlayerScreen' })
+    session.dispatch({ type: 'blackOutTableViewWindow' })
     session.dispatch({ type: 'send' })
     expect(playersSee(session)).toHaveLength(1)
   })
@@ -749,8 +749,8 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
     expect(() => session.dispatch({ type: 'updateEffectMarker', markerId, changes: { sizeFt: 0 } })).toThrow(/positive/)
     expect(() => session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: -1 } })).toThrow(/positive/)
 
-    // A command that throws leaves the Project unchanged, the in-progress Effect Marker included, so the Player
-    // Screen (which is not updated after a refused command) still matches the Session.
+    // A command that throws leaves the Project unchanged, the in-progress Effect Marker included, so the Table
+    // View window (which is not updated after a refused command) still matches the Session.
     expect(session.playerModel()).toEqual(during)
     expect(session.save()).toEqual(savedDuring)
     show(session, null)
@@ -782,7 +782,7 @@ describe('dragging an Effect Marker shows players the in-progress Effect Marker'
     expect(playersSee(session)).toEqual([expect.objectContaining({ sizeFt: 10 })])
   })
 
-  it('keeps the Player Screen black while nothing has been Sent', () => {
+  it('keeps the Table View window black while nothing has been Sent', () => {
     const session = sessionWith100pxGrid()
 
     show(session, { marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
@@ -800,8 +800,8 @@ describe('saving and loading a .dndsplit Project', () => {
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 512, y: 256 }, sizeFt: 30, rotation: 45, colour: '#3366ff', label: 'Breath' } })
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 256, y: 256 }, sizeFt: 10, hiddenFromPlayers: true } })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 512, y: 256 } })
-    session.dispatch({ type: 'rotatePlayerViewport', rotation: 180 })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 512, y: 256 } })
+    session.dispatch({ type: 'rotateTableViewRect', rotation: 180 })
     session.dispatch({ type: 'setDisplay', diagonalCm: 70 })
     session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
     return { session, hall }
@@ -867,14 +867,14 @@ describe('saving and loading a .dndsplit Project', () => {
     session.dispatch({ type: 'send' })
     const sent = session.playerModel()
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: false })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 0, y: 0 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 0, y: 0 } })
     session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: false })
 
     const loaded = Session.load(session.save())
 
     expect(loaded.playerModel()).toEqual(reopened(sent))
     expect(loaded.dmModel().unsent).toEqual(session.dmModel().unsent)
-    expect(loaded.dmModel().unsent).toMatchObject({ count: 3, areaIds: [hall], playerViewport: true, gridOverlay: true })
+    expect(loaded.dmModel().unsent).toMatchObject({ count: 3, areaIds: [hall], tableViewRect: true, gridOverlay: true })
   })
 
   it('keeps one set of Effect Markers: players see the current ones when the Project is reopened', () => {
@@ -895,14 +895,14 @@ describe('saving and loading a .dndsplit Project', () => {
     session.dispatch({ type: 'send' })
     const loaded = Session.load(session.save())
 
-    loaded.dispatch({ type: 'blackOutPlayerScreen' })
+    loaded.dispatch({ type: 'blackOutTableViewWindow' })
     expect(loaded.playerModel()).toBeNull()
 
     loaded.dispatch({ type: 'send' })
     expect(loaded.playerModel()!.effectMarkers.map((m) => m.label)).toEqual(['Breath'])
   })
 
-  it('reopens a Project that was never Sent with the Player Screen black', () => {
+  it('reopens a Project that was never Sent with the Table View window black', () => {
     const { session } = preppedSession()
 
     const loaded = Session.load(session.save())
@@ -952,12 +952,12 @@ describe('saving and loading a .dndsplit Project', () => {
       ['area-3', true],
     ])
     expect(player.effectMarkers.map((m) => m.label)).toEqual(['Fire'])
-    expect(player.viewport).toMatchObject({ rotation: 90, square: { col: 2, row: 1 } })
+    expect(player.tableViewRect).toMatchObject({ rotation: 90, square: { col: 2, row: 1 } })
     expect(player.gridOverlay).toBe(true)
     expect(loaded.dmModel().projectName).toBe('Old crypt')
   })
 
-  it('opens a format 1 Project with no Map with the Player Screen black', () => {
+  it('opens a format 1 Project with no Map with the Table View window black', () => {
     const empty = { ...v1State, prep: { ...v1State.prep, areas: [], markers: [] }, revealedAreaIds: [] }
 
     expect(Session.load(formatV1File(empty, null)).playerModel()).toBeNull()
@@ -995,117 +995,117 @@ describe('saving and loading a .dndsplit Project', () => {
   })
 })
 
-describe('Player Zoom (ADR 0009)', () => {
+describe('Table Zoom (ADR 0009)', () => {
   it('opens at Table Scale', () => {
     const session = sessionWith100pxGrid()
-    expect(session.dmModel().viewport.zoom).toBe(1)
-    expect(playerSees(session).viewport.zoom).toBe(1)
+    expect(session.dmModel().tableViewRect.zoom).toBe(1)
+    expect(playerSees(session).tableViewRect.zoom).toBe(1)
   })
 
   it('shows twice as many Squares each way at ½×, keeping the centre in place', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 500, y: 500 } })
-    const before = session.dmModel().viewport
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 500, y: 500 } })
+    const before = session.dmModel().tableViewRect
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 1 / 2 })
 
-    const { viewport } = playerSees(session)
-    expect(viewport.zoom).toBe(1 / 2)
-    expect(viewport.squaresAcross).toBeCloseTo(before.squaresAcross * 2)
-    expect(viewport.squaresDown).toBeCloseTo(before.squaresDown * 2)
+    const { tableViewRect } = playerSees(session)
+    expect(tableViewRect.zoom).toBe(1 / 2)
+    expect(tableViewRect.squaresAcross).toBeCloseTo(before.squaresAcross * 2)
+    expect(tableViewRect.squaresDown).toBeCloseTo(before.squaresDown * 2)
     const centre = (r: { x: number; y: number; width: number; height: number }) => [r.x + r.width / 2, r.y + r.height / 2]
-    expect(centre(viewport.mapRect)[0]).toBeCloseTo(centre(before.mapRect)[0])
-    expect(centre(viewport.mapRect)[1]).toBeCloseTo(centre(before.mapRect)[1])
+    expect(centre(tableViewRect.mapRect)[0]).toBeCloseTo(centre(before.mapRect)[0])
+    expect(centre(tableViewRect.mapRect)[1]).toBeCloseTo(centre(before.mapRect)[1])
   })
 
-  it('keeps Table Scale in the display model, so the Player Screen multiplies it by the zoom', () => {
+  it('keeps Table Scale in the display model, so the Table View window multiplies it by the zoom', () => {
     const session = sessionWith100pxGrid()
     const atTableScale = playerSees(session).display.scale
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 4 })
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 1 / 4 })
     expect(playerSees(session).display.scale).toBe(atTableScale)
   })
 
   it('moves freely when zoomed, and snaps to whole Squares again back at Table Scale', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 1040, y: 960 } })
-    expect(session.dmModel().viewport.square).toEqual({ col: 10.4, row: 9.6 })
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 1 / 2 })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 1040, y: 960 } })
+    expect(session.dmModel().tableViewRect.square).toEqual({ col: 10.4, row: 9.6 })
 
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 })
-    const { square } = session.dmModel().viewport
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 1 })
+    const { square } = session.dmModel().tableViewRect
     expect(Number.isInteger(square.col)).toBe(true)
     expect(Number.isInteger(square.row)).toBe(true)
   })
 
   it('clamps the zoom between 2× and ⅛× (or Fit Map, if smaller)', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 10 })
-    expect(session.dmModel().viewport.zoom).toBe(2)
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 0.001 })
-    expect(session.dmModel().viewport.zoom).toBe(1 / 8)
-    expect(() => session.dispatch({ type: 'zoomPlayerViewport', zoom: Number.NaN })).toThrow()
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 10 })
+    expect(session.dmModel().tableViewRect.zoom).toBe(2)
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 0.001 })
+    expect(session.dmModel().tableViewRect.zoom).toBe(1 / 8)
+    expect(() => session.dispatch({ type: 'zoomTableViewRect', zoom: Number.NaN })).toThrow()
   })
 
-  it('fits the whole Map on the Player Display, centred on it', () => {
+  it('fits the whole Map on the Table Display, centred on it', () => {
     // A 2000 x 2000 Map at 100 px per Square is 20 x 20 Squares; the glass is ~19.9 x 11.2 Squares at Table Scale.
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'fitPlayerViewportToMap' })
+    session.dispatch({ type: 'fitTableViewRectToMap' })
 
-    const { viewport } = playerSees(session)
-    expect(viewport.zoom).toBeCloseTo(11.2 / 20, 2)
-    expect(viewport.mapRect.height).toBeCloseTo(2000)
-    expect(viewport.mapRect.y).toBeCloseTo(0)
-    expect(viewport.mapRect.x + viewport.mapRect.width / 2).toBeCloseTo(1000)
-    expect(session.dmModel().playerZoom.fit).toBeCloseTo(viewport.zoom)
+    const { tableViewRect } = playerSees(session)
+    expect(tableViewRect.zoom).toBeCloseTo(11.2 / 20, 2)
+    expect(tableViewRect.mapRect.height).toBeCloseTo(2000)
+    expect(tableViewRect.mapRect.y).toBeCloseTo(0)
+    expect(tableViewRect.mapRect.x + tableViewRect.mapRect.width / 2).toBeCloseTo(1000)
+    expect(session.dmModel().tableZoom.fit).toBeCloseTo(tableViewRect.zoom)
   })
 
   it('allows zooming out below ⅛× when that is what it takes to fit a large Map', () => {
     const session = sessionWithMap(20000, 20000)
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
-    const { fit, min } = session.dmModel().playerZoom
+    const { fit, min } = session.dmModel().tableZoom
     expect(fit!).toBeLessThan(1 / 8)
     expect(min).toBe(fit)
-    session.dispatch({ type: 'fitPlayerViewportToMap' })
-    expect(session.dmModel().viewport.zoom).toBe(fit)
+    session.dispatch({ type: 'fitTableViewRectToMap' })
+    expect(session.dmModel().tableViewRect.zoom).toBe(fit)
   })
 
-  it('counts a zoom as a Player Viewport Unsent Change, shown to players only on Send', () => {
+  it('counts a zoom as a Table View rectangle Unsent Change, shown to players only on Send', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'send' })
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 3 })
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 1 / 3 })
 
-    expect(session.dmModel().unsent).toMatchObject({ count: 1, playerViewport: true })
-    expect(session.playerModel()!.viewport.zoom).toBe(1)
-    expect(session.dmModel().playerZoom.sent).toBe(1)
+    expect(session.dmModel().unsent).toMatchObject({ count: 1, tableViewRect: true })
+    expect(session.playerModel()!.tableViewRect.zoom).toBe(1)
+    expect(session.dmModel().tableZoom.sent).toBe(1)
     session.dispatch({ type: 'send' })
-    expect(session.playerModel()!.viewport.zoom).toBe(1 / 3)
-    expect(session.dmModel().playerZoom.sent).toBe(1 / 3)
+    expect(session.playerModel()!.tableViewRect.zoom).toBe(1 / 3)
+    expect(session.dmModel().tableZoom.sent).toBe(1 / 3)
   })
 
-  it('leaves the zoom out of undo, like moving the Player Viewport, but Revert puts it back', () => {
+  it('leaves the zoom out of undo, like moving the Table View rectangle, but Revert puts it back', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'send' })
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 1 / 2 })
     // Undo steps back over the last prep edit (the Calibration) and leaves the zoom alone.
     session.dispatch({ type: 'undo' })
-    expect(session.dmModel().viewport.zoom).toBe(1 / 2)
+    expect(session.dmModel().tableViewRect.zoom).toBe(1 / 2)
     session.dispatch({ type: 'redo' })
 
     session.dispatch({ type: 'revert' })
-    expect(session.dmModel().viewport.zoom).toBe(1)
+    expect(session.dmModel().tableViewRect.zoom).toBe(1)
     session.dispatch({ type: 'undo' })
-    expect(session.dmModel().viewport.zoom).toBe(1 / 2)
+    expect(session.dmModel().tableViewRect.zoom).toBe(1 / 2)
   })
 
   it('saves the zoom, both Sent and unsent, in the Project', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 4 })
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 1 / 4 })
     session.dispatch({ type: 'send' })
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 1 / 2 })
 
     const loaded = Session.load(session.save())
-    expect(loaded.dmModel().viewport.zoom).toBe(1 / 2)
-    expect(loaded.playerModel()!.viewport.zoom).toBe(1 / 4)
-    expect(loaded.dmModel().unsent).toMatchObject({ count: 1, playerViewport: true })
+    expect(loaded.dmModel().tableViewRect.zoom).toBe(1 / 2)
+    expect(loaded.playerModel()!.tableViewRect.zoom).toBe(1 / 4)
+    expect(loaded.dmModel().unsent).toMatchObject({ count: 1, tableViewRect: true })
   })
 
   it('opens a format 4 Project at Table Scale with nothing unsent', () => {
@@ -1119,16 +1119,16 @@ describe('Player Zoom (ADR 0009)', () => {
     files['project.json'] = strToU8(JSON.stringify({ ...json, formatVersion: 4 }))
 
     const loaded = Session.load(zipSync(files))
-    expect(loaded.dmModel().viewport.zoom).toBe(1)
-    expect(loaded.playerModel()!.viewport.zoom).toBe(1)
+    expect(loaded.dmModel().tableViewRect.zoom).toBe(1)
+    expect(loaded.playerModel()!.tableViewRect.zoom).toBe(1)
     expect(loaded.dmModel().unsent.count).toBe(0)
   })
 
   it('goes back to Table Scale when a new Map is imported', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'zoomPlayerViewport', zoom: 1 / 2 })
+    session.dispatch({ type: 'zoomTableViewRect', zoom: 1 / 2 })
     session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000) })
-    expect(session.dmModel().viewport.zoom).toBe(1)
+    expect(session.dmModel().tableViewRect.zoom).toBe(1)
   })
 })
 
@@ -1140,7 +1140,7 @@ describe('Reveal State validation', () => {
 })
 
 describe('Send', () => {
-  it('keeps the Player Screen black until the first Send', () => {
+  it('keeps the Table View window black until the first Send', () => {
     const session = sessionWithMap()
     session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 140, y: 140 } }] })
 
@@ -1151,7 +1151,7 @@ describe('Send', () => {
     expect(session.playerModel()?.areas).toHaveLength(1)
   })
 
-  it('shows reveals, new Areas, Player Viewport moves, rotation, the grid overlay and Calibration only after the next Send', () => {
+  it('shows reveals, new Areas, Table View rectangle moves, rotation, the grid overlay and Calibration only after the next Send', () => {
     const session = sessionWithMap()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 140, y: 140 } }] }).createdId!
     session.dispatch({ type: 'send' })
@@ -1159,8 +1159,8 @@ describe('Send', () => {
 
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
     session.dispatch({ type: 'addArea', name: 'Vault', shapes: [] })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 140, y: 280 } })
-    session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 140, y: 280 } })
+    session.dispatch({ type: 'rotateTableViewRect', rotation: 90 })
     session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 } })
 
@@ -1169,7 +1169,7 @@ describe('Send', () => {
     session.dispatch({ type: 'send' })
     const now = session.playerModel()!
     expect(now.areas.map((a) => a.fogged)).toEqual([false, true])
-    expect(now.viewport.rotation).toBe(90)
+    expect(now.tableViewRect.rotation).toBe(90)
     expect(now.gridOverlay).toBe(true)
     expect(now.calibration.pixelsPerSquare).toBe(100)
   })
@@ -1186,13 +1186,13 @@ describe('Send', () => {
   })
 
 
-  it('blacks out the Player Screen of an opened Project when told to, leaving everything unsent and nothing to undo', () => {
+  it('blacks out the Table View window of an opened Project when told to, leaving everything unsent and nothing to undo', () => {
     const session = sessionWithMap()
     session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 140, y: 140 } }] })
     session.dispatch({ type: 'send' })
     const loaded = Session.load(session.save())
 
-    loaded.dispatch({ type: 'blackOutPlayerScreen' })
+    loaded.dispatch({ type: 'blackOutTableViewWindow' })
 
     expect(loaded.playerModel()).toBeNull()
     expect(loaded.dmModel().unsent).toMatchObject({ nothingSent: true, count: 2 })
@@ -1209,21 +1209,21 @@ describe('Send', () => {
     // 3840x2160 on an 80 cm diagonal is ~139.9 px per inch.
     expect(session.playerModel()?.display).toMatchObject({ diagonalCm: 80, widthPx: 3840, heightPx: 2160 })
     expect(session.playerModel()?.display.squarePx).toBeCloseTo(139.9, 1)
-    expect(session.playerModel()?.viewport.squaresAcross).toBeCloseTo(27.45, 2)
+    expect(session.playerModel()?.tableViewRect.squaresAcross).toBeCloseTo(27.45, 2)
   })
 
-  it('leaves the Player Viewport where the DM put it', () => {
+  it('leaves the Table View rectangle where the DM put it', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 1200, y: 300 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 1200, y: 300 } })
 
     session.dispatch({ type: 'send' })
 
-    expect(session.dmModel().viewport.square).toEqual({ col: 12, row: 3 })
-    expect(session.playerModel()?.viewport.square).toEqual({ col: 12, row: 3 })
+    expect(session.dmModel().tableViewRect.square).toEqual({ col: 12, row: 3 })
+    expect(session.playerModel()?.tableViewRect.square).toEqual({ col: 12, row: 3 })
   })
 })
 
-describe('Effect Markers reach the Player Screen live', () => {
+describe('Effect Markers reach the Table View window live', () => {
   const labelsPlayersSee = (session: Session) => session.playerModel()!.effectMarkers.map((m) => m.label)
 
   function sentSession() {
@@ -1278,26 +1278,26 @@ describe('Effect Markers reach the Player Screen live', () => {
     expect(labelsPlayersSee(session)).toEqual(['Fire'])
   })
 
-  it('leaves everything else on the Player Screen as it was Sent', () => {
+  it('leaves everything else on the Table View window as it was Sent', () => {
     const session = sentSession()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 200, y: 200 } }] }).createdId!
     session.dispatch({ type: 'send' })
     const sent = session.playerModel()!
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 300 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 300, y: 300 } })
 
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10 } })
 
     expect({ ...session.playerModel()!, effectMarkers: [] }).toEqual(sent)
   })
 
-  it('sizes Effect Markers on the Player Screen by the Sent Calibration, so their feet match the players\' Squares', () => {
+  it('sizes Effect Markers on the Table View window by the Sent Calibration, so their feet match the players\' Squares', () => {
     const session = sentSession()
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
 
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 200, y: 200 }, sizeFt: 20 } })
 
-    // Sent: 100 px per 5 ft Square is 20 px per foot. The unsent 50 px Squares make it 10 px per foot on the DM Screen.
+    // Sent: 100 px per 5 ft Square is 20 px per foot. The unsent 50 px Squares make it 10 px per foot on the DM View.
     expect(session.playerModel()!.effectMarkers[0]).toMatchObject({ sizeFt: 20, origin: { x: 200, y: 200 }, radiusPx: 400 })
     expect(session.dmModel().effectMarkers[0]).toMatchObject({ radiusPx: 200 })
 
@@ -1305,7 +1305,7 @@ describe('Effect Markers reach the Player Screen live', () => {
     expect(session.playerModel()!.effectMarkers[0]).toMatchObject({ radiusPx: 200 })
   })
 
-  it('shows no Effect Markers on a black Player Screen; they appear with the first Map shown', () => {
+  it('shows no Effect Markers on a black Table View window; they appear with the first Map shown', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Fire' } })
     expect(session.playerModel()).toBeNull()
@@ -1313,7 +1313,7 @@ describe('Effect Markers reach the Player Screen live', () => {
     session.dispatch({ type: 'send' })
     expect(labelsPlayersSee(session)).toEqual(['Fire'])
 
-    session.dispatch({ type: 'blackOutPlayerScreen' })
+    session.dispatch({ type: 'blackOutTableViewWindow' })
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 10, label: 'Smoke' } })
     expect(session.playerModel()).toBeNull()
 
@@ -1322,28 +1322,28 @@ describe('Effect Markers reach the Player Screen live', () => {
   })
 })
 
-describe('centring the Player Viewport', () => {
+describe('centring the Table View rectangle', () => {
   it('is an Unsent Change: players see the new position only after Send', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'send' })
 
-    session.dispatch({ type: 'centrePlayerViewport', centre: { x: 1500, y: 1200 } })
+    session.dispatch({ type: 'centreTableViewRect', centre: { x: 1500, y: 1200 } })
 
     // 19.9 x 11.2 Squares centred on (15, 12) starts near Square (5.05, 6.4).
-    expect(session.dmModel().viewport.square).toEqual({ col: 5, row: 6 })
-    expect(session.playerModel()?.viewport.square).toEqual({ col: 0, row: 0 })
+    expect(session.dmModel().tableViewRect.square).toEqual({ col: 5, row: 6 })
+    expect(session.playerModel()?.tableViewRect.square).toEqual({ col: 0, row: 0 })
     session.dispatch({ type: 'send' })
-    expect(session.playerModel()?.viewport.square).toEqual({ col: 5, row: 6 })
+    expect(session.playerModel()?.tableViewRect.square).toEqual({ col: 5, row: 6 })
   })
 
   it('keeps the rotation and snaps to whole Squares', () => {
     const session = sessionWith100pxGrid()
-    session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
+    session.dispatch({ type: 'rotateTableViewRect', rotation: 90 })
 
-    session.dispatch({ type: 'centrePlayerViewport', centre: { x: 1050, y: 1030 } })
+    session.dispatch({ type: 'centreTableViewRect', centre: { x: 1050, y: 1030 } })
 
-    // Rotated 90°, the viewport is ~11.2 Squares across and ~19.9 down, so centred on (10.5, 10.3) it starts near (4.9, 0.35).
-    expect(session.dmModel().viewport).toMatchObject({ rotation: 90, square: { col: 5, row: 0 } })
+    // Rotated 90°, the Table View rectangle is ~11.2 Squares across and ~19.9 down, so centred on (10.5, 10.3) it starts near (4.9, 0.35).
+    expect(session.dmModel().tableViewRect).toMatchObject({ rotation: 90, square: { col: 5, row: 0 } })
   })
 })
 
@@ -1381,7 +1381,7 @@ describe('Unsent Changes', () => {
       fogEdge: false,
       calibration: false,
       mapPieces: false,
-      playerViewport: false,
+      tableViewRect: false,
       gridOverlay: false,
       backdrop: false,
       handouts: false,
@@ -1448,24 +1448,24 @@ describe('Unsent Changes', () => {
     expect(unsent(session)).toMatchObject({ count: 0, removed: 0 })
   })
 
-  it('counts Player Viewport moves, rotation, the Player Screen grid overlay and Calibration', () => {
+  it('counts Table View rectangle moves, rotation, the Table View window grid overlay and Calibration', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'send' })
 
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 300 } })
-    expect(unsent(session)).toMatchObject({ count: 1, playerViewport: true })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 300, y: 300 } })
+    expect(unsent(session)).toMatchObject({ count: 1, tableViewRect: true })
 
     session.dispatch({ type: 'send' })
-    session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
-    // Rotating also re-centres the Player Viewport; together they are one change.
-    expect(unsent(session)).toMatchObject({ count: 1, playerViewport: true })
+    session.dispatch({ type: 'rotateTableViewRect', rotation: 90 })
+    // Rotating also re-centres the Table View rectangle; together they are one change.
+    expect(unsent(session)).toMatchObject({ count: 1, tableViewRect: true })
 
     session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
-    expect(unsent(session)).toMatchObject({ count: 3, playerViewport: true, gridOverlay: true, calibration: true })
+    expect(unsent(session)).toMatchObject({ count: 3, tableViewRect: true, gridOverlay: true, calibration: true })
   })
 
-  it('does not count the DM Screen grid overlay or the display settings', () => {
+  it('does not count the DM View grid overlay or the display settings', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'send' })
 
@@ -1479,7 +1479,7 @@ describe('Unsent Changes', () => {
 describe('Revert to what players see', () => {
   const hallRect = { kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 200, y: 200 } } as const
 
-  it('discards every Unsent Change so the DM Screen matches the last Send', () => {
+  it('discards every Unsent Change so the DM View matches the last Send', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
     session.dispatch({ type: 'send' })
@@ -1488,8 +1488,8 @@ describe('Revert to what players see', () => {
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
     session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [hallRect] })
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 300 } })
-    session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 300, y: 300 } })
+    session.dispatch({ type: 'rotateTableViewRect', rotation: 90 })
     session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
 
     session.dispatch({ type: 'revert' })
@@ -1498,17 +1498,17 @@ describe('Revert to what players see', () => {
     expect(dm.unsent.count).toBe(0)
     expect(dm.areas).toEqual([{ id: hall, name: 'Hall', revealed: false, inverse: false, shapes: sentDm.areas[0].shapes }])
     expect(dm.calibration).toEqual({ pixelsPerSquare: 100, offsetX: 0, offsetY: 0 })
-    expect(dm.viewport).toEqual(sentDm.viewport)
+    expect(dm.tableViewRect).toEqual(sentDm.tableViewRect)
     expect(dm.gridOverlay.player).toBe(false)
   })
 
-  it('can be undone, restoring the discarded changes including reveals and the Player Viewport, and redone', () => {
+  it('can be undone, restoring the discarded changes including reveals and the Table View rectangle, and redone', () => {
     const session = sessionWith100pxGrid()
     const hall = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [hallRect] }).createdId!
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
     session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [hallRect] })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 300 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 300, y: 300 } })
     session.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
     const beforeRevert = session.dmModel()
 
@@ -1611,7 +1611,7 @@ describe('Revert to what players see', () => {
     const sentDm = session.dmModel()
     session.dispatch({ type: 'setRevealed', areaIds: [hall], revealed: true })
     session.dispatch({ type: 'addArea', name: 'Crypt', shapes: [hallRect] })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 300 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 300, y: 300 } })
     const loaded = Session.load(session.save())
     expect(loaded.dmModel().unsent.count).toBeGreaterThan(0)
 
@@ -1620,7 +1620,7 @@ describe('Revert to what players see', () => {
     const dm = loaded.dmModel()
     expect(dm.unsent.count).toBe(0)
     expect(dm.areas).toEqual(sentDm.areas)
-    expect(dm.viewport).toEqual(sentDm.viewport)
+    expect(dm.tableViewRect).toEqual(sentDm.tableViewRect)
     expect(dm.calibration).toEqual(sentDm.calibration)
   })
 })
@@ -1836,7 +1836,7 @@ describe('Backdrop', () => {
     return Session.load(zipSync(files))
   }
 
-  it('samples one for a format 5 Project on load, for the DM Screen and the last Send, with nothing unsent', () => {
+  it('samples one for a format 5 Project on load, for the DM View and the last Send, with nothing unsent', () => {
     const loaded = format5Project(false)
     provide(loaded)
     expect(loaded.dmModel().backdrop.colour).toBe('#c80000')
@@ -1864,7 +1864,7 @@ describe('Backdrop', () => {
 })
 
 describe('starting a new Project', () => {
-  it('is empty and keeps the Player Display settings', () => {
+  it('is empty and keeps the Table Display settings', () => {
     const old = sessionWithMap()
     old.dispatch({ type: 'setDisplay', diagonalCm: 81, widthPx: 3840, heightPx: 2160 })
     old.dispatch({ type: 'send' })

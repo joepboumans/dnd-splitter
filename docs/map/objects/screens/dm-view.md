@@ -3,25 +3,25 @@ type: object
 cluster: screens
 universe: live
 status: verified: 2026-12-23 d59f1e8
-title: DM Screen
+title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
 ---
 
-# DM Screen
+# DM View
 
 The DM's window: the whole Open Map, the tool rail, panels and drawers (`App` in `src/renderer/src/dm/App.tsx`,
 loaded from `dm.html`).
 
 ## Why this shape
 
-It holds no Project state of its own. It sends Commands over IPC and draws the `DmScreenModel` that main broadcasts
+It holds no Project state of its own. It sends Commands over IPC and draws the `DmViewModel` that main broadcasts
 after each one, so a crash or reload loses nothing. Only drag previews are local, and they use the same `grid.ts`
 as Session so they match what is stored. No top bar (ADR-0033): tools sit on the rail.
 
 ## Shape
 
-- `App` holds the model (`useState<DmScreenModel>`) and subscribes with `api.onDmModel`.
+- `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
 - Keyboard handler in `App.tsx`; its help overlay list is `src/renderer/src/dm/help.ts`.
 - Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`. Map Pieces and Calibrate
   (`MAP_SETUP_TOOLS`) are off the rail, in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
@@ -34,17 +34,17 @@ as Session so they match what is stored. No top bar (ADR-0033): tools sit on the
   the Map holds it still until the drag ends, or after a click until `DOUBLE_CLICK_MS` has passed (`settleView`, #216).
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:283`, `:286`, `:389`, `:573`, `:691`, `:891`;
+Citations: `src/renderer/src/dm/App.tsx:292`, `:295`, `:400`, `:597`, `:726`, `:926`;
 `src/renderer/src/dm/MapView.ts:54`, `:408`, `:438`, `:453`, `:496`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
 `:32`; `src/renderer/src/dm/tools/rail.ts:37`, `:83`;
-`src/core/types.ts:936`.
+`src/core/types.ts:965`.
 
 ## Connected to
 
 - **owns:** panels, drawers, tools, local drag previews.
 - **owned-by:** main (the DM window).
-- **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:203`); [Theme](theme.md).
-- **looks-like-but-is-not:** the [Player Screen](player-screen.md), which draws from a different model.
+- **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:233`); [Theme](theme.md).
+- **looks-like-but-is-not:** the [Table View window](table-view-window.md), which draws from a different model.
 
 ## If you change this
 

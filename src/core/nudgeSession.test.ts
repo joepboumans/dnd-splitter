@@ -118,7 +118,7 @@ describe('undoing arrow-key moves', () => {
     ])
   })
 
-  it('ends the run when the DM Screen starts a new one, as on a selection change with no command between', () => {
+  it('ends the run when the DM View starts a new one, as on a selection change with no command between', () => {
     const session = sessionWith100pxGrid()
     const a = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 450, y: 350 } }).createdId!
 

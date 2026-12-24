@@ -7,7 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
-import { mapPoint, openNarrowCombatTracker, resizeDm, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { mapPoint, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -42,7 +42,7 @@ const turnBoxOf = (dm: Page) => dm.getByRole('region', { name: 'Turn box' })
 const turnOptionsOf = (dm: Page) => turnBoxOf(dm).getByRole('region', { name: 'Combat options on Bran’s turn' })
 const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name, exact: true })
 
-/** The Combat Tracker, once the DM Screen is up and takes its key. */
+/** The Combat Tracker, once the DM View is up and takes its key. */
 async function openTracker(dm: Page) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   return openNarrowCombatTracker(dm)
@@ -610,8 +610,8 @@ test('players see nothing of a sheet, and no window can name the PDF main reads'
     await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
     await expect(sheetOf(dm)).toBeVisible()
 
-    // The Player Screen's own model, as main sends it, with Bran on the Turn Order Strip.
-    await showPlayerScreen(dm)
+    // The Table View window's own model, as main sends it, with Bran on the Turn Order Strip.
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await player.evaluate(() => {
       const seen: string[] = []
@@ -1329,7 +1329,7 @@ async function branWithSheetOnMap(app: ElectronApplication, dm: Page, combat: bo
     await row(dm, 'Bran').click()
     await expect(optionsOf(dm)).toBeVisible()
   }
-  await showPlayerScreen(dm)
+  await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
@@ -1347,7 +1347,7 @@ for (const combat of [false, true]) {
       await expect(noSlotSpent).toBeVisible()
       const place = options.getByRole('button', { name: 'Place Burning Hands' })
       await dm.keyboard.press('v')
-      await expect(toolOf(dm, 'Player Viewport')).toHaveAttribute('aria-pressed', 'true')
+      await expect(toolOf(dm, 'Table View')).toHaveAttribute('aria-pressed', 'true')
 
       // One Esc cancels it, with the spell's details open too, and keeps Bran and them open.
       await options.getByRole('button', { name: 'Burning Hands', exact: true }).click()
@@ -1361,7 +1361,7 @@ for (const combat of [false, true]) {
       if (shots) await dm.screenshot({ path: `${shots}/place-spell-${combat ? 'combat' : 'prep'}.png` })
       await dm.keyboard.press('Escape')
       await expect.poll(markers).toEqual([])
-      await expect(toolOf(dm, 'Player Viewport')).toHaveAttribute('aria-pressed', 'true')
+      await expect(toolOf(dm, 'Table View')).toHaveAttribute('aria-pressed', 'true')
       await expect(details).toBeVisible()
       await dm.keyboard.press('Escape')
       await expect(details).toHaveCount(0)
@@ -1460,7 +1460,7 @@ test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s 
     await expect(detailOf(dm)).toContainText('Wyrm 1')
     const place = options.getByRole('button', { name: 'Place Burning Hands' })
     await expectInside(options, place)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)

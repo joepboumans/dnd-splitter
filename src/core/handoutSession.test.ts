@@ -1,4 +1,4 @@
-// Handouts (#319): a shown Note Pin's card on the Player Screen, through Send, saved with the Project.
+// Handouts (#319): a shown Note Pin's card on the Table View window, through Send, saved with the Project.
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
@@ -176,7 +176,7 @@ describe('Handouts', () => {
     expect(loaded.playerModel()).toEqual(session.playerModel())
     expect(loaded.handoutImageBytes(loaded.playerModel()!.handouts[0].images[0])).toEqual(portrait)
     expect(loaded.dmModel().notePins.map((p) => p.handout)).toEqual([{ width: 300, x: 100, y: 200 }, { width: 600, x: 700, y: 700 }])
-    // Bob's content is read again once the DM Screen opens it; until then it is not counted as changed.
+    // Bob's content is read again once the DM View opens it; until then it is not counted as changed.
     expect(loaded.dmModel().unsent).toMatchObject({ count: 0, handouts: false })
   })
   it('Revert after removing a shown, Sent pin brings the pin back with its Handout as last Sent', () => {

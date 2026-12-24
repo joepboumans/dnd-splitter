@@ -2,7 +2,7 @@
 import { distanceToSegment } from './geometry'
 import type { ClearingStroke, Point } from './types'
 
-/** Checks a stroke from the DM Screen: finite numbers, a radius above zero, a rectangle with some size. */
+/** Checks a stroke from the DM View: finite numbers, a radius above zero, a rectangle with some size. */
 export function validStroke(stroke: ClearingStroke): ClearingStroke {
   const finite = (...ns: number[]) => ns.every(Number.isFinite)
   const ok =

@@ -54,19 +54,20 @@ export class Autosaver {
   }
 }
 
-// App-wide, not per Project: these describe the physical Player Display, like which monitor it is.
+// App-wide, not per Project: these describe the physical Table Display, like which monitor it is.
 export interface Settings {
   lastProjectPath: string | null
+  /** The Table Display the DM picked, or null for Windowed, under the old key the settings file keeps (#362). */
   playerDisplayId: number | null
-  /** The resolution the DM typed for the Player Display, or null to use the detected one. */
+  /** The resolution the DM typed for the Table Display, or null to use the detected one. */
   resolutionOverride: Resolution | null
-  /** The unit the DM types the Player Display's diagonal in. */
+  /** The unit the DM types the Table Display's diagonal in. */
   diagonalUnit: DiagonalUnit
   /** The Library folder (ADR-0011), or null before the first use sets up the sample Library. */
   libraryFolder: string | null
   /** How wide the DM dragged the right panel and the Library drawer (ADR-0014). */
   panelWidths: PanelWidths
-  /** The DM Screen's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
+  /** The DM View's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
   appearance: Appearance
   /** False until the guided tour (#282) ends or is skipped; only a first start, with no settings file yet, has it false. */
   tourSeen: boolean

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
 import { libraryEntries, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
-import type { Command, DmScreenModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
+import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
 import { isImagePath } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
@@ -13,7 +13,7 @@ import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, isMapSetupTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, PlayerScreenDialog, startNewProject, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, TableViewSettingsDialog, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
@@ -52,7 +52,7 @@ import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
-import { stepZoom } from '../../../core/playerZoom'
+import { stepZoom } from '../../../core/tableZoom'
 import { zoomWarning } from './zoomWarning'
 import { arrowMove } from './arrowKeys'
 import { TurnBox } from './TurnBox'
@@ -74,17 +74,17 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send, like Send in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
+      { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back on the Player Screen. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
       { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in a floating window (a Note window), Shift+Enter in the panel (the Notes or Library drawer), Esc or a click outside closes. Works while editing a Note too' },
       { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note or Library item in a Note window in the middle of the Map (bringing up the one already showing it) / in the Notes drawer, at the line for a text hit, or the Library drawer for a Library item' },
       { keys: 'Tab (search)', action: 'Switch the search between Headings and All text (text covers Notes only); the choice is kept for next time' },
-      { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM Screen except an open dialog' },
+      { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM View except an open dialog' },
       { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
       { keys: 'Type [[@ or ![[@ (Notes drawer)', action: 'Pick a Stat Block, Spell, Lair Actions or Condition from the Library (each row says which); Enter writes [[@Name]], or [[@Name (Kind)]] when two share a name. /library in the / menu does the same. Clicking [[@Goblin]] in Obsidian makes an empty Note named @Goblin, as Obsidian does not know the Library' },
       { keys: 'Type / (Notes drawer)', action: 'At the start of a line or after a space: a menu of the formatting bar’s choices; type to narrow it, Enter applies one (/table inserts a table)' },
@@ -108,7 +108,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc (Note window)', action: 'Close the Note window that has focus (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card' },
       { keys: 'Edit / Save / Cancel or Esc (Note window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first; Open in drawer, and Shift+Enter on it in Search all, show it in the Library drawer and close the window, asking first likewise. A new window opens down and to the right of one already in its place' },
       { keys: 'Click a link / Ctrl+click a link (Note window)', action: 'Open the linked Note in the same window (Back returns) / in a new Note window' },
-      { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image on the Player Screen as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
+      { keys: 'Show to players / Hide (Note window header)', action: 'Show the Note or image in the Table View window as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Show HP and AC (shown card on the Map)', action: 'Next to Hide on a shown card whose Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
       { keys: 'Drag a Handout outline’s corner (DM Map)', action: 'Resize the card players see, around its middle, after Send. Hide on the outline takes it off on the next Send' },
       { keys: 'Drag a Handout outline (DM Map)', action: 'Move only the card; its pin stays. Players see it there after Send' },
@@ -131,13 +131,13 @@ const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
-    title: 'Player Viewport and Player Zoom',
+    title: 'Table View rectangle and Table Zoom',
     rows: [
-      { keys: 'Arrow keys', action: 'Move the selected Tokens or Effect Marker one Square; with nothing selected, pan the view; in the Player Viewport tool, nudge it' },
-      { keys: '+ / = and -', action: 'Step the Player Zoom to the next notch' },
-      { keys: '0', action: 'Back to Table Scale (1×); so does a click on the Player Zoom warning at the top of the Send box' },
-      { keys: 'Wheel (Player Viewport tool)', action: 'Over the Player Viewport: change its Player Zoom, snapping to notches; hold Shift for no snapping' },
-      { keys: 'Drag (Player Viewport tool)', action: 'Move it; snaps to whole Squares at Table Scale' },
+      { keys: 'Arrow keys', action: 'Move the selected Tokens or Effect Marker one Square; with nothing selected, pan the view; in the Table View tool, nudge the Table View rectangle' },
+      { keys: '+ / = and -', action: 'Step the Table Zoom to the next notch' },
+      { keys: '0', action: 'Back to Table Scale (1×); so does a click on the Table Zoom warning at the top of the Send box' },
+      { keys: 'Wheel (Table View tool)', action: 'Over the Table View rectangle: change the Table Zoom, snapping to notches; hold Shift for no snapping' },
+      { keys: 'Drag (Table View tool)', action: 'Move the Table View rectangle; snaps to whole Squares at Table Scale' },
     ],
   },
   {
@@ -149,7 +149,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: '+ (after the tabs), or Import Map', action: 'Add a Map to this Project from an image or .dd2vtt; it opens' },
       { keys: 'Send on another Map', action: 'The Send box says players switch to <Map>; Send shows players the open Map' },
       { keys: 'Click a Combat Tracker row on another Map', action: 'Open the Map its Token is on' },
-      { keys: 'Right-click a Token (Select), or Move to Map… in its detail window', action: 'Move to Map: the Token goes to the middle of that Map\'s Player Viewport, keeping its HP, Conditions and place in Combat; players see it after Send' },
+      { keys: 'Right-click a Token (Select), or Move to Map… in its detail window', action: 'Move to Map: the Token goes to the middle of that Map\'s Table View rectangle, keeping its HP, Conditions and place in Combat; players see it after Send' },
     ],
   },
   {
@@ -268,18 +268,18 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'View',
     rows: [
-      { keys: 'Wheel', action: 'Zoom your own view (unless the Player Viewport tool is over the Player Viewport)' },
+      { keys: 'Wheel', action: 'Zoom your own view (unless the Table View tool is over the Table View rectangle)' },
       { keys: 'Drag empty space / right-drag', action: 'Pan your view' },
       { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat Tracker, detail window, right panel or Library wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too. The detail window floats over the Map when the Map would get narrower than 400 px' },
     ],
   },
   {
-    title: 'Player Screen',
+    title: 'Table View window',
     rows: [],
     notes: [
-      'Players never interact with it; everything is done on the DM Screen.',
-      'Apart from what is live (Effect Markers, Pings, the Ruler and Combat), it only changes on Send. Revert puts the DM Screen back to what players see.',
-      'Esc on a Fullscreen Player Screen drops it to Windowed; pick the Player Display again in the Player Screen dialog to put it back.',
+      'Players never interact with it; everything is done on the DM View.',
+      'Apart from what is live (Effect Markers, Pings, the Ruler and Combat), it only changes on Send. Revert puts the DM View back to what players see.',
+      'Esc on a Fullscreen Table View window drops it to Windowed; pick the Table Display again in the Table View settings to put it back.',
     ],
   },
 ]
@@ -289,7 +289,7 @@ export function App() {
   const viewRef = useRef<MapView | null>(null)
   /** The Map view once ready, for the Note Pins drawn over it. */
   const [mapView, setMapView] = useState<MapView | null>(null)
-  const [model, setModel] = useState<DmScreenModel | null>(null)
+  const [model, setModel] = useState<DmViewModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const appearance = appearanceOf(status)
   useEffect(() => applyTheme(currentTheme(appearance)), [appearance])
@@ -303,7 +303,7 @@ export function App() {
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'appearance' | 'help' | 'startCombat' | null>(null)
+  const [openDialog, setOpenDialog] = useState<'file' | 'tableViewSettings' | 'appearance' | 'help' | 'startCombat' | null>(null)
   /** The Fog Edge and Backdrop menu, which leaves the Map in use. */
   const [fogEdgeOpen, setFogEdgeOpen] = useState(false)
   const fogEdgeOpenRef = useRef(fogEdgeOpen)
@@ -349,7 +349,7 @@ export function App() {
   const [revealed, setRevealed] = useState<LibraryEntry | null>(null)
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
-  /** The import box of Import from Notion… is open: apart from `openDialog`, as the DM Screen stays usable while it imports. */
+  /** The import box of Import from Notion… is open: apart from `openDialog`, as the DM View stays usable while it imports. */
   const [notionImportOpen, setNotionImportOpen] = useState(false)
   const openDialogRef = useRef(openDialog)
   /** The question in the in-app confirm dialog (#139), with how to answer it. */
@@ -892,17 +892,17 @@ export function App() {
         dispatch({ type: 'clearRuler' })
       } else if (arrow && m) {
         e.preventDefault()
-        if (arrow.kind === 'playerViewport') {
-          const { square } = m.viewport
-          dispatch({ type: 'movePlayerViewport', topLeft: fromSquares({ col: square.col + arrow.by.col, row: square.row + arrow.by.row }, m.calibration) })
+        if (arrow.kind === 'tableViewRect') {
+          const { square } = m.tableViewRect
+          dispatch({ type: 'moveTableViewRect', topLeft: fromSquares({ col: square.col + arrow.by.col, row: square.row + arrow.by.row }, m.calibration) })
         } else if (arrow.kind === 'selection') dispatch({ ...arrow.command, run: nudgeRunRef.current })
         else viewRef.current?.panBySquares(arrow.by)
       } else if ((e.key === '[' || e.key === ']') && !ctrl && !e.altKey && isFogTool(toolRef.current)) {
         setFogBrushFt((ft) => steppedFogBrush(ft, e.key === '[' ? -1 : 1))
       } else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !ctrl && !e.altKey && m?.map) {
-        // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
-        const zoom = e.key === '0' ? 1 : stepZoom(m.viewport.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
-        if (zoom !== m.viewport.zoom) dispatch({ type: 'zoomPlayerViewport', zoom })
+        // Table Zoom (ADR 0009): step to the next notch, or back to Table Scale.
+        const zoom = e.key === '0' ? 1 : stepZoom(m.tableViewRect.zoom, e.key === '-' ? -1 : 1, m.tableZoom.min)
+        if (zoom !== m.tableViewRect.zoom) dispatch({ type: 'zoomTableViewRect', zoom })
       } else if (e.key === '?') {
         // Matched on the typed character, so it works on any keyboard layout, AltGr ones included.
         toggleHelp()
@@ -980,14 +980,14 @@ export function App() {
     />
   )
 
-  // The Player Display went away while the Player Screen was up and there are several monitors left to choose
-  // from: open the Player Screen settings so the DM picks one there.
+  // The Table Display went away while the Table View window was up and there are several monitors left to choose
+  // from: open the Table View settings so the DM picks one there.
   const needsDisplayPick = status?.needsDisplayPick ?? false
   useEffect(() => {
-    if (needsDisplayPick) setOpenDialog('playerScreen')
+    if (needsDisplayPick) setOpenDialog('tableViewSettings')
   }, [needsDisplayPick])
 
-  const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
+  const warning = model?.map ? zoomWarning(model.tableViewRect.zoom, model.tableZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
   const selectedMarker = model?.effectMarkers.find((m) => m.id === selection.markerId)
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
@@ -1038,7 +1038,7 @@ export function App() {
           >
             <NotebookText size={20} />
           </button>
-          <button className="icon" aria-label="Player Screen" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Player Screen\nPlayer Screen settings: show/hide, Player Display, grid overlays`}>
+          <button className="icon" aria-label="Table View settings" disabled={!model} onClick={() => setOpenDialog('tableViewSettings')} title={`Table View settings\nShow or hide the Table View window, Table Display, grid overlays`}>
             <Monitor size={20} />
           </button>
           <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as, Appearance\n${saveStatusText(status)}`}>
@@ -1086,7 +1086,7 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
+            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
             {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
@@ -1105,8 +1105,8 @@ export function App() {
                     onRevert={() => void revertToPlayers()}
                     onUndo={() => dispatch({ type: 'undo' })}
                     onRedo={() => dispatch({ type: 'redo' })}
-                    onShowPlayerScreen={() => void api.showPlayerScreen()}
-                    onTableScale={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })}
+                    onShowTableViewWindow={() => void api.showTableViewWindow()}
+                    onTableScale={() => dispatch({ type: 'zoomTableViewRect', zoom: 1 })}
                   />
                 )}
               </div>
@@ -1211,8 +1211,8 @@ export function App() {
       </LibrarySpellsContext.Provider>
       {notionImportOpen && <NotionImportDialog onClose={() => setNotionImportOpen(false)} />}
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
-      {openDialog === 'playerScreen' && model && (
-        <PlayerScreenDialog
+      {openDialog === 'tableViewSettings' && model && (
+        <TableViewSettingsDialog
           model={model}
           status={status}
           dispatch={dispatch}

@@ -56,25 +56,25 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     }
   }))
 
-test('the Player Screen button opens a dialog with the Player Screen settings', () =>
+test('the Table View settings button opens its dialog', () =>
   withApp(async (_app, dm) => {
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
 
-    await expect(dm.locator('.sidebar').getByRole('button', { name: 'Show Player Screen' })).toHaveCount(0)
+    await expect(dm.locator('.sidebar').getByRole('button', { name: 'Show Table View' })).toHaveCount(0)
     await expect(dm.locator('.sidebar').getByRole('group', { name: 'Grid' })).toHaveCount(0)
 
-    const settings = dm.getByRole('dialog', { name: 'Player Screen' })
-    await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
+    const settings = dm.getByRole('dialog', { name: 'Table View settings' })
+    await dm.getByRole('button', { name: 'Table View settings', exact: true }).click()
     await expect(settings).toBeVisible()
-    await expect(settings.getByRole('button', { name: 'Show Player Screen' })).toBeVisible()
-    await expect(settings.getByLabel('Player Display')).toBeVisible()
+    await expect(settings.getByRole('button', { name: 'Show Table View' })).toBeVisible()
+    await expect(settings.getByLabel('Table Display')).toBeVisible()
     await expect(settings.getByRole('button', { name: 'Identify' })).toBeVisible()
     await expect(settings.getByLabel('Diagonal', { exact: true })).toBeVisible()
     await expect(settings.getByText(/^≈ \d+ PPI · \d+ × \d+ of the Map's \d+ × \d+ Squares$/)).toBeVisible()
 
-    // With a second monitor the app picks that as the Player Display.
-    await settings.getByLabel('Player Display').selectOption('')
+    // With a second monitor the app picks that as the Table Display.
+    await settings.getByLabel('Table Display').selectOption('')
     // Windowed, the typed resolution is Table Scale's only source, and there is nothing detected to go back to.
     // With nothing typed it keeps the resolution last detected, and says so rather than passing it off as typed.
     await expect(settings.getByRole('button', { name: 'Use detected' })).toBeDisabled()
@@ -98,11 +98,16 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await expect(readout).toBeVisible()
 
     // Settings apply straight from the dialog.
-    const playerGrid = settings.getByRole('button', { name: 'Grid on Player Screen' })
+    const playerGrid = settings.getByRole('button', { name: 'Grid in the Table View window' })
     const wasOn = await playerGrid.getAttribute('aria-pressed')
     await playerGrid.click()
     await expect(playerGrid).toHaveAttribute('aria-pressed', wasOn === 'true' ? 'false' : 'true')
-    await expect(settings.getByRole('button', { name: 'Grid on DM Screen' })).toBeVisible()
+    // Each says on hover which window it is for, and its name keeps the label the DM sees.
+    await expect(playerGrid).toHaveAttribute('title', 'Grid in the Table View window')
+    await expect(playerGrid).toHaveText('Table View')
+    const dmGrid = settings.getByRole('button', { name: 'Grid in the DM View' })
+    await expect(dmGrid).toHaveAttribute('title', 'Grid in the DM View')
+    await expect(dmGrid).toHaveText('DM View')
 
     // Flip text is a toggle button beside the strip's edge.
     const flip = settings.getByRole('button', { name: 'Flip text' })

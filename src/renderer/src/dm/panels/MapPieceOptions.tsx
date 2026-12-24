@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { turnedBy } from '../../../../core/mapPieces'
 import { formatSquares, mapSizeInSquares } from '../../../../core/mapSize'
-import type { DmScreenModel, MapPieceView, Point } from '../../../../core/types'
+import type { DmViewModel, MapPieceView, Point } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { NumberField } from '../fields'
 import { emptySelection, type Selection, selectMapPiece } from '../selectTool'
@@ -18,7 +18,7 @@ export function MapPiecesOptions({
   setSelection,
   onAddMapPiece,
 }: {
-  model: DmScreenModel
+  model: DmViewModel
   dispatch: Dispatch
   selection: Selection
   setSelection: (selection: Selection) => void
@@ -97,7 +97,7 @@ export function CalibrationOptions({
   points,
   onDone,
 }: {
-  model: DmScreenModel
+  model: DmViewModel
   dispatch: Dispatch
   selection: Selection
   setSelection: (selection: Selection) => void

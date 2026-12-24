@@ -8,13 +8,13 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | If you are changing | Open |
 |---|---|
 | a new or changed Command | [Dispatch](../processes/dispatch.md), [Session](../objects/project/session.md) |
-| what players see of the Map | [Send and Revert](../processes/send-and-revert.md), [Unsent Changes](../objects/screens/unsent-changes.md), [Player Screen](../objects/screens/player-screen.md) |
+| what players see of the Map | [Send and Revert](../processes/send-and-revert.md), [Unsent Changes](../objects/screens/unsent-changes.md), [Table View window](../objects/screens/table-view-window.md) |
 | anything saved in a Project | [Project](../objects/project/project.md), [Project file](../objects/project/project-file.md), [Save and Load](../processes/save-and-load.md) |
 | Grid, Calibration or sizes in feet | [Grid and Calibration](../objects/project/grid-and-calibration.md), [Map Piece](../objects/project/map-piece.md) |
 | Maps or Map Pieces | [Map](../objects/project/map.md), [Map Piece](../objects/project/map-piece.md) |
 | Fog, Areas or Clearings | [Area](../objects/visibility/area.md), [Clearing](../objects/visibility/clearing.md), [Fog and Fog Edge](../objects/visibility/fog-and-fog-edge.md), [Token](../objects/tokens/token.md) (visibility) |
 | Tokens or their movement | [Token](../objects/tokens/token.md), [Combat and Combatant](../objects/combat/combat-and-combatant.md) |
-| something live on the Player Screen | [Effect Marker](../objects/effects/effect-marker.md), [Ping](../objects/tokens/ping.md), [Ruler](../objects/tokens/ruler.md), [Combat Tracker and Turn Order Strip](../objects/combat/tracker-views.md) |
+| something live on the Table View window | [Effect Marker](../objects/effects/effect-marker.md), [Ping](../objects/tokens/ping.md), [Ruler](../objects/tokens/ruler.md), [Combat Tracker and Turn Order Strip](../objects/combat/tracker-views.md) |
 | placing an area from a Stat Block or Spell | [Spell area](../objects/effects/spell-area.md), [Spell](../objects/library/spell.md) |
 | turns, durations, Concentration | [Combat turn](../processes/combat-turn.md), [Concentration](../objects/combat/concentration.md), [Condition](../objects/combat/condition.md) |
 | HP or what players see of it | [Health and Wounds](../objects/combat/health-and-wounds.md) |
@@ -23,9 +23,9 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | a new outside format | [Converter](../objects/library/converter.md), [Library import](../processes/library-import.md) |
 | Notes, links or pins | [Note and Notes folder](../objects/notes/note.md), [Notes watch and move](../processes/notes-watch-and-move.md), [Note Pin](../objects/notes/note-pin.md) |
 | Handouts | [Handout](../objects/notes/handout.md), [Send and Revert](../processes/send-and-revert.md) |
-| displays or Table Scale | [Player Display placement](../processes/player-display-placement.md), [Player Viewport and Zoom](../objects/screens/player-viewport-and-zoom.md) |
-| a DM Screen shortcut or control | [DM Screen](../objects/screens/dm-screen.md) (and `docs/agents/conventions.md`) |
-| colours of the DM Screen | [Theme](../objects/screens/theme.md) |
+| displays or Table Scale | [Table Display placement](../processes/table-display-placement.md), [Table View rectangle and Table Zoom](../objects/screens/table-view-rectangle-and-table-zoom.md) |
+| a DM View shortcut or control | [DM View](../objects/screens/dm-view.md) (and `docs/agents/conventions.md`) |
+| colours of the DM View | [Theme](../objects/screens/theme.md) |
 | updates or releases | [App update](../processes/app-update.md) |
 | how an Effect Marker's outline looks or moves, or its uploads | [Marker Texture](../objects/effects/marker-texture.md) |
 | what is read from a player's sheet, or shown of it, a PC's Combat options included | [Character Sheet](../objects/combat/character-sheet.md) |
@@ -38,7 +38,7 @@ Nothing in the tree names these, so a change can break them silently. Each is al
 | Outside | Points at | Card |
 |---|---|---|
 | GitHub Releases and `.github/workflows/release.yml` | the update feed in `package.json` `build.publish` | [App update](../processes/app-update.md) |
-| `settings.json` in user data | Library folder, Notes folder, Player Display, Theme, last Project, update setting, Animations | [Save and Load](../processes/save-and-load.md) |
+| `settings.json` in user data | Library folder, Notes folder, Table Display, Theme, last Project, update setting, Animations | [Save and Load](../processes/save-and-load.md) |
 | the Library folder (may be edited by hand) | `library.json`, `images/`, `condition-icons/`, `marker-textures/` | [Library](../objects/library/library.md) |
 | `userData/unsaved/` | recovery files of unsaved Projects | [Save and Load](../processes/save-and-load.md) |
 | Obsidian and other editors | the Notes folder's files and link syntax | [Note and Notes folder](../objects/notes/note.md) |

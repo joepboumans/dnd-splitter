@@ -77,7 +77,7 @@ describe('the Spell and damage type of an Effect Marker', () => {
 })
 
 describe('the placer players see in place of a new Effect Marker being aimed (ADR-0008)', () => {
-  it('is told apart from the marker that lands, whose id it has, and is never on the DM Screen model or saved', () => {
+  it('is told apart from the marker that lands, whose id it has, and is never on the DM View model or saved', () => {
     const { session } = arena()
     session.dispatch({ type: 'showInProgressEffectMarker', inProgress: { marker: fireball } })
     expect(seen(session)).toMatchObject([{ placer: true }])

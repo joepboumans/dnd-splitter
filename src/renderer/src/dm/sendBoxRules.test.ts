@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DmScreenModel, UnsentChanges } from '../../../core/types'
+import type { DmViewModel, UnsentChanges } from '../../../core/types'
 import { sendBoxState } from './sendBoxRules'
 
 const none: UnsentChanges = {
@@ -13,7 +13,7 @@ const none: UnsentChanges = {
   clearings: false,
   calibration: false,
   mapPieces: false,
-  playerViewport: false,
+  tableViewRect: false,
   gridOverlay: false,
   backdrop: false,
   handouts: false,
@@ -22,11 +22,11 @@ const none: UnsentChanges = {
 const maps = [
   { id: 'tavern', name: 'Tavern' },
   { id: 'cave', name: 'Cave' },
-] as DmScreenModel['maps']
+] as DmViewModel['maps']
 const model = (unsent: Partial<UnsentChanges>, shownMapId: string | null = 'tavern') =>
-  ({ map: {}, maps, openMapId: 'tavern', shownMapId, unsent: { ...none, ...unsent } }) as unknown as DmScreenModel
-const shown = { playerScreenShown: true }
-const hidden = { playerScreenShown: false }
+  ({ map: {}, maps, openMapId: 'tavern', shownMapId, unsent: { ...none, ...unsent } }) as unknown as DmViewModel
+const shown = { tableViewWindowShown: true }
+const hidden = { tableViewWindowShown: false }
 
 describe('the Send box', () => {
   it('is not there without a Map', () => {
@@ -58,11 +58,11 @@ describe('the Send box', () => {
     expect(sendBoxState(model({}), shown)).toEqual({ kind: 'pill', heading: 'Players see everything' })
   })
 
-  it('says why nothing can be Sent while the Player Screen is hidden', () => {
+  it('says why nothing can be Sent while the Table View window is hidden', () => {
     expect(sendBoxState(model({ count: 3, areaIds: ['a', 'b', 'c'] }), hidden)).toEqual({
       kind: 'hidden',
       heading: '3 Unsent Changes',
-      detail: 'The Player Screen is hidden, so nothing can be Sent.',
+      detail: 'The Table View window is hidden, so nothing can be Sent.',
       canRevert: true,
     })
     expect(sendBoxState(model({}), null)).toMatchObject({ kind: 'hidden', heading: 'No Unsent Changes', canRevert: false })

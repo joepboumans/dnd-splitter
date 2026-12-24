@@ -44,7 +44,8 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 4 adds Inverse Areas. An Area without the flag is a normal one, so nothing changes; the bump only stops
   // older versions from opening a Project whose Inverse Areas they would show inside out.
   3: (state) => state,
-  // Format 5 saves the Player Zoom with the Player Viewport (ADR 0009). Earlier Projects were always at Table Scale.
+  // Format 5 saves the Table Zoom with the Table View rectangle (ADR 0009), stored as `viewport`, its old name, in every
+  // format. Earlier Projects were always at Table Scale.
   4: (state) => {
     const atTableScale = (viewport: unknown) => ({ ...(viewport as object), zoom: 1 })
     const sent = state.sent as Record<string, unknown> | null
@@ -151,8 +152,8 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // bump stops older versions from dropping them.
   16: (state) => state,
   // Format 18 holds several Maps (ADR-0029). The one Map becomes the first, named after the Project, with its Reveal
-  // State, Player Viewport, player grid overlay and last Send; it is both open and, if it was Sent, shown. A Project
-  // without a Map gets the blank Map (id '') a new Project starts with.
+  // State, Table View rectangle, player grid overlay and last Send; it is both open and, if it was Sent, shown. A
+  // Project without a Map gets the blank Map (id '') a new Project starts with.
   17: (state) => {
     const { prep, mapId, revealedAreaIds, viewport, gridOverlay, sent, ...rest } = state as Record<string, unknown> & {
       prep: Record<string, unknown>

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { effectMarkersButton, mapFit, openNarrowCombatTracker, pickEffectMarkerTool, settledMapFit, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { effectMarkersButton, mapFit, openNarrowCombatTracker, pickEffectMarkerTool, settledMapFit, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -9,7 +9,7 @@ const shots = process.env.E2E_SHOTS
 type Rgb = [number, number, number]
 interface Setup {
   colour?: Rgb
-  /** An Area over the whole Map, revealed; without it the Player Screen is all Fog. */
+  /** An Area over the whole Map, revealed; without it the Table View window is all Fog. */
   revealed?: boolean
 }
 
@@ -32,17 +32,17 @@ async function arena(app: ElectronApplication, dm: Page, { colour = [40, 60, 40]
 }
 
 async function screens(app: ElectronApplication, dm: Page, width: number, height: number) {
-  await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'fitPlayerViewportToMap' }))
-  await showPlayerScreen(dm)
+  await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'fitTableViewRectToMap' }))
+  await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(width)
   let { onPage } = await mapFit(dm, width, height)
-  /** Where a Map point is on the Player Screen, which shows the whole Map unturned. */
+  /** Where a Map point is on the Table View window, which shows the whole Map unturned. */
   const onPlayer = async (x: number, y: number) => {
     const { mapRect, scale, zoom, display, size } = await player.evaluate(() => {
-      const { viewport, display } = window.__playerModel!
-      return { mapRect: viewport.mapRect, zoom: viewport.zoom, scale: display.scale, display, size: { width: innerWidth, height: innerHeight } }
+      const { tableViewRect, display } = window.__playerModel!
+      return { mapRect: tableViewRect.mapRect, zoom: tableViewRect.zoom, scale: display.scale, display, size: { width: innerWidth, height: innerHeight } }
     })
     const k = scale * zoom * Math.min(size.width / display.widthPx, size.height / display.heightPx)
     return { x: size.width / 2 + (x - mapRect.x - mapRect.width / 2) * k, y: size.height / 2 + (y - mapRect.y - mapRect.height / 2) * k }
@@ -60,7 +60,7 @@ async function screens(app: ElectronApplication, dm: Page, width: number, height
     tool: (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true }),
     remove: dm.getByRole('button', { name: 'Remove the Ruler' }),
     playersSee: () => player.evaluate(() => window.__playerModel?.ruler ?? null),
-    /** The colours at Map points on the DM Screen, then on the Player Screen. */
+    /** The colours at Map points on the DM View, then on the Table View window. */
     both: async (points: [number, number][]) => [await pixelsAt(dm, dm, points.map(([x, y]) => onPage(x, y))), await pixelsAt(player, dm, await Promise.all(points.map(([x, y]) => onPlayer(x, y))))],
     drag: async (from: [number, number], to: [number, number]) => {
       await moveTo(...from)
@@ -80,7 +80,7 @@ const isWhite = (c: number[]) => Math.min(...c) > 225
 const brightness = (c: number[]) => c[0] + c[1] + c[2]
 const ruler = (ax: number, ay: number, bx: number, by: number, feet: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by }, feet })
 
-test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selected in Select, with its ✕ on the DM Screen only', () =>
+test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selected in Select, with its ✕ on the DM View only', () =>
   withApp(async (app, dm) => {
     const { player, moveTo, both, tool, playersSee, remove, onPage, shot } = await arena(app, dm, { revealed: false })
     await dm.keyboard.press('r')
@@ -113,7 +113,7 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     await expect.poll(playersSee).toEqual(ruler(105, 455, 525, 455, 30))
     // Bars across the line at both ends and at 15 ft, and nowhere else.
     for (const screen of await both([[105, 443], [315, 443], [525, 443], [210, 443], [420, 443]])) expect(screen.map(isWhite)).toEqual([true, true, true, false, false])
-    // On the DM Screen a handle lies over each end.
+    // On the DM View a handle lies over each end.
     const [handles, noHandles] = await both([[105, 455], [525, 455]])
     for (const c of handles) expect(c).toEqual([0xff, 0xd3, 0x4d])
     for (const c of noHandles) expect(isWhite(c)).toBe(true)

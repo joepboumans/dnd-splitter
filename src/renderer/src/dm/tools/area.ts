@@ -9,7 +9,7 @@ import { LiveMarkerDrag } from './liveMarkerDrag'
 export function placeAreaTool(ctx: ToolContext): MapTool {
   const live = new LiveMarkerDrag(ctx.dispatch, (message) => ctx.callbacks.onError(message))
   let pointer: PointerInput | null = null
-  /** Clicked: until the DM Screen leaves this Tool, the mouse must not show a second placer or place again. */
+  /** Clicked: until the DM View leaves this Tool, the mouse must not show a second placer or place again. */
   let dropped = false
 
   /** The Effect Marker a click at `input` would place, or null when nothing is picked. */

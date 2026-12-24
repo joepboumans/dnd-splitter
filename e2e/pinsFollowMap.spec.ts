@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dmPixel, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -118,7 +118,7 @@ for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and 
   }
 })
 
-test('a shown Note Pin\'s card is over its Map spot on the Player Screen at every Player Viewport rotation and Player Zoom', async () => {
+test('a shown Note Pin\'s card is over its Map spot on the Table View window at every Table View rectangle rotation and Table Zoom', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-pins-player-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
   try {
@@ -132,27 +132,27 @@ test('a shown Note Pin\'s card is over its Map spot on the Player Screen at ever
           await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
           const all = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 600, y: 400 } }] })
           if (all.ok) await api.dispatch({ type: 'setRevealed', areaIds: [all.result.createdId!], revealed: true })
-          // Off the Player Viewport's centre, so a wrong turn or zoom moves the card off the mark.
-          await api.dispatch({ type: 'centrePlayerViewport', centre: { x: mark.x + 60, y: mark.y + 40 } })
+          // Off the Table View rectangle's centre, so a wrong turn or zoom moves the card off the mark.
+          await api.dispatch({ type: 'centreTableViewRect', centre: { x: mark.x + 60, y: mark.y + 40 } })
           const pin = await api.dispatch({ type: 'addNotePin', path: 'Cave.md', x: mark.x, y: mark.y })
           if (pin.ok) await api.dispatch({ type: 'showHandout', pinId: pin.result.createdId!, width: 40 })
         },
         { path: folder, png: markedMap(), mark: MARK },
       )
-      await showPlayerScreen(dm)
+      await showTableViewWindow(dm)
       const player = await windowFor(app, 'player.html')
       const card = player.locator('#handouts .handout-card')
       for (const zoom of [1, 1.5]) {
         for (const rotation of [0, 90, 180, 270] as const) {
           await dm.evaluate(
             async ({ rotation, zoom }) => {
-              await window.dndSplitter.dispatch({ type: 'rotatePlayerViewport', rotation })
-              await window.dndSplitter.dispatch({ type: 'zoomPlayerViewport', zoom })
+              await window.dndSplitter.dispatch({ type: 'rotateTableViewRect', rotation })
+              await window.dndSplitter.dispatch({ type: 'zoomTableViewRect', zoom })
             },
             { rotation, zoom },
           )
           await dm.getByRole('button', { name: /^Send/ }).click()
-          await expect.poll(() => player.evaluate(() => [window.__playerModel?.viewport.rotation, window.__playerModel?.viewport.zoom])).toEqual([rotation, zoom])
+          await expect.poll(() => player.evaluate(() => [window.__playerModel?.tableViewRect.rotation, window.__playerModel?.tableViewRect.zoom])).toEqual([rotation, zoom])
           await expect(card).toHaveCount(1)
           const underCard = async () => {
             const b = (await card.boundingBox())!

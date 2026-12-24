@@ -1,12 +1,12 @@
 import { zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'
-import type { MapInfo, PlayerScreenModel } from './types'
+import type { MapInfo, TableViewWindowModel } from './types'
 import type { StatBlock } from './library'
 import { fakeDd2vtt, fakePng, fakeWebp, format11Files } from './testing'
 
-/** Sends, then returns what the Player Screen shows. */
-function playerSees(session: Session): PlayerScreenModel {
+/** Sends, then returns what the Table View window shows. */
+function playerSees(session: Session): TableViewWindowModel {
   session.dispatch({ type: 'send' })
   return session.playerModel()!
 }
@@ -305,13 +305,13 @@ describe('Map Pieces (ADR-0017)', () => {
     expect(() => new Session().dispatch({ type: 'addMapPiece', format: 'image', bytes: fakePng(10, 10) })).toThrow(/Import a Map first/)
   })
 
-  it('fits the whole Map, every Map Piece, on the Player Display with Fit Map', () => {
+  it('fits the whole Map, every Map Piece, on the Table Display with Fit Map', () => {
     const session = cryptWith100pxGrid()
     session.dispatch({ type: 'addMapPiece', format: 'dd2vtt', bytes: towerDd2vtt(), name: 'Tower' })
 
-    session.dispatch({ type: 'fitPlayerViewportToMap' })
+    session.dispatch({ type: 'fitTableViewRectToMap' })
 
-    const r = session.dmModel().viewport.mapRect
+    const r = session.dmModel().tableViewRect.mapRect
     expect(r.x + r.width / 2).toBeCloseTo(1500)
     expect(r.y + r.height / 2).toBeCloseTo(1000)
     expect(r.width).toBeGreaterThanOrEqual(3000)

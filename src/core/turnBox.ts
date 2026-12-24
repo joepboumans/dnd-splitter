@@ -1,7 +1,7 @@
 // The Turn box floating on the Map during Combat: what the DM can do this turn (ADR-0024, ADR-0033). Pure: the DM
-// Screen draws it.
+// View draws it.
 import type { StatBlock, StatBlockFeature } from './library'
-import type { CombatantView, ConditionView, DmScreenModel, PcView } from './types'
+import type { CombatantView, ConditionView, DmViewModel, PcView } from './types'
 
 /** One one-line row of a Turn box section. */
 export type TurnBoxRow =
@@ -44,7 +44,7 @@ export interface TurnBox {
 }
 
 /** The Turn box for the turn being taken, or null outside Combat or with nobody active. */
-export function turnBox(model: DmScreenModel): TurnBox | null {
+export function turnBox(model: DmViewModel): TurnBox | null {
   const combat = model.combat
   const active = combat?.combatants.find((c) => c.active)
   if (!combat || !active) return null

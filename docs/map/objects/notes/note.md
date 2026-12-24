@@ -28,11 +28,11 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   `openablePath`, `isObsidianVault`, `obsidianUri`; guarded by `inside`, and by `real` and `savePath`, which follow
   symlinks, wherever a file is written with content or opened in another app.
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
-- Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM Screen.
+- Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
 - Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
 
-Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:274`;
-`src/core/session/index.ts:1067`; `src/main/index.ts:415`, `:708`, `:719`, `:766`.
+Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:283`;
+`src/core/session/index.ts:1090`; `src/main/index.ts:418`, `:711`, `:722`, `:769`.
 
 ## Connected to
 
@@ -52,7 +52,7 @@ Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:18
 
 | Surface | Role |
 |---|---|
-| DM Screen | Notes drawer, Note windows, editor |
+| DM View | Notes drawer, Note windows, editor |
 | the Notes folder | also edited by Obsidian or any editor |
 
 ## See

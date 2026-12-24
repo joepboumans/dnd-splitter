@@ -1,17 +1,17 @@
-// The Send transition on the Player Screen: pure timing logic, no Pixi, so it can be unit-tested.
-import type { EffectMarkerView, PlayerScreenModel, PlayerTokenView, Point } from '../../../core/types'
+// The Send transition on the Table View window: pure timing logic, no Pixi, so it can be unit-tested.
+import type { EffectMarkerView, TableViewWindowModel, PlayerTokenView, Point } from '../../../core/types'
 
 /**
- * Where the Player Viewport sits: its centre in Map pixels, the Map's rotation on the glass in degrees, and the Player
+ * Where the Table View rectangle sits: its centre in Map pixels, the Map's rotation on the glass in degrees, and the Table
  * Zoom (1 = Table Scale).
  */
-export interface ViewportPose {
+export interface TableViewRectPose {
   centre: Point
   rotation: number
   zoom: number
 }
 
-export const VIEWPORT_EASE_MS = 600
+export const TABLE_VIEW_RECT_EASE_MS = 600
 
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
@@ -22,20 +22,20 @@ function shortestTurn(from: number, to: number): number {
   return ((((to - from) % 360) + 540) % 360) - 180
 }
 
-/** Eases the Player Viewport from where it is to where the latest Send put it. */
-export class ViewportTransition {
-  private from: ViewportPose = { centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }
-  private to: ViewportPose = { centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }
-  private elapsed = VIEWPORT_EASE_MS
+/** Eases the Table View rectangle from where it is to where the latest Send put it. */
+export class TableViewRectTransition {
+  private from: TableViewRectPose = { centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }
+  private to: TableViewRectPose = { centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }
+  private elapsed = TABLE_VIEW_RECT_EASE_MS
 
-  constructor(private readonly durationMs = VIEWPORT_EASE_MS) {}
+  constructor(private readonly durationMs = TABLE_VIEW_RECT_EASE_MS) {}
 
   get running(): boolean {
     return this.elapsed < this.durationMs
   }
 
-  /** A Send moved the Player Viewport. `snap` jumps straight there (e.g. the screen was black). */
-  send(target: ViewportPose, opts: { snap: boolean }) {
+  /** A Send moved the Table View rectangle. `snap` jumps straight there (e.g. the screen was black). */
+  send(target: TableViewRectPose, opts: { snap: boolean }) {
     // The same state again (the main process re-sends the last Send on every DM edit): stay on course.
     const same =
       target.centre.x === this.to.centre.x &&
@@ -54,7 +54,7 @@ export class ViewportTransition {
   }
 
   /** The pose to draw right now. */
-  pose(): ViewportPose {
+  pose(): TableViewRectPose {
     if (!this.running) return this.to
     const k = easeInOutCubic(this.elapsed / this.durationMs)
     const lerp = (a: number, b: number) => a + (b - a) * k
@@ -189,12 +189,12 @@ function samePath(a: Point[] | undefined, b: Point[] | undefined): boolean {
 }
 
 /**
- * Whether the Player Screen snaps rather than eases to a newly arrived model. It snaps when the screen was black, which
+ * Whether the Table View window snaps rather than eases to a newly arrived model. It snaps when the screen was black, which
  * is always the case on the first Send after opening a Project or importing a Map because the main process blacks the
- * Player Screen out first, even if the new Project uses the same Map image. It also snaps when the Map or any Player
+ * Table View window out first, even if the new Project uses the same Map image. It also snaps when the Map or any Table
  * Display setting changed, as those apply at once.
  */
-export function snapsOnReceive(previous: PlayerScreenModel | null, next: PlayerScreenModel | null): boolean {
+export function snapsOnReceive(previous: TableViewWindowModel | null, next: TableViewWindowModel | null): boolean {
   if (!previous || !next) return true
   if (previous.map?.id !== next.map?.id) return true
   const a = previous.display

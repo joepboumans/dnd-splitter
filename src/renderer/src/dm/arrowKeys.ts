@@ -3,9 +3,9 @@ import type { SquarePosition } from '../../../core/grid'
 import { selectedTokenIds, type Selection } from './selectTool'
 import type { Tool } from './tools/rail'
 
-/** What an arrow key moves one Square: the Player Viewport, the selected Tokens and Effect Marker, or the DM's view. */
+/** What an arrow key moves one Square: the Table View rectangle, the selected Tokens and Effect Marker, or the DM's view. */
 export type ArrowMove =
-  | { kind: 'playerViewport'; by: SquarePosition }
+  | { kind: 'tableViewRect'; by: SquarePosition }
   | { kind: 'selection'; command: Extract<Command, { type: 'nudge' }> }
   | { kind: 'pan'; by: SquarePosition }
 
@@ -17,13 +17,13 @@ const DIRECTIONS: Record<string, SquarePosition> = {
 }
 
 /**
- * The arrow keys, the same in every tool but the Player Viewport tool: there they nudge the Player Viewport; else they
- * move the selected Tokens and Effect Marker; with neither selected they pan the DM Screen's view. Null for other keys.
+ * The arrow keys, the same in every tool but the Table View tool: there they nudge the Table View rectangle; else they
+ * move the selected Tokens and Effect Marker; with neither selected they pan the DM View. Null for other keys.
  */
 export function arrowMove(key: string, tool: Tool, selection: Selection): ArrowMove | null {
   const by = DIRECTIONS[key]
   if (!by) return null
-  if (tool === 'viewport') return { kind: 'playerViewport', by }
+  if (tool === 'tableViewRect') return { kind: 'tableViewRect', by }
   const tokenIds = selectedTokenIds(selection)
   const markerId = selection.markerId ?? null
   if (tokenIds.length > 0 || markerId) return { kind: 'selection', command: { type: 'nudge', tokenIds, markerId, by } }

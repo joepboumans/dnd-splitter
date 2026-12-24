@@ -25,7 +25,7 @@ members' Stat Block names (`defaultGroupName`).
 - `groupInitiativeModifier`, `rollGroupInitiative`, `keepGroupsTogether`, `placeGroupByInitiative`, `tidyGroups`.
 - Commands: `groupCombatants`, `joinGroup`, `leaveGroup`, `ungroup`, `renameGroup`, `moveGroup`, `setGroupFriendly`.
 
-Citations: `src/core/combat.ts:180`; `src/core/groups.ts:9`, `:17`, `:65`, `:105`, `:147`; `src/core/session/combat.ts:143`, `:372`.
+Citations: `src/core/combat.ts:180`; `src/core/groups.ts:9`, `:17`, `:65`, `:105`, `:147`; `src/core/session/combat.ts:150`, `:403`.
 
 ## Connected to
 
@@ -44,7 +44,7 @@ Citations: `src/core/combat.ts:180`; `src/core/groups.ts:9`, `:17`, `:65`, `:105
 
 | Surface | Role |
 |---|---|
-| DM Screen | groups in the Start combat screen and tracker |
+| DM View | groups in the Start combat screen and tracker |
 
 ## See
 

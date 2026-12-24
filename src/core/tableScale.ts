@@ -1,9 +1,9 @@
-// Table Scale: one Square measures one inch on the Player Display's glass.
+// Table Scale: one Square measures one inch on the Table Display's glass.
 import type { DisplaySettings } from './types'
 
 export const CM_PER_INCH = 2.54
 
-/** A Player Display resolution in real panel pixels. */
+/** A Table Display resolution in real panel pixels. */
 export interface Resolution {
   widthPx: number
   heightPx: number
@@ -21,7 +21,7 @@ export function usableResolution(r: unknown): Resolution | null {
   return widthPx > 0 && heightPx > 0 ? { widthPx, heightPx } : null
 }
 
-/** The unit the DM types the Player Display's diagonal in; the Session always stores cm. */
+/** The unit the DM types the Table Display's diagonal in; the Session always stores cm. */
 export type DiagonalUnit = 'in' | 'cm'
 
 export const inchesToCm = (inches: number) => inches * CM_PER_INCH
@@ -32,7 +32,7 @@ export function pixelsPerInch({ widthPx, heightPx, diagonalCm }: DisplaySettings
   return Math.hypot(widthPx, heightPx) / cmToInches(diagonalCm)
 }
 
-/** Whole Squares that fit across and down the Player Display at Table Scale. */
+/** Whole Squares that fit across and down the Table Display at Table Scale. */
 export function squaresThatFit(display: DisplaySettings): { across: number; down: number } {
   const ppi = pixelsPerInch(display)
   // Tolerate float noise so an exact fit (e.g. 40.0000000001 or 39.9999999999) counts as whole.

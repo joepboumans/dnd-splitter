@@ -21,7 +21,7 @@ Every card says which one it is in (`universe:` in its frontmatter).
 - **Custom Condition** is used in combat but stored in the Library: `src/core/libraryCustomConditions.ts`.
 - **Condition Icon** belongs to the Library; its images are read by `src/main/libraryStore.ts`.
 - **Session** is the core state object (`src/core/session/`), not a night of play.
-- **Send** is the DM's action that updates the Player Screen, not an IPC send.
+- **Send** is the DM's action that updates the Table View window, not an IPC send.
 - **Fog** is the cover over unrevealed ground; "fog of war" in the `/wayfinder` skill is unrelated.
 
 ## Related shelves

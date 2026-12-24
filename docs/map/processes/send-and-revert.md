@@ -4,7 +4,7 @@ status: verified: 2026-12-22 3b2d4e4
 title: Send and Revert
 description: "The DM pushes the Open Map to players, or throws away what was not sent."
 consumes: [../objects/screens/unsent-changes.md, ../objects/project/map.md]
-produces: [../objects/screens/player-screen.md]
+produces: [../objects/screens/table-view-window.md]
 ---
 
 # Send and Revert
@@ -14,7 +14,7 @@ Send makes players see the Open Map as it is now; Revert makes the Open Map what
 ## Input → Movement → Output
 
 The Open Map's prep state and `MapLive`. Send snapshots it into `SentState` and makes it the Shown Map; Revert
-rebuilds the Map from that snapshot as one undo step. Output: a new `playerModel()`, or a DM Screen that matches it.
+rebuilds the Map from that snapshot as one undo step. Output: a new `playerModel()`, or a DM View that matches it.
 
 ## Why this shape
 
@@ -24,12 +24,12 @@ outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so s
 ## Steps
 
 1. Send (`case 'send'`): `snapshotForSend()`, prune Handout images, Shown Map = Open Map, clear every Token's Path
-   (`src/core/session/index.ts:1120`, `:1188`).
-2. Players: `playerModel()` reads `SentState` plus live markers and combat (`src/core/session/index.ts:1224`).
+   (`src/core/session/index.ts:1143`, `:1211`).
+2. Players: `playerModel()` reads `SentState` plus live markers and combat (`src/core/session/index.ts:1247`).
 3. Revert: does nothing before a first Send or with nothing unsent; else rebuilds Areas, Tokens, pieces, Clearings,
    Fog Edge, Backdrop and pins from `SentState`, and records the discarded live state in the undo step
-   (`src/core/session/index.ts:469`).
-4. Black out: `blackOutPlayerScreen` clears every Map's Send (on opening another Project) (`:1128`).
+   (`src/core/session/index.ts:476`).
+4. Black out: `blackOutTableViewWindow` clears every Map's Send (on opening another Project) (`:1151`).
 
 ## If you change this
 
@@ -41,8 +41,8 @@ outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so s
 
 | Surface | Role |
 |---|---|
-| DM Screen | Send button and box, Revert |
-| Player Screen | changes on Send |
+| DM View | Send button and box, Revert |
+| Table View window | changes on Send |
 
 ## See
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { mapFit, openNarrowCombatTracker, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -17,7 +17,7 @@ test('Token marks: the DM sees the turn halo, both screens show Wounds live, pla
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 315, y: 315 } })
     }, png)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
@@ -58,7 +58,7 @@ test('Token marks: the DM sees the turn halo, both screens show Wounds live, pla
     await dm.mouse.wheel(0, 800)
     await expect.poll(async () => Number((await bakedAt())[tokenId]?.split('|')[1])).toBeLessThan(Number(before.split('|')[1]))
 
-    // Hiding its Health Description takes the mark and the Wounds off the Player Screen; the DM still sees them.
+    // Hiding its Health Description takes the mark and the Wounds off the Table View window; the DM still sees them.
     await goblin1.getByRole('button', { name: 'Hide the Health Description of Goblin 1' }).click()
     await expect.poll(marks).toEqual({ active: true, health: null })
     await expect.poll(() => wounds(player)).toEqual({})

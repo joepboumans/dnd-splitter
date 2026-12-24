@@ -32,7 +32,7 @@ missing `source` (ADR-0020, ADR-0023).
 - Editor draft: `src/core/statBlockDraft.ts`.
 
 Citations: `src/core/library.ts:25`, `:35`, `:51`, `:382`, `:559`, `:611`, `:686`, `:691`, `:710`, `:919`;
-`src/core/session/state.ts:73`; `src/main/libraryStore.ts:154`, `:172`.
+`src/core/session/state.ts:76`; `src/main/libraryStore.ts:154`, `:172`.
 
 ## Connected to
 
@@ -52,7 +52,7 @@ Citations: `src/core/library.ts:25`, `:35`, `:51`, `:382`, `:559`, `:611`, `:686
 
 | Surface | Role |
 |---|---|
-| DM Screen | Library drawer, Detail window, editor |
+| DM View | Library drawer, Detail window, editor |
 
 ## See
 

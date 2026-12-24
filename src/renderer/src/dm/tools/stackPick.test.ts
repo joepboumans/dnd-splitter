@@ -70,7 +70,7 @@ describe('the Stack picker keys', () => {
     expect(stackPickerKey('ArrowDown', 0, 0)).toBe('keep')
   })
 
-  it('leaves other keys to the DM Screen', () => {
+  it('leaves other keys to the DM View', () => {
     expect(stackPickerKey('n', 0, 3)).toBeNull()
   })
 })

@@ -1,10 +1,10 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, playerBrowserWindow, playerScreenSettings, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { mapFit, tableViewBrowserWindow, tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-const hasPlayerScreen = async (app: ElectronApplication) => (await playerBrowserWindow(app)).evaluate((w) => !!w)
+const hasTableViewWindow = async (app: ElectronApplication) => (await tableViewBrowserWindow(app)).evaluate((w) => !!w)
 // On screen, not just created: on Wayland a window that is never shown still loads its page (#27).
-const playerScreenVisible = async (app: ElectronApplication) => (await playerBrowserWindow(app)).evaluate((w) => !!w?.isVisible())
+const tableViewWindowVisible = async (app: ElectronApplication) => (await tableViewBrowserWindow(app)).evaluate((w) => !!w?.isVisible())
 
 /** Imports a 700 x 700 Map with 70 px Squares. */
 async function importGridMap(dm: Page, name: string) {
@@ -19,12 +19,12 @@ async function importGridMap(dm: Page, name: string) {
   )
 }
 
-test('every Player Screen setting fits the dialog, at its default width and at 280 px', () =>
+test('every Table View window setting fits the dialog, at its default width and at 280 px', () =>
   withApp(async (_app, dm) => {
     await importGridMap(dm, 'Fits')
-    const settings = await playerScreenSettings(dm)
+    const settings = await tableViewSettings(dm)
     // A long monitor name, as a real second monitor gives, so the dropdown is at its widest.
-    await settings.getByLabel('Player Display').evaluate((select) => {
+    await settings.getByLabel('Table Display').evaluate((select) => {
       const option = document.createElement('option')
       option.textContent = '2 · Right · 2560×1440 · a very long monitor name'
       select.append(option)
@@ -46,37 +46,37 @@ test('every Player Screen setting fits the dialog, at its default width and at 2
     })
     expect(await overflow()).toEqual({ sticking: [], scrolls: false })  }))
 
-test('the DM can show and hide the Player Screen, and its X hides it in Windowed', () =>
+test('the DM can show and hide the Table View window, and its X hides it in Windowed', () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
       await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Show and hide' })
     }, png)
 
-    // Show and Hide live in the Player Screen dialog; Show opens it on the Player Display picked there and closes it.
-    const show = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Show Player Screen' })
-    const hide = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Hide Player Screen' })
+    // Show and Hide live in the Table View settings dialog; Show opens it on the Table Display picked there and closes it.
+    const show = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Show Table View' })
+    const hide = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Hide Table View' })
     const send = dm.getByRole('button', { name: /^Send/ })
 
     // Show → Hide. Showing asks nothing more: no second monitor picker.
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     await expect(dm.getByRole('dialog')).toHaveCount(0)
-    await expect.poll(() => hasPlayerScreen(app), { timeout: 20_000 }).toBe(true)
-    await expect.poll(() => playerScreenVisible(app), { timeout: 10_000 }).toBe(true)
+    await expect.poll(() => hasTableViewWindow(app), { timeout: 20_000 }).toBe(true)
+    await expect.poll(() => tableViewWindowVisible(app), { timeout: 10_000 }).toBe(true)
     await expect(send).toBeEnabled()
     await (await hide()).click()
-    await expect.poll(() => hasPlayerScreen(app)).toBe(false)
+    await expect.poll(() => hasTableViewWindow(app)).toBe(false)
     await expect(await show()).toBeVisible()
     await dm.keyboard.press('Escape')
-    // The Send box says why nothing can be Sent, and offers Show Player Screen in Send's place (ADR-0033).
+    // The Send box says why nothing can be Sent, and offers Show Table View in Send's place (ADR-0033).
     const sendBox = dm.getByRole('region', { name: 'Send box' })
-    await expect(sendBox).toContainText('The Player Screen is hidden, so nothing can be Sent.')
+    await expect(sendBox).toContainText('The Table View window is hidden, so nothing can be Sent.')
     await expect(send).toHaveCount(0)
 
-    // Show again from the Send box; then the Windowed X hides the Player Screen instead of being blocked.
-    await sendBox.getByRole('button', { name: 'Show Player Screen' }).click()
-    await expect.poll(() => hasPlayerScreen(app), { timeout: 20_000 }).toBe(true)
-    const player = await playerBrowserWindow(app)
+    // Show again from the Send box; then the Windowed X hides the Table View window instead of being blocked.
+    await sendBox.getByRole('button', { name: 'Show Table View' }).click()
+    await expect.poll(() => hasTableViewWindow(app), { timeout: 20_000 }).toBe(true)
+    const player = await tableViewBrowserWindow(app)
     const windowed = await player.evaluate((w) => ({
       minimizable: w!.isMinimizable(),
       maximizable: w!.isMaximizable(),
@@ -85,7 +85,7 @@ test('the DM can show and hide the Player Screen, and its X hides it in Windowed
     }))
     expect(windowed).toEqual({ minimizable: true, maximizable: true, resizable: true, movable: true })
     await player.evaluate((w) => w!.close())
-    await expect.poll(() => hasPlayerScreen(app)).toBe(false)
+    await expect.poll(() => hasTableViewWindow(app)).toBe(false)
     await expect(await show()).toBeVisible()
     await expect(send).toHaveCount(0)
   }))
@@ -100,17 +100,17 @@ test('Enter Sends, even with a button focused, which it does not press again', (
     })
     const send = dm.getByRole('button', { name: /^Send/ })
 
-    // There is no Send until the Player Screen is shown, and Enter does nothing.
+    // There is no Send until the Table View window is shown, and Enter does nothing.
     await expect(send).toHaveCount(0)
     await dm.keyboard.press('Enter')
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     // The Hall is the first Area.
     const hallFogged = () => player.evaluate(() => window.__playerModel?.areas[0]?.fogged ?? null)
     // Only a plain Enter Sends: Ctrl+Enter does not.
     await dm.keyboard.press('Control+Enter')
     await player.waitForTimeout(500)
-    // Still black, and nothing was Sent. On a slow machine the Player Screen may not have drawn its first (black) model yet.
+    // Still black, and nothing was Sent. On a slow machine the Table View window may not have drawn its first (black) model yet.
     await expect.poll(() => player.evaluate(() => window.__playerModel !== undefined)).toBe(true)
     expect(await player.evaluate(() => window.__playerModel)).toBeNull()
     await expect(unsent(dm)).toHaveText('3 Unsent Changes')
@@ -119,7 +119,7 @@ test('Enter Sends, even with a button focused, which it does not press again', (
     await expect.poll(hallFogged).toBe(true)
     await expect(unsent(dm)).toHaveText('Players see everything')
 
-    // A reveal, then Enter: the Player Screen shows it.
+    // A reveal, then Enter: the Table View window shows it.
     const areas = dm.getByRole('region', { name: 'Areas' })
     await areas.getByRole('button', { name: 'Reveal Hall' }).click()
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
@@ -141,7 +141,7 @@ test('Enter finishes a Polygon being drawn instead of Sending, and does nothing 
     let lastWidth = -1
     await expect.poll(async () => lastWidth === (lastWidth = await canvasWidth()), { intervals: [300] }).toBe(true)
     await importGridMap(dm, 'Enter finishes')
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     const playerAreas = () => player.evaluate(() => window.__playerModel?.areas.length ?? null)
     const send = dm.getByRole('button', { name: /^Send/ })

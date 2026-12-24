@@ -48,8 +48,8 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 
 | Surface | Role |
 |---|---|
-| DM Screen | Combat Tracker, Turn box, Detail window |
-| Player Screen | Turn Order Strip |
+| DM View | Combat Tracker, Turn box, Detail window |
+| Table View window | Turn Order Strip |
 
 ## See
 

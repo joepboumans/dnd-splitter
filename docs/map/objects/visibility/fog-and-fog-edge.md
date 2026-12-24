@@ -10,12 +10,13 @@ description: "What covers unrevealed ground and how its edge is drawn (ADR-0035)
 
 # Fog and Fog Edge
 
-Fog is what covers the Player Screen outside revealed Areas and Clearings. It has no state of its own: the renderer
+Fog is what covers the Table View window outside revealed Areas and Clearings. It has no state of its own: the renderer
 works it out. The Fog Edge (`FogEdge`) is how it ends along them, set per Map.
 
 ## Why this shape
 
-The Fog Edge only reaches inward, into the Fog (ADR-0035), so a styled edge can never cover ground the DM revealed.
+The Fog Edge only reaches inward, over revealed ground (ADR-0035), so no style, softness or reach can uncover hidden
+Map. The price is that a wide one takes clear width from what is revealed, and can close a narrow corridor.
 Each style keeps every number, so switching style and back restores the DM's settings; numbers are clamped to
 `FOG_EDGE_RANGES`. A Fog Edge read from a file may hold anything, so `storedFogEdge` falls back to defaults.
 
@@ -26,8 +27,8 @@ Each style keeps every number, so switching style and back restores the DM's set
 - `setFogEdge` makes no undo step when nothing changes, so Redo is kept.
 - Drawn by `src/renderer/src/render/fog.ts` and the shader in `src/renderer/src/render/fogEdge.ts`, from a distance field.
 
-Citations: `src/core/types.ts:52`, `:55`; `src/core/fogEdge.ts:5`, `:8`, `:35`, `:55`; `src/core/session/areas.ts:82`;
-`src/core/session/index.ts:402`, `:566`; `src/renderer/src/render/fog.ts:1`.
+Citations: `src/core/types.ts:56`, `:59`; `src/core/fogEdge.ts:5`, `:8`, `:35`, `:55`; `src/core/session/areas.ts:82`;
+`src/core/session/index.ts:427`, `:594`; `src/renderer/src/render/fog.ts:1`.
 
 ## Connected to
 
@@ -46,8 +47,8 @@ Citations: `src/core/types.ts:52`, `:55`; `src/core/fogEdge.ts:5`, `:8`, `:35`, 
 
 | Surface | Role |
 |---|---|
-| DM Screen | Fog Edge menu |
-| Player Screen | draws Fog and its edge |
+| DM View | Fog Edge menu |
+| Table View window | draws Fog and its edge |
 
 ## See
 

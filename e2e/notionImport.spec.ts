@@ -267,7 +267,7 @@ async function holdReads(app: ElectronApplication, position: number): Promise<()
   return () => app.evaluate(() => (globalThis as unknown as { releaseReads: () => void }).releaseReads())
 }
 
-test('while an export imports the box shows how far it is, out of the way, and the DM Screen stays usable (#372)', async () => {
+test('while an export imports the box shows how far it is, out of the way, and the DM View stays usable (#372)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
   const computer = mkdtempSync(join(tmpdir(), 'dnd-splitter-picked-e2e-'))
   const image = randomBytes(4_000_000)
@@ -318,7 +318,7 @@ test('while an export imports the box shows how far it is, out of the way, and t
       await expect(box).toHaveCSS('background-color', await themeColour(dm, '--panel'))
       if (shots) await dm.screenshot({ path: `${shots}/progress.png` })
 
-      // The DM Screen works meanwhile: clicks and Esc reach it, and closing the Notes drawer keeps the import.
+      // The DM View works meanwhile: clicks and Esc reach it, and closing the Notes drawer keeps the import.
       await drawer.getByRole('button', { name: 'Close Notes' }).click()
       await expect(drawer).toHaveCount(0)
       await dm.keyboard.press('?')

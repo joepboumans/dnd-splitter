@@ -1,10 +1,10 @@
-// Player Zoom: an explicit override of Table Scale for showing off the Map (ADR 0009). 1 is Table Scale.
+// Table Zoom: an explicit override of Table Scale for showing off the Map (ADR 0009). 1 is Table Scale.
 import type { Calibration, DisplaySettings, Rotation } from './types'
 
 /** The zoom levels the DM's zoom snaps to, largest first: 2× down to ⅛× of Table Scale. */
 export const ZOOM_NOTCHES = [2, 1, 1 / 2, 1 / 3, 1 / 4, 1 / 6, 1 / 8] as const
 
-export const MAX_PLAYER_ZOOM = 2
+export const MAX_TABLE_ZOOM = 2
 const SMALLEST_NOTCH = 1 / 8
 
 /** How close (as a ratio) a zoom must come to a notch to snap onto it: within 10%. */
@@ -17,7 +17,7 @@ export function isTableScale(zoom: number): boolean {
   return Math.abs(zoom - 1) < EPSILON
 }
 
-/** The Player Zoom that shows the whole Map on the Player Display at a rotation, or null without a Map. */
+/** The Table Zoom that shows the whole Map on the Table Display at a rotation, or null without a Map. */
 export function fitMapZoom(
   map: { width: number; height: number } | null,
   calibration: Calibration,
@@ -34,14 +34,14 @@ export function fitMapZoom(
   return Math.min(glassAcross / (map.width * perMapPx), glassDown / (map.height * perMapPx))
 }
 
-/** The smallest Player Zoom allowed: ⅛×, or less if that is what it takes to fit the whole Map. */
-export function minPlayerZoom(fit: number | null): number {
+/** The smallest Table Zoom allowed: ⅛×, or less if that is what it takes to fit the whole Map. */
+export function minTableZoom(fit: number | null): number {
   return fit === null ? SMALLEST_NOTCH : Math.min(SMALLEST_NOTCH, fit)
 }
 
 export function clampZoom(zoom: number, min: number): number {
-  if (!Number.isFinite(zoom) || !(zoom > 0)) throw new Error('Player Zoom must be a positive number')
-  return Math.min(MAX_PLAYER_ZOOM, Math.max(min, zoom))
+  if (!Number.isFinite(zoom) || !(zoom > 0)) throw new Error('Table Zoom must be a positive number')
+  return Math.min(MAX_TABLE_ZOOM, Math.max(min, zoom))
 }
 
 /** The notch a zoom is magnetically close to, or the zoom itself between notches. */
@@ -78,7 +78,7 @@ export function wheelZoom(raw: number, deltaY: number, free: boolean, min: numbe
 /** The notches below 1×, by their denominator. */
 const FRACTIONS: Record<number, string> = { 2: '½', 3: '⅓', 4: '¼', 6: '⅙', 8: '⅛' }
 
-/** How the DM Screen writes a Player Zoom: "1×", "½×", or "0.42×" between notches. */
+/** How the DM View writes a Table Zoom: "1×", "½×", or "0.42×" between notches. */
 export function zoomLabel(zoom: number): string {
   if (Math.abs(zoom - 2) < EPSILON) return '2×'
   if (isTableScale(zoom)) return '1×'

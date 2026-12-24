@@ -54,8 +54,8 @@ Citations: `src/core/concentration.ts:8`, `:20`, `:25`; `src/core/sheetConcentra
 
 | Surface | Role |
 |---|---|
-| DM Screen | marks, notices, ring on the Token |
-| Player Screen | ring on the Token |
+| DM View | marks, notices, ring on the Token |
+| Table View window | ring on the Token |
 
 ## See
 

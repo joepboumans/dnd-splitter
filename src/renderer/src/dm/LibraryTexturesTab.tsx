@@ -3,7 +3,7 @@ import { Fragment, useState } from 'react'
 import { DAMAGE_TYPES, type DamageType } from '../../../core/areaEffects'
 import { capitalise } from '../../../core/library'
 import { uploadFromDraft, type MarkerTextureUpload, type SheetDraft } from '../../../core/markerTexture'
-import type { DmScreenModel } from '../../../core/types'
+import type { DmViewModel } from '../../../core/types'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { useDirty } from './dialogs'
@@ -20,7 +20,7 @@ export function LibraryTexturesTab({
   onDirtyChange,
 }: {
   /** The damage types' uploads, by the Library or the open Project. */
-  textures: DmScreenModel['markerTextures']['damageTypes']
+  textures: DmViewModel['markerTextures']['damageTypes']
   onChanged: (library: LibraryView) => void
   /** Shows what went wrong; null takes it away again. */
   onError: (error: string | null) => void

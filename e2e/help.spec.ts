@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, withApp } from './electronApp'
+import { showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the help opens from the rail and with ?, and ? closes it again', () =>
@@ -10,7 +10,7 @@ test('the help opens from the rail and with ?, and ? closes it again', () =>
     // The help button is not a tool: the rail still has its tools, and Select stays the active one.
     await button.click()
     await expect(help).toBeVisible()
-    for (const section of ['Tools', 'General', 'Player Viewport and Player Zoom', 'Areas', 'Effect Markers', 'Tokens', 'Combat', 'View', 'Player Screen']) {
+    for (const section of ['Tools', 'General', 'Table View rectangle and Table Zoom', 'Areas', 'Effect Markers', 'Tokens', 'Combat', 'View', 'Table View window']) {
       await expect(help.getByRole('heading', { name: section, exact: true })).toBeVisible()
     }
     await expect(help.getByRole('row', { name: /^▾ or right-click a Map tab .*Map Pieces….*Calibrate…/ })).toBeVisible()
@@ -37,7 +37,7 @@ test('with the help open, Esc only closes it and Enter does not Send', () =>
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
       await api.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 350, y: 350 }, to: { x: 630, y: 630 } }] })
     }, png)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const sidebar = dm.locator('.sidebar')
     const help = dm.getByRole('dialog', { name: 'Help' })
     const send = dm.getByRole('button', { name: /^Send/ })

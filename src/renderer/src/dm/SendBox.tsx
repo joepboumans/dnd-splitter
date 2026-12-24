@@ -1,11 +1,11 @@
 import { Check, Monitor, Redo2, RotateCcw, Send, Undo2 } from 'lucide-react'
-import type { DmScreenModel } from '../../../core/types'
+import type { DmViewModel } from '../../../core/types'
 import type { AppStatus } from '../../../shared/api'
 import { sendBoxState } from './sendBoxRules'
 
 /**
  * The Send box (GLOSSARY, ADR-0033), floating in the Map's bottom-right corner: the Unsent Changes and what they are,
- * Undo, Redo, Revert and Send, or why Send can't be used. A pill when players see everything. The Player Zoom warning
+ * Undo, Redo, Revert and Send, or why Send can't be used. A pill when players see everything. The Table Zoom warning
  * sits at its top while players are not at Table Scale.
  */
 export function SendBox({
@@ -16,23 +16,23 @@ export function SendBox({
   onRevert,
   onUndo,
   onRedo,
-  onShowPlayerScreen,
+  onShowTableViewWindow,
   onTableScale,
 }: {
-  model: DmScreenModel
+  model: DmViewModel
   status: AppStatus | null
   zoomWarning: string | null
   onSend: () => void
   onRevert: () => void
   onUndo: () => void
   onRedo: () => void
-  onShowPlayerScreen: () => void
+  onShowTableViewWindow: () => void
   onTableScale: () => void
 }) {
   const state = sendBoxState(model, status)
   if (!state) return null
   const zoom = zoomWarning && (
-    <button className="zoom-badge" onClick={onTableScale} title="The Player Screen is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
+    <button className="zoom-badge" onClick={onTableScale} title="The Table View window is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
       {zoomWarning}
     </button>
   )
@@ -68,12 +68,12 @@ export function SendBox({
           <RotateCcw size={14} /> Revert
         </button>
         {state.kind === 'hidden' ? (
-          <button className="primary" onClick={onShowPlayerScreen}>
-            <Monitor size={14} /> Show Player Screen
+          <button className="primary" onClick={onShowTableViewWindow}>
+            <Monitor size={14} /> Show Table View
           </button>
         ) : (
-          <button className="primary" onClick={onSend} title={`Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.`}>
-            <Send size={14} /> Send
+          <button className="primary" onClick={onSend} title={`Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Table View window without a Send.`}>
+            <Send size={14} /> Send to table
           </button>
         )}
       </div>

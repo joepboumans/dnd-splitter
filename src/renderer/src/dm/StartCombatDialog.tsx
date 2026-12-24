@@ -22,7 +22,7 @@ import {
   type SetupGroupView,
   type SetupRow,
 } from '../../../core/combatSetup'
-import type { DmScreenModel } from '../../../core/types'
+import type { DmViewModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { Dialog } from './dialogs'
 import { DragGrip } from './DragGrip'
@@ -35,7 +35,7 @@ const rollD20 = () => 1 + Math.floor(Math.random() * 20)
  * The dialog Start combat opens. Begin starts Round 1, calls `onBegun` and closes it; Esc or Cancel leaves Combat
  * unstarted.
  */
-export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model: DmScreenModel; dispatch: Dispatch; onBegun: () => void; onClose: () => void }) {
+export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model: DmViewModel; dispatch: Dispatch; onBegun: () => void; onClose: () => void }) {
   const [setup, setSetup] = useState<CombatSetup>(() =>
     newCombatSetup({ tokens: model.tokens, pcs: model.pcs, projectLairActions: model.lairActions.length }, rollD20),
   )
@@ -69,7 +69,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
   const groupRef = useRef(group)
   groupRef.current = group
   useEffect(() => {
-    // G groups the picked rows, unless typing in a box. Capture phase, so the DM Screen's own G does not also run.
+    // G groups the picked rows, unless typing in a box. Capture phase, so the DM View's own G does not also run.
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'g' || e.ctrlKey || e.metaKey || e.altKey) return
       const target = e.target as HTMLElement

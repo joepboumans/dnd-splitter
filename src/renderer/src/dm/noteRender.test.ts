@@ -98,7 +98,7 @@ describe('Library references in a Note (#327)', () => {
   })
   const note = 'Watch [[@Goblin]] and [[@Owlbear]].\n\n![[@Goblin]]\n\n![[@Fireball]]\n\n![[@Haunted Crypt]]\n\n![[@Marked]]\n\n![[@Owlbear]]'
 
-  it('on the DM Screen: a reference links its item, an Embed shows its full card, a missing one says "Not in Library"', () => {
+  it('on the DM View: a reference links its item, an Embed shows its full card, a missing one says "Not in Library"', () => {
     const html = renderNote(note, 'Index.md', paths, { read: () => undefined, library })
     expect(html).toContain('<a href="#" data-library="Stat Block:goblin">Goblin</a>')
     expect(html).toMatch(/<span class="note-missing" title="Not in Library">Owlbear<\/span>/)

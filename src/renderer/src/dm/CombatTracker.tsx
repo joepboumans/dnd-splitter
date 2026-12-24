@@ -1,9 +1,9 @@
-// The Combat Tracker (ADR-0015): on the left of the DM Screen, between the tool rail and the Map. One row per Token
+// The Combat Tracker (ADR-0015): on the left of the DM View, between the tool rail and the Map. One row per Token
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
 import { Castle, ChevronLeft, ChevronRight, FileUp, Flag, Group, Plus, Swords, Tent, Ungroup, User, UserPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
+import type { CombatantView, CombatView, DmViewModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, initiativeClass, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
@@ -19,7 +19,7 @@ import { useBusy } from './useBusy'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
 export interface CombatTrackerProps {
-  model: DmScreenModel
+  model: DmViewModel
   dispatch: Dispatch
   selection: Selection
   setSelection: (selection: Selection) => void
@@ -359,7 +359,7 @@ function GroupHeader({
 interface TrackerRowItemProps {
   row: TrackerRow
   combat: CombatView | null
-  fiveEIcons: DmScreenModel['fiveEIcons']
+  fiveEIcons: DmViewModel['fiveEIcons']
   selected: boolean
   /** Being dragged: it follows the pointer (ADR-0018). */
   lifted: boolean

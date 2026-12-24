@@ -62,8 +62,8 @@ describe('nameDisplays', () => {
 })
 
 describe('displayLabel', () => {
-  it('shows number, name and resolution, and marks the DM Screen', () => {
-    expect(displayLabel({ number: 2, name: 'Right', width: 1920, height: 1080, dmScreen: false })).toBe('2 · Right · 1920×1080')
-    expect(displayLabel({ number: 1, name: 'Left', width: 2560, height: 1440, dmScreen: true })).toBe('1 · Left · 2560×1440 · DM Screen')
+  it('shows number, name and resolution, and marks the DM View', () => {
+    expect(displayLabel({ number: 2, name: 'Right', width: 1920, height: 1080, dmView: false })).toBe('2 · Right · 1920×1080')
+    expect(displayLabel({ number: 1, name: 'Left', width: 2560, height: 1440, dmView: true })).toBe('1 · Left · 2560×1440 · DM View')
   })
 })

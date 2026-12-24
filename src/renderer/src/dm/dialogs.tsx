@@ -4,7 +4,7 @@ import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
 import { STRIP_SIZES } from '../../../core/stripSize'
 import { STRIP_EDGES, stripEdgeOf } from '../../../core/turnOrderStrip'
-import type { DmScreenModel } from '../../../core/types'
+import type { DmViewModel } from '../../../core/types'
 import type { AppStatus, Dispatch, DispatchResponse } from '../../../shared/api'
 import { displayLabel } from '../../../shared/displayNames'
 import { api } from '../api'
@@ -14,7 +14,7 @@ import { rowDragOn } from './rowDrag'
 import { saveStatusText } from './saveStatus'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
-/** Esc closes what is open (`open` false: nothing is yet), without also reaching the DM Screen's own shortcuts. */
+/** Esc closes what is open (`open` false: nothing is yet), without also reaching the DM View's own shortcuts. */
 export function useEscape(onClose: () => void, open = true) {
   const close = useRef(onClose)
   close.current = onClose
@@ -40,7 +40,7 @@ export function usePopoverEscape(onClose: () => void, open: boolean) {
   close.current = onClose
   useEffect(() => {
     if (!open) return
-    // On the document, before the DM Screen's shortcuts on the window but after what listens in the capture phase.
+    // On the document, before the DM View's shortcuts on the window but after what listens in the capture phase.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       // With two of these open, one press closes one.
@@ -54,7 +54,7 @@ export function usePopoverEscape(onClose: () => void, open: boolean) {
 
 /**
  * An in-app dialog like the monitor picker. Esc or a click outside it closes it. While `aside` it sits at the bottom of
- * the DM Screen instead, which stays usable around it, Esc included.
+ * the DM View instead, which stays usable around it, Esc included.
  */
 export function Dialog({ title, onClose, children, className, aside = false }: { title: string; onClose: () => void; children: ReactNode; className?: string; aside?: boolean }) {
   useEscape(onClose, !aside)
@@ -92,13 +92,13 @@ export function useDirty(dirty: boolean, onDirtyChange: ((dirty: boolean) => voi
   }, [dirty, onDirtyChange])
 }
 
-/** The DM Screen's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
+/** The DM View's `Ask`, provided by App. Never use the native confirm pop-up instead (#139). */
 export const AskContext = createContext<Ask>(() => Promise.resolve(false))
 export const useAsk = () => useContext(AskContext)
 
 /**
  * The in-app replacement for the native confirm pop-up: after a native pop-up, Electron on Linux stops turning keystrokes into text
- * (#139). Enter picks the focused button; Esc or a click outside cancels; Tab stays on its buttons. It keeps the keyboard to itself while open, so the DM Screen's shortcuts are off, and gives focus back to
+ * (#139). Enter picks the focused button; Esc or a click outside cancels; Tab stays on its buttons. It keeps the keyboard to itself while open, so the DM View's shortcuts are off, and gives focus back to
  * whatever had it.
  */
 export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onAnswer }: { question: string; confirmLabel: string; otherLabel?: string; primary?: boolean; onAnswer: (ok: boolean | 'other') => void }) {
@@ -110,7 +110,7 @@ export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onA
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     confirmButton.current?.focus()
-    // Capture phase, and every key stops here, so none reaches the DM Screen's shortcuts.
+    // Capture phase, and every key stops here, so none reaches the DM View's shortcuts.
     const onKey = (e: KeyboardEvent) => {
       e.stopPropagation()
       const buttons = [confirmButton.current, otherButton.current, cancelButton.current].filter((b) => b !== null)
@@ -160,7 +160,7 @@ export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onA
  * Starts a new Project with `begin` (empty, or the sample), asking first when the open one has content but was never
  * saved to a file (#283): start now, Save as… first, or cancel. Null when the DM cancelled.
  */
-export async function startNewProject(ask: Ask, model: DmScreenModel | null, status: AppStatus | null, begin: () => Promise<DispatchResponse>): Promise<DispatchResponse | null> {
+export async function startNewProject(ask: Ask, model: DmViewModel | null, status: AppStatus | null, begin: () => Promise<DispatchResponse>): Promise<DispatchResponse | null> {
   // Never named: it stays in the unsaved-Projects folder, so ask before leaving it there. An empty one is no loss.
   const hasContent = !!model && (model.maps.length > 0 || model.tokens.length > 0 || model.pcs.length > 0)
   if (hasContent && !status?.filePath) {
@@ -184,7 +184,7 @@ export function FileDialog({
   onAppearance,
   onClose,
 }: {
-  model: DmScreenModel | null
+  model: DmViewModel | null
   status: AppStatus | null
   /** Add Map Piece (ADR-0017): another image or `.dd2vtt` onto the Map. */
   onAddMapPiece: () => Promise<DispatchResponse>
@@ -217,7 +217,7 @@ export function FileDialog({
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
           Add Map Piece…
         </button>
-        <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Player Display settings stay">
+        <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Table Display settings stay">
           New Project
         </button>
         <button onClick={run(() => switchProject(api.openProject))}>Open…</button>
@@ -225,7 +225,7 @@ export function FileDialog({
           Open sample
         </button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
-        <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
+        <button onClick={onAppearance} title="The DM View's Theme: pick, customise, export or import one">
           Appearance…
         </button>
       </div>
@@ -285,14 +285,14 @@ function CheckNow() {
   )
 }
 
-export function PlayerScreenDialog({
+export function TableViewSettingsDialog({
   model,
   status,
   dispatch,
   onFogEdge,
   onClose,
 }: {
-  model: DmScreenModel
+  model: DmViewModel
   status: AppStatus | null
   dispatch: Dispatch
   /** Opens the Fog Edge and Backdrop menu instead. */
@@ -305,33 +305,33 @@ export function PlayerScreenDialog({
   const unit = status?.diagonalUnit ?? 'in'
   const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
-    <Dialog title="Player Screen" onClose={onClose} className="player-screen">
-      {status?.playerScreenShown ? (
-        <button onClick={() => api.hidePlayerScreen()} title="Close the Player Screen.">
-          Hide Player Screen
+    <Dialog title="Table View settings" onClose={onClose} className="table-view-settings">
+      {status?.tableViewWindowShown ? (
+        <button onClick={() => api.hideTableViewWindow()} title="Close the Table View window.">
+          Hide Table View
         </button>
       ) : (
         <button
           disabled={!model.map}
           onClick={() => {
-            api.showPlayerScreen()
+            api.showTableViewWindow()
             onClose()
           }}
-          title="Open the Player Screen on the Player Display picked below, or Windowed. It shows the last Send, or black until your first Send."
+          title="Open the Table View window on the Table Display picked below, or Windowed. It shows the last Send, or black until your first Send."
         >
-          Show Player Screen
+          Show Table View
         </button>
       )}
       {status?.needsDisplayPick && (
         <p className="small" role="status">
-          The Player Display is no longer connected. Pick where the Player Screen should go.
+          The Table Display is no longer connected. Pick where the Table View window should go.
         </p>
       )}
       <label className="field">
-        <span>Player Display</span>
+        <span>Table Display</span>
         <select
-          value={status?.needsDisplayPick ? 'pick' : (status?.playerDisplayId ?? '')}
-          onChange={(e) => api.choosePlayerDisplay(e.target.value === '' ? null : Number(e.target.value))}
+          value={status?.needsDisplayPick ? 'pick' : (status?.tableDisplayId ?? '')}
+          onChange={(e) => api.chooseTableDisplay(e.target.value === '' ? null : Number(e.target.value))}
         >
           {status?.needsDisplayPick && (
             <option value="pick" disabled>
@@ -371,19 +371,19 @@ export function PlayerScreenDialog({
           ))}
         </div>
       </div>
-      {status && status.playerDisplayId === null && (
+      {status && status.tableDisplayId === null && (
         <p className="muted small">
           {source === 'typed'
-            ? 'The Player Screen is Windowed, so Table Scale uses the resolution typed above and is only a preview.'
-            : 'The Player Screen is Windowed, so there is no Player Display to detect a resolution from: Table Scale keeps the one last detected, and is only a preview. Type a resolution to use another.'}{' '}
-          Pick the Player Display above for true one-inch Squares.
+            ? 'The Table View window is Windowed, so Table Scale uses the resolution typed above and is only a preview.'
+            : 'The Table View window is Windowed, so there is no Table Display to detect a resolution from: Table Scale keeps the one last detected, and is only a preview. Type a resolution to use another.'}{' '}
+          Pick the Table Display above for true one-inch Squares.
         </p>
       )}
-      <p className="muted small" title="Pixels per inch of the Player Display, and the whole Squares it shows at one Square per inch">
+      <p className="muted small" title="Pixels per inch of the Table Display, and the whole Squares it shows at one Square per inch">
         {tableScaleReadout(display, model.map ? { map: model.map, calibration: model.calibration } : undefined)}
       </p>
       <div className="field">
-        <span title="The edge of the Player Display the Turn Order Strip sits on during Combat. It stays there when the Player Viewport turns.">
+        <span title="The edge of the Table Display the Turn Order Strip sits on during Combat. It stays there when the Table View rectangle turns.">
           Turn Order Strip
         </span>
         <div className="segmented" role="group" aria-label="Turn Order Strip edge">
@@ -449,15 +449,16 @@ export function PlayerScreenDialog({
         <span>Grid</span>
         {(
           [
-            ['dm', 'DM Screen'],
-            ['player', 'Player Screen'],
+            ['dm', 'DM View', 'Grid in the DM View'],
+            ['player', 'Table View', 'Grid in the Table View window'],
           ] as const
-        ).map(([screen, label]) => (
+        ).map(([screen, label, name]) => (
           <button
             key={screen}
             className="toggle"
             aria-pressed={gridOverlay[screen]}
-            aria-label={`Grid on ${label}`}
+            aria-label={name}
+            title={name}
             onClick={() => dispatch({ type: 'setGridOverlay', screen, visible: !gridOverlay[screen] })}
           >
             {label}
@@ -472,7 +473,7 @@ export function PlayerScreenDialog({
 }
 
 /**
- * The Player Display's resolution in real panel pixels, labelled with where it comes from. Typing one overrides the
+ * The Table Display's resolution in real panel pixels, labelled with where it comes from. Typing one overrides the
  * detected resolution; "Use detected" goes back to it. Commits on Enter, or once focus leaves both fields, so moving
  * from width to height never sends a half-typed resolution.
  */
@@ -527,7 +528,7 @@ function ResolutionField({
       <button
         disabled={source !== 'typed' || !detected}
         onClick={() => api.setResolutionOverride(null)}
-        title={detected ? `Use the Player Display's own resolution, ${detected.widthPx}×${detected.heightPx}` : 'Windowed: there is no Player Display to detect a resolution from'}
+        title={detected ? `Use the Table Display's own resolution, ${detected.widthPx}×${detected.heightPx}` : 'Windowed: there is no Table Display to detect a resolution from'}
       >
         Use detected
       </button>
@@ -535,7 +536,7 @@ function ResolutionField({
   )
 }
 
-/** The help overlay: every DM Screen shortcut and mouse control, grouped by what the DM is doing. Read-only. */
+/** The help overlay: every DM View shortcut and mouse control, grouped by what the DM is doing. Read-only. */
 export function HelpDialog({ sections, onTour, onClose }: { sections: HelpSection[]; onTour: () => void; onClose: () => void }) {
   return (
     <Dialog title="Help" onClose={onClose} className="help">

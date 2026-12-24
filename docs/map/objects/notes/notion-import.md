@@ -87,9 +87,9 @@ heading, for a column of the database in which that row has a value: anything el
 Citations: `src/main/notionImport/index.ts:49`, `readExport.ts:37`, `zipFile.ts:56`, `planNotes.ts:51`,
 `importFolder.ts:9`, `matchNotes.ts:43`, `matchFiles.ts:26`, `linkTargets.ts:17`, `convertNotes.ts:15`,
 `convertPage.ts:11`, `readDatabase.ts:30`, `pageSource.ts:18`, `stamp.ts:13`, `:37`, `:46`, `:58`, `:73`, `:79`,
-`compareNotes.ts:44`, `keepLinks.ts:13`, `writeNotes.ts:29`, `names.ts:4`, `:18`, `:21`, `:38`; `src/main/index.ts:747`,
-`:810`, `:824`, `:1074`;
-`src/shared/api.ts:341`, `:346`, `:437`, `:439`.
+`compareNotes.ts:44`, `keepLinks.ts:13`, `writeNotes.ts:29`, `names.ts:4`, `:18`, `:21`, `:38`; `src/main/index.ts:750`,
+`:813`, `:827`, `:1127`;
+`src/shared/api.ts:353`, `:358`, `:452`, `:454`.
 
 ## Connected to
 
@@ -112,7 +112,7 @@ Citations: `src/main/notionImport/index.ts:49`, `readExport.ts:37`, `zipFile.ts:
 
 | Surface | Role |
 |---|---|
-| DM Screen | Import from Notion… in the Notes tree's menu, the import box, aside at the bottom while it imports |
+| DM View | Import from Notion… in the Notes tree's menu, the import box, aside at the bottom while it imports |
 | the Notes folder | the imported Notes |
 
 ## See

@@ -47,7 +47,7 @@ Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:100`, `:129`; `src/core/no
 
 | Surface | Role |
 |---|---|
-| DM Screen | Note view, Link previews, completion |
+| DM View | Note view, Link previews, completion |
 | Obsidian | the same syntax |
 
 ## See

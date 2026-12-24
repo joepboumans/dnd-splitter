@@ -6,7 +6,7 @@ import type { BrowserWindow } from 'electron'
 import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
 
 /**
- * Launches the built app with a throwaway user-data folder, runs `body` once the DM Screen is up, then closes the
+ * Launches the built app with a throwaway user-data folder, runs `body` once the DM View is up, then closes the
  * app and deletes the folder. Given a `keepUserData` folder instead, it uses that and keeps it, to test a restart.
  * A folder without settings starts as a returning DM's, with the guided tour taken (#282), unless `firstStart`.
  * `scale` is the display's scaling (devicePixelRatio), as on a Windows display set to 150%.
@@ -57,7 +57,7 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
 
 /**
  * The main-process window showing `page`, or a handle to null while there is none. Looked up in the main process,
- * so a window being destroyed (the Player Screen switching Mode) never leaves a stale handle.
+ * so a window being destroyed (the Table View window switching Mode) never leaves a stale handle.
  */
 export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
   return app.evaluateHandle(
@@ -66,7 +66,7 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
   )
 }
 
-/** The DM Screen at `width`×`height`, whatever the screen it runs on. */
+/** The DM View at `width`×`height`, whatever the screen it runs on. */
 export async function resizeDm(app: ElectronApplication, dm: Page, width: number, height: number): Promise<void> {
   await app.evaluate(({ BrowserWindow }, [width, height]) => {
     const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
@@ -77,8 +77,8 @@ export async function resizeDm(app: ElectronApplication, dm: Page, width: number
   await expect.poll(() => dm.evaluate(() => [window.outerWidth, window.outerHeight])).toEqual([width, height])
 }
 
-/** The Player Screen's window, or a handle to null while it is Hidden. */
-export const playerBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
+/** The Table View window, or a handle to null while it is Hidden. */
+export const tableViewBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
 
 /** The Tool Rail's Effect Markers button; its title starts with the active Effect Marker tool's name ("Cone · …"). */
 export const effectMarkersButton = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Effect Markers', exact: true })
@@ -97,24 +97,24 @@ export function unsent(dm: Page): Locator {
   return dm.getByRole('region', { name: 'Send box' }).locator('strong, .send-box-calm')
 }
 
-/** Opens the Player Screen dialog from the Tool Rail (unless it is open already) and returns it. */
-export async function playerScreenSettings(dm: Page): Promise<Locator> {
-  const dialog = dm.getByRole('dialog', { name: 'Player Screen' })
-  if (!(await dialog.isVisible())) await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
+/** Opens the Table View settings dialog from the Tool Rail (unless it is open already) and returns it. */
+export async function tableViewSettings(dm: Page): Promise<Locator> {
+  const dialog = dm.getByRole('dialog', { name: 'Table View settings' })
+  if (!(await dialog.isVisible())) await dm.getByRole('button', { name: 'Table View settings', exact: true }).click()
   await expect(dialog).toBeVisible()
   return dialog
 }
 
 /**
- * Shows the Player Screen from the Player Screen settings: picks the Player Display (a monitor's label from the
+ * Shows the Table View window from the Table View settings: picks the Table Display (a monitor's label from the
  * dropdown, or Windowed) and presses Show, which closes the settings.
  */
-export async function showPlayerScreen(dm: Page, on = 'Windowed'): Promise<void> {
-  const settings = await playerScreenSettings(dm)
-  const playerDisplay = settings.getByLabel('Player Display')
-  if (on === 'Windowed') await playerDisplay.selectOption('')
-  else await playerDisplay.selectOption({ label: on })
-  await settings.getByRole('button', { name: 'Show Player Screen' }).click()
+export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<void> {
+  const settings = await tableViewSettings(dm)
+  const tableDisplay = settings.getByLabel('Table Display')
+  if (on === 'Windowed') await tableDisplay.selectOption('')
+  else await tableDisplay.selectOption({ label: on })
+  await settings.getByRole('button', { name: 'Show Table View' }).click()
   await expect(settings).toBeHidden()
 }
 
@@ -146,7 +146,7 @@ export async function startCombat(dm: Page): Promise<void> {
 }
 
 /**
- * Where points of a `width` x `height` Map are on the DM Screen while the Map is fitted to the view (at 95%, centred),
+ * Where points of a `width` x `height` Map are on the DM View while the Map is fitted to the view (at 95%, centred),
  * as it stays until the DM pans or zooms: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
  * coordinates (`dm.mouse`). Measured once, when called: the Map is fitted again when a panel or the detail window opens
  * or closes (#216), so measure again after one does, with `settledMapFit` or `mapPoint`.

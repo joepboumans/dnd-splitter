@@ -60,7 +60,7 @@ export type EffectMarkerFields = Omit<EffectMarkerView, 'radiusPx' | 'outline'>
 /**
  * How an Effect Marker is drawn at a Calibration's `pixelsPerSquare`: its feet turned into Map pixels, as a radius
  * for a sphere and an outline for the rest. The one place marker sizes in feet become pixels, for the Session and
- * for the DM Screen's mid-drag preview alike.
+ * for the DM View's mid-drag preview alike.
  */
 export function effectMarkerView(marker: EffectMarkerFields, pixelsPerSquare: number): EffectMarkerView {
   const { id, kind, origin, sizeFt, widthFt, rotation, colour, label, hiddenFromPlayers, spellId, damageType } = marker

@@ -106,7 +106,7 @@ describe('Ruler', () => {
     expect(session.dmModel().ruler).toBeNull()
   })
 
-  it('stays off the Player Screen while players see another Map, until that Map is Sent', () => {
+  it('stays off the Table View window while players see another Map, until that Map is Sent', () => {
     const session = arena()
     session.dispatch({ type: 'addMap', bytes: fakePng(500, 500), name: 'Cellar' })
     measure(session, { x: 35, y: 35 }, { x: 175, y: 35 })
@@ -135,7 +135,7 @@ describe('Ruler', () => {
     expect(playerRuler(session)).toBeNull()
   })
 
-  it("is not on the Player Screen while both ends snap to one point of the players' Grid", () => {
+  it("is not on the Table View window while both ends snap to one point of the players' Grid", () => {
     const session = arena()
     session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 25, offsetX: 0, offsetY: 0 } })
     measure(session, { x: 0, y: 0 }, { x: 12, y: 0 })

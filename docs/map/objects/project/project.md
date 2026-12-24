@@ -16,7 +16,7 @@ What the DM opens, edits and saves as one `.dndsplit` file. In code it has no si
 ## Why this shape
 
 Two halves. `PrepState` (Maps, Combat, PCs, the Project's Lair Actions) is everything undo covers. `MapLive` per Map
-(Reveal State, Player Viewport, grid overlay, last Send) sits outside undo, so undo never re-hides an Area or
+(Reveal State, Table View rectangle, grid overlay, last Send) sits outside undo, so undo never re-hides an Area or
 changes what players already saw. Combat belongs to the Project, not a Map, because its Combatants' Tokens may be on
 any Map (ADR-0029).
 
@@ -24,11 +24,11 @@ any Map (ADR-0029).
 
 - `PrepState`: `maps`, `combat`, `pcs`, `lairActions`.
 - `SavedState`: `projectName`, `notesFolder`, `prep`, `mapLive` by Map id, `openMapId`, `shownMapId` (null: the
-  Player Screen is black), `display`, `statBlocks` (the copies Tokens were placed with), `recentSpells`,
+  Table View window is black), `display`, `statBlocks` (the copies Tokens were placed with), `recentSpells`,
   `customConditions`, `fiveEIcons`.
 - A Project not yet imported holds one blank Map with id `''`, which no view lists.
 
-Citations: `src/core/session/state.ts:161`, `:205`, `:266`; `src/core/session/index.ts:233`.
+Citations: `src/core/session/state.ts:174`, `:218`, `:280`; `src/core/session/index.ts:250`.
 
 ## Connected to
 

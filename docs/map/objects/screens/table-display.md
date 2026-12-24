@@ -3,14 +3,14 @@ type: object
 cluster: screens
 universe: live
 status: verified: 2026-12-21 411320d
-title: Player Display
+title: Table Display
 entity: src/main/displays.ts
-description: "Which monitor shows the Player Screen, Player Screen Mode and Identify."
+description: "Which monitor shows the Table View window, Table View Mode and Identify."
 ---
 
-# Player Display
+# Table Display
 
-The monitor the Player Screen fills, and the Player Screen Mode: Hidden, Windowed or Fullscreen. Decided in main.
+The monitor the Table View window fills, and the Table View Mode: Hidden, Windowed or Fullscreen. Decided in main.
 
 ## Why this shape
 
@@ -20,25 +20,25 @@ normal window. Table Scale needs the panel's real pixels, so Electron's scaled s
 
 ## Shape
 
-- `decidePlayerDisplay` → `use` / `ask` / `window`; `physicalResolution`; `tableScaleResolution`.
-- Mode is main's `playerScreenShown` plus whether a display was picked (Fullscreen) or not (Windowed).
+- `decideTableDisplay` → `use` / `ask` / `window`; `physicalResolution`; `tableScaleResolution`.
+- Mode is main's `tableViewWindowShown` plus whether a display was picked (Fullscreen) or not (Windowed).
 - Identify: `identifyDisplays` (`src/main/identify.ts`) numbers each screen.
-- Choice saved in settings as `playerDisplayId`, never in a Project.
+- Choice saved in settings as `playerDisplayId` (a stored key, so it keeps its old name), never in a Project.
 
-Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:72`, `:242`, `:322`, `:984`.
+Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:77`, `:248`, `:328`, `:1117`.
 
 ## Connected to
 
-- **owns:** the player window's place.
+- **owns:** the Table View window's place.
 - **owned-by:** main.
-- **joins:** [Player Viewport and Zoom](player-viewport-and-zoom.md) through the display's size; `DisplaySettings` in Session.
+- **joins:** [Table View rectangle and Table Zoom](table-view-rectangle-and-table-zoom.md) through the display's size; `DisplaySettings` in Session.
 - **looks-like-but-is-not:** `DisplaySettings` (diagonal and resolution for Table Scale), which Session stores.
 
 ## If you change this
 
-- **Hits:** `src/main/displays.test.ts`, the display picker in the DM Screen, `e2e/playerScreen.spec.ts`.
+- **Hits:** `src/main/displays.test.ts`, the display picker in the DM View, `e2e/tableView.spec.ts`.
 - **Does not hit:** core rules. It does reach the saved Project: a new resolution dispatches `setDisplay`, and
-  `SavedState.display` is saved (`src/main/index.ts:310`).
+  `SavedState.display` is saved (`src/main/index.ts:316`).
 
 ## Surfaces
 

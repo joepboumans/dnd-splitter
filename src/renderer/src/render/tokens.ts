@@ -17,7 +17,7 @@ declare global {
   }
 }
 
-/** A Token as drawn; the DM Screen fades the ones players cannot see, and adds the HP ring to its marks. */
+/** A Token as drawn; the DM View fades the ones players cannot see, and adds the HP ring to its marks. */
 export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; marks?: TokenMarks | DmTokenMarks }
 
 const TURN_GOLD = 0xffc83d
@@ -27,7 +27,7 @@ const MAX_WOUNDS_PX = 256
 
 /**
  * Draws Tokens in Map pixels (ADR-0010): the Token Image in a circle, or a coloured circle, with the Token Label.
- * Labels are turned by `labelRotation` (radians) so players read them upright however the Player Viewport is turned.
+ * Labels are turned by `labelRotation` (radians) so players read them upright however the Table View rectangle is turned.
  * Token Images load from the Project as they are needed; the layer redraws itself once one arrives. An image no
  * drawn Token uses any more, as when another Project is opened, is freed, and one that failed to load is tried again
  * the next time it is needed.
@@ -154,7 +154,7 @@ export class TokenLayer {
     return (this.elapsed / CONCENTRATION_TURN_MS) * 2 * Math.PI
   }
 
-  /** Sets just the label rotation, as the Player Viewport eases round. */
+  /** Sets just the label rotation, as the Table View rectangle eases round. */
   turnLabels(labelRotation: number) {
     this.last.labelRotation = labelRotation
     for (const child of this.view.children) {

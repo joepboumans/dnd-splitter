@@ -1,4 +1,4 @@
-// A PC's Combat options (#413): what it can do in a fight, worked out from its Character Sheet. Pure: the DM Screen
+// A PC's Combat options (#413): what it can do in a fight, worked out from its Character Sheet. Pure: the DM View
 // draws it.
 import { attackLine, bareName, byLevel, type CharacterSheet, type KnownSheetSpell, type SheetAction, type SheetLimitedFeature, type SheetSpell, type SheetSpellSlots } from './characterSheet'
 import { chargesOf, isCounted, type ChargeCount, type SheetTracking } from './sheetTracking'
