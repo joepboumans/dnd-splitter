@@ -49,7 +49,8 @@ Any other failure is real.
 - `playerScreen.spec.ts`: "the DM can show and hide the Player Screen…"
 - `notePins.spec.ts`: dragging tree items onto the Map, about 1 run in 5
 - `fogEdge.spec.ts`: one failure seen at line 193
-- `fogEdge.spec.ts`: "Curling mist moves on the Player Screen…", on a hidden Windows desktop, about 2 runs in 5
+- `fogEdge.spec.ts`: "Curling mist moves on the Player Screen…", one failure in 240 runs on Windows: the Map on the DM
+  Screen seems to have shifted between two screenshots, cause unknown
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", under the load of a parallel run
 - `arrowKeys.spec.ts`: "in the Player Viewport tool the arrow keys nudge…", under the load of a parallel run
 - `ruler.spec.ts`: "reads on a light Map…" runs past its 60 s under the load of a parallel run on Windows (13 s alone)
