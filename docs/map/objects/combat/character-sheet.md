@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-23 bcde957
+status: verified: 2026-12-24 207789c
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features and spells, imported from an MPMB PDF for the DM to read (#277)."
@@ -29,13 +29,14 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   in its initiative box.
 - `importSheetFile`, `storedPdfPath`, `sheetChanged` (`SheetChange`: `changed`, `no-change-seen`, also when the PDF is
   gone, or `not-followed`, which the Detail window tells the DM).
-- `readSpells`: `known`, or `canPrepare` for a prepared caster; what a full class list only prints for others is left out.
+- `readSpells`: `known`, or `canPrepare` for a prepared caster; what the PC neither has nor can prepare (an unpicked
+  cantrip, a spell outside the spellbook or of too high a level) is left out.
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
 Citations: `src/core/characterSheet.ts:124`, `:127`, `:132`, `:140`; `src/core/types.ts:155`;
 `src/core/session/combat.ts:274`, `:713`; `src/core/session/index.ts:593`; `src/main/characterSheetFiles.ts:14`, `:36`,
-`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`; `src/main/characterSheetSpells.ts:42`, `:64`;
+`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`; `src/main/characterSheetSpells.ts:46`, `:78`;
 `src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:497`; `src/renderer/src/dm/DetailWindow.tsx:187`.
 
 ## Connected to
