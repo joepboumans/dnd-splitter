@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { effectMarkersButton, mapFit, openNarrowCombatTracker, pickEffectMarkerTool, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { effectMarkersButton, mapFit, openNarrowCombatTracker, pickEffectMarkerTool, settledMapFit, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -37,7 +37,7 @@ async function screens(app: ElectronApplication, dm: Page, width: number, height
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(width)
-  const { onPage } = await mapFit(dm, width, height)
+  let { onPage } = await mapFit(dm, width, height)
   /** Where a Map point is on the Player Screen, which shows the whole Map unturned. */
   const onPlayer = async (x: number, y: number) => {
     const { mapRect, scale, zoom, display, size } = await player.evaluate(() => {
@@ -50,7 +50,11 @@ async function screens(app: ElectronApplication, dm: Page, width: number, height
   const moveTo = async (x: number, y: number) => dm.mouse.move(onPage(x, y).x, onPage(x, y).y, { steps: 3 })
   return {
     player,
-    onPage,
+    onPage: (x: number, y: number) => onPage(x, y),
+    /** Measures the Map again, after the detail window opened or closed beside it. */
+    fitAgain: async () => {
+      ({ onPage } = await settledMapFit(dm, width, height))
+    },
     onPlayer,
     moveTo,
     tool: (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true }),
@@ -172,6 +176,8 @@ test('Ruler: each end snaps to a corner, an edge midpoint or a centre, whichever
 for (const [name, colour] of [['dark', [15, 15, 25]], ['light', [250, 250, 245]]] as [string, Rgb][])
   test(`Ruler: reads on a ${name} Map: a white line and distance with a dark edge, beside each other, at any angle`, () =>
     withApp(async (app, dm) => {
+      // It reads many screenshots: 13 s alone, but over the usual 60 s on a busy computer.
+      test.slow()
       const { drag, both, playersSee, shot } = await arena(app, dm, { colour })
       const angles: [string, [number, number], [number, number], number][] = [
         ['straight', [105, 245], [595, 245], 35],
@@ -296,7 +302,7 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await openNarrowCombatTracker(dm)
-    const { drag, moveTo, tool, playersSee, onPage, remove, both } = await arena(app, dm)
+    const { drag, moveTo, tool, playersSee, onPage, remove, both, fitAgain } = await arena(app, dm)
     await dm.evaluate(async () => {
       const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 8, speed: '30 ft.' } as const
       await window.dndSplitter.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
@@ -330,6 +336,7 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
     await dm.mouse.click(onPage(105, 105).x, onPage(105, 105).y)
     await expect(dm.getByRole('region', { name: 'Detail window' })).toBeVisible()
     await expect(remove).toBeHidden()
+    await fitAgain()
     await drag([105, 105], [245, 385])
     // Its red, faded until Sent, left of its Label.
     const tokenAt = async () => (await both([[222, 385]]))[0][0]

@@ -109,8 +109,8 @@ export async function showPlayerScreen(dm: Page, on = 'Windowed'): Promise<void>
 
 /**
  * Opens the Combat Tracker (ADR-0015), with it and the detail window at their narrowest, before a Map arrives: the Map
- * is then fitted to a canvas that placing or selecting a Token no longer narrows by the tracker's width, and the detail
- * window docks beside the Map instead of floating over it. Call it before `mapFit`.
+ * is then fitted to a canvas that placing a Token no longer narrows by the tracker's width, and the detail window docks
+ * beside the Map instead of floating over it. Call it before `mapFit`.
  */
 export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
   await dm.evaluate(async () => {
@@ -136,8 +136,9 @@ export async function startCombat(dm: Page): Promise<void> {
 
 /**
  * Where points of a `width` x `height` Map are on the DM Screen while the Map is fitted to the view (at 95%, centred),
- * as it is once it arrives: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
- * coordinates (`dm.mouse`). Measured once, when called.
+ * as it stays until the DM pans or zooms: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
+ * coordinates (`dm.mouse`). Measured once, when called: the Map is fitted again when a panel or the detail window opens
+ * or closes (#216), so measure again after one does, with `settledMapFit` or `mapPoint`.
  */
 export async function mapFit(dm: Page, width = 700, height = 700) {
   const fit = await dm.evaluate(
@@ -153,6 +154,23 @@ export async function mapFit(dm: Page, width = 700, height = 700) {
   return { onCanvas, onPage }
 }
 
+/** `mapFit`, once the Map has followed its column. */
+export async function settledMapFit(dm: Page, width = 700, height = 700) {
+  await mapFollowed(dm)
+  return mapFit(dm, width, height)
+}
+
+/** Where a Map point is on the page now, while the Map is fitted (see `mapFit`). */
+export async function mapPoint(dm: Page, x: number, y: number, width = 700, height = 700) {
+  return (await settledMapFit(dm, width, height)).onPage(x, y)
+}
+
+/** Clicks a point of a fitted 700 x 700 Map, where the DM View shows it now. */
+export async function clickMap(dm: Page, x: number, y: number, options?: Parameters<Page['mouse']['click']>[2]) {
+  const at = await mapPoint(dm, x, y)
+  await dm.mouse.click(at.x, at.y, options)
+}
+
 /**
  * Ticks (or clears) a checkbox or radio and waits until it shows that. Use it instead of Playwright's `check()`:
  * the app's boxes follow the model, which comes back from the main process a moment after the click, and `check()`
@@ -164,11 +182,21 @@ export async function tick(box: Locator, on = true): Promise<void> {
 }
 
 /**
- * Waits two frames, so the Map has followed a layout change (the detail window opening or closing moves the canvas;
- * the Map's view catches up on the next resize callback) before the next click on it.
+ * Waits until the Map has followed its column (the detail window opening or closing moves the canvas), also when a
+ * click holds that back for a double-click (#216): settled in two frames in a row, with the canvas in the same place.
+ * It waits for the layout to change only once the change is under way, so expect the panel to show first. With a
+ * mouse button down it never comes for a change made since the press: the Map takes that up on the release.
  */
 export async function mapFollowed(dm: Page): Promise<void> {
-  await dm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  let last = ''
+  await expect.poll(async () => {
+    const before = last
+    last = await dm.evaluate(() => new Promise<string>((done) => requestAnimationFrame(() => {
+      const { x, y, width, height } = document.querySelector('.map-host canvas')!.getBoundingClientRect()
+      done(window.__dmMapSettled?.() ? [x, y, width, height].join() : '')
+    })))
+    return last !== '' && last === before
+  }, { intervals: [0, 20, 50] }).toBe(true)
 }
 
 /** Waits for every running CSS transition and animation in `page` to finish, so boxes measured next are final. */
