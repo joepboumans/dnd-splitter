@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 d44e42b
+status: verified: 2026-12-24 72b67e9
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -10,7 +10,8 @@ description: "A PC's stats, features, spells and Combat options, imported from a
 
 # Character Sheet
 
-A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), read-only in the PC's Detail window.
+A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), read-only in the PC's Detail
+window, and beside it what the DM tracks on it (`Pc.tracking`).
 
 ## Why this shape
 
@@ -33,6 +34,10 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   Charges. `needsReimport` asks the DM for a Re-import.
 - The spells in `parts`: those in `known`, by level, under each casting time (`castingTimes`); one of a minute or longer is
   left out, one without a known casting time is counted in `untimedSpells`, never guessed.
+- `SheetTracking`, kept beside the sheet so a Re-import can replace that: `prepared`, the keys of the `canPrepare` spells
+  the DM ticked. `combatOptions` takes them and treats a ticked spell as a known one; `takesLong` lets `CanPrepare` say
+  beside a spell that it is never there. Command `setSpellPrepared` refuses a key that is not in `canPrepare`.
+  `trackingAfterImport` drops what the sheet no longer has, after an import and on loading a Project.
 - `readActions`, `readSources`: the action lines, and what a tooltip says a row "was gained from".
 - Command `importCharacterSheet` (`pcId`, or null for a new PC named by `characterName`): replaces the sheet, one undo step.
   A PC made this way joins a running [Combat](combat-and-combatant.md), as Add PC does (`addPc`), and App puts the cursor
@@ -44,9 +49,9 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:175`, `:183`; `src/core/combatOptions.ts:50`, `:102`, `:109`,
-`:130`, `:135`, `:147`; `src/core/types.ts:155`;
-`src/core/session/combat.ts:274`, `:713`; `src/core/session/index.ts:593`; `src/main/characterSheetFiles.ts:14`, `:36`,
+Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:175`, `:183`; `src/core/combatOptions.ts:51`, `:105`, `:112`,
+`:117`, `:138`, `:143`, `:155`; `src/core/sheetTracking.ts:7`, `:19`, `:26`, `:31`; `src/core/types.ts:156`;
+`src/core/session/combat.ts:276`, `:282`, `:728`; `src/core/session/index.ts:595`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:50`, `:82`, `:163`;
 `src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:498`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
 
@@ -66,6 +71,10 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
 - **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
   (which draws them first in the Detail window), `CombatSpells.tsx` (a spell's button and its details),
   `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
+- **Hits, what the DM tracks on it:** `src/core/sheetTracking.ts` (a new part must be read in `storedSheetTracking` and kept in
+  `trackingAfterImport`, or it is lost), `Pc` in `src/core/session/state.ts`, `PcView` and the Command in
+  `src/core/types.ts`, `src/core/session/combat.ts`, `load` and `COMMAND_TRAITS` in `src/core/session/index.ts`,
+  `CanPrepare.tsx` in `src/renderer/src/dm/`, `src/core/sheetTracking.test.ts`.
 - **Hits, what both are drawn with:** `attackLine` and `byLevel` in `src/core/characterSheet.ts`, `levelLabel` and `Section` in
   `src/renderer/src/dm/characterSheetParts.tsx`.
 - **Hits, how it is imported:** `importCharacterSheet` in `src/core/types.ts` (with `MAIN_ONLY_COMMANDS`),
@@ -85,7 +94,7 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
 
 | Surface | Role |
 |---|---|
-| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first |
+| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and ticks prepared spells there |
 | main process | asks for the PDF, reads it, checks whether it changed |
 | Player Screen | none |
 | outside: the player's PDF | its field names, corrected against one v13 sheet (#255, #268) |
