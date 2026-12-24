@@ -2,6 +2,9 @@
 
 _Amended by v1.2 (#330, #337): the Library drawer is still where Library items are managed, but Search all (Ctrl+Space) also finds Stat Blocks, Spells, Lair Actions and Conditions, and a Note window can show and edit one. Shift+Enter in Search all opens the Library drawer at the item._
 
+_Amended by ADR-0038, from v1.5: the Library drawer's tabs become sections of the Vault, and its items open in Item
+windows._
+
 _Amends ADR-0022 (where Spells are searched) and ADR-0013 (where lair actions come from). Decided in
 [#181](https://github.com/joepboumans/dnd-splitter/issues/181), for [#175](https://github.com/joepboumans/dnd-splitter/issues/175)._
 

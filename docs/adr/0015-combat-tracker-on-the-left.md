@@ -11,6 +11,9 @@ _Amended by ADR-0033: the header is one row, the Round then icons for Add PC, La
 and Next turn sit at the tracker's foot; swap side for the Turn Order Strip is left to the Player Screen settings. The
 Library drawer opens in the right panel's place, not over it._
 
+_Amended by ADR-0038, from v1.5: the Detail window goes; the Turn box and the Details share one place under the Combat
+Tracker, and the Library drawer becomes the Vault._
+
 _Amended by [#158](https://github.com/joepboumans/dnd-splitter/issues/158): in the `-7`/`+5` HP box a plain number or `-5` damages and only `+5` heals._
 
 _Amended by [#216](https://github.com/joepboumans/dnd-splitter/issues/216): the Map follows its column as the tracker, the

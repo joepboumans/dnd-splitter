@@ -32,6 +32,16 @@ _Avoid_: Reset, discard, rollback
 A small box that floats centred at the bottom of the Map on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it beside the Send box, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
 _Avoid_: Popup, toolbar, HUD, floating panel, bar
 
+**Hotbar**:
+The bar of tools at the bottom centre of the DM View, with Undo and Redo. The options of the tool in hand sit right above
+it. It takes the place of the Tool Rail in the floating layout (ADR-0038).
+_Avoid_: Tool Rail (the bar on the left it replaces), toolbar, action bar
+
+**Dock**:
+The row of buttons at the top right of the DM View that open the Combat Tracker, the lists of what is on this Map, the
+Vault, Settings, File and Help. What they open appears under it or floats (ADR-0038).
+_Avoid_: Menu bar, top bar, Tool Rail
+
 **Send box**:
 The box that floats in the Map's bottom-right corner on the DM View: how many Unsent Changes there are and what they are, with Send, Revert, Undo and Redo, or why Send can't be used. It shrinks to a small pill when players see everything (ADR-0033). Players never see it.
 _Avoid_: Send bar, top bar, toolbar, status box
@@ -348,6 +358,16 @@ the active Combatant, its Actions and Traits, and every Legendary and Lair actio
 instead of opening the Detail window (ADR-0024, ADR-0033).
 _Avoid_: Turn banner, turn card, action bar
 
+**Combat column**:
+The one panel on the left of the DM View in the floating layout: the Combat Tracker, and under it the Turn box and the
+Details, one tab each (ADR-0038).
+_Avoid_: Left panel, sidebar
+
+**Details**:
+The tab under the Combat Tracker for the selected Token or Combatant: its full Stat Block and the controls a row has no
+room for. It takes the place of the Detail window in the floating layout (ADR-0038).
+_Avoid_: Detail window (the window it replaces), selection panel
+
 **Start combat screen**:
 The dialog Start combat opens: who takes part, initiatives sorted highest first (monsters pre-rolled, PCs typed, the
 Lair at 20), Groups, and Add PC. Rows can be dragged to change the order (ADR-0015, ADR-0016, ADR-0018).
@@ -408,6 +428,17 @@ The floating window on the Map showing one Note, or one Library item (a Stat Blo
 that can be edited there. A Note Pin, Search all or a Library reference opens it. Several can be open at once, one per
 Note or item.
 _Avoid_: Popup, Notes drawer (which is the side pane)
+
+**Item window**:
+A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions or Condition,
+and edits it there. It is either the Reading window or kept open. It takes the place of the Note window in the floating
+layout (ADR-0038).
+_Avoid_: Note window (its old name), popup, pinned window
+
+**Reading window**:
+The one Item window that the next opened item replaces. Keep open turns it into a window that stays, and the next item
+then opens in a new Reading window.
+_Avoid_: Preview, pinned window (a pin is a Note Pin on the Map)
 
 **Handout**:
 What the players see of a Note Pin the DM shows: a card with the Note or image on the Table View window, at its own spot
