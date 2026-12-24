@@ -34,7 +34,8 @@ Citations: `src/core/library.ts:88`, `:957`, `:993`, `:1051`, `:1061`; `src/core
 - **owns:** nothing.
 - **owned-by:** [Library](library.md) (`spells`) or built in.
 - **joins:** [Spell area](../effects/spell-area.md), [Converter](converter.md), [Concentration](../combat/concentration.md).
-- **looks-like-but-is-not:** a Stat Block's spellcasting text.
+- **looks-like-but-is-not:** a Stat Block's spellcasting text, or a spell on a [Character Sheet](../combat/character-sheet.md), which
+  `matchingSpell` (`src/core/sheetSpellMatch.ts`) matches to one by name.
 
 ## If you change this
 

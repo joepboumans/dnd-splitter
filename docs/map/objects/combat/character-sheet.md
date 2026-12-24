@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 d44e42b
+status: verified: 2026-12-24 ce01925
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -33,6 +33,8 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   Charges. `needsReimport` asks the DM for a Re-import.
 - The spells in `parts`: those in `known`, by level, under each casting time (`castingTimes`); one of a minute or longer is
   left out, one without a known casting time is counted in `untimedSpells`, never guessed.
+- Place on a spell in the Combat options (#441): `matchingSpell` finds the [Spell](../library/spell.md) it is, by key, then printed
+  name, then the key without its ending; `pickSheetSpell` places it from no Token, with the PC as `casterPcId`.
 - `readActions`, `readSources`: the action lines, and what a tooltip says a row "was gained from".
 - Command `importCharacterSheet` (`pcId`, or null for a new PC named by `characterName`): replaces the sheet, one undo step.
   A PC made this way joins a running [Combat](combat-and-combatant.md), as Add PC does (`addPc`), and App puts the cursor
@@ -48,13 +50,14 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
 `:130`, `:135`, `:147`; `src/core/types.ts:155`;
 `src/core/session/combat.ts:274`, `:713`; `src/core/session/index.ts:593`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:50`, `:82`, `:163`;
-`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:498`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
+`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:499`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
 
 ## Connected to
 
 - **owns:** nothing.
 - **owned-by:** a PC (`PrepState.pcs`) of the [Project](../project/project.md); no card of its own.
-- **joins:** nothing: its spells and attacks are text, not [Spell](../library/spell.md)s.
+- **joins:** [Spell](../library/spell.md), by name each time its Combat options are drawn, never stored: its spells and attacks are
+  text.
 - **looks-like-but-is-not:** a [Stat Block](../library/stat-block.md), which is a monster's and has HP and actions to use.
 
 ## If you change this
@@ -64,8 +67,10 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
   `characterSheetSpells.ts` and `pdfFields.ts`, `CharacterSheetView.tsx` and `styles.css` in
   `src/renderer/src/dm/`.
 - **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
-  (which draws them first in the Detail window), `CombatSpells.tsx` (a spell's button and its details),
+  (which draws them first in the Detail window), `CombatSpells.tsx` (a spell's button, its details and its Place buttons),
   `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
+- **Hits, what Place does:** `src/core/sheetSpellMatch.ts`, `spellSearch.ts`, `placeEffect.ts` and `escape.ts` in
+  `src/renderer/src/dm/`, `placeSheetSpell` in `App.tsx`; see [Spell area](../effects/spell-area.md).
 - **Hits, what both are drawn with:** `attackLine` and `byLevel` in `src/core/characterSheet.ts`, `levelLabel` and `Section` in
   `src/renderer/src/dm/characterSheetParts.tsx`.
 - **Hits, how it is imported:** `importCharacterSheet` in `src/core/types.ts` (with `MAIN_ONLY_COMMANDS`),
@@ -75,7 +80,7 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:170`, `:17
 - **Hits, where the DM does it:** `PcCharacterSheet` in `src/renderer/src/dm/DetailWindow.tsx`, `PcFromSheet` in
   `CombatTracker.tsx`, `importSheet` and the help overlay's list in `App.tsx`, `README.md`.
 - **Hits, tests:** `src/main/characterSheetFixtures.ts`, `src/core/characterSheetSession.test.ts`,
-  `src/core/combatOptions.test.ts`,
+  `src/core/combatOptions.test.ts`, `src/core/sheetSpellMatch.test.ts`, `spellSearch.test.ts`,
   `src/main/characterSheetReader.test.ts`, `src/main/characterSheetFiles.test.ts`, `e2e/characterSheet.spec.ts`; a change
   to `PcView.sheet` also hits `combatTrackerRules.test.ts` and `trackerGroups.test.ts`.
 - **Does not hit:** what players see (a PC on the Turn Order Strip is still a name and a colour), the turn order's rules, or
