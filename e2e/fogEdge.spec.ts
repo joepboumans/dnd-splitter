@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, FogEdge, Point } from '../src/core/types'
-import { mapFit, playerScreenSettings, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { mapFit, playerScreenSettings, settledMapFit, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
 import { pixelsAt, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -282,20 +282,30 @@ test('Curling mist moves on the Player Screen unless its speed is 0, and never o
     await dispatch({ type: 'setFogEdge', changes: { style: 'curling' } })
     await dispatch({ type: 'setFogEdge', changes: { softness: 0, reach: 0.5, speed: 3 } })
     await send()
-    const spot = await playerSpot(player)
-    const points = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].flatMap((squares) => along(room.map(spot), squares * (spot({ x: 70, y: 0 }).x - spot({ x: 0, y: 0 }).x)))
-    // The mist's own movement never comes close to the step from Fog to this pale Map.
-    const changed = async () => {
-      const before = await pixelsAt(player, dm, points)
-      await player.waitForTimeout(2000)
-      const after = await pixelsAt(player, dm, points)
-      return before.filter((rgb, i) => Math.abs(rgb[1] - after[i][1]) > 100).length
+    /** Points on a screen just inside the Area's outline, where the mist reaches; `on` says where a Map point is there. */
+    const mistPoints = (on: (p: Point) => Point) =>
+      [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].flatMap((squares) => along(room.map(on), squares * (on({ x: 70, y: 0 }).x - on({ x: 0, y: 0 }).x)))
+    /** The green of each point on `screen`, and again two seconds later. */
+    const twice = async (screen: Page, points: Point[]) => {
+      const before = await pixelsAt(screen, dm, points)
+      await screen.waitForTimeout(2000)
+      const after = await pixelsAt(screen, dm, points)
+      return before.map((rgb, i) => [rgb[1], after[i][1]])
     }
+    const spot = await playerSpot(player)
+    const points = mistPoints(spot)
+    // The mist's own movement never comes close to the step from Fog to this pale Map.
+    const changed = async () => (await twice(player, points)).filter(([before, after]) => Math.abs(before - after) > 100).length
     expect(await changed()).toBeGreaterThan(20)
-    const canvas = dm.locator('.map-host canvas')
-    const still = await canvas.screenshot()
-    await dm.waitForTimeout(1000)
-    expect(still.equals(await canvas.screenshot())).toBe(true)
+
+    // On the DM Screen the Fog is a tint, about 115 darker than the Map. Pixels on lines there differ by up to 16 from
+    // one frame to the next with nothing going on, so two whole screenshots are not always the same (#444).
+    const { onPage } = await settledMapFit(dm, MAP.width, MAP.height)
+    const onDm = await twice(dm, mistPoints((p) => onPage(p.x, p.y)))
+    const tinted = onDm.filter(([before]) => before < 170).length
+    expect(tinted, 'the points take in Fog').toBeGreaterThan(20)
+    expect(onDm.length - tinted, 'and Map').toBeGreaterThan(20)
+    expect(onDm.filter(([before, after]) => Math.abs(before - after) > 50).length, 'points that changed between Fog and Map').toBe(0)
 
     await dispatch({ type: 'setFogEdge', changes: { speed: 0 } })
     await send()
