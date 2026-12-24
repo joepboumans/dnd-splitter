@@ -71,24 +71,26 @@ export function StatBlockView({ statBlock, imageUrl, casterTokenId }: { statBloc
       {s.abilities && (
         <>
           <hr />
-          <table className="sb-abilities" aria-label="Ability scores">
-            <thead>
-              <tr>
-                {ABILITIES.map((a) => (
-                  <th key={a}>{ABILITY_NAMES[a]}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                {ABILITIES.map((a) => (
-                  <td key={a}>
-                    {s.abilities![a]} <span className="sb-mod">({formatBonus(abilityModifier(s.abilities![a]))})</span>
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
+          <div className="sb-abilities-box">
+            <table className="sb-abilities" aria-label="Ability scores">
+              <thead>
+                <tr>
+                  {ABILITIES.map((a) => (
+                    <th key={a}>{ABILITY_NAMES[a]}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  {ABILITIES.map((a) => (
+                    <td key={a}>
+                      {s.abilities![a]} <span className="sb-mod">({formatBonus(abilityModifier(s.abilities![a]))})</span>
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </>
       )}
       {shownDetails.length > 0 && (

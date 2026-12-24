@@ -231,7 +231,7 @@ export function FileDialog({
       </div>
       <div className="field">
         <span>Notes folder</span>
-        <span className="muted small" title={model?.notesFolder ?? undefined}>
+        <span className="muted small folder-path" title={model?.notesFolder ?? undefined}>
           {model?.notesFolder ?? 'None'}
         </span>
         <button onClick={() => void onChooseNotesFolder().then((r) => !r.ok && report(r))} title="This Project's folder of Markdown Notes; an Obsidian vault works as it is. New Projects start with the last one picked">
