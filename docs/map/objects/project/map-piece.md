@@ -26,7 +26,7 @@ and moving a piece never resamples it.
   middle (`pieceCentre`), for Session and the DM View's drag alike. `moveMapPiece` can move and turn it as one step.
 
 Citations: `src/core/session/state.ts:102`; `src/core/mapPieces.ts:22`, `:46`, `:59`, `:67`, `:107`;
-`src/core/session/index.ts:1515`.
+`src/core/session/index.ts:1510`.
 
 ## Connected to
 

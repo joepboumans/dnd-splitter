@@ -267,7 +267,7 @@ flowchart LR
   bytes --> ui
   bytes --> playerUi
 
-  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that LibraryStore.apply() makes.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts;<br/>setMarkerTexture, chooseKeptUpload, createSpell and updateSpell do so with the Marker Texture.<br/>library:edit deleteCustomCondition and deleteSpell have the Session keep the icon or Marker Texture<br/>for what is already placed. library:choose-folder gives the Session the new Library's icons and Marker Textures.<br/>Open5e progress, import-files-picked and library:intake<br/>(what opening a Project added, ADR-0036) are main-to-renderer events.<br/>library:resolve-clashes sends only choices; LibraryStore holds the clashes."]
+  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that editLibrary() has LibraryStore make.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts;<br/>setMarkerTexture, chooseKeptUpload, createSpell and updateSpell do so with the Marker Texture.<br/>library:edit deleteCustomCondition and deleteSpell have the Session keep the icon or Marker Texture<br/>for what is already placed. library:choose-folder gives the Session the new Library's icons and Marker Textures.<br/>Open5e progress, import-files-picked and library:intake<br/>(what opening a Project added, ADR-0036) are main-to-renderer events.<br/>library:resolve-clashes sends only choices; LibraryStore holds the clashes."]
   note -.-> handlers
 
   sheetNote["Character Sheets (#277): sheet:import (a PC id, or null for a new PC) asks for the PDF in main's dialog;<br/>sheet:reimport reads the PDF the PC's stored sheet names, or asks when it is not there;<br/>both read it in main, then dispatch importCharacterSheet and changed().<br/>sheet:changed compares the PDF's modified time with the import, when the PC's Detail window opens.<br/>No window ever gives main a path, so importCharacterSheet is refused over dm:dispatch.<br/>A stored path may come from someone else's Project: only a local .pdf is followed;<br/>for any other, sheet:changed answers not-followed and the Detail window tells the DM."]
@@ -647,7 +647,7 @@ sequenceDiagram
   DM->>DM: ask the frame count, preview the frames
   DM->>Preload: library({ type: 'setMarkerTexture', damageType, texture, default put back or null }), 'chooseKeptUpload', or 'createSpell' / 'updateSpell' with texture
   Preload->>Main: IPC library:edit
-  Main->>Library: apply() checks type, size and frames, writes marker-textures/<id>.png and library.json
+  Main->>Library: editLibrary(): checks type, size and frames, writes marker-textures/<id>.png and library.json
   Main->>Session: setMarkerTexture(), then changed()
   Main-->>DM: model:dm, { ok: true, library }
   Main-->>Player: model:player with the choices by Spell and damage type

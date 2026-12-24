@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-24 0c07564
+status: verified: 2026-12-24 9305810
 title: Library
 entity: src/main/libraryStore.ts
 description: "The DM's app-wide store of Stat Blocks, Spells, Lair Actions and more (ADR-0011)."
@@ -33,7 +33,7 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
 - Filters and search: `searchStatBlocks`, `filterStatBlocks`, `LibraryFilters` (ADR-0023).
 
 Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:483`, `:529`, `:787`; `src/main/libraryStore.ts:83`, `:90`,
-`:104`, `:215`, `:389`, `:427`, `:572`; `src/main/index.ts:624`, `:627`, `:659`, `:930`.
+`:104`, `:215`, `:389`, `:427`, `:573`; `src/main/index.ts:624`, `:627`, `:659`, `:930`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
 
 ## Connected to
 

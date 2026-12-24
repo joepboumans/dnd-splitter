@@ -37,8 +37,8 @@ use it: a Token's Off-Grid move is rounded to 5 ft, the Ruler shows 0.1 ft.
 - `Selection.ruler`: selected alone. Under Tokens and over Effect Markers for a click. Esc removes it when selected, and
   otherwise only when Esc has nothing else to do and no drawer to close (`escapeCloses`).
 
-Citations: `src/core/ruler.ts:15`, `:30`; `src/core/types.ts:154`, `:284`; `src/core/session/index.ts:325`, `:410`, `:1058`,
-`:1334`; `src/main/index.ts:386`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
+Citations: `src/core/ruler.ts:15`, `:30`; `src/core/types.ts:154`, `:284`; `src/core/session/index.ts:325`, `:410`, `:1053`,
+`:1329`; `src/main/index.ts:386`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
 `src/renderer/src/dm/escape.ts:24`; `src/renderer/src/render/ruler.ts:12`.
 
 ## Connected to

@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 0c07564
+status: verified: 2026-12-24 9305810
 title: Marker Texture
 entity: src/renderer/src/render/markerTextures.ts
 description: "The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded."
@@ -38,14 +38,15 @@ icon, a default put back is remembered and wins too, and a damage type's upload 
 - An upload has `image` (a content id), `frames`, `layout` (`row` or `column`). `checkMarkerTexture`
   is the one check, in main and in Session: a PNG, not too large, dividing evenly (`frameRects`).
 - `PutBackToDefault` (`{ default: true }`, `isPutBack`) is the Library's word that the DM put a default back; no entry means never
-  chosen, and only then is the Project's texture drawn. `updateSpell` writes it for a Spell whose `texture` an edit takes off. Screens'
-  models and Project files never hold it.
+  chosen, and only then is the Project's texture drawn. For a Spell the editor says it (`editedSpell`) and `updateSpell` writes it; an edit
+  that names no `texture` leaves the Spell's as it is. Screens' models and Project files never hold it.
 - A kept upload is `upload` in a damage type's built-in or default entry (`libraryKeptUploads`, `LibraryView.keptUploads`).
   `setDamageTypeTexture` moves it there, `chooseKeptUpload` takes it back; `null` (Back to default) and a new upload drop it.
+  One whose image is missing stays in the entry but is not offered; uploading the same image again mends a missing or damaged file.
 - Library: `setMarkerTexture` (the Textures tab), `markerTextures()`, a Spell's `texture` (the Spell editor); both choose with `BuiltInTextureFields`; files in `marker-textures/`. Session:
   `SessionMarkerTextures`; both screens' models carry `markerTextures`, the Project file those its markers use.
 - The open Project follows a Library edit through `editLibrary`, which also has the Library keep an upload only the Project had when the DM
-  chooses a built-in one. The Project's own copy goes only when the DM switches a Spell to From damage type, or puts a damage type's default back.
+  chooses a built-in one, unless the Library has one of its own. The Project's own copy goes only when the DM switches a Spell to From damage type, or puts a damage type's default back.
 - The Spell editor starts from the Project's texture when the Library has no choice (`SpellTexturesContext`), and saves it only when the DM changes it.
 - Built in: all ten are drawn live. A damage type without a default has a plain line until the DM chooses one.
 - Live: a shader per look in `LIVE_LOOKS`, repeating every `PERIOD` along and every 6 s. `liveStrip` draws one tile, at
@@ -69,11 +70,12 @@ icon, a default put back is remembered and wins too, and a damage type's upload 
   Table View window as the second value of `model:player`. Off makes no meshes, and the previews show one still picture (`AnimationsContext`).
 
 Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:53`, `:60`, `:62`, `:64`, `:88`, `:98`, `:104`, `:126`, `:158`, `:166`, `:194`; `src/core/areaEffects.ts:192`; `src/core/session/markerTextures.ts:26`;
-`src/core/session/index.ts:317`, `:321`, `:767`; `src/main/libraryStore.ts:76`, `:496`, `:506`, `:513`, `:653`;
+`src/core/session/index.ts:317`, `:321`, `:767`; `src/main/libraryStore.ts:76`, `:496`, `:507`, `:514`, `:555`, `:654`;
 `src/main/index.ts:541`, `:678`; `src/renderer/src/render/markerBand.ts:33`, `:78`, `:91`;
 `src/renderer/src/render/markerTextures.ts:12`, `:14`, `:63`, `:91`; `src/renderer/src/dm/BuiltInTextureFields.tsx:25`;
 `src/renderer/src/render/liveTextures.ts:50`, `:59`; `src/renderer/src/render/liveLooks.ts:474`, `:490`; `src/renderer/src/render/markers.ts:13`; `src/renderer/src/dm/animations.ts:4`;
 `src/renderer/src/dm/TextureSheet.tsx:21`; `src/renderer/src/dm/SpellEditor.tsx:28`; `src/core/libraryMarkerTextures.ts:31`, `:41`;
+`src/core/library.ts:1010`; `src/core/spellDraft.ts:76`;
 `src/core/effectMarkers.ts:33`, `:43`.
 
 ## Connected to
