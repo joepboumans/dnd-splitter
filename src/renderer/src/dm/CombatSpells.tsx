@@ -1,0 +1,62 @@
+// The spells in one part of a PC's Combat options (#436): a line of small buttons for each level, and what the sheet says of
+// the one the DM opened under its line.
+import { useId } from 'react'
+import type { SheetSpell } from '../../../core/characterSheet'
+import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
+import { BLANK, ChargesLines, levelLabel, ordinal } from './characterSheetParts'
+
+const levelTitle = (level: number | null) => (level === null ? 'Spells of an unknown level' : level === 0 ? 'Cantrips' : `${ordinal(level)} level spells`)
+
+/** `open` is the open spell's place in this part, "<line>-<spell>": one sheet may give two spells the same name. */
+export function CombatSpells({ levels, open, onToggle }: { levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void }) {
+  const detailsId = useId()
+  return levels.map(({ level, spells }, line) => {
+    const opened = spells.find((_, i) => open === `${line}-${i}`)
+    return (
+      <div key={level} className="co-spells" role="group" aria-label={levelTitle(level)}>
+        <span className="muted">{levelLabel(level)}</span>
+        <ul>
+          {spells.map((spell, i) => (
+            <li key={i}>
+              <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(`${line}-${i}`)} />
+              <ChargesLines charges={spell.charges} />
+            </li>
+          ))}
+        </ul>
+        {opened && <SpellDetails spell={opened} id={detailsId} />}
+      </div>
+    )
+  })
+}
+
+function SpellButton({ spell, open, detailsId, onToggle }: { spell: SpellOption; open: boolean; detailsId: string; onToggle: () => void }) {
+  return (
+    <button className={`small${open ? ' active' : ''}`} aria-expanded={open} aria-controls={open ? detailsId : undefined} onClick={onToggle}>
+      {spell.name}
+    </button>
+  )
+}
+
+/** In the sheet's words. */
+function SpellDetails({ spell, id }: { spell: SheetSpell; id: string }) {
+  const lines: [string, string | null][] = [
+    ['Casting time', spell.time],
+    ['Range', spell.range],
+    ['Save', spell.save],
+    ['Duration', spell.duration],
+  ]
+  return (
+    <div id={id} className="co-spell-details" role="group" aria-label={spell.name}>
+      <strong>{spell.name}</strong>
+      <dl>
+        {lines.map(([label, value]) => (
+          <div key={label} className="sb-line">
+            <dt>{label}</dt>
+            <dd>{value ?? BLANK}</dd>
+          </div>
+        ))}
+      </dl>
+      {spell.description && <p className="sb-notes">{spell.description}</p>}
+    </div>
+  )
+}

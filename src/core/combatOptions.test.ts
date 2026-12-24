@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CharacterSheetData, SheetAction, SheetLimitedFeature } from './characterSheet'
+import type { CharacterSheetData, KnownSheetSpell, SheetAction, SheetLimitedFeature } from './characterSheet'
 import { chargesLine, combatOptions } from './combatOptions'
 
 /** An invented PC's sheet with nothing on it but what a test gives. */
@@ -19,6 +19,10 @@ const sheet = (data: Partial<CharacterSheetData> = {}): { data: CharacterSheetDa
 })
 const line = (text: string, ...sources: string[]): SheetAction => ({ text, sources })
 const feature = (name: string, ...sources: string[]): SheetLimitedFeature => ({ name, uses: '2', recovery: 'short rest', sources })
+/** A 1st level spell the PC knows that takes an action, unless `changes` say otherwise. */
+const spell = (name: string, changes: Partial<KnownSheetSpell> = {}): KnownSheetSpell => ({
+  name, level: 1, group: 'known', key: name.toLowerCase(), time: '1 a', range: '60 ft', save: null, duration: 'Instantaneous', description: null, ...changes,
+})
 const mace = { name: 'Mace', toHit: '+5', damage: '1d6+2', damageType: 'Bludgeoning', range: 'Melee', description: 'Heavy' }
 
 /** Each part's rows with the names of the limited-use features on them. */
@@ -45,7 +49,7 @@ describe('the parts of the Combat options', () => {
   })
 
   it('come with the spell slots', () => {
-    expect(combatOptions(sheet({ spells: { slots: [{ level: 1, total: 4 }], known: [], canPrepare: [] } }))).toEqual({ slots: [{ level: 1, total: 4 }], parts: [], needsReimport: false })
+    expect(combatOptions(sheet({ spells: { slots: [{ level: 1, total: 4 }], known: [], canPrepare: [] } }))).toEqual({ slots: [{ level: 1, total: 4 }], parts: [], needsReimport: false, untimedSpells: 0 })
   })
 
   it('are nothing at all when the sheet has none', () => {
@@ -53,7 +57,7 @@ describe('the parts of the Combat options', () => {
   })
 
   it('say when the sheet was imported before its action lines were read, and hold what it has', () => {
-    expect(combatOptions(sheet({ actionLines: null }))).toEqual({ slots: [], parts: [], needsReimport: true })
+    expect(combatOptions(sheet({ actionLines: null }))).toEqual({ slots: [], parts: [], needsReimport: true, untimedSpells: 0 })
     expect(parts({ actionLines: null, attacks: [mace], limitedFeatures: [feature('Rage')] })).toEqual([['Actions', [['Mace']]], ['Other features', [['Rage', 'Rage']]]])
   })
 })
@@ -110,7 +114,7 @@ describe('where a limited-use feature goes', () => {
   it('else with the action of the same source, which has another name', () => {
     const data = { actionLines: { ...none, bonusActions: [line('Font of Magic', 'Boots', 'Sorcerer: Font of Magic')] }, limitedFeatures: [feature('Sorcery Points', 'Sorcerer: Font of Magic')] }
     expect(combatOptions(sheet(data))!.parts).toEqual([
-      { title: 'Bonus actions', rows: [{ name: 'Font of Magic', detail: null, charges: [{ feature: 'Sorcery Points', sameName: false, max: '2', recovery: 'short rest' }] }] },
+      { title: 'Bonus actions', rows: [{ name: 'Font of Magic', detail: null, charges: [{ feature: 'Sorcery Points', sameName: false, max: '2', recovery: 'short rest' }] }], spells: [] },
     ])
   })
 
@@ -142,6 +146,103 @@ describe('where a limited-use feature goes', () => {
 
   it('never by a name that is nothing but brackets', () => {
     expect(parts({ actionLines: { ...none, actions: [line('(see notes)'), line(': x')] }, limitedFeatures: [feature('(any)')] })!.map(([title]) => title)).toEqual(['Actions', 'Other features'])
+  })
+})
+
+describe('the spells among the Combat options', () => {
+  const none = { actions: [], bonusActions: [], reactions: [] }
+  const spells = (known: KnownSheetSpell[], canPrepare: KnownSheetSpell[] = []): Partial<CharacterSheetData> => ({ spells: { slots: [], known, canPrepare } })
+  /** Each part's spells by level, with the names of the limited-use features on them. */
+  const spellParts = (data: Partial<CharacterSheetData>) =>
+    combatOptions(sheet(data))?.parts.map((part) => [part.title, part.spells.map(({ level, spells }) => [level, ...spells.map((s) => [s.name, ...s.charges.map((c) => c.feature)].join(' + '))])])
+
+  it.each([
+    ['1 a', ['Actions']],
+    ['1a', ['Actions']],
+    ['1  A ', ['Actions']],
+    ['1 bns', ['Bonus actions']],
+    ['1 rea', ['Reactions']],
+    ['1a/bns', ['Actions', 'Bonus actions']],
+    ['1 a / 1 bns', ['Actions', 'Bonus actions']],
+    ['1 a/8h', ['Actions']],
+  ])('sit under their casting time: %s', (time, titles) => {
+    const options = combatOptions(sheet(spells([spell('Spark', { time })])))!
+    expect(options.parts.map((part) => part.title)).toEqual(titles)
+    expect(options.untimedSpells).toBe(0)
+  })
+
+  it.each(['1 min', '10 min', '10min', '1 h', '8 h', '24 h'])('leave out one that takes a minute or longer, without a word: %s', (time) => {
+    expect(combatOptions(sheet(spells([spell('Spark', { time })])))).toBeNull()
+  })
+
+  it.each([null, '', 'see book', '2 a', '1 action or more'])('do not guess a casting time that is not there or not known, but count it: %j', (time) => {
+    expect(combatOptions(sheet(spells([spell('Spark', { time }), spell('Bolt')])))).toMatchObject({ untimedSpells: 1, parts: [{ title: 'Actions', spells: [{ level: 1, spells: [{ name: 'Bolt' }] }] }] })
+    expect(combatOptions(sheet(spells([spell('Spark', { time })])))).toEqual({ slots: [], parts: [], needsReimport: false, untimedSpells: 1 })
+  })
+
+  it('do not count one as missing that is there from another source', () => {
+    expect(combatOptions(sheet(spells([spell('Spark'), spell('Spark', { group: 'race', time: null })])))!.untimedSpells).toBe(0)
+  })
+
+  it('go by level, cantrips first and an unknown level last, in the sheet’s order', () => {
+    const known = [spell('Zap', { level: 2 }), spell('Odd', { level: null }), spell('Spark'), spell('Light', { level: 0 }), spell('Bolt')]
+    expect(spellParts(spells(known))).toEqual([['Actions', [[0, 'Light'], [1, 'Spark', 'Bolt'], [2, 'Zap'], [null, 'Odd']]]])
+  })
+
+  it('are all the PC has, but none it only could prepare', () => {
+    const groups = ['cantrip', 'always-prepared', 'race', 'feat', 'item', 'known'] as const
+    expect(spellParts(spells(groups.map((group) => spell(group, { group })), [spell('Maybe'), spell('Later', { time: null })]))).toEqual([['Actions', [[1, ...groups]]]])
+    expect(combatOptions(sheet(spells([], [spell('Maybe')])))).toBeNull()
+  })
+
+  it('show once when two sources give the very same one, and twice when they differ', () => {
+    const known = [spell('Spark'), spell('Spark', { group: 'race' }), spell('Bolt', { range: '60 ft' }), spell('Bolt', { range: '120 ft', group: 'item' })]
+    expect(spellParts(spells(known))).toEqual([['Actions', [[1, 'Spark', 'Bolt', 'Bolt']]]])
+  })
+
+  it('keep the key and the details', () => {
+    const spark = spell('Spark (R)', { key: 'spark-ua', save: 'Dex', description: 'It sparks' })
+    expect(combatOptions(sheet(spells([spark])))!.parts[0].spells[0].spells).toEqual([{ ...spark, charges: [] }])
+  })
+
+  it('ask for a Re-import when the sheet was imported before their details were read, known or to prepare', () => {
+    const old = { key: null, time: null }
+    expect(combatOptions(sheet(spells([spell('Spark', old)])))).toEqual({ slots: [], parts: [], needsReimport: true, untimedSpells: 0 })
+    expect(combatOptions(sheet(spells([], [spell('Spark', old)])))).toMatchObject({ needsReimport: true })
+  })
+
+  describe('and a limited-use feature', () => {
+    it.each([
+      ['Burning Hands (4d6)', spell('Burning Hands')],
+      ['burning hands', spell('Burning Hands (R)')],
+      ['Protection from Evil and Good', spell('Prot. from Evil/Good', { key: 'protection from evil and good' })],
+      ['Arcane Weapon', spell('Arcane Weapon', { key: 'arcane weapon-uaa3' })],
+    ])('goes with the spell of its name, in short or in full: %s', (name, known) => {
+      expect(spellParts({ ...spells([known]), limitedFeatures: [feature(name)] })).toEqual([['Actions', [[1, `${known.name} + ${name}`]]]])
+    })
+
+    it('goes with a spell under both its casting times', () => {
+      const [first, second] = combatOptions(sheet({ ...spells([spell('Spark', { time: '1a/bns' })]), limitedFeatures: [feature('Spark')] }))!.parts
+      expect(first.spells[0].spells[0].charges).toEqual([{ feature: 'Spark', sameName: true, max: '2', recovery: 'short rest' }])
+      expect(second.spells).toEqual(first.spells)
+    })
+
+    it('goes with an action of its name or source before a spell', () => {
+      const byName = { ...spells([spell('Spark')]), actionLines: { ...none, actions: [line('Spark')] }, limitedFeatures: [feature('Spark')] }
+      expect(parts(byName)).toEqual([['Actions', [['Spark', 'Spark']]]])
+      expect(spellParts(byName)).toEqual([['Actions', [[1, 'Spark']]]])
+      const bySource = { ...spells([spell('Spark')]), actionLines: { ...none, actions: [line('Strike', 'Imp: Fire')] }, limitedFeatures: [feature('Spark', 'Imp: Fire')] }
+      expect(parts(bySource)).toEqual([['Actions', [['Strike', 'Spark']]]])
+      expect(spellParts(bySource)).toEqual([['Actions', [[1, 'Spark']]]])
+    })
+
+    it.each([
+      ['takes a minute', spells([spell('Spark', { time: '1 min' })])],
+      ['has no casting time', spells([spell('Spark', { time: null })])],
+      ['the PC only could prepare', spells([], [spell('Spark')])],
+    ])('stays under Other features when its spell %s', (_, data) => {
+      expect(parts({ ...data, limitedFeatures: [feature('Spark')] })).toEqual([['Other features', [['Spark', 'Spark']]]])
+    })
   })
 })
 

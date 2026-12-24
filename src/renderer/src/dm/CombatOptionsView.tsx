@@ -1,18 +1,29 @@
 // A PC's Combat options (#413) as the DM reads them: spell slots, then a part each for what its turn allows.
+import { useState } from 'react'
 import type { CharacterSheet } from '../../../core/characterSheet'
-import { chargesLine, combatOptions } from '../../../core/combatOptions'
-import { ordinal, Section } from './characterSheetParts'
+import { combatOptions, type CombatOptions } from '../../../core/combatOptions'
+import { ChargesLines, ordinal, Section } from './characterSheetParts'
+import { CombatSpells } from './CombatSpells'
+import { usePopoverEscape } from './dialogs'
 
 /** Nothing when the sheet gives the PC nothing to do in a fight. */
 export function CombatOptionsView({ pcName, sheet }: { pcName: string; sheet: CharacterSheet }) {
   const options = combatOptions(sheet)
   if (!options) return null
-  const { slots, parts, needsReimport } = options
+  // Keyed by the import, so another PC or a Re-import starts with no spell open.
+  return <Options key={`${pcName} ${sheet.importedAt}`} pcName={pcName} options={options} />
+}
+
+function Options({ pcName, options }: { pcName: string; options: CombatOptions }) {
+  const { slots, parts, needsReimport, untimedSpells } = options
+  // One at a time, by its part and its place there.
+  const [open, setOpen] = useState<{ title: string; place: string } | null>(null)
+  usePopoverEscape(() => setOpen(null), open !== null)
   return (
     <section className="stat-block combat-options" aria-label={`Combat options of ${pcName}`}>
       {needsReimport && (
         <p className="ended-notice" role="status">
-          Imported before the app read actions, bonus actions and reactions. Re-import fills them in.
+          Imported before the app read all that is in the Combat options. Re-import fills in the rest.
         </p>
       )}
       {slots.length > 0 && (
@@ -28,23 +39,31 @@ export function CombatOptionsView({ pcName, sheet }: { pcName: string; sheet: Ch
           </ul>
         </div>
       )}
-      {parts.map(({ title, rows }) => (
+      {parts.map(({ title, rows, spells }) => (
         <Section key={title} title={title}>
-          <ul className="co-rows">
-            {rows.map((row, i) => (
-              <li key={i}>
-                <strong>{row.name}</strong>
-                {row.detail && <span className="muted">{row.detail}</span>}
-                {row.charges.map((charges, i) => (
-                  <span key={i} className="muted">
-                    {chargesLine(charges)}
-                  </span>
-                ))}
-              </li>
-            ))}
-          </ul>
+          {rows.length > 0 && (
+            <ul className="co-rows">
+              {rows.map((row, i) => (
+                <li key={i}>
+                  <strong>{row.name}</strong>
+                  {row.detail && <span className="muted">{row.detail}</span>}
+                  <ChargesLines charges={row.charges} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <CombatSpells
+            levels={spells}
+            open={open?.title === title ? open.place : null}
+            onToggle={(place) => setOpen(open?.title === title && open.place === place ? null : { title, place })}
+          />
         </Section>
       ))}
+      {untimedSpells > 0 && (
+        <p className="muted small co-missing" role="status">
+          {untimedSpells === 1 ? '1 spell is missing here: the sheet gives no casting time for it.' : `${untimedSpells} spells are missing here: the sheet gives no casting time for them.`} See Spells in the Character Sheet.
+        </p>
+      )}
     </section>
   )
 }

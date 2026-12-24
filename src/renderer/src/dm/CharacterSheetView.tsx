@@ -1,8 +1,8 @@
 // A PC's Character Sheet (#277) as the DM reads it in the Detail window: read-only, laid out like a Stat Block. Its spell slots and
 // limited-use features are in the Combat options instead (CombatOptionsView.tsx).
-import { attackLine, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
+import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
 import { formatBonus } from '../../../core/library'
-import { ordinal, Section } from './characterSheetParts'
+import { BLANK, levelLabel, Section } from './characterSheetParts'
 
 const GROUP_TITLES: Record<SheetSpellGroup, string> = {
   cantrip: 'Cantrips',
@@ -13,8 +13,6 @@ const GROUP_TITLES: Record<SheetSpellGroup, string> = {
   known: 'Known',
 }
 
-/** What the sheet leaves blank. */
-const BLANK = '–'
 const plain = (value: string | number | null) => (value === null || value === '' ? BLANK : String(value))
 const bonus = (value: number | null) => (value === null ? BLANK : formatBonus(value))
 
@@ -159,11 +157,10 @@ function Spells({ spells: { known, canPrepare } }: { spells: SheetSpells }) {
 
 /** One line per spell level, lowest first and unknown last. */
 function SpellLevels({ spells, levels }: { spells: SheetSpell[]; levels: boolean }) {
-  const found = [...new Set(spells.map((s) => s.level))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))
-  return found.map((level) => (
+  return byLevel(spells).map(({ level, spells }) => (
     <p key={level} className="cs-spells">
-      {levels && <span className="muted">{level === null ? 'Level ?' : level === 0 ? 'Cantrip' : ordinal(level)} </span>}
-      {spells.filter((s) => s.level === level).map((s) => s.name).join(', ')}
+      {levels && <span className="muted">{levelLabel(level)} </span>}
+      {spells.map((s) => s.name).join(', ')}
     </p>
   ))
 }

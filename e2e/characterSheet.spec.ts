@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { characterSheetPdf, FIGHTER_SORCERER } from '../src/main/characterSheetFixtures'
+import { BARD, characterSheetPdf, FIGHTER_SORCERER } from '../src/main/characterSheetFixtures'
 import { openNarrowCombatTracker, resizeDm, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -217,9 +217,10 @@ test('a PC’s Combat options come first in its Detail window: slots, Actions, B
         'Sacred Flame | DC 15 · 2d8 Radiant · 60 ft',
         'Channel Divinity: Turn Undead | 2 Charges · back after short rest',
         'Channel Divinity: Radiance of the Dawn | 2 Charges · back after short rest',
+        // Then the spells, without those the PC only could prepare, such as Shield of Faith.
+        'Guidance', 'Sacred Flame', 'Thaumaturgy', 'Burning Hands', 'Fireball',
       ]],
-      ['Reactions', ['Warding Flare (impose disadvantage)']],
-      ['Other features', ['Hellish Rebuke | 1 Charge · back after long rest']],
+      ['Reactions', ['Warding Flare (impose disadvantage)', 'Hellish Rebuke | 1 Charge · back after long rest']],
     ])
     await expect(options.getByRole('status')).toHaveCount(0)
 
@@ -267,13 +268,122 @@ test('a limited-use feature sits with the action of its name or its source, else
     await expect(options).toBeVisible()
     await expect(options.getByRole('list', { name: 'Spell slots' })).toHaveCount(0)
     expect(await partsOf(options)).toEqual([
-      ['Actions', ['Mace | +5 to hit · 1d6+2 Bludgeoning · Melee', 'Sacred Flame | DC 15 · 2d8 Radiant · 60 ft', 'Grapple or shove (replaces one attack)']],
+      ['Actions', ['Mace | +5 to hit · 1d6+2 Bludgeoning · Melee', 'Sacred Flame | DC 15 · 2d8 Radiant · 60 ft', 'Grapple or shove (replaces one attack)', 'Guidance', 'Sacred Flame', 'Thaumaturgy', 'Burning Hands', 'Fireball']],
       ['Bonus actions', ['Second Wind (1d10+2) | 1 Charge · back after short rest', 'Font of Magic | Sorcery Points: 2 Charges · back after long rest']],
+      ['Reactions', ['Hellish Rebuke']],
       ['Other features', ['Action Surge | 1 Charge · back after short rest']],
     ])
     await expectDownwards(await options.getByRole('region').all())
     await expectTidy(options, options.getByRole('listitem'))
     if (shots) await dm.screenshot({ path: `${shots}/combat-options-fighter.png` })
+  }))
+
+/** The spell levels of a part of the Combat options, with their spells, in the order drawn. */
+const spellsOf = async (part: Locator) =>
+  Promise.all((await part.getByRole('group').all()).map(async (level) => [await level.getAttribute('aria-label'), ...(await level.getByRole('button').allTextContents())]))
+
+test('a caster’s spells are small buttons by level under their casting time, and a click opens one', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    writeFileSync(pdf, await characterSheetPdf(BARD))
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const options = optionsOf(dm)
+    await expect(options).toBeVisible()
+    const part = (name: string) => options.getByRole('region', { name, exact: true })
+    expect(await spellsOf(part('Actions'))).toEqual([
+      ['Cantrips', 'Dancing Lights', 'Mage Hand', 'Minor Illusion', 'Prestidigitation', 'Vicious Mockery'],
+      ['1st level spells', 'Charm Person', 'Faerie Fire', 'Hideous Laughter', 'Thunderwave', 'Burning Hands'],
+      ['2nd level spells', 'Enhance Ability', 'Hold Person', 'Invisibility', 'See Invisibility', 'Shatter', 'Spark Step', 'Suggestion'],
+      ['3rd level spells', 'Dispel Magic', 'Fear', 'Hypnotic Pattern', 'Plant Growth'],
+      ['4th level spells', 'Dimension Door', 'Freedom of Movement', 'Greater Invisibility', 'Polymorph'],
+      ['5th level spells', 'Animate Objects', 'Mass Cure Wounds'],
+    ])
+    // One that is an action or a bonus action is under both.
+    expect(await spellsOf(part('Bonus actions'))).toEqual([['1st level spells', 'Healing Word'], ['2nd level spells', 'Spark Step']])
+    expect(await spellsOf(part('Reactions'))).toEqual([['1st level spells', 'Feather Fall'], ['3rd level spells', 'Counterspell']])
+    // A feature sits with the spell of its name, unless that takes a minute and so is not here.
+    await expect(options.getByRole('listitem').filter({ hasText: 'Burning Hands' })).toHaveText('Burning Hands1 Charge · back after long rest')
+    await expect(part('Other features').getByRole('listitem')).toHaveText(['Mending3 Charges · back after dawn'])
+    // Silence is only in the sheet's memory, without a casting time.
+    const missing = options.getByRole('status')
+    await expect(missing).toHaveText('1 spell is missing here: the sheet gives no casting time for it. See Spells in the Character Sheet.')
+    // The whole list stays in the sheet below.
+    const list = sheetOf(dm).getByRole('region', { name: 'Spells' })
+    for (const name of ['Mending', 'Identify (R)', 'Tiny Hut (R)', 'Planar Binding', 'Silence', 'Hold Person', 'Counterspell']) await expect(list).toContainText(name)
+
+    // Looks at the narrowest and the default width: small, inside, apart, in the Theme's colours.
+    const buttons = options.getByRole('group').getByRole('button')
+    const holdPerson = part('Actions').getByRole('button', { name: 'Hold Person' })
+    const details = options.getByRole('group', { name: 'Hold Person' })
+    for (const width of [280, 400]) {
+      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
+      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      expect(await dm.locator('.detail-window').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      await expectTidy(options, options.getByRole('listitem'))
+      await expectTidy(options, buttons)
+      await expectTidy(options, options.getByRole('group').or(missing))
+      for (const button of await buttons.all()) {
+        await expectInside(options, button)
+        expect((await box(button)).height).toBeLessThan(30)
+        expect(await button.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight])).toEqual([0, 0])
+      }
+      for (const title of ['Actions', 'Bonus actions', 'Reactions']) await expectDownwards([part(title).getByRole('heading'), ...(await part(title).getByRole('group').all())])
+      // Each level's name is beside its spells, not above them.
+      const level = part('Actions').getByRole('group', { name: '2nd level spells' })
+      const [name, first] = [await box(level.getByText('2nd', { exact: true })), await box(level.getByRole('button').first())]
+      expect(name.x + name.width).toBeLessThanOrEqual(first.x)
+      expect(Math.abs(name.y + name.height / 2 - (first.y + first.height / 2))).toBeLessThan(4)
+      if (shots) await dm.screenshot({ path: `${shots}/spells-${width}.png` })
+
+      // A click opens a spell right under its level, and pushes the next one down.
+      await expect(holdPerson).toHaveAttribute('aria-expanded', 'false')
+      await holdPerson.click()
+      await expect(holdPerson).toHaveAttribute('aria-expanded', 'true')
+      expect(await details.locator('dl > div').evaluateAll((all) => all.map((line) => [line.querySelector('dt')!.textContent, line.querySelector('dd')!.textContent]))).toEqual([
+        ['Casting time', '1 a'], ['Range', '60 ft'], ['Save', 'Wis'], ['Duration', 'Conc, 1 min'],
+      ])
+      await expect(details).toContainText('1 humanoid save or Paralyzed; +1 crea/SL')
+      const [open, last, next] = [await box(details), await box(level.getByRole('button', { name: 'Suggestion' })), await box(part('Actions').getByRole('group', { name: '3rd level spells' }))]
+      expect(open.y).toBeGreaterThanOrEqual(last.y + last.height)
+      expect(open.y + open.height).toBeLessThanOrEqual(next.y)
+      await expectInside(options, details)
+      await expectTidy(details, details.locator('dl > div, p'))
+      for (const line of await details.locator('dl > div, p').all()) await expectInside(details, line)
+      await expect(details).toHaveCSS('background-color', await role(dm, 'panel-2'))
+      await expect(details).toHaveCSS('color', await role(dm, 'text'))
+      await expect(holdPerson).toHaveCSS('background-color', await role(dm, 'accent'))
+      await expect(holdPerson).toHaveCSS('color', await role(dm, 'accent-ink'))
+      if (shots) await dm.screenshot({ path: `${shots}/spell-open-${width}.png` })
+      await holdPerson.click()
+      await expect(details).toHaveCount(0)
+    }
+    await expect(holdPerson).toHaveCSS('background-color', await role(dm, 'panel-2'))
+    await expect(missing).toHaveCSS('color', await role(dm, 'muted'))
+    if (shots) {
+      await missing.scrollIntoViewIfNeeded()
+      await dm.screenshot({ path: `${shots}/spells-missing.png` })
+    }
+
+    // One is open at a time, also of a spell under two parts, and what has no save says nothing of one.
+    await holdPerson.click()
+    await part('Bonus actions').getByRole('button', { name: 'Spark Step' }).click()
+    await expect(details).toHaveCount(0)
+    await expect(part('Actions').getByRole('button', { name: 'Spark Step' })).toHaveAttribute('aria-expanded', 'false')
+    const spark = options.getByRole('group', { name: 'Spark Step' })
+    await expect(spark).toHaveCount(1)
+    await expect(spark.locator('dl > div').filter({ hasText: 'Save' })).toHaveText('Save–')
+    // Esc closes it and nothing else; the next one closes the Detail window.
+    await dm.keyboard.press('Escape')
+    await expect(spark).toHaveCount(0)
+    await expect(options).toBeVisible()
+    await dm.keyboard.press('Escape')
+    await expect(detailOf(dm)).toHaveCount(0)
+    // It does not come back open.
+    await row(dm, 'Bran').click()
+    await expect(options).toBeVisible()
+    await expect(spark).toHaveCount(0)
   }))
 
 test('a sheet imported before Combat options shows what it has and says a Re-import fills in the rest', () =>
@@ -294,6 +404,8 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     const { data } = json.state.prep.pcs[0].sheet
     delete data.actionLines
     for (const feature of data.limitedFeatures) delete feature.sources
+    const { known, canPrepare } = data.spells
+    for (const spell of [...known, ...canPrepare]) for (const detail of ['key', 'time', 'range', 'save', 'duration', 'description']) delete spell[detail]
     const old = join(folder, 'old.dndsplit')
     writeFileSync(old, zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))
     await answerDialog(app, old)
@@ -302,7 +414,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
 
     const options = optionsOf(dm)
     const notice = options.getByRole('status')
-    await expect(notice).toHaveText('Imported before the app read actions, bonus actions and reactions. Re-import fills them in.')
+    await expect(notice).toHaveText('Imported before the app read all that is in the Combat options. Re-import fills in the rest.')
     expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Other features'])
     await expect(options).toContainText('Channel Divinity2 Charges · back after short rest')
     await expect(notice).toHaveCSS('background-color', await role(dm, 'notice-bg'))
@@ -314,7 +426,18 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
 
     await detailOf(dm).getByRole('button', { name: 'Re-import' }).click()
     await expect(notice).toHaveCount(0)
-    expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Reactions', 'Other features'])
+    expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Reactions'])
+    await expect(options.getByRole('button', { name: 'Fireball' })).toBeVisible()
+
+    // One saved after the app read action lines (#435), but before it read a spell's details (#436).
+    json.state.prep.pcs[0].sheet.data.actionLines = { actions: [], bonusActions: [], reactions: [] }
+    const newer = join(folder, 'newer.dndsplit')
+    writeFileSync(newer, zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))
+    await answerDialog(app, newer)
+    await dm.evaluate(() => window.dndSplitter.openProject())
+    await row(dm, 'Bran').click()
+    await expect(notice).toBeVisible()
+    await expect(options.getByRole('button')).toHaveCount(0)
   }))
 
 test('the button next to Add PC makes a PC from a sheet, named after the character, and shows it', () =>

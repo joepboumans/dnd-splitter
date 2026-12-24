@@ -1,10 +1,11 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useState } from 'react'
 import { Castle, Crown, Swords, User, type LucideIcon } from 'lucide-react'
 import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow, type TurnBoxSection } from '../../../core/turnBox'
 import type { CombatantView, DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
 import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
+import { usePopoverEscape } from './dialogs'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
 
@@ -43,17 +44,7 @@ interface Popover {
 /** The Turn box for one turn: the Who on top, the lines under it. */
 function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
   const [popover, setPopover] = useState<Popover | null>(null)
-  useEffect(() => {
-    if (!popover) return
-    // On the document, before the DM Screen's shortcuts on the window but after anything opened over the pop-over.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      setPopover(null)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [popover])
+  usePopoverEscape(() => setPopover(null), popover !== null)
   const toggle = (key: string, line: HTMLElement) => {
     if (popover?.key === key) return setPopover(null)
     const rect = line.getBoundingClientRect()

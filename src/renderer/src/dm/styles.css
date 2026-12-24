@@ -384,6 +384,13 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .co-slots { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .co-rows { list-style: none; margin: 0; padding: 0; }
 .co-rows li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; padding: 2px 0; }
+/* A level's spells: its name in a column of its own, small buttons beside it, and the open one's details under both. */
+.co-spells { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 4px; align-items: baseline; padding: 3px 0; font-size: 12px; }
+.co-spells > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.co-spells li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.co-spell-details { grid-column: 1 / -1; padding: 6px 8px; font-size: 13px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
+.stat-block .co-spell-details dl { flex-flow: row wrap; gap: 0 12px; margin: 2px 0 4px; }
+.co-missing { margin-top: 8px; }
 
 /* The combat tracker (ADR-0013). */
 /* The Combat Tracker (ADR-0015): left of the Map; one row per Token and PC, the turn order during Combat. */
