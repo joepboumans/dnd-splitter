@@ -253,14 +253,26 @@ _Avoid_: Encounter, fight mode
 
 **Combatant**:
 A monster, PC or Lair in the turn order. A monster Combatant links to its Token and may belong to a Group. A PC
-Combatant is a name only, kept in the Project between fights.
+Combatant is a name and, if the DM imported one, a Character Sheet, kept in the Project between fights.
 _Avoid_: Creature, entity, unit
 
 **Character Sheet**:
 A copy of what a player's More Purple More Better sheet holds (stats, saves, skills, attacks, features and spells),
 attached to a PC so the DM can read it in its Detail window. The DM imports it from the sheet's PDF and imports it again
-when the player levels up. Players never see it here; they keep their own sheets. It has no HP to track.
+when the player levels up; the Charges spent and the spells the DM ticked as prepared stay. Players never see it here;
+they keep their own sheets. It has no HP to track.
 _Avoid_: Stat Block (which is a monster's), character, PC sheet
+
+**Charge**:
+One use of a limited-use feature or one spell slot on a Character Sheet, either left or spent. The DM spends and restores
+Charges by hand, and a short or long rest restores those the sheet says come back then.
+_Avoid_: Use, resource, spell point
+
+**Combat options**:
+What a PC can do in a fight, taken from its Character Sheet: its spell slots, actions, bonus actions and reactions, the
+spells it can cast as one of those, and its other limited-use features. A spell the PC only could prepare is not among
+them until the DM ticks it as prepared.
+_Avoid_: Actions (which are only one part), abilities, moves
 
 **Lair**:
 The one Combatant at initiative 20 that lists the lair actions of every NPC in the fight that has them, plus any the DM
@@ -344,7 +356,7 @@ _Avoid_: Combatant panel, expanded row
 
 **Turn box**:
 The box that floats in the Map's top-right corner on the DM View during Combat and shows what the DM can do this turn:
-the active Combatant, its Actions and Traits, and every Legendary and Lair action, one line each. A turn change shows it
+the active Combatant, its Actions and Traits or, for a PC, its Combat options, and every Legendary and Lair action, one line each. A turn change shows it
 instead of opening the Detail window (ADR-0024, ADR-0033).
 _Avoid_: Turn banner, turn card, action bar
 
