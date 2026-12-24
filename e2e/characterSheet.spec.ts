@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
-import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
+import type { PcView } from '../src/core/types'
+import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
 import { openNarrowCombatTracker, resizeDm, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -1127,4 +1128,166 @@ test('more than 6 Charges are a number with −, + and a box, also beside a spel
     const bardic = options.getByRole('listitem').filter({ hasText: 'Bardic Inspiration' })
     await expect(bardic).toContainText('Charges: ∞ · back after short rest')
     await expect(bardic.getByRole('button')).toHaveCount(0)
+  }))
+
+const restButtons = (host: Locator) => ['Short rest', 'Long rest'].map((name) => host.getByRole('button', { name, exact: true }))
+const spentOf = (options: Locator, what: string) => options.getByRole('group', { name: new RegExp(`^Spent ${what}`) }).first()
+
+test('a Short rest and a Long rest in the Detail window restore what the sheet says comes back then (#439)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    writeFileSync(pdf, await characterSheetPdf({ fields: { 'Limited Feature 3': 'Cinder Ward', 'Limited Feature Max Usages 3': '1', 'Limited Feature Recovery 3': 'dawn' } }))
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    const [short, long] = restButtons(detailOf(dm))
+    await expect(short).toHaveCount(0)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const options = optionsOf(dm)
+    const [slots, channel, rebuke, ward] = ['1st level spell slots', 'Charges of Channel Divinity', 'Charges of Hellish Rebuke', 'Charges of Cinder Ward'].map((what) => spentOf(options, what))
+    const spent = async (...counts: string[]) => {
+      for (const [i, count] of [slots, channel, rebuke, ward].entries()) await expect(count).toHaveAccessibleName(new RegExp(`: ${counts[i]}$`))
+    }
+
+    // Nothing is spent, so there is nothing to restore yet.
+    await expect(short).toBeDisabled()
+    await expect(long).toBeDisabled()
+    const spendAll = async () => {
+      await slots.getByRole('button', { name: 'Charge 3', exact: true }).click()
+      for (const count of [channel, rebuke, ward]) await count.getByRole('button', { name: 'Charge 1', exact: true }).click()
+    }
+    await spendAll()
+    await spent('3 of 4', '1 of 2', '1 of 1', '1 of 1')
+
+    // Looks: side by side below the Combat options, in the window at its narrowest and default width.
+    for (const width of [280, 400]) {
+      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
+      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      const [s, l, above] = [await box(short), await box(long), await box(options)]
+      expect(s.y).toBeGreaterThanOrEqual(above.y + above.height)
+      expect(Math.abs(s.y - l.y)).toBeLessThan(1)
+      expect(s.x + s.width).toBeLessThanOrEqual(l.x)
+      for (const button of [short, long]) {
+        await expectInside(detailOf(dm), button)
+        await expect(button).toHaveCSS('color', await role(dm, 'text'))
+        await expect(button).not.toHaveCSS('background-color', 'rgb(255, 255, 255)')
+        expect((await box(button.locator('svg'))).width).toBeGreaterThan(10)
+        expect(await button.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight])).toEqual([0, 0])
+        expect((await box(button)).height).toBeLessThan(36)
+      }
+      await short.scrollIntoViewIfNeeded()
+      if (shots) await dm.screenshot({ path: `${shots}/rest-detail-${width}.png` })
+    }
+
+    // A short rest: Channel Divinity only. Then nothing more comes back on one.
+    await short.click()
+    await spent('3 of 4', '0 of 2', '1 of 1', '1 of 1')
+    await expect(short).toBeDisabled()
+    // A long rest: the slots and Hellish Rebuke too, but not what comes back at dawn.
+    await long.click()
+    await spent('0 of 4', '0 of 2', '0 of 1', '1 of 1')
+    await expect(long).toBeDisabled()
+    await dm.keyboard.press('Control+z')
+    await spent('3 of 4', '0 of 2', '1 of 1', '1 of 1')
+
+    // During Combat too.
+    await startCombat(dm)
+    await long.click()
+    await spent('0 of 4', '0 of 2', '0 of 1', '1 of 1')
+  }))
+
+test('a warlock gets its spell slots back on a short rest (#439)', () =>
+  withApp(async (app, dm) => {
+    writeFileSync(pdf, await characterSheetPdf(WARLOCK))
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const slots = spentOf(optionsOf(dm), '2nd level spell slots')
+    await slots.getByRole('button', { name: 'Charge 2', exact: true }).click()
+    await expect(slots).toHaveAccessibleName(/: 2 of 2$/)
+    await restButtons(detailOf(dm))[0].click()
+    await expect(slots).toHaveAccessibleName(/: 0 of 2$/)
+  }))
+
+test('the Combat Tracker rests all PCs at once outside Combat, as one Undo step (#439)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    const tracker = await openTracker(dm)
+    const header = tracker.getByRole('toolbar', { name: 'Combat Tracker controls' })
+    const menu = header.getByLabel('Rest all PCs', { exact: true })
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addPc', name: 'Aria' }))
+    await expect(row(dm, 'Aria')).toBeVisible()
+    // No PC has a Character Sheet, so there is nothing to rest.
+    await expect(menu).toHaveCount(0)
+
+    await answerDialog(app, pdf)
+    for (const [i, name] of ['Brannor Vale', 'Ysolde Fenn'].entries()) {
+      if (i) writeFileSync(pdf, await characterSheetPdf(WARLOCK))
+      await header.getByLabel('Add PC', { exact: true }).click()
+      await header.getByRole('button', { name: 'PC from sheet…' }).click()
+      await expect(row(dm, name)).toBeVisible()
+      await dm.keyboard.press('Escape')
+    }
+    const pcs = () =>
+      dm.evaluate(
+        () =>
+          new Promise<Pick<PcView, 'id' | 'name' | 'tracking'>[]>((done) => {
+            const stop = window.dndSplitter.onDmModel((model) => {
+              stop()
+              done(model.pcs.map(({ id, name, tracking }) => ({ id, name, tracking })))
+            })
+            window.dndSplitter.ready()
+          }),
+      )
+    const tracking = async () => Object.fromEntries((await pcs()).map((pc) => [pc.name, pc.tracking]))
+    await dm.evaluate(async (pcs) => {
+      const spend = (name: string, of: { level: number } | { feature: string }) => window.dndSplitter.dispatch({ type: 'setChargesSpent', pcId: pcs.find((pc) => pc.name === name)!.id, of, spent: 1 })
+      await spend('Brannor Vale', { level: 1 })
+      await spend('Brannor Vale', { feature: 'Channel Divinity' })
+      await spend('Ysolde Fenn', { level: 2 })
+    }, await pcs())
+    const before = await tracking()
+
+    // Looks: the header stays one row at its narrowest, and the menu drops inside the tracker.
+    await expect(tracker).toHaveCSS('width', '280px')
+    await expect(menu).toBeVisible()
+    const close = header.getByRole('button', { name: 'Close the Combat Tracker' })
+    expect((await box(header)).height).toBeLessThan((await box(close)).height * 2)
+    expect(await header.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+    const controls = header.locator(':scope > button, .tracker-menu > summary')
+    await expect(controls).toHaveCount(5)
+    await expectTidy(header, controls)
+    for (const control of await controls.all()) await expectInside(tracker, control)
+    expect((await box(menu.locator('svg'))).width).toBe(16)
+    await menu.click()
+    const [short, long] = restButtons(header)
+    const [s, l] = [await box(short), await box(long)]
+    expect(Math.abs(s.y - l.y)).toBeLessThan(1)
+    expect(s.x + s.width).toBeLessThanOrEqual(l.x)
+    const body = header.locator('.tracker-menu[open] .tracker-menu-body')
+    await expectInside(tracker, body)
+    for (const button of [short, long]) {
+      await expectInside(body, button)
+      await expect(button).toHaveCSS('color', await role(dm, 'text'))
+    }
+    if (shots) await dm.screenshot({ path: `${shots}/rest-tracker.png` })
+
+    // One click rests both PCs and closes the menu; one Undo takes it back.
+    await short.click()
+    await expect(body).toHaveCount(0)
+    await expect.poll(tracking).toEqual({ Aria: undefined, 'Brannor Vale': { spentSlots: { 1: 1 } }, 'Ysolde Fenn': undefined })
+    await dm.keyboard.press('Control+z')
+    await expect.poll(tracking).toEqual(before)
+    await menu.click()
+    await long.click()
+    await expect.poll(tracking).toEqual({ Aria: undefined, 'Brannor Vale': undefined, 'Ysolde Fenn': undefined })
+    await menu.click()
+    await expect(short).toBeDisabled()
+    await expect(long).toBeDisabled()
+    await dm.keyboard.press('Escape')
+
+    // During Combat it is not there, and the Session refuses it.
+    await startCombat(dm)
+    await expect(header).toContainText('Round 1')
+    await expect(menu).toHaveCount(0)
+    expect(await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'restAllPcs', rest: 'long' }))).toMatchObject({ ok: false })
   }))

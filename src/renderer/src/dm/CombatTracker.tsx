@@ -1,7 +1,7 @@
 // The Combat Tracker (ADR-0015): on the left of the DM Screen, between the tool rail and the Map. One row per Token
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
-import { Castle, ChevronLeft, ChevronRight, FileUp, Flag, Group, Plus, Swords, Ungroup, User, UserPlus, X } from 'lucide-react'
+import { Castle, ChevronLeft, ChevronRight, FileUp, Flag, Group, Plus, Swords, Tent, Ungroup, User, UserPlus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, CombatView, DmScreenModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -12,6 +12,7 @@ import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsE
 import { ConditionsBoxButton } from './ConditionsBox'
 import { useAsk, useEscape } from './dialogs'
 import { DragGrip } from './DragGrip'
+import { RestButtons } from './RestButtons'
 import { useRowDrag, type LineProps } from './rowDrag'
 import { mapToOpen, type Selection } from './selectTool'
 import { useBusy } from './useBusy'
@@ -126,7 +127,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
 
 /**
  * One row (ADR-0033): the Round during Combat, or Start combat outside it; then icons for Add PC, Lair actions, and
- * during Combat Group and End combat; the close button. Previous and Next turn are at the tracker's foot.
+ * during Combat Group and End combat, or outside it rests for all PCs; the close button. Previous and Next turn are at the tracker's foot.
  */
 function TrackerHeader({
   model,
@@ -137,7 +138,7 @@ function TrackerHeader({
   canGroup,
   onClose,
 }: Pick<CombatTrackerProps, 'model' | 'dispatch' | 'onStartCombat' | 'onPcFromSheet' | 'onGroup' | 'canGroup' | 'onClose'>) {
-  const { combat } = model
+  const { combat, pcs } = model
   const ask = useAsk()
   return (
     <header className="tracker-header" role="toolbar" aria-label="Combat Tracker controls">
@@ -156,6 +157,19 @@ function TrackerHeader({
       <TrackerMenu summary={<Castle size={16} />} label="Lair actions" title="Lair actions of this place">
         <LairActionList lairActions={model.lairActions} dispatch={dispatch} canAddLair={!!combat && lairCanBeAdded(model, combat)} open />
       </TrackerMenu>
+      {!combat && pcs.some((pc) => pc.sheet) && (
+        <TrackerMenu summary={<Tent size={16} />} label="Rest all PCs" title="A short or long rest for every PC with a Character Sheet">
+          {(close) => (
+            <RestButtons
+              pcs={pcs}
+              onRest={(rest) => {
+                close()
+                void dispatch({ type: 'restAllPcs', rest })
+              }}
+            />
+          )}
+        </TrackerMenu>
+      )}
       {combat && (
         <button
           className="icon"
@@ -198,8 +212,8 @@ function TrackerFoot({ onTurn }: Pick<CombatTrackerProps, 'onTurn'>) {
   )
 }
 
-/** A header icon that drops a menu over the rows, across the tracker's width; a click anywhere else or Esc closes it. */
-function TrackerMenu({ summary, label, title, children }: { summary: ReactNode; label: string; title: string; children: ReactNode }) {
+/** A header icon that drops a menu over the rows, across the tracker's width; a click anywhere else or Esc closes it, and so can what is in it. */
+function TrackerMenu({ summary, label, title, children }: { summary: ReactNode; label: string; title: string; children: ReactNode | ((close: () => void) => ReactNode) }) {
   const ref = useRef<HTMLDetailsElement>(null)
   const [open, setOpen] = useState(false)
   useEscape(() => setOpen(false), open)
@@ -224,7 +238,7 @@ function TrackerMenu({ summary, label, title, children }: { summary: ReactNode; 
       >
         {summary}
       </summary>
-      <div className="tracker-menu-body">{children}</div>
+      <div className="tracker-menu-body">{typeof children === 'function' ? children(() => setOpen(false)) : children}</div>
     </details>
   )
 }

@@ -352,6 +352,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .pc-from-sheet { margin-top: 6px; }
 .pc-character-sheet .ended-notice { margin: 0; }
 .sheet-source, .character-sheet { overflow-wrap: anywhere; }
+.rest-buttons button { display: inline-flex; align-items: center; gap: 4px; }
 /* A long sheet's scrollbar narrows the window: the PC's name box gives way instead of sticking out. */
 .pc-details > .field { min-width: 0; }
 .character-sheet h3 { margin: 0; font-size: 19px; color: var(--heading); }
