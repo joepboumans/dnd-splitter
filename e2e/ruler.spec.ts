@@ -206,7 +206,7 @@ for (const [name, colour] of [['dark', [15, 15, 25]], ['light', [250, 250, 245]]
         // The distance: white letters edged in black, big, and none of them on the line. Read in a block beside the middle.
         const [x0, y0] = at(0.5)
         const [dx, dy] = { straight: [0, -42], diagonal: [54, -54], between: [-18, -46], upright: [70, 0] }[angle]!
-        const block = Array.from({ length: 60 * 30 }, (_, i): [number, number] => [x0 + dx - 30 + (i % 60), y0 + dy - 15 + Math.floor(i / 60)])
+        const block = Array.from({ length: 80 * 30 }, (_, i): [number, number] => [x0 + dx - 40 + (i % 80), y0 + dy - 15 + Math.floor(i / 80)])
         for (const pixels of await both(block)) {
           expect(pixels.filter(isWhite).length).toBeGreaterThan(200)
           expect(pixels.filter((c) => Math.max(...c) < 12).length).toBeGreaterThan(200)
