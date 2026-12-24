@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 ce01925
+status: verified: 2026-12-24 daf77c9
 title: Spell area
 entity: src/core/areaEffects.ts
 description: "The area a Spell or Stat Block feature covers, read from its text, ready to place."
@@ -18,7 +18,7 @@ An area found on a Stat Block action, trait, lair action or Spell that the DM ca
 Pure and text-driven: Stat Blocks from any source name areas in prose ("60-foot cone", "20-foot-radius sphere"), so
 `areaFromText` reads the first one found, and a Feature may also give it explicitly (`FeatureEffect`). A cylinder is
 placed as a sphere, since the Map is flat. Duration and concentration come with it, so the marker ends on time and
-marks its caster Concentrating.
+marks its caster, a Token or a PC, [Concentrating](../combat/concentration.md).
 
 ## Shape
 
@@ -35,7 +35,7 @@ marks its caster Concentrating.
 - Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
 
 Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:92`, `:119`, `:134`, `:184`, `:201`, `:210`, `:227`, `:265`,
-`:311`; `src/core/session/index.ts:305`, `:523`, `:1085`; `src/core/spells.ts:13`.
+`:314`; `src/core/session/index.ts:316`, `:538`, `:1120`; `src/core/spells.ts:13`.
 
 ## Connected to
 

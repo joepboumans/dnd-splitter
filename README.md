@@ -99,7 +99,10 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
     under their casting time; click one for its range, save, duration and description, and again (or press Esc) to close
     it. A spell that is built in or in your Library also has a crosshair, **Place**: its area follows the mouse until you
     click, whichever Token is selected, and Esc goes back to the tool you had. Turn a cone or line afterwards by the handle
-    at its end. Placing spends no spell slot.
+    at its end. Placing spends no spell slot. During Combat, placing a concentration Spell marks the PC as Concentrating
+    on it; one without a Place button, such as Bless, has **Concentrate** among its details, which does the same. The mark
+    replaces the one before, and ends by itself after a duration in rounds or minutes. The Combat Tracker then offers to
+    remove the Effect Markers the PC placed for it.
     Spells that take a minute or longer are not among them, nor are those the PC only could prepare until you tick them:
     open **Can prepare** under Spells and tick what the player prepared today. The Project keeps the ticks between
     Combats, each is one Undo step, and a Re-import keeps those of spells still on the list. When the sheet gives

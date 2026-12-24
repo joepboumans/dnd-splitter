@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 f6ea6d4
+status: verified: 2026-12-24 daf77c9
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -42,6 +42,9 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   left out, one without a known casting time is counted in `untimedSpells`, never guessed.
 - Place on a spell in the Combat options (#441): `matchingSpell` finds the [Spell](../library/spell.md) it is, by key, then printed
   name, then the key without its ending; `pickSheetSpell` places it from no Token, with the PC as `casterPcId`.
+- Concentrating (#442): in Combat, placing a concentration Spell marks the PC, and `ConcentrateButton`, in the details of a
+  concentration spell without Place, sends `setConcentration` with the end `sheetConcentration` reads; see
+  [Concentration](concentration.md).
 - `SheetTracking`, kept beside the sheet so a Re-import can replace that: `prepared`, the keys of the `canPrepare` spells
   the DM ticked. `combatOptions` takes them and treats a ticked spell as a known one; `takesLong` lets `CanPrepare` say
   beside a spell that it is never there. Command `setSpellPrepared` refuses a key that is not in `canPrepare`.
@@ -58,10 +61,10 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
 Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:173`, `:181`, `:186`, `:194`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
-`src/core/sheetTracking.ts:7`, `:47`, `:57`, `:69`, `:76`, `:93`, `:106`; `src/core/types.ts:156`;
-`src/core/session/combat.ts:277`, `:283`, `:289`, `:729`; `src/core/session/index.ts:596`; `src/main/characterSheetFiles.ts:14`, `:36`,
+`src/core/sheetTracking.ts:7`, `:47`, `:57`, `:69`, `:76`, `:93`, `:106`; `src/core/types.ts:157`;
+`src/core/session/combat.ts:277`, `:283`, `:289`, `:735`; `src/core/session/index.ts:598`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:50`, `:82`, `:163`;
-`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:500`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
+`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:501`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
 
 ## Connected to
 
@@ -80,7 +83,7 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:173`, `:18
 - **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
   (drawn first in `DetailWindow.tsx` and, on the PC's turn, in `TurnBox.tsx` with `pc` from `src/core/turnBox.ts`: both can
   show one PC at once, so each has its own `label` and open spell, and must fit 280 px), `CombatSpells.tsx` (a spell's button, its
-  details and its Place buttons), `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
+  details and its Place buttons), `ConcentrateButton.tsx`, `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
 - **Hits, what Place does:** `src/core/sheetSpellMatch.ts`, `spellSearch.ts`, `placeEffect.ts` and `escape.ts` in
   `src/renderer/src/dm/`, `placeSheetSpell` in `App.tsx`; see [Spell area](../effects/spell-area.md).
 - **Hits, what the DM tracks on it:** `src/core/sheetTracking.ts` (a new part must be read in `storedSheetTracking` and kept in

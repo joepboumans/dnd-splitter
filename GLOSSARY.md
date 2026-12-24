@@ -327,6 +327,7 @@ _Avoid_: Note, label, Custom Condition
 The mark on a Combatant that is holding a concentration spell, at most one at a time, optionally naming the spell and
 ending like a Condition. Players see only that it is there. Damage to a Concentrating monster reminds the DM of the
 Concentration save it calls for. Placing a concentration Spell from a caster during Combat sets it, naming the Spell.
+A PC's Character Sheet sets it likewise, also for a concentration spell with nothing to place.
 Its Token shows it as a ring around the Token on both screens.
 _Avoid_: Concentration condition
 
