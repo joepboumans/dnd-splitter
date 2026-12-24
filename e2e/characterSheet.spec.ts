@@ -209,18 +209,22 @@ test('a PC’s Combat options come first in its Detail window: slots, Actions, B
     await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
     await expect(options).toBeVisible()
     const slots = options.getByRole('list', { name: 'Spell slots' })
-    await expect(slots.getByRole('listitem')).toHaveText(['1st4', '2nd3', '3rd3'])
+    await expect(slots.getByRole('listitem')).toHaveText(['1st', '2nd', '3rd'])
+    expect(await options.getByRole('group').evaluateAll((all) => all.map((g) => g.getAttribute('aria-label')).filter((label) => label!.startsWith('Spent')))).toEqual([
+      'Spent 1st level spell slots: 0 of 4', 'Spent 2nd level spell slots: 0 of 3', 'Spent 3rd level spell slots: 0 of 3',
+      'Spent Charges of Channel Divinity: 0 of 2', 'Spent Charges of Channel Divinity: 0 of 2', 'Spent Charges of Hellish Rebuke: 0 of 1',
+    ])
     // Every Channel Divinity action has the same Charges. No bonus actions, so no such part.
     expect(await partsOf(options)).toEqual([
       ['Actions', [
         'Mace | +5 to hit · 1d6+2 Bludgeoning · Melee',
         'Sacred Flame | DC 15 · 2d8 Radiant · 60 ft',
-        'Channel Divinity: Turn Undead | 2 Charges · back after short rest',
-        'Channel Divinity: Radiance of the Dawn | 2 Charges · back after short rest',
+        'Channel Divinity: Turn Undead | back after short rest',
+        'Channel Divinity: Radiance of the Dawn | back after short rest',
         // Then the spells, without those the PC only could prepare, such as Shield of Faith.
         'Guidance', 'Sacred Flame', 'Thaumaturgy', 'Burning Hands', 'Fireball',
       ]],
-      ['Reactions', ['Warding Flare (impose disadvantage)', 'Hellish Rebuke | 1 Charge · back after long rest']],
+      ['Reactions', ['Warding Flare (impose disadvantage)', 'Hellish Rebuke | back after long rest']],
     ])
     await expect(options.getByRole('status')).toHaveCount(0)
 
@@ -246,7 +250,7 @@ test('a PC’s Combat options come first in its Detail window: slots, Actions, B
     expect((await box(rows.filter({ hasText: 'Mace' }))).height).toBeLessThan(30)
     await expect(options.getByRole('heading', { name: 'Actions', exact: true })).toHaveCSS('color', await role(dm, 'heading'))
     await expect(rows.filter({ hasText: 'Mace' })).toHaveCSS('color', await role(dm, 'text'))
-    await expect(rows.filter({ hasText: 'Turn Undead' }).locator('.muted')).toHaveCSS('color', await role(dm, 'muted'))
+    await expect(rows.filter({ hasText: 'Turn Undead' }).getByText('back after short rest')).toHaveCSS('color', await role(dm, 'muted'))
     await expect(slots.getByRole('listitem').first()).toHaveCSS('background-color', await role(dm, 'panel-2'))
 
     // In Combat too, above the initiative and Conditions.
@@ -269,18 +273,21 @@ test('a limited-use feature sits with the action of its name or its source, else
     await expect(options.getByRole('list', { name: 'Spell slots' })).toHaveCount(0)
     expect(await partsOf(options)).toEqual([
       ['Actions', ['Mace | +5 to hit · 1d6+2 Bludgeoning · Melee', 'Sacred Flame | DC 15 · 2d8 Radiant · 60 ft', 'Grapple or shove (replaces one attack)', 'Guidance', 'Sacred Flame', 'Thaumaturgy', 'Burning Hands', 'Fireball']],
-      ['Bonus actions', ['Second Wind (1d10+2) | 1 Charge · back after short rest', 'Font of Magic | Sorcery Points: 2 Charges · back after long rest']],
+      ['Bonus actions', ['Second Wind (1d10+2) | back after short rest', 'Font of Magic | Sorcery Points:back after long rest']],
       ['Reactions', ['Hellish Rebuke']],
-      ['Other features', ['Action Surge | 1 Charge · back after short rest']],
+      ['Other features', ['Action Surge | back after short rest']],
     ])
     await expectDownwards(await options.getByRole('region').all())
     await expectTidy(options, options.getByRole('listitem'))
     if (shots) await dm.screenshot({ path: `${shots}/combat-options-fighter.png` })
   }))
 
+/** A line of spells, not a count of Charges. */
+const LEVEL = /^Cantrips$|level spells$/
+
 /** The spell levels of a part of the Combat options, with their spells, in the order drawn. */
 const spellsOf = async (part: Locator) =>
-  Promise.all((await part.getByRole('group').all()).map(async (level) => [await level.getAttribute('aria-label'), ...(await level.getByRole('button').allTextContents())]))
+  Promise.all((await part.getByRole('group', { name: LEVEL }).all()).map(async (level) => [await level.getAttribute('aria-label'), ...(await level.locator('button[aria-expanded]').allTextContents())]))
 
 test('a caster’s spells are small buttons by level under their casting time, and a click opens one', () =>
   withApp(async (app, dm) => {
@@ -304,8 +311,8 @@ test('a caster’s spells are small buttons by level under their casting time, a
     expect(await spellsOf(part('Bonus actions'))).toEqual([['1st level spells', 'Healing Word'], ['2nd level spells', 'Spark Step']])
     expect(await spellsOf(part('Reactions'))).toEqual([['1st level spells', 'Feather Fall'], ['3rd level spells', 'Counterspell']])
     // A feature sits with the spell of its name, unless that takes a minute and so is not here.
-    await expect(options.getByRole('listitem').filter({ hasText: 'Burning Hands' })).toHaveText('Burning Hands1 Charge · back after long rest')
-    await expect(part('Other features').getByRole('listitem')).toHaveText(['Mending3 Charges · back after dawn'])
+    await expect(options.getByRole('listitem').filter({ hasText: 'Burning Hands' })).toHaveText('Burning Handsback after long rest')
+    await expect(part('Other features').getByRole('listitem')).toHaveText(['Mendingback after dawn'])
     // Silence is only in the sheet's memory, without a casting time.
     const missing = options.getByRole('status')
     await expect(missing).toHaveText('1 spell is missing here: the sheet gives no casting time for it. See Spells in the Character Sheet.')
@@ -314,7 +321,7 @@ test('a caster’s spells are small buttons by level under their casting time, a
     for (const name of ['Mending', 'Identify (R)', 'Tiny Hut (R)', 'Planar Binding', 'Silence', 'Hold Person', 'Counterspell']) await expect(list).toContainText(name)
 
     // Looks at the narrowest and the default width: small, inside, apart, in the Theme's colours.
-    const buttons = options.getByRole('group').getByRole('button')
+    const buttons = options.getByRole('group').locator('button[aria-expanded]')
     const holdPerson = part('Actions').getByRole('button', { name: 'Hold Person' })
     const details = options.getByRole('group', { name: 'Hold Person' })
     for (const width of [280, 400]) {
@@ -323,13 +330,13 @@ test('a caster’s spells are small buttons by level under their casting time, a
       expect(await dm.locator('.detail-window').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
       await expectTidy(options, options.getByRole('listitem'))
       await expectTidy(options, buttons)
-      await expectTidy(options, options.getByRole('group').or(missing))
+      await expectTidy(options, options.getByRole('group', { name: LEVEL }).or(missing))
       for (const button of await buttons.all()) {
         await expectInside(options, button)
         expect((await box(button)).height).toBeLessThan(30)
         expect(await button.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight])).toEqual([0, 0])
       }
-      for (const title of ['Actions', 'Bonus actions', 'Reactions']) await expectDownwards([part(title).getByRole('heading'), ...(await part(title).getByRole('group').all())])
+      for (const title of ['Actions', 'Bonus actions', 'Reactions']) await expectDownwards([part(title).getByRole('heading'), ...(await part(title).getByRole('group', { name: LEVEL }).all())])
       // Each level's name is beside its spells, not above them.
       const level = part('Actions').getByRole('group', { name: '2nd level spells' })
       const [name, first] = [await box(level.getByText('2nd', { exact: true })), await box(level.getByRole('button').first())]
@@ -416,7 +423,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     const notice = options.getByRole('status')
     await expect(notice).toHaveText('Imported before the app read all that is in the Combat options. Re-import fills in the rest.')
     expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Other features'])
-    await expect(options).toContainText('Channel Divinity2 Charges · back after short rest')
+    await expect(options).toContainText('Channel Divinityback after short rest')
     await expect(notice).toHaveCSS('background-color', await role(dm, 'notice-bg'))
     await expect(notice).toHaveCSS('color', await role(dm, 'text'))
     await expectInside(options, notice)
@@ -437,7 +444,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     await dm.evaluate(() => window.dndSplitter.openProject())
     await row(dm, 'Bran').click()
     await expect(notice).toBeVisible()
-    await expect(options.getByRole('button')).toHaveCount(0)
+    await expect(options.locator('button[aria-expanded]')).toHaveCount(0)
   }))
 
 test('the button next to Add PC makes a PC from a sheet, named after the character, and shows it', () =>
@@ -621,4 +628,140 @@ test('players see nothing of a sheet, and no window can name the PDF main reads'
     })
     expect(answer).toMatchObject({ ok: false })
     await expect(row(dm, 'Mallory')).toHaveCount(0)
+  }))
+
+/** The pips of one count of Charges, each true when spent. */
+const pipsOf = (count: Locator) => count.getByRole('button').evaluateAll((all) => all.map((p) => p.getAttribute('aria-pressed') === 'true'))
+
+test('the DM spends and restores spell slots and features in the Combat options, as pips or as a number (#438)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const options = optionsOf(dm)
+
+    // Slots: a click spends up to that pip, a click on the last spent one gives it back, and each is one Undo step.
+    const first = options.getByRole('group', { name: /^Spent 1st level spell slots/ })
+    await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 0 of 4')
+    const pip = (count: Locator, n: number) => count.getByRole('button', { name: `Charge ${n}`, exact: true })
+    await pip(first, 3).click()
+    await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 3 of 4')
+    expect(await pipsOf(first)).toEqual([true, true, true, false])
+    await pip(first, 3).click()
+    await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 2 of 4')
+    await dm.keyboard.press('Control+z')
+    await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 3 of 4')
+
+    // Every Channel Divinity option shows the same Charges.
+    const channel = options.getByRole('group', { name: /^Spent Charges of Channel Divinity/ })
+    await expect(channel).toHaveCount(2)
+    await pip(channel.nth(1), 1).click()
+    for (const one of await channel.all()) await expect(one).toHaveAccessibleName('Spent Charges of Channel Divinity: 1 of 2')
+
+    // Looks: round gold pips of a visible size, filled when spent, beside their name, at the narrowest and default width.
+    const gold = await role(dm, 'gold')
+    await dm.mouse.move(0, 0)
+    await expect(pip(first, 1)).toHaveCSS('background-color', gold)
+    await expect(pip(first, 4)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(pip(first, 4)).toHaveCSS('border-top-color', gold)
+    const slots = options.getByRole('list', { name: 'Spell slots' }).getByRole('listitem')
+    for (const width of [280, 400]) {
+      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
+      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      await expectTidy(options, options.getByRole('listitem'))
+      for (const item of await options.locator('.pip').all()) {
+        const { width: w, height: h } = await box(item)
+        expect([w, h]).toEqual([11, 11])
+        await expectInside(options, item)
+      }
+      for (const slot of await slots.all()) for (const item of await slot.locator('.pip').all()) await expectInside(slot, item)
+      if (shots) await dm.screenshot({ path: `${shots}/charges-pips-${width}.png` })
+    }
+
+    // They outlast a Combat and a Re-import.
+    await startCombat(dm)
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'endCombat' }))
+    await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 3 of 4')
+    writeFileSync(pdf, await characterSheetPdf({ fields: { 'SpellSlots.CheckboxesSet.lvl1': '2', 'Limited Feature Max Usages 1': '3', 'Limited Feature Max Usages 2': '9'.repeat(60) } }))
+    await detailOf(dm).getByRole('button', { name: 'Re-import' }).click()
+    await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 2 of 2')
+    await expect(channel.first()).toHaveAccessibleName('Spent Charges of Channel Divinity: 1 of 3')
+    // An absurd number from a damaged sheet is text, inside the window.
+    const rebuke = options.getByRole('listitem').filter({ hasText: '99999' })
+    await expect(rebuke.locator('.pip, input')).toHaveCount(0)
+    await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
+    await expect(dm.locator('.detail-window')).toHaveCSS('width', '280px')
+    await expectInside(options, rebuke)
+    expect(await dm.locator('.detail-window').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+  }))
+
+test('more than 6 Charges are a number with −, + and a box, also beside a spell; uses that are no number stay text (#438)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    writeFileSync(
+      pdf,
+      await characterSheetPdf({
+        ...BARD,
+        fields: { ...BARD.fields, 'Limited Feature Max Usages 1': '∞', 'Limited Feature Max Usages 2': '30', 'Limited Feature Max Usages 3': '6' },
+      }),
+    )
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const options = optionsOf(dm)
+    const count = options.getByRole('group', { name: /^Charges left of Burning Hands/ })
+    await expect(count).toHaveAccessibleName('Charges left of Burning Hands (4d6): 30 of 30')
+    await expect(options.getByRole('group', { name: /^Spent Charges of Mending/ }).getByRole('button')).toHaveCount(6)
+    const field = count.getByRole('textbox', { name: 'Charges left' })
+    const [spend, restore] = [count.getByRole('button', { name: 'Spend a Charge' }), count.getByRole('button', { name: 'Restore a Charge' })]
+    await expect(field).toHaveValue('30')
+    await expect(count).toContainText('/ 30 left')
+    await expect(restore).toBeDisabled()
+    await spend.click()
+    await expect(field).toHaveValue('29')
+    await restore.click()
+    await expect(field).toHaveValue('30')
+    await field.fill('23')
+    await field.press('Enter')
+    await expect(count).toHaveAccessibleName('Charges left of Burning Hands (4d6): 23 of 30')
+    // Anything but 0 to 30 puts the number back.
+    for (const wrong of ['31', '-1', 'all', '']) {
+      await field.fill(wrong)
+      await field.press('Enter')
+      await expect(field).toHaveValue('23')
+    }
+    await field.fill('0')
+    await field.blur()
+    await expect(spend).toBeDisabled()
+    await dm.keyboard.press('Control+z')
+    await expect(field).toHaveValue('23')
+
+    // Looks, in the tightest place: beside a spell's button.
+    const item = options.getByRole('listitem').filter({ hasText: 'Burning Hands' })
+    const parts = item.getByRole('button', { name: 'Burning Hands', exact: true }).or(spend).or(restore).or(field)
+    for (const width of [280, 400]) {
+      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
+      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      expect(await dm.locator('.detail-window').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      await expectTidy(options, options.getByRole('listitem'))
+      await expectTidy(item, parts)
+      for (const part of await parts.all()) await expectInside(item, part)
+      // −, the box and + stay on one line, and the box is wide enough for its number.
+      const [minus, number, plus] = [await box(spend), await box(field), await box(restore)]
+      expect(minus.x + minus.width).toBeLessThanOrEqual(number.x)
+      expect(number.x + number.width).toBeLessThanOrEqual(plus.x)
+      expect(Math.abs(minus.y - plus.y)).toBeLessThan(2)
+      expect(Math.abs(minus.y + minus.height / 2 - (number.y + number.height / 2))).toBeLessThan(3)
+      expect(await field.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+      await item.scrollIntoViewIfNeeded()
+      if (shots) await dm.screenshot({ path: `${shots}/charges-number-${width}.png` })
+    }
+    await expect(field).toHaveCSS('color', await role(dm, 'text'))
+    await expect(field).not.toHaveCSS('background-color', 'rgb(255, 255, 255)')
+
+    // Bardic Inspiration's "∞" has nothing to click.
+    const bardic = options.getByRole('listitem').filter({ hasText: 'Bardic Inspiration' })
+    await expect(bardic).toContainText('Charges: ∞ · back after short rest')
+    await expect(bardic.getByRole('button')).toHaveCount(0)
   }))

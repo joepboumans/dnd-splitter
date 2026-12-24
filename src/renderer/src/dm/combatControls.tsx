@@ -8,6 +8,7 @@ import type { CombatantView, CombatView, DmScreenModel, LairActionView, LairView
 import type { Dispatch } from '../../../shared/api'
 import { Features } from './StatBlockView'
 import { TextField } from './fields'
+import { Pips } from './Pips'
 
 const SAVE_NAMES = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' } as const
 
@@ -218,15 +219,7 @@ export function LegendaryCounter({ combatant: c, legendary, dispatch }: { combat
   return (
     <span className="legendary-counter" role="group" aria-label={`Legendary actions used by ${c.name}: ${legendary.used} of ${legendary.perRound}`} title="Legendary actions used; given back at the start of its turn">
       L
-      {Array.from({ length: legendary.perRound }, (_, i) => (
-        <button
-          key={i}
-          className={`pip${i < legendary.used ? ' used' : ''}`}
-          aria-label={`Legendary action ${i + 1}`}
-          aria-pressed={i < legendary.used}
-          onClick={() => dispatch({ type: 'setLegendaryActionsUsed', combatantId: c.id, used: i + 1 === legendary.used ? i : i + 1 })}
-        />
-      ))}
+      <Pips used={legendary.used} max={legendary.perRound} label="Legendary action" onChange={(used) => dispatch({ type: 'setLegendaryActionsUsed', combatantId: c.id, used })} />
     </span>
   )
 }

@@ -3,12 +3,13 @@
 import { useId } from 'react'
 import type { SheetSpell } from '../../../core/characterSheet'
 import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
-import { BLANK, ChargesLines, levelLabel, ordinal } from './characterSheetParts'
+import { OptionChargesList, type OnSpend } from './Charges'
+import { BLANK, levelLabel, ordinal } from './characterSheetParts'
 
 const levelTitle = (level: number | null) => (level === null ? 'Spells of an unknown level' : level === 0 ? 'Cantrips' : `${ordinal(level)} level spells`)
 
 /** `open` is the open spell's place in this part, "<line>-<spell>": one sheet may give two spells the same name. */
-export function CombatSpells({ levels, open, onToggle }: { levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void }) {
+export function CombatSpells({ levels, open, onToggle, onSpend }: { levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void; onSpend: OnSpend }) {
   const detailsId = useId()
   return levels.map(({ level, spells }, line) => {
     const opened = spells.find((_, i) => open === `${line}-${i}`)
@@ -19,7 +20,7 @@ export function CombatSpells({ levels, open, onToggle }: { levels: CombatOptions
           {spells.map((spell, i) => (
             <li key={i}>
               <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(`${line}-${i}`)} />
-              <ChargesLines charges={spell.charges} />
+              <OptionChargesList charges={spell.charges} onSpend={onSpend} />
             </li>
           ))}
         </ul>
