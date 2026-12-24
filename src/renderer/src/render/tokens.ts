@@ -1,6 +1,5 @@
 import { CanvasTextMetrics, Container, Graphics, GraphicsContext, Sprite, Text, TextStyle, Texture } from 'pixi.js'
 import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMark, TokenMarks } from '../../../core/types'
-import type { FiveECondition } from '../../../core/conditions'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
 import { mapColour } from './mapColours'
 import { MAP_FONT, MAP_NUMBER_FONT } from './mapFonts'
@@ -8,7 +7,7 @@ import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidt
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
 import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX, type IconRound } from './conditionIconLayout'
-import { BADGE_FILL, BADGE_INK, BUILT_IN_ICON_BOX, BUILT_IN_ICONS, customLetters, ICON_BORDER_SHARE } from './conditionIcons'
+import { BADGE_INK, BUILT_IN_ICON_BOX, conditionIconLook, ICON_TILE_SHARE, type ConditionIconLook } from './conditionIcons'
 
 declare global {
   interface Window {
@@ -145,8 +144,11 @@ export class TokenLayer {
       icons: this.view.children.map((token) =>
         (token.getChildByLabel('marks')?.getChildByLabel('conditionIcons')?.children ?? []).map((icon) => icon.label.replace(/^conditionIcon:/, '')),
       ),
-      // The first child of an icon is its disc.
-      iconDiameters: this.view.children.map((token) => token.getChildByLabel('marks')?.getChildByLabel('conditionIcons')?.children[0]?.children[0]?.getLocalBounds().width ?? null),
+      // The first child of an icon is its ground.
+      iconDiameters: this.view.children.map((token) => {
+        const ground = token.getChildByLabel('marks')?.getChildByLabel('conditionIcons')?.children[0]?.children[0]
+        return ground ? ground.getLocalBounds().width / ICON_TILE_SHARE : null
+      }),
       wounds: Object.fromEntries([...this.wounds].map(([id, baked]) => [id, baked.key])),
     }
   }
@@ -345,12 +347,19 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     const edge = rings.hp ? rings.hp.at + rings.hp.width / 2 : r + edgeWidth(r) / 2
     const { diameter, places } = conditionIconLayout(conditions.length, { r, edge, ringAt: rings.concentration?.at, viewScale: icons.viewScale, square: icons.square, size: icons.size })
     const row = new Container({ label: 'conditionIcons' })
+    // Squares side by side overlap a little: the turns left go above them all, so no icon covers a number.
+    const badges = new Container({ label: 'conditionTurns' })
     conditions.forEach((c, i) => {
-      const icon = conditionIcon(c, diameter, icons)
-      icon.position.set(places[i].x, places[i].y)
+      const look = conditionIconLook(c, diameter)
+      const icon = conditionIcon(c, look, icons)
+      icon.position.copyFrom(places[i])
       row.addChild(icon)
+      if (!look.badge) return
+      const badge = turnsLeftBadge(look.badge)
+      badge.position.copyFrom(places[i])
+      badges.addChild(badge)
     })
-    turned.addChild(row)
+    turned.addChild(row, badges)
   }
   group.addChild(turned)
   return concentration
@@ -366,65 +375,68 @@ interface IconSource extends IconSize {
 }
 
 /** Each built-in symbol's shapes, parsed once and shared by every icon that draws it. */
-const builtInShapes = new Map<FiveECondition, GraphicsContext>()
-const builtInShape = (condition: FiveECondition) => {
-  let shape = builtInShapes.get(condition)
+const builtInShapes = new Map<string, GraphicsContext>()
+const builtInShape = (path: string) => {
+  let shape = builtInShapes.get(path)
   if (!shape) {
     const box = BUILT_IN_ICON_BOX
-    shape = new GraphicsContext().svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box} ${box}"><path fill="#fff" d="${BUILT_IN_ICONS[condition].path}"/></svg>`)
-    builtInShapes.set(condition, shape)
+    shape = new GraphicsContext().svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box} ${box}"><path fill="#fff" d="${path}"/></svg>`)
+    builtInShapes.set(path, shape)
   }
   return shape
 }
 
+/** A rounded square of a Condition Icon's look, as a path round the icon's centre. */
+const square = (g: Graphics, { side, radius }: { side: number; radius: number }) => g.roundRect(-side / 2, -side / 2, side, side, radius)
+
 /**
- * One Condition Icon, `d` across and centred on its place (ADR-0032): an uploaded image, the built-in white symbol on
- * a disc, or an imageless Custom Condition's two letters on a disc of their own colour, both the Theme's; a white border
- * round each, and its turns left as a number badge at its lower right.
+ * One Condition Icon, centred on its place (ADR-0032), as `look` describes it but without its turns left: a rounded
+ * square with an uploaded image, the built-in white symbol, or an imageless Custom Condition's two letters.
  */
-function conditionIcon(c: TokenConditionMark, d: number, icons: IconSource): Container {
-  const rr = d / 2
-  const upload = c.icon ? icons.upload(c.icon) : null
-  const picture = c.icon ? 'upload' : c.kind === '5e' ? 'built-in' : 'letters'
+function conditionIcon(c: TokenConditionMark, look: ConditionIconLook, icons: IconSource): Container {
+  const { picture } = look
   const name = c.kind === '5e' ? c.condition : c.name
-  const icon = new Container({ label: `conditionIcon:${name}:${picture}${c.turnsLeft !== null ? `:${c.turnsLeft}` : ''}` })
-  icon.addChild(new Graphics().circle(0, 0, rr).fill({ color: mapColour(c.kind === 'custom' && !c.icon ? 'map-custom-condition' : 'map-condition') }))
-  if (upload) {
-    const sprite = new Sprite(upload)
-    sprite.anchor.set(0.5)
-    sprite.setSize(d)
-    const mask = new Graphics().circle(0, 0, rr).fill(0xffffff)
-    sprite.mask = mask
-    icon.addChild(sprite, mask)
-  } else if (c.kind === '5e') {
-    // The symbol fills the disc inside its border.
-    const symbol = new Graphics(builtInShape(c.condition))
-    const scale = (d * 0.66) / BUILT_IN_ICON_BOX
-    symbol.scale.set(scale)
-    symbol.position.set((-BUILT_IN_ICON_BOX * scale) / 2, (-BUILT_IN_ICON_BOX * scale) / 2)
+  const icon = new Container({ label: `conditionIcon:${name}:${picture.kind}${c.turnsLeft !== null ? `:${c.turnsLeft}` : ''}` })
+  icon.addChild(square(new Graphics(), look.tile).fill({ color: mapColour(look.ground) }))
+  if (picture.kind === 'upload') {
+    const upload = icons.upload(picture.iconId)
+    if (upload) {
+      const sprite = new Sprite(upload)
+      sprite.anchor.set(0.5)
+      sprite.setSize(look.tile.side)
+      const mask = square(new Graphics(), look.tile).fill(0xffffff)
+      sprite.mask = mask
+      icon.addChild(sprite, mask)
+    }
+  } else if (picture.kind === 'built-in') {
+    const symbol = new Graphics(builtInShape(picture.path))
+    symbol.scale.set(look.symbolSide / BUILT_IN_ICON_BOX)
+    symbol.position.set(-look.symbolSide / 2, -look.symbolSide / 2)
     icon.addChild(symbol)
-  } else if (!c.icon) {
-    const letters = new Text({ text: customLetters(c.name), style: LETTER_STYLE })
+  } else {
+    const letters = new Text({ text: picture.letters, style: LETTER_STYLE })
     letters.anchor.set(0.5)
-    letters.scale.set((d * 0.46) / LETTER_PX)
-    letters.position.set(0, d * 0.03)
+    letters.scale.set(look.letterHeight / LETTER_PX)
+    letters.position.set(0, look.letterHeight * 0.065)
     icon.addChild(letters)
   }
-  icon.addChild(new Graphics().circle(0, 0, rr).stroke({ color: 0xffffff, width: d * ICON_BORDER_SHARE }))
-  if (c.turnsLeft !== null) {
-    const b = d * 0.27
-    const at = rr * 0.72
-    const badge = new Container({ label: 'turnsLeft' })
-    badge.addChild(new Graphics().circle(at, at, b).fill({ color: BADGE_FILL }).stroke({ color: BADGE_INK, width: Math.max(0.4, d * 0.04) }))
-    const number = new Text({ text: String(c.turnsLeft), style: BADGE_STYLE })
-    number.anchor.set(0.5)
-    // More digits are drawn smaller, to stay inside the badge.
-    number.scale.set(Math.min((b * 1.45) / LETTER_PX, (b * 1.6) / number.width))
-    number.position.set(at, at + b * 0.05)
-    badge.addChild(number)
-    icon.addChild(badge)
-  }
+  const lines = new Graphics()
+  for (const line of [look.edge, look.border]) square(lines, line).stroke({ color: line.colour, width: line.width })
+  icon.addChild(lines)
   return icon
+}
+
+/** A Condition Icon's turns left, placed from the icon's centre. */
+function turnsLeftBadge({ turns, x, y, radius, fill, ink, outlineWidth, letterHeight, maxWidth }: NonNullable<ConditionIconLook['badge']>): Container {
+  const badge = new Container({ label: 'turnsLeft' })
+  badge.addChild(new Graphics().circle(x, y, radius).fill({ color: fill }).stroke({ color: ink, width: outlineWidth }))
+  const number = new Text({ text: turns, style: BADGE_STYLE })
+  number.anchor.set(0.5)
+  // More digits are drawn smaller, to stay inside the badge.
+  number.scale.set(Math.min(letterHeight / LETTER_PX, maxWidth / number.width))
+  number.position.set(x, y + radius * 0.05)
+  badge.addChild(number)
+  return badge
 }
 
 /** Letters are drawn at this size and scaled down, so they stay sharp when the Map is zoomed in. */

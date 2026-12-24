@@ -2,7 +2,7 @@
 // Condition lines (ADR-0032). Pure, so the Strip's DOM code only has to apply them.
 import { DEFAULT_PC_COLOUR, type HealthDescription } from '../../../core/combat'
 import { fiveELabel } from '../../../core/conditions'
-import { BUILT_IN_ICONS, customLetters } from '../render/conditionIcons'
+import { conditionPicture, type ConditionPicture } from '../render/conditionIcons'
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, TurnOrderStripView } from '../../../core/types'
 
@@ -62,7 +62,7 @@ export function healthFlashes(previous: TurnOrderStripView | null, next: TurnOrd
  * A Condition's icon on a card (ADR-0032), bare at text height: a built-in game-icons.net path drawn in the card's text
  * colour, an uploaded image as it is, or an imageless Custom Condition's first two letters, underlined.
  */
-export type StripConditionIcon = { kind: 'built-in'; path: string } | { kind: 'upload'; iconId: string } | { kind: 'letters'; letters: string }
+export type StripConditionIcon = ConditionPicture
 
 /** One Condition line, "☠ Poisoned · 2": its icon, its name and " · N" while it has turns left. Nothing else. */
 export interface ConditionLine {
@@ -75,10 +75,5 @@ export interface ConditionLine {
 export function conditionLine(c: StripConditionView): ConditionLine {
   const turns = c.turnsLeft === null ? '' : ` · ${c.turnsLeft}`
   const name = c.kind === '5e' ? fiveELabel(c.condition) : c.name
-  const icon: StripConditionIcon = c.icon
-    ? { kind: 'upload', iconId: c.icon }
-    : c.kind === '5e'
-      ? { kind: 'built-in', path: BUILT_IN_ICONS[c.condition].path }
-      : { kind: 'letters', letters: customLetters(c.name) }
-  return { icon, name, turns }
+  return { icon: conditionPicture(c), name, turns }
 }
