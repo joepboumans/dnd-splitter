@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { openConditionsBox, showPlayerScreen, startCombat, windowFor, withApp, tick } from './electronApp'
+import { openConditionsBox, showTableViewWindow, startCombat, windowFor, withApp, tick } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the detail window, damage, Undo, Esc', () =>
@@ -316,7 +316,7 @@ test('Concentrating: damage reminds the DM of the save; Lost ends it and offers 
     const panel = dm.getByRole('region', { name: 'Detail window' })
     const markers = dm.locator('.sidebar').getByRole('region', { name: 'Effect Markers' }).getByRole('listitem')
     await expect(markers).toHaveText([/Hold Person/])
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     const strip = player.getByRole('list', { name: 'Turn Order Strip' })
@@ -374,7 +374,7 @@ test('Concentrating: its duration changes without ending it, and a long name on 
         await api.dispatch({ type: 'updateToken', tokenId, changes: { label: 'Goblin Warchief of the Sunken Marsh' } })
       }
     }, png)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     const goblin1 = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true })

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -195,7 +195,7 @@ test('a Handout shows each embedded Note framed under its name, with its images,
         },
         { path: folder, bytes: png },
       )
-      await showPlayerScreen(dm)
+      await showTableViewWindow(dm)
       const player = await windowFor(app, 'player.html')
       await dm.getByRole('button', { name: 'Note Pin Aaa' }).click()
       const win = dm.getByRole('dialog', { name: 'Note window Aaa' })

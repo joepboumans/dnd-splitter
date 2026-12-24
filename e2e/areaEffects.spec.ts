@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, mapPoint, openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { mapFit, mapPoint, openNarrowCombatTracker, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 import type { StatBlock } from '../src/core/library'
 
@@ -31,7 +31,7 @@ async function placeFireBreath(app: ElectronApplication, dm: Page) {
     },
     { bytes: png, dragon: adultRedDragon },
   )
-  await showPlayerScreen(dm)
+  await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
@@ -112,7 +112,7 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
       },
       { bytes: png, dragon: adultRedDragon },
     )
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
@@ -184,7 +184,7 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
       await api.dispatch({ type: 'addArea', name: 'Pit', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 70, y: 70 } }] })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 72, offsetX: 0, offsetY: 0 } })
       await api.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
-      await api.dispatch({ type: 'zoomPlayerViewport', zoom: 0.5 })
+      await api.dispatch({ type: 'zoomTableViewRect', zoom: 0.5 })
     })
     await expect(sendBox).toContainText('Calibration')
     expect((await sendBox.locator('.small').boundingBox())!.height).toBeGreaterThan(20)

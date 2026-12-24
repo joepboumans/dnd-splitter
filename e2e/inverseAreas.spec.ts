@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
-// 30 x 20 Squares of 70 px, so the Player Viewport (about 20 x 11 Squares) fits inside the Map.
+// 30 x 20 Squares of 70 px, so the Table View rectangle (about 20 x 11 Squares) fits inside the Map.
 const MAP = { width: 2100, height: 1400 }
 const GREEN: [number, number, number] = [60, 90, 60]
 
@@ -16,9 +16,9 @@ test('an Inverse Area made from the right panel reveals everything outside its S
       const api = window.dndSplitter
       await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Village' })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-      // The building: 2 x 2 Squares in the middle of the Map, where the Player Viewport is centred.
+      // The building: 2 x 2 Squares in the middle of the Map, where the Table View rectangle is centred.
       await api.dispatch({ type: 'addArea', name: 'Outside', shapes: [{ kind: 'rectangle', from: { x: 980, y: 630 }, to: { x: 1120, y: 770 } }] })
-      await api.dispatch({ type: 'centrePlayerViewport', centre: { x: 1050, y: 700 } })
+      await api.dispatch({ type: 'centreTableViewRect', centre: { x: 1050, y: 700 } })
     }, png)
     const sidebar = dm.locator('.sidebar')
     const areas = sidebar.getByRole('region', { name: 'Areas', exact: true })
@@ -32,7 +32,7 @@ test('an Inverse Area made from the right panel reveals everything outside its S
 
     // Reveal it and Send: players see the Map outside the building, and Fog over the building itself.
     await areas.getByRole('button', { name: 'Reveal Outside' }).click()
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.areas[0] ?? null)).toMatchObject({ inverse: true, fogged: false })

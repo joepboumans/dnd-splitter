@@ -49,7 +49,7 @@ const SEAL = { width: 0.1, color: 0xffffff, join: 'bevel' } as const
 const PAD_SQUARES = 2
 
 /**
- * Fog over everything that is not a revealed Area or a Clearing (`setClearings`). On the Player Screen it is opaque
+ * Fog over everything that is not a revealed Area or a Clearing (`setClearings`). On the Table View window it is opaque
  * animated mist that fades out over about a second on reveal; on the DM Screen it is a still, translucent tint.
  *
  * Past the Map edge nothing is drawn, except where an Inverse Area reaches: there the Backdrop (`backdrop`, which goes

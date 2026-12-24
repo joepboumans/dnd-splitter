@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { browserWindowShowing, clickMap, showPlayerScreen, startCombat, unsent, windowFor, withApp } from './electronApp'
+import { browserWindowShowing, clickMap, showTableViewWindow, startCombat, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('during Combat the DM moves a Token to the other Map from its menu, and its tracker row opens that Map (ADR-0029)', () =>
@@ -68,7 +68,7 @@ test('during Combat the DM moves a Token to the other Map from its menu, and its
     await expect(tab('Cave')).toHaveAttribute('aria-selected', 'true')
   }))
 
-test('the DM adds a second Map from its tab row, Sends it, and the Player Screen shows it (ADR-0029)', () =>
+test('the DM adds a second Map from its tab row, Sends it, and the Table View window shows it (ADR-0029)', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -85,7 +85,7 @@ test('the DM adds a second Map from its tab row, Sends it, and the Player Screen
     await expect(tab('Tavern')).toHaveAttribute('aria-selected', 'true')
 
     // Players see the Tavern: its tab gets the eye.
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     const send = dm.getByRole('button', { name: 'Send to table', exact: true })
     await send.click()

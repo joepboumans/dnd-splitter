@@ -76,10 +76,10 @@ export interface Token {
 export type ProjectStatBlock = Omit<StatBlock, 'image'>
 
 /**
- * Where the Player Viewport is: its top-left corner in Squares from the Grid origin, its rotation and its Player Zoom.
+ * Where the Table View rectangle is: its top-left corner in Squares from the Grid origin, its rotation and its Player Zoom.
  * The corner is on whole Squares at Table Scale (ADR 0003) and anywhere at other zoom levels (ADR 0009).
  */
-export interface ViewportPosition {
+export interface TableViewRectPosition {
   col: number
   row: number
   rotation: Rotation
@@ -137,7 +137,7 @@ export interface LairAction {
 }
 
 /**
- * One Map of the Project (ADR-0029): what the DM prepares on it. Undo covers it. Its Reveal State, Player Viewport,
+ * One Map of the Project (ADR-0029): what the DM prepares on it. Undo covers it. Its Reveal State, Table View rectangle,
  * grid overlay and last Send are in its `MapLive`.
  */
 export interface MapState {
@@ -188,8 +188,8 @@ export interface PrepState {
 }
 
 /**
- * One undo step. Prep edits record only `prep`; a Revert also records the Reveal State, Player Viewport and
- * Player Screen grid overlay it discarded, so undoing it brings those back too.
+ * One undo step. Prep edits record only `prep`; a Revert also records the Reveal State, Table View rectangle and
+ * Table View window grid overlay it discarded, so undoing it brings those back too.
  */
 export interface HistoryStep {
   prep: PrepState
@@ -206,26 +206,26 @@ export interface HistoryStep {
 /** DM Screen state of one Map outside PrepState that Revert discards. */
 export interface LiveState {
   revealedAreaIds: string[]
-  viewport: ViewportPosition
+  tableViewRect: TableViewRectPosition
   gridOverlay: boolean
 }
 
 /**
- * One Map's state outside undo: its Reveal State, its Player Viewport and Player Screen grid overlay, and its last Send.
+ * One Map's state outside undo: its Reveal State, its Table View rectangle and Table View window grid overlay, and its last Send.
  * Kept for a deleted Map too, so undo brings it back as it was, and players keep seeing a deleted shown Map until the
  * next Send.
  */
 export interface MapLive {
   /** Ids of revealed Areas. Kept out of PrepState so undo never re-hides anything. */
   revealed: Set<string>
-  viewport: ViewportPosition
+  tableViewRect: TableViewRectPosition
   gridOverlay: boolean
   /** The Map's last Send, so its Unsent Changes are counted against it; null until it is first Sent. */
   sent: SentState | null
 }
 
 /**
- * What the Player Screen shows: the shown Map's state at its last Send (ADR 0006). Effect Markers are not in it:
+ * What the Table View window shows: the shown Map's state at its last Send (ADR 0006). Effect Markers are not in it:
  * players always see the shown Map's current ones (ADR 0008).
  */
 export interface SentState {
@@ -237,7 +237,8 @@ export interface SentState {
   clearings?: ClearingStroke[]
   /** Unset: `DEFAULT_FOG_EDGE`. */
   fogEdge?: FogEdge
-  viewport: ViewportPosition
+  /** The Table View rectangle, under the old key the Project file keeps (#362). */
+  viewport: TableViewRectPosition
   gridOverlay: boolean
   /** Unset when the Backdrop colour had not been sampled yet at that Send. */
   backdrop?: Backdrop
@@ -270,7 +271,7 @@ export interface SentHandout {
 /** A Map's `MapLive` as the Project file stores it. */
 export interface SavedMapLive {
   revealedAreaIds: string[]
-  viewport: ViewportPosition
+  viewport: TableViewRectPosition
   gridOverlay: boolean
   sent: SentState | null
 }
@@ -284,10 +285,10 @@ export interface SavedState {
   /** Each Map's state outside undo, by Map id: every Map in `prep`, and the shown Map even when deleted. */
   mapLive: Record<string, SavedMapLive>
   openMapId: string
-  /** The Map players see, or null while the Player Screen is black. */
+  /** The Map players see, or null while the Table View window is black. */
   shownMapId: string | null
   display: DisplaySettings
-  /** The DM Screen's grid overlay; each Map keeps the Player Screen's. */
+  /** The DM Screen's grid overlay; each Map keeps the Table View window's. */
   dmGridOverlay: boolean
   idCounter: number
   /** The Stat Block copies the Tokens were placed with, live and Sent, on every Map, by copy id. */

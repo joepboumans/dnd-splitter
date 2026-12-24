@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('Library references: [[@ picks from the Library, hover shows the card, click opens it, ![[@…]] embeds it; a Handout shows a Stat Block by name until Show HP and AC (#327)', async () => {
@@ -81,7 +81,7 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       await expect(embeds.nth(2)).toContainText('Not in Library: @Owlbear')
 
       // As a Handout: the Stat Block by name only, its AC and HP only after Show HP and AC and Send.
-      await showPlayerScreen(dm)
+      await showTableViewWindow(dm)
       const player = await windowFor(app, 'player.html')
       await expect(dm.getByRole('button', { name: 'Show HP and AC' })).toHaveCount(0)
       await win.getByRole('button', { name: 'Show to players' }).click()

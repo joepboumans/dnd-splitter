@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { playerScreenSettings, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -16,18 +16,18 @@ test('a revealed Inverse Area shows the Backdrop past the Map edge, in the colou
       const api = window.dndSplitter
       await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Village' })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-      await api.dispatch({ type: 'fitPlayerViewportToMap' })
+      await api.dispatch({ type: 'fitTableViewRectToMap' })
     }, png)
 
     // The default colour is sampled from the Map's outermost Squares, once the DM Screen has decoded the Map: on a
     // cold start that can take a while.
-    const openMenu = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    const openMenu = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     await openMenu()
     const backdrop = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' }).getByRole('region', { name: 'Backdrop' })
     await expect(backdrop.locator('input[type=color]')).toHaveValue('#3c5a3c', { timeout: 15_000 })
 
     // No Inverse Area: Fog over the Map, and past its edge stays black, as before.
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await openMenu()
     await dm.getByRole('button', { name: /^Send/ }).click()

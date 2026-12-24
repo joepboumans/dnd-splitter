@@ -16,7 +16,7 @@ export function SendBox({
   onRevert,
   onUndo,
   onRedo,
-  onShowPlayerScreen,
+  onShowTableViewWindow,
   onTableScale,
 }: {
   model: DmScreenModel
@@ -26,7 +26,7 @@ export function SendBox({
   onRevert: () => void
   onUndo: () => void
   onRedo: () => void
-  onShowPlayerScreen: () => void
+  onShowTableViewWindow: () => void
   onTableScale: () => void
 }) {
   const state = sendBoxState(model, status)
@@ -68,7 +68,7 @@ export function SendBox({
           <RotateCcw size={14} /> Revert
         </button>
         {state.kind === 'hidden' ? (
-          <button className="primary" onClick={onShowPlayerScreen}>
+          <button className="primary" onClick={onShowTableViewWindow}>
             <Monitor size={14} /> Show Table View
           </button>
         ) : (

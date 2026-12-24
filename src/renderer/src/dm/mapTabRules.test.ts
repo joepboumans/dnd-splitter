@@ -14,7 +14,7 @@ describe('the Map players switch to on Send', () => {
     expect(switchTo({ maps, openMapId: 'cave', shownMapId: 'cave' })).toBeNull()
   })
 
-  it('says nothing while the Player Screen is black, as nothing was Sent yet', () => {
+  it('says nothing while the Table View window is black, as nothing was Sent yet', () => {
     expect(switchTo({ maps, openMapId: 'cave', shownMapId: null })).toBeNull()
   })
 

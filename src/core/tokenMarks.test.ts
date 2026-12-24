@@ -24,7 +24,7 @@ function place(session: Session, x: number): string {
 const playerMarks = (session: Session, tokenId: string) => session.playerModel()!.tokens.find((t) => t.id === tokenId)?.marks
 const dmMarks = (session: Session, tokenId: string) => session.dmModel().tokens.find((t) => t.id === tokenId)?.marks
 
-describe('Token marks on the Player Screen', () => {
+describe('Token marks on the Table View window', () => {
   it('shows the Health Description from Hurt down, for the Wounds, and the turn highlight', () => {
     const session = arena(10, 5)
     const first = place(session, 150)
@@ -160,7 +160,7 @@ describe('Token marks on the DM Screen', () => {
   })
 })
 
-describe('Condition Icons on the Player Screen (#193)', () => {
+describe('Condition Icons on the Table View window (#193)', () => {
   it('gives a seen Token its 5e and Custom Conditions with turns left, live, and never a Tag', () => {
     const session = arena(10)
     const ogre1 = place(session, 150)

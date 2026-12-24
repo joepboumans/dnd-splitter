@@ -16,7 +16,7 @@ export function describeUnsent(u: UnsentChanges, switchTo: string | null = null)
     u.removedTokens > 0 && `${u.removedTokens} Token${u.removedTokens === 1 ? '' : 's'} deleted`,
     u.clearings && 'Clearings',
     u.fogEdge && 'Fog Edge',
-    u.playerViewport && 'Table View',
+    u.tableViewRect && 'Table View',
     u.gridOverlay && 'grid overlay',
     u.calibration && 'Calibration',
     u.mapPieces && 'Map Pieces',

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mapFit, mapFollowed, openNarrowCombatTracker, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { mapFit, mapFollowed, openNarrowCombatTracker, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map with 70 px Squares, a revealed Area over all of it and a Goblin Token centred at (245, 245). */
@@ -16,7 +16,7 @@ async function mapWithGoblin(dm: Page) {
     if (all.ok) await api.dispatch({ type: 'setRevealed', areaIds: [all.result.createdId!], revealed: true })
     await api.dispatch({ type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }, at: { x: 245, y: 245 } })
   }, png)
-  await showPlayerScreen(dm)
+  await showTableViewWindow(dm)
   return mapFit(dm)
 }
 
@@ -76,13 +76,13 @@ test('with nothing selected the arrow keys pan the DM Screen view one Square', (
     await expect(detail).toContainText('Goblin 1')
   }))
 
-test('in the Player Viewport tool the arrow keys nudge the Player Viewport, even with a Token selected', () =>
+test('in the Table View tool the arrow keys nudge the Table View rectangle, even with a Token selected', () =>
   withApp(async (app, dm) => {
     const { onPage } = await mapWithGoblin(dm)
     const player = await windowFor(app, 'player.html')
     const send = dm.getByRole('button', { name: /^Send/ })
     await send.click()
-    const playersView = () => player.evaluate(() => window.__playerModel?.viewport.square ?? null)
+    const playersView = () => player.evaluate(() => window.__playerModel?.tableViewRect.square ?? null)
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens[0]?.centre ?? null)).toEqual({ x: 245, y: 245 })
     const before = (await playersView())!
 

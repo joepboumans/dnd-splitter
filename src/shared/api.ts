@@ -13,7 +13,7 @@ import type { StatBlockFields } from '../core/statBlockDraft'
 import type { SpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
-import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
+import type { Command, CommandResult, DmScreenModel, TableViewWindowModel } from '../core/types'
 
 /** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
 export interface NoteEntry {
@@ -83,12 +83,12 @@ export interface AppStatus {
   dirty: boolean
   lastError: string | null
   displays: DisplayChoice[]
-  /** The display the Player Screen is on, or null when it runs as a normal window. */
+  /** The display the Table View window is on, or null when it runs as a normal window. */
   playerDisplayId: number | null
   /** Set when there are several extra displays and the DM has not picked one yet. */
   needsDisplayPick: boolean
-  /** False while the Player Screen is Hidden: at startup, and after the DM hides or closes it. */
-  playerScreenShown: boolean
+  /** False while the Table View window is Hidden: at startup, and after the DM hides or closes it. */
+  tableViewWindowShown: boolean
   /** The Player Display's real panel resolution, or null when Windowed. */
   detectedResolution: Resolution | null
   /** The resolution the DM typed, which Table Scale uses over the detected one; null to use the detected one. */
@@ -244,10 +244,10 @@ export interface DndSplitterApi {
   markTourSeen(): Promise<void>
   saveProjectAs(): Promise<DispatchResponse>
   choosePlayerDisplay(displayId: number | null): Promise<void>
-  /** Opens the Player Screen if it is not up yet. */
-  showPlayerScreen(): Promise<void>
-  /** Closes the Player Screen (Hidden) if it is up. */
-  hidePlayerScreen(): Promise<void>
+  /** Opens the Table View window if it is not up yet. */
+  showTableViewWindow(): Promise<void>
+  /** Closes the Table View window (Hidden) if it is up. */
+  hideTableViewWindow(): Promise<void>
   /** Briefly shows each monitor's number on that monitor. */
   identifyDisplays(): Promise<void>
   /** Types the Player Display's resolution for Table Scale; null goes back to the detected one. */
@@ -386,11 +386,11 @@ export interface DndSplitterApi {
   conditionIcon(iconId: string): Promise<BytesResponse>
   /** An uploaded Marker Texture's sprite sheet (PNG), by the `image` id either screen's model names (#286). */
   markerTexture(imageId: string): Promise<BytesResponse>
-  /** An image of a Handout players see (#319), by the id the Player Screen model names. */
+  /** An image of a Handout players see (#319), by the id the Table View window model names. */
   handoutImage(imageId: string): Promise<BytesResponse>
-  // Player Screen
+  // Table View window
   /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). */
-  onPlayerModel(listener: (model: PlayerScreenModel | null, animations: boolean) => void): () => void
+  onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean) => void): () => void
   /** Asks the main process to send the current models again. */
   ready(): void
 }
@@ -405,8 +405,8 @@ export const IPC = {
   tourSeen: 'dm:tour-seen',
   saveProjectAs: 'dm:save-project-as',
   choosePlayerDisplay: 'dm:choose-player-display',
-  showPlayerScreen: 'dm:show-player-screen',
-  hidePlayerScreen: 'dm:hide-player-screen',
+  showTableViewWindow: 'dm:show-table-view-window',
+  hideTableViewWindow: 'dm:hide-table-view-window',
   identifyDisplays: 'dm:identify-displays',
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',

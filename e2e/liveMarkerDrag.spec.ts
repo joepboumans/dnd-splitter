@@ -1,9 +1,9 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, showPlayerScreen, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
+import { mapFit, showTableViewWindow, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /**
- * A Sent 700 x 700 Map with 70 px Squares on a Windowed Player Screen, plus helpers to drag on the DM Screen and to
+ * A Sent 700 x 700 Map with 70 px Squares on a Windowed Table View window, plus helpers to drag on the DM Screen and to
  * read the Effect Markers players see.
  */
 async function liveDragSetup(app: ElectronApplication, dm: Page) {
@@ -13,7 +13,7 @@ async function liveDragSetup(app: ElectronApplication, dm: Page) {
     await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Live drag' })
     await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
   }, png)
-  await showPlayerScreen(dm)
+  await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)

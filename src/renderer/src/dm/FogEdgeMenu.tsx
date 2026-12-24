@@ -1,4 +1,4 @@
-// The Fog Edge and Backdrop menu, opened from the Player Screen dialog. It sits at the top of the Map's right-hand
+// The Fog Edge and Backdrop menu, opened from the Table View settings dialog. It sits at the top of the Map's right-hand
 // column, above the Turn box, and dims nothing, so the DM sees the Fog Edge change.
 import { useEffect, useRef, useState } from 'react'
 import { FOG_EDGE_RANGES, FOG_EDGE_STYLES, fogEdgeNumbersOf, type FogEdgeNumber } from '../../../core/fogEdge'
@@ -103,7 +103,7 @@ function BackdropPanel({ model, dispatch }: { model: DmScreenModel; dispatch: Di
       <div className="row">
         <label className="field" title="Pick the Backdrop colour">
           <span>Colour</span>
-          {/* Not a Theme role: the Backdrop is part of the Map, black until the DM picks one, as on the Player Screen. */}
+          {/* Not a Theme role: the Backdrop is part of the Map, black until the DM picks one, as on the Table View window. */}
           <ColourField value={colour ?? '#000000'} onCommit={(next) => dispatch({ type: 'setBackdropColour', colour: next })} />
         </label>
         <button

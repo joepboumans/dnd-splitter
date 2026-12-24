@@ -10,7 +10,7 @@ export type PlayerDisplayDecision<D> =
   | { kind: 'window' }
 
 /**
- * Picks where the Player Screen goes: the DM's saved choice if it is still connected, else the only extra display,
+ * Picks where the Table View window goes: the DM's saved choice if it is still connected, else the only extra display,
  * else ask when there are several, else a normal window.
  */
 export function decidePlayerDisplay<D extends DisplayLike>(displays: D[], primaryId: number, preferredId: number | null): PlayerDisplayDecision<D> {

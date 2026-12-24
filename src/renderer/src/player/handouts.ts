@@ -1,4 +1,4 @@
-// The Handouts on the Player Screen (#319): HTML cards over everything, so over Fog too, upright like the Token Labels.
+// The Handouts on the Table View window (#319): HTML cards over everything, so over Fog too, upright like the Token Labels.
 import type { Container } from 'pixi.js'
 import type { HandoutView } from '../../../core/types'
 import { api } from '../api'

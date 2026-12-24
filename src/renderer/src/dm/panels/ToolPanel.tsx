@@ -44,8 +44,8 @@ export function ToolPanel({
         <p className="muted small">{info.hint}</p>
       )}
       <DrawTarget target={drawTarget} />
-      {tool === 'viewport' && <ViewportRotation model={model} dispatch={dispatch} />}
-      {tool === 'viewport' && <PlayerZoomOptions model={model} dispatch={dispatch} />}
+      {tool === 'tableViewRect' && <TableViewRectRotation model={model} dispatch={dispatch} />}
+      {tool === 'tableViewRect' && <PlayerZoomOptions model={model} dispatch={dispatch} />}
       {tool === 'pieces' && <MapPiecesOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} onAddMapPiece={onAddMapPiece} />}
       {tool === 'calibrate' && (
         <CalibrationOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} points={calibrationPoints} onDone={onCalibrated} />
@@ -106,13 +106,13 @@ function FogOptions({
   )
 }
 
-function ViewportRotation({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+function TableViewRectRotation({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
   return (
     <div className="field">
       <span>Rotation</span>
       <div className="segmented">
         {([0, 90, 180, 270] as Rotation[]).map((rotation) => (
-          <button key={rotation} className={model.viewport.rotation === rotation ? 'active' : ''} onClick={() => dispatch({ type: 'rotatePlayerViewport', rotation })}>
+          <button key={rotation} className={model.tableViewRect.rotation === rotation ? 'active' : ''} onClick={() => dispatch({ type: 'rotateTableViewRect', rotation })}>
             {rotation}°
           </button>
         ))}
@@ -126,7 +126,7 @@ function ViewportRotation({ model, dispatch }: { model: DmScreenModel; dispatch:
  * (ADR 0009).
  */
 function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
-  const { zoom } = model.viewport
+  const { zoom } = model.tableViewRect
   const { min, fit } = model.playerZoom
   const zoomed = !isTableScale(zoom)
   return (
@@ -143,7 +143,7 @@ function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch
           value={Math.log2(zoom)}
           onChange={(e) => {
             const next = snapZoom(2 ** Number(e.target.value))
-            if (next !== zoom) dispatch({ type: 'zoomPlayerViewport', zoom: next })
+            if (next !== zoom) dispatch({ type: 'zoomTableViewRect', zoom: next })
           }}
         />
         <datalist id="player-zoom-notches">
@@ -155,10 +155,10 @@ function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch
       </div>
       <div className="field">
         <span />
-        <button disabled={!zoomed} onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="Back to one Square per inch, for combat (0)">
+        <button disabled={!zoomed} onClick={() => dispatch({ type: 'zoomTableViewRect', zoom: 1 })} title="Back to one Square per inch, for combat (0)">
           Table Scale
         </button>
-        <button disabled={fit === null} onClick={() => dispatch({ type: 'fitPlayerViewportToMap' })} title="Show the whole Map on the Table Display">
+        <button disabled={fit === null} onClick={() => dispatch({ type: 'fitTableViewRectToMap' })} title="Show the whole Map on the Table Display">
           Fit Map
         </button>
       </div>

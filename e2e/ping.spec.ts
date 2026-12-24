@@ -1,8 +1,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, openNarrowCombatTracker, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-/** A 700 x 700 Map revealed on its left half (x below 350), with Goblin 1 at (175, 175), Sent to the Player Screen. */
+/** A 700 x 700 Map revealed on its left half (x below 350), with Goblin 1 at (175, 175), Sent to the Table View window. */
 async function arena(app: ElectronApplication, dm: Page) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   // Fitted beside a narrow Combat Tracker, as the other Token tests are, so `mapFit` finds the Map where it is drawn.
@@ -17,7 +17,7 @@ async function arena(app: ElectronApplication, dm: Page) {
     if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
     await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 175, y: 175 } })
   }, png)
-  await showPlayerScreen(dm)
+  await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)

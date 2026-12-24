@@ -6,7 +6,7 @@ const MAX_STEPS = 4
 /**
  * How much of the plane around the Map the Fog and Backdrop past the Map edge are drawn over, in Map pixels. It
  * starts one step (half the Map's longer side) past every edge and grows in whole steps to take in `want`, the part
- * that can be seen, up to MAX_STEPS. It never shrinks, so it rarely changes and a Player Viewport easing between two
+ * that can be seen, up to MAX_STEPS. It never shrinks, so it rarely changes and a Table View rectangle easing between two
  * places stays inside it.
  */
 export function grownExtent(current: Rect | null, map: { x?: number; y?: number; width: number; height: number }, want: Rect | null): Rect {
@@ -32,7 +32,7 @@ export function grownExtent(current: Rect | null, map: { x?: number; y?: number;
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
 
-/** A square around a rectangle's centre that holds it at any rotation: what a turning Player Viewport can show. */
+/** A square around a rectangle's centre that holds it at any rotation: what a turning Table View rectangle can show. */
 export function anyRotation(r: Rect): Rect {
   const half = Math.hypot(r.width, r.height) / 2
   const cx = r.x + r.width / 2

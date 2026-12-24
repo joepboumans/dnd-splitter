@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { resizeDm, showPlayerScreen, withApp } from './electronApp'
+import { resizeDm, showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -39,7 +39,7 @@ test('at 1280×800 "Show Table View" and "Send to table" fit the Send box with n
     if (shots) await dm.screenshot({ path: `${shots}/send-box-hidden.png` })
     if (shots) await sendBox.screenshot({ path: `${shots}/send-box-hidden-close.png` })
 
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     await expectUnclipped(sendBox, 'Send to table')
     if (shots) await dm.screenshot({ path: `${shots}/send-box-ready.png` })
     if (shots) await sendBox.screenshot({ path: `${shots}/send-box-ready-close.png` })

@@ -50,7 +50,7 @@ export function identifyDisplays(displays: { number: number; name: string; bound
       title: `Monitor ${number}`,
       webPreferences: { sandbox: true, contextIsolation: true, javascript: false },
     })
-    // Above a fullscreen Player Screen too.
+    // Above a fullscreen Table View window too.
     win.setAlwaysOnTop(true, 'screen-saver')
     win.once('ready-to-show', () => win.showInactive())
     win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page(number, name))}`)

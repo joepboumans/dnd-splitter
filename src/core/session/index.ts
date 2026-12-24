@@ -17,8 +17,8 @@ import type {
   MapTabView,
   PingTarget,
   PingView,
-  PlayerScreenModel,
-  PlayerViewportView,
+  TableViewWindowModel,
+  TableViewRectView,
   Point,
   Rect,
   Rotation,
@@ -93,7 +93,7 @@ import {
   storedMarkers,
   type Token,
   tokenHp,
-  type ViewportPosition,
+  type TableViewRectPosition,
 } from './state'
 import { combatConditions, combatView, healthMark, playerTokenWithMarks, sentHealthMark, stripView, tokenConditions } from './combatViews'
 
@@ -113,7 +113,7 @@ const MAX_UNDO_STEPS = 500
  *
  * `endsMarkerDrag`: an in-progress Effect Marker is out of date afterwards: the command commits or discards the drag,
  * or changes which Effect Markers exist. Clearing it here, rather than waiting for the DM Screen to say so, means a
- * commit and its "stop showing the drag" can never reach the Player Screen in the wrong order. It is cleared only once
+ * commit and its "stop showing the drag" can never reach the Table View window in the wrong order. It is cleared only once
  * the command has succeeded: a refused commit changes nothing, and the DM Screen then cancels the drag itself.
  */
 interface CommandTraits {
@@ -172,11 +172,11 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   nudge: { undo: 'openMap', endsMarkerDrag: true },
   updateToken: { undo: 'openMap' },
   removeToken: { undo: 'openMap' },
-  movePlayerViewport: { undo: 'none' },
-  rotatePlayerViewport: { undo: 'none' },
-  centrePlayerViewport: { undo: 'none' },
-  zoomPlayerViewport: { undo: 'none' },
-  fitPlayerViewportToMap: { undo: 'none' },
+  moveTableViewRect: { undo: 'none' },
+  rotateTableViewRect: { undo: 'none' },
+  centreTableViewRect: { undo: 'none' },
+  zoomTableViewRect: { undo: 'none' },
+  fitTableViewRectToMap: { undo: 'none' },
   setDisplay: { undo: 'none' },
   setGridOverlay: { undo: 'none' },
   setNotesFolder: { undo: 'none' },
@@ -229,7 +229,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   loseConcentration: { undo: 'project' },
   dismissConcentrationNotice: { undo: 'project' },
   send: { undo: 'none' },
-  blackOutPlayerScreen: { undo: 'none', endsMarkerDrag: true },
+  blackOutTableViewWindow: { undo: 'none', endsMarkerDrag: true },
   revert: { undo: 'none' },
   undo: { undo: 'none', endsMarkerDrag: true },
   redo: { undo: 'none', endsMarkerDrag: true },
@@ -274,14 +274,14 @@ export class Session {
   private prep: PrepState = emptyPrep()
   /** The Map the DM Screen shows and edits (ADR-0029); every Map-level command acts on it. */
   private openMapId = BLANK_MAP_ID
-  /** The Map players see: the one last Sent, or null while the Player Screen is black. May have been deleted since. */
+  /** The Map players see: the one last Sent, or null while the Table View window is black. May have been deleted since. */
   private shownMapId: string | null = null
   /**
    * The Effect Markers the shown Map had when it left the Project (deleted, or its adding undone), which players keep
    * seeing until the next Send; null while the shown Map is in the Project. Kept out of undo, like the Sent states.
    */
   private deletedShownMarkers: EffectMarker[] | null = null
-  /** Each Map's Reveal State, Player Viewport, player grid overlay and last Send, by Map id (see `MapLive`). */
+  /** Each Map's Reveal State, Table View rectangle, player grid overlay and last Send, by Map id (see `MapLive`). */
   private mapLive = new Map<string, MapLive>([[BLANK_MAP_ID, newLive()]])
   private display: DisplaySettings = { ...DEFAULT_DISPLAY }
   /** The DM Screen's grid overlay, the same on every Map. */
@@ -373,7 +373,7 @@ export class Session {
     return map
   }
 
-  /** The last Send of the shown Map: what the Player Screen shows, or null while it is black. */
+  /** The last Send of the shown Map: what the Table View window shows, or null while it is black. */
   private shownSent(): SentState | null {
     return this.shownMapId === null ? null : (this.mapLive.get(this.shownMapId)?.sent ?? null)
   }
@@ -384,7 +384,7 @@ export class Session {
     return { id: map.id, name: map.name, tokenCount: map.tokens.length, areaCount: map.areas.length, inCombatCount }
   }
 
-  /** The shown Map, unless the Player Screen is black or the shown Map was deleted since. */
+  /** The shown Map, unless the Table View window is black or the shown Map was deleted since. */
   private shownMap(): MapState | undefined {
     return this.prep.maps.find((m) => m.id === this.shownMapId)
   }
@@ -497,7 +497,7 @@ export class Session {
       tokenHp: revertedHp(map.tokenHp, sent.tokenHp ?? {}, (id) => !!combatantOfToken(this.ctx, id)),
     })
     this.prep.maps = this.prep.maps.map((m) => (m === map ? reverted : m))
-    this.restoreLive(map.id, { revealedAreaIds: [...sent.revealedAreaIds], viewport: { ...sent.viewport }, gridOverlay: sent.gridOverlay })
+    this.restoreLive(map.id, { revealedAreaIds: [...sent.revealedAreaIds], tableViewRect: { ...sent.viewport }, gridOverlay: sent.gridOverlay })
     dropCombatantsWithoutTokens(this.ctx)
     this.pushUndo(before)
     return {}
@@ -505,13 +505,13 @@ export class Session {
 
   private liveState(mapId: string): LiveState {
     const live = this.liveOf(mapId)
-    return { revealedAreaIds: [...live.revealed], viewport: { ...live.viewport }, gridOverlay: live.gridOverlay }
+    return { revealedAreaIds: [...live.revealed], tableViewRect: { ...live.tableViewRect }, gridOverlay: live.gridOverlay }
   }
 
   private restoreLive(mapId: string, state: LiveState) {
     const live = this.liveOf(mapId)
     live.revealed = new Set(state.revealedAreaIds)
-    live.viewport = { ...state.viewport }
+    live.tableViewRect = { ...state.tableViewRect }
     live.gridOverlay = state.gridOverlay
   }
 
@@ -520,7 +520,8 @@ export class Session {
     const saved = (id: string, map: MapState | undefined): SavedMapLive => {
       const live = this.liveOf(id)
       const revealedAreaIds = [...live.revealed].filter((a) => map?.areas.some((x) => x.id === a))
-      return { revealedAreaIds, viewport: { ...live.viewport }, gridOverlay: live.gridOverlay, sent: live.sent }
+      // `viewport` is the Table View rectangle: the Project file keeps its old key, so saved Projects still open (#362).
+      return { revealedAreaIds, viewport: { ...live.tableViewRect }, gridOverlay: live.gridOverlay, sent: live.sent }
     }
     const mapLive: Record<string, SavedMapLive> = {}
     for (const map of this.prep.maps) mapLive[map.id] = saved(map.id, map)
@@ -610,7 +611,7 @@ export class Session {
     session.shownMapId = state.shownMapId
     session.deletedShownMarkers = state.deletedShownMarkers ?? null
     session.mapLive = new Map(
-      Object.entries(state.mapLive).map(([id, l]) => [id, { revealed: new Set(l.revealedAreaIds), viewport: { ...l.viewport }, gridOverlay: l.gridOverlay, sent: l.sent }]),
+      Object.entries(state.mapLive).map(([id, l]) => [id, { revealed: new Set(l.revealedAreaIds), tableViewRect: { ...l.viewport }, gridOverlay: l.gridOverlay, sent: l.sent }]),
     )
     // A hand-edited or damaged file's Condition Icon size is kept in range, or dropped for the default.
     const { conditionIconSize: iconSize, ...display } = state.display
@@ -1057,32 +1058,32 @@ export class Session {
       case 'clearRuler':
         this.ruler = null
         return {}
-      case 'movePlayerViewport':
-        this.moveViewportTo(this.squarePosition(toSquares(command.topLeft, this.openMapState.calibration)))
+      case 'moveTableViewRect':
+        this.moveTableViewRectTo(this.squarePosition(toSquares(command.topLeft, this.openMapState.calibration)))
         return {}
-      case 'rotatePlayerViewport': {
-        const r = this.liveViewportView().mapRect
-        this.view.viewport.rotation = command.rotation
-        this.centreViewportOn({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
-        return {}
-      }
-      case 'centrePlayerViewport':
-        this.centreViewportOn(command.centre)
-        return {}
-      case 'zoomPlayerViewport': {
-        const r = this.liveViewportView().mapRect
-        this.view.viewport.zoom = clampZoom(command.zoom, this.minZoom())
-        if (isTableScale(this.view.viewport.zoom)) this.view.viewport.zoom = 1
-        this.centreViewportOn({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
+      case 'rotateTableViewRect': {
+        const r = this.liveTableViewRectView().mapRect
+        this.view.tableViewRect.rotation = command.rotation
+        this.centreTableViewRectOn({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
         return {}
       }
-      case 'fitPlayerViewportToMap': {
+      case 'centreTableViewRect':
+        this.centreTableViewRectOn(command.centre)
+        return {}
+      case 'zoomTableViewRect': {
+        const r = this.liveTableViewRectView().mapRect
+        this.view.tableViewRect.zoom = clampZoom(command.zoom, this.minZoom())
+        if (isTableScale(this.view.tableViewRect.zoom)) this.view.tableViewRect.zoom = 1
+        this.centreTableViewRectOn({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
+        return {}
+      }
+      case 'fitTableViewRectToMap': {
         const fit = this.fitZoom()
         const edge = this.mapEdge(this.openMapState.pieces, this.openMapState.calibration)
         if (fit === null || !edge) throw new Error('Import a Map first')
-        this.view.viewport.zoom = clampZoom(fit, this.minZoom())
-        if (isTableScale(this.view.viewport.zoom)) this.view.viewport.zoom = 1
-        this.centreViewportOn({ x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 })
+        this.view.tableViewRect.zoom = clampZoom(fit, this.minZoom())
+        if (isTableScale(this.view.tableViewRect.zoom)) this.view.tableViewRect.zoom = 1
+        this.centreTableViewRectOn({ x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 })
         return {}
       }
       case 'setNotesFolder':
@@ -1147,7 +1148,7 @@ export class Session {
         // Players see each Path once, on this Send (ADR-0026).
         for (const t of this.openMapState.tokens) delete t.path
         return {}
-      case 'blackOutPlayerScreen':
+      case 'blackOutTableViewWindow':
         for (const live of this.mapLive.values()) live.sent = null
         this.shownMapId = null
         return {}
@@ -1216,7 +1217,7 @@ export class Session {
       revealedAreaIds: [...this.view.revealed],
       ...(this.openMapState.clearings ? { clearings: this.openMapState.clearings } : {}),
       ...(this.openMapState.fogEdge ? { fogEdge: this.openMapState.fogEdge } : {}),
-      viewport: this.viewportPosition(),
+      viewport: this.tableViewRectPosition(),
       gridOverlay: this.view.gridOverlay,
       ...(this.openMapState.backdrop ? { backdrop: this.openMapState.backdrop } : {}),
       tokens: this.openMapState.tokens,
@@ -1234,16 +1235,16 @@ export class Session {
     return this.shownSent()?.handouts?.some((h) => h.images.includes(id)) ? this.handouts.images.get(id) : undefined
   }
 
-  /** Where the DM Screen's Player Viewport is, in the shape a Send and the Project file store it. */
-  private viewportPosition(): ViewportPosition {
-    return { ...this.view.viewport }
+  /** Where the DM Screen's Table View rectangle is, in the shape a Send and the Project file store it. */
+  private tableViewRectPosition(): TableViewRectPosition {
+    return { ...this.view.tableViewRect }
   }
 
   /**
-   * What the Player Screen shows: the shown Map's last Send plus its current Effect Markers, or null (black) before the
+   * What the Table View window shows: the shown Map's last Send plus its current Effect Markers, or null (black) before the
    * first Send, so Effect Markers appear only once there is a Map to show them on.
    */
-  playerModel(): PlayerScreenModel | null {
+  playerModel(): TableViewWindowModel | null {
     const sent = this.shownSent()
     if (!sent) return null
     // The display describes the physical Player Display, so it applies at once rather than on Send.
@@ -1257,7 +1258,7 @@ export class Session {
       // Shown over Fog: the DM placed it for players to read (#319).
       handouts: (sent.handouts ?? []).map(({ pinId, path: _path, stats: _stats, ...h }) => ({ id: pinId, ...h, images: [...h.images] })),
       calibration: { ...sent.calibration },
-      viewport: viewportView(sent.calibration, sent.viewport, this.display),
+      tableViewRect: tableViewRectView(sent.calibration, sent.viewport, this.display),
       display: { ...this.display, squarePx, scale: squarePx / sent.calibration.pixelsPerSquare },
       areas: sent.areas.map((a) => ({
         id: a.id,
@@ -1346,7 +1347,7 @@ export class Session {
       effectMarkers: this.openMapState.markers.map((m) => this.markerView(m, this.openMapState.calibration)),
       pings: this.pings.on(this.openMapId).map((p) => ({ ...p, seenByPlayers: seen.has(p.id) })),
       ruler: this.rulerView(this.openMapState.calibration),
-      viewport: this.liveViewportView(),
+      tableViewRect: this.liveTableViewRectView(),
       playerZoom: { sent: this.shownSent()?.viewport.zoom ?? null, min: this.minZoom(), fit: this.fitZoom() },
       display: { ...this.display },
       gridOverlay: { dm: this.dmGridOverlay, player: this.view.gridOverlay },
@@ -1381,7 +1382,7 @@ export class Session {
       fogEdge: false,
       calibration: false,
       mapPieces: false,
-      playerViewport: false,
+      tableViewRect: false,
       gridOverlay: false,
       backdrop: false,
       handouts: false,
@@ -1432,14 +1433,14 @@ export class Session {
       !sameJson(sent.calibration, this.openMapState.calibration) ||
       !sameJson(calibrations(sent.pieces.filter((p) => this.openMapState.pieces.some((q) => q.id === p.id))), calibrations(this.openMapState.pieces.filter((p) => sentPieceIds.has(p.id))))
     const mapPieces = !sameJson(placements(sent.pieces), placements(this.openMapState.pieces))
-    const playerViewport = !sameJson(sent.viewport, this.viewportPosition())
+    const tableViewRect = !sameJson(sent.viewport, this.tableViewRectPosition())
     const gridOverlay = sent.gridOverlay !== this.view.gridOverlay
     const backdrop = (sent.backdrop?.colour ?? null) !== (this.openMapState.backdrop?.colour ?? null)
     const clearings = !sameJson(sent.clearings ?? [], this.openMapState.clearings ?? [])
     const fogEdge = !sameJson(sent.fogEdge ?? DEFAULT_FOG_EDGE, this.openFogEdge)
     const otherMapShown = this.shownMapId !== this.openMapId
     const handouts = !sameJson(sent.handouts ?? [], liveHandouts(this.openMapState, this.handouts, sent.handouts ?? []))
-    const flags = [handouts, otherMapShown, clearings, fogEdge, calibration, mapPieces, playerViewport, gridOverlay, backdrop].filter(Boolean).length
+    const flags = [handouts, otherMapShown, clearings, fogEdge, calibration, mapPieces, tableViewRect, gridOverlay, backdrop].filter(Boolean).length
     return {
       count: areaIds.length + removed + tokenIds.length + removedTokens + flags,
       nothingSent: false,
@@ -1452,7 +1453,7 @@ export class Session {
       fogEdge,
       calibration,
       mapPieces,
-      playerViewport,
+      tableViewRect,
       gridOverlay,
       backdrop,
       handouts,
@@ -1576,7 +1577,7 @@ export class Session {
     return unionRect(pieces.map((p) => pieceBounds(p, this.imageOf(p), grid)))
   }
 
-  /** The image ids of every Map Piece, on the DM Screen (the open Map) or the Player Screen (the shown Map). */
+  /** The image ids of every Map Piece, on the DM Screen (the open Map) or the Table View window (the shown Map). */
   private shownImageIds(): Set<string> {
     return new Set([...this.openMapState.pieces, ...(this.shownSent()?.pieces ?? [])].map((p) => p.imageId))
   }
@@ -1651,7 +1652,7 @@ export class Session {
   }
 
   /**
-   * Move to Map: takes a Token, with its HP, off its Map and puts it at the centre of the other Map's Player Viewport,
+   * Move to Map: takes a Token, with its HP, off its Map and puts it at the centre of the other Map's Table View rectangle,
    * snapped to that Map's Grid. Its Combatant names it by id, so it keeps its place in the Combat and its Conditions.
    */
   private moveTokenToMap(tokenId: string, mapId: string) {
@@ -1659,7 +1660,7 @@ export class Session {
     const from = mapOfToken(this.prep, tokenId)!
     const to = this.mapById(mapId)
     if (to === from) throw new Error(`${token.name} is already on ${to.name}`)
-    const { mapRect } = viewportView(to.calibration, this.liveOf(to.id).viewport, this.display)
+    const { mapRect } = tableViewRectView(to.calibration, this.liveOf(to.id).tableViewRect, this.display)
     token.centre = snapTokenCentre({ x: mapRect.x + mapRect.width / 2, y: mapRect.y + mapRect.height / 2 }, token.size, to.calibration)
     delete token.path
     from.tokens = from.tokens.filter((t) => t !== token)
@@ -1669,30 +1670,30 @@ export class Session {
     if (hp) to.tokenHp[tokenId] = hp
   }
 
-  private centreViewportOn(centre: Point) {
+  private centreTableViewRectOn(centre: Point) {
     const { col, row } = toSquares(centre, this.openMapState.calibration)
-    const { squaresAcross, squaresDown } = this.liveViewportView()
-    this.moveViewportTo(this.squarePosition({ col: col - squaresAcross / 2, row: row - squaresDown / 2 }))
+    const { squaresAcross, squaresDown } = this.liveTableViewRectView()
+    this.moveTableViewRectTo(this.squarePosition({ col: col - squaresAcross / 2, row: row - squaresDown / 2 }))
   }
 
-  /** Moves the open Map's Player Viewport, keeping its rotation and Player Zoom. */
-  private moveViewportTo({ col, row }: SquarePosition) {
-    const { rotation, zoom } = this.view.viewport
-    this.view.viewport = { col, row, rotation, zoom }
+  /** Moves the open Map's Table View rectangle, keeping its rotation and Player Zoom. */
+  private moveTableViewRectTo({ col, row }: SquarePosition) {
+    const { rotation, zoom } = this.view.tableViewRect
+    this.view.tableViewRect = { col, row, rotation, zoom }
   }
 
   /** A top-left corner in Squares, on whole Squares at Table Scale (ADR 0003) and as given otherwise (ADR 0009). */
   private squarePosition({ col, row }: SquarePosition): SquarePosition {
-    return isTableScale(this.view.viewport.zoom) ? { col: Math.round(col), row: Math.round(row) } : { col, row }
+    return isTableScale(this.view.tableViewRect.zoom) ? { col: Math.round(col), row: Math.round(row) } : { col, row }
   }
 
-  private liveViewportView(): PlayerViewportView {
-    return viewportView(this.openMapState.calibration, this.viewportPosition(), this.display)
+  private liveTableViewRectView(): TableViewRectView {
+    return tableViewRectView(this.openMapState.calibration, this.tableViewRectPosition(), this.display)
   }
 
   /** The Player Zoom that fits the whole Map at the DM Screen's current rotation and Calibration. */
   private fitZoom(): number | null {
-    return fitMapZoom(this.mapEdge(this.openMapState.pieces, this.openMapState.calibration), this.openMapState.calibration, this.display, this.view.viewport.rotation, squarePxFor(this.display))
+    return fitMapZoom(this.mapEdge(this.openMapState.pieces, this.openMapState.calibration), this.openMapState.calibration, this.display, this.view.tableViewRect.rotation, squarePxFor(this.display))
   }
 
   private minZoom(): number {
@@ -1716,9 +1717,9 @@ function emptyMap(id: string, name: string, calibration: Calibration): MapState 
   return { id, name, calibration, pieces: [], areas: [], markers: [], tokens: [], tokenHp: {} }
 }
 
-/** A Map's state outside undo before anything is revealed, moved or Sent: the Player Viewport at the Grid origin at Table Scale. */
+/** A Map's state outside undo before anything is revealed, moved or Sent: the Table View rectangle at the Grid origin at Table Scale. */
 function newLive(): MapLive {
-  return { revealed: new Set(), viewport: { col: 0, row: 0, rotation: 0, zoom: 1 }, gridOverlay: false, sent: null }
+  return { revealed: new Set(), tableViewRect: { col: 0, row: 0, rotation: 0, zoom: 1 }, gridOverlay: false, sent: null }
 }
 
 /**
@@ -1789,7 +1790,7 @@ function playerFacing(t: Token | undefined) {
 
 /**
  * Players see a Token unless it is hidden from them or all of it is under Fog: outside every revealed Area and every
- * Clearing (ADR-0016, ADR-0030). This one rule decides the Player Screen drawing, the Turn Order Strip cards, the DM
+ * Clearing (ADR-0016, ADR-0030). This one rule decides the Table View window drawing, the Turn Order Strip cards, the DM
  * Screen fading and the Start combat screen's eye-off mark.
  */
 function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, calibration: Calibration, clearings: ClearingStroke[] = []): boolean {
@@ -1813,8 +1814,8 @@ function squarePxFor(display: DisplaySettings): number {
   return pixelsPerInch(display)
 }
 
-/** The Player Viewport for a given Calibration and position; every input is explicit so live and Sent state never mix. */
-function viewportView(calibration: Calibration, position: ViewportPosition, display: DisplaySettings): PlayerViewportView {
+/** The Table View rectangle for a given Calibration and position; every input is explicit so live and Sent state never mix. */
+function tableViewRectView(calibration: Calibration, position: TableViewRectPosition, display: DisplaySettings): TableViewRectView {
   const { rotation, zoom } = position
   // Display pixels per Square: one inch at Table Scale, scaled by the Player Zoom.
   const squarePx = squarePxFor(display) * zoom

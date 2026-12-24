@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mapFit, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -8,16 +8,16 @@ const MAP = { width: 2100, height: 1400 }
 const PALE: [number, number, number] = [230, 230, 230]
 const FOG_AT_MOST = 80
 const MAP_AT_LEAST = 215
-/** A gap in the cover, 6 x 4 Squares, centred in the Player Viewport. */
+/** A gap in the cover, 6 x 4 Squares, centred in the Table View rectangle. */
 const GAP = { from: { x: 840, y: 560 }, to: { x: 1260, y: 840 } }
 
-/** The green of the Player Screen's middle, and of its left edge, which stays under Fog. */
+/** The green of the Table View window's middle, and of its left edge, which stays under Fog. */
 async function seenByPlayers(player: Page, dm: Page): Promise<{ middle: number; edge: number }> {
   const row = await playerRow(player, dm, 0.5)
   return { middle: row[Math.round(row.length / 2)][1], edge: row[Math.round(row.length * 0.03)][1] }
 }
 
-// Each look at the Player Screen is a full screenshot, a few seconds on Xvfb.
+// Each look at the Table View window is a full screenshot, a few seconds on Xvfb.
 test.setTimeout(180_000)
 
 test('on a Map with no Areas the Fog tool clears a gap players see after Send; Shift+drag fogs it back and Undo clears it again', () =>
@@ -29,11 +29,11 @@ test('on a Map with no Areas the Fog tool clears a gap players see after Send; S
         const api = window.dndSplitter
         await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Ruins' })
         await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-        await api.dispatch({ type: 'centrePlayerViewport', centre })
+        await api.dispatch({ type: 'centreTableViewRect', centre })
       },
       { bytes: png, centre: { x: MAP.width / 2, y: MAP.height / 2 } },
     )
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     const send = dm.getByRole('button', { name: /^Send/ })
     await send.click()

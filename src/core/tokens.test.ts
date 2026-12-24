@@ -4,7 +4,7 @@ import type { StatBlock } from './library'
 import { Session } from './session'
 import { fakePng, fakeWebp, format11Files } from './testing'
 import { isOnGrid } from './tokens'
-import type { PlayerScreenModel } from './types'
+import type { TableViewWindowModel } from './types'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#5b8c3a' }
 
@@ -24,7 +24,7 @@ function revealedSession() {
   return session
 }
 
-function playerSees(session: Session): PlayerScreenModel {
+function playerSees(session: Session): TableViewWindowModel {
   session.dispatch({ type: 'send' })
   return session.playerModel()!
 }

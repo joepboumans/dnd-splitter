@@ -56,7 +56,7 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     }
   }))
 
-test('the Player Screen button opens a dialog with the Player Screen settings', () =>
+test('the Table View settings button opens its dialog', () =>
   withApp(async (_app, dm) => {
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)

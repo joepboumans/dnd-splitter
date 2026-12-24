@@ -3,7 +3,7 @@ import { formatSquares, mapSizeInSquares } from '../../../core/mapSize'
 import type { Calibration, DisplaySettings, MapInfo } from '../../../core/types'
 
 /**
- * The Player Screen dialog's readout, e.g. "≈ 96 PPI · 30 × 17 Squares", plus the Map's size in Squares when there
+ * The Table View settings dialog's readout, e.g. "≈ 96 PPI · 30 × 17 Squares", plus the Map's size in Squares when there
  * is one, so the DM sees how much of it fits at once: "≈ 96 PPI · 19 × 11 of the Map's 21 × 27 Squares".
  */
 export function tableScaleReadout(display: DisplaySettings, map?: { map: Pick<MapInfo, 'width' | 'height'>; calibration: Calibration }): string {

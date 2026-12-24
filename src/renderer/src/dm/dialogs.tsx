@@ -285,7 +285,7 @@ function CheckNow() {
   )
 }
 
-export function PlayerScreenDialog({
+export function TableViewSettingsDialog({
   model,
   status,
   dispatch,
@@ -305,16 +305,16 @@ export function PlayerScreenDialog({
   const unit = status?.diagonalUnit ?? 'in'
   const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
-    <Dialog title="Table View settings" onClose={onClose} className="player-screen">
-      {status?.playerScreenShown ? (
-        <button onClick={() => api.hidePlayerScreen()} title="Close the Table View window.">
+    <Dialog title="Table View settings" onClose={onClose} className="table-view-settings">
+      {status?.tableViewWindowShown ? (
+        <button onClick={() => api.hideTableViewWindow()} title="Close the Table View window.">
           Hide Table View
         </button>
       ) : (
         <button
           disabled={!model.map}
           onClick={() => {
-            api.showPlayerScreen()
+            api.showTableViewWindow()
             onClose()
           }}
           title="Open the Table View window on the Table Display picked below, or Windowed. It shows the last Send, or black until your first Send."

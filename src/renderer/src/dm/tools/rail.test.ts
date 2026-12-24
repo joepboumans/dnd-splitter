@@ -16,7 +16,7 @@ describe('tool shortcuts', () => {
 
   it('letter shortcuts pick their tool, upper or lower case', () => {
     expect(toolForKey('s', 'cone')).toBe('select')
-    expect(toolForKey('V', 'select')).toBe('viewport')
+    expect(toolForKey('V', 'select')).toBe('tableViewRect')
     expect(toolForKey('p', 'select')).toBe('polygon')
     expect(toolForKey('b', 'select')).toBe('rectangle')
     expect(toolForKey('e', 'select')).toBe('corners')

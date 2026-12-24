@@ -70,11 +70,11 @@ let recoveryFile: string | null = null
 let lastError: string | null = null
 let settings: Settings
 let dmWindow: BrowserWindow | null = null
-let playerWindow: BrowserWindow | null = null
+let tableViewWindow: BrowserWindow | null = null
 let playerDisplayId: number | null = null
 let needsDisplayPick = false
-/** False while the Player Screen is Hidden: at startup, so prep happens out of the players' sight, and after the DM hides it. */
-let playerScreenShown = false
+/** False while the Table View window is Hidden: at startup, so prep happens out of the players' sight, and after the DM hides it. */
+let tableViewWindowShown = false
 let quitting = false
 
 const userDataFile = (name: string) => join(app.getPath('userData'), name)
@@ -123,8 +123,8 @@ function broadcast() {
 }
 
 function sendPlayerModel() {
-  if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.webContents.send(IPC.playerModel, session.playerModel(), settings.animations)
+  if (tableViewWindow && !tableViewWindow.isDestroyed()) {
+    tableViewWindow.webContents.send(IPC.playerModel, session.playerModel(), settings.animations)
   }
 }
 
@@ -146,7 +146,7 @@ function status(): AppStatus {
     }),
     playerDisplayId,
     needsDisplayPick,
-    playerScreenShown,
+    tableViewWindowShown,
     detectedResolution: detectedResolution(),
     resolutionOverride: settings.resolutionOverride,
     diagonalUnit: settings.diagonalUnit,
@@ -234,10 +234,10 @@ function createDmWindow() {
   loadPage(dmWindow, 'dm')
 }
 
-/** Closes the Player Screen window without treating it as the DM hiding it. */
-function destroyPlayerWindow() {
-  const win = playerWindow
-  playerWindow = null
+/** Closes the Table View window without treating it as the DM hiding it. */
+function destroyTableViewWindow() {
+  const win = tableViewWindow
+  tableViewWindow = null
   if (win && !win.isDestroyed()) {
     win.removeAllListeners('close')
     win.removeAllListeners('closed')
@@ -245,9 +245,9 @@ function destroyPlayerWindow() {
   }
 }
 
-/** Opens the Player Screen fullscreen on `display`, or as a normal window when there is none. */
-function openPlayerWindow(display: Display | null) {
-  destroyPlayerWindow()
+/** Opens the Table View window fullscreen on `display`, or as a normal window when there is none. */
+function openTableViewWindow(display: Display | null) {
+  destroyTableViewWindow()
   playerDisplayId = display?.id ?? null
   const bounds = display?.bounds ?? { width: 1280, height: 720 }
   const win = new BrowserWindow({
@@ -279,25 +279,25 @@ function openPlayerWindow(display: Display | null) {
     })
     dropToWindowedOnEscape(win)
   }
-  // A Windowed Player Screen is a normal window: its X hides the Player Screen.
+  // A Windowed Table View window is a normal window: its X hides the Table View window.
   win.on('closed', () => {
-    if (playerWindow !== win) return
-    playerWindow = null
-    if (!quitting) markPlayerScreenHidden()
+    if (tableViewWindow !== win) return
+    tableViewWindow = null
+    if (!quitting) markTableViewWindowHidden()
   })
-  playerWindow = win
+  tableViewWindow = win
   loadPage(win, 'player')
   syncDisplayResolution()
 }
 
-/** Escape on a Fullscreen Player Screen drops it to Windowed; the Player Display dropdown puts it back. */
+/** Escape on a Fullscreen Table View window drops it to Windowed; the Player Display dropdown puts it back. */
 function dropToWindowedOnEscape(win: BrowserWindow) {
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || input.key !== 'Escape') return
     event.preventDefault()
     // Reopening destroys this window, so wait until its input event has finished.
     setImmediate(() => {
-      if (playerWindow === win) openPlayerWindow(null)
+      if (tableViewWindow === win) openTableViewWindow(null)
       broadcast()
     })
   })
@@ -323,18 +323,18 @@ function syncDisplayResolution() {
   }
 }
 
-/** Works out which display the Player Screen belongs on, and moves it there once the DM has shown it. */
-function placePlayerScreen() {
+/** Works out which display the Table View window belongs on, and moves it there once the DM has shown it. */
+function placeTableViewWindow() {
   const decision = decidePlayerDisplay(screen.getAllDisplays(), screen.getPrimaryDisplay().id, settings.playerDisplayId)
   if (decision.kind === 'ask') {
-    // Only ask the DM to pick a Player Display (in the Player Screen settings) once they want the Player Screen up.
-    needsDisplayPick = playerScreenShown
+    // Only ask the DM to pick a Player Display (in the Table View settings) once they want the Table View window up.
+    needsDisplayPick = tableViewWindowShown
   } else {
     needsDisplayPick = false
     const target = decision.kind === 'use' ? decision.display : null
-    const alreadyThere = playerWindow && !playerWindow.isDestroyed() && playerDisplayId === (target?.id ?? null)
-    if (playerScreenShown && !alreadyThere) openPlayerWindow(target)
-    else if (!playerScreenShown) {
+    const alreadyThere = tableViewWindow && !tableViewWindow.isDestroyed() && playerDisplayId === (target?.id ?? null)
+    if (tableViewWindowShown && !alreadyThere) openTableViewWindow(target)
+    else if (!tableViewWindowShown) {
       playerDisplayId = target?.id ?? null
       syncDisplayResolution()
     }
@@ -342,23 +342,23 @@ function placePlayerScreen() {
   broadcast()
 }
 
-/** Opens the Player Screen on the display the DM picked (see choosePlayerDisplay). */
-function showPlayerScreen() {
-  if (playerScreenShown) return
-  playerScreenShown = true
-  openPlayerWindow(screen.getAllDisplays().find((d) => d.id === playerDisplayId) ?? null)
+/** Opens the Table View window on the display the DM picked (see choosePlayerDisplay). */
+function showTableViewWindow() {
+  if (tableViewWindowShown) return
+  tableViewWindowShown = true
+  openTableViewWindow(screen.getAllDisplays().find((d) => d.id === playerDisplayId) ?? null)
   broadcast()
 }
 
-/** Closes the Player Screen; showing it again opens it on the Player Display picked in the Player Screen settings. */
-function hidePlayerScreen() {
-  if (!playerScreenShown) return
-  destroyPlayerWindow()
-  markPlayerScreenHidden()
+/** Closes the Table View window; showing it again opens it on the Player Display picked in the Table View settings. */
+function hideTableViewWindow() {
+  if (!tableViewWindowShown) return
+  destroyTableViewWindow()
+  markTableViewWindowHidden()
 }
 
-function markPlayerScreenHidden() {
-  playerScreenShown = false
+function markTableViewWindowHidden() {
+  tableViewWindowShown = false
   needsDisplayPick = false
   broadcast()
 }
@@ -379,10 +379,10 @@ function registerIpc() {
   ipcMain.handle(IPC.dispatch, (_event, command: Command): DispatchResponse => {
     try {
       if (MAIN_ONLY_COMMANDS.has(command.type)) throw new Error(`A window cannot send ${command.type}`)
-      if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Table View window before Sending')
+      if (command.type === 'send' && !tableViewWindowShown) throw new Error('Show the Table View window before Sending')
       const result = session.dispatch(command)
       // An in-progress Effect Marker or Ruler drag only changes what players see: nothing to save, and the DM Screen draws its
-      // own, so at pointer rate only the Player Screen is updated.
+      // own, so at pointer rate only the Table View window is updated.
       if (command.type === 'showInProgressEffectMarker' || (command.type === 'setRuler' && command.dragging)) sendPlayerModel()
       else if (UNSAVED_COMMANDS.has(command.type)) broadcast()
       else changed()
@@ -463,7 +463,7 @@ function registerIpc() {
       const path = picked.filePaths[0]
       const opened = Session.load(new Uint8Array(readFileSync(path)))
       // Players see black after the DM switches Project (ADR 0006); only a restart restores the saved last Send.
-      opened.dispatch({ type: 'blackOutPlayerScreen' })
+      opened.dispatch({ type: 'blackOutTableViewWindow' })
       takeInLibrary(opened)
       replaceSession(opened, path)
       return { ok: true, result: {} }
@@ -514,7 +514,7 @@ function registerIpc() {
     writeSettings(settingsPath(), settings)
     needsDisplayPick = false
     const display = screen.getAllDisplays().find((d) => d.id === displayId) ?? null
-    if (playerScreenShown) openPlayerWindow(display)
+    if (tableViewWindowShown) openTableViewWindow(display)
     else {
       playerDisplayId = display?.id ?? null
       syncDisplayResolution()
@@ -608,8 +608,8 @@ function registerIpc() {
     }
   })
 
-  ipcMain.handle(IPC.showPlayerScreen, () => showPlayerScreen())
-  ipcMain.handle(IPC.hidePlayerScreen, () => hidePlayerScreen())
+  ipcMain.handle(IPC.showTableViewWindow, () => showTableViewWindow())
+  ipcMain.handle(IPC.hideTableViewWindow, () => hideTableViewWindow())
 
   ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
@@ -1108,14 +1108,14 @@ app.whenReady().then(() => {
   registerCharacterSheetIpc()
   registerOpen5eIpc()
   createDmWindow()
-  placePlayerScreen()
+  placeTableViewWindow()
   updates.start(settings.checkForUpdates)
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(event as 'display-added', () => {
       const stillThere = screen.getAllDisplays().some((d) => d.id === playerDisplayId)
-      // A Windowed Player Screen stays where the DM put it; only the DM makes it Fullscreen.
-      const windowed = playerScreenShown && playerDisplayId === null
-      if (needsDisplayPick || (!windowed && (playerDisplayId === null || !stillThere))) placePlayerScreen()
+      // A Windowed Table View window stays where the DM put it; only the DM makes it Fullscreen.
+      const windowed = tableViewWindowShown && playerDisplayId === null
+      if (needsDisplayPick || (!windowed && (playerDisplayId === null || !stillThere))) placeTableViewWindow()
       else {
         syncDisplayResolution()
         broadcast()

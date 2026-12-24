@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { mapFit, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('a reveal on the DM Screen reaches the Player Screen only after Send', () =>
+test('a reveal on the DM Screen reaches the Table View window only after Send', () =>
   withApp(async (app, dm) => {
 
     // Set up a Project through the DM Screen's command channel (the file dialogs can't be driven here).
@@ -14,11 +14,11 @@ test('a reveal on the DM Screen reaches the Player Screen only after Send', () =
       await api.dispatch({ type: 'addArea', name: 'Entrance hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 280, y: 210 } }] })
     }, png)
 
-    // The Player Screen stays closed while the DM preps, until they show it; Send needs it shown.
+    // The Table View window stays closed while the DM preps, until they show it; Send needs it shown.
     const send = dm.getByRole('button', { name: /^Send/ })
     expect(app.windows().some((w) => w.url().includes('player.html'))).toBe(false)
     await expect(send).toHaveCount(0)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
 
     // Black until the first Send.

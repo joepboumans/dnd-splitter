@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, withApp } from './electronApp'
+import { showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the help opens from the rail and with ?, and ? closes it again', () =>
@@ -37,7 +37,7 @@ test('with the help open, Esc only closes it and Enter does not Send', () =>
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
       await api.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 350, y: 350 }, to: { x: 630, y: 630 } }] })
     }, png)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const sidebar = dm.locator('.sidebar')
     const help = dm.getByRole('dialog', { name: 'Help' })
     const send = dm.getByRole('button', { name: /^Send/ })

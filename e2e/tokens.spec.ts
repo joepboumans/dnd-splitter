@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { clickMap, mapFit, openNarrowCombatTracker, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { clickMap, mapFit, openNarrowCombatTracker, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('a Token placed from the Library in a hidden Area reaches the Player Screen only after reveal and Send', () =>
+test('a Token placed from the Library in a hidden Area reaches the Table View window only after reveal and Send', () =>
   withApp(async (app, dm) => {
     // The Map is fitted to the view when it arrives, so let the view come up, with the Combat Tracker and Library open, first.
     await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -34,7 +34,7 @@ test('a Token placed from the Library in a hidden Area reaches the Player Screen
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
 
     // Sent while the Den is hidden: players see no Token.
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length ?? null)).toBe(0)

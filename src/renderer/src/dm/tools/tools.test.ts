@@ -31,7 +31,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
     areas: [room],
     tokens: [],
     effectMarkers: [marker('marker-1', { x: 200, y: 200 })],
-    viewport: { rotation: 0, mapRect: { x: 0, y: 0, width: 500, height: 300 }, square: { col: 0, row: 0 }, zoom: 1, squaresAcross: 10, squaresDown: 6 },
+    tableViewRect: { rotation: 0, mapRect: { x: 0, y: 0, width: 500, height: 300 }, square: { col: 0, row: 0 }, zoom: 1, squaresAcross: 10, squaresDown: 6 },
     playerZoom: { sent: 1, min: 1 / 8, fit: 0.5 },
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080 },
     gridOverlay: { dm: true, player: false },
@@ -39,7 +39,7 @@ function model(over: Partial<DmScreenModel> = {}): DmScreenModel & { map: NonNul
     mapPixelsNeeded: [],
     canUndo: false,
     canRedo: false,
-    unsent: { count: 0, nothingSent: false, areaIds: [], removed: 0, tokenIds: [], removedTokens: 0, calibration: false, playerViewport: false, gridOverlay: false, backdrop: false },
+    unsent: { count: 0, nothingSent: false, areaIds: [], removed: 0, tokenIds: [], removedTokens: 0, calibration: false, tableViewRect: false, gridOverlay: false, backdrop: false },
     ...over,
   } as DmScreenModel & { map: NonNullable<DmScreenModel['map']> }
 }
@@ -210,23 +210,23 @@ describe('Fog tool (ADR-0030)', () => {
   })
 })
 
-describe('Player Viewport', () => {
+describe('Table View rectangle', () => {
   it('moves only when the drag reaches another whole Square at Table Scale', () => {
-    const { tool, sent } = setUp('viewport')
+    const { tool, sent } = setUp('tableViewRect')
     expect(tool.press(at(100, 100))).toBe(true)
     tool.move(at(120, 100))
     expect(sent).toEqual([])
     tool.move(at(130, 100))
-    expect(sent).toEqual([{ type: 'movePlayerViewport', topLeft: { x: 30, y: 0 } }])
+    expect(sent).toEqual([{ type: 'moveTableViewRect', topLeft: { x: 30, y: 0 } }])
   })
 
-  it('leaves presses and the wheel outside the Player Viewport to the DM view', () => {
-    const { tool, sent } = setUp('viewport')
+  it('leaves presses and the wheel outside the Table View rectangle to the DM view', () => {
+    const { tool, sent } = setUp('tableViewRect')
     expect(tool.press(at(800, 800))).toBe(false)
     expect(tool.wheel!({ x: 800, y: 800 }, { x: 0, y: 100 }, false)).toBe(false)
     expect(tool.wheel!({ x: 100, y: 100 }, { x: 0, y: 100 }, false)).toBe(true)
     // How far one wheel step zooms is playerZoom's business (wheelZoom); here it only has to zoom out.
-    expect(sent).toEqual([{ type: 'zoomPlayerViewport', zoom: expect.any(Number) }])
+    expect(sent).toEqual([{ type: 'zoomTableViewRect', zoom: expect.any(Number) }])
     expect((sent[0] as { zoom: number }).zoom).toBeLessThan(1)
   })
 })

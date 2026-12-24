@@ -57,7 +57,7 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
 
 /**
  * The main-process window showing `page`, or a handle to null while there is none. Looked up in the main process,
- * so a window being destroyed (the Player Screen switching Mode) never leaves a stale handle.
+ * so a window being destroyed (the Table View window switching Mode) never leaves a stale handle.
  */
 export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
   return app.evaluateHandle(
@@ -77,8 +77,8 @@ export async function resizeDm(app: ElectronApplication, dm: Page, width: number
   await expect.poll(() => dm.evaluate(() => [window.outerWidth, window.outerHeight])).toEqual([width, height])
 }
 
-/** The Player Screen's window, or a handle to null while it is Hidden. */
-export const playerBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
+/** The Table View window, or a handle to null while it is Hidden. */
+export const tableViewBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
 
 /** The Tool Rail's Effect Markers button; its title starts with the active Effect Marker tool's name ("Cone · …"). */
 export const effectMarkersButton = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Effect Markers', exact: true })
@@ -97,8 +97,8 @@ export function unsent(dm: Page): Locator {
   return dm.getByRole('region', { name: 'Send box' }).locator('strong, .send-box-calm')
 }
 
-/** Opens the Player Screen dialog from the Tool Rail (unless it is open already) and returns it. */
-export async function playerScreenSettings(dm: Page): Promise<Locator> {
+/** Opens the Table View settings dialog from the Tool Rail (unless it is open already) and returns it. */
+export async function tableViewSettings(dm: Page): Promise<Locator> {
   const dialog = dm.getByRole('dialog', { name: 'Table View settings' })
   if (!(await dialog.isVisible())) await dm.getByRole('button', { name: 'Table View settings', exact: true }).click()
   await expect(dialog).toBeVisible()
@@ -106,11 +106,11 @@ export async function playerScreenSettings(dm: Page): Promise<Locator> {
 }
 
 /**
- * Shows the Player Screen from the Player Screen settings: picks the Player Display (a monitor's label from the
+ * Shows the Table View window from the Table View settings: picks the Player Display (a monitor's label from the
  * dropdown, or Windowed) and presses Show, which closes the settings.
  */
-export async function showPlayerScreen(dm: Page, on = 'Windowed'): Promise<void> {
-  const settings = await playerScreenSettings(dm)
+export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<void> {
+  const settings = await tableViewSettings(dm)
   const playerDisplay = settings.getByLabel('Table Display')
   if (on === 'Windowed') await playerDisplay.selectOption('')
   else await playerDisplay.selectOption({ label: on })

@@ -13,7 +13,7 @@ import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, isMapSetupTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, PlayerScreenDialog, startNewProject, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, TableViewSettingsDialog, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
@@ -303,7 +303,7 @@ export function App() {
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [openDialog, setOpenDialog] = useState<'file' | 'playerScreen' | 'appearance' | 'help' | 'startCombat' | null>(null)
+  const [openDialog, setOpenDialog] = useState<'file' | 'tableViewSettings' | 'appearance' | 'help' | 'startCombat' | null>(null)
   /** The Fog Edge and Backdrop menu, which leaves the Map in use. */
   const [fogEdgeOpen, setFogEdgeOpen] = useState(false)
   const fogEdgeOpenRef = useRef(fogEdgeOpen)
@@ -892,17 +892,17 @@ export function App() {
         dispatch({ type: 'clearRuler' })
       } else if (arrow && m) {
         e.preventDefault()
-        if (arrow.kind === 'playerViewport') {
-          const { square } = m.viewport
-          dispatch({ type: 'movePlayerViewport', topLeft: fromSquares({ col: square.col + arrow.by.col, row: square.row + arrow.by.row }, m.calibration) })
+        if (arrow.kind === 'tableViewRect') {
+          const { square } = m.tableViewRect
+          dispatch({ type: 'moveTableViewRect', topLeft: fromSquares({ col: square.col + arrow.by.col, row: square.row + arrow.by.row }, m.calibration) })
         } else if (arrow.kind === 'selection') dispatch({ ...arrow.command, run: nudgeRunRef.current })
         else viewRef.current?.panBySquares(arrow.by)
       } else if ((e.key === '[' || e.key === ']') && !ctrl && !e.altKey && isFogTool(toolRef.current)) {
         setFogBrushFt((ft) => steppedFogBrush(ft, e.key === '[' ? -1 : 1))
       } else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !ctrl && !e.altKey && m?.map) {
         // Player Zoom (ADR 0009): step to the next notch, or back to Table Scale.
-        const zoom = e.key === '0' ? 1 : stepZoom(m.viewport.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
-        if (zoom !== m.viewport.zoom) dispatch({ type: 'zoomPlayerViewport', zoom })
+        const zoom = e.key === '0' ? 1 : stepZoom(m.tableViewRect.zoom, e.key === '-' ? -1 : 1, m.playerZoom.min)
+        if (zoom !== m.tableViewRect.zoom) dispatch({ type: 'zoomTableViewRect', zoom })
       } else if (e.key === '?') {
         // Matched on the typed character, so it works on any keyboard layout, AltGr ones included.
         toggleHelp()
@@ -980,14 +980,14 @@ export function App() {
     />
   )
 
-  // The Player Display went away while the Player Screen was up and there are several monitors left to choose
-  // from: open the Player Screen settings so the DM picks one there.
+  // The Player Display went away while the Table View window was up and there are several monitors left to choose
+  // from: open the Table View settings so the DM picks one there.
   const needsDisplayPick = status?.needsDisplayPick ?? false
   useEffect(() => {
-    if (needsDisplayPick) setOpenDialog('playerScreen')
+    if (needsDisplayPick) setOpenDialog('tableViewSettings')
   }, [needsDisplayPick])
 
-  const warning = model?.map ? zoomWarning(model.viewport.zoom, model.playerZoom.sent) : null
+  const warning = model?.map ? zoomWarning(model.tableViewRect.zoom, model.playerZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
   const selectedMarker = model?.effectMarkers.find((m) => m.id === selection.markerId)
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
@@ -1038,7 +1038,7 @@ export function App() {
           >
             <NotebookText size={20} />
           </button>
-          <button className="icon" aria-label="Table View settings" disabled={!model} onClick={() => setOpenDialog('playerScreen')} title={`Table View settings\nShow or hide the Table View window, Table Display, grid overlays`}>
+          <button className="icon" aria-label="Table View settings" disabled={!model} onClick={() => setOpenDialog('tableViewSettings')} title={`Table View settings\nShow or hide the Table View window, Table Display, grid overlays`}>
             <Monitor size={20} />
           </button>
           <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as, Appearance\n${saveStatusText(status)}`}>
@@ -1086,7 +1086,7 @@ export function App() {
             </div>
           )}
           <div className="map-host" ref={hostRef}>
-            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.viewport.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
+            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
             {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
               {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
@@ -1105,8 +1105,8 @@ export function App() {
                     onRevert={() => void revertToPlayers()}
                     onUndo={() => dispatch({ type: 'undo' })}
                     onRedo={() => dispatch({ type: 'redo' })}
-                    onShowPlayerScreen={() => void api.showPlayerScreen()}
-                    onTableScale={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })}
+                    onShowTableViewWindow={() => void api.showTableViewWindow()}
+                    onTableScale={() => dispatch({ type: 'zoomTableViewRect', zoom: 1 })}
                   />
                 )}
               </div>
@@ -1211,8 +1211,8 @@ export function App() {
       </LibrarySpellsContext.Provider>
       {notionImportOpen && <NotionImportDialog onClose={() => setNotionImportOpen(false)} />}
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
-      {openDialog === 'playerScreen' && model && (
-        <PlayerScreenDialog
+      {openDialog === 'tableViewSettings' && model && (
+        <TableViewSettingsDialog
           model={model}
           status={status}
           dispatch={dispatch}

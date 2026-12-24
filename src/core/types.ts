@@ -168,7 +168,7 @@ export interface HandoutContent {
   images: Uint8Array[]
 }
 
-/** A Handout on the Player Screen: centred on (`x`, `y`), `width` Map pixels wide; its images come by id (`handoutImage`). */
+/** A Handout on the Table View window: centred on (`x`, `y`), `width` Map pixels wide; its images come by id (`handoutImage`). */
 export interface HandoutView {
   id: string
   x: number
@@ -203,7 +203,7 @@ export type Command =
   | { type: 'moveNotePins'; from: string; to: string }
   /** Shows a Note Pin of the open Map to players as a Handout (#319), `width` Map px wide (6 Squares unless given), or resizes it. Undoable; players get it on Send. */
   | { type: 'showHandout'; pinId: string; width?: number }
-  /** Takes a Note Pin's Handout off the Player Screen on the next Send. Undoable. */
+  /** Takes a Note Pin's Handout off the Table View window on the next Send. Undoable. */
   | { type: 'hideHandout'; pinId: string }
   /** Show HP and AC (#327): a shown Handout's embedded Stat Blocks add their AC and HP for players. Undoable; players get it on Send. */
   | { type: 'setHandoutStats'; pinIds: string[]; on: boolean }
@@ -279,7 +279,7 @@ export type Command =
   /**
    * Puts the Ruler on the open Map, in place of the one there: live on both screens, without Send. Never saved and
    * never undone. Ignored when `mapId` is no longer the open Map, so a late one never brings a Ruler back. `dragging`:
-   * the DM is still dragging it, so only the Player Screen is updated; the DM Screen draws the drag itself.
+   * the DM is still dragging it, so only the Table View window is updated; the DM Screen draws the drag itself.
    */
   | { type: 'setRuler'; mapId: string; ruler: RulerInput; dragging?: true }
   /** Takes the Ruler off the Map. */
@@ -299,7 +299,7 @@ export type Command =
    */
   | { type: 'moveTokenAlongPath'; tokenId: string; waypoints: Point[] }
   /**
-   * Move to Map (ADR-0029): moves a Token to another Map, to the centre of that Map's Player Viewport snapped to its
+   * Move to Map (ADR-0029): moves a Token to another Map, to the centre of that Map's Table View rectangle snapped to its
    * Grid. It keeps its HP, Conditions, Stat Block and Combatant; an Unsent Change on both Maps. The open Map stays open.
    */
   | { type: 'moveTokenToMap'; tokenId: string; mapId: string }
@@ -313,20 +313,20 @@ export type Command =
   | { type: 'updateToken'; tokenId: string; changes: TokenChanges }
   | { type: 'removeToken'; tokenId: string }
   /**
-   * Moves the Player Viewport so its top-left corner is near `topLeft` (Map pixels): snapped to whole Squares at Table
+   * Moves the Table View rectangle so its top-left corner is near `topLeft` (Map pixels): snapped to whole Squares at Table
    * Scale, exactly there at any other Player Zoom.
    */
-  | { type: 'movePlayerViewport'; topLeft: Point }
-  | { type: 'rotatePlayerViewport'; rotation: Rotation }
-  /** Centres the Player Viewport on where the DM is looking (Map pixels). */
-  | { type: 'centrePlayerViewport'; centre: Point }
+  | { type: 'moveTableViewRect'; topLeft: Point }
+  | { type: 'rotateTableViewRect'; rotation: Rotation }
+  /** Centres the Table View rectangle on where the DM is looking (Map pixels). */
+  | { type: 'centreTableViewRect'; centre: Point }
   /**
-   * Sets the Player Zoom (1 = Table Scale), keeping the Player Viewport's centre in place. Clamped to the allowed
-   * range; back at Table Scale the Player Viewport snaps to whole Squares again (ADR 0009).
+   * Sets the Player Zoom (1 = Table Scale), keeping the Table View rectangle's centre in place. Clamped to the allowed
+   * range; back at Table Scale the Table View rectangle snaps to whole Squares again (ADR 0009).
    */
-  | { type: 'zoomPlayerViewport'; zoom: number }
-  /** Zooms the Player Viewport so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
-  | { type: 'fitPlayerViewportToMap' }
+  | { type: 'zoomTableViewRect'; zoom: number }
+  /** Zooms the Table View rectangle so the whole Map shows on the Player Display, centred on the Map (ADR 0009). */
+  | { type: 'fitTableViewRectToMap' }
   | { type: 'setDisplay'; diagonalCm?: number; widthPx?: number; heightPx?: number; stripEdge?: StripEdge; stripFlipped?: boolean; stripSize?: StripSize; conditionIconSize?: number }
   | { type: 'setGridOverlay'; screen: GridScreen; visible: boolean }
   /** Sets the Project's Notes folder (#272), an absolute path, or none. Not undoable, like the Player Display settings. */
@@ -459,10 +459,10 @@ export type Command =
   | { type: 'loseConcentration'; noticeId: string }
   /** Kept on a Concentration save notice, or done with an offer of Effect Markers to remove: the notice goes. */
   | { type: 'dismissConcentrationNotice'; noticeId: string }
-  /** Makes the Player Screen show the open Map as the DM Screen has it now (ADR 0006); it becomes the shown Map. */
+  /** Makes the Table View window show the open Map as the DM Screen has it now (ADR 0006); it becomes the shown Map. */
   | { type: 'send' }
-  /** Forgets every Map's last Send so the Player Screen is black, as when the DM opens another Project (ADR 0006). */
-  | { type: 'blackOutPlayerScreen' }
+  /** Forgets every Map's last Send so the Table View window is black, as when the DM opens another Project (ADR 0006). */
+  | { type: 'blackOutTableViewWindow' }
   /** Discards every Unsent Change so the DM Screen matches the last Send again; undoable. */
   | { type: 'revert' }
   | { type: 'undo' }
@@ -561,8 +561,8 @@ export interface PlayerTokenView {
    */
   marks?: TokenMarks
   /**
-   * The waypoints of the Path its last Send moved it along (ADR-0026), from where it was to `centre`, so the Player
-   * Screen can show it travel; unset when that Send moved it any other way or not at all.
+   * The waypoints of the Path its last Send moved it along (ADR-0026), from where it was to `centre`, so the Table
+   * View window can show it travel; unset when that Send moved it any other way or not at all.
    */
   path?: Point[]
 }
@@ -774,16 +774,16 @@ export interface SquarePosition {
   row: number
 }
 
-export interface PlayerViewportView {
+export interface TableViewRectView {
   /** Rotation of the Map on the glass. */
   rotation: Rotation
   /** Unrotated rectangle of the Map shown, in Map pixels. */
   mapRect: Rect
-  /** Position of the viewport's top-left corner on the Grid, in Squares: whole Squares at Table Scale. */
+  /** Position of the rectangle's top-left corner on the Grid, in Squares: whole Squares at Table Scale. */
   square: { col: number; row: number }
   /** Player Zoom: 1 is Table Scale, ½ shows twice as many Squares each way (ADR 0009). */
   zoom: number
-  /** Viewport size in Squares (along Map axes). */
+  /** Its size in Squares (along Map axes). */
   squaresAcross: number
   squaresDown: number
 }
@@ -887,12 +887,12 @@ export interface RulerView extends RulerInput {
   feet: number
 }
 
-export interface PlayerScreenModel {
+export interface TableViewWindowModel {
   map: MapInfo | null
   /** The Handouts as last Sent (#319), drawn over everything, Fog too. */
   handouts: HandoutView[]
   calibration: Calibration
-  viewport: PlayerViewportView
+  tableViewRect: TableViewRectView
   display: DisplaySettings & {
     /** Display pixels per Square at Table Scale (one Square per inch). */
     squarePx: number
@@ -970,7 +970,7 @@ export interface DmScreenModel {
   maps: MapTabView[]
   /** The Map the DM Screen shows and edits (`map`), or null before the first Map is imported. */
   openMapId: string | null
-  /** The Map players see: the one last Sent, or null while the Player Screen is black. It may have been deleted since. */
+  /** The Map players see: the one last Sent, or null while the Table View window is black. It may have been deleted since. */
   shownMapId: string | null
   /** The open Map. */
   map: MapInfo | null
@@ -987,7 +987,7 @@ export interface DmScreenModel {
   pings: (PingView & { seenByPlayers: boolean })[]
   /** The Ruler on the open Map, or null. */
   ruler: RulerView | null
-  viewport: PlayerViewportView
+  tableViewRect: TableViewRectView
   playerZoom: {
     /** The Player Zoom players see now, or null before the first Send. */
     sent: number | null
@@ -1022,7 +1022,7 @@ export interface DmScreenModel {
 export interface UnsentChanges {
   /** How many Unsent Changes there are; what the Send button reads. */
   count: number
-  /** True when the open Map has never been Sent (or the Player Screen was blacked out since). Counts as one change. */
+  /** True when the open Map has never been Sent (or the Table View window was blacked out since). Counts as one change. */
   nothingSent: boolean
   /** True when the open Map was Sent before but players now see another Map, so Send switches them. Counts as one change. */
   otherMapShown: boolean
@@ -1041,8 +1041,8 @@ export interface UnsentChanges {
   calibration: boolean
   /** Map Pieces added, moved, turned, reordered or removed: one change. */
   mapPieces: boolean
-  /** Position, rotation or Player Zoom; one change, since rotating and zooming re-centre the Player Viewport. */
-  playerViewport: boolean
+  /** Position, rotation or Player Zoom; one change, since rotating and zooming re-centre the Table View rectangle. */
+  tableViewRect: boolean
   gridOverlay: boolean
   backdrop: boolean
   /** Handouts shown, hidden, resized, moved or their Note changed (#319): one change. */

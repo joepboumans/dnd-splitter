@@ -60,7 +60,7 @@ describe('Fit Map', () => {
     expect(fitMapZoom({ width: 1920, height: 2160 }, calibration, display, 0, 100)).toBeCloseTo(0.5)
   })
 
-  it('swaps the glass sides when the Player Viewport is turned 90°', () => {
+  it('swaps the glass sides when the Table View rectangle is turned 90°', () => {
     expect(fitMapZoom({ width: 1080, height: 3840 }, calibration, display, 90, 100)).toBeCloseTo(0.5)
   })
 

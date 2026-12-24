@@ -45,7 +45,7 @@ describe('Note Pins on the Map (#317)', () => {
     expect(pins(session)).toEqual([])
   })
 
-  it('pins are DM-only: never an Unsent Change, kept by Revert, not on the Player Screen', () => {
+  it('pins are DM-only: never an Unsent Change, kept by Revert, not on the Table View window', () => {
     const session = tavernAndCave()
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 50, y: 50 } }] })

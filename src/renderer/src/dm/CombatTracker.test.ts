@@ -49,7 +49,7 @@ describe('the Combat Tracker header (ADR-0033): one row of icons', () => {
     expect(labels(header)).toEqual(['Add PC', 'Lair actions', 'Close the Combat Tracker'])
   })
 
-  it('has no Swap side: the Player Screen settings set the Turn Order Strip’s edge', () => {
+  it('has no Swap side: the Table View settings set the Turn Order Strip’s edge', () => {
     expect(render(round3).header).not.toContain('Swap')
     expect(render(null).header).not.toContain('Swap')
   })

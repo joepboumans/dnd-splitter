@@ -57,7 +57,7 @@ export function useHandoutContent(
 }
 
 /**
- * The card's outline, turned against the Player Viewport's rotation as players will read it, with a resize corner, Hide
+ * The card's outline, turned against the Table View rectangle's rotation as players will read it, with a resize corner, Hide
  * and, when its Note embeds a Stat Block, Show HP and AC (#327); dragging it moves the card, not its pin.
  */
 export function HandoutOutline({ view, pin, at, content, statBlock, rotation, squarePx, dispatch, onDrag }: {

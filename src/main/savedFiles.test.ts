@@ -16,19 +16,19 @@ describe('files saved by v1.3.0', () => {
   it('open with the Table Display\'s size, and the rectangle and zoom of the open Map and of the last Send, as saved', () => {
     const session = Session.load(new Uint8Array(readFileSync(saved('project.dndsplit'))))
 
-    const { display, gridOverlay, viewport } = session.dmModel()
+    const { display, gridOverlay, tableViewRect } = session.dmModel()
     expect(display).toEqual({ diagonalCm: 109.22, widthPx: 3840, heightPx: 2160, stripEdge: 'right' })
     expect(gridOverlay).toEqual({ dm: true, player: true })
-    expect(viewport).toMatchObject({ rotation: 90, square: { col: 5, row: 4 }, zoom: 0.5 })
+    expect(tableViewRect).toMatchObject({ rotation: 90, square: { col: 5, row: 4 }, zoom: 0.5 })
     // A 43 inch 16:9 screen is about 37.5 by 21.1 inches; on its side at 1/2x it shows twice as many Squares each way.
-    expect(viewport.squaresAcross).toBeCloseTo(42.16, 2)
-    expect(viewport.squaresDown).toBeCloseTo(74.96, 1)
+    expect(tableViewRect.squaresAcross).toBeCloseTo(42.16, 2)
+    expect(tableViewRect.squaresDown).toBeCloseTo(74.96, 1)
     // 5 Squares across and 4 down, at 70 px each.
-    expect(viewport.mapRect).toMatchObject({ x: 350, y: 280 })
+    expect(tableViewRect.mapRect).toMatchObject({ x: 350, y: 280 })
 
     // What players last saw: moved and at Table Scale, before the DM's Unsent Change.
-    expect(session.playerModel()!.viewport).toMatchObject({ rotation: 90, square: { col: 3, row: 2 }, zoom: 1 })
-    expect(session.dmModel().unsent).toMatchObject({ count: 1, playerViewport: true })
+    expect(session.playerModel()!.tableViewRect).toMatchObject({ rotation: 90, square: { col: 3, row: 2 }, zoom: 1 })
+    expect(session.dmModel().unsent).toMatchObject({ count: 1, tableViewRect: true })
   })
 
   it('give back the picked Table Display and its typed resolution, so the window goes Fullscreen there', () => {

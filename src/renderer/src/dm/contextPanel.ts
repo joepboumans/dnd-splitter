@@ -33,7 +33,7 @@ export function shapeCommand(shape: ShapeInput, areas: { id: string }[], selecte
 
 /**
  * What the DM Screen's right panel shows: the selected Areas if there are any, else the active tool's options, else
- * (in the Select tool) the Areas and Effect Markers lists. A selected Effect Marker is edited in its Map box instead. Calibrate and Player Viewport always show their options. A
+ * (in the Select tool) the Areas and Effect Markers lists. A selected Effect Marker is edited in its Map box instead. Calibrate and Table View rectangle always show their options. A
  * selected Token, PC or Lair is shown in the detail window beside the Combat Tracker instead (ADR-0015, `detailView`).
  */
 export function panelView(

@@ -5,7 +5,7 @@ import { RailMenu } from './RailMenu'
 
 const ICONS: Record<Tool, LucideIcon> = {
   select: MousePointer2,
-  viewport: Scan,
+  tableViewRect: Scan,
   path: Footprints,
   ping: Radio,
   ruler: Ruler,
@@ -62,7 +62,7 @@ function EffectMarkerMenu({ group, tool, onPick }: { group: ToolInfo[]; tool: To
 
 /**
  * The DM Screen's tool rail on the left: one icon per tool, the active one highlighted. Under the tools sit the
- * buttons passed as children (ADR-0033: the Combat Tracker, Library, Player Screen and File), then Help; they are not
+ * buttons passed as children (ADR-0033: the Combat Tracker, Library, Table View settings and File), then Help; they are not
  * tools.
  */
 export function ToolRail({ tool, onPick, helpOpen, onHelp, children }: { tool: Tool; onPick: (tool: Tool) => void; helpOpen: boolean; onHelp: () => void; children: ReactNode }) {

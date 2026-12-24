@@ -7,7 +7,7 @@ test('the tool rail shows each tool with a tooltip, and M cycles the Effect Mark
     const rail = dm.getByRole('navigation', { name: 'Tools' })
     const tool = (name: string) => rail.getByRole('button', { name, exact: true })
 
-    // Sphere, Cone, Line and Cube are one button; under the tools sit the Combat Tracker, Library, Notes, Player Screen and
+    // Sphere, Cone, Line and Cube are one button; under the tools sit the Combat Tracker, Library, Notes, Table View settings and
     // File, then Help (ADR-0033). None of these is a tool.
     const order = ['Select', 'Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler', 'Effect Markers', 'Combat Tracker', 'Library', 'Notes', 'Table View settings', 'File', 'Help']
     await expect(rail.getByRole('button')).toHaveCount(order.length)
@@ -91,7 +91,7 @@ test('at 1280×800 the whole rail fits, Help included, and its app buttons work 
     await dm.keyboard.press('l')
     await expect(library).toBeHidden()
 
-    // Player Screen and File open their dialogs.
+    // Table View settings and File open their dialogs.
     await button('Table View settings').click()
     await expect(dm.getByRole('dialog', { name: 'Table View settings' })).toBeVisible()
     await dm.keyboard.press('Escape')

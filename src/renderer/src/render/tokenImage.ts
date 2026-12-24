@@ -1,4 +1,4 @@
-// Token Images from the main process (see `Session.tokenImageBytes`), shared by the DM and Player Screens.
+// Token Images from the main process (see `Session.tokenImageBytes`), shared by the DM Screen and Table View window.
 import { api } from '../api'
 
 /** A Project's Token Image as a WebP Blob; rejects when the main process has none by that id. */

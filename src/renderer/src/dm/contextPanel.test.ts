@@ -66,10 +66,10 @@ describe('what the right panel shows', () => {
     expect(panelView(model, selectToken('boss'), 'token')).toEqual({ kind: 'tool', tool: 'token' })
   })
 
-  it('Calibrate and Player Viewport options even with a selection, as those tools never act on it', () => {
+  it('Calibrate and Table View rectangle options even with a selection, as those tools never act on it', () => {
     const selection = { areaIds: ['hall'], markerId: 'fireball' }
     expect(panelView(model, selection, 'calibrate')).toEqual({ kind: 'tool', tool: 'calibrate' })
-    expect(panelView(model, selection, 'viewport')).toEqual({ kind: 'tool', tool: 'viewport' })
+    expect(panelView(model, selection, 'tableViewRect')).toEqual({ kind: 'tool', tool: 'tableViewRect' })
   })
 
   it('ignores selected ids that no longer exist', () => {
@@ -78,7 +78,7 @@ describe('what the right panel shows', () => {
   })
 
   it("the active tool's options when nothing is selected in any other tool", () => {
-    for (const tool of ['viewport', 'polygon', 'rectangle', 'corners', 'sphere', 'cone', 'line', 'cube', 'calibrate'] as const) {
+    for (const tool of ['tableViewRect', 'polygon', 'rectangle', 'corners', 'sphere', 'cone', 'line', 'cube', 'calibrate'] as const) {
       expect(panelView(model, emptySelection, tool)).toEqual({ kind: 'tool', tool })
     }
   })

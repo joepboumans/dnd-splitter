@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the DM zooms the Player Screen away from Table Scale and back, with a warning while it is off (ADR 0009)', () =>
+test('the DM zooms the Table View window away from Table Scale and back, with a warning while it is off (ADR 0009)', () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(1400, 1400, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
@@ -10,11 +10,11 @@ test('the DM zooms the Player Screen away from Table Scale and back, with a warn
       await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Player Zoom' })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
     }, png)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     const send = dm.getByRole('button', { name: /^Send/ })
     await send.click()
-    const playersZoom = () => player.evaluate(() => window.__playerModel?.viewport.zoom)
+    const playersZoom = () => player.evaluate(() => window.__playerModel?.tableViewRect.zoom)
     await expect.poll(playersZoom).toBe(1)
     const badge = dm.locator('.zoom-badge')
     await expect(badge).toHaveCount(0)
@@ -27,13 +27,13 @@ test('the DM zooms the Player Screen away from Table Scale and back, with a warn
     await send.click()
     await expect.poll(playersZoom).toBe(0.5)
 
-    // The Player Viewport tool's options: the slider and Fit Map.
+    // The Table View tool's options: the slider and Fit Map.
     await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Table View', exact: true }).click()
     const options = dm.locator('.sidebar').getByRole('region', { name: 'Table View options' })
     await expect(options.getByText('½×', { exact: true })).toBeVisible()
     await options.getByRole('button', { name: 'Fit Map' }).click()
     await send.click()
-    await expect.poll(async () => player.evaluate(() => window.__playerModel?.viewport.mapRect.height)).toBeCloseTo(1400, 0)
+    await expect.poll(async () => player.evaluate(() => window.__playerModel?.tableViewRect.mapRect.height)).toBeCloseTo(1400, 0)
 
     // `0` is back to Table Scale; the warning stays until that is Sent too.
     await dm.keyboard.press('0')

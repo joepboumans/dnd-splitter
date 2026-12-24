@@ -1,7 +1,7 @@
 /**
  * Themes (#177, #182): the colours of the DM Screen's own controls, one CSS variable per role. A device setting kept
  * in settings.json, never in a Project. Meaning colours (health, damage types, PC colours, Conditions, Tokens, Effect
- * Markers), the Map, the Fog and the Player Screen are not Theme roles.
+ * Markers), the Map, the Fog and the Table View window are not Theme roles.
  */
 
 export const THEME_ROLES = [

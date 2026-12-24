@@ -1,4 +1,4 @@
-// Handouts (#319): a shown Note Pin's card on the Player Screen, through Send, saved with the Project.
+// Handouts (#319): a shown Note Pin's card on the Table View window, through Send, saved with the Project.
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { Session } from './session'

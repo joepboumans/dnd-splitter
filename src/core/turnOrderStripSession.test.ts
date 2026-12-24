@@ -30,7 +30,7 @@ const place = (session: Session, statBlock: StatBlock, x: number) => session.dis
 const strip = (session: Session) => session.playerModel()!.combat
 const names = (session: Session) => strip(session)!.combatants.map((c) => c.name)
 
-describe('the Turn Order Strip in the Player Screen model', () => {
+describe('the Turn Order Strip in the Table View window model', () => {
   it('is there only while Combat is going on, in turn order with the Round, and never shows initiative', () => {
     const session = arena([10, 3])
     place(session, goblin, 150)
@@ -224,7 +224,7 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     expect([activeName(), strip(session)!.round]).toEqual(['O1', 1])
   })
 
-  it('sits on the edge picked in the Player Screen settings, by default a short edge of the Player Display', () => {
+  it('sits on the edge picked in the Table View settings, by default a short edge of the Player Display', () => {
     const session = arena([5])
     place(session, goblin, 150)
     session.dispatch({ type: 'send' })
@@ -236,8 +236,8 @@ describe('the Turn Order Strip in the Player Screen model', () => {
     session.dispatch({ type: 'setDisplay', stripEdge: 'right' })
     expect(strip(session)!.edge).toBe('right')
     expect(session.dmModel().display.stripEdge).toBe('right')
-    // Rotating the Player Viewport leaves it where it is.
-    session.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
+    // Rotating the Table View rectangle leaves it where it is.
+    session.dispatch({ type: 'rotateTableViewRect', rotation: 90 })
     session.dispatch({ type: 'send' })
     expect(strip(session)!.edge).toBe('right')
     expect(() => session.dispatch({ type: 'setDisplay', stripEdge: 'middle' as never })).toThrow()

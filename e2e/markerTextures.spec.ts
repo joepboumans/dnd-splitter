@@ -4,7 +4,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { mapPoint, pickEffectMarkerTool, playerScreenSettings, settledMapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapPoint, pickEffectMarkerTool, tableViewSettings, settledMapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 import type { EffectMarkerInput, Point } from '../src/core/types'
@@ -15,7 +15,7 @@ const MAP = [60, 90, 60]
 /** Map pixels per Square; the band is 0.3 Square wide, so it reaches 10 px to each side of the outline. */
 const SQUARE = 70
 
-/** A Map of 1120 x 630 px (16 x 9 Squares), all revealed and Sent, that fills the 16:9 Player Screen. */
+/** A Map of 1120 x 630 px (16 x 9 Squares), all revealed and Sent, that fills the 16:9 Table View window. */
 async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   await dm.evaluate(
@@ -29,18 +29,18 @@ async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
       for (const screen of ['dm', 'player'] as const) await api.dispatch({ type: 'setGridOverlay', screen, visible: false })
       const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1120, y: 630 } }] })
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
-      await api.dispatch({ type: 'movePlayerViewport', topLeft: { x: 0, y: 0 } })
+      await api.dispatch({ type: 'moveTableViewRect', topLeft: { x: 0, y: 0 } })
     },
     { bytes: [...solidPng(1120, 630, map as [number, number, number])], square: SQUARE },
   )
-  await showPlayerScreen(dm)
+  await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(1120)
   /** Where a Map point is in the DM View now: a drawer, or the Map box of a selected Effect Marker, changes how the Map is fitted. */
   const onPage = (x: number, y: number) => mapPoint(dm, x, y, 1120, 630)
   const onPlayer = await player.evaluate(() => {
-    const { mapRect } = window.__playerModel!.viewport
+    const { mapRect } = window.__playerModel!.tableViewRect
     const fit = Math.min(innerWidth / mapRect.width, innerHeight / mapRect.height)
     return { x: mapRect.x, y: mapRect.y, fit, left: (innerWidth - mapRect.width * fit) / 2, top: (innerHeight - mapRect.height * fit) / 2 }
   })
@@ -126,7 +126,7 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
       await dm.screenshot({ path: `${shots}/marker-textures-on-dm.png` })
     }
 
-    const settings = await playerScreenSettings(dm)
+    const settings = await tableViewSettings(dm)
     const animations = settings.getByRole('button', { name: 'Animations' })
     await expect(animations).toHaveAttribute('aria-pressed', 'true')
     // Its row sits between its neighbours in the settings, and looks like the other pressed toggles.

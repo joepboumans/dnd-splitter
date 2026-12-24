@@ -13,7 +13,7 @@ import { rectangleTool } from './rectangle'
 import { rulerTool } from './ruler'
 import { selectTool } from './select'
 import { placeTokenTool } from './token'
-import { viewportTool } from './viewport'
+import { tableViewRectTool } from './tableViewRect'
 
 export type { MapTool, MapViewCallbacks, MovingToken, Placing, Preview, ToolContext } from './context'
 export { pastDragThreshold, run } from './context'
@@ -26,8 +26,8 @@ export function createTool(tool: Tool, ctx: ToolContext): MapTool {
   switch (tool) {
     case 'select':
       return selectTool(ctx)
-    case 'viewport':
-      return viewportTool(ctx)
+    case 'tableViewRect':
+      return tableViewRectTool(ctx)
     case 'path':
       return pathTool(ctx)
     case 'ping':

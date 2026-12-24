@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { openConditionsBox, openNarrowCombatTracker, playerScreenSettings, putCondition, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { openConditionsBox, openNarrowCombatTracker, tableViewSettings, putCondition, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** What a screen's Token layer draws: each Token's Condition Icons as `name:picture[:turns left]`, and every mark's label. */
@@ -28,7 +28,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 315, y: 315 } })
     }, png)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
@@ -140,7 +140,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await expect(backToBuiltIn).toBeDisabled()
   }))
 
-test('the DM sets "Condition Icon size" and a Medium Token\'s icons grow on the Player Screen, live', () =>
+test('the DM sets "Condition Icon size" and a Medium Token\'s icons grow on the Table View window, live', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const tracker = await openNarrowCombatTracker(dm)
@@ -154,7 +154,7 @@ test('the DM sets "Condition Icon size" and a Medium Token\'s icons grow on the 
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
       await api.dispatch({ type: 'addToken', statBlock: guard, at: { x: 315, y: 315 } })
     }, png)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
@@ -168,7 +168,7 @@ test('the DM sets "Condition Icon size" and a Medium Token\'s icons grow on the 
     await expect.poll(diameter).toBeCloseTo(28)
     await expect.poll(async () => (await drawn(dm)).iconDiameters[0]).toBeCloseTo(28)
 
-    const settings = await playerScreenSettings(dm)
+    const settings = await tableViewSettings(dm)
     const slider = settings.getByRole('slider', { name: 'Condition Icon size' })
     await expect(slider).toHaveValue('0.4')
     await slider.focus()

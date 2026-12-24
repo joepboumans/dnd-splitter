@@ -24,12 +24,12 @@ async function screenshotRow(shot: Buffer, decoder: Page, fx: number, fy: number
   )
 }
 
-/** The colour players see at a fraction of the Player Screen's width and height. */
+/** The colour players see at a fraction of the Table View window's width and height. */
 export async function playerPixel(player: Page, dm: Page, fx: number, fy: number): Promise<number[]> {
   return (await screenshotRow(await player.screenshot(), dm, fx, fy, 1))[0]
 }
 
-/** The colour of every pixel along a row of the Player Screen, at a fraction of its height. */
+/** The colour of every pixel along a row of the Table View window, at a fraction of its height. */
 export async function playerRow(player: Page, dm: Page, fy: number): Promise<number[][]> {
   return screenshotRow(await player.screenshot(), dm, 0, fy, null)
 }

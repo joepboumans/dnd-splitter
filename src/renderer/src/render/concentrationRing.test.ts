@@ -12,7 +12,7 @@ describe('markRings', () => {
     expect(rings.concentration?.at).toBeCloseTo(47.39)
   })
 
-  it('puts the Concentration ring just outside the Token edge on the Player Screen', () => {
+  it('puts the Concentration ring just outside the Token edge on the Table View window', () => {
     const rings = markRings(r, { hpRing: false, concentrating: true })
     // The Token edge's outer side is at 36.4.
     expect(rings.concentration?.at).toBeCloseTo(42.63)

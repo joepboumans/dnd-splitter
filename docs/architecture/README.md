@@ -130,7 +130,7 @@ flowchart TB
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas,<br/>handouts handle their own Commands;<br/>combatViews builds the Combat views"]
-    types["types.ts<br/>Command, DmScreenModel,<br/>PlayerScreenModel"]
+    types["types.ts<br/>Command, DmScreenModel,<br/>TableViewWindowModel"]
     domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, ruler, tableScale, tokens, turnBox, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs,<br/>characterSheet, combatOptions, sheetSpellMatch, sheetConcentration, sheetTracking"]
   end
 
@@ -314,7 +314,7 @@ The three pushes:
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmScreenModel` | The Map tabs, the open Map's live prep, Reveal State and viewport, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM Screen via `model:dm`. |
-| `PlayerScreenModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the uploaded Marker Textures, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Player Screen via `model:player`. |
+| `TableViewWindowModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the uploaded Marker Textures, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Player Screen via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Player Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM Screen via `app:status`. |
 
 ### Send vs live
@@ -401,7 +401,7 @@ sequenceDiagram
   Main-->>Player: model:player (unchanged Sent state)
 ```
 
-- `PlayerScreenModel` is built from the `sent` snapshot, not from the live DM state. Before the first Send it is
+- `TableViewWindowModel` is built from the `sent` snapshot, not from the live DM state. Before the first Send it is
   `null`, and the Player Screen stays black. Opening another Project blackens it again until the next Send.
 - `playerModel()` overlays the shown Map's current Effect Markers and the current Combat on its Sent Map, Areas,
   Tokens and viewport. Combat reaches players only for Tokens they see, so a Condition never gives away a hidden
@@ -436,7 +436,7 @@ sequenceDiagram
   Store-->>Main: bytes or nothing
   Main->>Session: Session.load(bytes) when present
   Main->>Library: takeInProject(session.libraryItems()) when a file was reopened (ADR-0025, ADR-0036): adds the Custom Conditions, Stat Blocks and lair actions the Library lacks in one write, holds clashes
-  Main->>Main: register IPC, create DM window, placePlayerScreen()
+  Main->>Main: register IPC, create DM window, placeTableViewWindow()
   Note over Player: The Player Screen starts Hidden.<br/>Nothing is shown until the DM opens it.
   DM->>Main: app:ready after the DM renderer starts
   Main-->>DM: broadcast(): model:dm and app:status
@@ -449,7 +449,7 @@ sequenceDiagram
   Main->>Session: Session.load(bytes)
   Main->>Library: takeInProject(session.libraryItems()) (ADR-0025, ADR-0036), one write
   Main-->>DM: library:intake: "Added N Stat Blocks…", and clashes (with ids and images) for Resolve duplicates
-  Main->>Session: dispatch(blackOutPlayerScreen)
+  Main->>Session: dispatch(blackOutTableViewWindow)
   Main->>Main: replaceSession(): flush autosave, set filePath, sync display, saveNow, broadcast
   Main-->>DM: model:dm and app:status
   DM->>Main: invoke library:resolve-clashes(choices by clash id; ids it no longer holds are ignored), answered with the Library
@@ -521,15 +521,15 @@ sequenceDiagram
   DM->>Main: invoke choosePlayerDisplay(displayId or null)
   Main->>Main: save playerDisplayId in settings.json
   alt Player Screen is shown
-    Main->>Windows: openPlayerWindow(display or null)
+    Main->>Windows: openTableViewWindow(display or null)
     Main-->>Player: new window loads player.html
   else Player Screen is hidden
     Main->>Main: remember display choice, syncDisplayResolution()
   end
   Main-->>DM: broadcast(): app:status and model:dm
 
-  DM->>Main: invoke showPlayerScreen()
-  Main->>Main: playerScreenShown = true
+  DM->>Main: invoke showTableViewWindow()
+  Main->>Main: tableViewWindowShown = true
   Main->>Display: choose the picked display, else Windowed
   Main->>Windows: fullscreen on Player Display, or a normal window
   Main->>Session: syncDisplayResolution() when the physical display is known
@@ -539,9 +539,9 @@ sequenceDiagram
   Main-->>Player: model:player (black until the first Send)
 
   Note over DM,Player: Hiding and fullscreen escape
-  DM->>Main: invoke hidePlayerScreen()
+  DM->>Main: invoke hideTableViewWindow()
   Main->>Windows: destroy the Player Screen window
-  Main->>Main: playerScreenShown = false, needsDisplayPick = false
+  Main->>Main: tableViewWindowShown = false, needsDisplayPick = false
   Main-->>DM: broadcast(): app:status
 
   Note over Player: Escape on a Fullscreen Player Screen
@@ -552,7 +552,7 @@ sequenceDiagram
   Note over Main,Display: Display hot-plug and resolution changes
   Display->>Main: display-added / display-removed / display-metrics-changed
   alt Player Display needs deciding or disappeared
-    Main->>Main: placePlayerScreen()
+    Main->>Main: placeTableViewWindow()
   else Windowed Player Screen stays where the DM put it
     Main->>Session: syncDisplayResolution()
     Main-->>DM: broadcast()
@@ -588,7 +588,7 @@ sequenceDiagram
   Main->>Session: mapImageBytes(imageId) / tokenImageBytes(imageId)
   Session-->>Main: bytes or null
   Main-->>DM: { ok: true, bytes } or { ok: false, error }
-  Player->>Preload: same calls for ids in PlayerScreenModel
+  Player->>Preload: same calls for ids in TableViewWindowModel
   Preload->>Main: IPC map:image / token:image
   Main->>Session: mapImageBytes / tokenImageBytes
   Main-->>Player: { ok: true, bytes } or error
@@ -762,10 +762,10 @@ Condition), its Textures tab (`LibraryTexturesTab.tsx`) and the Spell editor (Ma
 
 ### renderer-player (`src/renderer/src/player`)
 
-The display-only Player Screen: it receives `PlayerScreenModel`, draws it with the render layers, animates viewport,
+The display-only Player Screen: it receives `TableViewWindowModel`, draws it with the render layers, animates viewport,
 Effect Markers and Token glides, and draws the Turn Order Strip as HTML. It dispatches no commands.
 
-- **Entrypoints:** `main.ts` (`start()`), with `strip.ts` (`TurnOrderStrip`) and `transition.ts` (`ViewportTransition`,
+- **Entrypoints:** `main.ts` (`start()`), with `strip.ts` (`TurnOrderStrip`) and `transition.ts` (`TableViewRectTransition`,
   `MarkerFades`, `TokenGlides`, `snapsOnReceive`) and `handouts.ts` (the Handout cards, images by `handout:image`).
 - **Imports:** core, renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 

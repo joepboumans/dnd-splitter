@@ -1,10 +1,10 @@
-// The Player Screen: display-only. It draws the Player Screen model and has no input handlers at all.
+// The Table View window: display-only. It draws the Table View window model and has no input handlers at all.
 import 'pixi.js/unsafe-eval'
 import { Application, Container, Graphics } from 'pixi.js'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
-import type { PlayerScreenModel, Point, Rect } from '../../../core/types'
+import type { TableViewWindowModel, Point, Rect } from '../../../core/types'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
@@ -18,12 +18,12 @@ import { TokenLayer } from '../render/tokens'
 import { handoutLayer } from './handouts'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
-import { MarkerFades, snapsOnReceive, TokenGlides, ViewportTransition } from './transition'
+import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition } from './transition'
 
 declare global {
   interface Window {
-    /** Latest Player Screen model (null = black), read by the end-to-end smoke test. */
-    __playerModel?: PlayerScreenModel | null
+    /** Latest Table View window model (null = black), read by the end-to-end smoke test. */
+    __playerModel?: TableViewWindowModel | null
     /** Where each Token is drawn right now, by id, as it travels its Path (ADR-0026); read by end-to-end tests. */
     __playerTokenCentres?: Record<string, Point>
     /** The ids of the Pings drawn in the last frame; read by end-to-end tests. */
@@ -63,14 +63,14 @@ async function start() {
   world.mask = clip
   app.stage.addChild(world, clip)
 
-  let model: PlayerScreenModel | null = null
+  let model: TableViewWindowModel | null = null
   let extent: Rect | null = null
   let animations = true
   /** What `drawMarkers` last returned: an Effect Marker is growing in, or its upload being read (#285, #286). */
   let markersUnsettled = false
-  // After a Send the Player Viewport eases to its new place (ADR 0006); Effect Markers fade as they come and go,
+  // After a Send the Table View rectangle eases to its new place (ADR 0006); Effect Markers fade as they come and go,
   // live (ADR 0008).
-  const viewport = new ViewportTransition()
+  const tableViewRect = new TableViewRectTransition()
   const fades = new MarkerFades()
   // Tokens whose Send carries a Path travel along it (ADR-0026).
   const glides = new TokenGlides()
@@ -93,7 +93,7 @@ async function start() {
     if (!model) return
     const { display } = model
     const fit = playerFit(app.screen, display)
-    const pose = viewport.pose()
+    const pose = tableViewRect.pose()
     world.pivot.set(pose.centre.x, pose.centre.y)
     world.position.set(app.screen.width / 2, app.screen.height / 2)
     world.rotation = (pose.rotation * Math.PI) / 180
@@ -127,13 +127,13 @@ async function start() {
     fades.shown().forEach(({ alpha }, i) => (markers.children[i].alpha = alpha))
   }
 
-  /** A new Player Screen model arrived (a Send or an Effect Marker change): start the transitions, or snap (see snapsOnReceive). */
-  function receive(next: PlayerScreenModel | null) {
+  /** A new Table View window model arrived (a Send or an Effect Marker change): start the transitions, or snap (see snapsOnReceive). */
+  function receive(next: TableViewWindowModel | null) {
     const snap = snapsOnReceive(model, next)
     model = next
     if (!next) return
-    const r = next.viewport.mapRect
-    viewport.send({ centre: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, rotation: next.viewport.rotation, zoom: next.viewport.zoom }, { snap })
+    const r = next.tableViewRect.mapRect
+    tableViewRect.send({ centre: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, rotation: next.tableViewRect.rotation, zoom: next.tableViewRect.zoom }, { snap })
     fades.update(next.effectMarkers, { snap })
     glides.update(next.tokens, next.calibration.pixelsPerSquare, { snap })
   }
@@ -160,7 +160,7 @@ async function start() {
 
   function render() {
     window.__playerModel = model
-    // Nothing Sent yet: the Player Screen stays black.
+    // Nothing Sent yet: the Table View window stays black.
     world.visible = !!model
     drawStrip()
     handouts.draw(model?.map ? model.handouts : [])
@@ -170,8 +170,8 @@ async function start() {
     pieces.draw(map, model.backdropColour)
     if (map) {
       if (fog.showMap(map)) extent = null
-      // Past the Map edge, enough to cover the Player Viewport at any rotation it may turn through.
-      extent = grownExtent(extent, map, anyRotation(model.viewport.mapRect))
+      // Past the Map edge, enough to cover the Table View rectangle at any rotation it may turn through.
+      extent = grownExtent(extent, map, anyRotation(model.tableViewRect.mapRect))
       fog.setExtent(extent)
       fog.setSquareSize(model.calibration.pixelsPerSquare)
       fog.update(model.areas)
@@ -201,8 +201,8 @@ async function start() {
   })
   app.ticker.add((ticker) => {
     tokens.tick(ticker.deltaMS)
-    if (viewport.running) {
-      viewport.tick(ticker.deltaMS)
+    if (tableViewRect.running) {
+      tableViewRect.tick(ticker.deltaMS)
       layout()
     }
     if (glides.running) {

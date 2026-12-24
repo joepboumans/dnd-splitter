@@ -243,9 +243,9 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .modal h2 { margin-top: 0; font-size: 18px; }
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 /* Fit the narrowest dialog: rows wrap, a button drops under its field, the Player Display dropdown ellipsizes. */
-.modal.player-screen .modal-body > * { max-width: 100%; }
-.modal.player-screen :is(.field, .row, .segmented) { flex-wrap: wrap; }
-.modal.player-screen .field select { flex: 1 1 80px; min-width: 0; text-overflow: ellipsis; }
+.modal.table-view-settings .modal-body > * { max-width: 100%; }
+.modal.table-view-settings :is(.field, .row, .segmented) { flex-wrap: wrap; }
+.modal.table-view-settings .field select { flex: 1 1 80px; min-width: 0; text-overflow: ellipsis; }
 .modal.help { max-width: 760px; max-height: 85vh; display: flex; flex-direction: column; }
 .modal.help .modal-body { overflow-y: auto; min-height: 0; align-items: stretch; gap: 12px; }
 .help-section h3 { margin: 0 0 4px; font-size: 14px; }

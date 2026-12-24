@@ -7,7 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
-import { mapPoint, openNarrowCombatTracker, resizeDm, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { mapPoint, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -610,8 +610,8 @@ test('players see nothing of a sheet, and no window can name the PDF main reads'
     await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
     await expect(sheetOf(dm)).toBeVisible()
 
-    // The Player Screen's own model, as main sends it, with Bran on the Turn Order Strip.
-    await showPlayerScreen(dm)
+    // The Table View window's own model, as main sends it, with Bran on the Turn Order Strip.
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await player.evaluate(() => {
       const seen: string[] = []
@@ -1329,7 +1329,7 @@ async function branWithSheetOnMap(app: ElectronApplication, dm: Page, combat: bo
     await row(dm, 'Bran').click()
     await expect(optionsOf(dm)).toBeVisible()
   }
-  await showPlayerScreen(dm)
+  await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
@@ -1460,7 +1460,7 @@ test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s 
     await expect(detailOf(dm)).toContainText('Wyrm 1')
     const place = options.getByRole('button', { name: 'Place Burning Hands' })
     await expectInside(options, place)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
