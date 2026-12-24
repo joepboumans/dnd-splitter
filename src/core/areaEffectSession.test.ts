@@ -60,7 +60,7 @@ const effect = (statBlock: StatBlock, label: string): AreaEffect =>
 function placeFrom(session: Session, tokenId: string, area: AreaEffect, pointer: { x: number; y: number }) {
   const caster = session.dmModel().tokens.find((t) => t.id === tokenId)!
   const placement = placeAreaEffect(area, pointer, caster, session.dmModel().calibration)
-  const id = session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(area, placement, tokenId) }).createdId!
+  const id = session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(area, placement, { tokenId }) }).createdId!
   return session.dmModel().effectMarkers.find((m) => m.id === id)!
 }
 

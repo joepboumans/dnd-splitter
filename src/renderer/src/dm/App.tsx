@@ -239,7 +239,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'PC from sheet… (Add PC)', action: 'Make a PC from a More Purple More Better character sheet (PDF), named after its character; its detail window shows its Combat options (spell slots, actions, bonus actions and reactions with the spells for each, and limited-use features, with their Charges) above the Character Sheet. Tick a spell under Can prepare there to add it to the Combat options. Import sheet… there gives one to a PC you have, and Re-import reads the PDF again after a level up. Players never see it' },
       { keys: 'Click a spell (Combat options)', action: 'Show its casting time, range, save, duration and description under its line, in the detail window or the Turn box; click it again, or press Esc, to close it. A turn change closes it in the Turn box' },
       { keys: 'Place on a spell (Combat options)', action: 'Put that spell’s area on the Map: it follows the mouse until you click, whichever Token is selected, and Esc goes back to the tool used before. Turn a cone or line afterwards by the handle at its end. Only on spells that are built in or in your Library; it spends no spell slot' },
-      { keys: 'Concentrate on a spell (Combat options)', action: 'During Combat, mark the PC as Concentrating on that spell, for its duration when that is in rounds or minutes. It is in the details of a concentration spell without Place; placing a concentration Spell does the same. It replaces the mark before; end it on the Combat Tracker row, which also offers to remove the Effect Markers placed for it' },
+      { keys: 'Concentrate on a spell (Combat options)', action: 'During Combat, mark the PC as Concentrating on that spell, for its duration when that is in rounds or minutes. It is in the details of a concentration spell without Place; placing a concentration Spell does the same. It replaces the mark before, and on the same spell starts its duration again; end it on the Combat Tracker row, which also offers to remove the Effect Markers placed for it' },
       { keys: 'Click a Charge (Combat options)', action: 'Spend spell slots or a feature\'s Charges up to that pip; click the last filled pip to restore it. More than 6 are a number of what is left: − spends one, + restores one, or type it and press Enter' },
       { keys: 'Short rest / Long rest (a PC)', action: 'In the detail window of a PC with a Character Sheet, below its Combat options: a short rest restores the Charges the sheet says come back then, and a warlock\'s spell slots when no other class gives slots; a long rest restores those, the long rest features and every spell slot. Anything else, such as dawn, you restore by hand. Prepared spells stay ticked. A greyed-out rest has nothing to restore' },
       { keys: 'Rest all PCs (the tent in the Combat Tracker\'s header)', action: 'Outside Combat, with a PC that has a Character Sheet: a short or long rest for all of them, as one Undo step' },
@@ -636,12 +636,12 @@ export function App() {
     setPlacingEffect(pickSpell(spell, spellCaster(selectionRef.current, modelRef.current?.combat ?? null), from))
     setTool('area')
   }, [])
-  /** A spell placed from a PC's Character Sheet (#441), Esc also going back to the tool used before. */
   const placingArea = tool === 'area'
+  /** A spell placed from a PC's Character Sheet (#441), Esc also going back to the tool used before. */
   const placeSheetSpell = useMemo<PlaceSheetSpell>(
     () => ({
-      place: (spell, pcId) => {
-        setPlacingEffect(pickSheetSpell(spell, pcId, toolBeforePlacing(toolRef.current, placingEffectRef.current)))
+      place: (spell, pcId, onSheet) => {
+        setPlacingEffect(pickSheetSpell(spell, pcId, toolBeforePlacing(toolRef.current, placingEffectRef.current), onSheet))
         setTool('area')
       },
       placing: placingArea,

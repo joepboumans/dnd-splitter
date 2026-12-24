@@ -19,7 +19,7 @@ export function placeAreaTool(ctx: ToolContext): MapTool {
     const { tokens, calibration } = ctx.model()
     const caster = tokens.find((t) => t.id === placing.casterTokenId) ?? null
     const placement = placeAreaEffect(placing.effect, input.map, caster, calibration, input.shift)
-    return markerFromAreaEffect(placing.effect, placement, caster?.id, placing.casterPcId)
+    return markerFromAreaEffect(placing.effect, placement, caster ? { tokenId: caster.id } : placing.casterPcId ? { pcId: placing.casterPcId } : undefined)
   }
 
   /** Shows players where it would land; its duration and its caster's Concentrating only matter once it is placed. */

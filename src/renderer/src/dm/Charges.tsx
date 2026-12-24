@@ -10,18 +10,18 @@ export type OnSpend = (of: ChargesFor, spent: number) => void
 
 const MOST_PIPS = 6
 
-/** `kind` and `of` name them: "Charges" " of Rally", or "1st level spell slots" alone. */
-export function ChargeCounter({ kind, of = '', count: { spent, max }, onChange }: { kind: string; of?: string; count: ChargeCount; onChange: (spent: number) => void }) {
+/** `what` names them: "Charges of Rally", "1st level spell slots". */
+export function ChargeCounter({ what, count: { spent, max }, onChange }: { what: string; count: ChargeCount; onChange: (spent: number) => void }) {
   if (max <= MOST_PIPS) {
     return (
-      <span className="charge-pips" role="group" aria-label={`Spent ${kind}${of}: ${spent} of ${max}`} title="Filled is spent: click to spend, click the last filled one to restore it">
+      <span className="charge-pips" role="group" aria-label={`Spent ${what}: ${spent} of ${max}`} title="Filled is spent: click to spend, click the last filled one to restore it">
         <Pips used={spent} max={max} label="Charge" onChange={onChange} />
       </span>
     )
   }
   const left = max - spent
   return (
-    <span className="charge-number" role="group" aria-label={`${kind} left${of}: ${left} of ${max}`}>
+    <span className="charge-number" role="group" aria-label={`${what} left: ${left} of ${max}`}>
       <button className="small" aria-label="Spend a Charge" title="Spend one" disabled={left === 0} onClick={() => onChange(spent + 1)}>
         <Minus size={10} />
       </button>
@@ -49,7 +49,7 @@ export function OptionChargesList({ charges, onSpend }: { charges: OptionCharges
     charge.count ? (
       <span key={i} className="co-charges">
         {!charge.sameName && <span className="muted">{charge.feature}:</span>}
-        <ChargeCounter kind="Charges" of={` of ${charge.feature}`} count={charge.count} onChange={(spent) => onSpend({ feature: charge.feature }, spent)} />
+        <ChargeCounter what={`Charges of ${charge.feature}`} count={charge.count} onChange={(spent) => onSpend({ feature: charge.feature }, spent)} />
         <span className="muted">{recoveryText(charge.recovery)}</span>
       </span>
     ) : (

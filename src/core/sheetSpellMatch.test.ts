@@ -16,12 +16,10 @@ describe('the Spell a sheet spell is', () => {
     expect(matched(' FIREBALL (R) ', 'my own fireball')).toBe('srd:fireball')
   })
 
-  it('has its key without the ending, when neither its key nor its printed name is a Spell', () => {
+  it('is not guessed from a key with an ending, which may be another version', () => {
     const library = [own('weapon', 'Arcane Weapon')]
     expect(matched('Arcane Weapon', 'arcane weapon-uaa3', library)).toBe('weapon')
-    expect(matched('Arc. Weapon', 'arcane weapon-uaa3', library)).toBe('weapon')
-    // A hyphen of its own is no ending.
-    expect(matched('Will-o-Light', 'will-o-light', [own('will', 'Will'), own('light', 'Will-o-Light')])).toBe('light')
+    expect(matched('Arc. Weapon', 'arcane weapon-uaa3', library)).toBeNull()
   })
 
   it('goes by its key before its printed name', () => {

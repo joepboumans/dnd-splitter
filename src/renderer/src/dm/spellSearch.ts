@@ -1,6 +1,6 @@
 // The Spell search in the Library drawer's Spells tab (ADR-0022, ADR-0031): who casts the Spell picked and what placing
 // it does. Pure; the tab itself is LibrarySpellsTab.
-import { areaEffectOfSpell } from '../../../core/areaEffects'
+import { type AreaEffect, areaEffectOfSpell } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import type { Command, CombatView } from '../../../core/types'
 import type { PlacingEffect } from './placeEffect'
@@ -24,10 +24,12 @@ export function pickSpell(spell: Spell, casterTokenId: string | null, from: Tool
 
 /**
  * What the Place Area tool places for a spell on the Character Sheet of the PC `casterPcId` (#441). Never from a Token,
- * whichever is selected or has its turn, and never one of the Recent Spells, which are the Spell search's.
+ * whichever is selected or has its turn, and never one of the Recent Spells, which are the Spell search's. It needs concentration when the Spell or the sheet (`onSheet`) says so: a Library Spell may not have
+ * it ticked.
  */
-export function pickSheetSpell(spell: Spell, casterPcId: string, from: Tool): PlacingEffect {
-  return { effect: areaEffectOfSpell(spell), casterTokenId: null, casterPcId, returnTo: from }
+export function pickSheetSpell(spell: Spell, casterPcId: string, from: Tool, onSheet: AreaEffect['concentration'] | null = null): PlacingEffect {
+  const effect = areaEffectOfSpell(spell)
+  return { effect: effect.concentration || !onSheet ? effect : { ...effect, concentration: onSheet }, casterTokenId: null, casterPcId, returnTo: from }
 }
 
 /** The tool Esc goes back to for a Spell picked now: the active one, or while placing already, the one before that. */

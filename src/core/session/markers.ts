@@ -3,7 +3,7 @@ import { isMarkerChange, normaliseRotation } from '../effectMarkers'
 import { finitePoint } from '../geometry'
 import { snapToHalfSquare } from '../grid'
 import type { Command, CommandResult, EffectDuration, EffectMarkerChanges, EffectMarkerExpiry, EffectMarkerInput, InProgressEffectMarker } from '../types'
-import { combatantOfPc, combatantOfToken, concentrateOn, turnBoundary } from './combat'
+import { combatantOfCaster, concentrateOn, turnBoundary } from './combat'
 import { type EffectMarker, mapOfMarker, type SessionContext } from './state'
 
 export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
@@ -90,7 +90,7 @@ function markerExpiry(ctx: SessionContext, duration: EffectDuration | null): Eff
   // Instantaneous: done once the turn it was placed in ends.
   if (duration === 'instantaneous') return { combatantId: combat.activeId, at: 'end', round: combat.round, instantaneous: true }
   const { tokenId, pcId } = duration
-  const caster = tokenId !== undefined ? combatantOfToken(ctx, tokenId) : pcId !== undefined ? combatantOfPc(ctx, pcId) : undefined
+  const caster = tokenId !== undefined ? combatantOfCaster(ctx, { tokenId }) : pcId !== undefined ? combatantOfCaster(ctx, { pcId }) : undefined
   return turnBoundary(ctx, { combatantId: duration.combatantId ?? caster?.id ?? combat.activeId, at: duration.at ?? 'start', rounds: duration.rounds })
 }
 

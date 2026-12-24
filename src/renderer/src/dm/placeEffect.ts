@@ -16,8 +16,8 @@ export const PlaceEffectContext = createContext<PlaceEffect | null>(null)
 
 /** What a Place button on a spell of a PC's Character Sheet does (#441). */
 export interface PlaceSheetSpell {
-  /** Starts placing `spell`, cast by the PC `pcId`: everything follows the mouse, as a PC has no Token. */
-  place: (spell: Spell, pcId: string) => void
+  /** Starts placing `spell`, cast by the PC `pcId`: everything follows the mouse, as a PC has no Token. `onSheet` is the concentration the sheet gives it. */
+  place: (spell: Spell, pcId: string, onSheet: AreaEffect['concentration'] | null) => void
   /** Whether an area is being placed: Esc then cancels that before it closes a spell's details. */
   placing: boolean
 }

@@ -96,7 +96,7 @@ export interface EffectMarkerInput {
    * Combatant is marked Concentrating with the label as the spell, for `rounds` Rounds if set, replacing any mark it had.
    * Not stored.
    */
-  concentration?: ({ tokenId: string } | { pcId: string }) & { rounds?: number }
+  concentration?: Caster & { rounds?: number }
   /** The Spell it was placed from and the damage it deals, which pick its Marker Texture (#285). */
   spellId?: string
   damageType?: DamageType
@@ -107,6 +107,9 @@ export interface EffectMarkerInput {
  * of `combatantId`, else of the caster (the Combatant of `tokenId` or of the PC `pcId`), else of whoever's turn it is.
  */
 export type EffectDuration = 'instantaneous' | (Pick<TurnDuration, 'rounds'> & Partial<Pick<TurnDuration, 'combatantId' | 'at'>> & { tokenId?: string; pcId?: string })
+
+/** Who casts what an Effect Marker shows: a Token, or a PC, which has none. */
+export type Caster = { tokenId: string } | { pcId: string }
 
 /** When an Effect Marker placed in Combat is removed; `instantaneous` ones go without a notice. */
 export type EffectMarkerExpiry = TurnBoundary & { instantaneous?: true }

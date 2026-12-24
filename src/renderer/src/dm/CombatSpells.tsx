@@ -4,19 +4,18 @@ import { useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'r
 import { areaEffectOfSpell, spellCatalogue } from '../../../core/areaEffects'
 import type { SheetSpell } from '../../../core/characterSheet'
 import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
+import { sheetConcentration } from '../../../core/sheetConcentration'
 import { matchingSpell } from '../../../core/sheetSpellMatch'
 import { OptionChargesList, type OnSpend } from './Charges'
-import { BLANK, levelLabel, ordinal } from './characterSheetParts'
+import { BLANK, levelLabel, levelTitle } from './characterSheetParts'
 import { LibrarySpellsContext, PlaceSheetSpellContext } from './placeEffect'
 import { PlaceButton } from './StatBlockView'
-
-export const levelTitle = (level: number | null) => (level === null ? 'Spells of an unknown level' : level === 0 ? 'Cantrips' : `${ordinal(level)} level spells`)
 
 /**
  * A spell's place in its part: its level, its key and which of that key it is, since one sheet may give a spell twice. It
  * stays the same when a tick adds another spell before it.
  */
-function placeOf(spells: SpellOption[], i: number): string {
+export function placeOf(spells: SpellOption[], i: number): string {
   const { level, key, name } = spells[i]
   return JSON.stringify([level, key ?? name, spells.slice(0, i).filter((s) => (s.key ?? s.name) === (key ?? name)).length])
 }
@@ -33,7 +32,7 @@ export function CombatSpells({ pcId, levels, open, onToggle, onSpend, concentrat
   /** The Place button of a spell that is a Spell, cast by this PC. */
   const placeButton = (sheetSpell: SpellOption, text?: string) => {
     const spell = placeSpell && matchingSpell(sheetSpell, catalogue)
-    return spell && <PlaceButton effect={areaEffectOfSpell(spell)} how="It follows the mouse; turn a cone or line once it is placed." onPlace={() => placeSpell(spell, pcId)} text={text} />
+    return spell && <PlaceButton effect={areaEffectOfSpell(spell)} how="It follows the mouse; turn a cone or line once it is placed." onPlace={() => placeSpell(spell, pcId, sheetConcentration(sheetSpell.duration))} text={text} />
   }
   return levels.map(({ level, spells }) => {
     const opened = spells.find((_, i) => open === placeOf(spells, i))

@@ -101,6 +101,14 @@ describe('placing a spell from a Character Sheet', () => {
     expect(recentSpellCommand(placing)).toBeNull()
   })
 
+  it('needs concentration when the sheet says so and the Library’s Spell does not; else the Spell’s own counts', () => {
+    const web: Spell = { id: 'my-web', name: 'Web', shape: 'cube', size: 20 }
+    expect(pickSheetSpell(web, 'pc-mira', 'select', { rounds: 10 }).effect.concentration).toEqual({ rounds: 10 })
+    expect(pickSheetSpell(web, 'pc-mira', 'select', null).effect.concentration).toBeUndefined()
+    expect(pickSheetSpell({ ...web, concentration: true, duration: 'Up to 1 hour' }, 'pc-mira', 'select', { rounds: 10 }).effect.concentration).toEqual({})
+    expect(pickSheetSpell({ ...web, concentration: true }, 'pc-mira', 'select', null).effect.concentration).toEqual({})
+  })
+
   it('goes back to the tool before the first when another is picked while placing', () => {
     expect(toolBeforePlacing('sphere', null)).toBe('sphere')
     expect(toolBeforePlacing('area', placing)).toBe('fogBrush')

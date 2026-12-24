@@ -1,7 +1,7 @@
 // The spells of an MPMB sheet. They sit in two places: the rows of the spell pages, which have names and levels, and
 // `CurrentSpells.Stringified`, the sheet's own memory of where each spell comes from. Neither is complete alone.
 import JSON5 from 'json5'
-import type { KnownSheetSpell, SheetSpell, SheetSpellGroup, SheetSpells, SheetSpellSlots } from '../core/characterSheet'
+import { withoutRitual, type KnownSheetSpell, type SheetSpell, type SheetSpellGroup, type SheetSpells, type SheetSpellSlots } from '../core/characterSheet'
 import { isRecord } from '../core/library'
 import type { FieldReader } from './pdfFields'
 
@@ -180,7 +180,7 @@ const NO_DETAILS: SpellDetails = { time: null, range: null, save: null, duration
 
 /** The key of a spell the sheet does not give one for; an abbreviated name does not find its own. */
 function keyOf(name: string): string {
-  return name.replace(/\s*\(R\)$/, '').toLowerCase()
+  return withoutRitual(name).toLowerCase()
 }
 
 function sourceListing(key: string, sources: Map<string, SpellSource>): string | null {

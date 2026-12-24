@@ -10,6 +10,9 @@ export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'
 /** What a line of spells starts with. */
 export const levelLabel = (level: number | null) => (level === null ? 'Level ?' : level === 0 ? 'Cantrip' : ordinal(level))
 
+/** What a list of spells is called. */
+export const levelTitle = (level: number | null) => (level === null ? 'Spells of an unknown level' : level === 0 ? 'Cantrips' : `${ordinal(level)} level spells`)
+
 /** A titled part. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

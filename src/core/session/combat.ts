@@ -22,7 +22,7 @@ import {
   sortByInitiative,
 } from '../combat'
 import { boundaryAfter, stepTurnEnds, type TurnBoundary } from '../turnExpiry'
-import type { Command, CommandResult, EffectMarkerInput, GroupSpec, LairView, TurnDuration } from '../types'
+import type { Caster, Command, CommandResult, EffectMarkerInput, GroupSpec, LairView, TurnDuration } from '../types'
 import { type Concentration, type ConcentrationNotice, concentrationOf, concentrationSaveDc, oneMarkEach, withoutOffersOf, withoutSaves } from '../concentration'
 import { type Condition, conditionIconKey, conditionLabel, type CustomCondition, customConditionKey, fiveELabel, isFiveECondition } from '../conditions'
 import { groupMembers, placeAfterGroup, placeGroupByInitiative, rollGroupInitiative, tidyGroups } from '../groups'
@@ -283,27 +283,25 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
       return command.pcId === null ? { createdId: pc.id } : {}
     }
     case 'setSpellPrepared': {
-      const pc = pcById(ctx, command.pcId)
-      if (!pc.sheet) throw new Error(`${pc.name} has no Character Sheet`)
+      const pc = pcWithSheet(ctx, command.pcId)
       setTracking(pc, withPrepared(pc.sheet.data, pc.tracking, command.spell, command.prepared))
       return {}
     }
     case 'setChargesSpent': {
-      const pc = pcById(ctx, command.pcId)
-      if (!pc.sheet) throw new Error(`${pc.name} has no Character Sheet`)
+      const pc = pcWithSheet(ctx, command.pcId)
       setTracking(pc, withChargesSpent(pc.sheet.data, pc.tracking, command.of, command.spent))
       return {}
     }
     case 'restPc': {
-      const pc = pcById(ctx, command.pcId)
-      if (!pc.sheet) throw new Error(`${pc.name} has no Character Sheet`)
+      const pc = pcWithSheet(ctx, command.pcId)
       setTracking(pc, withRest(pc.sheet.data, pc.tracking, command.rest))
       return {}
     }
     case 'restAllPcs': {
       if (ctx.prep().combat) throw new Error('All PCs can not rest at once during Combat')
-      if (!ctx.prep().pcs.some((pc) => pc.sheet)) throw new Error('No PC has a Character Sheet')
-      for (const pc of ctx.prep().pcs) if (pc.sheet) setTracking(pc, withRest(pc.sheet.data, pc.tracking, command.rest))
+      const pcs = ctx.prep().pcs.filter(hasSheet)
+      if (!pcs.length) throw new Error('No PC has a Character Sheet')
+      for (const pc of pcs) setTracking(pc, withRest(pc.sheet.data, pc.tracking, command.rest))
       return {}
     }
     case 'renamePc':
@@ -434,8 +432,10 @@ export function combatantOfToken(ctx: SessionContext, tokenId: string): MonsterC
   return ctx.prep().combat?.combatants.find((c): c is MonsterCombatant => c.kind === 'monster' && c.tokenId === tokenId)
 }
 
-export function combatantOfPc(ctx: SessionContext, pcId: string): PcCombatant | undefined {
-  return ctx.prep().combat?.combatants.find((c): c is PcCombatant => c.kind === 'pc' && c.pcId === pcId)
+/** The Combatant of a caster, if it is in the Combat. */
+export function combatantOfCaster(ctx: SessionContext, caster: Caster): MonsterCombatant | PcCombatant | undefined {
+  if ('tokenId' in caster) return combatantOfToken(ctx, caster.tokenId)
+  return ctx.prep().combat?.combatants.find((c): c is PcCombatant => c.kind === 'pc' && c.pcId === caster.pcId)
 }
 
 function lairActionById(ctx: SessionContext, id: string): LairAction {
@@ -449,6 +449,14 @@ export function pcById(ctx: SessionContext, id: string): Pc {
   if (!pc) throw new Error(`No PC with id ${id}`)
   return pc
 }
+
+function pcWithSheet(ctx: SessionContext, id: string): Pc & Required<Pick<Pc, 'sheet'>> {
+  const pc = pcById(ctx, id)
+  if (!hasSheet(pc)) throw new Error(`${pc.name} has no Character Sheet`)
+  return pc
+}
+
+const hasSheet = (pc: Pc): pc is Pc & Required<Pick<Pc, 'sheet'>> => !!pc.sheet
 
 /** A monster Combatant's Stat Block, through its Token. */
 export function statBlockOfCombatant(ctx: SessionContext, c: MonsterCombatant): StatBlock {
@@ -686,7 +694,7 @@ function markConcentrating(ctx: SessionContext, combatantId: string, spell: stri
  * on it, and the marker is that Token's or PC's to offer for removal once the mark ends. Outside Combat nothing happens.
  */
 export function concentrateOn(ctx: SessionContext, marker: EffectMarker, concentration: EffectMarkerInput['concentration']) {
-  const caster = concentration && ('pcId' in concentration ? combatantOfPc(ctx, concentration.pcId) : combatantOfToken(ctx, concentration.tokenId))
+  const caster = concentration && combatantOfCaster(ctx, concentration)
   if (!concentration || !caster) return
   if (caster.kind === 'pc') marker.casterPcId = caster.pcId
   else marker.casterTokenId = caster.tokenId

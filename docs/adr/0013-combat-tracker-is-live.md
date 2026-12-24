@@ -47,7 +47,8 @@ still be set up in secret. A Combatant whose Token has not been Sent yet doesn't
   whose Stat Block has the optional `lairActions` field, headed by the NPC's name, plus standalone lair actions the DM
   types. One "used this round" tick.
 - **Area effects**: an action, trait or spell with an area gets a "place" button that makes a labelled Effect Marker,
-  coloured by damage type. Cones and lines start at the caster's Token; spheres and cubes follow the mouse. Areas come
+  coloured by damage type. Cones and lines start at the caster's Token; spheres and cubes follow the mouse (_amended by #441 and #442_: a PC has
+  no Token, so all it casts from its Character Sheet follows the mouse, with the PC as the caster). Areas come
   from an optional schema field, else the action text, else a built-in SRD 5.1 spell table copied at build time from
   5e-bits/5e-database (MIT, SRD content under the OGL 1.0a); cylinders draw as circles. Instantaneous effects clear when
   the turn moves on; others can expire like Conditions, with a notice. The DM can always delete one early.

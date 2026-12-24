@@ -754,11 +754,15 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
       await dm.screenshot({ path: `${shots}/prepared-options-280.png` })
     }
 
-    // Unticked it is gone; each is one Undo step.
+    // Unticked it is gone, its open details too, which stay closed when it is back; each is one Undo step.
+    const shown = part('Actions').getByRole('button', { name: 'Aid' })
+    await shown.click()
+    await expect(shown).toHaveAttribute('aria-expanded', 'true')
     await aid.click()
-    await expect(part('Actions').getByRole('button', { name: 'Aid' })).toHaveCount(0)
+    await expect(shown).toHaveCount(0)
     await dm.keyboard.press('Control+z')
     await expect(aid).toHaveAttribute('aria-pressed', 'true')
+    await expect(shown).toHaveAttribute('aria-expanded', 'false')
     await dm.keyboard.press('Control+z')
     await expect(tick('Spirit Guardians')).toHaveAttribute('aria-pressed', 'false')
     await expect(tick('Prot. from Evil/Good')).toHaveAttribute('aria-pressed', 'true')
@@ -905,7 +909,7 @@ test('on a PC’s turn the Turn box shows its Combat options, with Legendary and
 
 test('a caster’s spells fit the Turn box, which scrolls inside, and one opened there stays apart from the Detail window', () =>
   withApp(async (app, dm) => {
-    writeFileSync(pdf, await characterSheetPdf(BARD))
+    writeFileSync(pdf, await characterSheetPdf({ ...BARD, fields: { ...BARD.fields, 'Limited Feature Max Usages 2': '30' } }))
     await fightWithBran(app, dm)
     const turnBox = turnBoxOf(dm)
     const options = turnOptionsOf(dm)
@@ -929,6 +933,15 @@ test('a caster’s spells fit the Turn box, which scrolls inside, and one opened
       expect(await button.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight])).toEqual([0, 0])
     }
     for (const pip of await options.locator('.pip').all()) await expectInside(options, pip)
+    // More than 6 Charges, the widest thing here: −, the box and + on one line, inside, and wide enough for the number.
+    const count = options.getByRole('group', { name: /^Charges of Burning Hands .* left/ })
+    const [minus, number, plus] = [count.getByRole('button', { name: 'Spend a Charge' }), count.getByRole('textbox'), count.getByRole('button', { name: 'Restore a Charge' })]
+    await expectTidy(count, minus.or(number).or(plus))
+    for (const part of [minus, number, plus]) await expectInside(options, part)
+    expect(Math.abs((await box(minus)).y - (await box(plus)).y)).toBeLessThan(2)
+    expect(await number.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    await minus.click()
+    await expect(number).toHaveValue('29')
     if (shots) await dm.screenshot({ path: `${shots}/turn-box-caster.png` })
     const [legendary, lair] = ['Legendary', 'Lair'].map((name) => turnBox.getByRole('region', { name, exact: true }))
     await expectDownwards([options, legendary, lair])
@@ -1077,8 +1090,8 @@ test('more than 6 Charges are a number with −, + and a box, also beside a spel
     await answerDialog(app, pdf)
     await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const options = optionsOf(dm)
-    const count = options.getByRole('group', { name: /^Charges left of Burning Hands/ })
-    await expect(count).toHaveAccessibleName('Charges left of Burning Hands (4d6): 30 of 30')
+    const count = options.getByRole('group', { name: /^Charges of Burning Hands .* left/ })
+    await expect(count).toHaveAccessibleName('Charges of Burning Hands (4d6) left: 30 of 30')
     await expect(options.getByRole('group', { name: /^Spent Charges of Mending/ }).getByRole('button')).toHaveCount(6)
     const field = count.getByRole('textbox', { name: 'Charges left' })
     const [spend, restore] = [count.getByRole('button', { name: 'Spend a Charge' }), count.getByRole('button', { name: 'Restore a Charge' })]
@@ -1091,7 +1104,7 @@ test('more than 6 Charges are a number with −, + and a box, also beside a spel
     await expect(field).toHaveValue('30')
     await field.fill('23')
     await field.press('Enter')
-    await expect(count).toHaveAccessibleName('Charges left of Burning Hands (4d6): 23 of 30')
+    await expect(count).toHaveAccessibleName('Charges of Burning Hands (4d6) left: 23 of 30')
     // Anything but 0 to 30 puts the number back.
     for (const wrong of ['31', '-1', 'all', '']) {
       await field.fill(wrong)
@@ -1533,7 +1546,10 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
     await expect(chip).toHaveCount(1)
     const on = detailsOf('Hold Person').getByRole('status')
     await expect(on).toHaveText('Concentrating')
-    await expect(concentrate).toHaveCount(0)
+    // Still there, to start the duration again when it is cast again.
+    await expect(concentrate).toHaveCount(1)
+    await expectTidy(detailsOf('Hold Person'), on.or(concentrate))
+    await expectInside(detailsOf('Hold Person'), concentrate)
     await expectInside(detailsOf('Hold Person'), on)
     await expect(on).toHaveCSS('background-color', await chip.evaluate((e) => getComputedStyle(e).backgroundColor))
     const offer = tracker.locator('.concentration-notice')
@@ -1561,6 +1577,16 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
     await expect(chip).toHaveCount(0)
     await expect(tracker).toContainText('Concentrating: Hold Person on Bran')
 
+    // Cast again while it lasts, it starts its 10 Rounds again.
+    await concentrate.click()
+    await expect(chip).toHaveText(/Hold Person \(10\)/)
+    await nextTurn(2)
+    await expect(chip).toHaveText(/Hold Person \(9\)/)
+    await concentrate.click()
+    await expect(chip).toHaveText(/Hold Person \(10\)/)
+    await chip.getByRole('button').click()
+    await expect(chip).toHaveCount(0)
+
     // Not for a PC out of the Combat, nor outside Combat.
     await expect(concentrate).toHaveCount(1)
     await detailOf(dm).getByRole('button', { name: /out of combat/i }).click()
@@ -1568,4 +1594,18 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
     await expect(concentrate).toHaveCount(0)
     await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'endCombat' }))
     await expect(concentrate).toHaveCount(0)
+
+    // With an area of its own in the Library, but not ticked there as concentration, placing it marks Bran all the same.
+    await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Hold Person', shape: 'cube', size: 5 } }))
+    await dm.keyboard.press('l')
+    await expect(dm.getByRole('complementary', { name: 'Library' })).toBeVisible()
+    await dm.keyboard.press('l')
+    await startCombat(dm)
+    await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
+    await expect(dm.locator('.detail-window')).toHaveCSS('width', '280px')
+    await options.getByRole('button', { name: 'Place Hold Person' }).first().click()
+    const free = await mapPoint(dm, 550, 450)
+    await dm.mouse.move(free.x, free.y, { steps: 2 })
+    await dm.mouse.click(free.x, free.y)
+    await expect(chip).toHaveText(/^Concentrating: Hold Person \(10\)/)
   }))

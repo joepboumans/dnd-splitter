@@ -357,7 +357,7 @@ _Avoid_: Combatant panel, expanded row
 
 **Turn box**:
 The box that floats in the Map's top-right corner on the DM View during Combat and shows what the DM can do this turn:
-the active Combatant, its Actions and Traits or, for a PC, its Combat options, and every Legendary and Lair action, one line each. A turn change shows it
+the active Combatant, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action, one line each. A turn change shows it
 instead of opening the Detail window (ADR-0024, ADR-0033).
 _Avoid_: Turn banner, turn card, action bar
 

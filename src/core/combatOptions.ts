@@ -150,9 +150,9 @@ function isNamedAfter({ name, key }: SheetSpell, feature: SheetLimitedFeature): 
 /** When Charges come back, in the sheet's words. */
 export const recoveryText = (recovery: string | null) => (recovery ? `back after ${recovery}` : 'recovery not on the sheet')
 
-/** "2 Charges · back after short rest", with the feature's name in front when the option has another. */
+/** Charges that are no number to count: "Charges: ∞ · back after short rest", with the feature's name in front when the option has another. */
 export function chargesLine({ feature, sameName, max, recovery }: OptionCharges): string {
-  const count = !max ? 'Charges not on the sheet' : /^\d+$/.test(max) ? `${max} ${max === '1' ? 'Charge' : 'Charges'}` : `Charges: ${max}`
+  const count = max ? `Charges: ${max}` : 'Charges not on the sheet'
   return `${sameName ? '' : `${feature}: `}${count} · ${recoveryText(recovery)}`
 }
 

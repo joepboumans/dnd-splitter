@@ -179,6 +179,9 @@ export function bareName(name: string): string {
   return bare || all
 }
 
+/** A spell's name without "(R)", the sheet's mark for a ritual. */
+export const withoutRitual = (name: string) => name.replace(/\s*\(R\)\s*$/i, '')
+
 /** What a PC made from a sheet is called: the sheet's character, or the PDF's file name when the sheet has no name. */
 export function characterName(sheet: CharacterSheet): string {
   return sheet.data.header.name?.trim() || pdfName(sheet).replace(/\.pdf$/i, '').trim() || 'PC'

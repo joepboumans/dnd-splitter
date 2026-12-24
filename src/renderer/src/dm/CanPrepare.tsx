@@ -2,8 +2,7 @@
 // puts it among the Combat options (#440).
 import { byLevel, type SheetSpell } from '../../../core/characterSheet'
 import { takesLong } from '../../../core/combatOptions'
-import { levelLabel } from './characterSheetParts'
-import { levelTitle } from './CombatSpells'
+import { levelLabel, levelTitle } from './characterSheetParts'
 import { IconTick } from './IconTick'
 
 export interface CanPrepareProps {

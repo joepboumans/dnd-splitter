@@ -27,7 +27,7 @@ function fight(combat = true) {
 
 /** Places a Spell cast by a PC, as Place in its Combat options and a click on the Map do. */
 const place = (session: Session, spell: Spell, pcId: string) =>
-  session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(areaEffectOfSpell(spell), { origin: { x: 600, y: 600 }, rotation: 0, offGrid: false }, undefined, pcId) }).createdId!
+  session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(areaEffectOfSpell(spell), { origin: { x: 600, y: 600 }, rotation: 0, offGrid: false }, { pcId }) }).createdId!
 
 const combatant = (session: Session, name: string) => session.dmModel().combat!.combatants.find((c) => c.name === name)!
 const concentrating = (session: Session, name: string) => {
