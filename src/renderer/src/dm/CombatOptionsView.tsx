@@ -6,21 +6,24 @@ import { ChargesLines, ordinal, Section } from './characterSheetParts'
 import { CombatSpells } from './CombatSpells'
 import { usePopoverEscape } from './dialogs'
 
-/** Nothing when the sheet gives the PC nothing to do in a fight. */
-export function CombatOptionsView({ pcName, sheet }: { pcName: string; sheet: CharacterSheet }) {
+/**
+ * Nothing when the sheet gives the PC nothing to do in a fight. `label` names it to screen readers: the Detail window and the
+ * Turn box can show one PC at once, each with its own open spell.
+ */
+export function CombatOptionsView({ pcName, sheet, label = `Combat options of ${pcName}` }: { pcName: string; sheet: CharacterSheet; label?: string }) {
   const options = combatOptions(sheet)
   if (!options) return null
   // Keyed by the import, so another PC or a Re-import starts with no spell open.
-  return <Options key={`${pcName} ${sheet.importedAt}`} pcName={pcName} options={options} />
+  return <Options key={`${pcName} ${sheet.importedAt}`} label={label} options={options} />
 }
 
-function Options({ pcName, options }: { pcName: string; options: CombatOptions }) {
+function Options({ label, options }: { label: string; options: CombatOptions }) {
   const { slots, parts, needsReimport, untimedSpells } = options
   // One at a time, by its part and its place there.
   const [open, setOpen] = useState<{ title: string; place: string } | null>(null)
   usePopoverEscape(() => setOpen(null), open !== null)
   return (
-    <section className="stat-block combat-options" aria-label={`Combat options of ${pcName}`}>
+    <section className="stat-block combat-options" aria-label={label}>
       {needsReimport && (
         <p className="ended-notice" role="status">
           Imported before the app read all that is in the Combat options. Re-import fills in the rest.

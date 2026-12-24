@@ -3,6 +3,7 @@ import { Castle, Crown, Swords, User, type LucideIcon } from 'lucide-react'
 import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow, type TurnBoxSection } from '../../../core/turnBox'
 import type { CombatantView, DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
+import { CombatOptionsView } from './CombatOptionsView'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
 import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
 import { usePopoverEscape } from './dialogs'
@@ -11,8 +12,8 @@ import { PlaceButtons } from './StatBlockView'
 
 /**
  * The Turn box floating in the Map's top-right corner during Combat (ADR-0024, ADR-0033): the active Combatant at its
- * top, then its Actions and Traits and every Legendary and Lair action stacked, one line each; it scrolls inside when
- * longer than the Map leaves room for. The active Combatant's part (Who, Actions, Traits) reads as one accent card;
+ * top, then its Actions and Traits (a PC's Combat options, when it has a Character Sheet) and every Legendary and Lair action stacked, one line each; it scrolls inside when
+ * longer than the Map leaves room for. The active Combatant's part (Who, Actions, Traits, Combat options) reads as one accent card;
  * Legendary and Lair, which apply on every turn, follow a divider under heading bars in their own colour (#227). Live,
  * like the Combat Tracker: it is drawn from every model as it arrives.
  */
@@ -56,6 +57,12 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
         <Who turn={turn} dispatch={dispatch} />
       </section>
       <div className="turn-lines" onScroll={() => setPopover(null)}>
+        {turn.pc?.sheet && (
+          // A spell opening here moves the lines below, so a line's full text closes first.
+          <div className="turn-options" onClick={() => setPopover(null)}>
+            <CombatOptionsView pcName={turn.pc.name} sheet={turn.pc.sheet} label={`Combat options on ${turn.pc.name}’s turn`} />
+          </div>
+        )}
         {turn.sections.map((section) => {
           const { className, Icon } = SECTIONS[section.title]
           return (
