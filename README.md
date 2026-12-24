@@ -92,7 +92,10 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
 10. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
     sheet…** in its detail window, or press **PC from sheet…** under Add PC to make a PC from the PDF. The detail window
     then shows the PC's Combat options first, in and out of Combat: its spell slots, actions, bonus actions, reactions
-    and other limited-use features, each with its Charges and when they come back. Its spells are small buttons by level
+    and other limited-use features, each with its Charges and when they come back. Up to 6
+    Charges are round pips: click one to spend, click the last filled one to restore it. More than 6 are a number of what
+    is left, with − and + and a box to type in. Spent Charges stay with the PC in the Project, between Combats and after a
+    Re-import. Its spells are small buttons by level
     under their casting time; click one for its range, save, duration and description, and again (or press Esc) to close
     it. Spells that take a minute or longer are not among them, nor are those the PC only could prepare until you tick them:
     open **Can prepare** under Spells and tick what the player prepared today. The Project keeps the ticks between

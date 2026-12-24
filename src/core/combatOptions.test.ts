@@ -49,7 +49,7 @@ describe('the parts of the Combat options', () => {
   })
 
   it('come with the spell slots', () => {
-    expect(combatOptions(sheet({ spells: { slots: [{ level: 1, total: 4 }], known: [], canPrepare: [] } }))).toEqual({ slots: [{ level: 1, total: 4 }], parts: [], needsReimport: false, untimedSpells: 0 })
+    expect(combatOptions(sheet({ spells: { slots: [{ level: 1, total: 4 }], known: [], canPrepare: [] } }))).toEqual({ slots: [{ level: 1, total: 4, count: { spent: 0, max: 4 } }], parts: [], needsReimport: false, untimedSpells: 0 })
   })
 
   it('are nothing at all when the sheet has none', () => {
@@ -107,14 +107,14 @@ describe('where a limited-use feature goes', () => {
 
   it('shows the same Charges with each of its actions', () => {
     const [first, second] = combatOptions(sheet({ actionLines: { ...none, actions: [line('Rally: Aid'), line('Rally: Charge')] }, limitedFeatures: [feature('Rally')] }))!.parts[0].rows
-    expect(first.charges).toEqual([{ feature: 'Rally', sameName: true, max: '2', recovery: 'short rest' }])
+    expect(first.charges).toEqual([{ feature: 'Rally', sameName: true, count: { spent: 0, max: 2 }, max: '2', recovery: 'short rest' }])
     expect(second.charges).toEqual(first.charges)
   })
 
   it('else with the action of the same source, which has another name', () => {
     const data = { actionLines: { ...none, bonusActions: [line('Font of Magic', 'Boots', 'Sorcerer: Font of Magic')] }, limitedFeatures: [feature('Sorcery Points', 'Sorcerer: Font of Magic')] }
     expect(combatOptions(sheet(data))!.parts).toEqual([
-      { title: 'Bonus actions', rows: [{ name: 'Font of Magic', detail: null, charges: [{ feature: 'Sorcery Points', sameName: false, max: '2', recovery: 'short rest' }] }], spells: [] },
+      { title: 'Bonus actions', rows: [{ name: 'Font of Magic', detail: null, charges: [{ feature: 'Sorcery Points', sameName: false, count: { spent: 0, max: 2 }, max: '2', recovery: 'short rest' }] }], spells: [] },
     ])
   })
 
@@ -260,7 +260,7 @@ describe('the spells among the Combat options', () => {
 
     it('goes with a spell under both its casting times', () => {
       const [first, second] = combatOptions(sheet({ ...spells([spell('Spark', { time: '1a/bns' })]), limitedFeatures: [feature('Spark')] }))!.parts
-      expect(first.spells[0].spells[0].charges).toEqual([{ feature: 'Spark', sameName: true, max: '2', recovery: 'short rest' }])
+      expect(first.spells[0].spells[0].charges).toEqual([{ feature: 'Spark', sameName: true, count: { spent: 0, max: 2 }, max: '2', recovery: 'short rest' }])
       expect(second.spells).toEqual(first.spells)
     })
 
@@ -290,7 +290,7 @@ describe('a spell that takes long', () => {
 })
 
 describe('the line with a feature’s Charges', () => {
-  const rally = { feature: 'Rally', sameName: true, max: '2', recovery: 'short rest' }
+  const rally = { feature: 'Rally', sameName: true, count: null, max: '2', recovery: 'short rest' }
 
   it('says how many and when they come back', () => {
     expect(chargesLine(rally)).toBe('2 Charges · back after short rest')

@@ -59,13 +59,13 @@ import { PingList, pointClearOfFog } from '../ping'
 import { rulerView } from '../ruler'
 import { pixelsPerInch } from '../tableScale'
 import { storedCharacterSheet } from '../characterSheet'
-import { storedSheetTracking, trackingAfterImport } from '../sheetTracking'
+import { setTracking, storedSheetTracking, trackingAfterImport } from '../sheetTracking'
 import { readProjectFile, writeProjectFile } from '../projectFile'
 import { STRIP_EDGES } from '../turnOrderStrip'
 import { STRIP_SIZES } from '../stripSize'
 import { withRecentSpell } from '../spells'
 import type { ProjectLibraryItems } from '../library'
-import { applyCombat, combatantOfToken, dropCombatantsWithoutTokens, setTracking } from './combat'
+import { applyCombat, combatantOfToken, dropCombatantsWithoutTokens } from './combat'
 import { applyAreas, areaById } from './areas'
 import { applyMarkers } from './markers'
 import { applyHandouts, type Handouts, liveHandouts, pinById, pruneHandoutImages, revertedPins } from './handouts'
@@ -209,6 +209,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   setPcColour: { undo: 'project' },
   importCharacterSheet: { undo: 'project' },
   setSpellPrepared: { undo: 'project' },
+  setChargesSpent: { undo: 'project' },
   removePc: { undo: 'project' },
   setReactionUsed: { undo: 'project' },
   setLegendaryActionsUsed: { undo: 'project' },
@@ -595,8 +596,8 @@ export class Session {
       const sheet = storedCharacterSheet(pc.sheet)
       if (sheet) pc.sheet = sheet
       else delete pc.sheet
-      // What is tracked on it keeps what the sheet still has, as after a Re-import (#413).
-      setTracking(pc, sheet ? trackingAfterImport(storedSheetTracking(pc.tracking), sheet.data) : undefined)
+      // What the DM tracks on it keeps what that sheet has (#413), as after a Re-import.
+      setTracking(pc, sheet ? trackingAfterImport(storedSheetTracking(pc.tracking), sheet.data) : {})
     }
     session.projectName = state.projectName
     session.notesFolder = state.notesFolder
@@ -1028,6 +1029,7 @@ export class Session {
       case 'setGroupFriendly':
       case 'importCharacterSheet':
       case 'setSpellPrepared':
+      case 'setChargesSpent':
       case 'removePc':
       case 'setReactionUsed':
       case 'setLegendaryActionsUsed':

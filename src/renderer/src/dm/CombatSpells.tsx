@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef } from 'react'
 import type { SheetSpell } from '../../../core/characterSheet'
 import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
-import { BLANK, ChargesLines, levelLabel, ordinal } from './characterSheetParts'
+import { OptionChargesList, type OnSpend } from './Charges'
+import { BLANK, levelLabel, ordinal } from './characterSheetParts'
 
 export const levelTitle = (level: number | null) => (level === null ? 'Spells of an unknown level' : level === 0 ? 'Cantrips' : `${ordinal(level)} level spells`)
 
@@ -17,7 +18,7 @@ function placeOf(spells: SpellOption[], i: number): string {
 }
 
 /** `open` is the open spell's place in this part, see {@link placeOf}. */
-export function CombatSpells({ levels, open, onToggle }: { levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void }) {
+export function CombatSpells({ levels, open, onToggle, onSpend }: { levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void; onSpend: OnSpend }) {
   const detailsId = useId()
   return levels.map(({ level, spells }) => {
     const opened = spells.find((_, i) => open === placeOf(spells, i))
@@ -28,7 +29,7 @@ export function CombatSpells({ levels, open, onToggle }: { levels: CombatOptions
           {spells.map((spell, i) => (
             <li key={i}>
               <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(placeOf(spells, i))} />
-              <ChargesLines charges={spell.charges} />
+              <OptionChargesList charges={spell.charges} onSpend={onSpend} />
             </li>
           ))}
         </ul>

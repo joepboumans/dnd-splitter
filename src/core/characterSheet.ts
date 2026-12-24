@@ -166,6 +166,17 @@ export function byLevel<T extends Pick<SheetSpell, 'level'>>(spells: T[]): { lev
   return levels.map((level) => ({ level, spells: spells.filter((s) => s.level === level) }))
 }
 
+/** At the end of a name, with at most one pair inside: "(1d10+2)", "[max (3)]". */
+const END_BRACKETS = /(?:\((?:[^()]|\([^()]*\))*\)|\[[^[\]]*\])$/
+
+/** A name to compare with: without what is in brackets at its end. */
+export function bareName(name: string): string {
+  const all = name.trim().toLowerCase()
+  let bare = all
+  while (END_BRACKETS.test(bare)) bare = bare.replace(END_BRACKETS, '').trim()
+  return bare || all
+}
+
 /** What a PC made from a sheet is called: the sheet's character, or the PDF's file name when the sheet has no name. */
 export function characterName(sheet: CharacterSheet): string {
   return sheet.data.header.name?.trim() || pdfName(sheet).replace(/\.pdf$/i, '').trim() || 'PC'
