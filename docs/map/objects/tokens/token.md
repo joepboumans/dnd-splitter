@@ -32,7 +32,7 @@ Change: on Send, players see the Token travel it once, then it is cleared (ADR-0
 
 Citations: `src/core/session/state.ts:49`, `:330`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:123`,
 `:193`, `:205`; `src/core/tokens.ts:12`, `:20`, `:34`, `:51`; `src/core/movement.ts:1`; `src/core/session/index.ts:298`,
-`:1150`.
+`:1155`.
 
 ## Connected to
 

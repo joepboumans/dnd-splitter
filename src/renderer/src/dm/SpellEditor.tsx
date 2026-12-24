@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
-import { defaultTexture, isBuiltIn, isUpload, uploadFromDraft, type BuiltInMarkerTexture, type SheetDraft } from '../../../core/markerTexture'
-import { blankSpellDraft, draftFromSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
+import { defaultTexture, isBuiltIn, isUpload, PUT_BACK, uploadFromDraft, type BuiltInMarkerTexture, type ChosenMarkerTextures, type SheetDraft } from '../../../core/markerTexture'
+import { blankSpellDraft, draftFromSpell, spellFromDraft, type EditedSpellFields, type SpellDraft } from '../../../core/spellDraft'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { BuiltInTextureFields } from './BuiltInTextureFields'
@@ -22,6 +22,10 @@ const SIZE_HINTS: Record<AreaShape, string> = {
 /** Where a Spell's Marker Texture comes from. */
 const TEXTURE_CHOICES = { damageType: 'From damage type', builtIn: 'Built-in', own: 'Own' } as const
 type TextureChoice = keyof typeof TEXTURE_CHOICES
+
+export const NO_TEXTURES: ChosenMarkerTextures['spells'] = {}
+/** The Spells' own Marker Textures drawn now, for editing one that only the open Project has a texture for (#447). */
+export const SpellTexturesContext = createContext(NO_TEXTURES)
 
 /**
  * Creates one of the DM's own Spells (ADR-0022), or edits one, in the Library drawer. Every change is checked the way
@@ -43,7 +47,10 @@ export function SpellEditor({
   /** Whether the draft differs from the Spell it started from, typed or changed with a button. */
   onDirtyChange?: (dirty: boolean) => void
 }) {
-  const [draft, setDraft] = useState<SpellDraft>(() => (spell ? { ...draftFromSpell(spell), ...(builtIn ? { source: '' } : {}) } : blankSpellDraft()))
+  const drawn = useContext(SpellTexturesContext)
+  /** Its texture when only the open Project has one: shown, so the DM can take it off, but saved only when they change it. */
+  const [projectTexture] = useState(() => (spell && !builtIn && !spell.texture && Object.hasOwn(drawn, spell.id) ? drawn[spell.id] : null))
+  const [draft, setDraft] = useState<SpellDraft>(() => (spell ? { ...draftFromSpell(spell), ...(builtIn ? { source: '' } : {}), ...(projectTexture ? { texture: projectTexture } : {}) } : blankSpellDraft()))
   const [started] = useState(draft)
   /** The upload it was saved with, which Own uses until `sheet` holds a new one (#286). */
   const savedUpload = isUpload(started.texture) ? started.texture : null
@@ -73,10 +80,14 @@ export function SpellEditor({
   const save = async () => {
     if (!result.ok || !textureReady) return
     const texture = upload?.ok ? { texture: upload.upload } : {}
+    const { texture: chosenTexture, ...fields } = result.spell
+    const untouched = projectTexture && JSON.stringify(chosenTexture) === JSON.stringify(projectTexture)
+    // One it had and has no more is put back to From damage type for good; one the Project still gives is no choice.
+    const edited: EditedSpellFields = { ...fields, ...(chosenTexture && !untouched ? { texture: chosenTexture } : !chosenTexture && started.texture ? { texture: PUT_BACK } : {}) }
     setBusy(true)
     setSaveError(null)
     try {
-      const response = spell && !builtIn ? await api.library({ type: 'updateSpell', spellId: spell.id, spell: result.spell, ...texture }) : await api.library({ type: 'createSpell', spell: result.spell, ...texture })
+      const response = spell && !builtIn ? await api.library({ type: 'updateSpell', spellId: spell.id, spell: edited, ...texture }) : await api.library({ type: 'createSpell', spell: edited, ...texture })
       if (!response.ok) throw new Error(response.error)
       onSaved(response.library, response.id)
     } catch (error) {

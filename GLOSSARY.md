@@ -230,7 +230,8 @@ _Avoid_: Preview, ghost, template
 The animated texture drawn as an Effect Marker's outline, on both screens, while Animations are on: the one its Spell
 has, else the one for its damage type, else none (a plain line). There are ten built-in ones: Fire, Cold, Lightning,
 Acid, Necrotic, Radiant, Poison, Psychic, Darkness and Smoke. In the Library the DM chooses any of them for a damage type or for one Spell,
-in its original colour or one of their own, or uploads one. The built-in Spells Darkness and Fog Cloud have Darkness and Smoke of their own. A built-in one reaches from the edge of the marker's area outward; an uploaded one lies over that
+in its original colour or one of their own, or uploads one. A damage type's upload is kept while a built-in one is chosen, to choose again. A default the DM puts back is a choice as well: an
+older Project does not change it. The built-in Spells Darkness and Fog Cloud have Darkness and Smoke of their own. A built-in one reaches from the edge of the marker's area outward; an uploaded one lies over that
 edge. An Effect Marker nobody coloured (one in exactly its default colour) is filled with its built-in texture's picked
 colour; a colour picked for the marker wins. When placed, the marker grows from its Origin to full size.
 _Avoid_: Spell effect, animation, skin

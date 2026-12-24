@@ -931,7 +931,7 @@ function registerLibraryIpc() {
     try {
       const store = libraryStore()
       const id = editLibrary(store, session, command)
-      if (['setConditionIcon', 'createSpell', 'updateSpell', 'setMarkerTexture'].includes(command.type)) changed()
+      if (['setConditionIcon', 'createSpell', 'updateSpell', 'setMarkerTexture', 'chooseKeptUpload'].includes(command.type)) changed()
       return { ok: true, library: store.load(), ...(id === null ? {} : { id }) }
     } catch (error) {
       return { ok: false, error: (error as Error).message }

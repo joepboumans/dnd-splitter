@@ -73,11 +73,14 @@ it.
    colour is filled with the picked colour too, so blue fire has a blue fill, also with Animations off; one you gave another
    colour keeps that. To use your own art, press
    **Upload…** on a damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for
-   a still), type how many frames it has, check the preview and press **Save**. An upload keeps its own colours. ↺ goes
-   back to the damage type's default.
+   a still), type how many frames it has, check the preview and press **Save**. An upload keeps its own colours. It
+   stays in the list as **Your upload** while you use a built-in texture, so you can choose it again; a new upload replaces
+   it. ↺ goes back to the damage type's default and deletes the upload. The default then stays, also when you open an
+   older Project that had another texture.
 
    A Spell can have a texture of its own, which wins over its damage type's: edit it and set **Texture** to **Built-in**,
-   for one of the ten in any colour, or to **Own** for an upload. **From damage type** takes it off again. The built-in
+   for one of the ten in any colour, or to **Own** for an upload. **From damage type** takes it off again, for older
+   Projects too. The built-in
    Spells Darkness and Fog Cloud come with the Darkness and Smoke textures; as with any built-in Spell, editing one makes
    a copy in your Library, which starts with that texture and is used for the markers you place from then on. A
    Project carries the textures and colours it uses to another computer.

@@ -1,6 +1,6 @@
 // Animated Effect Markers (#285): the Marker Texture along the outline, growing in, and the Animations switch; and the
 // textures the DM chooses, built-in ones (#451) and uploads (#286), per damage type and per Spell.
-import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
@@ -1200,8 +1200,9 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     if (shots) await library.screenshot({ path: `${shots}/built-in-choice-upload.png` })
     await texture('Thunder').selectOption('Fire')
     await looks('thunder', isRed, 'in flames')
-    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN])
+    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN, 'Your upload'])
     await back('Thunder').click()
+    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN])
     await plain()
     await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
   }))
@@ -1544,6 +1545,210 @@ test('a Project shows its built-in choice on a computer whose Library lacks it',
       for (const screen of screens) await expect.poll(async () => drawn((await onBoth(beside))[screen]), `a plain line without it, ${screen}`).toBe(0)
     })
     await green()
+  }))
+
+test('an upload is kept while a built-in texture is chosen, also after a restart, and chosen again without uploading it anew, on both screens; Back to default clears it', async () => {
+  const [userData, folder, libraryFolder] = ['user-data', 'texture', 'library'].map((name) => mkdtempSync(join(tmpdir(), `dnd-splitter-${name}-`)))
+  const sheet = join(folder, 'still.png')
+  writeFileSync(sheet, solidPng(64, 16, MAGENTA))
+  const uploads = () => readdirSync(join(libraryFolder, 'marker-textures'))
+  const tab = (library: Locator) => ({
+    texture: library.getByRole('combobox', { name: 'Texture for Thunder' }),
+    colour: library.getByLabel('Colour of the texture for Thunder'),
+    back: library.getByRole('button', { name: 'Back to default for Thunder' }),
+    preview: library.getByRole('img', { name: 'Thunder texture' }),
+    replace: library.getByRole('button', { name: 'Replace the texture for Thunder' }),
+  })
+  const start = async (app: ElectronApplication, dm: Page) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    await place({ ...fireball, damageType: 'thunder', label: '' })
+    const magenta = async (is: boolean) => {
+      for (const screen of screens) await expect.poll(async () => (await onBoth(ring(centre, RADIUS + 6)))[screen].filter((p) => near(p, MAGENTA)).length > 20, `the upload is drawn, ${screen}`).toBe(is)
+    }
+    const red = async () => {
+      const beside = [6, 12, 18].flatMap((d) => ring(centre, RADIUS + d))
+      for (const screen of screens) await expect.poll(async () => (await onBoth(beside))[screen].filter(isRed).length / beside.length, `flames, ${screen}`).toBeGreaterThan(0.6)
+    }
+    return { player, magenta, red }
+  }
+  try {
+    await withApp(async (app, dm) => {
+      await useLibrary(app, dm, libraryFolder)
+      const { magenta, red } = await start(app, dm)
+      const library = await openLibrary(dm, 'Textures')
+      const { texture, back, replace } = tab(library)
+      await pickFile(app, sheet)
+      await library.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
+      await library.getByRole('group', { name: 'New texture for Thunder' }).getByRole('button', { name: 'Save' }).click()
+      await magenta(true)
+
+      await texture.selectOption('Fire')
+      await red()
+      await expect(texture.locator('option:checked')).toHaveText('Fire')
+      await expect(texture.locator('option')).toHaveText(['Plain line', ...TEN, 'Your upload'])
+      await expect(replace).toBeVisible()
+      // A plain line is a default as well, but one the upload outlives.
+      await texture.selectOption('Plain line')
+      await expect(texture.locator('option:checked')).toHaveText('Plain line')
+      await expect(texture.locator('option')).toHaveText(['Plain line', ...TEN, 'Your upload'])
+      await expect(back).toBeEnabled()
+      await magenta(false)
+      await texture.selectOption('Fire')
+      await tab(library).colour.fill('#35c94a')
+      await expect(library.getByRole('button', { name: 'Original colour for Thunder' })).toBeEnabled()
+      expect(uploads()).toHaveLength(1)
+    }, userData)
+
+    await withApp(async (app, dm) => {
+      const { player, magenta } = await start(app, dm)
+      const library = await openLibrary(dm, 'Textures')
+      const { texture, colour, back, preview, replace } = tab(library)
+      await expect(texture.locator('option:checked')).toHaveText('Fire')
+      await expect(colour).toHaveValue('#35c94a')
+      const kept = texture.locator('option', { hasText: 'Your upload' })
+      await expect(kept).toBeEnabled()
+      await expect.poll(() => previewShare(preview, isGreen)).toBeGreaterThan(0.3)
+
+      // The row with a kept upload has the controls of any other, in the Theme's colours, side by side, also in a narrow drawer.
+      await expect(texture).toHaveCSS('background-color', await inputBackground(library))
+      const width = (await library.boundingBox())!.width
+      for (const w of [280, width]) {
+        await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
+        await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
+        await texture.scrollIntoViewIfNeeded()
+        if (shots) await library.screenshot({ path: `${shots}/kept-upload-${w}.png` })
+        expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+        const outer = (await library.boundingBox())!
+        const boxes = await Promise.all([preview, texture, colour, replace, back].map(async (l) => (await l.boundingBox())!))
+        boxes.forEach((box, i) => {
+          expect(box.width).toBeGreaterThan(18)
+          expect(box.height).toBeGreaterThan(15)
+          expect(box.x).toBeGreaterThanOrEqual(outer.x)
+          expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width)
+          for (const other of boxes.slice(i + 1)) expect(disjoint(box, other)).toBe(true)
+        })
+      }
+
+      await texture.selectOption('Your upload')
+      await magenta(true)
+      await expect(texture.locator('option:checked')).toHaveText('Your upload')
+      await expect(colour).toHaveCount(0)
+      await expect.poll(() => previewColour(preview)).toEqual(MAGENTA)
+      if (shots) {
+        await library.screenshot({ path: `${shots}/kept-upload-chosen.png` })
+        await player.screenshot({ path: `${shots}/kept-upload-player.png` })
+        await dm.screenshot({ path: `${shots}/kept-upload-dm.png` })
+      }
+
+      await texture.selectOption('Fire')
+      await back.click()
+      await expect(texture.locator('option')).toHaveText(['Plain line', ...TEN])
+      await expect(back).toBeDisabled()
+      await expect(library.getByRole('button', { name: 'Upload the texture for Thunder' })).toBeVisible()
+      await magenta(false)
+      expect(uploads()).toEqual([])
+    }, userData)
+  } finally {
+    for (const dir of [userData, folder, libraryFolder]) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a default put back stays when the DM opens an older Project with another choice, for damage types and a Spell, on both screens; a Library that never chose gets the Project\'s', () =>
+  withApp(async (app, dm) => {
+    const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
+    const sheet = join(folder, 'still.png')
+    writeFileSync(sheet, solidPng(64, 16, MAGENTA))
+    const { place, onBoth } = await arena(app, dm)
+    const others = { x: 840, y: 315 }
+    const spell = { name: 'Boom', shape: 'sphere' as const, size: 15, damageType: 'force' as const }
+    await dm.evaluate(
+      async ({ spell, png }) => {
+        const api = window.dndSplitter
+        await api.library({ type: 'setMarkerTexture', damageType: 'thunder', texture: { builtIn: 'fire', colour: '#35c94a' } })
+        await api.library({ type: 'createSpell', spell, texture: { png: new Uint8Array(png), frames: 1, layout: 'row' } })
+      },
+      { spell, png: [...solidPng(64, 16, MAGENTA)] },
+    )
+    await place({ ...fireball, damageType: 'thunder', label: '' })
+    await place({ ...fireball, origin: others, damageType: 'force', spellId: 'boom', label: '' })
+
+    /** What is beside the two markers, on both screens: thunder's green flames and the Spell's magenta, or plain lines. */
+    const shows = async (thunder: 'green' | 'plain', boom: 'magenta' | 'plain') => {
+      for (const screen of screens) {
+        const of = async (at: Point, is: (p: number[]) => boolean) => (await onBoth(ring(at, RADIUS + 6)))[screen].filter(is).length / 24
+        const map = (p: number[]) => apart(p, MAP) <= 25
+        await expect.poll(() => of(centre, thunder === 'green' ? isGreen : map), `thunder is ${thunder}, ${screen}`).toBeGreaterThan(thunder === 'green' ? 0.6 : 0.99)
+        await expect.poll(() => of(others, boom === 'magenta' ? (p) => near(p, MAGENTA) : map), `the Spell is ${boom}, ${screen}`).toBeGreaterThan(boom === 'magenta' ? 0.6 : 0.99)
+      }
+    }
+    await shows('green', 'magenta')
+
+    const project = join(folder, 'fight.dndsplit')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+    }, project)
+    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+    const older = join(folder, 'older.dndsplit')
+    copyFileSync(project, older)
+    let opened = 0
+    /** Opens the Project as it was then, from a copy, as an open one autosaves. */
+    const openOlder = async () => {
+      const copy = join(folder, `copy-${++opened}.dndsplit`)
+      copyFileSync(older, copy)
+      await pickFile(app, copy)
+      await dm.evaluate(() => window.dndSplitter.openProject())
+      await dm.getByRole('button', { name: /^Send/ }).click()
+    }
+
+    const library = await openLibrary(dm, 'Textures')
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+    const back = library.getByRole('button', { name: 'Back to default for Thunder' })
+    const edit = library.getByRole('form', { name: 'Edit Boom' })
+    const { choice, preview, save } = spellTexture(edit)
+    const editSpell = async () => {
+      // By way of another tab, so no Spell is selected yet.
+      await library.getByRole('tab', { name: 'Textures' }).click()
+      await library.getByRole('tab', { name: 'Spells' }).click()
+      await library.getByRole('list', { name: 'Spells' }).getByText('Boom', { exact: true }).click()
+      await library.getByRole('button', { name: 'Edit Boom' }).click()
+    }
+    /** Puts both back in the drawer, which shows what is drawn now, whoever chose it. */
+    const putBack = async () => {
+      await library.getByRole('tab', { name: 'Textures' }).click()
+      await back.click()
+      await expect(back).toBeDisabled()
+      await editSpell()
+      await expect(choice('Own')).toHaveAttribute('aria-pressed', 'true')
+      await choice('From damage type').click()
+      await save.click()
+      await expect(edit).toBeHidden()
+      await shows('plain', 'plain')
+    }
+    await putBack()
+    await openOlder()
+    await shows('plain', 'plain')
+
+    // A Library with the Spell, but which never had a choice.
+    await useLibrary(app, dm)
+    await dm.evaluate((spell) => window.dndSplitter.library({ type: 'createSpell', spell }), spell)
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await openOlder()
+    await shows('green', 'magenta')
+
+    // The Spell editor shows the Project's own, and an edit of something else leaves it so.
+    await editSpell()
+    await expect(choice('Own')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => previewColour(preview)).toEqual(MAGENTA)
+    if (shots) await library.screenshot({ path: `${shots}/project-only-spell.png` })
+    await edit.getByRole('textbox', { name: 'Duration' }).fill('1 minute')
+    await save.click()
+    await expect(edit).toBeHidden()
+    await shows('green', 'magenta')
+
+    // Put back there too, it sticks.
+    await putBack()
+    await openOlder()
+    await shows('plain', 'plain')
   }))
 
 test("an Effect Marker nobody coloured fills with its texture's picked colour, also as a plain line; a picked one keeps its own, on both screens", () =>

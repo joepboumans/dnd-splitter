@@ -44,7 +44,7 @@ import {
   playerCondition,
 } from '../conditions'
 import { isDamageType } from '../areaEffects'
-import type { MarkerTextureTarget, NewMarkerTexture, TargetedMarkerTexture } from '../markerTexture'
+import type { MarkerTextureTarget, MarkerTextureUpload, NewMarkerTexture, TargetedMarkerTexture } from '../markerTexture'
 import { SessionMarkerTextures } from './markerTextures'
 import { clampZoom, fitMapZoom, isTableScale, minTableZoom } from '../tableZoom'
 import { concentrationOf } from '../concentration'
@@ -776,6 +776,11 @@ export class Session {
   /** A Spell was deleted from the Library: markers already placed with it keep its Marker Texture. */
   forgetSpell(spellId: string) {
     this.markerTextures.forgetSpell(spellId)
+  }
+
+  /** The uploaded Marker Texture a damage type or Spell is drawn with, the Library's or the opened Project's; null without one. */
+  markerTextureUpload(target: MarkerTextureTarget): MarkerTextureUpload | null {
+    return this.markerTextures.upload(target)
   }
 
   /** An uploaded Marker Texture's PNG bytes, for renderers to load, or null if the Session has none by that id. */
