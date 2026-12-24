@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-22 71ad749
+status: verified: 2026-12-24 d7d143a
 title: Marker Texture
 entity: src/renderer/src/render/markerTextures.ts
 description: "The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded."
@@ -34,12 +34,12 @@ are (ADR-0032): in the Library, copied into a Project that uses them, the Librar
 - `markerBand`: the strip's geometry, `BAND_SQUARES` wide, a whole number of tiles around.
 - Growing in is separate and every marker does it: the Session gives a marker `placedAt` when it is placed, never saved
   or undone, and `drawMarkers` draws it at `growthOf` of its size (`grownMarker`).
-- The Animations switch: `animations` in `settings.json`, `dm:set-animations`; to the DM Screen in `app:status`, to the
-  Player Screen as the second value of `model:player`. Off makes no meshes.
+- The Animations switch: `animations` in `settings.json`, `dm:set-animations`; to the DM View in `app:status`, to the
+  Table View window as the second value of `model:player`. Off makes no meshes.
 
 Citations: `src/core/markerTexture.ts:14`, `:46`, `:67`, `:99`; `src/core/session/markerTextures.ts:24`;
-`src/core/session/index.ts:303`, `:307`, `:738`; `src/main/libraryStore.ts:76`, `:488`, `:496`, `:641`;
-`src/main/index.ts:535`, `:668`; `src/renderer/src/render/markerBand.ts:19`;
+`src/core/session/index.ts:316`, `:320`, `:766`; `src/main/libraryStore.ts:76`, `:488`, `:496`, `:641`;
+`src/main/index.ts:541`, `:678`; `src/renderer/src/render/markerBand.ts:19`;
 `src/renderer/src/render/markerTextures.ts:10`, `:12`, `:23`, `:104`, `:135`; `src/renderer/src/render/markers.ts:13`;
 `src/core/effectMarkers.ts:33`, `:43`.
 
@@ -63,8 +63,8 @@ Citations: `src/core/markerTexture.ts:14`, `:46`, `:67`, `:99`; `src/core/sessio
 
 | Surface | Role |
 |---|---|
-| DM Screen | sees them; uploads them in the Library's Textures tab and the Spell editor; turns Animations on or off in the Player Screen settings |
-| Player Screen | sees them live |
+| DM View | sees them; uploads them in the Library's Textures tab and the Spell editor; turns Animations on or off in the Table View settings |
+| Table View window | sees them live |
 
 ## See
 

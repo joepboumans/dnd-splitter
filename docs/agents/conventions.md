@@ -4,7 +4,7 @@ Rules every code change follows, beyond what lint and typecheck enforce.
 
 ## Keyboard shortcuts and mouse controls
 
-When you add or change a DM Screen shortcut or mouse control, update the help overlay's list next to the keyboard
+When you add or change a DM View shortcut or mouse control, update the help overlay's list next to the keyboard
 handler in the same change. Tool keys and hints come from `RAIL_GROUPS` and need no extra edit.
 
 ## Architecture diagrams

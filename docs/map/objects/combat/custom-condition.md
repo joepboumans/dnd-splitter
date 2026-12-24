@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-21 5c58031
+status: verified: 2026-12-24 d7d143a
 title: Custom Condition
 entity: src/core/conditions.ts
 description: "A condition the DM names once, reused in every Project and seen by players (ADR-0025)."
@@ -29,7 +29,7 @@ unique ignoring case.
 - Session: `customConditions()` builds the Project's copy from the chips; `forgetCustomCondition`.
 
 Citations: `src/core/conditions.ts:48`, `:59`; `src/core/libraryCustomConditions.ts:23`, `:51`, `:85`;
-`src/core/session/index.ts:617`, `:675`; `src/core/session/state.ts:291`.
+`src/core/session/index.ts:658`, `:716`; `src/core/session/state.ts:305`.
 
 ## Connected to
 
@@ -50,8 +50,8 @@ Citations: `src/core/conditions.ts:48`, `:59`; `src/core/libraryCustomConditions
 
 | Surface | Role |
 |---|---|
-| DM Screen | names, edits, applies them |
-| Player Screen | sees them on the Strip |
+| DM View | names, edits, applies them |
+| Table View window | sees them on the Strip |
 
 ## See
 

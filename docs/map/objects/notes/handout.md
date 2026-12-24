@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-21 2ef0fcd
+status: verified: 2026-12-24 d7d143a
 title: Handout
 entity: src/core/session/handouts.ts
 description: "A Note Pin's card shown to players through Send (#319)."
@@ -15,7 +15,7 @@ through Send.
 
 ## Why this shape
 
-Session cannot read files or render Markdown, so the DM Screen reads the Note, renders it and hands Session the
+Session cannot read files or render Markdown, so the DM View reads the Note, renders it and hands Session the
 content (`setHandoutContent`, unsaved and outside undo). Image bytes are kept by content id outside `PrepState`. On
 Send the current content is frozen into `SentState.handouts`, so players keep seeing what was Sent even if the Note
 changes; the Note's path and Show HP and AC never reach players.
@@ -29,14 +29,14 @@ changes; the Note's path and Show HP and AC never reach players.
 - Drawn: `src/renderer/src/player/handouts.ts`, `src/renderer/src/render/handoutCard.ts`, `src/renderer/src/render/handoutHtml.ts`; content made in
   `src/renderer/src/dm/HandoutOutline.tsx` and `handoutContent.ts`.
 
-Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`; `src/core/session/state.ts:238`, `:245`;
-`src/core/types.ts:143`, `:891`; `src/renderer/src/dm/HandoutOutline.tsx:46`.
+Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`; `src/core/session/state.ts:252`, `:259`;
+`src/core/types.ts:154`, `:961`; `src/renderer/src/dm/HandoutOutline.tsx:46`.
 
 ## Connected to
 
 - **owns:** its rendered content and images.
 - **owned-by:** [Note Pin](note-pin.md).
-- **joins:** [Note](note.md), [Unsent Changes](../screens/unsent-changes.md) (`handouts`), [Player Screen](../screens/player-screen.md).
+- **joins:** [Note](note.md), [Unsent Changes](../screens/unsent-changes.md) (`handouts`), [Table View window](../screens/table-view-window.md).
 - **looks-like-but-is-not:** a Note window, which is DM-only.
 
 ## If you change this
@@ -49,8 +49,8 @@ Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`;
 
 | Surface | Role |
 |---|---|
-| DM Screen | shows, moves, sizes Handouts |
-| Player Screen | sees them as last Sent |
+| DM View | shows, moves, sizes Handouts |
+| Table View window | sees them as last Sent |
 
 ## See
 

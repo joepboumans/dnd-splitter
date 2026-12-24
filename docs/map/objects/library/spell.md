@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-24 46850c7
+status: verified: 2026-12-24 d7d143a
 title: Spell
 entity: src/core/spells.ts
 description: "A Spell in the Library: search, custom, import and export (ADR-0022, 0028)."
@@ -47,7 +47,7 @@ Citations: `src/core/library.ts:88`, `:957`, `:993`, `:1051`, `:1061`; `src/core
 
 | Surface | Role |
 |---|---|
-| DM Screen | Spell search, Spells tab, Spell editor |
+| DM View | Spell search, Spells tab, Spell editor |
 
 ## See
 

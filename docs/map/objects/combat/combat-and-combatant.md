@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-21 5c58031
+status: verified: 2026-12-24 d7d143a
 title: Combat and Combatant
 entity: src/core/combat.ts
 description: "The fight, its Rounds and turn order of monsters, PCs and the Lair (ADR-0004, 0013)."
@@ -11,7 +11,7 @@ description: "The fight, its Rounds and turn order of monsters, PCs and the Lair
 # Combat and Combatant
 
 The fight in progress (`Combat`): its Round, whose turn it is, and the Combatants in turn order. A Combatant is a
-monster (with a Token), a PC (a name only) or the one Lair.
+monster (with a Token), a PC (without one) or the one Lair.
 
 ## Why this shape
 
@@ -30,8 +30,8 @@ applies the Commands. PCs carry no HP: players track their own.
 - Commands in `applyCombat`: `startCombat` (built by the Start combat screen, `src/core/combatSetup.ts`), `endCombat`,
   `addToCombat`, `removeCombatant`, initiative and order, turns, PCs, reactions, legendary and lair use.
 
-Citations: `src/core/combat.ts:38`, `:64`, `:86`, `:95`, `:187`, `:245`, `:259`; `src/core/session/state.ts:110`, `:171`;
-`src/core/session/combat.ts:90`, `:427`, `:448`; `src/core/combatSetup.ts:316`; `src/core/session/index.ts:176`, `:183`.
+Citations: `src/core/combat.ts:38`, `:64`, `:86`, `:95`, `:187`, `:245`, `:259`; `src/core/session/state.ts:119`, `:184`;
+`src/core/session/combat.ts:97`, `:472`, `:493`; `src/core/combatSetup.ts:316`; `src/core/session/index.ts:188`, `:195`.
 
 ## Connected to
 
@@ -51,8 +51,8 @@ Citations: `src/core/combat.ts:38`, `:64`, `:86`, `:95`, `:187`, `:245`, `:259`;
 
 | Surface | Role |
 |---|---|
-| DM Screen | Start combat screen, Combat Tracker, Turn box |
-| Player Screen | Turn Order Strip |
+| DM View | Start combat screen, Combat Tracker, Turn box |
+| Table View window | Turn Order Strip |
 
 ## See
 

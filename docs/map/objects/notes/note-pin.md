@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-21 2ef0fcd
+status: verified: 2026-12-24 d7d143a
 title: Note Pin
 entity: src/core/session/index.ts
 description: "A Note pinned to a spot on the Map; DM-only unless shown as a Handout (#317)."
@@ -26,8 +26,8 @@ shows as missing.
 - `inTrash`, `pinMissing`, `noteName`, `pinLabel` (`src/core/notePins.ts`).
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
-Citations: `src/core/types.ts:885`; `src/core/session/state.ts:155`, `:157`; `src/core/session/index.ts:120`, `:468`, `:805`,
-`:811`, `:818`, `:823`; `src/core/notePins.ts:2`, `:5`, `:11`.
+Citations: `src/core/types.ts:955`; `src/core/session/state.ts:168`, `:170`; `src/core/session/index.ts:130`, `:493`, `:869`,
+`:875`, `:882`, `:887`; `src/core/notePins.ts:2`, `:5`, `:11`.
 
 ## Connected to
 
@@ -46,7 +46,7 @@ Citations: `src/core/types.ts:885`; `src/core/session/state.ts:155`, `:157`; `sr
 
 | Surface | Role |
 |---|---|
-| DM Screen | drops Notes on the Map, opens them from pins |
+| DM View | drops Notes on the Map, opens them from pins |
 
 ## See
 

@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-21 10b2a53
+status: verified: 2026-12-24 d7d143a
 title: Clearing
 entity: src/core/clearings.ts
 description: "Fog the DM cleared by hand, alongside Areas (ADR-0030)."
@@ -26,8 +26,8 @@ earlier strokes. Each stroke is checked on the way in (`validStroke`).
 - Commands: `addClearingStroke`, `fogEverything` (throws when there is nothing to fog).
 - Checks: `pointInClearings` (Pings), `circleOverlapsClearings` (Token visibility).
 
-Citations: `src/core/types.ts:46`; `src/core/clearings.ts:6`, `:45`, `:59`; `src/core/session/areas.ts:75`, `:78`;
-`src/core/session/state.ts:140`; `src/core/ping.ts:13`; `src/core/session/index.ts:1714`.
+Citations: `src/core/types.ts:50`; `src/core/clearings.ts:6`, `:45`, `:59`; `src/core/session/areas.ts:75`, `:78`;
+`src/core/session/state.ts:153`; `src/core/ping.ts:13`; `src/core/session/index.ts:1799`.
 
 ## Connected to
 
@@ -47,8 +47,8 @@ Citations: `src/core/types.ts:46`; `src/core/clearings.ts:6`, `:45`, `:59`; `src
 
 | Surface | Role |
 |---|---|
-| DM Screen | Fog tool: brush, rectangle, circle; Fog everything |
-| Player Screen | sees cleared ground after Send |
+| DM View | Fog tool: brush, rectangle, circle; Fog everything |
+| Table View window | sees cleared ground after Send |
 
 ## See
 

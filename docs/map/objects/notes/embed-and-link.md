@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-23 8df2b76
+status: verified: 2026-12-24 d7d143a
 title: Embed and Link
 entity: src/core/noteLinks.ts
 description: "Wikilinks, Markdown links, embeds, Link previews and Library references in a Note."
@@ -47,7 +47,7 @@ Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:100`, `:129`; `src/core/no
 
 | Surface | Role |
 |---|---|
-| DM Screen | Note view, Link previews, completion |
+| DM View | Note view, Link previews, completion |
 | Obsidian | the same syntax |
 
 ## See

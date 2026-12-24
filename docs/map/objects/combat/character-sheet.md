@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 46850c7
+status: verified: 2026-12-24 d7d143a
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -69,7 +69,7 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 
 Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
 `src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:160`;
-`src/core/session/combat.ts:279`, `:285`, `:290`, `:295`, `:300`, `:757`; `src/core/session/index.ts:600`; `src/main/characterSheetFiles.ts:14`, `:36`,
+`src/core/session/combat.ts:279`, `:285`, `:290`, `:295`, `:300`, `:757`; `src/core/session/index.ts:601`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
 `src/main/index.ts:381`, `:1009`; `src/renderer/src/dm/App.tsx:507`; `src/renderer/src/dm/DetailWindow.tsx:53`, `:191`;
 `src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
@@ -120,9 +120,9 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
 
 | Surface | Role |
 |---|---|
-| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and ticks prepared spells there; the Combat options are in the Turn box too, on the PC's turn, and the DM spends Charges in both; rests one PC in the Detail window, all in the Combat Tracker outside Combat |
+| DM View | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and ticks prepared spells there; the Combat options are in the Turn box too, on the PC's turn, and the DM spends Charges in both; rests one PC in the Detail window, all in the Combat Tracker outside Combat |
 | main process | asks for the PDF, reads it, checks whether it changed |
-| Player Screen | none |
+| Table View window | none |
 | outside: the player's PDF | its field names, corrected against one v13 sheet (#255, #268) |
 
 ## See

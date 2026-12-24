@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-21 fe485e2
+status: verified: 2026-12-24 d7d143a
 title: Condition Icon
 entity: src/main/libraryStore.ts
 description: "The picture drawn for a Condition; uploads kept with the Library (ADR-0032)."
@@ -28,8 +28,8 @@ one, this computer's Library wins (`iconOf`). Unused images are deleted from the
 - Session: `libraryIcons`, `projectIcons`, `iconOf`, `setConditionIcon`, `useLibraryConditionIcons`; saved as
   `fiveEIcons` plus files in the Project.
 
-Citations: `src/core/conditions.ts:31`, `:96`, `:99`, `:104`, `:109`; `src/main/libraryStore.ts:65`, `:438`, `:448`;
-`src/core/session/index.ts:288`, `:655`, `:666`, `:708`; `src/core/session/state.ts:293`.
+Citations: `src/core/conditions.ts:31`, `:96`, `:99`, `:104`, `:109`; `src/main/libraryStore.ts:70`, `:456`, `:466`;
+`src/core/session/index.ts:305`, `:696`, `:707`, `:749`; `src/core/session/state.ts:307`.
 
 ## Connected to
 
@@ -48,8 +48,8 @@ Citations: `src/core/conditions.ts:31`, `:96`, `:99`, `:104`, `:109`; `src/main/
 
 | Surface | Role |
 |---|---|
-| DM Screen | uploads, crops, previews |
-| Player Screen | draws them |
+| DM View | uploads, crops, previews |
+| Table View window | draws them |
 
 ## See
 

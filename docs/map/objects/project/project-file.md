@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-23 bcde957
+status: verified: 2026-12-24 d7d143a
 title: Project file
 entity: src/core/projectFile.ts
 description: "The self-contained .dndsplit format and its versions (ADR-0005)."
@@ -25,13 +25,13 @@ file from a newer app is refused instead of misread.
   `marker-textures/`.
 - `writeProjectFile` / `readProjectFile`; Session's `save()` keeps only images still in use.
 
-Citations: `src/core/projectFile.ts:7`, `:19`, `:222`, `:228`, `:261`, `:282`, `:292`; `src/core/session/index.ts:514`, `:580`.
+Citations: `src/core/projectFile.ts:7`, `:19`, `:223`, `:229`, `:262`, `:283`, `:293`; `src/core/session/index.ts:519`, `:586`.
 
 ## Connected to
 
 - **owns:** nothing; it is the saved form of [Project](project.md).
 - **owned-by:** [Session](session.md) (`save` / `load`, the only importer of this file).
-- **joins:** `src/main/index.ts` reads and writes it (`:99`, `:461`, `:1025`); `src/main/projectStore.ts` autosaves.
+- **joins:** `src/main/index.ts` reads and writes it (`:102`, `:464`, `:1090`); `src/main/projectStore.ts` autosaves.
 - **looks-like-but-is-not:** the Library folder ([Library](../library/library.md)), which has its own schema.
 
 ## If you change this

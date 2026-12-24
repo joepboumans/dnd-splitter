@@ -1,6 +1,6 @@
 # DnD Splitter: agent entry
 
-An Electron app that splits a D&D battle map into a DM Screen and a Player Screen. This file only routes; the
+An Electron app that splits a D&D battle map into a DM View and a Table View. This file only routes; the
 content lives in the files it points at, with two deliberate exceptions below.
 
 - When a workflow skill finishes, say which step of `CONTEXT.md` that was, whether its check passed, and the next

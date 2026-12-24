@@ -28,9 +28,9 @@ So every UI test asserts the **looks** of what it changes, as well as its behavi
      not the browser's default white.
    - **Place**: inside the window; after, below or beside what it should follow; in the right order.
    - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
-   - **Every host**: a thing shown in two places (Notes drawer and Note window, DM Screen and Player Screen) is checked
-     in both.
-   - **Canvas**: the Map and Player Screen are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
+   - **Every host**: a thing shown in two places (Notes drawer and Note window, DM View and Table View window) is
+     checked in both.
+   - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
 4. **Screenshot.** Save one with `E2E_SHOTS` and open the PNG yourself.
 
 Done when every visible change has a looks assertion that goes red when it breaks, and you have looked at its
@@ -46,10 +46,10 @@ images.
 These fail now and then with no change behind it. When one fails, run that spec alone: a pass there means the flake.
 Any other failure is real.
 
-- `tableView.spec.ts`: "the DM can show and hide the Player Screen…"
+- `tableView.spec.ts`: "the DM can show and hide the Table View window…"
 - `notePins.spec.ts`: dragging tree items onto the Map, about 1 run in 5
 - `fogEdge.spec.ts`: one failure seen at line 193
-- `fogEdge.spec.ts`: "Curling mist moves on the Player Screen…", on a hidden Windows desktop, about 2 runs in 5
+- `fogEdge.spec.ts`: "Curling mist moves on the Table View window…", on a hidden Windows desktop, about 2 runs in 5
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", under the load of a parallel run
-- `arrowKeys.spec.ts`: "in the Player Viewport tool the arrow keys nudge…", under the load of a parallel run
+- `arrowKeys.spec.ts`: "in the Table View tool the arrow keys nudge…", under the load of a parallel run
 - `ruler.spec.ts`: "reads on a light Map…" runs past its 60 s under the load of a parallel run on Windows (13 s alone)

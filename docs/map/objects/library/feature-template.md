@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-21 fe485e2
+status: verified: 2026-12-24 d7d143a
 title: Feature Template
 entity: src/core/featureTemplates.ts
 description: "A reusable Feature whose numbers scale to the Stat Block (ADR-0019)."
@@ -27,7 +27,7 @@ Stat Block without scores or a readable challenge cannot scale (`canScale`).
 - Placeholders: `src/core/templatePlaceholders.ts`; picker: `src/core/featurePicker.ts`.
 
 Citations: `src/core/featureTemplates.ts:11`, `:27`, `:35`, `:163`, `:214`, `:220`; `src/core/libraryFeatureTemplates.ts:11`,
-`:26`, `:44`, `:85`; `src/main/libraryStore.ts:328`.
+`:26`, `:44`, `:85`; `src/main/libraryStore.ts:348`.
 
 ## Connected to
 
@@ -46,7 +46,7 @@ Citations: `src/core/featureTemplates.ts:11`, `:27`, `:35`, `:163`, `:214`, `:22
 
 | Surface | Role |
 |---|---|
-| DM Screen | Feature Templates, Feature picker in the Stat Block editor |
+| DM View | Feature Templates, Feature picker in the Stat Block editor |
 
 ## See
 

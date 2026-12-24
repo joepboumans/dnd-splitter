@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-21 5c58031
+status: verified: 2026-12-24 d7d143a
 title: Lair Actions
 entity: src/core/session/combat.ts
 description: "What the Lair can do on its turn: from Stat Blocks, Library lists and the Project (ADR-0031)."
@@ -28,8 +28,8 @@ something to list, unless the DM left it out (`lairOut`), and leaves when nothin
   `removeLairAction`, `setLairUsed`.
 - Import cycle: `library.ts` and `libraryLairActions.ts` import each other.
 
-Citations: `src/core/combat.ts:78`, `:86`; `src/core/session/state.ts:118`, `:174`; `src/core/libraryLairActions.ts:7`, `:10`,
-`:33`, `:98`; `src/core/library.ts:9`; `src/core/session/combat.ts:320`, `:327`, `:504`, `:523`, `:530`.
+Citations: `src/core/combat.ts:78`, `:86`; `src/core/session/state.ts:131`, `:187`; `src/core/libraryLairActions.ts:7`, `:10`,
+`:33`, `:98`; `src/core/library.ts:10`; `src/core/session/combat.ts:351`, `:358`, `:549`, `:568`, `:575`.
 
 ## Connected to
 
@@ -50,7 +50,7 @@ Citations: `src/core/combat.ts:78`, `:86`; `src/core/session/state.ts:118`, `:17
 
 | Surface | Role |
 |---|---|
-| DM Screen | Library drawer tab, the Lair's turn |
+| DM View | Library drawer tab, the Lair's turn |
 
 ## See
 

@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 46850c7
+status: verified: 2026-12-24 d7d143a
 title: Combat Tracker and Turn Order Strip
 entity: src/core/session/combatViews.ts
 description: "The views built from combat state for each screen (ADR-0014, 0015, 0027)."
@@ -48,8 +48,8 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 
 | Surface | Role |
 |---|---|
-| DM Screen | Combat Tracker, Turn box, Detail window |
-| Player Screen | Turn Order Strip |
+| DM View | Combat Tracker, Turn box, Detail window |
+| Table View window | Turn Order Strip |
 
 ## See
 

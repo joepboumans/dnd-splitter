@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-21 10b2a53
+status: verified: 2026-12-24 d7d143a
 title: Area
 entity: src/core/session/areas.ts
 description: "A predefined region the DM reveals or hides; Shape and Inverse Area (ADR-0002)."
@@ -28,8 +28,8 @@ An Inverse Area covers the Map outside its Shapes; where it reaches past the Map
   `moveShapeCorner`, `removeShape`. Reveal: `setRevealed` in Session (`undo: 'none'`).
 - A Token is visible to players when it is clear of Fog in a revealed Area or a Clearing (`tokenVisibleToPlayers`).
 
-Citations: `src/core/session/state.ts:8`, `:15`, `:205`; `src/core/session/areas.ts:28`, `:39`, `:61`;
-`src/core/session/index.ts:147`, `:1075`, `:1711`; `src/core/tokens.ts:51`.
+Citations: `src/core/session/state.ts:12`, `:19`, `:218`; `src/core/session/areas.ts:28`, `:39`, `:61`;
+`src/core/session/index.ts:157`, `:1155`, `:1796`; `src/core/tokens.ts:51`.
 
 ## Connected to
 
@@ -49,8 +49,8 @@ Citations: `src/core/session/state.ts:8`, `:15`, `:205`; `src/core/session/areas
 
 | Surface | Role |
 |---|---|
-| DM Screen | draws Areas, reveals and hides them |
-| Player Screen | Fog over hidden Areas |
+| DM View | draws Areas, reveals and hides them |
+| Table View window | Fog over hidden Areas |
 
 ## See
 

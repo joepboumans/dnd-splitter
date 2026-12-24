@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 46850c7
+status: verified: 2026-12-24 d7d143a
 title: Spell area
 entity: src/core/areaEffects.ts
 description: "The area a Spell or Stat Block feature covers, read from its text, ready to place."
@@ -35,7 +35,7 @@ marks its caster, a Token or a PC, [Concentrating](../combat/concentration.md).
 - Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
 
 Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:92`, `:119`, `:134`, `:184`, `:201`, `:210`, `:227`, `:265`,
-`:314`; `src/core/session/index.ts:318`, `:540`, `:1124`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:38`.
+`:314`; `src/core/session/index.ts:318`, `:541`, `:1125`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:38`.
 
 ## Connected to
 
@@ -57,7 +57,7 @@ Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:92`, `:119`, `:134`, `:
 
 | Surface | Role |
 |---|---|
-| DM Screen | "place" buttons on Stat Blocks and a PC's Combat options, Spell search |
+| DM View | "place" buttons on Stat Blocks and a PC's Combat options, Spell search |
 
 ## See
 

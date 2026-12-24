@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 46850c7
+status: verified: 2026-12-24 d7d143a
 title: Concentration
 entity: src/core/concentration.ts
 description: "A Combatant holding a concentration spell: save DCs and the markers it cast."
@@ -54,8 +54,8 @@ Citations: `src/core/concentration.ts:8`, `:20`, `:25`; `src/core/sheetConcentra
 
 | Surface | Role |
 |---|---|
-| DM Screen | marks, notices, ring on the Token |
-| Player Screen | ring on the Token |
+| DM View | marks, notices, ring on the Token |
+| Table View window | ring on the Token |
 
 ## See
 

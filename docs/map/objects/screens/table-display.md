@@ -1,0 +1,53 @@
+---
+type: object
+cluster: screens
+universe: live
+status: verified: 2026-12-24 d7d143a
+title: Table Display
+entity: src/main/displays.ts
+description: "Which monitor shows the Table View window, Table View Mode and Identify."
+---
+
+# Table Display
+
+The monitor the Table View window fills, and the Table View Mode: Hidden, Windowed or Fullscreen. Decided in main.
+
+## Why this shape
+
+The DM's saved choice wins if that display is still connected; else the only extra display; else ask; else a
+normal window. Table Scale needs the panel's real pixels, so Electron's scaled size is multiplied back by
+`scaleFactor`, and a DM-typed resolution overrides the detected one.
+
+## Shape
+
+- `decideTableDisplay` → `use` / `ask` / `window`; `physicalResolution`; `tableScaleResolution`.
+- Mode is main's `tableViewWindowShown` plus whether a display was picked (Fullscreen) or not (Windowed).
+- Identify: `identifyDisplays` (`src/main/identify.ts`) numbers each screen.
+- Choice saved in settings as `playerDisplayId` (a stored key, so it keeps its old name), never in a Project.
+
+Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:77`, `:248`, `:328`, `:1117`.
+
+## Connected to
+
+- **owns:** the Table View window's place.
+- **owned-by:** main.
+- **joins:** [Table View rectangle and Table Zoom](table-view-rectangle-and-table-zoom.md) through the display's size; `DisplaySettings` in Session.
+- **looks-like-but-is-not:** `DisplaySettings` (diagonal and resolution for Table Scale), which Session stores.
+
+## If you change this
+
+- **Hits:** `src/main/displays.test.ts`, the display picker in the DM View, `e2e/tableView.spec.ts`.
+- **Does not hit:** core rules. It does reach the saved Project: a new resolution dispatches `setDisplay`, and
+  `SavedState.display` is saved (`src/main/index.ts:316`).
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM | picks a display, Identify |
+| settings.json | keeps the choice |
+
+## See
+
+- Source: [`src/main/displays.ts`](../../../../src/main/displays.ts)
+- As built: [ADR-0007](../../../adr/0007-native-linux-runs-on-xwayland.md) (Linux displays)

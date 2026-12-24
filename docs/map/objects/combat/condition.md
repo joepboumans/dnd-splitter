@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-21 5c58031
+status: verified: 2026-12-24 d7d143a
 title: Condition
 entity: src/core/conditions.ts
 description: "A 5e condition, Custom Condition or DM-only tag on a Combatant, with an optional duration."
@@ -25,7 +25,7 @@ see is decided in one place, `playerCondition`: 5e and Custom Conditions show on
 - Commands: `addCondition`, `removeCondition`, `setConditionDuration`; ended ones go to `endedConditions`.
 - Icons: see [Condition Icon](../library/condition-icon.md).
 
-Citations: `src/core/conditions.ts:7`, `:67`, `:73`, `:86`; `src/core/combat.ts:187`; `src/core/session/combat.ts:204`, `:575`.
+Citations: `src/core/conditions.ts:7`, `:67`, `:73`, `:86`; `src/core/combat.ts:187`; `src/core/session/combat.ts:211`, `:620`.
 
 ## Connected to
 
@@ -45,8 +45,8 @@ Citations: `src/core/conditions.ts:7`, `:67`, `:73`, `:86`; `src/core/combat.ts:
 
 | Surface | Role |
 |---|---|
-| DM Screen | Conditions box, tracker chips |
-| Player Screen | Strip and Token marks (not tags) |
+| DM View | Conditions box, tracker chips |
+| Table View window | Strip and Token marks (not tags) |
 
 ## See
 
