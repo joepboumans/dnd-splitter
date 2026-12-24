@@ -5,7 +5,8 @@ import { areaEffectOfSpell, spellCatalogue } from '../../../core/areaEffects'
 import type { SheetSpell } from '../../../core/characterSheet'
 import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
 import { matchingSpell } from '../../../core/sheetSpellMatch'
-import { BLANK, ChargesLines, levelLabel, ordinal } from './characterSheetParts'
+import { OptionChargesList, type OnSpend } from './Charges'
+import { BLANK, levelLabel, ordinal } from './characterSheetParts'
 import { LibrarySpellsContext, PlaceSheetSpellContext } from './placeEffect'
 import { PlaceButton } from './StatBlockView'
 
@@ -21,7 +22,7 @@ function placeOf(spells: SpellOption[], i: number): string {
 }
 
 /** `open` is the open spell's place in this part, see {@link placeOf}. */
-export function CombatSpells({ pcId, levels, open, onToggle }: { pcId: string; levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void }) {
+export function CombatSpells({ pcId, levels, open, onToggle, onSpend }: { pcId: string; levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void; onSpend: OnSpend }) {
   const detailsId = useId()
   const librarySpells = useContext(LibrarySpellsContext)
   const catalogue = useMemo(() => spellCatalogue(librarySpells), [librarySpells])
@@ -43,7 +44,7 @@ export function CombatSpells({ pcId, levels, open, onToggle }: { pcId: string; l
                 <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(placeOf(spells, i))} />
                 {placeButton(spell)}
               </span>
-              <ChargesLines charges={spell.charges} />
+              <OptionChargesList charges={spell.charges} onSpend={onSpend} />
             </li>
           ))}
         </ul>

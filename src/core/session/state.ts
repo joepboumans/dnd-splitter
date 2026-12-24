@@ -121,7 +121,7 @@ export interface Pc {
   colour?: string
   /** Its imported Character Sheet (#277), for the DM only. */
   sheet?: CharacterSheet
-  /** What the DM tracks on that sheet (#413), for the DM only; unset when there is nothing. */
+  /** What the DM tracks on that sheet (#413), for the DM only; unset when that is nothing. */
   tracking?: SheetTracking
 }
 

@@ -60,7 +60,7 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
         {turn.pc?.sheet && (
           // A spell opening here moves the lines below, so a line's full text closes first.
           <div className="turn-options" onClick={() => setPopover(null)}>
-            <CombatOptionsView pcId={turn.pc.id} pcName={turn.pc.name} sheet={turn.pc.sheet} tracking={turn.pc.tracking} label={`Combat options on ${turn.pc.name}’s turn`} />
+            <CombatOptionsView pcId={turn.pc.id} pcName={turn.pc.name} sheet={turn.pc.sheet} tracking={turn.pc.tracking} dispatch={dispatch} label={`Combat options on ${turn.pc.name}’s turn`} />
           </div>
         )}
         {turn.sections.map((section) => {
