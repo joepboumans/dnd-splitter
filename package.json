@@ -15,8 +15,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "electron-vite build && sh scripts/playwright.sh test",
-    "test:e2e:hidden": "electron-vite build && E2E_HIDDEN=1 xvfb-run -a -s \"-screen 0 1920x1080x24\" sh scripts/with-window-manager.sh sh scripts/playwright.sh test",
-    "test:e2e:parallel": "sh scripts/e2e-parallel.sh",
+    "test:e2e:hidden": "node scripts/e2e-hidden.mjs",
+    "test:e2e:parallel": "node scripts/e2e-parallel.mjs",
     "arch:module": "node scripts/arch/module.mjs",
     "dist:linux": "electron-vite build && electron-builder --linux AppImage --publish never",
     "dist:win": "electron-vite build && electron-builder --win nsis --publish never"
