@@ -2,10 +2,10 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 207789c
+status: verified: 2026-12-24 57208e5
 title: Character Sheet
 entity: src/core/characterSheet.ts
-description: "A PC's stats, features and spells, imported from an MPMB PDF for the DM to read (#277)."
+description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
 ---
 
 # Character Sheet
@@ -22,8 +22,13 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 
 ## Shape
 
-- `CharacterSheet`: `data` (header, abilities, skills, attacks, features, feats, limited features, spells), `sheetVersion`,
-  `unreadFields`, `pdfPath`, `importedAt`. `null` in it means blank or unread.
+- `CharacterSheet`: `data` (header, abilities, skills, attacks, features, feats, limited features, action lines, spells), `sheetVersion`,
+  `unreadFields`, `pdfPath`, `importedAt`. `null` in it means blank or unread, but
+  `data.actions` is null only on a sheet imported before the app read action lines (#435).
+- `combatOptions`: the Combat options, worked out from the sheet each time and never stored: slots, then `parts`. A
+  limited-use feature goes with the action lines of its name, else of the same `sources`, else under Other features
+  (`linesOf`). `importedBefore` asks the DM for a Re-import.
+- `readActions`, `readSources`: the action lines, and what a tooltip says a row "was gained from".
 - Command `importCharacterSheet` (`pcId`, or null for a new PC named by `characterName`): replaces the sheet, one undo step.
   A PC made this way joins a running [Combat](combat-and-combatant.md), as Add PC does (`addPc`), and App puts the cursor
   in its initiative box.
@@ -34,10 +39,10 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:124`, `:127`, `:132`, `:140`; `src/core/types.ts:155`;
+Citations: `src/core/characterSheet.ts:142`, `:145`, `:150`, `:158`; `src/core/combatOptions.ts:38`, `:71`; `src/core/types.ts:155`;
 `src/core/session/combat.ts:274`, `:713`; `src/core/session/index.ts:593`; `src/main/characterSheetFiles.ts:14`, `:36`,
-`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`; `src/main/characterSheetSpells.ts:46`, `:78`;
-`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:497`; `src/renderer/src/dm/DetailWindow.tsx:187`.
+`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:46`, `:78`;
+`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:497`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
 
 ## Connected to
 
@@ -51,6 +56,8 @@ Citations: `src/core/characterSheet.ts:124`, `:127`, `:132`, `:140`; `src/core/t
 - **Hits, what a sheet holds:** `storedCharacterSheet` (a new field must be read there or loading drops it),
   `FORMAT_VERSION` and `MIGRATIONS` in `src/core/projectFile.ts`, `src/main/characterSheetReader.ts`,
   `characterSheetSpells.ts` and `pdfFields.ts`, `src/renderer/src/dm/CharacterSheetView.tsx` and `styles.css`.
+- **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
+  (which draws them first in the Detail window), `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
 - **Hits, how it is imported:** `importCharacterSheet` in `src/core/types.ts` (with `MAIN_ONLY_COMMANDS`),
   `COMMAND_TRAITS` and `load` in `src/core/session/index.ts`, `Pc` in `src/core/session/state.ts`,
   `src/core/session/combat.ts`, `src/main/characterSheetFiles.ts`, `registerCharacterSheetIpc` in `src/main/index.ts`,
@@ -58,6 +65,7 @@ Citations: `src/core/characterSheet.ts:124`, `:127`, `:132`, `:140`; `src/core/t
 - **Hits, where the DM does it:** `PcCharacterSheet` in `src/renderer/src/dm/DetailWindow.tsx`, `PcFromSheet` in
   `CombatTracker.tsx`, `importSheet` and the help overlay's list in `App.tsx`, `README.md`.
 - **Hits, tests:** `src/main/characterSheetFixtures.ts`, `src/core/characterSheetSession.test.ts`,
+  `src/core/combatOptions.test.ts`,
   `src/main/characterSheetReader.test.ts`, `src/main/characterSheetFiles.test.ts`, `e2e/characterSheet.spec.ts`; a change
   to `PcView.sheet` also hits `combatTrackerRules.test.ts` and `trackerGroups.test.ts`.
 - **Does not hit:** what players see (a PC on the Turn Order Strip is still a name and a colour), the turn order's rules, or
@@ -67,7 +75,7 @@ Citations: `src/core/characterSheet.ts:124`, `:127`, `:132`, `:140`; `src/core/t
 
 | Surface | Role |
 |---|---|
-| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window |
+| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first |
 | main process | asks for the PDF, reads it, checks whether it changed |
 | Player Screen | none |
 | outside: the player's PDF | its field names, corrected against one v13 sheet (#255, #268) |
@@ -75,4 +83,5 @@ Citations: `src/core/characterSheet.ts:124`, `:127`, `:132`, `:140`; `src/core/t
 ## See
 
 - Source: [`src/core/characterSheet.ts`](../../../../src/core/characterSheet.ts)
-- Spec: #277, decided in #263.
+- Source: [`src/core/combatOptions.ts`](../../../../src/core/combatOptions.ts)
+- Spec: #277, decided in #263; the Combat options in #413.

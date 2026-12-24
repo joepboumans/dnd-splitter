@@ -91,9 +91,12 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    **Put on** or Enter. Choosing one already on takes it off; choosing Concentrating again replaces its mark.
 10. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
     sheet…** in its detail window, or press **PC from sheet…** under Add PC to make a PC from the PDF. The detail window
-    then shows the PC's Character Sheet: stats, saves, skills, attacks, features and spells. The Project keeps this
+    then shows the PC's Combat options first, in and out of Combat: its spell slots, actions, bonus actions, reactions
+    and other limited-use features, each with its uses and when they come back. Below them is the rest of its Character
+    Sheet: stats, saves, skills, attacks, features and spells. The Project keeps this
     copy, so it works without the PDF. When the PDF changed since, the window says so; **Re-import** reads it again.
     A PDF on another computer is not checked for changes: the window says that too, and Re-import asks for the file.
+    A sheet imported before the app read actions says that a Re-import fills them in.
     A PC made from a sheet during Combat joins it, with the cursor in its initiative box.
     Players never see it.
 
