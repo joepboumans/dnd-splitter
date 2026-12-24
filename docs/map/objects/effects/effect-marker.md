@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 46850c7
+status: verified: 2026-12-24 b0d92d8
 title: Effect Marker
 entity: src/core/session/markers.ts
 description: "A spell or effect shape on the Map, live on the Table View window (ADR-0008)."
@@ -29,7 +29,7 @@ Origin dot, with mist from a shader shared by every placer, fixed to the Map and
   `hiddenFromPlayers`, `expiry` (ends at a turn in Combat, ADR-0013), `casterTokenId` or `casterPcId` (for Concentration;
   `Session.load` drops a PC that is no id, and players never get either),
   `spellId` and `damageType` (for its [Marker Texture](marker-texture.md); `Session.load` drops a `damageType` that
-  is none).
+  is none). While `colour` is exactly the default, the texture's picked colour shows in its place (`shownColour`).
 - Commands in `applyMarkers`: `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` (on any Map),
   `showInProgressEffectMarker` (`undo: 'none'`; main sends only the player model for it).
 - Origins snap to half Squares (`snapToHalfSquare`); outline from `effectOutline`.

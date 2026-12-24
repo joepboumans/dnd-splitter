@@ -69,7 +69,9 @@ it.
    To change the outlines, open the Library's **Textures** tab. Each damage type can have any of the ten built-in ones,
    Darkness and Smoke included, or a plain line where that is its default. Its colour field repaints it, for green or blue
    fire: dark parts stay dark and the brightest stay white, and **Original** brings its own colours back. The preview shows
-   a colour while you pick it; markers on both screens change once you close the picker. To use your own art, press
+   a colour while you pick it; markers on both screens change once you close the picker. A marker still in its default
+   colour is filled with the picked colour too, so blue fire has a blue fill, also with Animations off; one you gave another
+   colour keeps that. To use your own art, press
    **Upload…** on a damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for
    a still), type how many frames it has, check the preview and press **Save**. An upload keeps its own colours. ↺ goes
    back to the damage type's default. A Spell can have an upload of its own: edit it and set **Texture** to **Own**. A
