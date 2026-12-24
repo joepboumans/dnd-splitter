@@ -17,7 +17,8 @@ const sheet = (changes: Partial<CharacterSheet> = {}): CharacterSheet => ({
     attacks: [{ name: 'Mace', toHit: '+5', damage: '1d6+2', damageType: 'Bludgeoning', range: 'Melee', description: null }],
     classFeatures: 'Channel Divinity',
     feats: [{ name: 'War Caster', note: null, description: 'Advantage on saves' }],
-    limitedFeatures: [{ name: 'Turn Undead', uses: '2', recovery: 'short rest' }],
+    limitedFeatures: [{ name: 'Turn Undead', uses: '2', recovery: 'short rest', sources: ['Cleric: Turn Undead'] }],
+    actions: { actions: [{ text: 'Turn Undead', sources: ['Cleric: Turn Undead'] }], bonusActions: [], reactions: [{ text: 'Warding Flare', sources: [] }] },
     spells: {
       slots: [{ level: 1, total: 4 }],
       known: [{ name: 'Guidance', level: 0, group: 'cantrip' }],
@@ -146,6 +147,36 @@ describe('saving a Character Sheet with the Project', () => {
   })
 })
 
+describe('the action lines of a saved Character Sheet (#435)', () => {
+  /** The sheet as a Project holds it after `edit`, once loaded, saved and loaded again. */
+  function reloaded(edit: (data: Record<string, unknown>) => void) {
+    const { session, pcId } = withPc()
+    session.dispatch({ type: 'importCharacterSheet', pcId, sheet: sheet() })
+    const file = edited(session.save(), (json) => edit((json.state.prep.pcs[0].sheet as { data: Record<string, unknown> }).data))
+    return Session.load(Session.load(file).save()).dmModel().pcs[0].sheet!.data
+  }
+
+  it('are null on a sheet imported before the app read them, and stay so, unlike on one without any', () => {
+    const old = reloaded((data) => {
+      delete data.actions
+      data.limitedFeatures = [{ name: 'Turn Undead', uses: '2', recovery: 'short rest' }]
+    })
+    expect(old).toEqual({ ...sheet().data, actions: null, limitedFeatures: [{ name: 'Turn Undead', uses: '2', recovery: 'short rest', sources: [] }] })
+    const none = { actions: [], bonusActions: [], reactions: [] }
+    expect(reloaded((data) => Object.assign(data, { actions: none })).actions).toEqual(none)
+  })
+
+  it('load as blank where they are damaged', () => {
+    expect(reloaded((data) => Object.assign(data, { actions: 'all of them' })).actions).toEqual({ actions: [], bonusActions: [], reactions: [] })
+    const damaged = reloaded((data) => {
+      data.actions = { actions: [null, { sources: ['x'] }, { text: 'Dash', sources: 'Rogue' }], bonusActions: { evil: true }, reactions: [{ text: 'Parry', sources: [3, 'Fighter: Parry'] }] }
+      data.limitedFeatures = [{ name: 'Rage', uses: '2', recovery: 'dawn', sources: { evil: true } }]
+    })
+    expect(damaged.actions).toEqual({ actions: [{ text: 'Dash', sources: [] }], bonusActions: [], reactions: [{ text: 'Parry', sources: ['Fighter: Parry'] }] })
+    expect(damaged.limitedFeatures).toEqual([{ name: 'Rage', uses: '2', recovery: 'dawn', sources: [] }])
+  })
+})
+
 describe('what players get of a Character Sheet', () => {
   it('is nothing: not the sheet nor its PDF path, with the PC on the Turn Order Strip and the Map Sent', () => {
     const { session, pcId } = withPc()
@@ -161,6 +192,6 @@ describe('what players get of a Character Sheet', () => {
     expect(session.playerModel()).toEqual(before)
     session.dispatch({ type: 'send' })
     expect(session.playerModel()).toEqual(before)
-    expect(JSON.stringify(session.playerModel())).not.toMatch(/sheet|pdf|brannor|Channel Divinity|Guidance|Tiefling/i)
+    expect(JSON.stringify(session.playerModel())).not.toMatch(/sheet|pdf|brannor|Channel Divinity|Turn Undead|Warding Flare|Guidance|Tiefling/i)
   })
 })

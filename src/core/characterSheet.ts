@@ -59,6 +59,22 @@ export interface SheetLimitedFeature {
   uses: string | null
   /** When the uses come back, for example "long rest". */
   recovery: string | null
+  /** Where it came from, as its tooltip says: "Fighter: Second Wind". Empty when it does not say. */
+  sources: string[]
+}
+
+/** One of the sheet's own action lines. */
+export interface SheetAction {
+  /** In the sheet's words, for example "Second Wind (1d10+2)". */
+  text: string
+  /** As {@link SheetLimitedFeature.sources}; may be several. */
+  sources: string[]
+}
+
+export interface SheetActions {
+  actions: SheetAction[]
+  bonusActions: SheetAction[]
+  reactions: SheetAction[]
 }
 
 export interface SheetSpellSlots {
@@ -98,6 +114,8 @@ export interface CharacterSheetData {
   classFeatures: string | null
   feats: SheetFeat[]
   limitedFeatures: SheetLimitedFeature[]
+  /** Null on a sheet imported before the app read these (#435): only a Re-import can tell whether it has any. */
+  actions: SheetActions | null
   spells: SheetSpells
 }
 
@@ -139,14 +157,15 @@ export function pdfName({ pdfPath }: Pick<CharacterSheet, 'pdfPath'>): string {
  */
 export function storedCharacterSheet(stored: unknown): CharacterSheet | null {
   if (!isRecord(stored) || !isRecord(stored.data)) return null
-  const { header, abilities, skills, attacks, classFeatures, feats, limitedFeatures, spells } = stored.data
+  const { header, abilities, skills, attacks, classFeatures, feats, limitedFeatures, actions, spells } = stored.data
   const h = isRecord(header) ? header : {}
   const s = isRecord(spells) ? spells : {}
+  const lines = isRecord(actions) ? actions : {}
   return {
     pdfPath: text(stored.pdfPath) ?? '',
     importedAt: number(stored.importedAt) ?? 0,
     sheetVersion: text(stored.sheetVersion),
-    unreadFields: Array.isArray(stored.unreadFields) ? stored.unreadFields.filter((f) => typeof f === 'string') : [],
+    unreadFields: texts(stored.unreadFields),
     data: {
       header: {
         name: text(h.name),
@@ -171,7 +190,8 @@ export function storedCharacterSheet(stored: unknown): CharacterSheet | null {
       ),
       classFeatures: text(classFeatures),
       feats: rows(feats, (f) => named(f, (name) => ({ name, note: text(f.note), description: text(f.description) }))),
-      limitedFeatures: rows(limitedFeatures, (f) => named(f, (name) => ({ name, uses: text(f.uses), recovery: text(f.recovery) }))),
+      limitedFeatures: rows(limitedFeatures, (f) => named(f, (name) => ({ name, uses: text(f.uses), recovery: text(f.recovery), sources: texts(f.sources) }))),
+      actions: actions === undefined || actions === null ? null : { actions: actionLines(lines.actions), bonusActions: actionLines(lines.bonusActions), reactions: actionLines(lines.reactions) },
       spells: {
         slots: rows(s.slots, ({ level, total }) => isNumber(level) && isNumber(total) && { level, total }),
         known: rows(s.known, (k) => named(k, (name) => ({ ...spell(name, k), group: SPELL_GROUPS.find((g) => g === k.group) ?? 'known' }))),
@@ -191,9 +211,12 @@ export const SPELL_GROUPS: readonly SheetSpellGroup[] = ['cantrip', 'always-prep
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isAbility = (v: unknown): v is AbilityKey => ABILITY_KEYS.includes(v as AbilityKey)
 const text = (v: unknown) => (typeof v === 'string' ? v : null)
+const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t) => typeof t === 'string') : [])
 const number = (v: unknown) => (isNumber(v) ? v : null)
 const named = <T>(row: Stored, read: (name: string) => T): T | false => typeof row.name === 'string' && read(row.name)
 const spell = (name: string, row: Stored): SheetSpell => ({ name, level: number(row.level) })
+
+const actionLines = (list: unknown): SheetAction[] => rows(list, (a) => typeof a.text === 'string' && { text: a.text, sources: texts(a.sources) })
 
 /** The rows `read` can make something of. */
 function rows<T>(list: unknown, read: (row: Stored) => T | false): T[] {

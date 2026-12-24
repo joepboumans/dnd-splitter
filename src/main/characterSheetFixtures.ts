@@ -1,4 +1,4 @@
-// Test fixtures: PDFs with More Purple More Better's field names, for unit and e2e tests. The character is invented.
+// Test fixtures: PDFs with More Purple More Better's field names, for unit and e2e tests. The characters are invented.
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName } from 'pdf-lib'
 
 export interface SheetPdfOptions {
@@ -6,7 +6,7 @@ export interface SheetPdfOptions {
   fields?: Record<string, string | boolean>
   /** Default fields to leave out: exact names, or a pattern. */
   omit?: (string | RegExp)[]
-  /** Tooltips (`TU`), by field name. */
+  /** Tooltips (`TU`), by field name; added to the default character's, or replacing them. */
   tooltips?: Record<string, string>
   /** The document info that marks an MPMB sheet; null leaves it out. */
   info?: Record<string, string> | null
@@ -107,6 +107,13 @@ export const CLERIC_FIELDS: Record<string, string | boolean> = {
   'Feat Note 2': '',
   'Feat Description 2': '',
 
+  'Action 1': 'Channel Divinity: Turn Undead',
+  'Action 2': 'Channel Divinity: Radiance of the Dawn',
+  'Action 3': '',
+  'Bonus Action 1': '',
+  'Reaction 1': 'Warding Flare (impose disadvantage)',
+  'Reaction 2': '',
+
   'Limited Feature 1': 'Channel Divinity',
   'Limited Feature Max Usages 1': '2',
   'Limited Feature Recovery 1': 'short rest',
@@ -171,10 +178,50 @@ export const CLERIC_FIELDS: Record<string, string | boolean> = {
   ]),
 }
 
+/** Their tooltips, worded as MPMB does: where each row came from. */
+export const CLERIC_TOOLTIPS: Record<string, string> = {
+  'Action 1': 'The "Channel Divinity: Turn Undead" action was gained from:\r \u2022 Cleric: Channel Divinity: Turn Undead',
+  'Action 2': 'The "Channel Divinity: Radiance of the Dawn" action was gained from:\r \u2022 Light Domain: Channel Divinity: Radiance of the Dawn',
+  'Reaction 1': 'The "Warding Flare" reaction was gained from:\r \u2022 Light Domain: Warding Flare',
+  'Limited Feature 1': 'The feature "Channel Divinity" was gained from Cleric: Channel Divinity .',
+  'Limited Feature 2': 'The feature "Hellish Rebuke" was gained from Tiefling: Infernal Legacy .',
+}
+
+/** What changes Brannor into Tamsin Reed, an invented fighter 2/sorcerer 2: each kind of action, and uses that match by name or by source. */
+export const FIGHTER_SORCERER: SheetPdfOptions = {
+  fields: {
+    'PC Name': 'Tamsin Reed',
+    'Class and Levels': 'Fighter 2, Sorcerer 2',
+    'Character Level': '4',
+    'Action 1': 'Grapple or shove (replaces one attack)',
+    'Action 2': '',
+    'Bonus Action 1': 'Second Wind (1d10+2)',
+    'Bonus Action 2': 'Font of Magic',
+    'Reaction 1': '',
+    'Limited Feature 1': 'Second Wind (1d10+2)',
+    'Limited Feature Max Usages 1': '1',
+    'Limited Feature Recovery 1': 'short rest',
+    'Limited Feature 2': 'Sorcery Points',
+    'Limited Feature Max Usages 2': '2',
+    'Limited Feature Recovery 2': 'long rest',
+    'Limited Feature 3': 'Action Surge',
+    'Limited Feature Max Usages 3': '1',
+    'Limited Feature Recovery 3': 'short rest',
+  },
+  tooltips: {
+    'Bonus Action 1': 'The "Second Wind" bonus action was gained from: \u2022 Fighter: Second Wind',
+    'Bonus Action 2': 'The "Font of Magic" bonus action was gained from: \u2022 Sorcerer: Font of Magic',
+    'Limited Feature 1': 'The feature "Second Wind" was gained from Fighter: Second Wind .',
+    'Limited Feature 2': 'The feature "Sorcery Points" was gained from Sorcerer: Font of Magic .',
+    'Limited Feature 3': 'The feature "Action Surge" was gained from Fighter: Action Surge .',
+  },
+}
+
 /** The bytes of an MPMB-like sheet: Brannor Vale's, unless the options say otherwise. */
 export async function characterSheetPdf({ fields = {}, omit = [], tooltips = {}, info = SHEET_INFO }: SheetPdfOptions = {}): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
   pdf.addPage()
+  const allTooltips = { ...CLERIC_TOOLTIPS, ...tooltips }
   const omitted = (name: string) => omit.some((o) => (typeof o === 'string' ? o === name : o.test(name)))
   const all = { ...Object.fromEntries(Object.entries(CLERIC_FIELDS).filter(([name]) => !omitted(name))), ...fields }
 
@@ -202,7 +249,7 @@ export async function characterSheetPdf({ fields = {}, omit = [], tooltips = {},
     const dict = node(name)
     dict.set(PDFName.of('FT'), PDFName.of(typeof value === 'boolean' ? 'Btn' : 'Tx'))
     dict.set(PDFName.of('V'), typeof value === 'boolean' ? PDFName.of(value ? 'Yes' : 'Off') : PDFHexString.fromText(value))
-    if (tooltips[name] !== undefined) dict.set(PDFName.of('TU'), PDFHexString.fromText(tooltips[name]))
+    if (allTooltips[name] !== undefined) dict.set(PDFName.of('TU'), PDFHexString.fromText(allTooltips[name]))
   }
   pdf.catalog.set(PDFName.of('AcroForm'), context.obj({ Fields: top }))
 

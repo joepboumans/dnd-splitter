@@ -1,6 +1,6 @@
 // Reads a player's More Purple More Better (MPMB) sheet into a Character Sheet (#277). It reads what it can: a field
 // that is missing or holds something unexpected goes on the list of unread fields, and the rest is still read.
-import { ABILITY_KEYS, type AbilityKey, type CharacterSheetData, type CharacterSheetReading, type SheetAbility, type SheetAttack, type SheetFeat, type SheetHeader, type SheetLimitedFeature, type SheetSkill, type SheetSpellSlots } from '../core/characterSheet'
+import { ABILITY_KEYS, type AbilityKey, type CharacterSheetData, type CharacterSheetReading, type SheetAbility, type SheetAction, type SheetAttack, type SheetFeat, type SheetHeader, type SheetLimitedFeature, type SheetSkill, type SheetSpellSlots } from '../core/characterSheet'
 import { readSpells } from './characterSheetSpells'
 import { FieldReader, readPdfForm, type PdfForm } from './pdfFields'
 
@@ -29,6 +29,11 @@ export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSh
     classFeatures: reader.text('Class Features'),
     feats: readFeats(reader),
     limitedFeatures: readLimitedFeatures(reader),
+    actions: {
+      actions: readActions(reader, 'Action '),
+      bonusActions: readActions(reader, 'Bonus Action '),
+      reactions: readActions(reader, 'Reaction '),
+    },
     spells: { slots, ...readSpells(reader, slots) },
   }
   return { data, sheetVersion: sheetVersion(form), unreadFields: [...reader.unread] }
@@ -149,7 +154,22 @@ function readLimitedFeatures(reader: FieldReader): SheetLimitedFeature[] {
     name,
     uses: reader.text(`Limited Feature Max Usages ${n}`),
     recovery: reader.text(`Limited Feature Recovery ${n}`),
+    sources: readSources(reader.tooltip(`Limited Feature ${n}`)),
   }))
+}
+
+function readActions(reader: FieldReader, field: 'Action ' | 'Bonus Action ' | 'Reaction '): SheetAction[] {
+  return reader.rows(field, '', (text, n) => ({ text, sources: readSources(reader.tooltip(`${field}${n}`)) }))
+}
+
+/**
+ * What a tooltip says its row "was gained from": one source, or a list with bullets. Some end in a full stop. A line the
+ * player typed in has no such tooltip, so no source.
+ */
+function readSources(tooltip: string): string[] {
+  const from = /\bwas gained from\b ?:?(.*)$/.exec(tooltip.replace(/\s+/g, ' '))?.[1] ?? ''
+  const sources = from.split('\u2022').map((source) => source.trim().replace(/ ?\.$/, ''))
+  return [...new Set(sources.filter(Boolean))]
 }
 
 /** A colourful sheet can keep its slots on the spell page, and can number the copies (`.0`, `.1`). */

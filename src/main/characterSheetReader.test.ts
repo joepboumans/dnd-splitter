@@ -193,9 +193,44 @@ describe('readCharacterSheet: attacks and features', () => {
     const { data } = await readCharacterSheet(await characterSheetPdf())
     expect(data.feats).toEqual([{ name: 'War Caster', note: 'PHB 170', description: 'Advantage on Constitution saves to keep Concentration.' }])
     expect(data.limitedFeatures).toEqual([
-      { name: 'Channel Divinity', uses: '2', recovery: 'short rest' },
-      { name: 'Hellish Rebuke', uses: '1', recovery: 'long rest' },
+      { name: 'Channel Divinity', uses: '2', recovery: 'short rest', sources: ['Cleric: Channel Divinity'] },
+      { name: 'Hellish Rebuke', uses: '1', recovery: 'long rest', sources: ['Tiefling: Infernal Legacy'] },
     ])
+  })
+
+  it('reads the actions, bonus actions and reactions in the sheet\u2019s words, with where each came from', async () => {
+    const { data, unreadFields } = await readCharacterSheet(await characterSheetPdf({
+      fields: { 'Bonus Action 1': 'Second Wind (1d10+2)', 'Bonus Action 2': 'Shout at the goblin' },
+      tooltips: { 'Bonus Action 1': 'The "Second Wind" bonus action was gained from: \u2022 Fighter: Second Wind' },
+    }))
+    expect(data.actions).toEqual({
+      actions: [
+        { text: 'Channel Divinity: Turn Undead', sources: ['Cleric: Channel Divinity: Turn Undead'] },
+        { text: 'Channel Divinity: Radiance of the Dawn', sources: ['Light Domain: Channel Divinity: Radiance of the Dawn'] },
+      ],
+      // The player's own line has no tooltip.
+      bonusActions: [{ text: 'Second Wind (1d10+2)', sources: ['Fighter: Second Wind'] }, { text: 'Shout at the goblin', sources: [] }],
+      reactions: [{ text: 'Warding Flare (impose disadvantage)', sources: ['Light Domain: Warding Flare'] }],
+    })
+    expect(unreadFields).toEqual([])
+  })
+
+  it.each([
+    ['several sources', 'The "Dash" bonus action was gained from:\r \u2022 Rogue: Cunning Action\r \u2022 Monk: Step of\r  the Wind.', ['Rogue: Cunning Action', 'Monk: Step of the Wind']],
+    ['a full stop at the end of each', 'The "Dash" bonus action was gained from:\u2022Rogue: Cunning Action .\u2022 Boots.', ['Rogue: Cunning Action', 'Boots']],
+    ['line breaks in the wording', 'The "Dash" bonus action was\rgained  from :\r\r\u2022\tRogue: Cunning Action\r', ['Rogue: Cunning Action']],
+    ['the same source twice', 'The "Dash" bonus action was gained from: \u2022 Boots \u2022 Boots.', ['Boots']],
+    ['a name that says "gained from"', 'The "Power gained from Rage" bonus action was gained from: \u2022 Barbarian: Rage', ['Barbarian: Rage']],
+    ['other words', 'Type a bonus action here', []],
+  ])('reads a tooltip with %s', async (_, tooltip, sources) => {
+    const { data } = await readCharacterSheet(await characterSheetPdf({ fields: { 'Bonus Action 1': 'Dash' }, tooltips: { 'Bonus Action 1': tooltip } }))
+    expect(data.actions!.bonusActions).toEqual([{ text: 'Dash', sources }])
+  })
+
+  it('lists missing action lines as unread, once for each kind', async () => {
+    const { data, unreadFields } = await readCharacterSheet(await characterSheetPdf({ omit: [/^(Bonus )?Action /, /^Reaction /] }))
+    expect(data.actions).toEqual({ actions: [], bonusActions: [], reactions: [] })
+    expect(unreadFields.sort()).toEqual(['Action N', 'Bonus Action N', 'Reaction N'])
   })
 
   it('reads as many rows as the sheet has, in the order of their numbers', async () => {
