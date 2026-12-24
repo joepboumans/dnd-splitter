@@ -20,12 +20,12 @@ file from a newer app is refused instead of misread.
 
 ## Shape
 
-- `FORMAT_VERSION = 27`; `MIGRATIONS[n]` turns format n into n + 1.
+- `FORMAT_VERSION = 28`; `MIGRATIONS[n]` turns format n into n + 1.
 - Zip entries: `project.json`, `map-images/`, `token-images/`, `condition-icons/`, `handout-images/`,
   `marker-textures/`.
 - `writeProjectFile` / `readProjectFile`; Session's `save()` keeps only images still in use.
 
-Citations: `src/core/projectFile.ts:7`, `:19`, `:223`, `:229`, `:262`, `:283`, `:293`; `src/core/session/index.ts:519`, `:586`.
+Citations: `src/core/projectFile.ts:7`, `:19`, `:226`, `:232`, `:265`, `:286`, `:296`; `src/core/session/index.ts:519`, `:586`.
 
 ## Connected to
 

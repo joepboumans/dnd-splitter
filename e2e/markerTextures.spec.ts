@@ -1,5 +1,5 @@
 // Animated Effect Markers (#285): the Marker Texture along the outline, growing in, and the Animations switch; and the
-// DM's own textures (#286), per damage type and per Spell.
+// textures the DM chooses, built-in ones (#451) and uploads (#286), per damage type and per Spell.
 import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -727,7 +727,7 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     if (shots) await library.screenshot({ path: `${shots}/textures-tab.png` })
     expect(await fits()).toBe(true)
     for (const row of await table.getByRole('row').all()) {
-      const boxes = await Promise.all([row.locator('canvas'), row.locator('td.name'), row.getByRole('button', { name: 'texture for' }), row.locator('td.reset button')].map(async (l) => (await l.boundingBox())!))
+      const boxes = await Promise.all([row.locator('canvas'), row.locator('.name'), row.getByRole('button', { name: 'texture for' }), row.getByRole('combobox'), row.getByRole('button', { name: 'Back to default' })].map(async (l) => (await l.boundingBox())!))
       expect(boxes[0].width).toBeGreaterThan(80)
       expect(boxes[0].height).toBeGreaterThan(15)
       boxes.forEach((box, i) => {
@@ -893,4 +893,300 @@ test("a Spell's own texture beats its damage type's, goes with the Project to a 
     await edit.getByRole('button', { name: 'Save' }).click()
     await expect.poll(fire).toBeGreaterThan(beside.length * 0.7)
     await expect.poll(() => green('dm')).toBe(0)
+  }))
+
+const TEN = ['Fire', 'Cold', 'Lightning', 'Acid', 'Necrotic', 'Radiant', 'Poison', 'Psychic', 'Darkness', 'Smoke']
+/** Moves a colour input's picker to `colour` without closing it: the input event comes with each move, change only at the end. */
+const tryColour = (input: Locator, colour: string) =>
+  input.evaluate((e: HTMLInputElement, colour) => {
+    // Past React's own setter, which would hide the change from it.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(e, colour)
+    e.dispatchEvent(new Event('input', { bubbles: true }))
+  }, colour)
+const closePicker = (input: Locator) => input.evaluate((e) => void e.dispatchEvent(new Event('change', { bubbles: true })))
+const isRed = ([r, g, b]: number[]) => r > g + 20 && r > b + 40
+const isGreen = ([r, g, b]: number[]) => g > r + 30 && g > b + 30
+
+test('the DM chooses a built-in Marker Texture and a colour for a damage type, sees it live, and brings both back; markers follow on both screens without Send', () =>
+  withApp(async (app, dm) => {
+    const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
+    const still = join(folder, 'still.png')
+    writeFileSync(still, solidPng(64, 16, MAGENTA))
+    const { player, place, onBoth } = await arena(app, dm)
+    const others = { x: 840, y: 315 }
+    // Thunder has a plain line until the DM chooses; fire has flames.
+    await place({ ...fireball, damageType: 'thunder', label: '' })
+    await place({ ...fireball, origin: others, label: '' })
+    await dm.waitForTimeout(1200)
+    const around = { thunder: [6, 12, 18].flatMap((d) => ring(centre, RADIUS + d)), fire: [6, 12, 18].flatMap((d) => ring(others, RADIUS + d)) }
+    /** Waits until most of what is beside a marker is as `is` says, on both screens. */
+    const looks = async (marker: keyof typeof around, is: (p: number[]) => boolean, what: string) => {
+      for (const screen of screens) await expect.poll(async () => (await onBoth(around[marker]))[screen].filter(is).length / around[marker].length, `${marker} is ${what}, ${screen}`).toBeGreaterThan(0.6)
+    }
+    const plain = async () => {
+      for (const screen of screens) await expect.poll(async () => drawn((await onBoth(around.thunder))[screen]), `thunder is a plain line, ${screen}`).toBe(0)
+    }
+    await plain()
+    await looks('fire', isRed, 'red')
+
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    const library = dm.getByRole('complementary', { name: 'Library' })
+    await library.getByRole('tab', { name: 'Textures' }).click()
+    const texture = (type: string) => library.getByRole('combobox', { name: `Texture for ${type}` })
+    const colour = (type: string) => library.getByLabel(`Colour of the texture for ${type}`)
+    const original = (type: string) => library.getByRole('button', { name: `Original colour for ${type}` })
+    const back = (type: string) => library.getByRole('button', { name: `Back to default for ${type}` })
+    const preview = (type: string) => library.getByRole('img', { name: `${type} texture` })
+    /** How much of a preview is as `is` says. */
+    const previewed = (type: string, is: (p: number[]) => boolean) =>
+      preview(type)
+        .evaluate((c: HTMLCanvasElement) => {
+          const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height)
+          return Array.from({ length: c.width * c.height }, (_, i) => [...data.slice(i * 4, i * 4 + 4)])
+        })
+        .then((pixels) => pixels.filter((p) => p[3] > 100 && is(p)).length / pixels.length)
+
+    // Every damage type offers all ten, and shows its default; only those with a plain line can choose that.
+    await expect(texture('Fire').locator('option')).toHaveText(TEN)
+    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN])
+    await expect(library.getByRole('combobox')).toHaveCount(13)
+    await expect(texture('Fire').locator('option:checked')).toHaveText('Fire')
+    await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
+    await expect(colour('Fire')).toBeVisible()
+    await expect(colour('Thunder')).toHaveCount(0)
+    await expect(back('Fire')).toBeDisabled()
+
+    await texture('Thunder').selectOption('Fire')
+    await looks('thunder', isRed, 'in flames')
+    await expect(back('Thunder')).toBeEnabled()
+    await expect(original('Thunder')).toBeDisabled()
+
+    // While the picker is open only the preview follows it; the markers do once it closes.
+    await tryColour(colour('Thunder'), '#35c94a')
+    await expect.poll(() => previewed('Thunder', isGreen)).toBeGreaterThan(0.3)
+    await looks('thunder', isRed, 'red still')
+    await closePicker(colour('Thunder'))
+    await looks('thunder', isGreen, 'green')
+    await looks('fire', isRed, 'red still')
+    await expect(original('Thunder')).toBeEnabled()
+    if (shots) {
+      await library.screenshot({ path: `${shots}/built-in-choice-tab.png` })
+      await player.screenshot({ path: `${shots}/built-in-choice-player.png` })
+      await dm.screenshot({ path: `${shots}/built-in-choice-dm.png` })
+    }
+
+    // The controls are under the name, in the Theme's colours, beside nothing they overlap, also in a narrow drawer.
+    const inputBackground = await library.evaluate((e) => {
+      const probe = e.appendChild(document.createElement('i'))
+      probe.style.backgroundColor = 'var(--input-bg)'
+      const colour = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return colour
+    })
+    await expect(texture('Thunder')).toHaveCSS('background-color', inputBackground)
+    const width = (await library.boundingBox())!.width
+    for (const w of [280, width]) {
+      await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
+      await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
+      if (shots) await library.screenshot({ path: `${shots}/built-in-choice-tab-${w}.png` })
+      expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+      const row = library.getByRole('row').filter({ has: dm.getByRole('combobox', { name: 'Texture for Thunder' }) })
+      const boxes = await Promise.all([preview('Thunder'), texture('Thunder'), colour('Thunder'), original('Thunder'), row.getByRole('button', { name: 'Upload the texture' }), back('Thunder')].map(async (l) => (await l.boundingBox())!))
+      const [outer, name] = [(await library.boundingBox())!, (await row.locator('.name').boundingBox())!]
+      boxes.forEach((box, i) => {
+        expect(box.width).toBeGreaterThan(18)
+        expect(box.height).toBeGreaterThan(15)
+        expect(box.x).toBeGreaterThanOrEqual(outer.x)
+        expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width)
+        for (const other of boxes.slice(i + 1)) expect(disjoint(box, other)).toBe(true)
+      })
+      for (const box of boxes.slice(1, 4)) {
+        expect(box.y).toBeGreaterThanOrEqual(name.y + name.height)
+        // On one line at the usual width; the narrowest drawer wraps them.
+        if (w === width) expect(Math.abs(box.y + box.height / 2 - boxes[1].y - boxes[1].height / 2)).toBeLessThan(2)
+      }
+    }
+
+    // Another texture keeps the colour, and Original takes only that off.
+    await texture('Thunder').selectOption('Poison')
+    await original('Thunder').click()
+    await texture('Thunder').selectOption('Fire')
+    await looks('thunder', isRed, 'in its original colour')
+
+    // A damage type with a texture of its own: recoloured, then its original colour, which is its default again.
+    await colour('Fire').fill('#35c94a')
+    await looks('fire', isGreen, 'green')
+    await original('Fire').click()
+    await looks('fire', isRed, 'red again')
+    await expect(back('Fire')).toBeDisabled()
+    await texture('Fire').selectOption('Acid')
+    await looks('fire', isGreen, 'slime')
+    await back('Fire').click()
+    await looks('fire', isRed, 'red again')
+    await expect(texture('Fire').locator('option:checked')).toHaveText('Fire')
+
+    // An upload takes its place, in no colour but its own; a built-in one can take it back.
+    await pickFile(app, still)
+    await library.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
+    await library.getByRole('group', { name: 'New texture for Thunder' }).getByRole('button', { name: 'Save' }).click()
+    await expect(texture('Thunder').locator('option:checked')).toHaveText('Your upload')
+    await expect(colour('Thunder')).toHaveCount(0)
+    await expect(original('Thunder')).toHaveCount(0)
+    for (const screen of screens) await expect.poll(async () => (await onBoth(ring(centre, RADIUS + 6)))[screen].filter((p) => near(p, MAGENTA)).length).toBeGreaterThan(20)
+    if (shots) await library.screenshot({ path: `${shots}/built-in-choice-upload.png` })
+    await texture('Thunder').selectOption('Fire')
+    await looks('thunder', isRed, 'in flames')
+    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN])
+    await back('Thunder').click()
+    await plain()
+    await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
+  }))
+
+const BLUE = '#2f7dff'
+
+test('all ten built-in Marker Textures work for a damage type, in their own colours and repainted in one, on both screens', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    // One damage type per texture, those with a plain line today included.
+    const types = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic'] as const
+    const names = TEN.map((n) => n.toLowerCase() as 'fire')
+    // Five in a row, 3 Squares apart.
+    const spot = (i: number) => ({ x: 140 + (i % 5) * 210, y: 175 + Math.floor(i / 5) * 280 })
+    for (const [i, damageType] of types.entries()) await place({ kind: 'sphere', origin: spot(i), sizeFt: 5, colour: '#9aa0a6', damageType, label: '' })
+    const choose = (colour?: string) =>
+      dm.evaluate(
+        async ({ types, names, colour }) => {
+          for (const [i, damageType] of types.entries()) {
+            const r = await window.dndSplitter.library({ type: 'setMarkerTexture', damageType, texture: { builtIn: names[i], ...(colour ? { colour } : {}) } })
+            if (!r.ok) throw new Error(r.error)
+          }
+        },
+        { types, names, colour },
+      )
+    const bands = types.map((_, i) => [0.1, 0.25, 0.4, 0.55].flatMap((d) => ring(spot(i), SQUARE + d * SQUARE, 48)))
+    const read = async (what: string) => {
+      await dm.waitForTimeout(400)
+      const seen = await onBoth(bands.flat())
+      if (shots) {
+        await player.screenshot({ path: `${shots}/ten-textures-${what}-player.png` })
+        await dm.screenshot({ path: `${shots}/ten-textures-${what}-dm.png` })
+      }
+      return { dm: split(seen.dm, bands), player: split(seen.player, bands) }
+    }
+    const lightness = (pixels: number[][]) => pixels.reduce((sum, p) => sum + Math.max(...p), 0) / pixels.length
+
+    await choose()
+    await dm.waitForTimeout(1200)
+    await textureClock([dm, player], 1000)
+    const first = await read('original')
+    await choose(BLUE)
+    const blue = await read('blue')
+    for (const screen of screens) {
+      names.forEach((name, i) => {
+        const [before, after] = [first[screen][i], blue[screen][i]]
+        const shown = after.filter((p) => apart(p, MAP) > 25)
+        expect(drawn(before), `${name} is drawn, ${screen}`).toBeGreaterThan(0.2)
+        expect(changed(before, after), `${name} is repainted, ${screen}`).toBeGreaterThan(name === ('darkness' as string) ? 1 : 5)
+        // Whatever shows is blue or white, darkness's black aside; never its old hue.
+        expect(shown.filter(([r, , b]) => b >= r - 5).length / shown.length, `${name} in blue, ${screen}`).toBeGreaterThan(0.8)
+        // Dark parts stay dark: as light as before, more or less.
+        expect(Math.abs(lightness(after) - lightness(before)), `${name} as light as before, ${screen}`).toBeLessThan(70)
+      })
+      const [darkness, smoke] = [first[screen][8], first[screen][9]]
+      const black = (pixels: number[][]) => pixels.filter((p) => Math.max(...p) < 40).length / pixels.length
+      expect(black(darkness), `Darkness is black, ${screen}`).toBeGreaterThan(0.4)
+      const lowest = (pixels: number[][]) => pixels.map((p) => Math.max(...p)).sort((a, b) => a - b)[Math.floor(pixels.length / 4)]
+      expect(lowest(blue[screen][8]), `and keeps its black core in a colour, ${screen}`).toBeLessThan(75)
+      expect(lightness(blue[screen][8]), `darker than Necrotic in the same colour, ${screen}`).toBeLessThan(lightness(blue[screen][4]) * 0.8)
+      const grey = smoke.filter((p) => apart(p, MAP) > 25)
+      expect(grey.filter((p) => Math.max(...p) - Math.min(...p) < 30).length / grey.length, `Smoke is grey, ${screen}`).toBeGreaterThan(0.7)
+      expect(lightness(grey), `and light, ${screen}`).toBeGreaterThan(100)
+      // The brightest parts still go to white.
+      expect(Math.max(...blue[screen][2].map((p) => Math.min(...p))), `Lightning's bolt is still white-hot, ${screen}`).toBeGreaterThan(170)
+    }
+  }))
+
+test("a colour repaints all of Cold, its still crystals too, and Cold in several colours at once keeps them apart, on both screens", () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    // Three of one size, so all share the crystals that are drawn once: the default Cold, and two damage types that use it.
+    const types = ['cold', 'thunder', 'force'] as const
+    const spot = (i: number) => ({ x: 210 + i * 350, y: 315 })
+    for (const [i, damageType] of types.entries()) await place({ kind: 'sphere', origin: spot(i), sizeFt: 10, colour: '#9aa0a6', damageType, label: '' })
+    const choose = (damageType: (typeof types)[number], colour?: string) =>
+      dm.evaluate(
+        async ({ damageType, colour }) => {
+          const r = await window.dndSplitter.library({ type: 'setMarkerTexture', damageType, texture: { builtIn: 'cold', ...(colour ? { colour } : {}) } })
+          if (!r.ok) throw new Error(r.error)
+        },
+        { damageType, colour },
+      )
+    // Where the crystals stand close together.
+    const bands = types.map((_, i) => [10, 18, 26].flatMap((d) => ring(spot(i), 2 * SQUARE + d, 90)))
+    const share = (pixels: number[][], is: (p: number[]) => boolean) => pixels.filter(is).length / pixels.length
+    const HUE = {
+      original: ([r, g, b]: number[]) => b > g && g > r,
+      red: ([r, g, b]: number[]) => r > g + 5 && r > b + 5,
+      green: ([r, g, b]: number[]) => g > r + 5 && g > b + 5,
+    }
+    const RED = '#e02a1a'
+    const GREEN = '#22b83a'
+    const expectColours = async (what: string, hues: (keyof typeof HUE)[]) => {
+      for (const screen of screens) {
+        // Navy, light and rime alike: only the whitest parts have no hue left.
+        for (const [i, hue] of hues.entries())
+          await expect
+            .poll(async () => share((await onBoth(bands[i]))[screen], (p) => HUE[hue](p) || Math.min(...p) > 200), `${types[i]} is all ${hue}, ${what}, ${screen}`)
+            .toBeGreaterThan(0.93)
+      }
+      if (shots) {
+        await player.screenshot({ path: `${shots}/cold-colours-${what}-player.png` })
+        await dm.screenshot({ path: `${shots}/cold-colours-${what}-dm.png` })
+      }
+      const seen = await onBoth(bands.flat())
+      for (const screen of screens) {
+        split(seen[screen], bands).forEach((band, i) => {
+          expect(share(band, (p) => Math.max(...p) > 150), `${types[i]}'s crystals are light, ${what}, ${screen}`).toBeGreaterThan(0.35)
+          expect(share(band, (p) => Math.min(...p) > 150), `some of it still white, ${what}, ${screen}`).toBeGreaterThan(0.02)
+          expect(share(band, (p) => Math.max(...p) < 110), `the gaps still dark, ${what}, ${screen}`).toBeGreaterThan(0.03)
+        })
+      }
+    }
+
+    await choose('thunder', RED)
+    await choose('force', GREEN)
+    await expectColours('chosen', ['original', 'red', 'green'])
+    // Changed while the others show: none keeps, or takes over, another's crystals.
+    await choose('cold', GREEN)
+    await choose('thunder')
+    await choose('force', RED)
+    await expectColours('changed', ['green', 'original', 'red'])
+  }))
+
+test('a Project shows its built-in choice on a computer whose Library lacks it', () =>
+  withApp(async (app, dm) => {
+    const { place, onBoth } = await arena(app, dm)
+    await place({ ...fireball, damageType: 'thunder', label: '' })
+    await dm.evaluate(() => window.dndSplitter.library({ type: 'setMarkerTexture', damageType: 'thunder', texture: { builtIn: 'fire', colour: '#35c94a' } }))
+    const beside = [6, 12, 18].flatMap((d) => ring(centre, RADIUS + d))
+    const green = async () => {
+      for (const screen of screens) await expect.poll(async () => (await onBoth(beside))[screen].filter(isGreen).length / beside.length, `green flames, ${screen}`).toBeGreaterThan(0.6)
+    }
+    await green()
+
+    const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
+    const project = join(folder, 'fight.dndsplit')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+    }, project)
+    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+    const copy = join(folder, 'copy.dndsplit') // the open Project autosaves over the first
+    copyFileSync(project, copy)
+    await pickFile(app, mkdtempSync(join(tmpdir(), 'dnd-splitter-library-')))
+    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+    for (const screen of screens) await expect.poll(async () => drawn((await onBoth(beside))[screen]), `a plain line without it, ${screen}`).toBe(0)
+    await pickFile(app, copy)
+    await dm.evaluate(() => window.dndSplitter.openProject())
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await green()
   }))

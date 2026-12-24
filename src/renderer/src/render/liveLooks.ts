@@ -3,6 +3,8 @@
 // outer edge, in units of the band's width in the mockup; it gives a premultiplied colour. Every look repeats after
 // `PERIOD` along and as uTime goes from 0 to 1, so each noise lattice has a whole number of cells in both.
 
+import type { BuiltInTexture } from '../../../core/markerTexture'
+
 /** After how many units along the outline every look repeats. */
 export const PERIOD = 8
 
@@ -12,6 +14,10 @@ precision highp int;
 uniform vec2 uSize;
 uniform float uTime;
 uniform float uStart;
+// The DM's colour, or below 0 for the original ones; and the lightness that becomes just that colour.
+uniform vec3 uColour;
+uniform float uMid;
+uniform float uWhite;
 const float PERIOD = ${PERIOD}.0;
 const float TAU = 6.2831853;
 
@@ -334,7 +340,7 @@ vec4 look(float u, float v) {
 }
 `
 
-const necrotic = /* glsl */ `
+const wisps = /* glsl */ `
 // Smoke from "low" to "high" with veins in "line"; "soft" (0 to 1) rounds it into billows.
 vec4 wisps(float u, float v, vec3 low, vec3 high, vec3 line, float lineAlpha, float soft) {
   float w1 = fbm(vec3(u, v * 1.5 - uTime * 2.0, uTime * 2.0), vec3(8, 2, 2)) - 0.5;
@@ -349,11 +355,25 @@ vec4 wisps(float u, float v, vec3 low, vec3 high, vec3 line, float lineAlpha, fl
   float l = vein * e * lineAlpha;
   return vec4(c * a + line * l, max(a, min(l, 1.0)));
 }
+`
 
+const necrotic = /* glsl */ `
 vec4 look(float u, float v) {
   float specks = motes(u, v, 2.0, 90.0, 2.0, 0.018) * 0.8;
   return wisps(u, v, vec3(0.035, 0.015, 0.06), vec3(0.17, 0.06, 0.27), vec3(0.6, 0.22, 0.95), 0.75, 0.0) + vec4(vec3(0.65, 0.3, 1.0) * specks, specks);
 }
+`
+
+const darkness = /* glsl */ `
+vec4 look(float u, float v) {
+  vec4 o = wisps(u, v, vec3(0.0), vec3(0.025, 0.025, 0.04), vec3(0.3, 0.33, 0.48), 0.42, 0.0);
+  float core = band(v, 0.12, 0.34, 0.5, 0.74) * 0.92;
+  return vec4(o.rgb * (1.0 - core * 0.55), max(o.a, core));
+}
+`
+
+const smoke = /* glsl */ `
+vec4 look(float u, float v) { return wisps(u, v, vec3(0.2, 0.2, 0.22), vec3(0.74, 0.74, 0.76), vec3(0.8), 0.05, 1.0) * 0.95; }
 `
 
 const radiant = /* glsl */ `
@@ -402,10 +422,17 @@ vec4 look(float u, float v) {
 
 const main = /* glsl */ `
 out vec4 finalColor;
+// The same look in the DM's colour: dark parts stay dark, and the brightest still go to white, as far as uWhite.
+vec4 repaint(vec4 c) {
+  if (uColour.r < 0.0 || c.a < 0.002) return c;
+  float light = dot(min(c.rgb / c.a, 1.0), vec3(0.33, 0.45, 0.22));
+  return vec4(mix(uColour * min(1.0, light / uMid), vec3(1.0), smoothstep(uMid, 1.05, light) * uWhite) * c.a, c.a);
+}
 
 void main() {
   vec2 at = gl_FragCoord.xy / uSize;
   vec4 c = clamp(look(at.x * PERIOD, mix(uStart, 1.0, at.y)), 0.0, 1.0);
+  c = repaint(c);
   finalColor = vec4(min(c.rgb, vec3(c.a)), c.a);
 }
 `
@@ -424,16 +451,21 @@ export const STILLS = ['uDimmest', 'uBrightest', 'uGlints']
 
 /**
  * Each look's fragment shader, and `start`, the v that lies on the marker's true boundary: where the look is solid. The
- * fainter part inside it is left out, so players see where the area ends. `still`, if any, is drawn once, before the
- * first frame, into the textures `STILLS` that the look then reads.
+ * fainter part inside it is left out, so players see where the area ends. For a colour of the DM's: `mid`, how light the
+ * look is where it becomes just that colour, and `white`, how far its brightest parts still go to white. `still`, if any,
+ * is drawn once, before the first frame, into the textures `STILLS` that the look then reads; in the original colours,
+ * as a colour repaints the finished look.
  */
 export const LIVE_LOOKS = {
-  fire: { start: 0.14, fragment: common + fire + main },
-  cold: { start: 0.15, still: coldStill, fragment: common + jagged + cold + main },
-  lightning: { start: 0.28, fragment: common + lightning + main },
-  acid: { start: 0.24, fragment: common + acid + main },
-  necrotic: { start: 0.24, fragment: common + necrotic + main },
-  radiant: { start: 0.24, fragment: common + radiant + main },
-  poison: { start: 0.3, fragment: common + poison + main },
-  psychic: { start: 0.1, fragment: common + psychic + main },
-}
+  fire: { start: 0.14, mid: 0.58, white: 0.92, fragment: common + fire + main },
+  cold: { start: 0.15, mid: 0.62, white: 0.92, still: coldStill, fragment: common + jagged + cold + main },
+  lightning: { start: 0.28, mid: 0.6, white: 0.92, fragment: common + lightning + main },
+  acid: { start: 0.24, mid: 0.62, white: 0.92, fragment: common + acid + main },
+  necrotic: { start: 0.24, mid: 0.36, white: 0.92, fragment: common + wisps + necrotic + main },
+  // Only its wisps take a colour: the core is black, and nothing in it is bright.
+  darkness: { start: 0.3, mid: 0.15, white: 0, fragment: common + wisps + darkness + main },
+  smoke: { start: 0.24, mid: 0.62, white: 0.92, fragment: common + wisps + smoke + main },
+  radiant: { start: 0.24, mid: 0.6, white: 0.92, fragment: common + radiant + main },
+  poison: { start: 0.3, mid: 0.5, white: 0.92, fragment: common + poison + main },
+  psychic: { start: 0.1, mid: 0.6, white: 0.92, fragment: common + psychic + main },
+} satisfies Record<BuiltInTexture, { start: number; mid: number; white: number; fragment: string; still?: Still }>

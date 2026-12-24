@@ -81,6 +81,18 @@ describe('a texture named in a file', () => {
     expect(readMarkerTexture(good)).toEqual(good)
     for (const bad of [undefined, null, 'x', { ...good, image: '../../secret' }, { ...good, frames: 0 }, { ...good, layout: 'grid' }]) expect(readMarkerTexture(bad)).toBeNull()
   })
+
+  it('may be a built-in one by name, with or without a colour (#451)', () => {
+    for (const builtIn of ['fire', 'cold', 'lightning', 'acid', 'necrotic', 'radiant', 'poison', 'psychic', 'darkness', 'smoke']) {
+      expect(readMarkerTexture({ builtIn })).toEqual({ builtIn })
+      expect(readMarkerTexture({ builtIn, colour: '#35C94a', note: 'mine' })).toEqual({ builtIn, colour: '#35c94a' })
+    }
+  })
+
+  it('ignores an unknown name, and a wrong colour, which leaves the original one', () => {
+    for (const builtIn of ['thunder', 'Fire', 'constructor', '', 7, null, ['fire']]) expect(readMarkerTexture({ builtIn, colour: '#35c94a' })).toBeNull()
+    for (const colour of ['green', '#fff', '#35c94a80', 7, null, ['#35c94a']]) expect(readMarkerTexture({ builtIn: 'fire', colour })).toEqual({ builtIn: 'fire' })
+  })
 })
 
 describe('the upload box', () => {

@@ -158,6 +158,38 @@ describe('uploaded Marker Textures (#286)', () => {
     expect(session.playerModel()!.markerTextures).toEqual(none)
   })
 
+  it('may be a built-in one in a colour: told to both screens at once, and carried by a Project that uses it (#451)', () => {
+    const { session } = arena()
+    const green = { builtIn: 'fire' as const, colour: '#35c94a' }
+    session.setMarkerTexture(fire, green)
+    session.setMarkerTexture(mine, { builtIn: 'smoke' })
+    session.setMarkerTexture({ damageType: 'acid' }, { builtIn: 'darkness' })
+    place(session, fireball)
+    place(session, breath)
+    expect(session.dmModel().markerTextures).toEqual({ spells: { 'my-fireball': { builtIn: 'smoke' } }, damageTypes: { fire: green, acid: { builtIn: 'darkness' } } })
+    expect(session.playerModel()!.markerTextures).toEqual(session.dmModel().markerTextures)
+    expect(session.dmModel().unsent.count).toBe(0)
+
+    const saved = session.save()
+    expect(textureFiles(saved)).toEqual([])
+    const opened = Session.load(saved)
+    opened.useLibraryMarkerTextures([])
+    const carried = { spells: { 'my-fireball': { builtIn: 'smoke' } }, damageTypes: { fire: green } }
+    expect(opened.dmModel().markerTextures).toEqual(carried)
+    expect(opened.playerModel()!.markerTextures).toEqual(carried)
+
+    opened.useLibraryMarkerTextures([{ target: fire, builtIn: 'cold' }])
+    expect(opened.dmModel().markerTextures.damageTypes).toEqual({ fire: { builtIn: 'cold' } })
+    opened.setMarkerTexture(fire, null)
+    expect(opened.dmModel().markerTextures.damageTypes).toEqual({})
+  })
+
+  it('refuses a built-in one that does not exist', () => {
+    const { session } = arena()
+    expect(() => session.setMarkerTexture(fire, { builtIn: 'sparkles' as 'fire' })).toThrow(/sparkles/)
+    expect(session.dmModel().markerTextures).toEqual(none)
+  })
+
   it('refuses what is no sprite sheet', () => {
     const { session } = arena()
     expect(() => session.setMarkerTexture(fire, { ...FIRE, frames: 5 })).toThrow(/evenly/)

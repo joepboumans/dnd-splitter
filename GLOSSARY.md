@@ -228,8 +228,9 @@ _Avoid_: Preview, ghost, template
 
 **Marker Texture**:
 The animated texture drawn as an Effect Marker's outline, on both screens, while Animations are on: the one its Spell
-has, else the one for its damage type, else none (a plain line). The DM sets one per damage type in the Library and can
-give a Spell its own. A built-in one reaches from the edge of the marker's area outward; an uploaded one lies over that
+has, else the one for its damage type, else none (a plain line). There are ten built-in ones: Fire, Cold, Lightning,
+Acid, Necrotic, Radiant, Poison, Psychic, Darkness and Smoke. In the Library the DM chooses any of them for a damage type,
+in its original colour or one of their own, or uploads one, and can give a Spell its own. A built-in one reaches from the edge of the marker's area outward; an uploaded one lies over that
 edge. When placed, the marker grows from its Origin to full size.
 _Avoid_: Spell effect, animation, skin
 

@@ -64,10 +64,16 @@ it.
    action that deals fire, cold, lightning, acid, necrotic, radiant, poison or psychic damage has that as its moving
    outline: flames, ice crystals, bolts, slime, fog and so on, drawn from the edge of its area outward, so the edge is where the area ends.
    The outline is narrower on small markers, such as a 5 ft wide line, to leave the Squares beside them in sight.
-   **Animations** in the Table View settings turns both off, and stills the blue mist, on both screens at once. To use your own outlines, open the Library's **Textures** tab and press **Upload…** on a
-   damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for a still), type
-   how many frames it has, check the preview and press **Save**; ↺ goes back to the default. A Spell can have its own:
-   edit it and set **Texture** to **Own**. A Project carries the textures it uses to another computer.
+   **Animations** in the Table View settings turns both off, and stills the blue mist, on both screens at once.
+
+   To change the outlines, open the Library's **Textures** tab. Each damage type can have any of the ten built-in ones,
+   Darkness and Smoke included, or a plain line where that is its default. Its colour field repaints it, for green or blue
+   fire: dark parts stay dark and the brightest stay white, and **Original** brings its own colours back. The preview shows
+   a colour while you pick it; markers on both screens change once you close the picker. To use your own art, press
+   **Upload…** on a damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for
+   a still), type how many frames it has, check the preview and press **Save**. An upload keeps its own colours. ↺ goes
+   back to the damage type's default. A Spell can have an upload of its own: edit it and set **Texture** to **Own**. A
+   Project carries the textures and colours it uses to another computer.
 7. Measure a distance with the **Ruler** (R): drag from one point to another. Each end snaps to the nearest Square centre,
    corner or edge midpoint. Both screens show the line and its length in feet at once, over Fog too, with a bar every
    15 ft; every second diagonal Square counts 10 ft, and a started Square counts whole. Hold Shift to measure Off-Grid,

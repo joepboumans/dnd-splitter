@@ -1,4 +1,4 @@
-import type { UploadedMarkerTextures } from './markerTexture'
+import type { ChosenMarkerTextures } from './markerTexture'
 import type { DamageType } from './areaEffects'
 import type { CharacterSheet } from './characterSheet'
 import type { ChargesFor, Rest, SheetTracking } from './sheetTracking'
@@ -910,8 +910,8 @@ export interface TableViewWindowModel {
   /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area or a Clearing (ADR-0016, ADR-0030). */
   tokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
-  /** The uploaded Marker Textures the Effect Markers are drawn with (#286); live, like them. */
-  markerTextures: UploadedMarkerTextures
+  /** The Marker Textures the DM chose for the Effect Markers (#286, #451); live, like them. */
+  markerTextures: ChosenMarkerTextures
   gridOverlay: boolean
   /** The Backdrop colour (`#rrggbb`) shown past the Map edge where a revealed Inverse Area reaches; null until sampled. */
   backdropColour: string | null
@@ -1009,8 +1009,8 @@ export interface DmViewModel {
   recentSpells: string[]
   /** The uploaded Condition Icons drawn in place of built-in ones now, the Library's or the Project's (ADR-0032). */
   fiveEIcons: Partial<Record<FiveECondition, string>>
-  /** The uploaded Marker Textures Effect Markers are drawn with now, the Library's or the Project's (#286). */
-  markerTextures: UploadedMarkerTextures
+  /** The Marker Textures the DM chose, the Library's or the Project's (#286, #451); without one the default is drawn. */
+  markerTextures: ChosenMarkerTextures
   /** The Map Piece images the Session has no pixels for yet; the DM View then provides them (provideMapPixels). */
   mapPixelsNeeded: string[]
   canUndo: boolean

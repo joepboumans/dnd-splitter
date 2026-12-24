@@ -3,9 +3,9 @@
 import { CanvasSource, Mesh, MeshGeometry, Texture, type Renderer } from 'pixi.js'
 import type { DamageType } from '../../../core/areaEffects'
 import type { EffectMarkerView } from '../../../core/types'
-import { frameRects, textureOf, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTextures } from '../../../core/markerTexture'
+import { defaultTexture, frameRects, textureOf, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
 import { api } from '../api'
-import { isLiveTexture, liveAspect, liveStrip, type LiveTexture } from './liveTextures'
+import { liveAspect, liveStrip } from './liveTextures'
 import { liveBandSquares, markerBand, outwardBand, type Band } from './markerBand'
 
 /** How wide the band of a Marker Texture made of frames is, in Squares; it lies over the outline. */
@@ -16,8 +16,6 @@ const FRAME_MS = 250
 /** Which of `count` frames shows now, the same for every marker and preview. */
 export const frameNow = (count: number) => Math.floor(performance.now() / FRAME_MS) % count
 
-/** A damage type's built-in Marker Texture; null when it has none and gets a plain line. */
-export const builtInTexture = (type: DamageType): LiveTexture | null => (isLiveTexture(type) ? type : null)
 
 /** Cuts an upload into its frames; rejects when the PNG cannot be read or does not divide evenly. */
 export async function cutFrames({ png, frames, layout }: MarkerTextureUpload): Promise<HTMLCanvasElement[]> {
@@ -36,7 +34,7 @@ export async function cutFrames({ png, frames, layout }: MarkerTextureUpload): P
 }
 
 /** The frames of an uploaded Marker Texture, its sheet read from the main process. */
-export async function uploadedFrames({ image, frames, layout }: MarkerTexture): Promise<HTMLCanvasElement[]> {
+export async function uploadedFrames({ image, frames, layout }: UploadedMarkerTexture): Promise<HTMLCanvasElement[]> {
   const response = await api.markerTexture(image)
   if (!response.ok) throw new Error(response.error)
   return cutFrames({ png: response.bytes, frames, layout })
@@ -48,13 +46,13 @@ const tiling = (canvas: HTMLCanvasElement) => new Texture({ source: new CanvasSo
 type Frames = Texture[] | 'loading' | 'failed'
 /** By `keyOf` the upload. */
 const uploaded = new Map<string, Frames>()
-const keyOf = ({ image, frames, layout }: MarkerTexture) => `${image} ${frames} ${layout}`
-let uploads: MarkerTextures<MarkerTexture> = { spells: new Map(), damageTypes: new Map() }
+const keyOf = ({ image, frames, layout }: UploadedMarkerTexture) => `${image} ${frames} ${layout}`
+let chosen: MarkerTextures<MarkerTexture> = { spells: new Map(), damageTypes: new Map() }
 
-/** Sets the DM's uploads, from a screen's model, for the markers drawn after; frees the frames of those gone. */
-export function setUploadedTextures({ spells, damageTypes }: UploadedMarkerTextures) {
-  uploads = { spells: new Map(Object.entries(spells)), damageTypes: new Map(Object.entries(damageTypes) as [DamageType, MarkerTexture][]) }
-  const used = new Set([...uploads.spells.values(), ...uploads.damageTypes.values()].map(keyOf))
+/** Sets the Marker Textures the DM chose, from a screen's model, for the markers drawn after; frees the frames of the uploads gone. */
+export function setMarkerTextures({ spells, damageTypes }: ChosenMarkerTextures) {
+  chosen = { spells: new Map(Object.entries(spells)), damageTypes: new Map(Object.entries(damageTypes) as [DamageType, MarkerTexture][]) }
+  const used = new Set([...chosen.spells.values(), ...chosen.damageTypes.values()].flatMap((texture) => ('image' in texture ? [keyOf(texture)] : [])))
   for (const [key, frames] of uploaded) {
     if (used.has(key)) continue
     if (Array.isArray(frames)) for (const frame of frames) frame.destroy(true)
@@ -63,18 +61,18 @@ export function setUploadedTextures({ spells, damageTypes }: UploadedMarkerTextu
 }
 
 /** The Marker Texture a marker's outline has: one drawn live, or its frames; null for a plain line. */
-function outlineOf(marker: EffectMarkerView): { live: LiveTexture } | { frames: Texture[] } | 'loading' | null {
-  const upload = textureOf(marker, uploads)
-  if (upload) {
-    const frames = framesOf(upload)
+function outlineOf(marker: EffectMarkerView): { live: BuiltInMarkerTexture } | { frames: Texture[] } | 'loading' | null {
+  const texture = textureOf(marker, chosen) ?? (marker.damageType ? defaultTexture(marker.damageType) : null)
+  if (!texture) return null
+  if ('image' in texture) {
+    const frames = framesOf(texture)
     return frames === 'loading' ? frames : frames === 'failed' ? null : { frames }
   }
-  const live = marker.damageType && builtInTexture(marker.damageType)
-  return live ? { live } : null
+  return { live: texture }
 }
 
 /** An upload's frames, read the first time a marker needs them. */
-function framesOf(upload: MarkerTexture): Frames {
+function framesOf(upload: UploadedMarkerTexture): Frames {
   const key = keyOf(upload)
   const known = uploaded.get(key)
   if (known) return known

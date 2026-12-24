@@ -6,7 +6,7 @@ import type { SheetChange } from '../core/characterSheet'
 import type { ClashChoice, LibraryClash, LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { DamageType } from '../core/areaEffects'
-import type { MarkerTextureUpload } from '../core/markerTexture'
+import type { MarkerTextureUpload, NewMarkerTexture } from '../core/markerTexture'
 import type { ConditionIconTarget, CustomCondition, FiveECondition } from '../core/conditions'
 import type { LairActions } from '../core/libraryLairActions'
 import type { StatBlockFields } from '../core/statBlockDraft'
@@ -214,10 +214,10 @@ export type LibraryCommand =
    */
   | { type: 'setConditionIcon'; target: ConditionIconTarget; webp: Uint8Array | null }
   /**
-   * Stores a sprite sheet in the Library as a damage type's Marker Texture (#286), and draws it on both screens at once;
-   * null takes it off ("Back to default").
+   * Sets a damage type's Marker Texture in the Library, a built-in one (#451) or a sprite sheet to store (#286), and draws
+   * it on both screens at once; null takes it off ("Back to default").
    */
-  | { type: 'setMarkerTexture'; damageType: DamageType; upload: MarkerTextureUpload | null }
+  | { type: 'setMarkerTexture'; damageType: DamageType; texture: NewMarkerTexture | null }
 
 /** The Library edits that answer with the id of the Stat Block, Spell or Lair Actions they made or changed. */
 export type LibraryEditWithId = 'createStatBlock' | 'updateStatBlock' | 'duplicateStatBlock' | 'createSpell' | 'updateSpell' | 'createLairActions' | 'updateLairActions'

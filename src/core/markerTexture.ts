@@ -1,5 +1,5 @@
-// Marker Textures (#285, #286): which one an Effect Marker's outline has, and the PNG sprite sheets the DM uploads as
-// one. Pure.
+// Marker Textures (#285): which one an Effect Marker's outline has, the built-in ones and the colours the DM gives them
+// (#451), and the PNG sprite sheets uploaded as one (#286). Pure.
 import type { DamageType } from './areaEffects'
 import { contentId } from './contentId'
 import { readImageInfo } from './imageInfo'
@@ -10,25 +10,46 @@ export type SheetLayout = 'row' | 'column'
 
 const isSheetLayout = (value: unknown): value is SheetLayout => value === 'row' || value === 'column'
 
+/** The Marker Textures that come with the app, any of which can be used for any damage type. */
+export const BUILT_IN_TEXTURES = ['fire', 'cold', 'lightning', 'acid', 'necrotic', 'radiant', 'poison', 'psychic', 'darkness', 'smoke'] as const
+export type BuiltInTexture = (typeof BUILT_IN_TEXTURES)[number]
+
+const isBuiltInTexture = (value: unknown): value is BuiltInTexture => (BUILT_IN_TEXTURES as readonly unknown[]).includes(value)
+
+/** A built-in Marker Texture as the DM chose it: repainted in `colour` (`#rrggbb`), or in its original colours without one. */
+export interface BuiltInMarkerTexture {
+  builtIn: BuiltInTexture
+  colour?: string
+}
+
+/** The built-in Marker Texture a damage type has until the DM chooses another; null for a plain line. */
+export const defaultTexture = (damageType: DamageType): BuiltInMarkerTexture | null => (isBuiltInTexture(damageType) ? { builtIn: damageType } : null)
+
 /** An uploaded Marker Texture: a sprite sheet by its content's id, and how it is cut into frames. One frame is a still. */
-export interface MarkerTexture {
+export interface UploadedMarkerTexture {
   image: string
   frames: number
   layout: SheetLayout
 }
 
-/** A Marker Texture on its way into the Library or a Session, with its image. */
+/** The Marker Texture the DM chose for a damage type or a Spell. */
+export type MarkerTexture = BuiltInMarkerTexture | UploadedMarkerTexture
+
+/** An upload on its way into the Library or a Session, with its image. */
 export interface MarkerTextureUpload {
   png: Uint8Array
   frames: number
   layout: SheetLayout
 }
 
-/** What an uploaded Marker Texture is for: a damage type, in place of its built-in one, or a Library Spell. */
+/** A Marker Texture on its way into the Library or a Session. */
+export type NewMarkerTexture = BuiltInMarkerTexture | MarkerTextureUpload
+
+/** What a chosen Marker Texture is for: a damage type, in place of its default, or a Library Spell. */
 export type MarkerTextureTarget = { damageType: DamageType } | { spellId: string }
 
-/** An uploaded Marker Texture with what it is for, as the Library gives them to a Session. */
-export type TargetedMarkerTexture = MarkerTextureUpload & { target: MarkerTextureTarget }
+/** A chosen Marker Texture with what it is for, as the Library gives them to a Session. */
+export type TargetedMarkerTexture = NewMarkerTexture & { target: MarkerTextureTarget }
 
 /** The Marker Textures there are, of whatever kind `T` a caller keeps them as. */
 export interface MarkerTextures<T> {
@@ -36,13 +57,13 @@ export interface MarkerTextures<T> {
   damageTypes: ReadonlyMap<DamageType, T>
 }
 
-/** Uploaded Marker Textures as the screens' models and the Project file hold them. */
-export interface UploadedMarkerTextures {
+/** Chosen Marker Textures as the screens' models and the Project file hold them. */
+export interface ChosenMarkerTextures {
   spells: Record<string, MarkerTexture>
   damageTypes: Partial<Record<DamageType, MarkerTexture>>
 }
 
-/** An Effect Marker's Marker Texture: its Spell's own, else its damage type's, else null for a plain line. */
+/** The Marker Texture chosen for an Effect Marker: its Spell's own, else its damage type's, else null. */
 export function textureOf<T>({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures<T>): T | null {
   return (spellId && spells.get(spellId)) || (damageType && damageTypes.get(damageType)) || null
 }
@@ -95,8 +116,16 @@ export function sheetSize(png: Uint8Array): Size {
   return { width, height }
 }
 
+/** The Marker Texture as it is stored; throws when it is a built-in one that does not exist, or no usable upload. */
+export function storedMarkerTexture(texture: NewMarkerTexture): MarkerTexture {
+  if (!('builtIn' in texture)) return checkMarkerTexture(texture)
+  const stored = readMarkerTexture(texture)
+  if (!stored) throw new Error(`No built-in Marker Texture ${String(texture.builtIn)}`)
+  return stored
+}
+
 /** The Marker Texture an upload makes; throws when it is not a PNG, is too large, or its frames do not fit it. */
-export function checkMarkerTexture({ png, frames, layout }: MarkerTextureUpload): MarkerTexture {
+export function checkMarkerTexture({ png, frames, layout }: MarkerTextureUpload): UploadedMarkerTexture {
   const size = sheetSize(png)
   if (!isSheetLayout(layout)) throw new Error('The frames of a Marker Texture lie in a row or a column')
   frameRects(size, { frames, layout })
@@ -120,9 +149,13 @@ export function uploadFromDraft({ png, frames: typed, layout: picked }: SheetDra
   return { ok: true, upload: { png, frames, layout: picked && layouts.includes(picked) ? picked : layouts[0] }, layouts }
 }
 
-/** A Marker Texture as `library.json` or a Project names it; anything the app would not write (a path, say) is null. */
+/**
+ * A Marker Texture as `library.json` or a Project names it; anything the app would not write (a path, say) is null. A
+ * built-in one whose colour is wrong keeps its original colours.
+ */
 export function readMarkerTexture(value: unknown): MarkerTexture | null {
-  const { image, frames, layout } = (value ?? {}) as Record<string, unknown>
+  const { builtIn, colour, image, frames, layout } = (value ?? {}) as Record<string, unknown>
+  if (isBuiltInTexture(builtIn)) return { builtIn, ...(typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour) ? { colour: colour.toLowerCase() } : {}) }
   if (typeof image !== 'string' || !/^marker-texture-[0-9a-f]+-\d+$/.test(image)) return null
   if (!isFrameCount(frames as number)) return null
   if (!isSheetLayout(layout)) return null

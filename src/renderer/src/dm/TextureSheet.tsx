@@ -1,24 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { damageColour, type DamageType } from '../../../core/areaEffects'
-import { MAX_FRAMES, uploadFromDraft, type MarkerTexture, type MarkerTextureUpload, type SheetDraft } from '../../../core/markerTexture'
+import { defaultTexture, MAX_FRAMES, uploadFromDraft, type BuiltInMarkerTexture, type MarkerTexture, type MarkerTextureUpload, type SheetDraft } from '../../../core/markerTexture'
 import { api } from '../api'
-import { liveStrip, type LiveTexture } from '../render/liveTextures'
-import { builtInTexture, cutFrames, frameNow, uploadedFrames } from '../render/markerTextures'
+import { liveStrip } from '../render/liveTextures'
+import { cutFrames, frameNow, uploadedFrames } from '../render/markerTextures'
 
-/** A Marker Texture to preview: a damage type's built-in one, an uploaded one, or one picked but not saved yet. */
+/** A Marker Texture to preview: a damage type's default, one the DM chose, or an upload picked but not saved yet. */
 type Source = DamageType | MarkerTexture | MarkerTextureUpload
 
-async function textureOf(source: Source): Promise<LiveTexture | HTMLCanvasElement[] | null> {
-  if (typeof source === 'string') return builtInTexture(source)
-  return 'png' in source ? cutFrames(source) : uploadedFrames(source)
+async function textureOf(source: Source): Promise<BuiltInMarkerTexture | HTMLCanvasElement[] | null> {
+  const texture = typeof source === 'string' ? defaultTexture(source) : source
+  if (!texture) return null
+  if ('builtIn' in texture) return texture
+  return 'png' in texture ? cutFrames(texture) : uploadedFrames(texture)
 }
 
-/** A piece of outline with its Marker Texture, animating as on the Map; a plain line for a type without one. */
+/** A piece of outline with its Marker Texture, animating as on the Map; a plain line for a damage type whose default that is. */
 export function MarkerTexturePreview({ label, source }: { label: string; source: Source }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   /** Null for a plain line, undefined for nothing: still being read, or unreadable. */
-  const [texture, setTexture] = useState<LiveTexture | HTMLCanvasElement[] | null | undefined>(undefined)
-  // Every model brings new objects for the same uploads; one just picked keeps its own.
+  const [texture, setTexture] = useState<BuiltInMarkerTexture | HTMLCanvasElement[] | null | undefined>(undefined)
+  // Every model brings new objects for the same textures; one just picked keeps its own.
   const key = typeof source === 'object' && 'png' in source ? source : JSON.stringify(source)
   useEffect(() => {
     let cancelled = false

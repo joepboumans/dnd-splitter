@@ -476,6 +476,34 @@ describe('LibraryStore', () => {
       expect(files()).toEqual([])
     })
 
+    it("saves, recolours and resets a built-in choice for a damage type, in place of an upload and back (#451)", () => {
+      write([goblin], { homebrew: 'kept' })
+      const store = new LibraryStore(folder)
+      store.setMarkerTexture('thunder', FLAMES)
+      store.setMarkerTexture('thunder', { builtIn: 'lightning' })
+      expect(readJson()).toMatchObject({ homebrew: 'kept', markerTextures: { thunder: { builtIn: 'lightning' } } })
+      expect(files()).toEqual([])
+
+      store.setMarkerTexture('thunder', { builtIn: 'smoke', colour: '#9a45f0' })
+      expect(new LibraryStore(folder).markerTextures()).toEqual([{ target: { damageType: 'thunder' }, builtIn: 'smoke', colour: '#9a45f0' }])
+      store.setMarkerTexture('thunder', EMBERS)
+      expect(readJson().markerTextures).toEqual({ thunder: checkMarkerTexture(EMBERS) })
+      store.setMarkerTexture('thunder', { builtIn: 'fire' })
+      store.setMarkerTexture('thunder', null)
+      expect(readJson().markerTextures).toEqual({})
+
+      expect(() => store.setMarkerTexture('thunder', { builtIn: 'sparkles' as 'fire' })).toThrow(/sparkles/)
+      expect(store.markerTextures()).toEqual([])
+    })
+
+    it('ignores a built-in choice written wrong by hand (#451)', () => {
+      write([], { markerTextures: { fire: { builtIn: 'sparkles' }, cold: { builtIn: 'smoke', colour: 'grey' }, sparkles: { builtIn: 'fire' } }, spells: [{ ...mist, texture: { builtIn: 'darkness' } }] })
+      expect(new LibraryStore(folder).markerTextures()).toEqual([
+        { target: { damageType: 'cold' }, builtIn: 'smoke' },
+        { target: { spellId: 'mist' }, builtIn: 'darkness' },
+      ])
+    })
+
     it("saves a Spell with its own texture, keeps it through an edit, and goes back to its damage type's", () => {
       write([])
       const store = new LibraryStore(folder)
@@ -586,13 +614,15 @@ describe('LibraryStore', () => {
         expect(kept(session).spells).toEqual({})
       })
 
-      it("draws a damage type's upload, and takes it off when the DM goes back to the default", () => {
+      it("draws a damage type's upload or built-in choice, and takes it off when the DM goes back to the default", () => {
         write([])
         const store = new LibraryStore(folder)
         const session = openWith(store)
-        editLibrary(store, session, { type: 'setMarkerTexture', damageType: 'fire', upload: EMBERS })
+        editLibrary(store, session, { type: 'setMarkerTexture', damageType: 'fire', texture: EMBERS })
         expect(session.dmModel().markerTextures.damageTypes).toEqual({ fire: checkMarkerTexture(EMBERS) })
-        editLibrary(store, session, { type: 'setMarkerTexture', damageType: 'fire', upload: null })
+        editLibrary(store, session, { type: 'setMarkerTexture', damageType: 'fire', texture: { builtIn: 'cold', colour: '#35c94a' } })
+        expect(session.dmModel().markerTextures.damageTypes).toEqual({ fire: { builtIn: 'cold', colour: '#35c94a' } })
+        editLibrary(store, session, { type: 'setMarkerTexture', damageType: 'fire', texture: null })
         expect(session.dmModel().markerTextures).toEqual(own)
       })
     })
