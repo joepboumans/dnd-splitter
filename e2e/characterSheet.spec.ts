@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { characterSheetPdf, FIGHTER_SORCERER } from '../src/main/characterSheetFixtures'
-import { openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { openNarrowCombatTracker, resizeDm, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -72,6 +72,13 @@ async function expectTidy(host: Locator, items: Locator) {
     expect(a.height).toBeGreaterThanOrEqual(12)
     for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1).toBe(true)
   }
+}
+
+/** Each of `items` starts below the one before it. */
+async function expectDownwards(items: Locator[]) {
+  const boxes = await Promise.all(items.map(box))
+  expect(boxes.length).toBeGreaterThan(1)
+  for (const [i, below] of boxes.slice(1).entries()) expect(below.y).toBeGreaterThanOrEqual(boxes[i].y + boxes[i].height)
 }
 
 /** `item` is inside `host`, on every side. */
@@ -187,17 +194,6 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
     await expect(detailOf(dm).getByRole('button', { name: 'Import sheet…' })).toBeVisible()
   }))
 
-/** The DM Screen at `width`×`height`, whatever the screen it runs on. */
-async function resizeDm(app: ElectronApplication, dm: Page, width: number, height: number) {
-  await app.evaluate(({ BrowserWindow }, [width, height]) => {
-    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
-    win.unmaximize()
-    win.setFullScreen(false)
-    win.setSize(width, height)
-  }, [width, height])
-  await expect.poll(() => dm.evaluate(() => window.outerWidth)).toBe(width)
-}
-
 /** Each part of the Combat options with its rows' texts, in the order drawn. */
 const partsOf = async (options: Locator) =>
   Promise.all((await options.getByRole('region').all()).map(async (part) => [await part.getAttribute('aria-label'), await part.getByRole('listitem').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent).join(' | ')))]))
@@ -214,16 +210,16 @@ test('a PC’s Combat options come first in its Detail window: slots, Actions, B
     await expect(options).toBeVisible()
     const slots = options.getByRole('list', { name: 'Spell slots' })
     await expect(slots.getByRole('listitem')).toHaveText(['1st4', '2nd3', '3rd3'])
-    // Every Channel Divinity action has the same uses. No bonus actions, so no such part.
+    // Every Channel Divinity action has the same Charges. No bonus actions, so no such part.
     expect(await partsOf(options)).toEqual([
       ['Actions', [
         'Mace | +5 to hit · 1d6+2 Bludgeoning · Melee',
         'Sacred Flame | DC 15 · 2d8 Radiant · 60 ft',
-        'Channel Divinity: Turn Undead | 2 uses · back after short rest',
-        'Channel Divinity: Radiance of the Dawn | 2 uses · back after short rest',
+        'Channel Divinity: Turn Undead | 2 Charges · back after short rest',
+        'Channel Divinity: Radiance of the Dawn | 2 Charges · back after short rest',
       ]],
       ['Reactions', ['Warding Flare (impose disadvantage)']],
-      ['Other features', ['Hellish Rebuke | 1 use · back after long rest']],
+      ['Other features', ['Hellish Rebuke | 1 Charge · back after long rest']],
     ])
     await expect(options.getByRole('status')).toHaveCount(0)
 
@@ -239,7 +235,7 @@ test('a PC’s Combat options come first in its Detail window: slots, Actions, B
       const [o, name, stats] = [await box(options), await box(detailOf(dm).getByRole('textbox', { name: 'PC name Bran' })), await box(sheetOf(dm).locator('.cs-stats'))]
       expect(o.y + o.height).toBeLessThanOrEqual(name.y)
       expect(o.y + o.height).toBeLessThanOrEqual(stats.y)
-      expect((await box(slots)).y).toBeLessThan((await box(options.getByRole('region').first())).y)
+      await expectDownwards([slots, ...(await options.getByRole('region').all())])
       expect(await dm.locator('.detail-window').evaluate((e) => [e.scrollTop, e.scrollWidth - e.clientWidth])).toEqual([0, 0])
       if (shots) await dm.screenshot({ path: `${shots}/combat-options-${width}.png` })
     }
@@ -270,10 +266,12 @@ test('a limited-use feature sits with the action of its name or its source, else
     const options = optionsOf(dm)
     await expect(options).toBeVisible()
     await expect(options.getByRole('list', { name: 'Spell slots' })).toHaveCount(0)
-    expect((await partsOf(options)).slice(1)).toEqual([
-      ['Bonus actions', ['Second Wind (1d10+2) | 1 use · back after short rest', 'Font of Magic | Sorcery Points: 2 uses · back after long rest']],
-      ['Other features', ['Action Surge | 1 use · back after short rest']],
+    expect(await partsOf(options)).toEqual([
+      ['Actions', ['Mace | +5 to hit · 1d6+2 Bludgeoning · Melee', 'Sacred Flame | DC 15 · 2d8 Radiant · 60 ft', 'Grapple or shove (replaces one attack)']],
+      ['Bonus actions', ['Second Wind (1d10+2) | 1 Charge · back after short rest', 'Font of Magic | Sorcery Points: 2 Charges · back after long rest']],
+      ['Other features', ['Action Surge | 1 Charge · back after short rest']],
     ])
+    await expectDownwards(await options.getByRole('region').all())
     await expectTidy(options, options.getByRole('listitem'))
     if (shots) await dm.screenshot({ path: `${shots}/combat-options-fighter.png` })
   }))
@@ -285,7 +283,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     await answerDialog(app, pdf)
     await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
     await expect(sheetOf(dm)).toBeVisible()
-    // The Project as this branch saved it before: without the action lines and where a feature came from.
+    // A Project saved before the app read action lines: it has neither those nor where a feature came from.
     const saved = join(folder, 'fight.dndsplit')
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
@@ -306,9 +304,11 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     const notice = options.getByRole('status')
     await expect(notice).toHaveText('Imported before the app read actions, bonus actions and reactions. Re-import fills them in.')
     expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Other features'])
-    await expect(options).toContainText('Channel Divinity2 uses · back after short rest')
+    await expect(options).toContainText('Channel Divinity2 Charges · back after short rest')
     await expect(notice).toHaveCSS('background-color', await role(dm, 'notice-bg'))
+    await expect(notice).toHaveCSS('color', await role(dm, 'text'))
     await expectInside(options, notice)
+    await expectDownwards([notice, ...(await options.getByRole('region').all())])
     await expectTidy(options, notice.or(options.getByRole('region')))
     if (shots) await dm.screenshot({ path: `${shots}/combat-options-old.png` })
 

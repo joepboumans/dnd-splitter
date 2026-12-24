@@ -66,6 +66,17 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
   )
 }
 
+/** The DM Screen at `width`×`height`, whatever the screen it runs on. */
+export async function resizeDm(app: ElectronApplication, dm: Page, width: number, height: number): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, [width, height]) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
+    win.unmaximize()
+    win.setFullScreen(false)
+    win.setSize(width, height)
+  }, [width, height])
+  await expect.poll(() => dm.evaluate(() => [window.outerWidth, window.outerHeight])).toEqual([width, height])
+}
+
 /** The Player Screen's window, or a handle to null while it is Hidden. */
 export const playerBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
 
