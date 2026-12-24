@@ -1,6 +1,6 @@
 // A PC's Combat options (#413) as the DM reads them: spell slots, then a part each for what its turn allows.
 import type { CharacterSheet } from '../../../core/characterSheet'
-import { combatOptions, type OptionCharges } from '../../../core/combatOptions'
+import { chargesLine, combatOptions } from '../../../core/combatOptions'
 import { ordinal, Section } from './characterSheetParts'
 
 /** Nothing when the sheet gives the PC nothing to do in a fight. */
@@ -47,10 +47,4 @@ export function CombatOptionsView({ pcName, sheet }: { pcName: string; sheet: Ch
       ))}
     </section>
   )
-}
-
-/** "2 uses · back after short rest", with the feature's name in front when the option has another. */
-function chargesLine({ feature, sameName, max, recovery }: OptionCharges): string {
-  const count = !max ? 'uses not on the sheet' : /^\d+$/.test(max) ? `${max} ${max === '1' ? 'use' : 'uses'}` : `uses: ${max}`
-  return (sameName ? '' : `${feature}: `) + [count, recovery && `back after ${recovery}`].filter(Boolean).join(' · ')
 }

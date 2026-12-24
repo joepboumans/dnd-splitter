@@ -60,6 +60,12 @@ export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOpt
   return spells.slots.length || parts.length || needsReimport ? { slots: spells.slots, parts, needsReimport } : null
 }
 
+/** "2 Charges · back after short rest", with the feature's name in front when the option has another. */
+export function chargesLine({ feature, sameName, max, recovery }: OptionCharges): string {
+  const count = !max ? 'Charges not on the sheet' : /^\d+$/.test(max) ? `${max} ${max === '1' ? 'Charge' : 'Charges'}` : `Charges: ${max}`
+  return `${sameName ? '' : `${feature}: `}${count} · ${recovery ? `back after ${recovery}` : 'recovery not on the sheet'}`
+}
+
 const chargesOf = ({ name, uses, recovery }: SheetLimitedFeature, sameName: boolean): OptionCharges => ({ feature: name, sameName, max: uses, recovery })
 
 /**

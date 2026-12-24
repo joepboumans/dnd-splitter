@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CharacterSheetData, SheetAction, SheetLimitedFeature } from './characterSheet'
-import { combatOptions } from './combatOptions'
+import { chargesLine, combatOptions } from './combatOptions'
 
 /** An invented PC's sheet with nothing on it but what a test gives. */
 const sheet = (data: Partial<CharacterSheetData> = {}): { data: CharacterSheetData } => ({
@@ -142,5 +142,28 @@ describe('where a limited-use feature goes', () => {
 
   it('never by a name that is nothing but brackets', () => {
     expect(parts({ actionLines: { ...none, actions: [line('(see notes)'), line(': x')] }, limitedFeatures: [feature('(any)')] })!.map(([title]) => title)).toEqual(['Actions', 'Other features'])
+  })
+})
+
+describe('the line with a feature’s Charges', () => {
+  const rally = { feature: 'Rally', sameName: true, max: '2', recovery: 'short rest' }
+
+  it('says how many and when they come back', () => {
+    expect(chargesLine(rally)).toBe('2 Charges · back after short rest')
+    expect(chargesLine({ ...rally, max: '1' })).toBe('1 Charge · back after short rest')
+  })
+
+  it('starts with the feature’s name when the option has another', () => {
+    expect(chargesLine({ ...rally, sameName: false })).toBe('Rally: 2 Charges · back after short rest')
+  })
+
+  it.each(['∞', '1d4'])('keeps the sheet’s words when they are no plain number: %s', (max) => {
+    expect(chargesLine({ ...rally, max })).toBe(`Charges: ${max} · back after short rest`)
+  })
+
+  it.each([null, ''])('says what the sheet leaves blank: %j', (blank) => {
+    expect(chargesLine({ ...rally, max: blank })).toBe('Charges not on the sheet · back after short rest')
+    expect(chargesLine({ ...rally, recovery: blank })).toBe('2 Charges · recovery not on the sheet')
+    expect(chargesLine({ ...rally, max: blank, recovery: blank })).toBe('Charges not on the sheet · recovery not on the sheet')
   })
 })
